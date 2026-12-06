@@ -7,6 +7,21 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-06
+
+### Fixed
+
+- **Staff could not see vanished players** if they were online when the
+  player vanished, although they had `universaladmin.bypass.vanish` - only
+  staff who joined later saw them. Reported with a detailed analysis in
+  [#20](https://github.com/universaladmin-mc/UniversalAdmin/issues/20).
+  Giving or taking the permission (e.g. in LuckPerms) now also counts
+  within two seconds, without rejoining.
+- **Nicks did not work on servers without extensions**: the nick table was
+  only created when an extension was installed, so `/nick` failed with
+  "no such table: ua_nicks". A migration registered after start-up now runs
+  right away.
+
 ## [1.9.0] - 2026-11-01
 
 The second half of the menu overhaul, and a look over everything else:

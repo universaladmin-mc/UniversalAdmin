@@ -21,11 +21,14 @@ toggles their own state) and live as buttons on the Moderation home page
 `universaladmin.bypass.vanish` lets a viewer see through anyone else's.
 
 What it does, per toggle:
-- **Hide/show** - `Player#hidePlayer(plugin, viewer)`/`showPlayer(...)` for
-  every online viewer without the bypass permission, plus
-  `Entity#setVisibleByDefault(false)` so a player who joins *after* you
-  vanish doesn't need a retroactive per-viewer call.
-- **Tab list** - `unlistPlayer`/`listPlayer` per viewer, same bypass split.
+- **Hide/show** - `Entity#setVisibleByDefault(false)` hides you from
+  everyone, including whoever joins later; every viewer with the bypass
+  permission then gets an explicit `Player#showPlayer(plugin, ...)`. Ending
+  vanish shows you to everyone again.
+- **Tab list** - listed for the viewers who see you, unlisted for the rest.
+- **Permission changes** - every two seconds the viewers are brought in line
+  with who may see vanished players now, so a bypass permission given or
+  taken (e.g. in LuckPerms) counts without rejoining.
 - **Staff visibility** - handled by `VanishVisibilityPolicy`
   (`canSee(viewer, vanishedPlayerId, level)`); the default implementation
   checks `universaladmin.bypass.vanish`. `VanishLevel` is a one-value enum

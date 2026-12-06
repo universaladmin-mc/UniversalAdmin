@@ -32,6 +32,7 @@ public final class MigrationRunner {
     private final DataSource dataSource;
     private final Logger logger;
     private final List<Migration> migrations = new ArrayList<>();
+    private boolean ran;
 
     public MigrationRunner(DataSource dataSource, Logger logger) {
         this.dataSource = dataSource;
@@ -41,6 +42,10 @@ public final class MigrationRunner {
     /**
      * Registers a migration. Registering the same migration class again (an
      * extension whose plugin was reloaded) is a no-op.
+     *
+     * <p>A migration registered after the migrations already ran - from a
+     * module's {@code onEnable} instead of its {@code onLoad} - runs right
+     * away, so its tables exist before the module uses them.
      *
      * @throws IllegalStateException if a <i>different</i> migration already uses the same version in the
      *                               same {@link Migration#namespace() namespace}
@@ -57,6 +62,9 @@ public final class MigrationRunner {
             }
         }
         migrations.add(migration);
+        if (ran) {
+            runPending();
+        }
     }
 
     /**
@@ -75,7 +83,8 @@ public final class MigrationRunner {
      * migrations one after the other, so each one sees what the previous one
      * applied.
      */
-    public void runPending() {
+    public synchronized void runPending() {
+        ran = true;
         // The shared numbering (UniversalAdmin's own tables) first - an
         // extension's migrations may build on them.
         List<Migration> ordered = new ArrayList<>(migrations);

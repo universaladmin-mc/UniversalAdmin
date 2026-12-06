@@ -136,6 +136,8 @@ public final class ModerationModule implements Module {
 
     /** How often {@link StaffModeTargetTracker#tick()} refreshes the Player Inspector tool and checks for tool-kit tampering - twice a second, cheap enough given how few players are ever in Staff Mode at once. */
     private static final long STAFF_MODE_TRACKER_PERIOD_TICKS = 10L;
+    /** How soon a changed vanish-bypass permission counts. */
+    private static final long VANISH_REFRESH_TICKS = 40L;
 
     /** How often {@link ModerationPlayerStatus} reloads online players' mutes and warnings - catches changes made on other servers. */
     private static final long STATUS_REFRESH_TICKS = 20L * 60;
@@ -207,6 +209,8 @@ public final class ModerationModule implements Module {
         VanishRepository vanishRepository = new JdbcVanishRepository(context.platform().storage().dataSource(), scheduler);
         VanishService vanishService = new VanishService(vanishRepository, vanishRuntimeState, visibilityPolicy,
                 collisionState, staffModeState, messages, context.platform().settings(), plugin);
+        context.resources().task(plugin.getServer().getScheduler().runTaskTimer(
+                plugin, vanishService::refreshViewers, VANISH_REFRESH_TICKS, VANISH_REFRESH_TICKS));
 
         StaffModeSnapshotRepository staffModeSnapshotRepository =
                 new JdbcStaffModeSnapshotRepository(context.platform().storage().dataSource(), scheduler);

@@ -56,12 +56,17 @@ public final class NickModule implements Module {
         return DESCRIPTOR;
     }
 
+    /** The table before anything reads it - migrations run between every module's onLoad and onEnable. */
+    @Override
+    public void onLoad(ModuleContext context) {
+        context.registerMigration(new NickMigration());
+    }
+
     @Override
     public void onEnable(ModuleContext context) {
         var platform = context.platform();
         NickSettings.all().forEach(context::registerSetting);
         NickPermissions.all().forEach(context::registerPermission);
-        context.registerMigration(new NickMigration());
 
         NickRuntimeState state = new NickRuntimeState();
         NickView view = new NickView(state, platform.network());

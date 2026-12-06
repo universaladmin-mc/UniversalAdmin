@@ -177,6 +177,23 @@ class MigrationRunnerTest {
         }
     }
 
+    @Test
+    void aMigrationRegisteredAfterTheRunRunsRightAway(@TempDir Path dir) throws Exception {
+        // A module that registers its migration in onEnable, after the start-up run (the nick module up to 1.9.0).
+        DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("test.db"), dir);
+        try {
+            java.util.List<String> ran = new java.util.ArrayList<>();
+            MigrationRunner runner = new MigrationRunner(dataSource, Logger.getLogger("test"));
+            runner.register(new NamespacedMigration("early", 1, ran));
+            runner.runPending();
+            runner.register(new NamespacedMigration("late", 1, ran));
+
+            assertEquals(java.util.List.of("early:1", "late:1"), ran);
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
     private record NamespacedMigration(String namespace, int version, java.util.List<String> ran) implements Migration {
         @Override
         public String description() {

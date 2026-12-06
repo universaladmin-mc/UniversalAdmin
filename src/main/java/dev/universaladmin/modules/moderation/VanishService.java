@@ -82,7 +82,11 @@ public final class VanishService {
      */
     static final String VANISHED_METADATA = "vanished";
 
-    /** Hides/shows {@code player} for every currently-online viewer without the bypass permission. Main thread only. */
+    /**
+     * Hides {@code player} from every online viewer who may not see vanished
+     * players and shows them to everyone who may - or, ending vanish, shows
+     * them to everyone again. Main thread only.
+     */
     public void apply(Player player, boolean vanished) {
         runtimeState.setVanished(player.getUniqueId(), vanished);
         if (vanished) {
@@ -90,37 +94,69 @@ public final class VanishService {
         } else {
             player.removeMetadata(VANISHED_METADATA, plugin);
         }
+        // Changing this resets every viewer: hidden from all while vanished,
+        // shown to all afterwards. Staff who may see vanished players then
+        // need an explicit show - skipping them left them blind (#20).
         player.setVisibleByDefault(!vanished);
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             if (viewer.getUniqueId().equals(player.getUniqueId())) {
                 continue;
             }
-            if (canSee(viewer, player)) {
-                continue;
-            }
             if (vanished) {
-                viewer.hidePlayer(plugin, player);
-                viewer.unlistPlayer(player);
+                sync(viewer, player);
             } else {
                 viewer.showPlayer(plugin, player);
-                viewer.listPlayer(player);
+                if (viewer.canSee(player)) {
+                    viewer.listPlayer(player);
+                }
             }
         }
         collisionState.refresh(player, vanished, staffModeState.isActive(player.getUniqueId())
                 && settings.get(ModerationSettings.STAFFMODE_AUTO_NOCOLLISION));
     }
 
-    /** Shows every currently-vanished online player to {@code viewer}, if they hold the bypass permission. Main thread only. */
+    /** Shows every currently-vanished online player to {@code viewer}, if they may see them. Main thread only. */
     public void revealAllTo(Player viewer) {
         for (UUID vanishedId : runtimeState.all()) {
             Player vanishedPlayer = Bukkit.getPlayer(vanishedId);
-            if (vanishedPlayer == null || vanishedPlayer.getUniqueId().equals(viewer.getUniqueId())) {
+            if (vanishedPlayer != null && !vanishedPlayer.getUniqueId().equals(viewer.getUniqueId())) {
+                sync(viewer, vanishedPlayer);
+            }
+        }
+    }
+
+    /**
+     * Brings every viewer in line with who may see vanished players now - so
+     * a permission given or taken away (LuckPerms, a rank change) counts
+     * without rejoining. Runs every two seconds; main thread only.
+     */
+    public void refreshViewers() {
+        for (UUID vanishedId : runtimeState.all()) {
+            Player vanishedPlayer = Bukkit.getPlayer(vanishedId);
+            if (vanishedPlayer == null) {
                 continue;
             }
-            if (canSee(viewer, vanishedPlayer)) {
-                viewer.showPlayer(plugin, vanishedPlayer);
+            for (Player viewer : Bukkit.getOnlinePlayers()) {
+                if (!viewer.getUniqueId().equals(vanishedId)) {
+                    sync(viewer, vanishedPlayer);
+                }
+            }
+        }
+    }
+
+    /** Shows or hides one vanished player to one viewer as the policy says, if it is not that way already. */
+    private void sync(Player viewer, Player vanishedPlayer) {
+        boolean allowed = canSee(viewer, vanishedPlayer);
+        boolean sees = viewer.canSee(vanishedPlayer);
+        if (allowed && !sees) {
+            viewer.showPlayer(plugin, vanishedPlayer);
+            // Another plugin may still hide them - listing a hidden player throws.
+            if (viewer.canSee(vanishedPlayer)) {
                 viewer.listPlayer(vanishedPlayer);
             }
+        } else if (!allowed && sees) {
+            viewer.hidePlayer(plugin, vanishedPlayer);
+            viewer.unlistPlayer(vanishedPlayer);
         }
     }
 
