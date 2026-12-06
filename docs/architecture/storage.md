@@ -163,6 +163,10 @@ maintenance state, 1007 whitelist, 1008 `ua_player_notes`, 1009
 `punishments.mute_kind` (see [ADR 0022](decisions/0022-mute-kinds-and-voice-chat.md)), 1017
 `ua_nicks` (see [ADR 0025](decisions/0025-nick-system.md)).
 
+A migration registered after the start-up run - from a module's
+`onEnable` rather than its `onLoad` - runs right away when it is
+registered (since 1.9.1), so its tables exist before the module uses them.
+
 Migrations run at plugin start (`storage.migrations().runPending()` in
 `UniversalAdminPlugin#onEnable`, between every module's `onLoad` and
 `onEnable`), and once more for each extension module when its plugin
