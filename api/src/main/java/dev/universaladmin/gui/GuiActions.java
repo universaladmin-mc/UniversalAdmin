@@ -8,6 +8,7 @@ import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.Source;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.ResultMessages;
@@ -56,7 +57,7 @@ public final class GuiActions {
             }
             if (error != null) {
                 LOGGER.log(Level.SEVERE, "GUI action " + id + " failed unexpectedly", error);
-                viewer.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("gui.error"))));
+                viewer.sendMessage(ComponentMessages.render(messages.get(viewer, MessageKey.of("gui.error"))));
                 return;
             }
             switch (result) {
@@ -81,7 +82,7 @@ public final class GuiActions {
             }
             if (error != null) {
                 LOGGER.log(Level.SEVERE, "GUI action " + id + " failed unexpectedly", error);
-                viewer.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("gui.error"))));
+                viewer.sendMessage(ComponentMessages.render(messages.get(viewer, MessageKey.of("gui.error"))));
             } else {
                 report(viewer, messages, result, successFallback);
             }
@@ -99,8 +100,9 @@ public final class GuiActions {
         if (successFallback == null && result instanceof ActionResult.Success<?> success && success.messageKey() == null) {
             return;
         }
-        viewer.sendMessage(ComponentMessages.render(
-                messages.get(MessageKey.of("command.prefix")) + ResultMessages.of(messages, result, successFallback)));
+        // In the viewer's language, also when the answer arrives after the menu was left.
+        viewer.sendMessage(LocaleScope.call(messages.localeOf(viewer), () -> ComponentMessages.render(
+                messages.get(MessageKey.of("command.prefix")) + ResultMessages.of(messages, result, successFallback))));
     }
 
     /** The localized text for a failure - its own message key if it has one, otherwise a generic one per reason. */

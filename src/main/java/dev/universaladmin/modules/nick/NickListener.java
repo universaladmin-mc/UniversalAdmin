@@ -99,7 +99,7 @@ final class NickListener implements Listener {
         if (pending.isPresent() && inUse(pending.get().name(), player.getUniqueId())) {
             // Someone really called that (or nicked so) arrived while they were away.
             nicks.delete(player.getUniqueId());
-            player.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("nick.lost-name"), pending.get().name())));
+            player.sendMessage(ComponentMessages.render(messages.get(player, MessageKey.of("nick.lost-name"), pending.get().name())));
             pending = Optional.empty();
         }
         pending.ifPresent(nick -> {

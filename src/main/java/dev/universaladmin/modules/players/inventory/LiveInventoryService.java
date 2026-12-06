@@ -86,7 +86,7 @@ public final class LiveInventoryService {
             if (open) {
                 afterwards.add(() -> {
                     viewer.closeInventory();
-                    viewer.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("command.prefix"))
+                    viewer.sendMessage(ComponentMessages.render(messages.get(viewer, MessageKey.of("command.prefix"))
                             + messages.get(MessageKey.of("players.gui.inventory.target-left"), session.targetName())));
                 });
             }

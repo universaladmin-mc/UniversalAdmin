@@ -49,6 +49,6 @@ final class WorldsGuiActions {
     }
 
     static void notifyError(Player viewer, MessageService messages) {
-        viewer.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("worlds.gui.action.error"))));
+        viewer.sendMessage(ComponentMessages.render(messages.get(viewer, MessageKey.of("worlds.gui.action.error"))));
     }
 }

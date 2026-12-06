@@ -232,10 +232,10 @@ public final class AltSupport {
         }
 
         private void notifyStaff(String player, String names, String server) {
-            String text = server == null
+            Notification alert = Notification.localized(() -> server == null
                     ? ctx.messages().get(MessageKey.of("moderation.alts.join-alert"), player, names)
-                    : ctx.messages().get(MessageKey.of("moderation.alts.join-alert-network"), player, names, server);
-            ctx.scheduler().runOnMainThread(() -> ctx.notifications().notifyStaff(ModerationPermissions.ALTS, Notification.info(text)));
+                    : ctx.messages().get(MessageKey.of("moderation.alts.join-alert-network"), player, names, server));
+            ctx.scheduler().runOnMainThread(() -> ctx.notifications().notifyStaff(ModerationPermissions.ALTS, alert));
         }
     }
 }

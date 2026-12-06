@@ -1,5 +1,7 @@
 package dev.universaladmin.gui;
 
+import dev.universaladmin.localization.LocaleScope;
+import java.util.function.Function;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -26,10 +28,17 @@ public final class GuiListener implements Listener {
 
     private final GuiSessionManager sessions;
     private final Plugin plugin;
+    private final Function<Player, String> localeOf;
 
     public GuiListener(GuiSessionManager sessions, Plugin plugin) {
+        this(sessions, plugin, player -> null);
+    }
+
+    /** @param localeOf the language a click is answered in - see {@code MessageService#localeOf} */
+    public GuiListener(GuiSessionManager sessions, Plugin plugin, Function<Player, String> localeOf) {
         this.sessions = sessions;
         this.plugin = plugin;
+        this.localeOf = localeOf;
     }
 
     @EventHandler
@@ -62,8 +71,8 @@ public final class GuiListener implements Listener {
         }
         view.buttonAt(event.getSlot())
                 .filter(button -> view.acceptButtonClick(System.nanoTime()))
-                .ifPresent(button -> button.handle(new GuiClickContext(
-                        player, GuiClickType.from(event.getClick()), sessions.sessionFor(player.getUniqueId()), view)));
+                .ifPresent(button -> LocaleScope.run(localeOf.apply(player), () -> button.handle(new GuiClickContext(
+                        player, GuiClickType.from(event.getClick()), sessions.sessionFor(player.getUniqueId()), view))));
     }
 
     @EventHandler

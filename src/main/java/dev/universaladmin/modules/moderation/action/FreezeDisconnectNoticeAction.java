@@ -45,8 +45,8 @@ public final class FreezeDisconnectNoticeAction implements Action<UUID, Void> {
     public CompletableFuture<ActionResult<Void>> execute(ActionContext context, UUID targetId) {
         OfflinePlayer target = Bukkit.getOfflinePlayer(targetId);
         String targetName = target.getName() != null ? target.getName() : targetId.toString();
-        String text = messages.get(MessageKey.of("moderation.enforcement.frozen-disconnect"), targetName);
-        notifications.notifyStaff(ModerationPermissions.FREEZE, Notification.info(text));
+        notifications.notifyStaff(ModerationPermissions.FREEZE, Notification.localized(
+                () -> messages.get(MessageKey.of("moderation.enforcement.frozen-disconnect"), targetName)));
         return CompletableFuture.completedFuture(ActionResult.success(null));
     }
 }

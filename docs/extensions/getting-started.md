@@ -185,6 +185,12 @@ public final class TicketsModule implements Module {
   the server's language, `Migration#namespace()` to number your own
   migrations from 1, `MessageService#get(locale, ...)` for a message in one
   player's language.
+- Language per player (1.9): `LocaleScope` carries the language texts are
+  built in - set for your menu pages, clicks, forms and commands, handed on
+  by the scheduler; `MessageService#localeOf(player)` and
+  `MessageService#get(player, key, args)` for a message to one player,
+  `Notification#localized(() -> ...)` for a notification built in each
+  recipient's language. Work on your own threads: `LocaleScope#wrap`.
 - `UniversalAdminProvider.API_VERSION` - check before relying on API added
   in a later minor version (`network()`, `PlayerDirectory` and
   `withPlayer` are 1.1; the status services and
@@ -193,7 +199,7 @@ public final class TicketsModule implements Module {
   `updatesFrom` is 1.5 - UniversalAdmin 1.6; `Nicks` and `PlayerNames` are
   1.6 - UniversalAdmin 1.7; the menu additions are 1.7 - UniversalAdmin 1.8;
   hub rows, live pages, audit values and migration namespaces are 1.8 -
-  UniversalAdmin 1.9).
+  UniversalAdmin 1.9; the language scope is 1.9 - UniversalAdmin 1.10).
 
 ## Reference
 

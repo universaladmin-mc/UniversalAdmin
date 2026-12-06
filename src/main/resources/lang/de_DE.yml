@@ -1718,6 +1718,9 @@ settings:
         name: "Datenbank-Benutzer"
         description: "Der Benutzer, mit dem sich UniversalAdmin anmeldet."
     general:
+      per-player-language:
+        name: "Sprache pro Spieler"
+        description: "Menüs und Nachrichten in der Sprache des Spiels jedes Spielers, wenn UniversalAdmin sie hat."
       language:
         name: "Sprache"
         description: "Die Sprache aller Texte, z. B. de_DE oder en_US."

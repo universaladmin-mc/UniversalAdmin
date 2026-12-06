@@ -420,6 +420,15 @@ hopping - `AbstractListGuiPage` provides all of that. The click handler
 domain logic, never SQL or computation directly - see "The One
 Architecture Rule Still Holds" above.
 
+## Added in 1.10
+
+- **Pages speak their viewer's language** ([ADR 0029](../architecture/decisions/0029-language-per-player.md)):
+  `open(viewer)` draws in `LocaleScope` of the viewer, clicks and form
+  answers run in the clicker's, and the scheduler hands the scope on - so
+  `text(...)` needs no change. A message to another player: build it with
+  `MessageService#get(player, key, args)` or inside
+  `LocaleScope.run(messages.localeOf(player), ...)`.
+
 ## Added in 1.9
 
 - **`GuiRows`** (API 1.8): `GuiRows.place(view, viewer, row, column, glass, label, buttons)`

@@ -93,7 +93,7 @@ public final class UpdateReportAction implements Action<UpdateReportAction.Input
             return;
         }
         String key = report.status() == ReportStatus.RESOLVED ? "reports.notify.reporter-resolved" : "reports.notify.reporter-rejected";
-        String text = messages.get(MessageKey.of(key), report.targetName());
-        scheduler.runOnMainThread(() -> notifications.notifyPlayer(report.reporterId(), Notification.info(text)));
+        Notification notice = Notification.localized(() -> messages.get(MessageKey.of(key), report.targetName()));
+        scheduler.runOnMainThread(() -> notifications.notifyPlayer(report.reporterId(), notice));
     }
 }

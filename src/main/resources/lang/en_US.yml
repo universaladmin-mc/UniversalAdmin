@@ -1721,6 +1721,9 @@ settings:
         name: "Database user"
         description: "The user UniversalAdmin logs in with."
     general:
+      per-player-language:
+        name: "Language per player"
+        description: "Menus and messages in the language of each player's game, if UniversalAdmin has it."
       language:
         name: "Language"
         description: "The language of all texts, e.g. en_US or de_DE."

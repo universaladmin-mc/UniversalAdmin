@@ -65,11 +65,11 @@ public final class ChatListener implements Listener {
             }
             case ChatService.Decision.Locked locked -> {
                 event.setCancelled(true);
-                player.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("chat.locked-blocked"))));
+                player.sendMessage(ComponentMessages.render(messages.get(player, MessageKey.of("chat.locked-blocked"))));
             }
             case ChatService.Decision.SlowMode slow -> {
                 event.setCancelled(true);
-                player.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("chat.slowmode-blocked"),
+                player.sendMessage(ComponentMessages.render(messages.get(player, MessageKey.of("chat.slowmode-blocked"),
                         DurationParser.format(slow.retryAfter().plusSeconds(1)))));
             }
         }

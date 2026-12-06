@@ -45,6 +45,6 @@ final class PerformanceGuiActions {
     }
 
     static void notifyError(Player viewer, MessageService messages) {
-        viewer.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("performance.gui.action.error"))));
+        viewer.sendMessage(ComponentMessages.render(messages.get(viewer, MessageKey.of("performance.gui.action.error"))));
     }
 }

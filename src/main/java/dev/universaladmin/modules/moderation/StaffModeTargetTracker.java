@@ -2,6 +2,7 @@ package dev.universaladmin.modules.moderation;
 
 import dev.universaladmin.gui.StatusToggleRegistry;
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.settings.SettingsService;
@@ -68,7 +69,7 @@ final class StaffModeTargetTracker {
             toolItems.updateHeldTool(player, held, target, frozen, vanished);
             // In staff mode the action bar shows who is in sight, in place of the status line.
             statusLine.pauseStatusLine(player.getUniqueId(), STATUS_LINE_PAUSE);
-            player.sendActionBar(actionbarFor(target));
+            player.sendActionBar(LocaleScope.call(messages.localeOf(player), () -> actionbarFor(target)));
         }
     }
 

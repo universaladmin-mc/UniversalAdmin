@@ -4,6 +4,7 @@ import dev.universaladmin.action.Actor;
 import dev.universaladmin.command.CommandInvocation.CommandEnvironment;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.permission.bukkit.PermissiblePermissionEvaluator;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -126,7 +127,9 @@ public final class UniversalAdminCommand implements TabExecutor {
             return;
         }
         try {
-            target.execute(invocation);
+            // Everything the command does for the sender speaks their language,
+            // also what the scheduler runs for it later.
+            LocaleScope.run(invocation.locale(), () -> target.execute(invocation));
         } catch (RuntimeException e) {
             environment.logger().log(Level.SEVERE, "Command /" + label + " threw", e);
             invocation.reply(CommandMessages.INTERNAL_ERROR);
@@ -172,7 +175,8 @@ public final class UniversalAdminCommand implements TabExecutor {
     }
 
     private void send(CommandSender sender, dev.universaladmin.localization.MessageKey key, Object... args) {
+        String locale = sender instanceof Player player ? environment.messages().localeOf(player) : null;
         sender.sendMessage(ComponentMessages.render(
-                environment.messages().get(CommandMessages.PREFIX) + environment.messages().get(key, args)));
+                environment.messages().get(locale, CommandMessages.PREFIX) + environment.messages().get(locale, key, args)));
     }
 }

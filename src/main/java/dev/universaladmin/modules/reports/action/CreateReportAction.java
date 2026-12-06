@@ -128,14 +128,11 @@ public final class CreateReportAction implements Action<CreateReportAction.Input
      * @param server where it was filed, {@code null} for this server
      */
     public void announce(String reporter, String target, String reason, long id, String server) {
-        String text = messages.get(MessageKey.of("reports.notify.new"), reporter, target, reason, Long.toString(id));
-        if (server != null) {
-            text = messages.get(MessageKey.of("reports.notify.from-server"), server) + text;
-        }
-        String finalText = text;
+        Notification alert = Notification.localized(() -> (server == null ? "" : messages.get(MessageKey.of("reports.notify.from-server"), server))
+                + messages.get(MessageKey.of("reports.notify.new"), reporter, target, reason, Long.toString(id)));
         boolean sound = settings.get(ReportsSettings.NOTIFY_SOUND);
         scheduler.runOnMainThread(() -> {
-            notifications.notifyStaff(ReportsPermissions.VIEW, Notification.info(finalText));
+            notifications.notifyStaff(ReportsPermissions.VIEW, alert);
             if (sound) {
                 Bukkit.getOnlinePlayers().stream()
                         .filter(player -> player.hasPermission(ReportsPermissions.VIEW.value()))

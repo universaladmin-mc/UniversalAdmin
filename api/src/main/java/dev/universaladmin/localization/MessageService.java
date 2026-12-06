@@ -3,6 +3,7 @@ package dev.universaladmin.localization;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import org.bukkit.entity.Player;
 
 /**
  * Looks up user-facing text by {@link MessageKey} instead of hardcoding
@@ -38,6 +39,29 @@ public interface MessageService {
      */
     default String get(String locale, MessageKey key, Object... args) {
         return get(key, args);
+    }
+
+    /**
+     * The language UniversalAdmin speaks to {@code player} in - for
+     * {@link LocaleScope}: the language of their game if UniversalAdmin has
+     * texts in it and {@code general.per-player-language} is on, otherwise
+     * {@code null}, the server's language. The default answers {@code null}.
+     *
+     * @since 1.9
+     */
+    default String localeOf(Player player) {
+        return null;
+    }
+
+    /**
+     * {@code key} in {@code player}'s language ({@link #localeOf}) - for a
+     * message to one player that is not the one UniversalAdmin is working for
+     * right now, e.g. the target of a punishment.
+     *
+     * @since 1.9
+     */
+    default String get(Player player, MessageKey key, Object... args) {
+        return get(localeOf(player), key, args);
     }
 
     /**

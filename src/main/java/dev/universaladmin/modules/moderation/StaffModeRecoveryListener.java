@@ -30,7 +30,7 @@ public final class StaffModeRecoveryListener implements Listener {
         Player player = event.getPlayer();
         staffModeService.recover(player.getUniqueId()).thenAccept(outcome -> {
             if (outcome == StaffModeService.RecoveryOutcome.RECOVERED) {
-                player.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("moderation.enforcement.staffmode-recovered"))));
+                player.sendMessage(ComponentMessages.render(messages.get(player, MessageKey.of("moderation.enforcement.staffmode-recovered"))));
             }
         });
     }

@@ -241,7 +241,7 @@ public final class NickActions {
                         Player player = Bukkit.getPlayer(target.id());
                         Optional<NickRecord> worn = player == null ? Optional.empty() : service.takeOff(player);
                         if (worn.isPresent() && !self) {
-                            player.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("nick.removed-by-staff"))));
+                            player.sendMessage(ComponentMessages.render(messages.get(player, MessageKey.of("nick.removed-by-staff"))));
                         }
                         return worn;
                     })

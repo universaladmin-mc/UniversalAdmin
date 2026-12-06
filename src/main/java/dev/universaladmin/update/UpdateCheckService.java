@@ -178,7 +178,7 @@ public final class UpdateCheckService {
                 : "A new version of " + target.name() + " is available: " + release.version() + " (currently running "
                         + target.currentVersion() + "). Run /admin update to download it, then restart the server to "
                         + "apply it. " + release.htmlUrl());
-        notifications.notifyStaff(notifyPermission, Notification.info(notice(target, release)));
+        notifications.notifyStaff(notifyPermission, Notification.localized(() -> notice(target, release)));
     }
 
     /**

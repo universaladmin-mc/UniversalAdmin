@@ -227,7 +227,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new StartupSummaryListener(platform), this);
 
         getServer().getScheduler().runTaskTimer(this,
-                new StatusLine(getServer(), platform.statusToggles(), platform.settings(), getLogger()), 20L, 20L);
+                new StatusLine(getServer(), platform.statusToggles(), platform.settings(), platform.messages(), getLogger()), 20L, 20L);
         getServer().getScheduler().runTaskTimer(this, new LiveRefresh(getServer(), getLogger()), 20L, 20L);
         getServer().getPluginManager().registerEvents(new StaffWelcome(this, platform.messages(), platform.settings()), this);
         startTelemetry(platform);
@@ -325,7 +325,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         MaterialIconProvider icons = new MaterialIconProvider(getLogger());
         GuiFramework guiFramework = new GuiFramework(guiSessions, icons, new ModuleGuiStyle(moduleRegistry, icons, guiPages));
         // The one GuiListener for the whole plugin - see docs/development/gui-framework.md.
-        getServer().getPluginManager().registerEvents(new GuiListener(guiSessions, this), this);
+        getServer().getPluginManager().registerEvents(new GuiListener(guiSessions, this,
+                player -> platform == null ? null : platform.messages().localeOf(player)), this);
         PermissionRegistry permissions = new PermissionRegistry();
         permissionSync = new BukkitPermissionSync(getServer().getPluginManager(), permissions);
         updateTargets = new UpdateTargets();
@@ -342,7 +343,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         MessageService messages = new YamlLocaleMessageService(
                 getDataFolder().toPath().resolve("lang"), this::getResource, BUNDLED_LOCALES, settingsService, getLogger());
         StatusToggleRegistry statusToggles = new StatusToggleRegistry();
-        NotificationService notifications = new InGameNotificationService(statusToggles);
+        NotificationService notifications = new InGameNotificationService(statusToggles, messages);
 
         UniversalAdmin platform = new UniversalAdminPlatform(
                 this, getPluginMeta().getVersion(), startedAt, getLogger(), settingRegistry, settingsService,

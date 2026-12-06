@@ -205,7 +205,7 @@ public final class NickService {
                 scheduler.runOnMainThread(() -> {
                     Player player = Bukkit.getPlayer(playerId);
                     if (player != null && takeOff(player).isPresent()) {
-                        player.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("nick.removed-by-staff"))));
+                        player.sendMessage(ComponentMessages.render(messages.get(player, MessageKey.of("nick.removed-by-staff"))));
                     }
                 });
             }

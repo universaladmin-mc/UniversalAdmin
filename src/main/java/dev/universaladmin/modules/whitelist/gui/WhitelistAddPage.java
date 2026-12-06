@@ -107,7 +107,7 @@ public final class WhitelistAddPage extends AbstractGuiPage {
                 return;
             }
             if (matches.isEmpty()) {
-                viewer.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("whitelist.gui.add.no-matches"))));
+                viewer.sendMessage(ComponentMessages.render(messages.get(viewer, MessageKey.of("whitelist.gui.add.no-matches"))));
                 this.open(viewer);
                 return;
             }

@@ -11,6 +11,7 @@ import java.text.MessageFormat;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -21,6 +22,7 @@ import java.util.logging.Logger;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
 
 /**
  * {@link MessageService} backed by YAML files, in two layers per locale:
@@ -84,15 +86,38 @@ public final class YamlLocaleMessageService implements MessageService {
         this(langDirectory, resource -> null, List.of(), settingsService, logger);
     }
 
+    /** In the language of this thread's {@link LocaleScope} - the server's when there is none. */
     @Override
     public String get(MessageKey key, Object... args) {
-        return format(key, resolveTemplate(key), args);
+        return format(key, resolveTemplate(LocaleScope.current(), key), args);
     }
 
     @Override
     public String get(String locale, MessageKey key, Object... args) {
-        String template = lookup(locale, key.value());
-        return template == null ? get(key, args) : format(key, template, args);
+        return format(key, resolveTemplate(locale, key), args);
+    }
+
+    /**
+     * The language of {@code player}'s game if there are texts in it (bundled
+     * or the server owner's) - the exact one, otherwise one of the same
+     * language (de_AT gets de_DE) - and per-player language is on.
+     */
+    @Override
+    public String localeOf(Player player) {
+        if (!settingsService.get(CoreSettings.PER_PLAYER_LANGUAGE)) {
+            return null;
+        }
+        Locale game = player.locale();
+        String exact = null;
+        String sameLanguage = null;
+        for (String locale : availableLocales()) {
+            if (locale.equalsIgnoreCase(game.toString())) {
+                exact = locale;
+            } else if (sameLanguage == null && locale.toLowerCase(Locale.ROOT).startsWith(game.getLanguage().toLowerCase(Locale.ROOT) + "_")) {
+                sameLanguage = locale;
+            }
+        }
+        return exact != null ? exact : sameLanguage;
     }
 
     private String format(MessageKey key, String template, Object... args) {
@@ -118,8 +143,10 @@ public final class YamlLocaleMessageService implements MessageService {
 
     @Override
     public boolean has(MessageKey key) {
+        String scoped = LocaleScope.current();
         String activeLocale = settingsService.get(CoreSettings.LANGUAGE);
-        return lookup(activeLocale, key.value()) != null || lookup(FALLBACK_LOCALE, key.value()) != null;
+        return scoped != null && lookup(scoped, key.value()) != null
+                || lookup(activeLocale, key.value()) != null || lookup(FALLBACK_LOCALE, key.value()) != null;
     }
 
     @Override
@@ -150,9 +177,13 @@ public final class YamlLocaleMessageService implements MessageService {
         return arg;
     }
 
-    private String resolveTemplate(MessageKey key) {
+    /** {@code locale} (a player's, may be {@code null}), then the server's language, then en_US. */
+    private String resolveTemplate(String locale, MessageKey key) {
         String activeLocale = settingsService.get(CoreSettings.LANGUAGE);
-        String template = lookup(activeLocale, key.value());
+        String template = locale == null ? null : lookup(locale, key.value());
+        if (template == null) {
+            template = lookup(activeLocale, key.value());
+        }
         if (template == null && !FALLBACK_LOCALE.equals(activeLocale)) {
             template = lookup(FALLBACK_LOCALE, key.value());
         }

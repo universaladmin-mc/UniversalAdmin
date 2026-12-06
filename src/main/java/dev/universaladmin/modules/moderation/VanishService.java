@@ -192,10 +192,10 @@ public final class VanishService {
     }
 
     private void broadcastFake(Player player, MessageKey key) {
-        Component message = ComponentMessages.render(messages.get(key, player.getName()));
+        String name = player.getName();
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             if (!viewer.getUniqueId().equals(player.getUniqueId()) && !viewer.hasPermission(ModerationPermissions.BYPASS_VANISH.value())) {
-                viewer.sendMessage(message);
+                viewer.sendMessage(ComponentMessages.render(messages.get(viewer, key, name)));
             }
         }
     }

@@ -132,6 +132,7 @@ nav:
           - architecture/decisions/0026-language-files-hold-only-overrides.md
           - architecture/decisions/0027-menu-design-system.md
           - architecture/decisions/0028-audit-log-in-the-servers-language.md
+          - architecture/decisions/0029-language-per-player.md
   - Releases:
       - release/releasing.md
       - release/licensing.md

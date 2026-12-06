@@ -5,6 +5,7 @@ import dev.universaladmin.action.ActionEventListener;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.moderation.action.ModerationActionIds;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -88,19 +90,22 @@ public final class StaffPunishmentNotifier implements ActionEventListener {
         if (punishment.isMute() && punishment.muteKind() != MuteKind.FULL && ISSUED_MUTES.contains(id)) {
             key = key + (punishment.muteKind() == MuteKind.CHAT ? "-chat" : "-voice");
         }
-        String duration = punishment.expiresAt() == null
-                ? messages.get(MessageKey.of("moderation.gui.permanent"))
-                : DurationParser.formatRemaining(punishment.expiresAt());
-        String text = messages.get(MessageKey.of(key), actorName,
-                punishment.targetLastKnownName(), punishment.reason() == null ? "-" : punishment.reason(), duration);
-        if (server != null) {
-            text = messages.get(MessageKey.of("moderation.notify.from-server"), server) + text;
-        }
-        Component rendered = ComponentMessages.render(text);
+        String messageKey = key;
+        Supplier<Component> rendered = () -> {
+            String duration = punishment.expiresAt() == null
+                    ? messages.get(MessageKey.of("moderation.gui.permanent"))
+                    : DurationParser.formatRemaining(punishment.expiresAt());
+            String text = messages.get(MessageKey.of(messageKey), actorName,
+                    punishment.targetLastKnownName(), punishment.reason() == null ? "-" : punishment.reason(), duration);
+            if (server != null) {
+                text = messages.get(MessageKey.of("moderation.notify.from-server"), server) + text;
+            }
+            return ComponentMessages.render(text);
+        };
         scheduler.runOnMainThread(() -> {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 if (!player.getUniqueId().equals(actorId) && player.hasPermission(ModerationPermissions.NOTIFY.value())) {
-                    player.sendMessage(rendered);
+                    player.sendMessage(LocaleScope.call(messages.localeOf(player), rendered));
                 }
             }
         });

@@ -11,6 +11,7 @@ import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.UniversalAdminProvider;
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.ResultMessages;
@@ -48,8 +49,15 @@ public final class CommandInvocation {
     private final List<String> args;
     private final CommandEnvironment environment;
 
+    /** The sender's language - see {@link MessageService#localeOf}; {@code null} for the server's (the console). */
+    private final String locale;
+    /** Every text of this invocation in the sender's language, on whichever thread it is built. */
+    private final MessageService messages;
+
     public CommandInvocation(CommandSender sender, Actor actor, String label, List<String> args, CommandEnvironment environment) {
         this.sender = sender;
+        this.locale = sender instanceof Player player ? environment.messages().localeOf(player) : null;
+        this.messages = new ScopedMessages(environment.messages(), locale);
         this.actor = actor;
         this.label = label;
         this.args = List.copyOf(args);
@@ -223,8 +231,19 @@ public final class CommandInvocation {
         return node == null || actor.hasPermission(node);
     }
 
+    /** Texts in the sender's language - {@link #locale()}. */
     public MessageService messages() {
-        return environment.messages();
+        return messages;
+    }
+
+    /**
+     * The sender's language, {@code null} for the server's - for
+     * {@link LocaleScope#run}, e.g. around work that answers later.
+     *
+     * @since 1.9
+     */
+    public String locale() {
+        return locale;
     }
 
     public CommandEnvironment environment() {
@@ -233,8 +252,7 @@ public final class CommandInvocation {
 
     /** Sends {@code key} with the chat prefix. Safe to call from any thread. */
     public void reply(MessageKey key, Object... args) {
-        send(ComponentMessages.render(environment.messages().get(CommandMessages.PREFIX)
-                + environment.messages().get(key, args)));
+        send(ComponentMessages.render(messages.get(CommandMessages.PREFIX) + messages.get(key, args)));
     }
 
     public void reply(String key, Object... args) {
@@ -243,7 +261,7 @@ public final class CommandInvocation {
 
     /** Sends {@code key} without the chat prefix - for the lines of a list or report. Safe from any thread. */
     public void line(MessageKey key, Object... args) {
-        send(ComponentMessages.render(environment.messages().get(key, args)));
+        send(ComponentMessages.render(messages.get(key, args)));
     }
 
     public void line(String key, Object... args) {
@@ -263,7 +281,7 @@ public final class CommandInvocation {
 
     /** Replies with "Usage: /label {@code command}'s synopsis". */
     public void usage(AdminCommand command) {
-        String synopsis = environment.messages().get(command.usage());
+        String synopsis = messages.get(command.usage());
         reply(CommandMessages.USAGE, "/" + label + (synopsis.isBlank() ? "" : " " + synopsis));
     }
 
@@ -315,19 +333,19 @@ public final class CommandInvocation {
     /** Replies with {@code result}'s text: what the action did ({@link CommandMessages#DONE} if it says nothing), or why it failed. */
     public void report(ActionResult<?> result) {
         switch (result) {
-            case ActionResult.Success<?> success -> replyText(ResultMessages.success(environment.messages(), success, CommandMessages.DONE));
+            case ActionResult.Success<?> success -> replyText(ResultMessages.success(messages, success, CommandMessages.DONE));
             case ActionResult.Failure<?> failure -> reportFailure(failure);
         }
     }
 
     /** Renders an action failure the same way for every command. */
     public void reportFailure(ActionResult.Failure<?> failure) {
-        replyText(ResultMessages.failure(environment.messages(), failure));
+        replyText(ResultMessages.failure(messages, failure));
     }
 
     /** Sends already-resolved text with the chat prefix. */
     private void replyText(String text) {
-        send(ComponentMessages.render(environment.messages().get(CommandMessages.PREFIX) + text));
+        send(ComponentMessages.render(messages.get(CommandMessages.PREFIX) + text));
     }
 
     /**
@@ -337,5 +355,33 @@ public final class CommandInvocation {
      */
     public record CommandEnvironment(
             MessageService messages, ActionExecutor actionExecutor, TaskScheduler scheduler, Logger logger) {
+    }
+
+    /** {@link MessageService} bound to one language, whatever thread asks. */
+    private record ScopedMessages(MessageService delegate, String locale) implements MessageService {
+        @Override
+        public String get(MessageKey key, Object... args) {
+            return delegate.get(locale, key, args);
+        }
+
+        @Override
+        public String get(String otherLocale, MessageKey key, Object... args) {
+            return delegate.get(otherLocale, key, args);
+        }
+
+        @Override
+        public boolean has(MessageKey key) {
+            return LocaleScope.call(locale, () -> delegate.has(key));
+        }
+
+        @Override
+        public String localeOf(Player player) {
+            return delegate.localeOf(player);
+        }
+
+        @Override
+        public java.util.Set<String> availableLocales() {
+            return delegate.availableLocales();
+        }
     }
 }
