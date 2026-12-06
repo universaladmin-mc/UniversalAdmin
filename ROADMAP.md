@@ -128,12 +128,16 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
       own migration numbering; a binary compatibility check against every
       supported Paper version in the build
 
+## Done - 1.10.0
+
+- [x] **Language per player**: menus, replies and notifications in each
+      player's game language, broadcasts in the server's
+      ([ADR 0029](docs/architecture/decisions/0029-language-per-player.md))
+
 ## Later - 1.x
 
 Additive, no breaking changes.
 
-- [ ] **Language per player**: menus and messages in each staff member's
-      game language, broadcasts in the server's
 - [ ] **Rework of existing features**: go through the modules and polish
       what grew step by step - behaviour, texts and settings that should
       work more alike

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
@@ -29,7 +30,7 @@ class StatusLineTest {
     private final SettingsService settings = mock(SettingsService.class);
     private final StatusToggleRegistry toggles = new StatusToggleRegistry();
     private final Player player = mock(Player.class);
-    private final StatusLine line = new StatusLine(server, toggles, settings, Logger.getAnonymousLogger());
+    private final StatusLine line = new StatusLine(server, toggles, settings, mock(MessageService.class), Logger.getAnonymousLogger());
 
     StatusLineTest() {
         when(player.getUniqueId()).thenReturn(UUID.randomUUID());

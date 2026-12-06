@@ -36,7 +36,7 @@ public final class ModerationChatListener implements Listener {
         Optional<Punishment> mute = punishmentService.activeChatMute(player.getUniqueId()).join();
         mute.ifPresent(punishment -> {
             event.setCancelled(true);
-            player.sendMessage(enforcer.muteNotice(punishment));
+            player.sendMessage(enforcer.muteNoticeFor(player, punishment));
         });
     }
 }

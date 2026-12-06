@@ -19,6 +19,7 @@ public final class CoreSettings {
     }
 
     public static final SettingKey<String> LANGUAGE = SettingKey.of("core", "general.language");
+    public static final SettingKey<Boolean> PER_PLAYER_LANGUAGE = SettingKey.of("core", "general.per-player-language");
 
     public static final SettingKey<DatabaseType> DATABASE_TYPE = SettingKey.of("core", "database.type");
     public static final SettingKey<String> DATABASE_FILE = SettingKey.of("core", "database.file");
@@ -79,6 +80,9 @@ public final class CoreSettings {
         registry.register(SettingDefinition.builder(LANGUAGE, SettingTypes.STRING, "en_US")
                 .description("Active locale; any key missing there falls back to en_US, then to a visible marker.")
                 .validator(SettingValidators.matches("[a-z]{2}_[A-Z]{2}", "a locale code like en_US or de_DE"))
+                .build());
+        registry.register(SettingDefinition.builder(PER_PLAYER_LANGUAGE, SettingTypes.BOOLEAN, true)
+                .description("Speak to each player in the language of their game, if UniversalAdmin has texts in it; otherwise general.language.")
                 .build());
 
         registerDatabaseSettings(registry);

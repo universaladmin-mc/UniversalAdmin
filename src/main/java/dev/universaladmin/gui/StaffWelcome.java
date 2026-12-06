@@ -56,8 +56,9 @@ public final class StaffWelcome implements Listener {
             return;
         }
         player.getPersistentDataContainer().set(WELCOMED, PersistentDataType.BYTE, (byte) 1);
-        player.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("gui.welcome.menu"))));
-        if (player.hasPermission(SETTINGS.value())) {
+        player.sendMessage(ComponentMessages.render(messages.get(player, MessageKey.of("gui.welcome.menu"))));
+        // Their language already, when UniversalAdmin speaks each player's - nothing to switch then.
+        if (player.hasPermission(SETTINGS.value()) && messages.localeOf(player) == null) {
             ownLanguage(player).ifPresent(locale -> player.sendMessage(ComponentMessages.render(
                     messages.get(locale, MessageKey.of("gui.welcome.language"), locale))));
         }

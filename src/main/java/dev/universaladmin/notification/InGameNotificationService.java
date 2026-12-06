@@ -2,6 +2,8 @@ package dev.universaladmin.notification;
 
 import dev.universaladmin.gui.StatusToggleRegistry;
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.LocaleScope;
+import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.permission.PermissionNode;
 import java.time.Duration;
 import java.util.UUID;
@@ -23,25 +25,26 @@ public final class InGameNotificationService implements NotificationService {
     private static final Duration ACTION_BAR_PAUSE = Duration.ofSeconds(3);
 
     private final StatusToggleRegistry statusLine;
+    private final MessageService messages;
 
-    public InGameNotificationService(StatusToggleRegistry statusLine) {
+    public InGameNotificationService(StatusToggleRegistry statusLine, MessageService messages) {
         this.statusLine = statusLine;
+        this.messages = messages;
     }
 
     @Override
     public void notifyPlayer(UUID playerId, Notification notification) {
         Player player = Bukkit.getPlayer(playerId);
         if (player != null) {
-            player.sendMessage(render(notification));
+            player.sendMessage(render(notification, player));
         }
     }
 
     @Override
     public void notifyStaff(PermissionNode requiredPermission, Notification notification) {
-        Component rendered = render(notification);
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (player.hasPermission(requiredPermission.value())) {
-                player.sendMessage(rendered);
+                player.sendMessage(render(notification, player));
             }
         }
     }
@@ -69,7 +72,10 @@ public final class InGameNotificationService implements NotificationService {
         }
     }
 
-    private Component render(Notification notification) {
-        return ComponentMessages.render(notification.message());
+    /** A {@link Notification#localized} one built again in {@code player}'s language. */
+    private Component render(Notification notification, Player player) {
+        String text = notification.localized() == null ? notification.message()
+                : LocaleScope.call(messages.localeOf(player), notification.localized());
+        return ComponentMessages.render(text);
     }
 }

@@ -1,5 +1,6 @@
 package dev.universaladmin.gui;
 
+import dev.universaladmin.localization.LocaleScope;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.dialog.DialogResponseView;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -150,11 +151,14 @@ public final class GuiForm {
          */
         public void open(Player viewer, Component submitLabel, Component cancelLabel,
                 Consumer<Response> onSubmit, Runnable onCancel) {
+            // The answer arrives later, outside the menu - in the language the form was opened in.
+            String locale = LocaleScope.current();
             ActionButton submit = ActionButton.builder(submitLabel)
-                    .action(DialogAction.customClick((view, audience) -> onSubmit.accept(Response.of(view)), singleUse()))
+                    .action(DialogAction.customClick(
+                            (view, audience) -> LocaleScope.run(locale, () -> onSubmit.accept(Response.of(view))), singleUse()))
                     .build();
             ActionButton cancel = ActionButton.builder(cancelLabel)
-                    .action(DialogAction.customClick((view, audience) -> onCancel.run(), singleUse()))
+                    .action(DialogAction.customClick((view, audience) -> LocaleScope.run(locale, onCancel), singleUse()))
                     .build();
             DialogBase base = DialogBase.builder(title)
                     .body(List.copyOf(body))

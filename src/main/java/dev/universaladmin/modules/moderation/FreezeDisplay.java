@@ -2,6 +2,7 @@ package dev.universaladmin.modules.moderation;
 
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.settings.SettingsService;
@@ -103,7 +104,8 @@ public final class FreezeDisplay implements Runnable, AutoCloseable {
     }
 
     private void title(Player player, boolean first) {
-        player.showTitle(Title.title(render("moderation.freeze.title"), render("moderation.freeze.subtitle"), first ? FIRST : AGAIN));
+        LocaleScope.run(messages.localeOf(player), () -> player.showTitle(
+                Title.title(render("moderation.freeze.title"), render("moderation.freeze.subtitle"), first ? FIRST : AGAIN)));
     }
 
     private void marker(Player player, FreezeRuntimeState.Freeze freeze, Collection<? extends Player> online) {

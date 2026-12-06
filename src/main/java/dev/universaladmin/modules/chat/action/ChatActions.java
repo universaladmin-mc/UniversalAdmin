@@ -3,11 +3,12 @@ package dev.universaladmin.modules.chat.action;
 import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
-import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
+import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.chat.StaffChat;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.chat.ChatPermissions;
@@ -21,6 +22,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -126,7 +128,7 @@ public final class ChatActions {
         @Override
         public CompletableFuture<ActionResult<Integer>> execute(ActionContext context, Void input) {
             int lines = settings.get(ChatSettings.CLEAR_LINES);
-            Component notice = ComponentMessages.render(messages.get(MessageKey.of("chat.cleared-broadcast"), context.actor().displayName()));
+            String actor = context.actor().displayName();
             return scheduler.supplyOnMainThread(() -> {
                 int cleared = 0;
                 for (Player player : Bukkit.getOnlinePlayers()) {
@@ -136,7 +138,7 @@ public final class ChatActions {
                         }
                         cleared++;
                     }
-                    player.sendMessage(notice);
+                    player.sendMessage(ComponentMessages.render(messages.get(player, MessageKey.of("chat.cleared-broadcast"), actor)));
                 }
                 return ActionResult.success(cleared, MessageKey.of("chat.clear-done"), Integer.toString(cleared));
             });
@@ -190,22 +192,19 @@ public final class ChatActions {
          * came through ({@code null} if written in game).
          */
         public void deliver(String sender, String message, String server, String via) {
-            String text;
-            if (via == null) {
-                text = server == null
-                        ? messages.get(MessageKey.of("chat.staff.format"), sender, message)
-                        : messages.get(MessageKey.of("chat.staff.format-network"), sender, message, server);
-            } else {
-                text = server == null
-                        ? messages.get(MessageKey.of("chat.staff.format-via"), sender, message, via)
-                        : messages.get(MessageKey.of("chat.staff.format-network-via"), sender, message, server, via);
-            }
-            Component rendered = ComponentMessages.render(text);
+            // Built for each staff member, in their language.
+            Supplier<Component> rendered = () -> ComponentMessages.render(via == null
+                    ? server == null
+                            ? messages.get(MessageKey.of("chat.staff.format"), sender, message)
+                            : messages.get(MessageKey.of("chat.staff.format-network"), sender, message, server)
+                    : server == null
+                            ? messages.get(MessageKey.of("chat.staff.format-via"), sender, message, via)
+                            : messages.get(MessageKey.of("chat.staff.format-network-via"), sender, message, server, via));
             boolean console = settings.get(ChatSettings.STAFF_CHAT_CONSOLE);
             scheduler.runOnMainThread(() -> {
                 for (Player player : Bukkit.getOnlinePlayers()) {
                     if (player.hasPermission(ChatPermissions.STAFF_CHAT.value())) {
-                        player.sendMessage(rendered);
+                        player.sendMessage(LocaleScope.call(messages.localeOf(player), rendered));
                     }
                 }
                 if (console) {

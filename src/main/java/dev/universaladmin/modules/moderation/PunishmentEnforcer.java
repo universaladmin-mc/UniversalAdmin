@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.moderation;
 
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.network.NetworkService;
@@ -43,6 +44,11 @@ public final class PunishmentEnforcer {
         if (target == null) {
             return;
         }
+        // What the target sees, in their language - not the language of the staff member punishing them.
+        LocaleScope.run(messages.localeOf(target), () -> notify(target, punishment));
+    }
+
+    private void notify(Player target, Punishment punishment) {
         switch (punishment.type()) {
             case KICK -> network.disconnect(target, kickScreen(punishment));
             case BAN, TEMP_BAN, IP_BAN -> network.disconnect(target, banScreen(punishment));
@@ -64,6 +70,11 @@ public final class PunishmentEnforcer {
         return punishment.permanent()
                 ? render("moderation.enforcement.banned-permanent", reason(punishment))
                 : render("moderation.enforcement.banned-temp", reason(punishment), expiry(punishment));
+    }
+
+    /** {@link #muteNotice} in {@code player}'s language. */
+    public Component muteNoticeFor(Player player, Punishment punishment) {
+        return LocaleScope.call(messages.localeOf(player), () -> muteNotice(punishment));
     }
 
     /** The notice a muted player gets - when muted and on every blocked message; it says where the mute applies. */

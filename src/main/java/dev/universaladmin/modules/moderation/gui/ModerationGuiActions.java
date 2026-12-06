@@ -52,6 +52,6 @@ final class ModerationGuiActions {
     }
 
     static void notifyError(Player viewer, MessageService messages) {
-        viewer.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("moderation.gui.action.error"))));
+        viewer.sendMessage(ComponentMessages.render(messages.get(viewer, MessageKey.of("moderation.gui.action.error"))));
     }
 }

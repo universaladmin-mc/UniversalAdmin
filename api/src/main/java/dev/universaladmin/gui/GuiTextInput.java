@@ -1,5 +1,6 @@
 package dev.universaladmin.gui;
 
+import dev.universaladmin.localization.LocaleScope;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -64,15 +65,17 @@ public final class GuiTextInput {
             Component cancelLabel,
             Consumer<String> onSubmit,
             Runnable onCancel) {
+        // The answer arrives later, outside the menu - in the language the input was opened in.
+        String locale = LocaleScope.current();
         String inputKey = "value";
 
         ActionButton submit = ActionButton.builder(submitLabel)
                 .action(DialogAction.customClick(
-                        (view, audience) -> onSubmit.accept(nullToEmpty(view.getText(inputKey))),
+                        (view, audience) -> LocaleScope.run(locale, () -> onSubmit.accept(nullToEmpty(view.getText(inputKey)))),
                         singleUse()))
                 .build();
         ActionButton cancel = ActionButton.builder(cancelLabel)
-                .action(DialogAction.customClick((view, audience) -> onCancel.run(), singleUse()))
+                .action(DialogAction.customClick((view, audience) -> LocaleScope.run(locale, onCancel), singleUse()))
                 .build();
 
         DialogBase base = DialogBase.builder(title)

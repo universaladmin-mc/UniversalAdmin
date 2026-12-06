@@ -194,8 +194,9 @@ public final class PerformanceSamplingService {
         }
         state.active = true;
         state.lastFired = now;
-        String text = messages.get(MessageKey.of(messageKey), format(threshold), format(current));
-        notifications.notifyStaff(PerformancePermissions.VIEW, Notification.info(text));
+        String limit = format(threshold);
+        String value = format(current);
+        notifications.notifyStaff(PerformancePermissions.VIEW, Notification.localized(() -> messages.get(MessageKey.of(messageKey), limit, value)));
     }
 
     private String format(double value) {

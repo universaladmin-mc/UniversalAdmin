@@ -7,6 +7,37 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-06
+
+Everyone in their own language.
+
+### Added
+
+- **Language per player**: menus, command replies, notifications and what a
+  punishment tells its target now come in the language of each player's
+  game, if UniversalAdmin has texts in it - en_US, de_DE, or any
+  `lang/<locale>.yml` of your own. Everyone else, broadcasts and the console
+  keep `general.language`. A German admin and an English moderator each read
+  UniversalAdmin in their language at the same time. Off with
+  `general.per-player-language: false`. See
+  [ADR 0029](docs/architecture/decisions/0029-language-per-player.md).
+- Staff notifications - punishments, reports, alts, notes, performance
+  alerts, updates - and the staff chat are built for each recipient in their
+  language.
+
+### Changed
+
+- The first-join hint no longer offers to switch the server's language when
+  the staff member already gets UniversalAdmin in theirs.
+
+### For extension developers
+
+- API 1.9: `LocaleScope` (`current`, `run`, `call`, `wrap`),
+  `MessageService#localeOf(player)` and `#get(player, key, args)`,
+  `Notification#localized(Supplier)`, `CommandInvocation#locale()`.
+  Menu pages, clicks, forms and commands of extensions get the viewer's or
+  sender's language without a change.
+
 ## [1.9.1] - 2026-12-06
 
 ### Fixed

@@ -108,7 +108,7 @@ public final class StaffModeGuardListener implements Listener {
                         Player target = StaffModeTargeting.targetedPlayer(
                                 player, settings.get(ModerationSettings.STAFFMODE_TARGET_RANGE_BLOCKS));
                         if (target == null) {
-                            player.sendActionBar(ComponentMessages.render(guiContext.messages().get(
+                            player.sendActionBar(ComponentMessages.render(guiContext.messages().get(player, 
                                     MessageKey.of("moderation.gui.staffmode.actionbar.no-target"))));
                         } else {
                             useOn(player, tool, target);
@@ -168,7 +168,7 @@ public final class StaffModeGuardListener implements Listener {
     private Optional<PlayersGui> playersGui(Player staff) {
         Optional<PlayersGui> gui = services.get(PlayersGui.class);
         if (gui.isEmpty()) {
-            staff.sendMessage(ComponentMessages.render(guiContext.messages().get(MessageKey.of("command.error.disabled"))));
+            staff.sendMessage(ComponentMessages.render(guiContext.messages().get(staff, MessageKey.of("command.error.disabled"))));
         }
         return gui;
     }

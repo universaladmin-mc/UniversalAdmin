@@ -1,6 +1,7 @@
 package dev.universaladmin.gui;
 
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import java.util.Optional;
@@ -100,6 +101,11 @@ public abstract class AbstractGuiPage implements GuiPage {
      */
     @Override
     public final void open(Player viewer) {
+        // In the viewer's language - also what the page draws later from work the scheduler runs for it.
+        LocaleScope.run(messages.localeOf(viewer), () -> draw(viewer));
+    }
+
+    private void draw(Player viewer) {
         GuiSession session = framework.sessions().sessionFor(viewer.getUniqueId());
         Component title = title(viewer);
         Optional<GuiWindow> reusable = reusableWindow(viewer);

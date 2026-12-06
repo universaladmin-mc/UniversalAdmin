@@ -1,5 +1,7 @@
 package dev.universaladmin.gui;
 
+import dev.universaladmin.localization.LocaleScope;
+import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
 import java.util.ArrayList;
@@ -27,12 +29,14 @@ public final class StatusLine implements Runnable {
     private final Server server;
     private final StatusToggleRegistry toggles;
     private final SettingsService settings;
+    private final MessageService messages;
     private final Logger logger;
 
-    public StatusLine(Server server, StatusToggleRegistry toggles, SettingsService settings, Logger logger) {
+    public StatusLine(Server server, StatusToggleRegistry toggles, SettingsService settings, MessageService messages, Logger logger) {
         this.server = server;
         this.toggles = toggles;
         this.settings = settings;
+        this.messages = messages;
         this.logger = logger;
     }
 
@@ -43,18 +47,21 @@ public final class StatusLine implements Runnable {
         }
         List<StatusToggle> all = toggles.toggles();
         for (Player player : server.getOnlinePlayers()) {
-            if (toggles.statusLinePaused(player.getUniqueId())) {
-                continue;
+            if (!toggles.statusLinePaused(player.getUniqueId())) {
+                LocaleScope.run(messages.localeOf(player), () -> show(player, all));
             }
-            List<Component> on = new ArrayList<>();
-            for (StatusToggle toggle : all) {
-                if (shows(toggle, player)) {
-                    on.add(toggle.label(player).colorIfAbsent(NamedTextColor.GOLD));
-                }
+        }
+    }
+
+    private void show(Player player, List<StatusToggle> all) {
+        List<Component> on = new ArrayList<>();
+        for (StatusToggle toggle : all) {
+            if (shows(toggle, player)) {
+                on.add(toggle.label(player).colorIfAbsent(NamedTextColor.GOLD));
             }
-            if (!on.isEmpty()) {
-                player.sendActionBar(Component.join(JoinConfiguration.separator(SEPARATOR), on));
-            }
+        }
+        if (!on.isEmpty()) {
+            player.sendActionBar(Component.join(JoinConfiguration.separator(SEPARATOR), on));
         }
     }
 

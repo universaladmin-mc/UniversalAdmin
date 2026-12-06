@@ -40,7 +40,7 @@ public final class ReportReminderListener implements Listener {
             if (open > 0) {
                 scheduler.runOnMainThread(() -> {
                     if (player.isOnline()) {
-                        player.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("reports.notify.reminder"), open)));
+                        player.sendMessage(ComponentMessages.render(messages.get(player, MessageKey.of("reports.notify.reminder"), open)));
                     }
                 });
             }

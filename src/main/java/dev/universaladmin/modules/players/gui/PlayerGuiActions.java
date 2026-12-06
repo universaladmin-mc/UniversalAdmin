@@ -35,6 +35,6 @@ final class PlayerGuiActions {
     }
 
     static void notifyError(Player viewer, MessageService messages) {
-        viewer.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("players.gui.action.error"))));
+        viewer.sendMessage(ComponentMessages.render(messages.get(viewer, MessageKey.of("players.gui.action.error"))));
     }
 }

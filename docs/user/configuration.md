@@ -27,6 +27,7 @@ file is formatted anew when that happens (your values and comments stay).
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `general.language` | locale code | `en_US` | Must look like `xx_XX`. Reloadable live. |
+| `general.per-player-language` | boolean | `true` | Menus and messages in the language of each player's game, if UniversalAdmin has texts in it (en_US, de_DE, or your own `lang/<locale>.yml`); everyone else gets `general.language`. See [ADR 0029](../architecture/decisions/0029-language-per-player.md). Reloadable live. |
 
 ## `database`
 
@@ -208,8 +209,17 @@ blocks if you still had the old default. See
 ## Localization
 
 `lang/en_US.yml` is the default and the fallback for every other locale;
-`lang/de_DE.yml` ships alongside it. `general.language` selects the active
-one.
+`lang/de_DE.yml` ships alongside it. `general.language` selects the
+server's language.
+
+**Each player in their own language.** With `general.per-player-language`
+on (the default), every player gets menus, replies and notifications in the
+language of their game, if UniversalAdmin has texts in it - a German admin
+and an English moderator each read their own at the same time. A language of
+your own (`lang/xx_XX.yml`) counts too; a game language without texts gets
+`general.language`. Broadcasts to everyone, texts you typed (maintenance and
+broadcast messages) and the console stay in `general.language`. See
+[ADR 0029](../architecture/decisions/0029-language-per-player.md).
 
 **Your files hold only your texts.** `plugins/UniversalAdmin/lang/<locale>.yml`
 starts out with nothing but an explanation. To change a text, copy its key
@@ -224,12 +234,14 @@ UniversalAdmin's own (of any version) are removed, the texts you changed
 stay. The old file is kept as `lang/<locale>.yml.before-1.7.1`. See
 [ADR 0026](../architecture/decisions/0026-language-files-hold-only-overrides.md).
 
-**Fallback chain** for any single message key: your file for the active
-locale → the built-in copy of that locale → your `en_US.yml` → the built-in
-`en_US` → a visible `[missing: the.key]` marker (logged once).
+**Fallback chain** for any single message key: the player's language
+(your file, then the built-in copy) → the server's language (`general.language`,
+same order) → `en_US` → a visible `[missing: the.key]` marker (logged once).
 
 **Adding a locale:** drop a new `lang/xx_XX.yml` file (anything you skip
-falls back to `en_US`), set `general.language` to match, `/admin reload`.
+falls back to the server's language and `en_US`) and `/admin reload` -
+players whose game runs in it get it right away; set `general.language` to
+match to make it the server's language.
 
 A broken language file (YAML error) is skipped with an error in the
 console - the plugin keeps running with the built-in texts.
