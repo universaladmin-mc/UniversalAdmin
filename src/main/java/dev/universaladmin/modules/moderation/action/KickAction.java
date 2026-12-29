@@ -6,11 +6,9 @@ import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.localization.MessageKey;
-import dev.universaladmin.modules.moderation.ModerationPolicy;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentEnforcer;
 import dev.universaladmin.modules.moderation.PunishmentService;
-import dev.universaladmin.modules.moderation.PunishmentType;
 import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -31,16 +29,14 @@ public final class KickAction implements Action<KickInput, Punishment> {
     private final TaskScheduler scheduler;
     private final PunishmentService punishmentService;
     private final PunishmentEnforcer enforcer;
-    private final ModerationPolicy policy;
     private final NetworkService network;
 
     public KickAction(
-            TaskScheduler scheduler, PunishmentService punishmentService, PunishmentEnforcer enforcer, ModerationPolicy policy,
+            TaskScheduler scheduler, PunishmentService punishmentService, PunishmentEnforcer enforcer,
             NetworkService network) {
         this.scheduler = scheduler;
         this.punishmentService = punishmentService;
         this.enforcer = enforcer;
-        this.policy = policy;
         this.network = network;
     }
 
@@ -51,10 +47,6 @@ public final class KickAction implements Action<KickInput, Punishment> {
 
     @Override
     public CompletableFuture<ActionResult<Punishment>> execute(ActionContext context, KickInput input) {
-        if (!policy.canPunish(context.actor(), PunishmentType.KICK, input.targetId())) {
-            return CompletableFuture.completedFuture(ActionResult.failure(
-                    ActionResult.FailureReason.NOT_PERMITTED, MessageKey.of("moderation.action.policy-denied")));
-        }
         CompletableFuture<ActionResult<Punishment>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
             Player local = Bukkit.getPlayer(input.targetId());
@@ -70,7 +62,7 @@ public final class KickAction implements Action<KickInput, Punishment> {
                             input.template())
                     .whenComplete((punishment, error) -> {
                         if (error != null) {
-                            future.complete(ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, error.getMessage()));
+                            future.complete(ActionResult.internalError(error));
                             return;
                         }
                         scheduler.runOnMainThread(() -> enforcer.enforce(punishment));

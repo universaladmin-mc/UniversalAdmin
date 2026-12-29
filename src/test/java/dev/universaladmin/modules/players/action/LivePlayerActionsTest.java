@@ -18,8 +18,12 @@ import dev.universaladmin.action.ActionRegistry;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.Source;
+import dev.universaladmin.backup.InventoryBackups;
+import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.modules.players.inventory.FakeItem;
 import dev.universaladmin.scheduler.TaskScheduler;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
@@ -151,9 +155,18 @@ class LivePlayerActionsTest {
         when(view.getTopInventory()).thenReturn(grid);
         when(player.getOpenInventory()).thenReturn(view);
 
-        ActionResult<InventoryChangeSummary> result =
-                new ClearPlayerInventoryAction(IMMEDIATE).execute(CONTEXT, new PlayerTargetInput(id)).join();
+        ServiceRegistry services = new ServiceRegistry();
+        List<String> backups = new ArrayList<>();
+        services.register(InventoryBackups.class, (target, reason, by) -> {
+            verify(player, never()).setItemOnCursor(null);
+            assertEquals(1, matrixItems[0][0].getAmount(), "the backup comes before anything is gone");
+            backups.add(reason + " by " + by);
+        });
 
+        ActionResult<InventoryChangeSummary> result =
+                new ClearPlayerInventoryAction(IMMEDIATE, services).execute(CONTEXT, new PlayerTargetInput(id)).join();
+
+        assertEquals(List.of("CLEAR by " + CONTEXT.actor().displayName()), backups);
         verify(player).setItemOnCursor(null);
         ActionResult.Success<InventoryChangeSummary> success = assertInstanceOf(ActionResult.Success.class, result);
         assertEquals(2, success.value().nonEmptyBefore());

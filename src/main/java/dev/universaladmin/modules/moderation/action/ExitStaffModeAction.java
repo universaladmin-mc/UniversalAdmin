@@ -38,7 +38,7 @@ public final class ExitStaffModeAction implements Action<Void, Void> {
                 return;
             }
             staffModeService.exit(player).whenComplete((outcome, error) -> future.complete(error != null
-                    ? ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, error.getMessage())
+                    ? ActionResult.internalError(error)
                     : switch (outcome) {
                         case RESTORED -> ActionResult.success(null, MessageKey.of("moderation.result.staffmode-exit"));
                         case NO_SNAPSHOT -> ActionResult.failure(

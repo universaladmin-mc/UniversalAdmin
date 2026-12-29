@@ -141,14 +141,22 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
 - [x] Minecraft 26.4 and 26.4.1
 - [x] A major version without breaking changes can install itself
 
+## Done - 2.1.0
+
+- [x] **Inventory backups**: a copy of what a player carries at death, on
+      leaving and before staff changes it, to look at and give back
+      ([ADR 0030](docs/architecture/decisions/0030-inventory-backups.md))
+- [x] For extensions: a say in who may act against whom
+      ([ADR 0035](docs/architecture/decisions/0035-guards-in-the-action-pipeline.md))
+
 ## Next - 2.x
 
 New features release by release, no breaking changes.
 
-- [ ] **Inventory backups**: a copy of a player's inventory at death, on
-      leaving and before staff changes it, to look at and give back
 - [ ] **Chat protection**: spam, advertising, word list and capitals, with
       steps from a warning to a mute
+- [ ] **Staff ranks**: a helper cannot punish an admin, and one permission
+      sets up a whole role
 - [ ] **Schedule**: announcements, restarts and commands at set times
 - [ ] **Vault** as an official extension: balance and rank on the player
       profile

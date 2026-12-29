@@ -25,6 +25,7 @@ import java.util.function.Function;
  * @param auditSummary    builds the audit summary text from the input
  * @param auditDetails    builds the audit entry's reason/old-new-value/world-position/metadata/correlation id from input and result - see {@link AuditDetails}
  * @param auditArgs       the values the audit log's translated sentence needs besides actor and target - see {@link Builder#auditArgs}
+ * @param affected        the player it is done to, if any - whom every {@link ActionGuard} is asked about, see {@link Builder#affects}
  */
 public record ActionDefinition<I, R>(
         Action<I, R> action,
@@ -38,7 +39,18 @@ public record ActionDefinition<I, R>(
         boolean auditFailures,
         Function<I, String> auditSummary,
         BiFunction<I, ActionResult<R>, AuditDetails> auditDetails,
-        Function<I, List<?>> auditArgs) {
+        Function<I, List<?>> auditArgs,
+        Function<I, Optional<ActionTarget>> affected) {
+
+    /** The shape before API 2.1 - done to the target, if that is a player. */
+    public ActionDefinition(
+            Action<I, R> action, PermissionNode permission, ActionValidator<I> validator,
+            Function<I, Optional<ActionTarget>> targetExtractor, SelfTargetPolicy selfTargetPolicy, BooleanSupplier enabledCheck,
+            String module, boolean audited, boolean auditFailures, Function<I, String> auditSummary,
+            BiFunction<I, ActionResult<R>, AuditDetails> auditDetails, Function<I, List<?>> auditArgs) {
+        this(action, permission, validator, targetExtractor, selfTargetPolicy, enabledCheck, module, audited, auditFailures,
+                auditSummary, auditDetails, auditArgs, playerIn(targetExtractor));
+    }
 
     /** The shape before API 1.8 - no values for the translated sentence. */
     public ActionDefinition(
@@ -48,6 +60,14 @@ public record ActionDefinition<I, R>(
             BiFunction<I, ActionResult<R>, AuditDetails> auditDetails) {
         this(action, permission, validator, targetExtractor, selfTargetPolicy, enabledCheck, module, audited, auditFailures,
                 auditSummary, auditDetails, input -> List.of());
+    }
+
+    /** An action that answers {@code null} instead of "no target" worked before there were guards. */
+    private static <I> Function<I, Optional<ActionTarget>> playerIn(Function<I, Optional<ActionTarget>> target) {
+        return input -> {
+            Optional<ActionTarget> found = target.apply(input);
+            return found == null ? Optional.empty() : found.filter(any -> ActionTarget.PLAYER_TYPE.equals(any.type()));
+        };
     }
 
     public ActionId id() {
@@ -80,6 +100,8 @@ public record ActionDefinition<I, R>(
         private Function<I, String> auditSummary;
         private BiFunction<I, ActionResult<R>, AuditDetails> auditDetails = (input, result) -> AuditDetails.EMPTY;
         private Function<I, List<?>> auditArgs = input -> List.of();
+        /** {@code null}: whoever the target is. */
+        private Function<I, Optional<ActionTarget>> affected;
 
         private Builder(Action<I, R> action) {
             this.action = action;
@@ -166,9 +188,35 @@ public record ActionDefinition<I, R>(
             return this;
         }
 
+        /**
+         * The player this action is done to - whom every {@link ActionGuard}
+         * is asked about. Without this it is the {@link #target}, if that is
+         * a player, so most actions need nothing here. Say otherwise where
+         * the target is only who the action is <em>about</em>, or where it
+         * depends on the input: teleporting to somebody is not done to them,
+         * fetching them is.
+         *
+         * @since 2.1
+         */
+        public Builder<I, R> affects(Function<I, Optional<ActionTarget>> affected) {
+            this.affected = affected;
+            return this;
+        }
+
+        /**
+         * No guard is asked, although the target is a player - for what
+         * everybody may do to anybody, such as reporting them.
+         *
+         * @since 2.1
+         */
+        public Builder<I, R> affectsNobody() {
+            return affects(input -> Optional.empty());
+        }
+
         public ActionDefinition<I, R> build() {
             return new ActionDefinition<>(action, permission, validator, targetExtractor, selfTargetPolicy,
-                    enabledCheck, module, audited, auditFailures, auditSummary, auditDetails, auditArgs);
+                    enabledCheck, module, audited, auditFailures, auditSummary, auditDetails, auditArgs,
+                    affected == null ? playerIn(targetExtractor) : affected);
         }
     }
 }

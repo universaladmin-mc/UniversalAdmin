@@ -96,6 +96,7 @@ public final class ReportsModule implements Module {
                 .permission(ReportsPermissions.CREATE)
                 .module(module)
                 .target(input -> Optional.of(ActionTarget.player(input.targetId(), input.targetName())))
+                .affectsNobody() // everybody may report anybody, staff included
                 .forbidSelfTarget()
                 .validator(reasonValidator(settings))
                 .auditArgs(input -> List.of(input.targetName(), input.reason()))
@@ -131,7 +132,7 @@ public final class ReportsModule implements Module {
                 .build());
 
         ReportsGuiContext guiContext = new ReportsGuiContext(platform.guiFramework(), platform.messages(), platform.scheduler(),
-                platform.actionExecutor(), reports, platform.playerMenu());
+                platform.actionExecutor(), reports, platform.playerMenu(), platform.services());
         context.registerPage(new ReportListPage(guiContext));
         context.registerPlayerMenuEntry(new ReportsPlayerMenuEntry(guiContext));
         ReportCommands.all(reports, new ReportsGui(guiContext)).forEach(context::registerCommand);

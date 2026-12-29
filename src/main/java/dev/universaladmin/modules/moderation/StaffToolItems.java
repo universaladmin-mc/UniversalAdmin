@@ -115,6 +115,17 @@ public final class StaffToolItems {
         }
     }
 
+    /** Whether {@code player} carries any tool - after a crash they can still be there although nobody is in staff mode. */
+    public boolean carriedBy(Player player) {
+        PlayerInventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            if (toolOf(inventory.getItem(slot)).isPresent()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Takes every tool out of {@code player}'s inventory - ones left over from a crash, nobody keeps them outside staff mode. */
     public void takeFrom(Player player) {
         PlayerInventory inventory = player.getInventory();

@@ -140,6 +140,8 @@ public final class TicketsModule implements Module {
 - `context.subscribe(event -> ...)` - raw `ActionEvent`s (executing,
   executed, failed) including the input and the result, for reacting to what
   happened.
+- `context.registerGuard(...)` (2.1) - a say in who may act against whom, see
+  [below](#7-example-who-may-act-against-whom).
 - `context.platform().services().get(SomeService.class)` - services other
   modules published, e.g. the Reports module's `ReportService`.
 - `ua.network()` - the other servers of a Velocity/BungeeCord network
@@ -196,6 +198,10 @@ public final class TicketsModule implements Module {
   `MessageService#get(player, key, args)` for a message to one player,
   `Notification#localized(() -> ...)` for a notification built in each
   recipient's language. Work on your own threads: `LocaleScope#wrap`.
+- Inventory backups (2.1): before your plugin empties or replaces what a
+  player carries, `services().get(InventoryBackups.class)` stores it, so
+  staff can give it back; `PlayerStatus#ownInventory` says whether what a
+  player carries is theirs, or the tools of staff mode.
 - `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
   in a later version. From 2.0 on the API has the version of UniversalAdmin.
   Do not compare the constant `API_VERSION` yourself: the compiler copies it
@@ -210,6 +216,42 @@ public final class TicketsModule implements Module {
   hub rows, live pages, audit values and migration namespaces are 1.8 -
   UniversalAdmin 1.9; the language scope is 1.9 - UniversalAdmin 1.10; from
   here on both have the same number).
+
+## 7. Example: who may act against whom
+
+UniversalAdmin has no ranks: whoever has the permission may use it on anyone.
+Your extension can add a rule with an `ActionGuard` (since 2.1), registered in
+your module's `onEnable`:
+
+```java
+context.registerGuard((who, action, player) -> {
+    int own = who.actor().playerId() == null
+            ? 0                                             // Discord: no player, the lowest rank
+            : ranks.of(who.actor().playerId());
+    int theirs = player.playerId() == null ? 0 : ranks.of(player.playerId());
+    return theirs > 0 && theirs >= own
+            ? Optional.of(ValidationError.of(FailureReason.NOT_PERMITTED,
+                    MessageKey.of("ranks.too-high"), player.displayName()))
+            : Optional.empty();                             // no objection
+});
+```
+
+- It is asked before every action done to a player - kicking, banning and
+  unbanning, clearing or editing an inventory, gamemode, nickname, moving them
+  to another server and so on, including the actions of other extensions - and
+  from everywhere: menus, commands, templates, Discord. `action` says which
+  one it is, if your rule is not about all of them.
+- It comes on top of the permissions and can only object. The staff member
+  reads your text. If a guard throws, the action does not happen.
+- The console, the plugin itself and players acting on themselves are not
+  asked about.
+- It is often called on the main thread, and the player may be offline: keep
+  what you need in memory, do not load it here.
+- When your plugin is disabled, the rule is gone, and the permissions alone
+  decide again.
+- Your own actions are covered if they name the player as their `target`. If
+  that is not whom the action is done to, say so with
+  `ActionDefinition.Builder#affects`.
 
 ## Reference
 

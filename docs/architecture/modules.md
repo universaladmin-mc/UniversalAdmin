@@ -2,7 +2,7 @@
 
 ## What a module is
 
-A [`Module`](../../src/main/java/dev/universaladmin/module/Module.java) is
+A [`Module`](../../api/src/main/java/dev/universaladmin/module/Module.java) is
 a self-contained unit of functionality: Players, Moderation, later an
 external "Discord Integration" extension. A module registers itself with
 the shared registries (actions, GUI pages, permissions, migrations) and
@@ -25,7 +25,7 @@ needs to be released on disable.
 ## `ModuleDescriptor` - static metadata
 
 Everything knowable about a module without running any of its lifecycle
-methods lives in [`ModuleDescriptor`](../../src/main/java/dev/universaladmin/module/ModuleDescriptor.java),
+methods lives in [`ModuleDescriptor`](../../api/src/main/java/dev/universaladmin/module/ModuleDescriptor.java),
 built once via a small builder:
 
 ```java
@@ -40,14 +40,14 @@ private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, 
 
 - `permissionNamespace` documents that this module's nodes are expected
   under `universaladmin.<permissionNamespace>.*` (see
-  [PermissionNode.core(...)](../../src/main/java/dev/universaladmin/permission/PermissionNode.java));
+  [PermissionNode.core(...)](../../api/src/main/java/dev/universaladmin/permission/PermissionNode.java));
   not enforced today. `settingsNamespace` is the namespace a module would
   register its own settings under (`SettingKey.of(descriptor().settingsNamespace(), ...)`,
   see [docs/development/settings.md](../development/settings.md)) - `Players`
   is the first built-in module to actually use this (`PlayersSettings.GUI_MAX_RESULTS`,
   registered via `context.platform().settingRegistry()` in `PlayersModule#onEnable`),
   alongside the platform-level `core` settings.
-- `icon` is a [`GuiIcon`](../../src/main/java/dev/universaladmin/module/GuiIcon.java)
+- `icon` is a [`GuiIcon`](../../api/src/main/java/dev/universaladmin/module/GuiIcon.java)
   placeholder (a plain material-key string, no Bukkit dependency) resolved
   by the GUI framework's `IconProvider` for a module's main-menu button and
   its own pages - see [gui.md](gui.md) and `PlayersModule`'s
@@ -62,9 +62,9 @@ DISCOVERED --loadAll()--> LOADED --enableAll()--> ENABLED --disableAll()--> DISA
           -----> FAILED             dependency isn't ENABLED) -----> FAILED
 ```
 
-[`ModuleRegistry`](../../src/main/java/dev/universaladmin/module/ModuleRegistry.java)
+[`ModuleRegistry`](../../api/src/main/java/dev/universaladmin/module/ModuleRegistry.java)
 stores every registered module and its current
-[`ModuleState`](../../src/main/java/dev/universaladmin/module/ModuleState.java).
+[`ModuleState`](../../api/src/main/java/dev/universaladmin/module/ModuleState.java).
 It is pure bookkeeping - only
 [`ModuleManager`](../../src/main/java/dev/universaladmin/module/ModuleManager.java)
 drives transitions. `ModuleRegistry` lives on `UniversalAdmin`
@@ -136,7 +136,7 @@ failure.
 
 A module should never leak a Bukkit listener, a scheduled task, or a
 registry entry past its own lifetime.
-[`ModuleResources`](../../src/main/java/dev/universaladmin/module/ModuleResources.java)
+[`ModuleResources`](../../api/src/main/java/dev/universaladmin/module/ModuleResources.java)
 (one instance per module, reachable via `context.resources()`) tracks
 anything registered through it and releases everything - in reverse
 registration order, one failure never blocking the rest - when the module
@@ -170,6 +170,7 @@ not have to repeat them.
 | Performance | `dev.universaladmin.modules.performance` | Complete: cached TPS/MSPT/memory/world/entity sampling on a configurable interval (`PerformanceSamplingService`, never recomputed per GUI render), dashboard, per-world performance view, entity overview (grouped by type/world), short in-memory history, staff alerts on TPS/MSPT/memory thresholds (`NotificationService#notifyStaff`), a deliberately narrow Entity Clear (never players, configurable protected types, preview, confirmation, audit), fine-grained permissions - see [docs/user/modules/performance.md](../user/modules/performance.md) |
 | Reports | `dev.universaladmin.modules.reports` | Complete: `/report`, cooldown/limit, staff notifications and join reminder, reports GUI with claim/resolve/reject and teleports, profile button, audit - see [docs/user/modules/reports.md](../user/modules/reports.md) |
 | Chat | `dev.universaladmin.modules.chat` | Complete: staff chat (command, toggle, `#` prefix), chat lock, slow mode, clear chat, GUI page, audit - see [docs/user/modules/chat.md](../user/modules/chat.md) |
+| Inventory backups | `dev.universaladmin.modules.backups` | Complete: backups on death, quit, join, world change, by interval, by hand and before an inventory is emptied, limits per cause and age, list and detail GUI, restoring everything, a part or single items, waiting restores for offline players, per server in a network, `/admin backup`, `backups`, `restore`, audit - see [docs/user/modules/backups.md](../user/modules/backups.md) |
 | Audit Log | `dev.universaladmin.modules.auditlog` | Complete: filterable GUI, detail page, retention, `/admin audit` - see [docs/user/audit-log.md](../user/audit-log.md) |
 | Settings | `dev.universaladmin.modules.settings` | Complete: settings GUI by section, `/admin settings`, audited `core:settings.set` - see [docs/user/modules/settings.md](../user/modules/settings.md) |
 
@@ -199,11 +200,13 @@ through `Module` instead of as a special case.
 
 ## Cross-module communication
 
-A module never directly accesses another module's internal class. If
-Moderation needs, say, `PlayerService` from Players, it looks it up via
-`context.platform().services().require(PlayerService.class)` - which only
-works once Players has successfully enabled. If that's mandatory (not just
-"nice to have if present"), the dependency additionally belongs in
+A module never uses another module's classes - `ModuleBoundariesTest` fails
+if one is referenced. What a module offers the others is an interface outside
+`modules`, which it registers as a service. If the Staff Mode tools of
+Moderation open a player's inventory, they look up the `PlayerTools` of the
+Players module via `services().get(PlayerTools.class)` each time and say so
+if the module is switched off. If a service is mandatory (`require` instead
+of `get`), the dependency additionally belongs in
 `ModuleDescriptor.dependencies()`, so `ModuleManager` guarantees the
 ordering and a failed Players module cleanly marks the dependent module as
 `FAILED` instead of crashing with a `NoSuchElementException` from

@@ -77,6 +77,24 @@ public sealed interface ActionResult<R> {
         return new Failure<>(reason, message, messageKey, List.of(args), metadata);
     }
 
+    /**
+     * Something failed that nobody could foresee, a database for example. The
+     * user only reads that the details are in the server log; there it is
+     * {@code error} with the innermost cause, which says what really happened
+     * ("[SQLITE_FULL] database or disk is full").
+     *
+     * @since 2.1
+     */
+    static <R> ActionResult<R> internalError(Throwable error) {
+        Throwable cause = error;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        String message = String.valueOf(error.getMessage());
+        return failure(FailureReason.INTERNAL_ERROR,
+                cause == error || message.contains(String.valueOf(cause.getMessage())) ? message : message + " - " + cause);
+    }
+
     /** Broad categories a frontend can use to decide how to present a failure. */
     enum FailureReason {
         VALIDATION,

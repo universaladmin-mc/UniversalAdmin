@@ -458,3 +458,40 @@ survival.
       at all; `%online%` of TAB counts Admin out.
 - [ ] Staff mode → " [Staff]" after the name (tab list and name tag).
 - [ ] `/tab reload` → markers and the nick group come back within a second.
+
+## 29. Inventory backups
+
+- [ ] Player dies with armor, a shulker box and levels → `/admin backups
+      Player` shows the death with message, place and item count; the page
+      looks like the inventory did.
+- [ ] **Restore everything** → exactly the same items, armor and level;
+      Player is told. The list has "Before a restore"; restoring that brings
+      back what Player carried in between.
+- [ ] Restore the same backup again → a warning in the dialog; the command
+      asks for `confirm`.
+- [ ] Click a single item → Player gets a copy, Admin does not. With a full
+      inventory → refused.
+- [ ] The item now says who gave it out; a second click asks first, also with
+      `gui.confirmations` off. **Restore everything** warns about it, the
+      command asks for `confirm`. Two admins clicking the same item → once.
+- [ ] Player offline: restore → "when they join"; the page shows it waiting,
+      a click cancels it. Restore again, Player joins → the items arrive
+      after about two seconds, once.
+- [ ] A plugin item that changes every tick in the inventory, a restore
+      waiting → three rounds, then one message to staff; windows stay open, no
+      "Before a restore" is left behind, the restore still waits.
+- [ ] Kill the server process while a restore is waiting and right after it
+      arrived → after the restart Player has everything exactly once.
+- [ ] Player vanished, Helper without `bypass.vanish` → no **Back up now**, no
+      backup newer than the join, a restore says "when they join" and does not
+      happen before that.
+- [ ] `/admin clearinv Player confirm` → "Before the inventory was cleared"
+      is there and brings everything back.
+- [ ] Admin enters staff mode → "Before staff mode" shows the real
+      inventory. Quit in staff mode → no backup with staff tools. A restore
+      for Admin in staff mode arrives after leaving it.
+- [ ] `keepInventory` on, Player dies → the backup warns that they kept it.
+- [ ] Leave and join without a change → no new backup. Restart with Player
+      online → "Left the server" is there.
+- [ ] Network: a backup from survival, restored on lobby → "on survival";
+      it arrives there. **Everything, but on this server** restores it here.

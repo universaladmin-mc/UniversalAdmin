@@ -279,16 +279,18 @@ platform's `PlayerMenuRegistry` - neither module imports the other, and an
 extension can add its own profile buttons the same way. If Moderation is
 disabled, the button simply isn't there.
 
-## Policy hook (staff hierarchy)
+## Who may punish whom
 
-There is no rank/hierarchy system in UniversalAdmin today, and this module
-does not build one - but every punishing action checks a `ModerationPolicy`
-(`canPunish(actor, type, targetId)`) before persisting anything. The
-default implementation allows everything; `ModerationModule` looks up
-`ServiceRegistry` for an existing `ModerationPolicy` before falling back to
-that default, so a future rank/hierarchy extension (declaring a dependency
-on this module) can register its own policy and every action here picks it
-up automatically, with zero hierarchy logic shipped in this module itself.
+UniversalAdmin has no ranks: whoever has the permission may punish anyone but
+themselves. An extension can add a rule such as "a moderator cannot ban an
+admin". It then counts for everything that is done to a player - punishing
+and lifting punishments, notes, clearing or editing an inventory, gamemode,
+nickname and so on - and from everywhere: menus, commands, templates and
+Discord. If the rule says no, nothing happens and the staff member reads why.
+The console is never refused.
+
+How to write one:
+[Writing an extension](../../extensions/getting-started.md#7-example-who-may-act-against-whom).
 
 ## Permissions
 

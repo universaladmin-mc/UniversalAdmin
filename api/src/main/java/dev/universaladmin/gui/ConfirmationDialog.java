@@ -69,7 +69,7 @@ public final class ConfirmationDialog {
     }
 
     /** "Reopen whatever UniversalAdmin page {@code viewer} has open right now", or {@code null} if none. */
-    private static Runnable callerReopener(Player viewer) {
+    static Runnable callerReopener(Player viewer) {
         java.util.Optional<GuiView> shown = GuiView.of(viewer.getOpenInventory().getTopInventory());
         if (shown.isPresent()) {
             GuiPage caller = shown.get().page();

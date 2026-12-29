@@ -12,7 +12,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
@@ -85,7 +84,7 @@ public final class DefaultAuditService implements AuditService {
             }
         }
         if (target != null && ActionTarget.PLAYER_TYPE.equals(target.type()) && target.displayName() != null) {
-            String real = PlayerNames.real(playerId(target.id()), target.displayName());
+            String real = PlayerNames.real(target.playerId(), target.displayName());
             if (!real.equals(target.displayName())) {
                 metadata.put("target-nick", target.displayName());
                 target = new ActionTarget(target.type(), target.id(), real);
@@ -97,14 +96,6 @@ public final class DefaultAuditService implements AuditService {
         return new AuditEvent(entry.id(), entry.timestamp(), actor, entry.type(), entry.module(), target,
                 entry.source(), entry.success(), entry.reason(), entry.oldValue(), entry.newValue(), entry.world(),
                 entry.position(), entry.summary(), metadata, entry.correlationId());
-    }
-
-    private static UUID playerId(String id) {
-        try {
-            return UUID.fromString(id);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
     }
 
     private AuditEvent withServer(AuditEvent entry) {
