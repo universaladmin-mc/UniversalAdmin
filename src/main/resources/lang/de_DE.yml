@@ -1400,6 +1400,8 @@ audit:
         last-24h: "<aqua>Letzte 24 Stunden"
         last-7d: "<aqua>Letzte 7 Tage"
         all-time: "<aqua>Gesamter Zeitraum"
+    # Unter einem langen Wert: {0} Zeilen fehlen.
+    show-all: "<yellow>{0} weitere Zeilen - klicke, um alles im Chat zu lesen"
     field:
       actor: "<gray>Akteur"
       action: "<gray>Aktion"

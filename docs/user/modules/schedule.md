@@ -252,6 +252,11 @@ Every server runs its tasks itself:
 ## Audit log
 
 What staff do - create, change, delete, switch, run, skip, postpone - is
-recorded under their name. What the schedule does is recorded as
-**UniversalAdmin**: the task that ran, and what it did (the restart, the
-clean-up ...) like the same action by hand.
+recorded under their name. For a task that was created, changed or deleted
+the entry holds all of it: every command and text, when, and on which server,
+and for a change also what it was before.
+
+What the schedule does is recorded as **UniversalAdmin**: one entry says that
+the task ran - with a countdown, when that begins -, and what it did has its
+own like the same action by hand (the clean-up, the maintenance ...). A
+restart, a message and console commands have the first one only.

@@ -29,6 +29,9 @@ public final class AuditTexts {
     /** Last parts of a text key that say nothing about what it names. */
     private static final Set<String> GENERIC = Set.of("name", "title", "label", "text");
 
+    /** Longer lines of a value are broken. */
+    private static final int LINE = 60;
+
     private AuditTexts() {
     }
 
@@ -51,6 +54,25 @@ public final class AuditTexts {
             }
         }
         return Component.text(event.actor().displayName() + ": " + event.summary());
+    }
+
+    /**
+     * A stored value as lines of an item's description, with its own line
+     * breaks. What was planned can be twenty commands long.
+     */
+    static List<String> lines(String value) {
+        List<String> lines = new ArrayList<>();
+        for (String part : value.split("\\R")) {
+            String rest = part;
+            while (rest.length() > LINE) {
+                int space = rest.lastIndexOf(' ', LINE);
+                int end = space <= 0 ? LINE : space;
+                lines.add(rest.substring(0, end));
+                rest = rest.substring(end).stripLeading();
+            }
+            lines.add(rest);
+        }
+        return lines;
     }
 
     /** Whether the stored metadata key is one of the sentence's values - not shown again among the details. */

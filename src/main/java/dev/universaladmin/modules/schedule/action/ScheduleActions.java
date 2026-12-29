@@ -19,6 +19,8 @@ import dev.universaladmin.schedule.TaskOutcome;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -39,6 +41,9 @@ public final class ScheduleActions {
     public static final ActionId RUN = ActionId.core("schedule.run");
     public static final ActionId SKIP = ActionId.core("schedule.skip");
     public static final ActionId POSTPONE = ActionId.core("schedule.postpone");
+
+    /** Under this name the result of changing or deleting a task holds the task as it was before - for the audit log. */
+    public static final String BEFORE = "before";
 
     /** @param name the task's name, for the audit log - it may be gone when the entry is written */
     public record TaskInput(long id, String name) {
@@ -143,16 +148,17 @@ public final class ScheduleActions {
                             ActionResult.FailureReason.CONFLICT, MessageKey.of("schedule.error.name-taken"), draft.name())));
         }
 
-        protected final ActionResult<ScheduledTask> saved(ScheduledTask task, String key, String locale) {
+        /** @param before the task so far, or {@code null} for a new one */
+        protected final ActionResult<ScheduledTask> saved(ScheduledTask task, ScheduledTask before, String key, String locale) {
             // The database answers on its own thread, which does not know who asked in which language.
             return LocaleScope.call(locale, () -> {
                 String plan = texts.plan(task.plan());
                 Optional<Instant> later = schedule.task(task.id()).filter(view -> view.next() != null && view.kind() != null
                         && rules.startsLate(task.plan(), view.kind(), task.server(), schedule.now(), schedule.zone(), schedule.quietUntil()))
                         .map(TaskView::next);
-                return later.isEmpty() ? ActionResult.success(task, MessageKey.of(key), task.name(), plan)
-                        : ActionResult.success(task, MessageKey.of(key + "-later"), task.name(), plan,
-                                texts.moment(later.get(), schedule.now(), schedule.zone()));
+                return new ActionResult.Success<>(task, before == null ? Map.of() : Map.of(BEFORE, before),
+                        MessageKey.of(later.isEmpty() ? key : key + "-later"), later.isEmpty() ? List.of(task.name(), plan)
+                                : List.of(task.name(), plan, texts.moment(later.get(), schedule.now(), schedule.zone())));
             });
         }
     }
@@ -167,7 +173,7 @@ public final class ScheduleActions {
         protected CompletableFuture<ActionResult<ScheduledTask>> onMainThread(ActionContext context, TaskDraft draft) {
             String locale = LocaleScope.current();
             return check(context, draft, 0, null).map(this::refused).orElseGet(() -> schedule.create(draft, context.actor().displayName())
-                    .thenApply(task -> saved(task, "schedule.done.created", locale)));
+                    .thenApply(task -> saved(task, null, "schedule.done.created", locale)));
         }
     }
 
@@ -188,7 +194,7 @@ public final class ScheduleActions {
             return rules.checkServer(found.get().task().server(), context.actor()::hasPermission)
                     .or(() -> check(context, input.draft(), input.id(), found.get().task().plan())).map(this::refused)
                     .orElseGet(() -> schedule.edit(input.id(), input.draft())
-                            .thenApply(task -> task.map(changed -> saved(changed, "schedule.done.edited", locale))
+                            .thenApply(task -> task.map(changed -> saved(changed, found.get().task(), "schedule.done.edited", locale))
                                     .orElseGet(() -> gone(input.draft().name()))));
         }
     }
@@ -212,8 +218,9 @@ public final class ScheduleActions {
             if (refusal.isPresent()) {
                 return refused(refusal.get());
             }
-            return schedule.delete(input.id()).thenApply(done -> ActionResult.success(
-                    null, MessageKey.of("schedule.done.deleted"), task.get().task().name()));
+            ScheduledTask before = task.get().task();
+            return schedule.delete(input.id()).thenApply(done -> new ActionResult.Success<>(
+                    null, Map.of(BEFORE, before), MessageKey.of("schedule.done.deleted"), List.of(before.name())));
         }
     }
 

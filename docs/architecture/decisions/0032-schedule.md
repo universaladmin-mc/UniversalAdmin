@@ -132,6 +132,10 @@ happen twice, and a network of servers sharing one database.
   it in their language. The same reason is repeated after an hour at the
   earliest: a task every minute must not fill the chat. A run by hand answers
   whoever started it.
+- **The audit log holds the whole task**, before and after: a name and a plan
+  do not say that it makes somebody an operator. Nothing is shortened, since
+  the command that matters may be the last of twenty; the menu shows the
+  beginning and prints the rest on a click.
 - **The last ten runs are part of the state**, one JSON column of the same
   row. They are only shown, never searched or counted, are written together
   with everything else about a run, and need no cleaning up; the audit log

@@ -31,6 +31,7 @@ import java.time.Clock;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -125,16 +126,18 @@ public final class ScheduleModule implements Module {
         context.resources().closeable(() -> network.unsubscribe(topic, listener));
     }
 
-    private static void registerActions(
+    static void registerActions(
             ModuleContext context, ScheduleService service, Kinds kinds, TaskRules rules, ScheduleTexts texts, TaskScheduler scheduler) {
         String module = ID.key().name();
+        NetworkService network = context.platform().network();
+        Function<ScheduledTask, String> recorded = task -> texts.recorded(task, network.enabled());
         context.registerAction(ActionDefinition.builder(new ScheduleActions.Create(service, rules, texts, scheduler))
                 .permission(SchedulePermissions.MANAGE)
                 .module(module)
                 .target(draft -> target("new", draft.name()))
                 .auditArgs(draft -> List.of(kind(kinds, draft.kind())))
                 .auditSummary(draft -> "Created the scheduled task " + draft.name() + " (" + draft.plan().encode() + ")")
-                .auditDetails((draft, result) -> AuditDetails.builder().newValue(draft.plan().encode()).build())
+                .auditDetails((draft, result) -> changed(result, recorded))
                 .build());
         context.registerAction(ActionDefinition.builder(new ScheduleActions.Edit(service, rules, texts, scheduler))
                 .permission(SchedulePermissions.MANAGE)
@@ -142,11 +145,12 @@ public final class ScheduleModule implements Module {
                 .target(input -> target(input.id(), input.draft().name()))
                 .auditArgs(input -> List.of(kind(kinds, input.draft().kind())))
                 .auditSummary(input -> "Changed the scheduled task " + input.draft().name() + " (" + input.draft().plan().encode() + ")")
-                .auditDetails((input, result) -> AuditDetails.builder().newValue(input.draft().plan().encode()).build())
+                .auditDetails((input, result) -> changed(result, recorded))
                 .build());
-        context.registerAction(byName(new ScheduleActions.Delete(service, rules, scheduler), "Deleted the scheduled task "));
-        context.registerAction(byName(new ScheduleActions.Toggle(true, service, rules, scheduler), "Switched on the scheduled task "));
-        context.registerAction(byName(new ScheduleActions.Toggle(false, service, rules, scheduler), "Switched off the scheduled task "));
+        context.registerAction(byName(new ScheduleActions.Delete(service, rules, scheduler), "Deleted the scheduled task ")
+                .auditDetails((input, result) -> changed(result, recorded)).build());
+        context.registerAction(byName(new ScheduleActions.Toggle(true, service, rules, scheduler), "Switched on the scheduled task ").build());
+        context.registerAction(byName(new ScheduleActions.Toggle(false, service, rules, scheduler), "Switched off the scheduled task ").build());
         context.registerAction(ActionDefinition.builder(new ScheduleActions.Skip(service, rules, texts, scheduler))
                 .permission(SchedulePermissions.MANAGE)
                 .module(module)
@@ -173,14 +177,21 @@ public final class ScheduleModule implements Module {
                 .build());
     }
 
-    private static <R> ActionDefinition<ScheduleActions.TaskInput, R> byName(
+    /** The task before and after: a name and a plan do not say that it makes somebody an operator. */
+    private static AuditDetails changed(ActionResult<?> result, Function<ScheduledTask, String> recorded) {
+        return !(result instanceof ActionResult.Success<?> success) ? AuditDetails.EMPTY : AuditDetails.builder()
+                .oldValue(success.metadata().get(ScheduleActions.BEFORE) instanceof ScheduledTask before ? recorded.apply(before) : null)
+                .newValue(success.value() instanceof ScheduledTask after ? recorded.apply(after) : null)
+                .build();
+    }
+
+    private static <R> ActionDefinition.Builder<ScheduleActions.TaskInput, R> byName(
             Action<ScheduleActions.TaskInput, R> action, String summary) {
         return ActionDefinition.builder(action)
                 .permission(SchedulePermissions.MANAGE)
                 .module(ID.key().name())
                 .target(input -> target(input.id(), input.name()))
-                .auditSummary(input -> summary + input.name())
-                .build();
+                .auditSummary(input -> summary + input.name());
     }
 
     private static Optional<ActionTarget> target(Object id, String name) {

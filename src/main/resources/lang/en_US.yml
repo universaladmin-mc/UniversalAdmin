@@ -1403,6 +1403,8 @@ audit:
         last-24h: "<aqua>Last 24 Hours"
         last-7d: "<aqua>Last 7 Days"
         all-time: "<aqua>All Time"
+    # Below a long value: {0} lines are missing.
+    show-all: "<yellow>{0} more lines - click to read all of it in the chat"
     field:
       actor: "<gray>Actor"
       action: "<gray>Action"

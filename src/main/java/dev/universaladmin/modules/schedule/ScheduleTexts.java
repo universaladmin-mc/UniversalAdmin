@@ -152,10 +152,34 @@ public final class ScheduleTexts {
         return kinds.get(task.kind()).map(kind -> kind.details(task.options())).orElse(List.of());
     }
 
+    /**
+     * A task for the audit log, in the server's language: what it does with
+     * everything that was entered, when, and where. Nothing is shortened -
+     * the one console command that matters may be the last of twenty.
+     *
+     * @param inNetwork whether there are other servers it could run on
+     */
+    public String recorded(ScheduledTask task, boolean inNetwork) {
+        return LocaleScope.call(null, () -> {
+            StringBuilder text = new StringBuilder(task.name()).append(": ").append(kind(task.kind())).append(", ").append(plan(task.plan()));
+            if (inNetwork) {
+                text.append('\n').append(plain(task.server() == null ? text("schedule.gui.about-all-servers")
+                        : text("schedule.gui.about-server", task.server())));
+            }
+            task.options().values().forEach((option, value) -> text.append('\n').append(option).append(value.indexOf('\n') < 0 ? ": " : ":\n")
+                    .append(value));
+            return text.toString();
+        });
+    }
+
+    private static String plain(String markup) {
+        return PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(markup));
+    }
+
     /** An outcome without colours: it may come from another module, and each status has one colour here. */
     public String result(TaskOutcome outcome) {
         return messages.has(outcome.key())
-                ? PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(outcome.text(messages)))
+                ? plain(outcome.text(messages))
                 : text("schedule.result.no-details");
     }
 

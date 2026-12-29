@@ -257,6 +257,7 @@ audit.gui.result.failure	8ebad730ee599d60
 audit.gui.result.success	c342ced5494657b4
 audit.gui.row.details	ed8ac710d9fbd54b
 audit.gui.row.entry	194b65c66f44757f
+audit.gui.show-all	5c4e3c8d7714dbd0
 audit.gui.source.api	c8e5998f6a3955c2
 audit.gui.source.command	c8505b89f048a581
 audit.gui.source.extension	818678a7b5998cef
