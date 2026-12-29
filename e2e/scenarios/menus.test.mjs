@@ -38,6 +38,39 @@ suite('menus', ({ server, scenario }) => {
     assert.ok(!guest.menu.isOpen)
   })
 
+  scenario.knownBug('a page left while its button is still working does not come back',
+    'pages reopen themselves when an action is done, without checking whether they are still open', async () => {
+    const admin = await server.join('LeftThePage', { op: true })
+    const other = t('gui.main-menu.title')
+    const world = t('worlds.gui.home.title')
+    const ways = {
+      'closing the menu': { leave: () => admin.menu.close(), still: () => !admin.menu.isOpen },
+      'opening the main menu': { leave: () => admin.open('/admin', other), still: () => admin.menu.isOpen && appearsIn(other, admin.menu.title) }
+    }
+    const back = []
+    for (const [way, { leave, still }] of Object.entries(ways)) {
+      await admin.open('/admin', other)
+      await admin.menu.open(t('menu.core.worlds.name'), world)
+      await admin.menu.open(/^world$/, /^world$/)
+      const spawn = admin.menu.items.find(item => item.lore.some(line => appearsIn(t('worlds.gui.buttons.set-spawn'), line)))
+      const since = admin.now()
+      // A slow database: the button is only done when its entry in the audit log is written.
+      const lock = server.lockDatabase()
+      try {
+        await admin.menu.clickSlot(spawn.slot)
+        await server.tick()
+        await leave()
+        assert.ok(still(), way)
+      } finally {
+        lock.release()
+      }
+      await admin.sees(t('worlds.result.spawn-set', ANY, ANY), { since })
+      await sleep(1_500)
+      if (!still()) back.push(`${way}: ${admin.menu}`)
+    }
+    assert.deepEqual(back, [], 'the page opened again by itself')
+  })
+
   scenario('every page and form behind the menus opens without an error', async () => {
     await fill(server, 'en')
     const crawler = new Crawler(await server.join('Crawl_en', { op: true }), t)
