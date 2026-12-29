@@ -1587,6 +1587,7 @@ schedule.result.error	834a806855af4d5a
 schedule.result.failed-with	a00644508de97e85
 schedule.result.kind-gone	0ca4b366ba6346d7
 schedule.result.missed	14b24270722c00f1
+schedule.result.no-details	90efdaa61b670553
 schedule.result.postponed	5f4486a590a957a9
 schedule.suggestion.lag.description	a14d1103a185838c
 schedule.suggestion.lag.name	354e23131a2d6555

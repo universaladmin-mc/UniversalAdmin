@@ -2378,6 +2378,8 @@ schedule:
     postponed: "von {0} verschoben"
     missed: "verpasst - der Server lief nicht"
     kind-gone: "abgesagt - das Modul oder die Erweiterung dafür wurde ausgeschaltet"
+    # Anstelle dessen, was eine Erweiterung über den Lauf sagte, wenn die Erweiterung weg ist.
+    no-details: "Einzelheiten kennt nur die fehlende Erweiterung"
     failed-with: "{0}"
     error: "unerwarteter Fehler - Details stehen im Server-Log"
   # An das Team mit Rechten für den Zeitplan, während eines Countdowns: {1} ist die Art der Aufgabe, z. B. Neustart.

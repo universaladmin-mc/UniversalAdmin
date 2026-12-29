@@ -103,7 +103,8 @@ public record ScheduleGui(
 
     /** An outcome without colours: it may come from another module, and each status has one colour here. */
     public String result(TaskOutcome outcome) {
-        return plain(outcome.text(messages));
+        return messages.has(outcome.key()) ? plain(outcome.text(messages))
+                : messages.get(MessageKey.of("schedule.result.no-details"));
     }
 
     static String plain(String message) {

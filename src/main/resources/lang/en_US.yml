@@ -2381,6 +2381,8 @@ schedule:
     postponed: "postponed by {0}"
     missed: "missed - the server was not running"
     kind-gone: "called off - its module or extension was switched off"
+    # Instead of what an extension said about the run, once the extension is gone.
+    no-details: "only the missing extension knows the details"
     failed-with: "{0}"
     error: "unexpected error - the details are in the server log"
   # To staff who may manage the schedule, during a countdown: {1} is the kind of task, e.g. Restart.
