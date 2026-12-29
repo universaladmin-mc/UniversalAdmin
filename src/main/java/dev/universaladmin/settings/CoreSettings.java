@@ -1,5 +1,6 @@
 package dev.universaladmin.settings;
 
+import dev.universaladmin.login.UncheckedLogin;
 import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.DatabaseType;
 import java.time.Duration;
@@ -30,6 +31,9 @@ public final class CoreSettings {
     public static final SettingKey<String> DATABASE_PASSWORD = SettingKey.of("core", "database.password");
     public static final SettingKey<Boolean> DATABASE_SSL = SettingKey.of("core", "database.ssl");
     public static final SettingKey<Integer> DATABASE_POOL_SIZE = SettingKey.of("core", "database.pool-size");
+    /** Applied by {@code login.LoginGuard} - see ADR 0033. */
+    public static final SettingKey<UncheckedLogin> DATABASE_WHEN_LOGIN_CHECK_FAILS =
+            SettingKey.of("core", "database.when-login-check-fails");
 
     public static final SettingKey<Boolean> GUI_CONFIRMATIONS = SettingKey.of("core", "gui.confirmations");
     public static final SettingKey<Boolean> GUI_STATUS_LINE = SettingKey.of("core", "gui.status-line");
@@ -254,6 +258,10 @@ public final class CoreSettings {
         registry.register(SettingDefinition.builder(DATABASE_POOL_SIZE, SettingTypes.INTEGER, 10)
                 .validator(SettingValidators.intRange(1, 100))
                 .requiresRestart(true)
+                .build());
+        registry.register(SettingDefinition.builder(
+                        DATABASE_WHEN_LOGIN_CHECK_FAILS, SettingTypes.enumOf(UncheckedLogin.class), UncheckedLogin.REFUSE)
+                .description("While the database does not answer, nobody can tell who is banned: refuse the login (try again in a moment) or allow it.")
                 .build());
     }
 

@@ -82,7 +82,7 @@ password and everything else can be read on the way.
 
 ## Changing the type
 
-Every `database.*` key requires a restart to take effect - see
+Every `database.*` key about the connection requires a restart to take effect - see
 [Configuration](configuration.md#database). Switching `type` does **not**
 migrate existing data between SQLite and MySQL; UniversalAdmin starts the
 new database empty (its own migrations create the tables, but not the rows)
@@ -98,6 +98,43 @@ reduced, storage-less mode. Check the server log for the error, fix the
 [docs/architecture/storage.md#health](../architecture/storage.md#health)
 for why UniversalAdmin is deliberately strict about this instead of
 limping along.
+
+## When the database stops answering
+
+A database can fail while the server runs: the MySQL server restarts, a
+backup tool locks the SQLite file, the disk is full. Bans, freezes and
+temporary whitelist entries are in there, so during that time UniversalAdmin
+cannot tell whether someone who logs in may join. It waits up to 5 seconds
+for an answer, then this setting decides:
+
+```yaml
+database:
+  when-login-check-fails: refuse   # or: allow
+```
+
+- **`refuse`** (default): the player reads that the server cannot check
+  logins right now and that they should try again in a moment. Usually the
+  next try works.
+- **`allow`**: they join unchecked - banned players too, and they stay until
+  someone kicks them.
+
+`refuse` is the default because the usual hiccup lasts seconds: turning
+someone away costs them a second click, letting a griefer back in can cost
+your spawn. And while the database is down, staff cannot ban or mute anyone
+either. If it is down for longer, nobody new gets in, you included. Players
+who are online stay online. Fix the database, or open the server from the
+console: `/admin settings set database.when-login-check-fails allow`. It applies
+right away. `allow` is fine for a private server without a ban list.
+
+The server log has one line per login, with what the database answered:
+
+```
+Refused the login of Steve: the database could not be asked about bans (no
+answer within 5 seconds). See database.when-login-check-fails in config.yml.
+```
+
+On a network, the proxy plugins have a setting of their own - see
+[Network](network.md).
 
 ## Backups
 

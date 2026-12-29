@@ -9,6 +9,7 @@ import dev.universaladmin.action.ValidationError;
 import dev.universaladmin.core.PlayerDirectory;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.login.LoginGuard;
 import dev.universaladmin.module.GuiIcon;
 import dev.universaladmin.module.MenuGroup;
 import dev.universaladmin.module.Module;
@@ -111,7 +112,7 @@ public final class NickModule implements Module {
                 .build());
 
         context.registerListener(new NickListener(service, state, view, platform.network(), platform.actionExecutor(),
-                platform.messages(), context.logger()));
+                platform.messages(), platform.services().require(LoginGuard.class)));
         NetworkListener remoteChange = service::onNetworkChange;
         platform.network().subscribe(NickService.NETWORK_TOPIC, remoteChange);
         context.resources().closeable(() -> platform.network().unsubscribe(NickService.NETWORK_TOPIC, remoteChange));

@@ -53,13 +53,18 @@ the file but did not reload yet survive an in-game change.
 | `database.password` | string | `""` | yes |
 | `database.ssl` | boolean | `true` | yes |
 | `database.pool-size` | integer, 1-100 | `10` | yes |
+| `database.when-login-check-fails` | `refuse` \| `allow` | `refuse` | no |
 
 `type: mysql` is also used for MariaDB - the bundled driver speaks
 MariaDB's wire protocol, which MySQL servers accept too, so there's no
-separate `mariadb` value. All database settings require a restart: a live
+separate `mariadb` value. The settings of the connection require a restart: a live
 connection-pool swap mid-session is exactly the kind of "unsafe to change
 live" setting `/admin reload` deliberately refuses to attempt (see
 [Reload](#reload)).
+
+`when-login-check-fails` decides about players who log in while the database
+gives no answer, so nobody can tell whether they are banned - see
+[Database](database.md#when-the-database-stops-answering).
 
 See [Database](database.md) for SQLite vs. MySQL/MariaDB in more depth -
 when to use which, setting up a MySQL user, what happens if the database
@@ -78,7 +83,7 @@ is unreachable at startup, and backups.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `audit.enabled` | boolean | `true` | Whether `AuditService` records events. Reloadable live. |
+| `audit.enabled` | boolean | `true` | Whether admin actions are stored in the audit log. Extensions that forward them, like Discord, work either way. Reloadable live. |
 | `audit.retention-days` | integer | `0` | How many days of audit history to keep; `0` = unlimited (never deleted). Cleanup runs hourly via `AuditLogModule`, not on every tick - see [docs/user/audit-log.md](audit-log.md#retention). |
 
 ## `modules`
@@ -95,7 +100,7 @@ is unreachable at startup, and backups.
 | `modules.worlds` | boolean | `true` | yes |
 | `modules.whitelist` | boolean | `true` | yes |
 | `modules.performance` | boolean | `true` | yes |
-| `modules.audit` | boolean | `true` | Controls the **Audit Log** module (its GUI/commands over `AuditService`) - not the same as `audit.enabled` above, which controls whether `AuditService` records anything at all. |
+| `modules.audit` | boolean | `true` | Controls the **Audit Log** module (its GUI/commands over `AuditService`) - not the same as `audit.enabled` above, which controls whether anything is stored at all. |
 | `modules.settings` | boolean | `true` | yes |
 
 Setting one to `false` means that module is never even registered with

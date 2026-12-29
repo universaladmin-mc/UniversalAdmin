@@ -178,8 +178,7 @@ public final class ProxyChecks {
                             + (settings.allowOnError() ? " - letting them in, the servers check again on join." : ""));
                 }
                 if (!settings.allowOnError()) {
-                    refusals.add(new Refusal(Kind.CHECK_FAILED,
-                            Component.text("The login check is unavailable right now - please try again in a minute."), null));
+                    refusals.add(new Refusal(Kind.CHECK_FAILED, ProxyText.render(settings.checkUnavailable()), null));
                     return refusals;
                 }
             }

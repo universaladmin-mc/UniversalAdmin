@@ -4,12 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.universaladmin.core.id.Key;
 import dev.universaladmin.storage.jdbc.DataSourceFactory;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Map;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
@@ -226,6 +228,15 @@ public class MigrationRunnerTest {
     /** The server was killed (or the disk was full) halfway through a migration on its first start. */
     @Test
     void aMigrationThatStoppedHalfwayStartsAgainFromTheBeginning(@TempDir Path dir) throws Exception {
+        stopsHalfwayAndStartsAgain(dir, "");
+    }
+
+    @Test
+    void soDoesOneOfABuiltInModuleWithItsOwnNumbering(@TempDir Path dir) throws Exception {
+        stopsHalfwayAndStartsAgain(dir, "core:backups");
+    }
+
+    private static void stopsHalfwayAndStartsAgain(Path dir, String namespace) throws Exception {
         DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("test.db"), dir);
         try {
             java.util.concurrent.atomic.AtomicBoolean interrupted = new java.util.concurrent.atomic.AtomicBoolean(true);
@@ -233,6 +244,11 @@ public class MigrationRunnerTest {
                 @Override
                 public int version() {
                     return 1;
+                }
+
+                @Override
+                public String namespace() {
+                    return namespace;
                 }
 
                 @Override
@@ -252,12 +268,12 @@ public class MigrationRunnerTest {
                 }
             };
             MigrationRunner first = new MigrationRunner(dataSource, Logger.getLogger("test"));
-            first.register(twoSteps);
+            first.register(twoSteps, Key.core("backups"));
             assertThrows(IllegalStateException.class, first::runPending);
 
             interrupted.set(false);
             MigrationRunner restarted = new MigrationRunner(dataSource, Logger.getLogger("test"));
-            restarted.register(twoSteps);
+            restarted.register(twoSteps, Key.core("backups"));
             restarted.runPending();
 
             try (Connection connection = dataSource.getConnection();
@@ -265,6 +281,50 @@ public class MigrationRunnerTest {
                 assertTrue(connection.getAutoCommit());
                 statement.execute("INSERT INTO widgets (id, name) VALUES (1, 'x')");
             }
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    /** A new built-in module counts for itself: its failure is put down to it, everyone else's tables are there. */
+    @Test
+    void aFailureIsPutDownToTheModuleItBelongsTo(@TempDir Path dir) throws Exception {
+        DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("test.db"), dir);
+        try {
+            java.util.List<String> ran = new java.util.ArrayList<>();
+            var broken = new java.util.concurrent.atomic.AtomicBoolean(true);
+            MigrationRunner runner = new MigrationRunner(dataSource, Logger.getLogger("test"));
+            runner.register(new NamespacedMigration("core:backups", 1, ran), Key.core("backups"));
+            runner.register(new BrokenMigration("core:backups", 2, broken), Key.core("backups"));
+            runner.register(new NamespacedMigration("core:backups", 3, ran), Key.core("backups"));
+            runner.register(new NamespacedMigration("core:schedule", 1, ran), Key.core("schedule"));
+            runner.register(new NamespacedMigration("", 1000, ran), Key.core("players"));
+
+            Map<Key, RuntimeException> failures = runner.runPendingByOwner();
+
+            assertEquals(java.util.List.of(":1000", "core:backups:1", "core:schedule:1"), ran);
+            assertEquals(java.util.Set.of(Key.core("backups")), failures.keySet());
+            assertEquals("Migration core:backups:2 failed", failures.get(Key.core("backups")).getMessage());
+            // Reported once - an extension that starts later is not told about it.
+            runner.register(new NamespacedMigration("late", 1, ran), Key.of("late", "main"));
+            assertEquals(Map.of(), runner.runPendingByOwner());
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    @Test
+    void aFailureThatBelongsToNobodyIsStillThrown(@TempDir Path dir) throws Exception {
+        DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("test.db"), dir);
+        try {
+            var broken = new java.util.concurrent.atomic.AtomicBoolean(true);
+            MigrationRunner shared = new MigrationRunner(dataSource, Logger.getLogger("test"));
+            shared.register(new BrokenMigration("", 1000, broken), Key.core("players"));
+            assertThrows(IllegalStateException.class, shared::runPendingByOwner);
+
+            MigrationRunner unowned = new MigrationRunner(dataSource, Logger.getLogger("test"));
+            unowned.register(new BrokenMigration("somebody", 1, broken));
+            assertThrows(IllegalStateException.class, unowned::runPendingByOwner);
         } finally {
             ((AutoCloseable) dataSource).close();
         }
