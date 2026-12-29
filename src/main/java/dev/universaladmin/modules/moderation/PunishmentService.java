@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * Application service for the Moderation module - the layer between
@@ -26,9 +27,16 @@ public final class PunishmentService {
     private static final int ALL_IN_FORCE = 1000;
 
     private final PunishmentRepository repository;
+    private final Supplier<String> server;
 
     public PunishmentService(PunishmentRepository repository) {
+        this(repository, () -> null);
+    }
+
+    /** @param server the name of this server in a network, to be written down with every punishment, or {@code null} */
+    public PunishmentService(PunishmentRepository repository, Supplier<String> server) {
         this.repository = repository;
+        this.server = server;
     }
 
     /** Persists a new punishment. {@code expiresAt == null} means permanent. */
@@ -50,7 +58,7 @@ public final class PunishmentService {
             PunishmentType type, UUID targetId, String targetLastKnownName, String targetIp,
             UUID actorId, String actorName, String reason, Instant expiresAt, String template, MuteKind muteKind) {
         return repository.save(Punishment.issue(type, targetId, targetLastKnownName, targetIp, actorId, actorName, reason, expiresAt,
-                template, muteKind));
+                template, muteKind).issuedOn(server.get()));
     }
 
     /** Records a kick for history - see {@link Punishment#kick}. Kicking the live player is the action's own responsibility. */
@@ -62,7 +70,7 @@ public final class PunishmentService {
     /** Like {@link #recordKick(UUID, String, UUID, String, String)}, tagged with a punishment template ({@code null} = none). */
     public CompletableFuture<Punishment> recordKick(
             UUID targetId, String targetLastKnownName, UUID actorId, String actorName, String reason, String template) {
-        return repository.save(Punishment.kick(targetId, targetLastKnownName, actorId, actorName, reason, template));
+        return repository.save(Punishment.kick(targetId, targetLastKnownName, actorId, actorName, reason, template).issuedOn(server.get()));
     }
 
     /**
@@ -146,11 +154,12 @@ public final class PunishmentService {
         return repository.revokeById(warnId, Instant.now(), revokedBy);
     }
 
-    /** Backs every GUI list (Active/Recent/Warnings/Bans/Mutes, one target's history). */
+    /** How many there are, whatever {@link PunishmentQuery#limit} says. */
     public CompletableFuture<Integer> count(PunishmentQuery query) {
         return repository.count(query);
     }
 
+    /** Backs the punishment list: one page of it. */
     public CompletableFuture<List<Punishment>> history(PunishmentQuery query) {
         return repository.findByQuery(query);
     }

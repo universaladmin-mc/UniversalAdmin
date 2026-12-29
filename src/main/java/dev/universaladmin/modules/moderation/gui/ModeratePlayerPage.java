@@ -173,7 +173,7 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
             // One warning at a time: which one is chosen in the list, and taken back on its page.
             view.place(GuiRows.slot(LIFT_ROW, 4), new GuiButton(GuiItem.of(Material.BOOK, text("moderation.gui.moderate.removewarn", warnings.size()),
                     List.of(text("moderation.gui.moderate.removewarn-lore"))).amount(warnings.size()), ModerationPermissions.REMOVE_WARN,
-                    click -> click.open(PunishmentListPage.warningsForTarget(ctx, target.id())))
+                    click -> click.open(PunishmentListPage.warningsForTarget(ctx, target)))
                     .against(ModerationActionIds.REMOVE_WARN, actionTarget()), viewer);
         }
     }

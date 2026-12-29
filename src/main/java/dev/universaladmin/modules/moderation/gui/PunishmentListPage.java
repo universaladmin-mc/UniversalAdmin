@@ -1,140 +1,207 @@
 package dev.universaladmin.modules.moderation.gui;
 
-import dev.universaladmin.gui.AbstractListGuiPage;
-import dev.universaladmin.gui.GuiClickContext;
+import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.gui.AbstractGuiPage;
+import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiItem;
+import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
-import dev.universaladmin.localization.MessageKey;
-import dev.universaladmin.modules.moderation.ModerationFormat;
+import dev.universaladmin.gui.GuiRenderContext;
+import dev.universaladmin.gui.GuiSwitch;
+import dev.universaladmin.gui.GuiTextInput;
+import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.localization.Dates;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentQuery;
+import dev.universaladmin.modules.moderation.PunishmentState;
 import dev.universaladmin.modules.moderation.PunishmentType;
+import dev.universaladmin.modules.moderation.gui.PunishmentFilter.Kind;
+import dev.universaladmin.modules.moderation.gui.PunishmentFilter.Standing;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
+import java.util.Locale;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /**
- * One reusable, async, paginated punishment list - backs every list the
- * "Moderation Hauptseite" needs (Active/Recent/Warnings/Bans/Mutes) plus a
- * single target's history, each just a different {@link PunishmentQuery} and
- * title instead of five near-identical hand-rolled page classes. Uses
- * {@link AbstractListGuiPage} directly (unlike {@code AuditLogListPage} in
- * the Audit Log module) since none of these views need a persistent filter
- * toggle in the chrome row - the query is fixed per page instance.
+ * The punishment list, newest first: one page for all of them, which starts
+ * with another filter depending on where it is opened from, and can be
+ * narrowed down further with {@link PunishmentFilterPage}. Every page is read
+ * from the database on its own, so the list goes back to the first punishment
+ * there is.
+ *
+ * <p>Built for the click that opens it: an instance belongs to one viewer and
+ * remembers what they set, so "back" finds the list as it was left.
  */
-public final class PunishmentListPage extends AbstractListGuiPage<Punishment> {
+public final class PunishmentListPage extends AbstractGuiPage {
 
-    public static final GuiPageId ACTIVE_ID = GuiPageId.core("moderation.list.active");
-    public static final GuiPageId RECENT_ID = GuiPageId.core("moderation.list.recent");
-    public static final GuiPageId WARNINGS_ID = GuiPageId.core("moderation.list.warnings");
-    public static final GuiPageId BANS_ID = GuiPageId.core("moderation.list.bans");
-    public static final GuiPageId MUTES_ID = GuiPageId.core("moderation.list.mutes");
-    public static final GuiPageId FROZEN_ID = GuiPageId.core("moderation.list.frozen");
-    public static final GuiPageId TARGET_HISTORY_ID = GuiPageId.core("moderation.list.target-history");
-    public static final GuiPageId TARGET_WARNINGS_ID = GuiPageId.core("moderation.list.target-warnings");
+    public static final GuiPageId ID = GuiPageId.core("moderation.list");
 
-    private static final int BATCH_LIMIT = 200;
+    private static final int SEARCH_LENGTH = 40;
 
     private final ModerationGuiContext ctx;
-    private final String titleKey;
-    private final PunishmentQuery query;
+    /** What the list was opened with. */
+    private final PunishmentFilter start;
+    private PunishmentFilter filter;
+    /** Counted from 0. */
+    private int page;
 
-    public PunishmentListPage(ModerationGuiContext ctx, GuiPageId id, String titleKey, PunishmentQuery query) {
-        super(id, ctx.framework(), ctx.messages(), ctx.scheduler());
+    PunishmentListPage(ModerationGuiContext ctx, PunishmentFilter start) {
+        super(ID, ctx.framework(), ctx.messages());
         this.ctx = ctx;
-        this.titleKey = titleKey;
-        this.query = query;
+        this.start = start;
+        this.filter = start;
     }
 
-    public static PunishmentListPage active(ModerationGuiContext ctx) {
-        return new PunishmentListPage(ctx, ACTIVE_ID, "moderation.gui.list.active-title", PunishmentQuery.active(BATCH_LIMIT));
+    /** Everything {@code target} was ever punished for. */
+    public static PunishmentListPage forTarget(ModerationGuiContext ctx, PlayerRef target) {
+        return new PunishmentListPage(ctx, PunishmentFilter.NONE.about(target));
     }
 
-    public static PunishmentListPage recent(ModerationGuiContext ctx) {
-        return new PunishmentListPage(ctx, RECENT_ID, "moderation.gui.list.recent-title", PunishmentQuery.recent(BATCH_LIMIT));
+    /** The warnings of {@code target} that count. */
+    static PunishmentListPage warningsForTarget(ModerationGuiContext ctx, PlayerRef target) {
+        return new PunishmentListPage(ctx, PunishmentFilter.NONE.about(target).of(Kind.WARNINGS).standing(Standing.IN_FORCE));
     }
 
-    public static PunishmentListPage warnings(ModerationGuiContext ctx) {
-        return new PunishmentListPage(ctx, WARNINGS_ID, "moderation.gui.list.warnings-title",
-                PunishmentQuery.ofTypes(Set.of(PunishmentType.WARN), BATCH_LIMIT));
+    PunishmentFilter filter() {
+        return filter;
     }
 
-    public static PunishmentListPage bans(ModerationGuiContext ctx) {
-        return new PunishmentListPage(ctx, BANS_ID, "moderation.gui.list.bans-title",
-                PunishmentQuery.ofTypes(Set.of(PunishmentType.BAN, PunishmentType.TEMP_BAN, PunishmentType.IP_BAN), BATCH_LIMIT));
-    }
-
-    public static PunishmentListPage mutes(ModerationGuiContext ctx) {
-        return new PunishmentListPage(ctx, MUTES_ID, "moderation.gui.list.mutes-title",
-                PunishmentQuery.ofTypes(Set.of(PunishmentType.MUTE, PunishmentType.TEMP_MUTE), BATCH_LIMIT));
-    }
-
-    public static PunishmentListPage frozen(ModerationGuiContext ctx) {
-        return new PunishmentListPage(ctx, FROZEN_ID, "moderation.gui.list.frozen-title",
-                new PunishmentQuery(null, Set.of(PunishmentType.FREEZE), true, BATCH_LIMIT));
-    }
-
-    public static PunishmentListPage forTarget(ModerationGuiContext ctx, UUID targetId) {
-        return new PunishmentListPage(ctx, TARGET_HISTORY_ID, "moderation.gui.list.target-title", PunishmentQuery.forTarget(targetId, BATCH_LIMIT));
-    }
-
-    public static PunishmentListPage warningsForTarget(ModerationGuiContext ctx, UUID targetId) {
-        return new PunishmentListPage(ctx, TARGET_WARNINGS_ID, "moderation.gui.list.target-warnings-title",
-                new PunishmentQuery(targetId, Set.of(PunishmentType.WARN), null, BATCH_LIMIT));
+    /** From now on the list shows this, from its beginning: page 3 of the last filter means nothing in another one. */
+    void use(PunishmentFilter next) {
+        filter = next;
+        page = 0;
     }
 
     @Override
     protected Component title(Player viewer) {
-        return text(titleKey);
+        Component kind = text("moderation.gui.list.title." + (filter.kind() == Kind.ALL && filter.standing() == Standing.IN_FORCE
+                ? "in-force" : filter.kind().name().toLowerCase(Locale.ROOT)));
+        return filter.player() == null ? kind : kind.append(Component.text(" - " + filter.player().name()));
     }
 
     @Override
-    protected CompletableFuture<List<Punishment>> loadItems(Player viewer) {
-        return ctx.punishmentService().history(query);
+    protected void renderContent(GuiRenderContext context) {
+        GuiView view = context.view();
+        Player viewer = context.viewer();
+        placeFilterButtons(view, viewer);
+        placeholder(view, GuiItem.of(framework.icons().loading(), text("gui.loading")));
+
+        PunishmentQuery query = filter.query(GuiLayout.contentSize(), page * GuiLayout.contentSize());
+        ctx.punishmentService().history(query).thenCombine(ctx.punishmentService().count(query), Loaded::new)
+                .whenComplete((loaded, error) -> ctx.scheduler().runOnMainThread(() -> {
+                    if (!view.isOpenFor(viewer)) {
+                        return;
+                    }
+                    if (error != null) {
+                        placeholder(view, GuiItem.of(framework.icons().error(), text("gui.error")));
+                    } else if (loaded.items().isEmpty() && page > 0) {
+                        // Somebody lifted what was on the last page.
+                        page = 0;
+                        this.open(viewer);
+                    } else {
+                        show(view, viewer, loaded);
+                    }
+                }));
     }
 
-    @Override
-    protected GuiItem render(Punishment punishment) {
-        Material material = materialFor(punishment.type());
-        boolean inForce = punishment.isActiveAt(Instant.now());
-        Component name = Component.text(
-                ModerationFormat.typeName(punishment, messages) + " - " + punishment.targetLastKnownName(),
-                inForce ? NamedTextColor.RED : NamedTextColor.GRAY);
-        String reason = punishment.reason() == null || punishment.reason().isBlank()
-                ? messages.get(MessageKey.of("common.none"))
-                : punishment.reason();
-        List<Component> lore = List.of(
-                text("moderation.gui.list.field-reason", reason),
-                text("moderation.gui.list.field-by", punishment.actorName()),
-                text("moderation.gui.list.field-created", ModerationFormat.instant(punishment.createdAt(), ctx.settings())),
-                text("moderation.gui.list.field-expires", ModerationFormat.expiry(punishment.expiresAt(), ctx.settings(), messages)),
-                inForce ? text("moderation.gui.list.status-active") : text("moderation.gui.list.status-inactive"));
-        return GuiItem.of(material, name, lore);
+    private record Loaded(List<Punishment> items, int total) {
     }
 
-    @Override
-    protected void onSelect(GuiClickContext context, Punishment punishment) {
-        if (context.viewer().hasPermission(ModerationPermissions.VIEW.value())) {
-            context.open(new PunishmentDetailPage(ctx, punishment));
+    private void show(GuiView view, Player viewer, Loaded loaded) {
+        view.clearContentArea();
+        if (loaded.items().isEmpty()) {
+            placeholder(view, filter.equals(start)
+                    ? nothingHere(text("moderation.gui.list.empty"), text("moderation.gui.list.empty-hint"))
+                    : nothingHere(text("moderation.gui.list.empty-filtered"), text("moderation.gui.list.empty-filtered-hint")));
+        }
+        // Whoever may take warnings back gets there through the list as well.
+        boolean details = viewer.hasPermission(ModerationPermissions.VIEW.value()) || viewer.hasPermission(ModerationPermissions.REMOVE_WARN.value());
+        for (int i = 0; i < loaded.items().size(); i++) {
+            Punishment punishment = loaded.items().get(i);
+            GuiItem item = entry(punishment, details);
+            if (details) {
+                view.place(GuiLayout.contentSlot(i), GuiButton.of(item, click -> click.open(new PunishmentDetailPage(ctx, punishment))), viewer);
+            } else {
+                view.place(GuiLayout.contentSlot(i), item);
+            }
+        }
+        placePaging(view, viewer, loaded.total());
+    }
+
+    private GuiItem entry(Punishment punishment, boolean details) {
+        Instant now = Instant.now();
+        Component name = Component.text(PunishmentTexts.name(punishment, messages) + " - " + punishment.targetLastKnownName(),
+                PunishmentTexts.colour(punishment, now));
+        List<Component> lore = new ArrayList<>(PunishmentTexts.stateLines(punishment, messages, now));
+        lore.addAll(wrapped("moderation.gui.list.reason", PunishmentTexts.reason(punishment, messages)));
+        lore.add(text("moderation.gui.list.by", punishment.actorName(), Dates.dateTime(messages, punishment.createdAt())));
+        if (punishment.server() != null) {
+            lore.add(text("moderation.gui.list.server", punishment.server()));
+        }
+        if (details) {
+            lore.add(text("gui.hint.open"));
+        }
+        return GuiItem.of(PunishmentTexts.material(punishment.type()), name, lore)
+                .glint(punishment.type() != PunishmentType.WARN && PunishmentState.of(punishment, now) == PunishmentState.IN_FORCE);
+    }
+
+    private void placeFilterButtons(GuiView view, Player viewer) {
+        List<String> parts = PunishmentFilterPage.parts(messages, filter);
+        view.place(GuiLayout.TOOL_LEFT_1, GuiButton.of(GuiItem.of(Material.HOPPER, parts.isEmpty() ? text("moderation.gui.list.filter.open")
+                        : text("moderation.gui.list.filter.active", String.join(", ", parts)), wrapped("moderation.gui.list.filter.open-hint"))
+                        .glint(!parts.isEmpty()),
+                click -> click.open(new PunishmentFilterPage(ctx, this))), viewer);
+        GuiButton clear = GuiButton.of(GuiItem.of(Material.BARRIER, text("moderation.gui.list.filter.clear")), click -> {
+            use(start);
+            this.open(click.viewer());
+        });
+        view.place(GuiLayout.TOOL_LEFT_2, filter.equals(start) ? clear.unavailable(text("gui.filter.not-set")) : clear, viewer);
+        boolean inForce = filter.standing() == Standing.IN_FORCE;
+        view.place(GuiLayout.TOOL_LEFT_3, GuiButton.of(GuiSwitch.item(messages, inForce, text("moderation.gui.list.only-in-force"), List.of()), click -> {
+            use(filter.standing(inForce ? Standing.ANY : Standing.IN_FORCE));
+            this.open(click.viewer());
+        }), viewer);
+        view.place(GuiLayout.TOOL_RIGHT_1, GuiButton.of(GuiItem.of(Material.SPYGLASS, filter.text() == null ? text("moderation.gui.list.search")
+                        : text("moderation.gui.list.searching", filter.text()), wrapped("moderation.gui.list.search-hint")).glint(filter.text() != null),
+                click -> askForText(click.viewer())), viewer);
+    }
+
+    private void askForText(Player viewer) {
+        GuiTextInput.request(viewer, text("moderation.gui.list.search"), text("moderation.gui.list.search-prompt"),
+                filter.text() == null ? "" : filter.text().substring(0, Math.min(SEARCH_LENGTH, filter.text().length())),
+                text("gui.search.submit"), text("gui.cancel"),
+                typed -> {
+                    use(filter.searching(typed));
+                    this.open(viewer);
+                },
+                () -> this.open(viewer));
+    }
+
+    private void placePaging(GuiView view, Player viewer, int total) {
+        int last = Math.max(0, (total - 1) / GuiLayout.contentSize());
+        turn(view, viewer, GuiLayout.PREVIOUS_PAGE_SLOT, framework.icons().previousPage(), "gui.previous-page", page > 0, -1);
+        view.place(GuiLayout.PAGE_INDICATOR_SLOT, GuiItem.of(framework.icons().pageIndicator(), text("gui.page-indicator", page + 1, last + 1),
+                List.of(text("moderation.gui.list.total", total))));
+        turn(view, viewer, GuiLayout.NEXT_PAGE_SLOT, framework.icons().nextPage(), "gui.next-page", page < last, 1);
+    }
+
+    private void turn(GuiView view, Player viewer, int slot, Material icon, String label, boolean possible, int by) {
+        if (possible) {
+            view.place(slot, GuiButton.of(GuiItem.of(icon, text(label)), click -> {
+                page += by;
+                this.open(click.viewer());
+            }), viewer);
+        } else {
+            view.clear(slot);
         }
     }
 
-    private static Material materialFor(PunishmentType type) {
-        return switch (type) {
-            case KICK -> Material.LEATHER_BOOTS;
-            case BAN -> Material.BARRIER;
-            case TEMP_BAN -> Material.IRON_BARS;
-            case IP_BAN -> Material.REDSTONE_BLOCK;
-            case MUTE, TEMP_MUTE -> Material.NOTE_BLOCK;
-            case WARN -> Material.BOOK;
-            case FREEZE -> Material.PACKED_ICE;
-        };
+    private void placeholder(GuiView view, GuiItem item) {
+        view.clearContentArea();
+        view.place(GuiLayout.CENTER_SLOT, item);
     }
 }

@@ -2,6 +2,7 @@ package dev.universaladmin.modules.moderation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.status.MuteKind;
@@ -159,6 +160,17 @@ class PunishmentServiceTest {
 
         assertFalse(kick.active());
         assertEquals(PunishmentType.KICK, kick.type());
+    }
+
+    @Test
+    void inANetworkEveryPunishmentRemembersItsServer() {
+        PunishmentService network = new PunishmentService(new InMemoryPunishmentRepository(store), () -> "survival");
+        UUID target = UUID.randomUUID();
+
+        assertEquals("survival", network.recordKick(target, "Notch", null, "CONSOLE", "Test").join().server());
+        assertEquals("survival", network.issue(PunishmentType.WARN, target, "Notch", null, null, "CONSOLE", "Test", null).join()
+                .revoke(Instant.now(), "Mod").server());
+        assertNull(service.recordKick(target, "Notch", null, "CONSOLE", "Test").join().server());
     }
 
     @Test

@@ -404,7 +404,7 @@ final class ReportDetailPage extends AbstractGuiPage {
     private void askForNote(GuiClickContext click, Report report, UpdateReportAction.Kind kind) {
         Component title = text(kind == UpdateReportAction.Kind.RESOLVE ? "reports.gui.detail.resolve" : "reports.gui.detail.reject");
         GuiForm.builder(title)
-                .text("note", text("reports.gui.detail.prompt-note"), "", MAX_NOTE)
+                .text("note", text("reports.gui.detail.prompt-note", report.targetName()), "", MAX_NOTE)
                 .open(click.viewer(), title, text("gui.cancel"), response -> close(click, report, kind, response.textOrNull("note")),
                         () -> this.open(click.viewer()));
     }

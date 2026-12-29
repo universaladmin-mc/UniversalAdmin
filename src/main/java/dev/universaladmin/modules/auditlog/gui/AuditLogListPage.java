@@ -122,7 +122,7 @@ public final class AuditLogListPage extends AbstractGuiPage {
             AuditLogFilter.NONE.use(click.session());
             this.open(click.viewer());
         });
-        view.place(GuiLayout.TOOL_LEFT_2, filter.active() ? clear : clear.unavailable(text("audit.gui.filter.not-set")), viewer);
+        view.place(GuiLayout.TOOL_LEFT_2, filter.active() ? clear : clear.unavailable(text("gui.filter.not-set")), viewer);
     }
 
     /** @param page counted from 0; how many there are is not known, see {@link AuditSlice} */

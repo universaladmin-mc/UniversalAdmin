@@ -4,6 +4,8 @@ import com.destroystokyo.paper.event.player.PlayerPickupExperienceEvent;
 import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiView;
@@ -15,11 +17,9 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.moderation.action.FreezeInput;
 import dev.universaladmin.modules.moderation.action.ModerationActionIds;
 import dev.universaladmin.modules.moderation.action.UnfreezeInput;
-import dev.universaladmin.modules.moderation.gui.ModerationGuiContext;
 import dev.universaladmin.modules.moderation.gui.ModeratePlayerPage;
+import dev.universaladmin.modules.moderation.gui.ModerationGuiContext;
 import dev.universaladmin.modules.moderation.gui.PunishmentListPage;
-import dev.universaladmin.core.PlayerRef;
-import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.settings.SettingsService;
 import java.util.HashMap;
@@ -183,7 +183,7 @@ public final class StaffModeGuardListener implements Listener {
         PlayerRef ref = new PlayerRef(target.getUniqueId(), PlayerNames.real(target));
         switch (tool) {
             case PLAYER_INSPECTOR -> open(staff, ModerationPermissions.VIEW,
-                    () -> PunishmentListPage.forTarget(guiContext, target.getUniqueId()).open(staff));
+                    () -> PunishmentListPage.forTarget(guiContext, ref).open(staff));
             case INVENTORY_INSPECTOR -> playerTools(staff).ifPresent(tools -> tools.openInventory(staff, ref));
             case ENDERCHEST_INSPECTOR -> playerTools(staff).ifPresent(tools -> tools.openEnderChest(staff, ref));
             case FREEZE_TOOL -> toggleFreeze(staff, target);

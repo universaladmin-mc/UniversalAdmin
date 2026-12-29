@@ -149,7 +149,8 @@ moderation:
     # Durations offered for temporary punishments (plus a custom option).
     presets: [10m, 30m, 1h, 6h, 1d, 3d, 7d, 30d, permanent]
   expiry:
-    # Date format for punishment times (Java DateTimeFormatter pattern).
+    # Date format for punishment times in chat and on the ban screen (Java
+    # DateTimeFormatter pattern). Menus write dates the way the language does.
     date-pattern: "yyyy-MM-dd HH:mm"
     show-timezone: true
   vanish:

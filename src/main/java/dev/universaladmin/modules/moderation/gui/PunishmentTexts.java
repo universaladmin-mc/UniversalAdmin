@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.moderation.gui;
 
+import dev.universaladmin.gui.GuiLore;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.Dates;
 import dev.universaladmin.localization.Durations;
@@ -11,6 +12,7 @@ import dev.universaladmin.modules.moderation.PunishmentState;
 import dev.universaladmin.modules.moderation.PunishmentType;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
@@ -73,6 +75,11 @@ final class PunishmentTexts {
             case EXPIRED -> text(messages, "moderation.gui.punishment.state.expired", Dates.dateTime(messages, punishment.expiresAt()));
             case OVER -> text(messages, "moderation.gui.punishment.state.over");
         };
+    }
+
+    /** {@link #state} as lines of a hover text; none for a kick. */
+    static List<Component> stateLines(Punishment punishment, MessageService messages, Instant now) {
+        return punishment.type() == PunishmentType.KICK ? List.of() : GuiLore.wrap(state(punishment, messages, now));
     }
 
     /** Red while it is in force, grey once it is over. */

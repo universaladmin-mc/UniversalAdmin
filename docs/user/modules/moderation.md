@@ -24,7 +24,7 @@ actions.
 ## Punishment model
 
 Every punishment type is one row in the `punishments` table (see
-"Database" below), including kicks and warns - "Recent Punishments" is a
+"Database" below), including kicks and warns - "All punishments" is a
 single query over one table, not a union of several. A punishment record
 carries: id, type, target UUID, target's last known name, target IP
 (IP bans only), acting UUID/name (null actor UUID for console/system),
@@ -32,7 +32,7 @@ reason, created-at, expires-at (`null` = permanent), active, revoked-at,
 revoked-by, and a small metadata map.
 
 "Currently in force" is **never** decided by a stored flag alone - every
-check (join, chat, the "Active Punishments" list) computes it live as
+check (join, chat, the lists in the menu) computes it live as
 `active AND (expires_at IS NULL OR expires_at > now)`. The `active` column
 itself only changes on an explicit revoke (Unban/Unmute/Remove Warning) or
 the optional hourly housekeeping sweep that flips overdue rows for cleaner
@@ -121,14 +121,34 @@ from that address and would be locked out: by name for staff with
 `universaladmin.players.ip` or `universaladmin.moderation.alts`, otherwise how
 many. Both questions are skipped if `gui.confirmations` is off.
 
-The Moderation home page (`/admin` → **Moderation**) lists **Active
-Punishments**, **Recent Punishments**, **Warnings**, **Bans** (Ban/Temp
-Ban/IP Ban), and **Mutes** (Mute/Temp Mute) - each an async, paginated,
-newest-first list capped at 200 rows per query, loaded once and paginated
-client-side (the same "load a bounded batch, slice in memory" shape every
-other list page in this plugin uses). Clicking a row opens its detail page,
-which shows the full record and, if it's still active, an Unban/Unmute/
-Remove Warning button gated on the matching permission.
+The Moderation home page (`/admin` → **Moderation**) has a row per question:
+
+- **Punish** - players online, or find a player; their profile has everything
+  about punishing.
+- **Look up** - what is in force right now, who is banned, muted or frozen, the
+  warnings that count, and all punishments, each with its number. A warning
+  holds nobody back, so it is not among what is in force.
+- **Your switches** - vanish, staff mode, godmode and collision for yourself, see
+  [staff-tools.md](staff-tools.md).
+
+### The punishment list
+
+Each of those buttons opens the same list, newest first, with another filter;
+a player's **Punishment history** does, too. It goes back to the first
+punishment there is. At the bottom:
+
+- **Filter** - whose punishments, by whom, which kind, and whether they are
+  still in force. The parts add up, and the button says what is set.
+  **Clear the filter** goes back to what the list was opened with.
+- **Only what is in force** - one click.
+- **Search** - a part of the player's name or of the reason.
+
+An entry says what it was and for how long, and what became of it: in force
+with the time left, **lifted** (by whom and when) or **expired**. A click opens
+it: with reason, template, times and - in a network - the server it was
+issued on (since 2.5), the profiles of the player and of whoever punished
+them, all punishments of the player, and the button that lifts it. That one is
+grey once there is nothing left to lift; lifting a ban asks first.
 
 ## Commands
 
@@ -278,8 +298,8 @@ announced to other online staff with `universaladmin.moderation.notify`:
 Notes are short texts staff keep about a player ("verbal warning about
 spawn-camping", "probably an alt of X"). They are never shown to the player.
 
-- Profile → **Staff notes** lists them; **Add a note** writes one, right-click
-  deletes one.
+- Profile → **Staff notes** lists them; **Add a note** writes one, a click on one
+  asks whether to delete it.
 - `/admin notes <player>` lists, `/admin notes <player> add <text>` adds,
   `/admin notes remove <id>` deletes.
 - When a player with notes joins, staff with `universaladmin.moderation.notes`
@@ -352,7 +372,7 @@ for Vanish/Godmode/Collision/Staff Mode's nodes.
 | `moderation.alts.retention` | 90d | How long a login address is kept (at least 1d) |
 | `moderation.alts.notify-staff` | true | Hint for staff when an alt of a banned account joins |
 | `moderation.alts.refuse-banned-alts` | false | Refuse such players instead |
-| `moderation.expiry.date-pattern` | yyyy-MM-dd HH:mm | Date format for punishment times |
+| `moderation.expiry.date-pattern` | yyyy-MM-dd HH:mm | Date format for punishment times in chat and on the ban screen; menus write dates the way the language does |
 | `moderation.expiry.show-timezone` | true | Append the server time zone to dates |
 
 All of them are ordinary settings - editable in `config.yml` or in-game

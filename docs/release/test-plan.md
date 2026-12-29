@@ -94,6 +94,9 @@ settings, issue some bans, then upgrade):
 - [ ] Menu: Player profile → Ban → reason, duration → "Ban for 1 day".
       **Cancel** in the question returns to the profile (not a page further
       back). An empty form comes back and says what is missing. Double-clicking confirm bans only once.
+- [ ] Menu: Moderation → **Banned (n)** shows the bans in force; the switch at the
+      bottom adds the old ones; Filter → by yourself; Search → a part of a
+      reason; an entry leads to the profile and lifts the ban (asks first).
 - [ ] Self-punish (`/ban <yourself>`) is refused.
 - [ ] Alts (`moderation.alts.enabled: true`): Player and a second account
       join from the same machine; ban the first → when the second joins, staff

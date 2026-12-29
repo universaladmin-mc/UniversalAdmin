@@ -198,7 +198,9 @@ public final class ModerationModule implements Module {
         ServiceRegistry services = context.platform().services();
 
         PunishmentRepository repository = new JdbcPunishmentRepository(context.platform().storage().dataSource(), scheduler);
-        PunishmentService punishmentService = new PunishmentService(repository);
+        NetworkService network = context.platform().network();
+        PunishmentService punishmentService = new PunishmentService(repository,
+                () -> network.enabled() ? network.serverName() : null);
         services.register(PunishmentService.class, punishmentService);
 
         Optional<VanishVisibilityPolicy> existingVisibilityPolicy = services.get(VanishVisibilityPolicy.class);
@@ -222,7 +224,6 @@ public final class ModerationModule implements Module {
         context.resources().task(plugin.getServer().getScheduler().runTaskTimer(
                 plugin, vanishService::refreshViewers, VANISH_REFRESH_TICKS, VANISH_REFRESH_TICKS));
 
-        NetworkService network = context.platform().network();
         StaffModeSnapshotRepository staffModeSnapshotRepository = new JdbcStaffModeSnapshotRepository(
                 context.platform().storage().dataSource(), scheduler, () -> ScopeKeys.server(network));
         StaffToolItems toolItems = new StaffToolItems(plugin, messages);
@@ -562,7 +563,7 @@ public final class ModerationModule implements Module {
                 vanishService, godmodeState, collisionState, staffModeState, templates, context.platform().services(),
                 context.platform().playerMenu(), context.platform().network(), new IpBanReach(alts));
 
-        ModerationHomePage homePage = new ModerationHomePage(guiContext);
+        ModerationHomePage homePage = new ModerationHomePage(guiContext, context.platform().guiPages());
         context.platform().guiPages().register(homePage);
         context.resources().closeable(() -> context.platform().guiPages().unregister(ModerationHomePage.ID));
 

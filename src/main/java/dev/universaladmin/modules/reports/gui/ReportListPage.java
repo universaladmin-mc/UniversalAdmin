@@ -10,7 +10,6 @@ import dev.universaladmin.gui.GuiLore;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiSession;
-import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.modules.reports.Report;
 import dev.universaladmin.modules.reports.ReportFilter;
 import dev.universaladmin.modules.reports.ReportStatus;
@@ -71,8 +70,7 @@ public final class ReportListPage extends AbstractListGuiPage<Report> {
         Player viewer = context.viewer();
         ReportFilter active = filter(context.session());
         TABS.forEach((filter, slot) -> context.view().place(slot, tab(filter, filter == active, text("reports.gui.list.filter." + key(filter))), viewer));
-        String locale = LocaleScope.current();
-        ctx.reports().waiting(LIMIT).thenAccept(waiting -> ctx.scheduler().runOnMainThread(() -> LocaleScope.run(locale, () -> {
+        ctx.reports().waiting(LIMIT).thenAccept(waiting -> ctx.scheduler().runOnMainThread(() -> {
             if (!context.view().isOpenFor(viewer)) {
                 return;
             }
@@ -83,7 +81,7 @@ public final class ReportListPage extends AbstractListGuiPage<Report> {
                     context.view().place(slot, tab.withItem(tab.item().amount(count)), viewer);
                 }
             });
-        })));
+        }));
     }
 
     private GuiButton tab(ReportFilter filter, boolean active, Component name) {

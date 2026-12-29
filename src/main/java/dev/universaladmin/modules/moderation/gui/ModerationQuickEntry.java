@@ -91,7 +91,7 @@ public final class ModerationQuickEntry implements PlayerMenuEntry {
 
             @Override
             public void onClick(GuiClickContext context, PlayerRef target) {
-                context.open(PunishmentListPage.forTarget(ctx, target.id()));
+                context.open(PunishmentListPage.forTarget(ctx, target));
             }
         };
     }

@@ -2,6 +2,7 @@ package dev.universaladmin.modules.moderation;
 
 import dev.universaladmin.status.MuteKind;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -43,6 +44,8 @@ public record Punishment(
         Map<String, String> metadata,
         String template,
         MuteKind muteKind) {
+
+    private static final String SERVER = "server";
 
     public Punishment {
         metadata = Map.copyOf(metadata);
@@ -89,6 +92,22 @@ public record Punishment(
             UUID targetId, String targetLastKnownName, UUID actorId, String actorName, String reason, String template) {
         return new Punishment(0, PunishmentType.KICK, targetId, targetLastKnownName, null, actorId, actorName, reason,
                 Instant.now(), null, false, null, null, Map.of(), template);
+    }
+
+    /** The name of the server it was issued on, {@code null} outside a network or before 2.5. */
+    public String server() {
+        return metadata.get(SERVER);
+    }
+
+    /** @param server {@code null} for none */
+    public Punishment issuedOn(String server) {
+        if (server == null) {
+            return this;
+        }
+        Map<String, String> more = new HashMap<>(metadata);
+        more.put(SERVER, server);
+        return new Punishment(id, type, targetId, targetLastKnownName, targetIp, actorId, actorName, reason,
+                createdAt, expiresAt, active, revokedAt, revokedBy, more, template, muteKind);
     }
 
     public boolean permanent() {
