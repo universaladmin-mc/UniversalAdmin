@@ -275,14 +275,18 @@ flight and protection are back after the respawn.
 ### Live target display
 
 `StaffModeTargetTracker` runs every 10 ticks (twice a second) for every
-online Staff-Mode-active player. Unlike a vanilla ray trace, it deliberately
-does **not** stop at walls: it searches every online player within
-`moderation.staffmode.target-range-blocks` (default 128 blocks, ignores line
-of sight entirely) for whoever is closest to your exact look direction,
-within a narrow angular tolerance. **The tools use the same search**: a
-right-click in the air acts on exactly the player the actionbar names, as
-far away as that range - you don't have to walk up to them. Right-clicking
-a player directly still works too. If it finds someone:
+online Staff-Mode-active player. It finds the player whose body your
+crosshair is on - head, chest or feet, and the nearest one if several stand
+behind each other - within `moderation.staffmode.target-range-blocks`
+(default 128 blocks). Unlike a click in vanilla it deliberately does **not**
+stop at walls. Only if the crosshair is on nobody, whoever is closest to it
+counts, up to about the size of the crosshair beside them: far away a player
+is thinner than that. Players who are hidden from you are never found.
+
+**The tools use the same search**: a right-click in the air acts on exactly
+the player the actionbar names, as far away as that range - you don't have to
+walk up to them. Right-clicking a player directly still works too. If it
+finds someone:
 
 - The Player Inspector tool always shows their real skin, name, and a quick
   Frozen/Vanished status line, whichever tool you're actually holding.
@@ -294,10 +298,11 @@ a player directly still works too. If it finds someone:
   is resent every tick a target exists, keeping it visible continuously
   instead of fading out after Minecraft's default few seconds.
 
-A tool click searches again at the moment of the click (it never acts on
-a stale target), and one physical click runs a tool only once - even when
-Minecraft reports it as both "clicked a player" and "clicked the air"
-(otherwise the Freeze Tool would freeze and immediately unfreeze).
+A tool click searches again at the moment of the click: it never acts on
+a stale target, and the actionbar names whoever it was at once. One physical
+click runs a tool only once - even when Minecraft reports it as both
+"clicked a player" and "clicked the air" (otherwise the Freeze Tool would
+freeze and immediately unfreeze).
 
 ### Tool kit is locked
 
