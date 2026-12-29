@@ -262,17 +262,21 @@ public final class PlayerProfilePage extends AbstractGuiPage {
 
     private GuiItem location(PlayerSnapshot snapshot, Optional<NetworkPlayer> elsewhere) {
         List<Component> lines = new ArrayList<>();
-        if (ctx.network().enabled() && (snapshot.online() || elsewhere.isPresent())) {
-            lines.add(line("players.gui.field.server", elsewhere.map(NetworkPlayer::server).orElse(ctx.network().serverName())));
+        // The name says where: on which other server, or in which world of this one. That is not said again.
+        boolean here = snapshot.online() && elsewhere.isEmpty();
+        if (ctx.network().enabled() && here) {
+            lines.add(line("players.gui.field.server", ctx.network().serverName()));
         }
         if (snapshot.world() != null) {
-            lines.add(line("players.gui.field.world", snapshot.world()));
+            if (!here) {
+                lines.add(line("players.gui.field.world", snapshot.world()));
+            }
             lines.add(line("players.gui.field.coordinates", PlayerGuiFormat.coordinates(snapshot.x(), snapshot.y(), snapshot.z())));
         }
         if (snapshot.respawnLocation() != null) {
             lines.add(line("players.gui.field.respawn-location", snapshot.respawnLocation()));
         }
-        String where = elsewhere.map(NetworkPlayer::server).orElse(snapshot.online() ? snapshot.world() : null);
+        String where = elsewhere.map(NetworkPlayer::server).orElse(here ? snapshot.world() : null);
         return GuiItem.of(Material.COMPASS, where == null ? text("players.gui.profile.info.nowhere") : text("players.gui.profile.info.where", where), lines);
     }
 

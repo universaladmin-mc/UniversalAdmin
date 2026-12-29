@@ -268,6 +268,8 @@ suite('menus', ({ server, scenario }) => {
     const pictures = admin.menu.items.filter(({ name, type }) => name && type !== 'player_head' && !type.endsWith('_stained_glass_pane'))
       .map(({ type }) => type)
     assert.deepEqual(pictures.filter((type, index) => pictures.indexOf(type) !== index), [])
+    const where = await admin.menu.find(t('players.gui.profile.info.where', 'world'))
+    assert.ok(!where.lore.some(line => line.startsWith(`${t('players.gui.field.world')}:`)), `the world twice: ${where.lore.join(' | ')}`)
 
     await admin.menu.open(t('players.gui.profile.actions'), t('players.gui.actions.title', 'ToldGuest'))
     assert.deepEqual(silent().map(item => item.name), [])
