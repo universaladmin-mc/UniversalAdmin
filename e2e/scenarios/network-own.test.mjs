@@ -25,7 +25,11 @@ network('network-own', ({ lobby, survival, scenario }) => {
     await lobby.start()
     staff = await lobby.join('OwnStaff')
     await staff.sees(t('moderation.enforcement.staffmode-recovered'), { since: 0 })
-    assert.deepEqual(await lobby.belongings('OwnStaff'), there)
+    const { XpP: progress, ...back } = await lobby.belongings('OwnStaff')
+    const { XpP: progressBefore, ...before } = there
+    assert.deepEqual(back, before)
+    // MySQL hands out a FLOAT with six digits, 0.16129 for 0.16129032: far less than one point of experience.
+    assert.ok(Math.abs(Number.parseFloat(progress) - Number.parseFloat(progressBefore)) < 0.00001, `${progress} instead of ${progressBefore}`)
   })
 
   scenario('a task for one server runs there, a task for every server once on each', async () => {
@@ -57,8 +61,11 @@ network('network-own', ({ lobby, survival, scenario }) => {
     await planTask(there, ANNOUNCEMENT, { task_name: 'Of survival', texts: 'hello' }, AT_FOUR)
     await listed(survival, 'Of the lobby', t('commands.schedule.elsewhere', 'lobby'))
     await listed(lobby, 'Of survival', t('commands.schedule.elsewhere', 'survival'))
-    await here.run('/admin schedule disable of-survival', t('schedule.error.other-server', 'survival'))
-    await there.run('/admin schedule disable of-the-lobby', t('schedule.error.other-server', 'lobby'))
+    for (const [player, id] of [[here, 'of-survival'], [there, 'of-the-lobby']]) {
+      await player.run(`/admin schedule disable ${id}`, t('schedule.error.other-servers', 'universaladmin.schedule.network'))
+    }
+    // Running it now is a matter of the server it belongs to, whoever asks.
+    await here.run('/admin schedule run of-survival', t('schedule.error.other-server', 'survival'))
     await here.run('/admin schedule disable of-the-lobby', t('schedule.done.disabled', 'Of the lobby'))
   })
 

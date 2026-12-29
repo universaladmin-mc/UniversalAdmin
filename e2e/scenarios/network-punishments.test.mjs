@@ -102,6 +102,68 @@ network('network-punishments', ({ lobby, survival, scenario }) => {
     await mod.run('/history TellTarget', /spamming signs/)
   })
 
+  scenario('a punishment has the same number everywhere, and can be lifted by it on the other server', async () => {
+    const mod = await lobby.join('NumMod', { op: true })
+    const other = await survival.join('NumOther', { op: true, permissions: ['moderation.notify'] })
+    const guest = await joinKnown(survival, 'NumGuest', mod)
+    const since = other.now()
+    const cheating = numberIn(await mod.run('/ban NumGuest cheating', t('moderation.result.ban', 'NumGuest', 'cheating')))
+    assert.equal(numberIn(await guest.kicked()), cheating, 'the number on the ban screen')
+    assert.equal(numberIn(await other.sees(/cheating/, { since })), cheating, 'the number in the notice on the other server')
+    const spam = numberIn(await mod.run('/ban NumGuest 1h spam', t('moderation.result.tempban', 'NumGuest', 'spam')))
+    await other.run(`/admin punishment ${spam}`, t('moderation.punishment.reason', 'spam'))
+
+    // One of two bans, lifted where it was not issued: the other one stays on both.
+    await other.run(`/admin punishment ${spam} lift`, t('moderation.result.unban-others', 'NumGuest', spam, `#${cheating}`))
+    for (const server of [lobby, survival]) {
+      const refused = (await server.tryJoin('NumGuest')).refused
+      assert.match(refused, /cheating/, server.which)
+      assert.equal(numberIn(refused), cheating, server.which)
+    }
+    await other.run(`/admin punishment ${cheating} lift`, t('moderation.result.unban', 'NumGuest', 1))
+    await mod.run(`/admin punishment ${cheating} lift`, t('moderation.punishment.nothing-to-lift', cheating))
+    for (const server of [lobby, survival]) await (await server.join('NumGuest')).quit()
+  })
+
+  scenario('a warning for somebody who is offline is told once, on whichever server they join first', async () => {
+    const mod = await lobby.join('OffMod', { op: true })
+    const told = t('moderation.notice.warned', ANY, 'blocked the portal')
+    await (await joinKnown(lobby, 'OffGuest', mod)).quit()
+    const other = await survival.join('OffOther', { op: true })
+    const since = other.now()
+    await mod.run('/warn OffGuest blocked the portal', t('moderation.result.warn', 'OffGuest', 'blocked the portal'))
+    // Whoever joins before the message is through is simply told at once, like anybody online.
+    await other.sees(/blocked the portal/, { since })
+    let guest = await survival.join('OffGuest')
+    await guest.playAWhile()
+    await guest.sees(told, { since: 0 })
+    await mod.run('/history OffGuest', t('commands.history.seen.shown', ANY))
+    await guest.quit()
+    guest = await lobby.join('OffGuest')
+    await guest.playAWhile()
+    assert.ok(!guest.saw('blocked the portal', 0), `told twice:\n${guest.transcript(0)}`)
+  })
+
+  scenario('whoever read a warning when it came does not get it again on the other server', async () => {
+    const mod = await lobby.join('ReadMod', { op: true })
+    let guest = await joinKnown(survival, 'ReadGuest', mod)
+    await guest.playAWhile()
+    const since = guest.now()
+    await mod.run('/warn ReadGuest too many signs', t('moderation.result.warn', 'ReadGuest', 'too many signs'))
+    await guest.sees(t('moderation.enforcement.warned', 'too many signs'), { since })
+    await guest.playAWhile()
+    await guest.quit()
+    guest = await lobby.join('ReadGuest')
+    await guest.playAWhile()
+    assert.ok(!guest.saw('too many signs', 0), `told twice:\n${guest.transcript(0)}`)
+  })
+
+  function numberIn (text) {
+    const number = /#(\d+)/.exec(text)?.[1]
+    assert.ok(number, `no number in "${text}"`)
+    return number
+  }
+
   /** A frozen player gets no answer to a command. */
   async function frozen (player) {
     const since = player.now()

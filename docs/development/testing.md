@@ -109,7 +109,9 @@ npm --prefix e2e test -- "temporary ban"
 | `E2E_JAR` | newest `build/libs/universaladmin-core-*.jar` | Plugin to test |
 | `E2E_JAVA_HOME` | found on its own | JDK that runs the server |
 | `E2E_TIMEOUT_FACTOR` | `1` | `3` waits three times as long for everything - slow machines, a debugger |
-| `E2E_PART` | - | `2/4` runs the second of four parts, for four machines that share the work |
+| `E2E_PART` | - | `2/4` runs the second of four parts, for four machines that share the work; `database` runs the ones with a MySQL or MariaDB database, which are in none of the four |
+| `E2E_DATABASE` | an installed MariaDB, started for the run | Database for the scenarios that need one: `mysql://user:password@host:port`, see [A database](../../e2e/README.md#a-database) |
+| `E2E_MARIADB_HOME` | found on its own | Folder of a MariaDB to start for the run |
 | `E2E_VERBOSE` | - | `1` prints every menu page the crawl opens |
 
 Everything a run writes is in `e2e/.server/` (git-ignored): `cache/` with the
@@ -122,7 +124,8 @@ The [CI](../../.github/workflows/e2e.yml) runs them for every pull request on
 Minecraft 1.21.11, every week also on 1.21.7, the oldest supported version,
 and on 26.4.1, and by hand on any other. When a newer Minecraft is out and the
 test clients can join it, it takes the place of 26.4.1 in the workflow. Four
-machines share the scenarios. If something fails, the server logs are attached.
+machines share the scenarios, a fifth plays the ones with a
+database, most of them with two servers, on MySQL 8. If something fails, the server logs are attached.
 
 ### Adding a Scenario
 
@@ -140,6 +143,26 @@ suite('kick', ({ server, scenario }) => {
   })
 })
 ```
+
+Two servers in [network mode](../user/network.md) on one database, in a file
+called `network-*`:
+
+```js
+import { assert, joinKnown, network, t } from '../lib/harness.mjs'
+
+network('network-kick', ({ lobby, survival, scenario }) => {
+  scenario('a kick reaches the other server', async () => {
+    const mod = await lobby.join('KickMod', { op: true })
+    // The servers tell each other every five seconds who is online.
+    const guest = await joinKnown(survival, 'KickGuest', mod)
+    await mod.run('/kick KickGuest enough', t('moderation.result.kick', 'KickGuest', 'enough'))
+    assert.match(await guest.kicked(), /enough/)
+  })
+})
+```
+
+`lobby.line.cut()` takes the database away from one server, `lobby.line.open()`
+gives it back.
 
 - **Check the effect, not only the reply**: what another client sees, what
   `server.nbt(...)` says, what is in the file after a restart.
@@ -166,6 +189,6 @@ suite('kick', ({ server, scenario }) => {
 
 ## What's Still Missing
 
-- The end-to-end tests do not cover network mode (several servers, MySQL,
-  the Velocity plugin), the extensions, and anything that needs Mojang's
-  servers (skins, looking up players who never joined).
+- The end-to-end tests do not cover the proxy plugins and moving players
+  between servers, the extensions, and anything that needs Mojang's servers
+  (skins, looking up players who never joined).

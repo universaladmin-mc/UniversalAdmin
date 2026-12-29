@@ -179,6 +179,14 @@ export class Player {
     this.bot.setControlState(key, false)
   }
 
+  /** Long enough to be told what has waited for them, with everything that counts as playing. */
+  async playAWhile () {
+    await sleep(3_500)
+    await this.walk()
+    this.say('good evening everybody')
+    await sleep(1_500)
+  }
+
   /** Throws one of the held item on the ground (Q), or all of them. */
   drop ({ all = false } = {}) { this.#hands(all ? 3 : 4) }
 

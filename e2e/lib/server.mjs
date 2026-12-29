@@ -44,6 +44,8 @@ export class Server {
   constructor (name, { config = {}, existing = false, properties = {}, jar = process.env.E2E_PLUGIN_JAR, memory = 1500 } = {}) {
     this.name = name
     this.memory = memory
+    /** More options for Java, from the next start on. */
+    this.flags = []
     this.folder = join(RUN, name)
     this.players = new Map()
     this.log = []
@@ -165,7 +167,7 @@ export class Server {
       // SQLite unpacks its library there and complains about one that another server still uses.
       `-Djava.io.tmpdir=${join(this.folder, 'tmp')}`,
       `-De2e.runner=${process.pid}`, `-DbundlerRepoDir=${process.env.E2E_PAPER_REPOSITORY}`,
-      '-jar', process.env.E2E_PAPER_JAR, '--nogui'
+      ...this.flags, '-jar', process.env.E2E_PAPER_JAR, '--nogui'
     ], { cwd: this.folder, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     running.add(this)
     this.exited = new Promise(resolve => this.process.once('exit', code => {

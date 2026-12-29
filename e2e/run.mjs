@@ -20,8 +20,8 @@ const MINUTES = {
 const filters = process.argv.slice(2)
 const all = readdirSync(join(E2E, 'scenarios')).filter(name => name.endsWith('.test.mjs')).sort()
 const nameOf = file => file.replace('.test.mjs', '')
-/** Two servers and a database: these are a part of their own. */
-const isNetwork = file => file.startsWith('network-')
+/** With a MySQL or MariaDB database, most of them with two servers: these are a part of their own. */
+const needsDatabase = file => /^(network|mysql)-/.test(file)
 const isFile = filter => all.some(name => nameOf(name) === filter)
 const wanted = filters.some(isFile) ? all.filter(name => filters.includes(nameOf(name))) : all
 let files = part(wanted, process.env.E2E_PART)
@@ -51,13 +51,13 @@ Object.assign(process.env, {
   E2E_CLIENT_VERSION: client
 })
 
-if (files.some(isNetwork)) {
+if (files.some(needsDatabase)) {
   const database = await startDatabase()
   if (database) {
     process.env.E2E_DATABASE = database
   } else {
-    console.log(`SKIPPED ${files.filter(isNetwork).map(nameOf).join(', ')}: they need a MySQL or MariaDB database - see "Two servers" in e2e/README.md.`)
-    files = files.filter(file => !isNetwork(file))
+    console.log(`SKIPPED ${files.filter(needsDatabase).map(nameOf).join(', ')}: they need a MySQL or MariaDB database - see "A database" in e2e/README.md.`)
+    files = files.filter(file => !needsDatabase(file))
     // Nothing else was asked for: that is not a success.
     if (!files.length) process.exit(1)
   }
@@ -99,13 +99,13 @@ run({
   .compose(spec())
   .pipe(process.stdout)
 
-/** "2/4" is the second of four parts that take about the same time: four machines share the work, a fifth has "network". */
+/** "2/4" is the second of four parts that take about the same time: four machines share the work, a fifth has "database". */
 function part (files, text) {
   if (!text) return files
-  if (text === 'network') return files.filter(isNetwork)
-  files = files.filter(file => !isNetwork(file))
+  if (text === 'database') return files.filter(needsDatabase)
+  files = files.filter(file => !needsDatabase(file))
   const [, number, total] = /^(\d+)\/(\d+)$/.exec(text) ?? []
-  if (!(number >= 1 && +number <= +total)) throw new Error(`E2E_PART is "${text}" - expected e.g. 2/4 or network.`)
+  if (!(number >= 1 && +number <= +total)) throw new Error(`E2E_PART is "${text}" - expected e.g. 2/4 or database.`)
   const minutes = file => MINUTES[nameOf(file)] ?? 1
   const parts = Array.from({ length: +total }, () => ({ files: [], minutes: 0 }))
   for (const file of [...files].sort((a, b) => minutes(b) - minutes(a))) {

@@ -2,7 +2,8 @@ name: End-to-end tests
 
 # Starts a real Paper server with the built plugin and plays its features
 # through with Mineflayer clients - see docs/development/testing.md. Four
-# machines share the scenarios. A pull request is tested on Minecraft 1.21.11,
+# machines share the scenarios, a fifth plays the ones with a MySQL database,
+# most of them with two servers. A pull request is tested on Minecraft 1.21.11,
 # so that nobody waits long for it; every week also on the oldest and the newest
 # version the test clients know, and by hand on any other one.
 
@@ -28,14 +29,24 @@ concurrency:
 
 jobs:
   play:
-    name: Minecraft ${{ matrix.minecraft }}, part ${{ matrix.part }} of 4
+    name: Minecraft ${{ matrix.minecraft }}, part ${{ matrix.part }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         minecraft: ${{ fromJSON(inputs.minecraft && format('["{0}"]', inputs.minecraft) || github.event_name == 'pull_request' && '["1.21.11"]' || '["1.21.7", "1.21.11", "26.4.1"]') }}
-        part: [1, 2, 3, 4]
+        part: [1/4, 2/4, 3/4, 4/4, database]
+
+    # Only for the part that needs it: with an empty name nothing is started.
+    # Its users log in with caching_sha2_password, the default of MySQL 8.
+    services:
+      mysql:
+        image: ${{ matrix.part == 'database' && 'mysql:8.4' || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: e2e
+        ports:
+          - 127.0.0.1:3306:3306
 
     steps:
       - name: Checkout
@@ -81,18 +92,33 @@ jobs:
       - name: Install the test clients
         run: npm --prefix e2e ci
 
+      - name: Give the database a certificate
+        if: matrix.part == 'database'
+        run: |
+          node e2e/lib/certificate.mjs "$RUNNER_TEMP/certificate" "$JAVA_HOME_21_X64/bin/keytool"
+          chmod a+r "$RUNNER_TEMP/certificate/key.pem"
+          docker cp "$RUNNER_TEMP/certificate" ${{ job.services.mysql.id }}:/e2e
+          until mysql --host=127.0.0.1 --user=root --execute="
+            SET GLOBAL ssl_ca='/e2e/cert.pem', ssl_cert='/e2e/cert.pem', ssl_key='/e2e/key.pem';
+            ALTER INSTANCE RELOAD TLS"; do sleep 2; done
+          echo "E2E_DATABASE_TRUST_STORE=$RUNNER_TEMP/certificate/trust.p12" >> "$GITHUB_ENV"
+        env:
+          MYSQL_PWD: e2e
+        timeout-minutes: 3
+
       - name: Play it through
         run: npm --prefix e2e test
         env:
           E2E_MINECRAFT_VERSION: ${{ matrix.minecraft }}
-          E2E_PART: ${{ matrix.part }}/4
+          E2E_PART: ${{ matrix.part }}
+          E2E_DATABASE: mysql://root:e2e@127.0.0.1:3306
           E2E_TIMEOUT_FACTOR: 2
 
       - name: Upload the server logs
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: server-logs-${{ matrix.minecraft }}-${{ matrix.part }}
+          name: server-logs-${{ matrix.minecraft }}-${{ strategy.job-index }}
           # .server counts as hidden.
           include-hidden-files: true
           path: |

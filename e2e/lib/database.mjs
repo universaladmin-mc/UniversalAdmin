@@ -4,8 +4,9 @@
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { connect, createServer } from 'node:net'
-import { delimiter, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
+import { createCertificate } from './certificate.mjs'
 import { RUN } from './config.mjs'
 import { sleep, until } from './wait.mjs'
 
@@ -34,17 +35,20 @@ export async function startDatabase () {
   const data = join(folder, 'data')
   execFileSync(programs.install, [`--datadir=${data}`, ...(WINDOWS ? ['--silent'] : ['--auth-root-authentication-method=normal', '--skip-test-db'])],
     { stdio: 'ignore' })
+  const certificate = createCertificate(join(folder, 'certificate'), join(dirname(process.env.E2E_JAVA), WINDOWS ? 'keytool.exe' : 'keytool'))
+  if (certificate) process.env.E2E_DATABASE_TRUST_STORE = certificate.trustStore
   const port = await freePort()
   const running = spawnWhileThisRuns(programs.server, [
     '--no-defaults', `--datadir=${data}`, `--port=${port}`, '--bind-address=127.0.0.1', ...(WINDOWS ? [] : [`--socket=${join(folder, 'socket')}`]),
-    `--log-error=${join(folder, 'mariadb.log')}`, '--innodb-buffer-pool-size=64M', '--performance-schema=OFF', '--skip-log-bin'
+    `--log-error=${join(folder, 'mariadb.log')}`, '--innodb-buffer-pool-size=64M', '--performance-schema=OFF', '--skip-log-bin',
+    ...(certificate ? [`--ssl-cert=${certificate.cert}`, `--ssl-key=${certificate.key}`] : [])
   ])
   const root = new DatabaseServer(`mysql://root@127.0.0.1:${port}`)
   await until(() => {
     if (running.exitCode !== null) throw new Error(`MariaDB ended with ${running.exitCode}, see ${folder}`)
     return root.query('SELECT 1')
   }, { timeout: 60_000, message: 'MariaDB to start' })
-  await root.query(`CREATE USER '${LOGIN.username}'@'%' IDENTIFIED BY '${LOGIN.password}'; GRANT ALL ON *.* TO '${LOGIN.username}'@'%'`)
+  await root.query(`CREATE USER '${LOGIN.username}'@'%' IDENTIFIED BY '${LOGIN.password}'; GRANT ALL ON *.* TO '${LOGIN.username}'@'%' WITH GRANT OPTION`)
   return `mysql://${LOGIN.username}:${LOGIN.password}@127.0.0.1:${port}`
 }
 

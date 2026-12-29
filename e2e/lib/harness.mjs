@@ -45,7 +45,8 @@ export function suite (name, options, define) {
 
 /** What a file defines its scenarios with; `servers` are looked at for mistakes in their logs after each. */
 function scenariosOn (servers) {
-  const scenario = (title, run) => test(title, { timeout: SCENARIO_TIMEOUT }, () => play(servers, run))
+  /** `skip` is false, or why it cannot be played here. */
+  const scenario = (title, run, { skip = false } = {}) => test(title, { timeout: SCENARIO_TIMEOUT, skip }, () => play(servers, run))
 
   /**
    * A scenario that fails because of a bug that is known and not fixed yet. It runs and is
@@ -72,26 +73,40 @@ function scenariosOn (servers) {
  * A group of scenarios on two servers in network mode, `lobby` and `survival`, that share one MySQL or MariaDB database
  * and nothing else: there is no proxy, so nobody can be moved from one to the other. The files are called network-*.
  *
- * @param {string} name also the name of the database and the beginning of the servers' folders
+ * @param {string} name also part of the name of the database and of the servers' folders
  * @param {object} options see Server, for both; `start: false` leaves starting them to the scenarios
- * @param {(context: {lobby: Server, survival: Server, database: DatabaseServer, scenario: Function}) => void} define
+ * @param {(context: {lobby: Server, survival: Server, database: DatabaseServer, schema: string, scenario: Function}) => void} define
  *        `lobby.line` and `survival.line` are their ways to the database, see DatabaseLine
  */
 export function network (name, options, define) {
   if (typeof options === 'function') [options, define] = [{}, options]
-  const { start = true, config = {}, ...serverOptions } = options
+  onDatabaseServer(name, options, ['lobby', 'survival'].map(which => ({
+    name: `${name}-${which}`, which, memory: 900, config: { 'network.enabled': true, 'network.server-name': which }
+  })), ({ servers: [lobby, survival], ...context }) => define({ lobby, survival, ...context }))
+}
+
+/** Like suite(), but the server keeps its data in a MySQL or MariaDB database. The files are called mysql-*. */
+export function onDatabase (name, options, define) {
+  if (typeof options === 'function') [options, define] = [{}, options]
+  onDatabaseServer(name, options, [{ name }], ({ servers: [server], ...context }) => define({ server, ...context }))
+}
+
+/** Without the database the plugin switches itself off: better one clear error than every scenario waiting for an answer. */
+async function started (server) {
+  await server.start()
+  if (server.log.some(({ text }) => text.includes('Disabling UniversalAdmin'))) throw new Error(`UniversalAdmin did not start:\n${server.tail()}`)
+}
+
+function onDatabaseServer (name, { start = true, config = {}, ...options }, wanted, define) {
   describe(name, () => {
     const database = new DatabaseServer(process.env.E2E_DATABASE)
-    const schema = name.replaceAll('-', '_')
-    const servers = ['lobby', 'survival'].map(which => {
-      const server = new Server(`${name}-${which}`, { memory: 900, ...serverOptions, config: { ...config, 'network.enabled': true, 'network.server-name': which } })
-      server.which = which
-      server.line = new DatabaseLine(database)
-      return server
-    })
-    const [lobby, survival] = servers
+    const schema = `e2e_${name.replaceAll('-', '_')}`
+    const servers = wanted.map(({ name, which, config: own, ...defaults }) => Object.assign(
+      new Server(name, { ...defaults, ...options, config: { ...config, ...own } }), { which, line: new DatabaseLine(database) }))
     before(async () => {
-      await database.query(`DROP DATABASE IF EXISTS ${schema}; CREATE DATABASE ${schema} CHARACTER SET utf8mb4`)
+      // MySQL 8 lets somebody in more easily who has logged in since its start, as this query just did. FLUSH PRIVILEGES
+      // makes it forget that, so that the servers log in like after a restart of the database.
+      await database.query(`DROP DATABASE IF EXISTS ${schema}; CREATE DATABASE ${schema} CHARACTER SET utf8mb4; FLUSH PRIVILEGES`)
       for (const server of servers) {
         await server.line.open()
         server.configure({
@@ -106,13 +121,13 @@ export function network (name, options, define) {
         })
       }
       // One after the other: two at once would ask this machine for twice as much at the most expensive moment.
-      if (start) for (const server of servers) await server.start()
+      if (start) for (const server of servers) await started(server)
     }, { timeout: 480_000 })
     after(async () => {
       for (const server of servers) await server.stop()
       for (const server of servers) await server.line.close()
     }, { timeout: 180_000 })
-    define({ lobby, survival, database, schema, scenario: scenariosOn(servers) })
+    define({ servers, database, schema, scenario: scenariosOn(servers) })
   })
 }
 
