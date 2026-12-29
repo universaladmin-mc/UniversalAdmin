@@ -13,8 +13,7 @@ export const VIEWER = 'Owner'
 export const NETWORK_NAME = 'lobby'
 
 const STAFF = ['Sarah_K', 'Jonas_Mod']
-/** Online while the pictures are taken. */
-// Alina_B is the first in the list of players, so hers are the pages that are drawn: they have something of everything.
+/** Online while the pictures are taken. Alina_B is the first in the list, so hers are the pages that are drawn. */
 const ONLINE = [...STAFF, 'Alina_B', 'TomTom42', 'Ben_K', 'Leo2010', 'Paula_R']
 /** Were here once. More than one page (36) of them. */
 const OFFLINE = [
