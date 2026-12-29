@@ -263,8 +263,13 @@ class Crawler {
   get menu () { return this.player.menu }
 
   async run () {
-    await this.#home()
-    await this.#visit([])
+    try {
+      await this.#home()
+      await this.#visit([])
+    } catch (error) {
+      error.message = `${error.message}\n  The last click was on ${this.last ?? 'nothing yet'}.`
+      throw error
+    }
   }
 
   report () {
@@ -324,11 +329,14 @@ class Crawler {
     const since = this.player.now()
     const title = this.menu.title
     this.clicks++
+    this.last = `"${name}" on ${[...path, title].join(' > ')}`
     this.player.form = null
     await this.menu.clickSlot(item.slot)
     const where = `after clicking "${name}" on ${[...path, title].join(' > ')}`
     await until(() => this.player.form || !this.menu.isOpen || this.menu.title !== title, { timeout: 400 }).catch(() => {})
     if (this.menu.isOpen) await until(() => this.menu.filled && !this.menu.item(this.t('gui.loading')), { message: `the page to load ${where}` })
+    // A button that closes the menu goes on, e.g. with a teleport - which would close the next menu, too. It says when it is done.
+    else if (!this.player.form) await until(() => this.player.saw(/./, since, 'system'), { timeout: 3_000 }).catch(() => {})
     for (const error of ['command.error.internal', 'gui.error', 'players.gui.action.error', 'moderation.gui.action.error', 'server.gui.action.error']) {
       assert.ok(!this.player.saw(this.t(error), since), `"${this.t(error)}" ${where}`)
       assert.ok(!this.menu.item(this.t(error)), `the page shows "${this.t(error)}" ${where}`)
