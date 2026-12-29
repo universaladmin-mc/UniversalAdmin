@@ -9,7 +9,8 @@ export const SHOTS = [
     name: '01-main-menu',
     async take ({ menu, client, shot }) {
       await menu('/admin', 'UniversalAdmin')
-      await client.hover('Reports')
+      // The last item: its text hides no other one.
+      await client.hover('Settings')
       await shot()
     }
   },
