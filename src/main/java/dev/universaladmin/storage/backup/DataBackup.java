@@ -1,8 +1,11 @@
 package dev.universaladmin.storage.backup;
 
+import dev.universaladmin.config.ConfigFile;
 import dev.universaladmin.storage.DatabaseType;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemLoopException;
+import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +18,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.logging.Level;
@@ -70,7 +74,8 @@ public final class DataBackup {
                 YamlConfiguration settings = read(config);
                 int keep = settings.getInt("update.backups", DEFAULT_KEEP);
                 if (keep > 0) {
-                    logger.info("First start of UniversalAdmin " + version + " - copying the settings and the database first.");
+                    logger.info("First start of UniversalAdmin " + version + " - copying the settings and the database"
+                            + size(settings) + " first.");
                     Path copy = create(settings, "before-" + version);
                     logger.info(() -> "Copied to " + FOLDER + "/" + copy.getFileName() + (usesSqlite(settings) ? "."
                             : " - without the database: it is on a MySQL/MariaDB server, which needs its own backup."));
@@ -79,9 +84,19 @@ public final class DataBackup {
             }
             Files.createDirectories(backups);
             Files.writeString(backups.resolve(VERSION_FILE), version, StandardCharsets.UTF_8);
-        } catch (IOException | InvalidConfigurationException | RuntimeException e) {
+        } catch (IOException | RuntimeException e) {
             logger.log(Level.WARNING, "Could not copy UniversalAdmin's data before the update - it starts without a copy: " + e.getMessage());
         }
+    }
+
+    /** " (606 MB)" - whoever waits for a large database should know why. */
+    private String size(YamlConfiguration settings) throws IOException {
+        Path database = database(settings);
+        return usesSqlite(settings) && Files.isRegularFile(database) ? " (" + Files.size(database) / (1024 * 1024) + " MB)" : "";
+    }
+
+    private Path database(YamlConfiguration settings) {
+        return dataFolder.resolve(settings.getString("database.file", "data.db")).normalize();
     }
 
     private static boolean usesSqlite(YamlConfiguration settings) {
@@ -90,7 +105,8 @@ public final class DataBackup {
 
     private Path create(YamlConfiguration settings, String why) throws IOException {
         boolean sqlite = usesSqlite(settings);
-        Path database = dataFolder.resolve(settings.getString("database.file", "data.db")).normalize();
+        Path database = database(settings);
+        deleteUnfinished();
         boolean withDatabase = sqlite && Files.isRegularFile(database);
         if (withDatabase) {
             long needed = Files.size(database);
@@ -104,7 +120,6 @@ public final class DataBackup {
             throw new IOException(folder.getFileName() + " exists already");
         }
         Path unfinished = backups.resolve(folder.getFileName() + UNFINISHED);
-        delete(unfinished);
         try {
             Files.createDirectories(unfinished);
             copyFiles(sqlite ? database : null, unfinished);
@@ -123,9 +138,13 @@ public final class DataBackup {
         return folder;
     }
 
-    /** Every file except earlier copies and the database, which cannot be copied as a file while it is in use. */
+    /**
+     * Every file except earlier copies and the database, which cannot be
+     * copied as a file while it is in use. A link - some hosts keep the
+     * settings elsewhere - is copied as what it leads to.
+     */
     private void copyFiles(Path database, Path to) throws IOException {
-        Files.walkFileTree(dataFolder, new SimpleFileVisitor<>() {
+        Files.walkFileTree(dataFolder, EnumSet.of(FileVisitOption.FOLLOW_LINKS), Integer.MAX_VALUE, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attributes) throws IOException {
                 if (directory.equals(backups)) {
@@ -144,6 +163,14 @@ public final class DataBackup {
                 }
                 return FileVisitResult.CONTINUE;
             }
+
+            @Override
+            public FileVisitResult visitFileFailed(Path file, IOException e) throws IOException {
+                if (e instanceof FileSystemLoopException) {
+                    return FileVisitResult.CONTINUE; // a link to a folder it is in - copied already
+                }
+                throw e;
+            }
         });
     }
 
@@ -161,15 +188,35 @@ public final class DataBackup {
     }
 
     private void deleteOldest(int keep) throws IOException {
-        List<Path> copies;
+        List<Path> copies = copies(false);
+        deleteAll(copies.subList(Math.min(keep, copies.size()), copies.size()));
+    }
+
+    /** What a start that was cut off left behind - it would never be used and never go away. */
+    private void deleteUnfinished() throws IOException {
+        if (Files.exists(backups)) {
+            deleteAll(copies(true));
+        }
+    }
+
+    /** One that cannot be deleted is only logged - no reason to go without a new copy. */
+    private void deleteAll(List<Path> folders) {
+        for (Path folder : folders) {
+            try {
+                delete(folder);
+            } catch (IOException | RuntimeException e) {
+                logger.log(Level.WARNING, "Could not delete " + FOLDER + "/" + folder.getFileName() + ": " + e);
+            }
+        }
+    }
+
+    /** The newest first. Only folders this class named itself. */
+    private List<Path> copies(boolean unfinished) throws IOException {
         try (Stream<Path> entries = Files.list(backups)) {
-            copies = entries.filter(path -> BEFORE_UPDATE.matcher(path.getFileName().toString()).matches())
-                    .filter(path -> !path.getFileName().toString().endsWith(UNFINISHED))
+            return entries.filter(path -> BEFORE_UPDATE.matcher(path.getFileName().toString()).matches())
+                    .filter(path -> path.getFileName().toString().endsWith(UNFINISHED) == unfinished)
                     .sorted(Comparator.comparing((Path path) -> path.getFileName().toString()).reversed())
                     .toList();
-        }
-        for (Path old : copies.subList(Math.min(keep, copies.size()), copies.size())) {
-            delete(old);
         }
     }
 
@@ -178,9 +225,15 @@ public final class DataBackup {
         return Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8).strip() : null;
     }
 
-    private static YamlConfiguration read(Path config) throws IOException, InvalidConfigurationException {
+    /** A file with a mistake in it says nothing - the copy is made all the same, as with the default settings. */
+    private static YamlConfiguration read(Path config) throws IOException {
+        byte[] content = Files.readAllBytes(config);
         YamlConfiguration settings = new YamlConfiguration();
-        settings.loadFromString(Files.readString(config, StandardCharsets.UTF_8));
+        try {
+            settings.loadFromString(new String(content, ConfigFile.charsetOf(content)));
+        } catch (InvalidConfigurationException e) {
+            return new YamlConfiguration();
+        }
         return settings;
     }
 

@@ -54,6 +54,11 @@ final class MessageCursor {
         return newest >= 0;
     }
 
+    /** The highest id seen so far. */
+    synchronized long newest() {
+        return newest;
+    }
+
     /** The id to read messages after. */
     synchronized long from() {
         return Math.max(0, newest - LOOKBACK);
@@ -87,9 +92,11 @@ final class MessageCursor {
     /**
      * Compares with the newest id in the table: if it is lower than one that
      * was seen already, the ids started over and are read from the beginning.
+     *
+     * @param seen {@link #newest()} from before the table was asked - a message that arrived since is no sign of a reset
      */
-    synchronized void noticeReset(long latestId) {
-        if (latestId > 0 && latestId < newest) {
+    synchronized void noticeReset(long latestId, long seen) {
+        if (latestId > 0 && latestId < seen) {
             newest = 0;
             own.clear();
         }

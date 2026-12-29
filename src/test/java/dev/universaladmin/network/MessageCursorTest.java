@@ -58,9 +58,9 @@ class MessageCursorTest {
         cursor.start(5000);
         cursor.accept(messages(5001, 5002));
 
-        cursor.noticeReset(0); // An empty table says nothing.
+        cursor.noticeReset(0, cursor.newest()); // An empty table says nothing.
         assertEquals(4802, cursor.from());
-        cursor.noticeReset(2);
+        cursor.noticeReset(2, cursor.newest());
 
         assertEquals(0, cursor.from());
         assertEquals(List.of(1L, 2L), ids(cursor.accept(messages(1, 2))));
@@ -68,11 +68,23 @@ class MessageCursorTest {
     }
 
     @Test
+    void aMessageThatArrivesWhileTheTableIsAskedIsNoReset() {
+        cursor.start(5000);
+        cursor.accept(messages(5001));
+        long seen = cursor.newest();
+        cursor.accept(messages(5001, 5002));
+
+        cursor.noticeReset(5001, seen);
+
+        assertEquals(4802, cursor.from());
+    }
+
+    @Test
     void theSameIdAfterStartingOverIsAnotherMessage() {
         cursor.start(0);
         cursor.accept(messages(1, 2, 3));
 
-        cursor.noticeReset(1);
+        cursor.noticeReset(1, cursor.newest());
 
         MessageRow reused = message(1, NOON.plusSeconds(3600), "lobby");
         assertEquals(List.of(reused), cursor.accept(List.of(reused)));

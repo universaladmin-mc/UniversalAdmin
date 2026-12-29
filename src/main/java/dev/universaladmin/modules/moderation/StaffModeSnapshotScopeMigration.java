@@ -12,9 +12,10 @@ import java.sql.Statement;
  * network: whoever switched servers in staff mode got the other server's
  * inventory back. Version 1020.
  *
- * <p>Open snapshots move over with the {@code local} scope, which every
- * server accepts - which server they belong to was never stored. They are
- * taken out of the old table, so none can be given back twice.
+ * <p>What is open in the old table stays there and is given back from there
+ * ({@link dev.universaladmin.modules.moderation.jdbc.JdbcStaffModeSnapshotRepository}).
+ * Moving it once would not be enough: while the servers of a network are
+ * updated one after another, the ones that wait still use the old table.
  */
 public final class StaffModeSnapshotScopeMigration implements Migration {
 
@@ -47,28 +48,6 @@ public final class StaffModeSnapshotScopeMigration implements Migration {
                         PRIMARY KEY (scope, player_id)
                     )
                     """.formatted(blobColumn));
-        }
-        move(connection);
-    }
-
-    /** Both halves or none: a snapshot in both tables would be given back twice. */
-    private static void move(Connection connection) throws SQLException {
-        boolean autoCommit = connection.getAutoCommit();
-        connection.setAutoCommit(false);
-        try (Statement statement = connection.createStatement()) {
-            statement.executeUpdate("""
-                    INSERT INTO ua_staff_snapshots
-                        (scope, player_id, inventory_data, gamemode, exp, level, allow_flight, flying, created_at)
-                    SELECT 'local', player_id, inventory_data, gamemode, exp, level, allow_flight, flying, created_at
-                    FROM staff_mode_snapshots
-                    """);
-            statement.executeUpdate("DELETE FROM staff_mode_snapshots");
-            connection.commit();
-        } catch (SQLException e) {
-            connection.rollback();
-            throw e;
-        } finally {
-            connection.setAutoCommit(autoCommit);
         }
     }
 }
