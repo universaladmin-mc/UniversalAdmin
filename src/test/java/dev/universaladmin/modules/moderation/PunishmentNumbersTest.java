@@ -85,6 +85,28 @@ class PunishmentNumbersTest {
         assertEquals("You are permanently banned.\nReason: Griefing\nBan #5\nAppeal", plain(enforcer.banScreen(punishment(PunishmentType.BAN, 5))));
     }
 
+    /** Typed into the settings menu, a line break is a backslash and an n. */
+    @Test
+    void theOwnersLineCanBeSeveral() {
+        when(settings.get(ModerationSettings.BAN_SCREEN_EXTRA_LINE)).thenReturn("<gray>Appeal:\\n<white>https://example.com\nBye");
+
+        assertEquals("You are permanently banned.\nReason: Griefing\nBan #5\nAppeal:\nhttps://example.com\nBye",
+                plain(enforcer.banScreen(punishment(PunishmentType.BAN, 5))));
+    }
+
+    /** Nobody can click there, and an address the game does not accept would replace the screen by an error. */
+    @Test
+    void theOwnersLineHasNothingToClick() {
+        when(settings.get(ModerationSettings.BAN_SCREEN_EXTRA_LINE)).thenReturn(
+                "<gray><selector:'@e[broken'>Appeal: <hover:show_text:'x'><click:open_url:'https://example.com/ban appeal'>on <b>our</b> page</click></hover>");
+
+        Component screen = enforcer.banScreen(punishment(PunishmentType.BAN, 5));
+
+        assertEquals("You are permanently banned.\nReason: Griefing\nBan #5\nAppeal: on our page", plain(screen));
+        assertFalse(screen.toString().matches("(?s).*(open_url|show_text|@e).*"), screen.toString());
+        assertEquals(NamedTextColor.GRAY, screen.children().getLast().children().getLast().color());
+    }
+
     @Test
     void anEmptyTextShowsNoNumber() {
         MessageService own = new MessageService() {
@@ -130,8 +152,8 @@ class PunishmentNumbersTest {
         StaffPunishmentNotifier notifier = new StaffPunishmentNotifier(messages, settings, new ImmediateScheduler());
         try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
             bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(helper));
-            notifier.announce(ModerationActionIds.BAN, punishment(PunishmentType.BAN, 77), "Admin", null, null);
-            notifier.announce(ModerationActionIds.UNBAN, punishment(PunishmentType.BAN, 77), "Admin", null, "lobby");
+            notifier.announce(ModerationActionIds.BAN, punishment(PunishmentType.BAN, 77), false, "Admin", null, null);
+            notifier.announce(ModerationActionIds.UNBAN, punishment(PunishmentType.BAN, 77), false, "Admin", null, "lobby");
         }
 
         assertEquals("[Staff] Admin banned Steve (Permanent): Griefing #77", plain(seen.getFirst()));
@@ -165,5 +187,43 @@ class PunishmentNumbersTest {
     private static <R> ActionEvent executed(ActionId id, R value) {
         return new ActionEvent.Executed<>(id, new ActionContext(Actor.console(), Source.COMMAND), null,
                 (ActionResult.Success<R>) ActionResult.success(value));
+    }
+
+    private List<String> announced(Player reader, Punishment punishment, ActionId action, boolean othersInForce) {
+        when(reader.hasPermission(ModerationPermissions.NOTIFY.value())).thenReturn(true);
+        when(settings.get(ModerationSettings.NOTIFY_STAFF)).thenReturn(true);
+        List<Component> seen = new ArrayList<>();
+        Mockito.doAnswer(sent -> seen.add(sent.getArgument(0))).when(reader).sendMessage(any(Component.class));
+        try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
+            bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(reader));
+            new StaffPunishmentNotifier(messages, settings, new ImmediateScheduler())
+                    .announce(action, punishment, othersInForce, "Admin", null, null);
+        }
+        return seen.stream().map(PunishmentNumbersTest::plain).toList();
+    }
+
+    /** "Admin unbanned Steve" would be wrong for one of two bans. */
+    @Test
+    void theStaffNoticeSaysThatAnotherOneIsLeft() {
+        Player helper = player(UUID.randomUUID());
+
+        assertEquals(List.of("[Staff] Admin lifted a ban of Steve (still banned) #7"),
+                announced(helper, punishment(PunishmentType.BAN, 7), ModerationActionIds.UNBAN, true));
+        assertEquals(List.of("[Staff] Admin lifted a mute of Steve (still muted) #8"),
+                announced(helper, punishment(PunishmentType.MUTE, 8), ModerationActionIds.UNMUTE, true));
+        assertEquals(List.of("[Staff] Admin lifted a freeze of Steve (still frozen) #9"),
+                announced(helper, punishment(PunishmentType.FREEZE, 9), ModerationActionIds.UNFREEZE, true));
+    }
+
+    @Test
+    void theStaffNoticeKeepsAnImportedAddressToItself() {
+        Punishment imported = Punishment.issue(PunishmentType.IP_BAN, UUID.randomUUID(), "203.0.113.77", "203.0.113.77", null, "CONSOLE", "VPN", null)
+                .withId(3);
+        Player helper = player(UUID.randomUUID());
+        Player admin = player(UUID.randomUUID());
+        when(admin.hasPermission(ModerationPermissions.ADDRESSES.value())).thenReturn(true);
+
+        assertEquals(List.of("[Staff] Admin unbanned IP address #3"), announced(helper, imported, ModerationActionIds.UNBAN, false));
+        assertEquals(List.of("[Staff] Admin unbanned 203.0.113.77 #3"), announced(admin, imported, ModerationActionIds.UNBAN, false));
     }
 }

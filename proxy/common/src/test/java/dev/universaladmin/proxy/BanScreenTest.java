@@ -1,6 +1,7 @@
 package dev.universaladmin.proxy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -77,6 +78,18 @@ class BanScreenTest {
         assertEquals("Banned: x\nBan #1234\nAppeal: https://example.com", plain(own.render(new BanLookup.Ban(1234, "x", null), now)));
         assertEquals("Until 2027, see 1234\nBan #1234\nAppeal: https://example.com",
                 plain(own.render(new BanLookup.Ban(1234, "x", now.plus(Duration.ofDays(200))), now)));
+    }
+
+    /** In a config with other quotes a line break stays a backslash and an n; a click never works there and could cost the screen. */
+    @Test
+    void theOwnersLineCanBeSeveralAndHasNothingToClick() {
+        BanScreen own = new BanScreen("<click:open_url:'example.com'>Banned: <reason></click>", "t", "none", "",
+                "<gray>Appeal:\\n<hover:show_text:'x'><click:open_url:'https://example.com/ban appeal'>on our <b>page</b></click></hover>", "yyyy", log());
+
+        var screen = own.render(new BanLookup.Ban(1234, "x", null), Instant.now());
+
+        assertEquals("Banned: x\nAppeal:\non our page", plain(screen));
+        assertFalse(screen.toString().contains("open_url") || screen.toString().contains("show_text"), screen.toString());
     }
 
     /** What an owner gets who has the config.yml of an older version: the number, and nothing else new. */

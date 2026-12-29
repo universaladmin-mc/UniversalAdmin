@@ -66,8 +66,9 @@ messages:
   # ban (/admin punishment <number>). Empty = none.
   ban-number: "\n<gray>Ban <white>#<number>"
   # A line of your own at the end of the ban screen, for example where to
-  # appeal: "<gray>Appeal: <white>https://example.com/appeal". Empty = none.
-  # The servers have the same in moderation.ban-screen.extra-line.
+  # appeal: "<gray>Appeal: <white>https://example.com/appeal". \n starts
+  # another line, empty = none. The servers have the same in
+  # moderation.ban-screen.extra-line.
   extra-line: ""
   # Shown to players refused during network maintenance, unless
   # /admin maintenance network set its own message.

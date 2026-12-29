@@ -37,7 +37,8 @@ public final class BanScreen {
         this.temporary = temporary;
         this.noReason = noReason;
         this.number = number;
-        this.extraLine = extraLine;
+        // In quotes of the other kind (') a line break in the config is a backslash and an n.
+        this.extraLine = extraLine.replace("\\n", "\n");
         this.dates = pattern(datePattern, log).withZone(ZoneId.systemDefault());
     }
 

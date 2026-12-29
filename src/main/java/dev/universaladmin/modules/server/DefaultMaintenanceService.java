@@ -240,7 +240,7 @@ public final class DefaultMaintenanceService implements MaintenanceService, Netw
         scheduler.runOnMainThread(() -> {
             for (Player player : List.copyOf(Bukkit.getOnlinePlayers())) {
                 blockedBy(player).ifPresent(scope -> {
-                    Component reason = ComponentMessages.render(kickMessage(scope));
+                    Component reason = ComponentMessages.renderScreen(kickMessage(scope));
                     if (scope == MaintenanceScope.NETWORK) {
                         network.disconnect(player, reason);
                     } else {

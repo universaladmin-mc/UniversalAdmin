@@ -203,7 +203,9 @@ Full detail: [docs/development/settings.md](../development/settings.md).
 - **Message arguments are untrusted.** `MessageService#get` escapes every
   `String` argument (see [ADR 0012](../architecture/decisions/0012-safe-messages.md));
   wrap genuinely trusted markup in `MessageService.markup(...)`, and render
-  resolved messages with `ComponentMessages.render`, never `Component.text`.
+  resolved messages with `ComponentMessages.render`, never `Component.text` -
+  what a player is disconnected with, with `ComponentMessages.renderScreen`:
+  one tag the game refuses there would cost the whole screen.
 - **No visible text in code.** Every user-facing string is a `MessageKey`,
   resolved via `MessageService.get(key, args...)` from `lang/<locale>.yml`.
   Fallback chain: active locale → `en_US` → a visible `[missing: ...]`

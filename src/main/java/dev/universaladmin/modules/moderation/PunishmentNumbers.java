@@ -35,11 +35,16 @@ public final class PunishmentNumbers {
         return numbered("moderation.number", punishment, messages);
     }
 
+    /** {@code #1234} inside a text for staff, as MiniMessage: a click shows everything about the punishment. */
+    public static String link(Punishment punishment) {
+        return "<click:run_command:'/admin punishment %1$d'><white>#%1$d</white></click>".formatted(punishment.id());
+    }
+
     /** The line with the number below what a player is told about their punishment; empty for a freeze, which nobody appeals. */
     static Component forPlayer(Punishment punishment, MessageService messages) {
         return switch (punishment.type()) {
-            case BAN, TEMP_BAN, IP_BAN -> numbered("moderation.enforcement.number.ban", punishment, messages);
-            case KICK -> numbered("moderation.enforcement.number.kick", punishment, messages);
+            case BAN, TEMP_BAN, IP_BAN -> numberedScreen("moderation.enforcement.number.ban", punishment, messages);
+            case KICK -> numberedScreen("moderation.enforcement.number.kick", punishment, messages);
             case MUTE, TEMP_MUTE -> numbered("moderation.enforcement.number.mute", punishment, messages);
             case WARN -> numbered("moderation.enforcement.number.warn", punishment, messages);
             case FREEZE -> Component.empty();
@@ -47,8 +52,15 @@ public final class PunishmentNumbers {
     }
 
     private static Component numbered(String key, Punishment punishment, MessageService messages) {
-        return punishment.id() == 0 ? Component.empty()
-                : ComponentMessages.render(messages.get(MessageKey.of(key), Long.toString(punishment.id())));
+        return punishment.id() == 0 ? Component.empty() : ComponentMessages.render(text(key, punishment, messages));
+    }
+
+    private static Component numberedScreen(String key, Punishment punishment, MessageService messages) {
+        return punishment.id() == 0 ? Component.empty() : ComponentMessages.renderScreen(text(key, punishment, messages));
+    }
+
+    private static String text(String key, Punishment punishment, MessageService messages) {
+        return messages.get(MessageKey.of(key), Long.toString(punishment.id()));
     }
 
     /** The numbers of the punishments an action issued or lifted, for its audit entry. */

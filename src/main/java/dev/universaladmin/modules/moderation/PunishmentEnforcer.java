@@ -101,16 +101,17 @@ public final class PunishmentEnforcer {
     /** The screen a banned player sees - on the kick and when trying to join. */
     public Component banScreen(Punishment punishment) {
         Component text = punishment.permanent()
-                ? render("moderation.enforcement.banned-permanent", reason(punishment))
-                : render("moderation.enforcement.banned-temp", reason(punishment), expiry(punishment));
+                ? renderScreen("moderation.enforcement.banned-permanent", reason(punishment))
+                : renderScreen("moderation.enforcement.banned-temp", reason(punishment), expiry(punishment));
         return Component.textOfChildren(numbered(text, punishment), extraLine());
     }
 
     /** What the owner has to say on the ban screen, e.g. where to appeal ({@link ModerationSettings#BAN_SCREEN_EXTRA_LINE}). */
     private Component extraLine() {
         String line = settings.get(ModerationSettings.BAN_SCREEN_EXTRA_LINE);
+        // Typed into the settings menu, a line break is a backslash and an n.
         return line == null || line.isBlank() ? Component.empty()
-                : Component.textOfChildren(Component.newline(), ComponentMessages.render(line));
+                : Component.textOfChildren(Component.newline(), ComponentMessages.renderScreen(line.replace("\\n", "\n")));
     }
 
     /** {@link #muteNotice} in {@code player}'s language. */
@@ -131,7 +132,7 @@ public final class PunishmentEnforcer {
     }
 
     private Component kickScreen(Punishment punishment) {
-        return numbered(render("moderation.enforcement.kicked", reason(punishment)), punishment);
+        return numbered(renderScreen("moderation.enforcement.kicked", reason(punishment)), punishment);
     }
 
     /** {@code text} with the number of the punishment below it, to ask the staff about it. */
@@ -151,5 +152,9 @@ public final class PunishmentEnforcer {
 
     private Component render(String key, Object... args) {
         return ComponentMessages.render(messages.get(MessageKey.of(key), args));
+    }
+
+    private Component renderScreen(String key, Object... args) {
+        return ComponentMessages.renderScreen(messages.get(MessageKey.of(key), args));
     }
 }
