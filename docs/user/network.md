@@ -11,7 +11,7 @@ network mode, and the servers know each other.
 | **Teleports across servers**: `/admin tp Steve` takes you to Steve's server, right next to him; `/admin tphere Steve` brings him to you; `/admin send Steve minigames`; `/admin connect survival` | proxy messaging + an arrival teleport on the target server |
 | **Bans, mutes, warnings, kicks and freezes work everywhere at once**: ban Steve on the lobby while he plays on survival - survival removes him from the whole network immediately | shared punishments + a message between the servers |
 | **Staff chat across servers**: `[Staff] [lobby] Mod: hi` | message channel |
-| **Staff notifications and report alerts from every server**, tagged with the server name | message channel |
+| **Staff notifications, report alerts and [chat protection](modules/chat.md#chat-protection) notices from every server**, tagged with the server name | message channel |
 | **Network alerts**: `/admin alert <message>` on every server | message channel |
 | **One audit log** for the whole network, every entry tagged with its server | shared database |
 | Commands find **every player of the network**, also ones who only ever played on another server | shared player profiles |

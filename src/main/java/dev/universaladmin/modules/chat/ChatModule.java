@@ -18,6 +18,7 @@ import dev.universaladmin.module.ModuleId;
 import dev.universaladmin.modules.chat.action.ChatActions;
 import dev.universaladmin.modules.chat.command.ChatCommands;
 import dev.universaladmin.modules.chat.gui.ChatHomePage;
+import dev.universaladmin.modules.chat.protection.ChatProtectionSupport;
 import dev.universaladmin.modules.chat.task.ClearChatTask;
 import dev.universaladmin.network.NetworkListener;
 import java.time.Duration;
@@ -27,15 +28,17 @@ import java.util.Optional;
 /**
  * Chat moderation tools: staff chat ({@code /sc}, or a message starting with
  * {@code #}), chat lock, slow mode and clear chat - via commands, a GUI page
- * and audited actions. Works alongside any chat-formatting plugin: it only
- * cancels or reroutes messages, it never reformats public chat.
+ * and audited actions - and the chat protection
+ * ({@link dev.universaladmin.modules.chat.protection}). Works alongside any
+ * chat-formatting plugin: it only cancels or reroutes messages, or changes
+ * their text; it never reformats public chat.
  */
 public final class ChatModule implements Module {
 
     public static final ModuleId ID = ModuleId.core("chat");
 
     private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Chat")
-            .description("Staff chat, chat lock, slow mode and clear chat.")
+            .description("Staff chat, chat lock, slow mode, clear chat and chat protection.")
             .icon(new GuiIcon("writable_book", "Chat"))
             .menu(ChatHomePage.ID, ChatPermissions.MANAGE)
             .menuOrder(35)
@@ -46,6 +49,11 @@ public final class ChatModule implements Module {
     @Override
     public ModuleDescriptor descriptor() {
         return DESCRIPTOR;
+    }
+
+    @Override
+    public void onLoad(ModuleContext context) {
+        ChatProtectionSupport.registerMigrations(context);
     }
 
     @Override
@@ -98,8 +106,11 @@ public final class ChatModule implements Module {
                 ChatActions.STAFF_TOGGLE, ChatActions.STAFF_TOGGLE, platform.actionExecutor(), platform.scheduler(), platform.messages()));
 
         context.registerListener(new ChatListener(chat, platform.actionExecutor(), platform.settings(), platform.messages()));
-        context.registerPage(new ChatHomePage(platform.guiFramework(), platform.messages(), chat, platform.actionExecutor(), platform.scheduler()));
+        context.registerPage(new ChatHomePage(platform.guiFramework(), platform.messages(), chat, platform.actionExecutor(), platform.scheduler(),
+                platform.settings(), platform.guiPages()));
         ChatCommands.all(chat).forEach(context::registerCommand);
+        // Its listener has to come after ChatListener, see ProtectionListener.
+        ChatProtectionSupport.register(context, module, chat);
         context.registerTaskKind(new ClearChatTask(platform.messages()));
     }
 }

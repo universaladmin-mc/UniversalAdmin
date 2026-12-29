@@ -64,6 +64,7 @@ public final class GuiClickContext {
     }
 
     public void close() {
+        view.leave();
         viewer.closeInventory();
     }
 }

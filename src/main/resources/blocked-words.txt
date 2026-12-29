@@ -1,0 +1,19 @@
+# UniversalAdmin: words that are blocked in the chat.
+#
+# One entry per line. Lines that start with # are comments. The list is empty
+# until you add something - what is too much differs from server to server.
+# Changes apply after /admin reload; in game, use the chat protection menu or
+# /admin filter add|remove|list|test.
+#
+#   word          this word on its own, not inside another one:
+#                 "ass" does not match "class"
+#   word*         also with something after it: "idiot*" matches "idiots"
+#   *word*        also inside other words - think of harmless ones first
+#   two words     these words next to each other
+#   !word         never blocked, even if another entry matches it
+#   regex:...     a regular expression, compared with the message as typed
+#
+# Capital letters do not matter. Simple disguises are recognised without an
+# entry of their own: b4dw0rd, b a d w o r d, b.a.d.w.o.r.d, baaadword, b*dword.
+# An umlaut also matches written out ("ö" and "oe"), "ß" also "ss".
+

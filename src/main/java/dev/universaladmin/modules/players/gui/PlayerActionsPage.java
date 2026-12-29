@@ -2,6 +2,7 @@ package dev.universaladmin.modules.players.gui;
 
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.gui.AbstractGuiPage;
+import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiForm;
 import dev.universaladmin.gui.GuiItem;
@@ -272,6 +273,7 @@ public final class PlayerActionsPage extends AbstractGuiPage {
     }
 
     private <I> void runAction(Player viewer, ActionId id, I input) {
+        Runnable next = GuiActions.ifStillThere(viewer, () -> (returnTo != null ? returnTo : this).open(viewer));
         ctx.actionExecutor().<I, Object>execute(id, PlayerGuiActions.contextFor(viewer), input)
                 .whenComplete((result, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!viewer.isOnline()) {
@@ -282,7 +284,7 @@ public final class PlayerActionsPage extends AbstractGuiPage {
                     } else {
                         PlayerGuiActions.notifyResult(viewer, messages, result);
                     }
-                    (returnTo != null ? returnTo : this).open(viewer);
+                    next.run();
                 }));
     }
 }

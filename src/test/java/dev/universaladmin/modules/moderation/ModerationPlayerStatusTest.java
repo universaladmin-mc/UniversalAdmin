@@ -13,26 +13,32 @@ import dev.universaladmin.action.ActionEvent;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.modules.moderation.importing.ImportSummary;
+import dev.universaladmin.settings.SettingsService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.bukkit.Bukkit;
+import org.bukkit.command.CommandMap;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 
 /** The mutes in memory: known from the login on, and right without asking the database again. */
 class ModerationPlayerStatusTest {
 
     private final UUID id = UUID.randomUUID();
     private final PunishmentService punishments = mock(PunishmentService.class);
+    private final SettingsService settings = mock(SettingsService.class);
     private final ModerationPlayerStatus status = new ModerationPlayerStatus(
             punishments, new VanishRuntimeState(), mock(StaffModeState.class), new FreezeRuntimeState(), mock(GodmodeState.class),
-            mock(StaffToolItems.class), mock(StaffModeService.class));
+            mock(StaffToolItems.class), mock(StaffModeService.class), settings);
     private final Punishment mute =
             Punishment.issue(PunishmentType.MUTE, id, "Steve", null, null, "Admin", "Spam", null).withId(7);
 
@@ -79,6 +85,29 @@ class ModerationPlayerStatusTest {
 
         assertTrue(status.loaded(id));
         assertEquals(7, status.chatMutePunishment(id).orElseThrow().id());
+    }
+
+    /** What {@link MuteGuardListener} is going to stop, for whoever looks at a message before it. */
+    @Test
+    void tellsWhatAMuteStopsBesidesTheChat() {
+        when(settings.get(ModerationSettings.MUTE_BLOCKED_COMMANDS)).thenReturn(List.of("msg"));
+        when(settings.get(ModerationSettings.MUTE_BLOCK_WRITING)).thenReturn(true);
+        try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
+            bukkit.when(Bukkit::getCommandMap).thenReturn(mock(CommandMap.class));
+            assertFalse(status.muteBlocksCommand(id, "/msg Steve hi"));
+            assertFalse(status.muteBlocksWriting(id));
+
+            status.login(id, List.of(mute));
+            join();
+            when(punishments.activeMutes(id)).thenReturn(CompletableFuture.completedFuture(List.of(mute)));
+            executed(mute);
+
+            assertTrue(status.muteBlocksCommand(id, "/minecraft:msg Steve hi"));
+            assertFalse(status.muteBlocksCommand(id, "/me waves"));
+            assertTrue(status.muteBlocksWriting(id));
+            when(settings.get(ModerationSettings.MUTE_BLOCK_WRITING)).thenReturn(false);
+            assertFalse(status.muteBlocksWriting(id));
+        }
     }
 
     /** Logging in a second time throws the first connection out - whose quit must not forget the new login. */

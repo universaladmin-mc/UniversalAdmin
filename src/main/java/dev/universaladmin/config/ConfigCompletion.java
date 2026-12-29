@@ -3,7 +3,10 @@ package dev.universaladmin.config;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.bukkit.configuration.Configuration;
 import org.bukkit.configuration.file.FileConfiguration;
 
@@ -14,18 +17,44 @@ import org.bukkit.configuration.file.FileConfiguration;
  * option can be found where the others are. Nothing the server owner set is
  * changed or removed. Runs after {@link ConfigMigrationRunner}, which renames
  * and moves options first.
+ *
+ * <p>Updates install themselves. An option that would change by itself what
+ * players can do therefore starts differently in an existing file than on a
+ * new server - see {@link #UPDATE_VALUES}.
  */
 public final class ConfigCompletion {
+
+    /**
+     * An option an existing file gets with another value than a new one.
+     *
+     * @param module the option that switches the module it belongs to
+     * @param notice what the console says when the option is added, so once
+     * @param how    how to switch it on; left out while the module is off, it would not work
+     */
+    record UpdateValue(String path, Object value, String module, String notice, String how) {
+    }
+
+    /** What an update leaves switched off until somebody wants it. */
+    static final List<UpdateValue> UPDATE_VALUES = List.of(
+            new UpdateValue("chat.protection.enabled", false, "modules.chat",
+                    "New: chat protection against advertising, blocked words, spam and shouting. It is switched OFF, so your chat works "
+                            + "as before.",
+                    "To switch it on: /admin filter on, or /admin -> Chat -> Chat protection."));
 
     private ConfigCompletion() {
     }
 
     /**
-     * Adds what {@code config} lacks from {@code defaults}.
+     * Adds what {@code config}, the file of an existing server, lacks from {@code defaults}.
      *
      * @return the paths of the options that were added, in the bundled file's order
      */
     public static List<String> complete(FileConfiguration config, Configuration defaults) {
+        return complete(config, defaults, UPDATE_VALUES);
+    }
+
+    static List<String> complete(FileConfiguration config, Configuration defaults, List<UpdateValue> updateValues) {
+        Map<String, Object> values = updateValues.stream().collect(Collectors.toMap(UpdateValue::path, UpdateValue::value));
         Set<String> existingSections = new HashSet<>();
         for (String path : config.getKeys(true)) {
             if (config.isConfigurationSection(path)) {
@@ -37,7 +66,7 @@ public final class ConfigCompletion {
             if (defaults.isConfigurationSection(path) || config.isSet(path) || "config-version".equals(path)) {
                 continue;
             }
-            config.set(path, defaults.get(path));
+            config.set(path, values.getOrDefault(path, defaults.get(path)));
             copyComments(config, defaults, path);
             for (String section = parent(path); section != null; section = parent(section)) {
                 if (existingSections.add(section)) {
@@ -47,6 +76,23 @@ public final class ConfigCompletion {
             added.add(path);
         }
         return added;
+    }
+
+    /** What the console has to say about the options that were just added to {@code config}. */
+    static List<String> notices(FileConfiguration config, List<String> added) {
+        return UPDATE_VALUES.stream().filter(option -> added.contains(option.path()))
+                .map(option -> option.notice() + (config.getBoolean(option.module(), true) ? " " + option.how()
+                        : " It belongs to a module you switched off (" + option.module() + ")."))
+                .toList();
+    }
+
+    /**
+     * What applies while the file has something else than a possible value
+     * there, if that is not the default: whoever writes {@code enabled: aus}
+     * wants anything but an option that is on.
+     */
+    public static Optional<Object> valueIfUnusable(String path) {
+        return UPDATE_VALUES.stream().filter(option -> option.path().equals(path)).map(UpdateValue::value).findFirst();
     }
 
     private static void copyComments(FileConfiguration config, Configuration defaults, String path) {

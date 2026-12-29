@@ -201,6 +201,133 @@ chat:
     log-to-console: true
   # Empty lines /admin chat clear sends.
   clear-lines: 100
+  # Checks what players write. Also in the menu (/admin, Chat, Chat protection)
+  # and with /admin filter. Never checks staff chat, nor players with
+  # universaladmin.chat.protection.bypass (all rules) or .bypass.<rule>.
+  protection:
+    # On for a new server. An update that brings the chat protection to a
+    # server that has been running leaves it off.
+    enabled: true
+    # The chat is always checked. Signs, books and item names only for
+    # advertising and blocked words.
+    applies-to:
+      commands: true
+      signs: true
+      books: true
+      anvils: true
+    # The commands that send a message: <player> is skipped, <text> is checked.
+    # Aliases and forms like /minecraft:msg are recognised on their own.
+    commands:
+      - msg <player> <text>
+      - tell <player> <text>
+      - w <player> <text>
+      - whisper <player> <text>
+      - m <player> <text>
+      - pm <player> <text>
+      - dm <player> <text>
+      - message <player> <text>
+      - mail send <player> <text>
+      - me <text>
+      - r <text>
+      - reply <text>
+      - teammsg <text>
+      - tm <text>
+    # How long violations stay in the list of the menu. They are stored with
+    # the text, private messages too, and the notices for staff write it to the
+    # log. 0s: none are stored, and the log only names the player and the rule.
+    keep-violations: 30d
+
+    # Every rule has these settings:
+    #   reaction      block: the message is not sent, the player is told why.
+    #                 replace: only what is wrong is changed (stars, lower case).
+    #                 allow: it is sent anyway - to watch a rule before using it.
+    #   notify-staff  tell staff with universaladmin.chat.protection.notify.
+    #   punish        after so many violations within the time, the template with
+    #                 this id from punishment-templates.yml is used. 0: never.
+    #
+    # Web addresses, invite links and IP addresses, also "example (dot) com".
+    advertising:
+      enabled: true
+      reaction: block
+      notify-staff: true
+      # Addresses that are fine, with their subdomains and pages. Add your own
+      # domain; discord.gg/yourserver allows only that invite.
+      allowed:
+        - minecraft.net
+        - minecraft.wiki
+        - modrinth.com
+        - youtube.com
+        - youtu.be
+        - wikipedia.org
+      punish:
+        after: 0
+        within: 10m
+        template: ""
+
+    # The words in blocked-words.txt.
+    words:
+      enabled: true
+      reaction: replace
+      notify-staff: false
+      punish:
+        after: 0
+        within: 10m
+        template: ""
+
+    # More than so many messages in a short time. Can only block or allow.
+    flood:
+      enabled: true
+      reaction: block
+      notify-staff: false
+      messages: 5
+      within: 5s
+      punish:
+        after: 0
+        within: 10m
+        template: ""
+
+    # The same message more often than so many times. Can only block or allow.
+    # Private messages count per recipient; with other numbers in it, it is
+    # another message.
+    repeat:
+      enabled: true
+      reaction: block
+      notify-staff: false
+      times: 3
+      within: 45s
+      # How much has to be the same, in percent.
+      similarity: 85
+      # Shorter messages, such as "gg", can be repeated.
+      min-letters: 5
+      punish:
+        after: 0
+        within: 10m
+        template: ""
+
+    # One letter many times in a row, such as "nooooooooo".
+    stretched-letters:
+      enabled: true
+      reaction: replace
+      notify-staff: false
+      # So many are fine; what is more is cut off.
+      max: 5
+      punish:
+        after: 0
+        within: 10m
+        template: ""
+
+    # Messages in capital letters. Names of online players do not count.
+    caps:
+      enabled: true
+      reaction: replace
+      notify-staff: false
+      percent: 70
+      # Shorter messages may be in capital letters.
+      min-letters: 10
+      punish:
+        after: 0
+        within: 10m
+        template: ""
 
 nick:
   # A nick stays when its player leaves and comes back. false: it ends when
