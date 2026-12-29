@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
@@ -28,6 +29,8 @@ public final class AuditTexts {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\d+)");
     private static final Pattern KEY = Pattern.compile("[A-Za-z0-9_.\\-]+");
+    /** Last parts of a text key that say nothing about what it names. */
+    private static final Set<String> GENERIC = Set.of("name", "title", "label", "text");
 
     private AuditTexts() {
     }
@@ -107,10 +110,17 @@ public final class AuditTexts {
         }
         if (lower.startsWith("text:") && KEY.matcher(value.substring(5)).matches()) {
             MessageKey key = MessageKey.of(value.substring(5));
-            if (messages.has(key)) {
-                return MessageService.markup(messages.get(key));
-            }
+            return messages.has(key) ? MessageService.markup(messages.get(key)) : withoutText(key);
         }
         return value;
+    }
+
+    /** What the key of a text is about: "backup world" of {@code backup.tasks.backup-world.name}, whose extension is gone. */
+    private static String withoutText(MessageKey key) {
+        List<String> parts = new ArrayList<>(List.of(key.value().split("\\.")));
+        while (parts.size() > 1 && GENERIC.contains(parts.getLast())) {
+            parts.removeLast();
+        }
+        return parts.getLast().replace('-', ' ').replace('_', ' ');
     }
 }

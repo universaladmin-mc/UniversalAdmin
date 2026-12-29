@@ -52,6 +52,7 @@ public final class ModerationSettings {
     public static final SettingKey<Boolean> FREEZE_BLOCK_INTERACTION = SettingKey.of("moderation", "moderation.freeze.block-interaction");
     public static final SettingKey<Boolean> FREEZE_BLOCK_INVENTORY = SettingKey.of("moderation", "moderation.freeze.block-inventory");
     public static final SettingKey<Boolean> FREEZE_BLOCK_COMMANDS = SettingKey.of("moderation", "moderation.freeze.block-commands");
+    public static final SettingKey<List<String>> FREEZE_ALLOWED_COMMANDS = SettingKey.of("moderation", "moderation.freeze.allowed-commands");
     public static final SettingKey<Boolean> FREEZE_SHOW_TITLE = SettingKey.of("moderation", "moderation.freeze.show-title");
     public static final SettingKey<Boolean> FREEZE_STAFF_MARKER = SettingKey.of("moderation", "moderation.freeze.staff-marker");
 
@@ -121,6 +122,9 @@ public final class ModerationSettings {
         registry.register(bool(FREEZE_BLOCK_INTERACTION, true, "Block world interaction for a frozen player: blocks, entities, fighting."));
         registry.register(bool(FREEZE_BLOCK_INVENTORY, true, "Block inventory clicks, dropping items and swapping hands for a frozen player."));
         registry.register(bool(FREEZE_BLOCK_COMMANDS, true, "Block command usage for a frozen player."));
+        registry.register(SettingDefinition.builder(FREEZE_ALLOWED_COMMANDS, SettingTypes.STRING_LIST, List.of())
+                .description("Commands a frozen player can still use, for example to answer staff (without the slash; aliases count too).")
+                .build());
         registry.register(bool(FREEZE_SHOW_TITLE, true, "Show a frozen player a title until they are unfrozen."));
         registry.register(bool(FREEZE_STAFF_MARKER, true, "Show staff a marker above a frozen player's head."));
 

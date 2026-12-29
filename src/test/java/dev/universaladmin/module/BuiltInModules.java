@@ -14,6 +14,7 @@ import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.audit.AuditService;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.core.UniversalAdmin;
+import dev.universaladmin.core.id.Key;
 import dev.universaladmin.login.LoginGuard;
 import dev.universaladmin.modules.players.action.AddEffectInput;
 import dev.universaladmin.modules.players.action.PlayerTargetInput;
@@ -37,6 +38,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -60,6 +62,9 @@ public final class BuiltInModules {
     /** The inputs of the actions that share one generic class, which does not tell which it takes. */
     private static final List<Class<?>> PLAYER_INPUTS = List.of(PlayerTargetInput.class, AddEffectInput.class, RemoveEffectInput.class,
             SetDoubleValueInput.class, SetFloatValueInput.class, SetIntValueInput.class, SetGamemodeInput.class);
+
+    /** What takes the input - {@code onMainThread} in actions that share a class going there first. */
+    private static final Set<String> INPUT_METHODS = Set.of("execute", "onMainThread");
 
     private final ActionRegistry actions = new ActionRegistry();
     private final PermissionRegistry permissions = new PermissionRegistry();
@@ -139,7 +144,7 @@ public final class BuiltInModules {
     @SuppressWarnings("unchecked")
     public static <I, R> I input(ActionDefinition<I, R> definition) throws ReflectiveOperationException {
         Class<?> type = Arrays.stream(definition.action().getClass().getDeclaredMethods())
-                .filter(method -> method.getName().equals("execute") && !method.isBridge())
+                .filter(method -> INPUT_METHODS.contains(method.getName()) && !method.isBridge())
                 .map(Method::getParameterTypes).findFirst().orElseThrow()[1];
         if (type != Object.class) {
             return (I) sample(type);
@@ -176,6 +181,10 @@ public final class BuiltInModules {
             return Duration.ofSeconds(1);
         } else if (type == Set.class) {
             return Set.of();
+        } else if (type == Map.class) {
+            return Map.of();
+        } else if (type == Key.class) {
+            return Key.core("sample");
         } else if (type.isEnum()) {
             return type.getEnumConstants()[0];
         } else if (!type.isRecord()) {

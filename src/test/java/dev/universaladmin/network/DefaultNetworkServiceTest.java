@@ -16,6 +16,9 @@ import static org.mockito.Mockito.when;
 import dev.universaladmin.network.NetworkRepository.MessageRow;
 import dev.universaladmin.network.NetworkRepository.ServerRow;
 import dev.universaladmin.scheduler.TaskScheduler;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -28,6 +31,7 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 
 /** The timers of network mode, run by hand against a repository that answers at once. */
@@ -41,6 +45,8 @@ class DefaultNetworkServiceTest {
     private final TaskScheduler scheduler = mock(TaskScheduler.class);
     /** The repeating tasks by their first delay - each one has its own. */
     private final Map<Long, Runnable> timers = new LinkedHashMap<>();
+    @TempDir
+    private Path dataFolder;
     private DefaultNetworkService network;
 
     @BeforeEach
@@ -60,7 +66,16 @@ class DefaultNetworkServiceTest {
         when(repository.latestMessageId()).thenReturn(CompletableFuture.completedFuture(0L));
         when(repository.publish(any(), any(), any(), any(), any())).thenReturn(CompletableFuture.completedFuture(null));
         when(repository.messagesSince(anyLong(), any(), anyInt())).thenReturn(CompletableFuture.completedFuture(List.of()));
-        network = new DefaultNetworkService(plugin, repository, scheduler, Logger.getLogger("test"), "2.0.0", true, "lobby",
+        when(plugin.getDataFolder()).thenReturn(dataFolder.toFile());
+        when(scheduler.runAsync(any())).thenAnswer(call -> {
+            call.<Runnable>getArgument(0).run();
+            return CompletableFuture.completedFuture(null);
+        });
+        network = service("lobby");
+    }
+
+    private DefaultNetworkService service(String configuredName) {
+        return new DefaultNetworkService(plugin, repository, scheduler, Logger.getLogger("test"), "2.0.0", true, configuredName,
                 Duration.ofSeconds(1), () -> true, player -> false);
     }
 
@@ -117,5 +132,58 @@ class DefaultNetworkServiceTest {
         timers.get(POLL_DELAY).run();
 
         assertFalse(received.contains("old"));
+    }
+
+    // --- The name -------------------------------------------------------------------
+
+    /** The restart of the night happens before anybody joins - what this server stored has to be found under its name. */
+    @Test
+    void theNameTheProxyToldIsKnownAgainAfterARestart() {
+        when(plugin.getServer().getPort()).thenReturn(25566);
+        DefaultNetworkService first = service("");
+        assertEquals("server-25566", first.serverName());
+        assertFalse(first.serverNameKnown());
+
+        first.adoptProxyName("Lobby 1 \u00e4");
+        assertEquals("Lobby 1 \u00e4", first.serverName());
+        assertTrue(first.serverNameKnown());
+
+        DefaultNetworkService restarted = service("");
+        assertEquals("Lobby 1 \u00e4", restarted.serverName());
+        assertTrue(restarted.serverNameKnown());
+    }
+
+    @Test
+    void aCopyOfTheServerFolderDoesNotTakeTheName() {
+        when(plugin.getServer().getPort()).thenReturn(25566);
+        service("").adoptProxyName("lobby");
+
+        when(plugin.getServer().getPort()).thenReturn(25567);
+        DefaultNetworkService copy = service("");
+        assertEquals("server-25567", copy.serverName());
+        assertFalse(copy.serverNameKnown());
+        copy.adoptProxyName("survival");
+
+        assertEquals("survival", service("").serverName());
+    }
+
+    @Test
+    void aServerRenamedInTheProxyTakesTheNewName() {
+        service("").adoptProxyName("lobby");
+        DefaultNetworkService restarted = service("");
+
+        restarted.adoptProxyName("hub");
+
+        assertEquals("hub", restarted.serverName());
+        verify(repository).removeServer("lobby");
+        assertEquals("hub", service("").serverName());
+        assertEquals("chosen", service("chosen").serverName(), "what the owner wrote wins");
+    }
+
+    @Test
+    void anUnreadableNameFileIsLikeNone() throws IOException {
+        Files.write(dataFolder.resolve(RememberedServerName.FILE), new byte[] {'n', 'a', 'm', 'e', '=', (byte) 0xff, '\\', 'u', '1'});
+
+        assertFalse(service("").serverNameKnown());
     }
 }

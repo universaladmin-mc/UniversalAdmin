@@ -157,6 +157,14 @@ class AuditTextsTest {
         assertEquals("PEACEFUL", AuditValues.value(german, event("worlds.gamerule.set", null, Map.of(), "x"), "PEACEFUL"));
     }
 
+    /** The extension the text came from was removed, the entries about it stay. */
+    @Test
+    void aTextThatIsGoneIsStillReadable() {
+        AuditEvent weather = event("worlds.weather.set", null, Map.of("arg.0", "world", "arg.1", "text:backup.tasks.backup-world.name"), "x");
+
+        assertEquals("Admin hat das Wetter in world auf backup world gestellt", plain(AuditTexts.sentence(MESSAGES, weather)));
+    }
+
     @Test
     void anActionWithoutTextsShowsItsTypeAndSummary() {
         AuditEvent other = event("something.else", null, Map.of(), "Did something");

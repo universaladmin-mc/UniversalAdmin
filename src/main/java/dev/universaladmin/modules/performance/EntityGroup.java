@@ -30,9 +30,10 @@ public enum EntityGroup {
     /** The four above. */
     ALL;
 
-    /** Bosses, and monsters that belong to a structure: once removed, they are gone for good. */
+    /** Bosses, monsters that belong to a structure, and somebody's future villager: once removed, they are gone for good. */
     private static final Set<EntityType> NEVER_BACK = EnumSet.of(EntityType.ENDER_DRAGON, EntityType.WITHER, EntityType.ELDER_GUARDIAN,
-            EntityType.SHULKER, EntityType.PIGLIN_BRUTE, EntityType.EVOKER, EntityType.VINDICATOR);
+            EntityType.SHULKER, EntityType.PIGLIN_BRUTE, EntityType.EVOKER, EntityType.VINDICATOR,
+            EntityType.ZOMBIE_VILLAGER);
 
     /** Part of the keys of its texts, and what the audit log's summary says. */
     public String id() {

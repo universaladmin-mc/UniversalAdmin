@@ -28,7 +28,7 @@ everything on this page (texts, gallery, links) is maintained by hand.
 
 ## Summary
 
-> The free all-in-one admin plugin for Paper and Velocity networks: moderation, reports, staff mode, vanish, staff chat, chat protection, inventory backups, worlds and a full audit log - in clean menus and commands.
+> The free all-in-one admin plugin for Paper and Velocity networks: moderation, reports, staff mode, vanish, staff chat, chat protection, inventory backups, scheduled restarts and a full audit log - in clean menus and commands.
 
 ## Description
 
@@ -74,6 +74,8 @@ all of them, and new Minecraft versions are tested and added automatically.
   offline.
 - **Chat protection** - advertising, blocked words, spam and shouting are
   caught in the chat, in private messages, on signs, in books and item names.
+- **Everything on time** - messages, the nightly restart with a countdown and
+  clean-ups run by themselves, planned in the menu instead of in cron syntax.
 - **Fine-grained permissions** - give helpers kick and mute, but not ban.
   LuckPerms role templates included.
 - **Safe** - confirmations for dangerous actions, no double clicks, player
@@ -157,6 +159,16 @@ team clears an inventory. See what was in it, then give back
 everything, only the ender chest or a single item - `/admin restore Steve death`.
 For a player who is offline, it waits until they join. What was already given
 back is marked.
+
+## ⏰ Schedule
+
+Plan what the server should do on its own: **announcements** that take turns, a
+**restart or stop** with your own warnings, **maintenance**, clearing the chat,
+**removing dropped items** or monsters, time and weather, console commands -
+every few minutes, daily, on certain weekdays or once. The nightly restart is
+there to click on. When its countdown begins, your team can **skip it or move it
+by 30 minutes** with one click in the chat. If a task fails, they are told why.
+In a network a task runs on one server or on all.
 
 ## 🕵️ Staff tools
 

@@ -8,18 +8,27 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.universaladmin.action.ActionResult;
-import dev.universaladmin.modules.server.ServerLifecycleService.PendingAction;
+import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.modules.server.ServerLifecycleService;
+import dev.universaladmin.modules.server.ServerLifecycleService.CountdownListener;
+import dev.universaladmin.modules.server.ServerLifecycleService.PendingAction;
 import dev.universaladmin.modules.server.ServerSettings;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Duration;
 import java.util.List;
+import java.util.function.Supplier;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 /** A restart in five minutes: when players hear of it, and what whoever started it reads. */
 class StopInActionTest {
@@ -62,6 +71,28 @@ class StopInActionTest {
         assertEquals("server.result.restart-now", now.messageKey().value());
     }
 
+    /** Once, below the first "Restart in 5 minutes" - and only if whoever wrote it said so. */
+    @Test
+    void playersReadTheReasonOnlyIfTheyAreMeantTo() {
+        when(lifecycle.schedule(any(), any(), any(), any(), any())).thenReturn(true);
+        ArgumentCaptor<CountdownListener> countdown = ArgumentCaptor.forClass(CountdownListener.class);
+        restart(new StopRequest(Duration.ofMinutes(5), "Update", false));
+        restart(new StopRequest(Duration.ofMinutes(5), null, true));
+        restart(new StopRequest(Duration.ofMinutes(5), "Update to <1.21.11>", true));
+        verify(lifecycle, times(3)).schedule(any(), any(), any(), any(), countdown.capture());
+
+        countdown.getAllValues().get(0).warned(300);
+        countdown.getAllValues().get(1).warned(300);
+        verify(lifecycle, never()).broadcast(any());
+
+        countdown.getAllValues().get(2).warned(300);
+        countdown.getAllValues().get(2).warned(60);
+        ArgumentCaptor<Supplier<String>> said = ArgumentCaptor.captor();
+        verify(lifecycle).broadcast(said.capture());
+        assertEquals("Reason: Update to <1.21.11>",
+                PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(said.getValue().get())));
+    }
+
     @Test
     void aSecondCountdownIsRefused() {
         ActionResult.Failure<Void> refused = assertInstanceOf(ActionResult.Failure.class, restart(new StopRequest(Duration.ZERO, null)));
@@ -76,6 +107,6 @@ class StopInActionTest {
     }
 
     private ActionResult<Void> restart(StopRequest request) {
-        return StopInAction.restart(scheduler, lifecycle, settings).execute(null, request).join();
+        return StopInAction.restart(scheduler, lifecycle, settings, RealMessages.load("en_US")).execute(null, request).join();
     }
 }

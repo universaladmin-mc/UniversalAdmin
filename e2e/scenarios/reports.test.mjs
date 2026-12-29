@@ -17,7 +17,7 @@ suite('reports', { config: { 'reports.cooldown': '0s' } }, ({ server, scenario }
     await helper.run(`/admin reports claim ${id}`, t('reports.claimed', id, 'Griefer'))
     const before = guest.now()
     await helper.run(`/admin reports resolve ${id} rebuilt it`, t('reports.resolved', id, 'Griefer'))
-    await guest.sees(t('reports.notify.reporter-resolved', 'Griefer'), { since: before })
+    await guest.sees(t('reports.notify.reporter-resolved', 'broke my house'), { since: before })
     await helper.run(`/admin reports reject ${id}`, t('reports.action.already-closed', id))
     await late.run(`/admin reports resolve ${id}`, t('error.no-permission'))
     await helper.run('/admin reports open', t('commands.reports.none-open'))
@@ -39,7 +39,7 @@ suite('reports', { config: { 'reports.cooldown': '0s' } }, ({ server, scenario }
     const form = await helper.asked()
     const before = guest.now()
     form.submit({ [form.inputs[0].key]: 'sheep returned' })
-    await guest.sees(t('reports.notify.reporter-resolved', 'MenuGriefer'), { since: before })
+    await guest.sees(t('reports.notify.reporter-resolved', 'took my sheep'), { since: before })
     await server.command(`admin reports view ${id}`, t('commands.reports.detail', id, 'MenuGriefer', 'MenuReporter', 'took my sheep', ANY, 'MenuHelper'))
   })
 

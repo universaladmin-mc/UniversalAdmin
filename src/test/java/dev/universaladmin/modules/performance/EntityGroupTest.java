@@ -30,6 +30,7 @@ class EntityGroupTest {
     @Test
     void theMenuDoesNotOfferWhatIsGoneForGood() {
         for (EntityType type : List.of(EntityType.PLAYER, EntityType.ENDER_DRAGON, EntityType.WITHER, EntityType.ELDER_GUARDIAN, EntityType.SHULKER,
+                EntityType.ZOMBIE_VILLAGER,
                 EntityType.VILLAGER, EntityType.WANDERING_TRADER, EntityType.IRON_GOLEM, EntityType.SNOW_GOLEM, EntityType.ALLAY,
                 EntityType.ARMOR_STAND, EntityType.ITEM_FRAME, EntityType.PAINTING, EntityType.TEXT_DISPLAY, EntityType.END_CRYSTAL,
                 EntityType.CHEST_MINECART, EntityType.HOPPER_MINECART, EntityType.OAK_BOAT)) {

@@ -9,6 +9,7 @@ import dev.universaladmin.action.ValidationError;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.module.GuiIcon;
 import dev.universaladmin.module.MenuGroup;
 import dev.universaladmin.module.Module;
@@ -33,6 +34,10 @@ import dev.universaladmin.modules.server.gui.ServerGuiContext;
 import dev.universaladmin.modules.server.gui.ServerHomePage;
 import dev.universaladmin.modules.server.gui.ServerMaintenancePage;
 import dev.universaladmin.modules.server.jdbc.JdbcMaintenanceStateRepository;
+import dev.universaladmin.modules.server.task.AnnouncementTask;
+import dev.universaladmin.modules.server.task.MaintenanceTask;
+import dev.universaladmin.modules.server.task.RestartScript;
+import dev.universaladmin.modules.server.task.ShutdownTask;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -122,10 +127,13 @@ public final class ServerModule implements Module {
                 new ServerLifecycleService(plugin, context.resources(), notifications, context.platform().messages(), settings);
         ServerDashboardService dashboardService = new ServerDashboardService(context.platform()::status);
 
-        registerActions(context.platform().actions(), scheduler, notifications, maintenanceService, lifecycleService, network, settings);
+        registerActions(context.platform().actions(), scheduler, notifications, maintenanceService, lifecycleService, network, settings,
+                context.platform().messages());
 
+        RestartScript script = new RestartScript();
         ServerGuiContext guiContext = new ServerGuiContext(context.platform().guiFramework(), context.platform().messages(),
-                scheduler, context.platform().actionExecutor(), settings, dashboardService, maintenanceService, lifecycleService, context.platform().moduleRegistry());
+                scheduler, context.platform().actionExecutor(), settings, dashboardService, maintenanceService, lifecycleService,
+                context.platform().moduleRegistry(), script);
         ServerHomePage homePage = new ServerHomePage(guiContext);
         context.platform().guiPages().register(homePage);
         context.resources().closeable(() -> context.platform().guiPages().unregister(ServerHomePage.ID));
@@ -133,11 +141,22 @@ public final class ServerModule implements Module {
         context.resources().closeable(() -> context.platform().guiPages().unregister(ServerMaintenancePage.ID));
 
         ServerCommands.all(dashboardService, maintenanceService).forEach(context::registerCommand);
+        registerTaskKinds(context, lifecycleService, script);
+    }
+
+    /** What the schedule can do with this module, in the order of its menu. */
+    private static void registerTaskKinds(ModuleContext context, ServerLifecycleService lifecycleService, RestartScript script) {
+        MessageService messages = context.platform().messages();
+        context.registerTaskKind(new AnnouncementTask(messages, context.platform().notifications(), context.platform().services()));
+        context.registerTaskKind(ShutdownTask.restart(messages, lifecycleService, script));
+        context.registerTaskKind(ShutdownTask.stop(messages, lifecycleService, script));
+        context.registerTaskKind(new MaintenanceTask(messages));
     }
 
     private static void registerActions(
             ActionRegistry actions, TaskScheduler scheduler, NotificationService notifications,
-            MaintenanceService maintenanceService, ServerLifecycleService lifecycleService, NetworkService network, SettingsService settings) {
+            MaintenanceService maintenanceService, ServerLifecycleService lifecycleService, NetworkService network, SettingsService settings,
+            MessageService messages) {
         String module = ID.key().name();
 
         actions.register(ActionDefinition.builder(new BroadcastMessageAction(scheduler, notifications))
@@ -222,14 +241,14 @@ public final class ServerModule implements Module {
                 .auditArgs(in -> List.of(orDash(in)))
                 .auditSummary(in -> "Restarted the server" + reasonSuffix(in))
                 .build());
-        actions.register(ActionDefinition.builder(StopInAction.shutdown(scheduler, lifecycleService, settings))
+        actions.register(ActionDefinition.builder(StopInAction.shutdown(scheduler, lifecycleService, settings, messages))
                 .permission(ServerPermissions.SHUTDOWN)
                 .module(module)
                 .validator(notTooFarAhead())
                 .auditArgs(in -> List.of(DurationParser.format(in.in()), orDash(in.reason())))
                 .auditSummary(in -> "Shut down the server in " + DurationParser.format(in.in()) + reasonSuffix(in.reason()))
                 .build());
-        actions.register(ActionDefinition.builder(StopInAction.restart(scheduler, lifecycleService, settings))
+        actions.register(ActionDefinition.builder(StopInAction.restart(scheduler, lifecycleService, settings, messages))
                 .permission(ServerPermissions.RESTART)
                 .module(module)
                 .validator(notTooFarAhead())

@@ -9,6 +9,13 @@ example:
     title: "<gold><bold>Greetings"
     click-to-greet: "<gray>Click to greet"
     profile-button: "<light_purple>Greet"
+  # Plain words without colours, except the description.
+  task:
+    name: "Greet everyone"
+    description: "<gray>Greets every player who is online"
+    what: "Greet everyone online"
+    done: "{0} player(s) greeted"
+    nobody: "nobody was online"
 menu:
   example:
     greetings:

@@ -75,8 +75,8 @@ for clearing up. Every button has the number of what would go in its name:
 
 | Button | Goes | Stays |
 |---|---|---|
-| Items on the ground | all dropped items | items with a name |
-| Monsters | everything that spawns again by itself | bosses, monsters with a name, those that guard a structure (elder guardians, shulkers, piglin brutes, evokers, vindicators) |
+| Items on the ground | all dropped items | items with a name, and those a shop plugin shows |
+| Monsters | everything that spawns again by itself | bosses, zombie villagers, monsters with a name or in a boat or minecart, those that guard a structure (elder guardians, shulkers, piglin brutes, evokers, vindicators) |
 | Animals | animals, fish and bats - **the cows and chickens of your players' farms, too** | named, tamed and leashed ones, horses with a saddle or a chest |
 | Empty minecarts | plain minecarts nobody sits in | those with a villager in them, with a chest or a hopper |
 | All of it | the four above | villagers, golems, boats, armor stands and everything above |
@@ -136,10 +136,12 @@ default, filter + live preview + confirmation + audit every time:
   type: named, tamed and leashed entities, whatever a player rides, chest
   boats, chest and hopper minecarts, donkeys and horses with something in
   their inventory (also a mineshaft's chest nobody has opened yet),
-  minecarts and boats with anybody in them, and NPCs
-  of other plugins (metadata key `NPC`, as Citizens sets it). A config typo
-  should not be the only thing standing between a lag-cleanup click and
-  someone's named pet.
+  minecarts and boats with anybody in them, and NPCs of other plugins
+  (metadata key `NPC`, as Citizens sets it). So is what was meant to stay: a
+  monster in a boat or minecart, as iron farms need them, a zombie villager
+  being cured, and an item nobody can pick up, as shop plugins show them. A
+  config typo should not be the only thing standing between a lag-cleanup
+  click and someone's named pet.
 - **The command's `all` leaves out what is placed on purpose** - holograms and other
   display entities, interaction and marker entities, mannequins, end
   crystals, leash knots. They can still be cleared as a type of their own.
@@ -148,9 +150,14 @@ default, filter + live preview + confirmation + audit every time:
   `/admin entities clear <type|items|monsters|animals|minecarts|all> [world] confirm`.
   The command's `all` is more than the menu's "All of it": everything that is
   not protected, including boats and golems.
+- **Monsters that would never despawn** - bred, placed by a plugin or a map,
+  or holding something they picked up, which is what piles up in mob farms -
+  are removed as well, and the preview says how many of them there are.
+  (A [scheduled clean-up](schedule.md#clean-up) keeps them: nobody looks at
+  a preview at 4 in the morning.)
 - **Preview count.** Shown in the confirmation dialog, computed by the exact
   same `EntityClearFilter` predicate the action itself uses (via
-  `PerformanceSamplingService#previewClearCount`) - what a player confirms
+  `PerformanceSamplingService#previewClear`) - what a player confirms
   is what actually happens, never an approximation.
 - **Confirmation.** A dangerous `ConfirmationDialog`, same as
   shutdown/restart/ban.

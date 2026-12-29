@@ -9,7 +9,7 @@ suite('worlds', ({ server, scenario }) => {
       assert.match(await server.query(`summon minecraft:${type} 6 -60 6 {Tags:["${tag}"]${data && `,${data}`}}`), /Summoned/, `${type} ${data}`)
     for (let i = 0; i < 3; i++) await summon('pig', 'ordinary')
     await summon('cow', 'ordinary')
-    await summon('item', 'ordinary', 'Item:{id:"minecraft:dirt",count:1},PickupDelay:32767s')
+    await summon('item', 'ordinary', 'Item:{id:"minecraft:dirt",count:1},PickupDelay:32000s')
     await summon('chest_minecart', 'ordinary')
     await summon('pig', 'named', 'CustomName:"Babe"')
     await summon('pig', 'leashed', 'leash:[I;5,-60,5]')
@@ -18,10 +18,13 @@ suite('worlds', ({ server, scenario }) => {
     await summon('chest_minecart', 'full', 'Items:[{Slot:0b,id:"minecraft:diamond",count:1}]')
     await summon('villager', 'protected')
     await summon('item_display', 'placed', 'item:{id:"minecraft:stone",count:1}')
+    // The pickup delay that never ends: an item a shop shows. And a monster on its way to a farm.
+    await summon('item', 'shown', 'Item:{id:"minecraft:emerald",count:1},PickupDelay:32767s')
+    await summon('minecart', 'carrying', 'Passengers:[{id:"minecraft:shulker",Tags:["carried"],NoAI:1b}]')
     assert.match(await server.query('ride EntityRider mount @e[tag=ridden,limit=1]'), /started riding/)
     await server.tick()
     const left = async tag => Number(/count: (\d+)/i.exec(await server.query(`execute if entity @e[tag=${tag}]`))?.[1] ?? 0)
-    const kept = ['named', 'leashed', 'ridden', 'ridden_tame', 'full', 'protected', 'placed']
+    const kept = ['named', 'leashed', 'ridden', 'ridden_tame', 'full', 'protected', 'placed', 'shown', 'carrying', 'carried']
     for (const tag of kept) assert.equal(await left(tag), 1, `${tag} is not there to begin with`)
     assert.equal(await left('ordinary'), 6)
 

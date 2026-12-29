@@ -120,8 +120,9 @@ offline mode and send no usage statistics. One run at a time.
 
 The [CI](../../.github/workflows/e2e.yml) runs them for every pull request on
 Minecraft 1.21.11, every week also on 1.21.7, the oldest supported version,
-and by hand on any other. Four machines share the scenarios. If something
-fails, the server logs are attached.
+and on 26.4.1, and by hand on any other. When a newer Minecraft is out and the
+test clients can join it, it takes the place of 26.4.1 in the workflow. Four
+machines share the scenarios. If something fails, the server logs are attached.
 
 ### Adding a Scenario
 
@@ -149,6 +150,11 @@ suite('kick', ({ server, scenario }) => {
   `menu.find(...)` - never for a fixed time.
 - **Names of their own**: players leave after each scenario, but what is in
   the database stays.
+- **The chat protection is on**, as on every new server: a sixth message
+  within five seconds is not sent, nor is a fourth one that says the same.
+  Operators are not checked; other players who write a lot get
+  `{ permissions: ['chat.protection.bypass'] }`. A server that is updated
+  from an older version is a `suite(name, { existing: true }, ...)`.
 - An exception or error of UniversalAdmin in the server log fails the
   scenario, whatever it checked itself.
 - A scenario that fails because of a bug nobody fixed yet becomes
@@ -158,12 +164,6 @@ suite('kick', ({ server, scenario }) => {
 
 ## What's Still Missing
 
-- Tests for the eight module skeletons follow once they get real logic
-  beyond `PlayersModule`/`PlayerService` (see
-  [adding-module.md](adding-module.md)).
-- Permission tests so far only at the validation level
-  (`PermissionNodeTest`) - tests for actual authorization *decisions*
-  follow with the first action that makes one.
 - The end-to-end tests do not cover network mode (several servers, MySQL,
   the Velocity plugin), the extensions, and anything that needs Mojang's
   servers (skins, looking up players who never joined).

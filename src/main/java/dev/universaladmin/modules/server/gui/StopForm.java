@@ -7,6 +7,7 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.server.ServerSettings;
 import dev.universaladmin.modules.server.action.ServerActionIds;
 import dev.universaladmin.modules.server.action.StopRequest;
+import dev.universaladmin.modules.server.task.RestartScript;
 import java.time.Duration;
 import java.util.List;
 import java.util.TreeSet;
@@ -37,17 +38,28 @@ final class StopForm {
             Component title = text(shutdown ? "server.gui.home.shutdown" : "server.gui.home.restart");
             GuiForm.builder(title)
                     .message(text("server.gui.stop.countdown"))
-                    .message(text(shutdown ? "server.gui.stop.shutdown-note" : "server.gui.stop.restart-note"))
+                    .message(whatHappens())
                     .choice("in", text("server.gui.stop.when"), offered(configured).stream()
                             .map(seconds -> new GuiForm.Option(Integer.toString(seconds), time(seconds))).toList(), Integer.toString(configured))
                     .text("reason", text("server.gui.stop.reason"), "", REASON_LENGTH)
+                    .toggle("tell", text("server.gui.stop.tell"), false)
                     .open(viewer, title, text("gui.cancel"), response -> {
                         String reason = response.text("reason").trim();
                         ServerGuiActions.runAction(ctx, viewer, shutdown ? ServerActionIds.SHUTDOWN_IN : ServerActionIds.RESTART_IN,
-                                new StopRequest(Duration.ofSeconds(Integer.parseInt(response.choice("in"))), reason.isEmpty() ? null : reason),
+                                new StopRequest(Duration.ofSeconds(Integer.parseInt(response.choice("in"))), reason.isEmpty() ? null : reason,
+                                        response.toggle("tell")),
                                 afterwards);
                     }, afterwards);
         });
+    }
+
+    /** What becomes of the server. Without a restart script Paper only stops it - better read before than after the click. */
+    Component whatHappens() {
+        if (shutdown) {
+            return text("server.gui.stop.shutdown-note");
+        }
+        RestartScript script = ctx.restartScript();
+        return script.exists() ? text("server.gui.stop.restart-note") : text("server.task.restart.no-script", script.script());
     }
 
     /** The usual times and the length of the configured countdown, which is the one chosen at first. */

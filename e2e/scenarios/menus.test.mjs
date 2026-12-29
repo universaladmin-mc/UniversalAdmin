@@ -1,7 +1,7 @@
 import { MINECRAFT_VERSION } from '../lib/config.mjs'
-import { ANY, appearsIn, assert, de, foreignTo, sleep, suite, t, until } from '../lib/harness.mjs'
+import { ANY, appearsIn, assert, de, equals, foreignTo, sleep, suite, t, until } from '../lib/harness.mjs'
 
-const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'settings']
+const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'schedule', 'settings']
 const TITLES = {
   players: 'players.gui.home.title',
   moderation: 'moderation.gui.home.title',
@@ -14,6 +14,7 @@ const TITLES = {
   whitelist: 'whitelist.gui.home.title',
   performance: 'performance.gui.home.title',
   'audit-log': 'audit.gui.title',
+  schedule: 'schedule.gui.title',
   settings: 'settings.gui.home.title'
 }
 
@@ -283,10 +284,15 @@ async function fill (server, suffix) {
   await seed.sees(/./, { since: 0 })
 }
 
+/** The one text that shows markup on purpose: it explains how to write it. */
+const EXPLAINS_MARKUP = [t, de].map(texts => texts('server.task.announcement.hint'))
+
 /** Nothing on a page or form may show a missing text, an unfilled placeholder, raw markup or another language. */
 function assertClean (where, texts, foreign = () => false) {
   for (const text of texts) {
-    assert.doesNotMatch(text, /\[missing: |\{\d+\}|<\/?(?:red|green|gray|white|gold|aqua|yellow|bold)>|\bnull\b/, `on ${where}`)
+    if (!EXPLAINS_MARKUP.some(hint => equals(hint, text))) {
+      assert.doesNotMatch(text, /\[missing: |\{\d+\}|<\/?(?:red|green|gray|white|gold|aqua|yellow|bold)>|\bnull\b/, `on ${where}`)
+    }
     assert.ok(!foreign(text), `another language on ${where}: ${text}`)
   }
 }

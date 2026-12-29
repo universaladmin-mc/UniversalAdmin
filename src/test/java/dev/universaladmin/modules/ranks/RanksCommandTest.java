@@ -57,6 +57,18 @@ class RanksCommandTest {
         assertEquals(-1, shown.indexOf("protect-operators"), shown);
     }
 
+    /** An admin who does not find the schedule has to learn why somewhere. */
+    @ParameterizedTest
+    @ValueSource(strings = {"en_US", "de_DE"})
+    void theListSaysWhenTheRanksLackSomething(String language) {
+        assertFalse(shown(language, true).contains("ranks.rights-version"));
+
+        rightsVersion = "2.3";
+
+        String shown = shown(language, true);
+        assertTrue(shown.contains("ersion 2.3") && shown.contains("ranks.rights-version: \"" + RankRights.NEWEST + "\""), shown);
+    }
+
     private static String line(String language, String key) {
         return PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(
                 RealMessages.load(language).get(MessageKey.of(key))));
@@ -113,6 +125,7 @@ class RanksCommandTest {
 
     private final FakeServer server = new FakeServer(null);
     private final Map<UUID, String> ranks = new HashMap<>();
+    private String rightsVersion = RankRights.NEWEST.toString();
 
     private String shown(String language, boolean areProtected) {
         StaffRepository repository = mock(StaffRepository.class);
@@ -123,6 +136,7 @@ class RanksCommandTest {
         ranks.forEach((player, name) -> staff.saw(player, name, server.online.get(player), true));
         SettingsService settings = mock(SettingsService.class);
         when(settings.get(RanksSettings.PROTECT_OPERATORS)).thenReturn(areProtected);
+        when(settings.get(RanksSettings.RIGHTS_VERSION)).thenReturn(rightsVersion);
         ConsoleCommandSender console = mock(ConsoleCommandSender.class);
         CommandInvocation invocation = new CommandInvocation(console, Actor.console(), "admin ranks", List.of(),
                 new CommandInvocation.CommandEnvironment(RealMessages.load(language), mock(ActionExecutor.class), new ImmediateScheduler(),

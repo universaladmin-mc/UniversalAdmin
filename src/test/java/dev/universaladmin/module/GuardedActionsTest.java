@@ -55,6 +55,8 @@ class GuardedActionsTest {
             "network.alert", "network.connect", "network.goto",
             "performance.clear-entities", "performance.teleport",
             "reports.assign", "reports.claim", "reports.comment", "reports.reject", "reports.release", "reports.resolve", "reports.teleport",
+            "schedule.create", "schedule.delete", "schedule.disable", "schedule.edit", "schedule.enable", "schedule.postpone",
+            "schedule.run", "schedule.skip",
             "server.broadcast.actionbar", "server.broadcast.message", "server.broadcast.title",
             "server.maintenance.allowed-players", "server.maintenance.disable", "server.maintenance.enable",
             "server.maintenance.network.allowed-players", "server.maintenance.network.disable", "server.maintenance.network.enable",

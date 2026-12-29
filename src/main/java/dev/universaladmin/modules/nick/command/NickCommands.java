@@ -7,6 +7,7 @@ import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.modules.nick.NickAudience;
 import dev.universaladmin.modules.nick.NickNames;
 import dev.universaladmin.modules.nick.NickPermissions;
 import dev.universaladmin.modules.nick.NickSettings;
@@ -15,7 +16,6 @@ import dev.universaladmin.modules.nick.action.NickInput;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.Nicks;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import org.bukkit.entity.Player;
@@ -30,18 +30,20 @@ public final class NickCommands {
     private NickCommands() {
     }
 
-    public static List<AdminCommand> all(Nicks nicks, SettingsService settings) {
-        return List.of(new Nick(nicks, settings), new Unnick());
+    public static List<AdminCommand> all(Nicks nicks, NickAudience audience, SettingsService settings) {
+        return List.of(new Nick(nicks, audience, settings), new Unnick());
     }
 
     static final class Nick extends BaseAdminCommand {
 
         private final Nicks nicks;
+        private final NickAudience audience;
         private final SettingsService settings;
 
-        Nick(Nicks nicks, SettingsService settings) {
+        Nick(Nicks nicks, NickAudience audience, SettingsService settings) {
             super("nick", NickPermissions.USE, MessageKey.of("commands.nick.usage"), MessageKey.of("commands.nick.description"));
             this.nicks = nicks;
+            this.audience = audience;
             this.settings = settings;
             shortcuts("nick");
         }
@@ -103,12 +105,11 @@ public final class NickCommands {
                 invocation.reply("error.no-permission");
                 return;
             }
-            List<Nicks.Nick> active = new ArrayList<>(nicks.active());
+            List<Nicks.Nick> active = audience.nicksFor(invocation.sender());
             if (active.isEmpty()) {
                 invocation.reply("nick.list-empty");
                 return;
             }
-            active.sort(Comparator.comparing(Nicks.Nick::name, String.CASE_INSENSITIVE_ORDER));
             invocation.reply("nick.list-header", active.size());
             for (Nicks.Nick nick : active) {
                 String skin = nick.skinOf() == null ? invocation.messages().get(MessageKey.of("nick.skin-own")) : nick.skinOf();

@@ -56,7 +56,9 @@ scene later.
     them;
   - **Resolve** / **Reject** - with an optional note; then comes the next open
     report that nobody else handles. Whoever closes a report first decides:
-    someone who had it open meanwhile is told it is closed;
+    someone who had it open meanwhile is told it is closed. The reporter hears
+    what came of it, with the reason they wrote - not with the name of the
+    player, who may have been nicked;
   - a report about **yourself** you can read, but somebody else has to handle
     it, and nobody can give it to you. Owners and operators are excepted -
     nobody is above them (see [Staff ranks](../team.md)).

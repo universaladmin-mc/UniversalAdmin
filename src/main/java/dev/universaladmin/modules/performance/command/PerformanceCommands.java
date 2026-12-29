@@ -11,6 +11,7 @@ import dev.universaladmin.modules.performance.EntityGroup;
 import dev.universaladmin.modules.performance.EntityOverviewSnapshot;
 import dev.universaladmin.modules.performance.EntityTypeCount;
 import dev.universaladmin.modules.performance.PerformancePermissions;
+import dev.universaladmin.modules.performance.PerformanceSamplingService.ClearPreview;
 import dev.universaladmin.modules.performance.PerformanceSamplingService;
 import dev.universaladmin.modules.performance.PerformanceSnapshot;
 import dev.universaladmin.modules.performance.WorldPerformanceSnapshot;
@@ -131,13 +132,16 @@ public final class PerformanceCommands {
                 invocation.reply("command.error.world-not-found", world);
                 return;
             }
-            int preview = sampling.previewClearCount(types, world);
-            if (preview == 0) {
+            ClearPreview preview = sampling.previewClear(types, world);
+            if (preview.count() == 0) {
                 invocation.reply("performance.gui.entities.nothing-to-clear");
                 return;
             }
             if (!invocation.confirmed()) {
-                invocation.reply("commands.entities.preview", Integer.toString(preview));
+                invocation.reply("commands.entities.preview", Integer.toString(preview.count()));
+                if (preview.lasting() > 0) {
+                    invocation.reply("performance.gui.entities.clear-lasting", Integer.toString(preview.lasting()));
+                }
                 return;
             }
             invocation.run(ClearEntitiesAction.ID, new ClearEntitiesInput(types, world));

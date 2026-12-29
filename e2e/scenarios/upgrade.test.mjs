@@ -49,10 +49,14 @@ suite('upgrade', { start: false, existing: true }, ({ server, scenario }) => {
     server.install(process.env.E2E_PLUGIN_JAR)
     const comments = server.read('plugins/UniversalAdmin/config.yml').match(/#.*$/gm).length
     await server.start()
-    await server.command('admin modules', t('command.modules.header', 13))
+    await server.command('admin modules', t('command.modules.header', 14))
     assert.equal(server.config('reports.min-reason-length'), 7)
     assert.equal(server.config('telemetry.enabled'), false)
     assert.ok(server.read('plugins/UniversalAdmin/config.yml').match(/#.*$/gm).length >= comments, 'comments were lost')
+  })
+
+  scenario('no staff rank has more permissions than before', async () => {
+    assert.equal(server.config('ranks.rights-version'), '2.3')
   })
 
   scenario('options that are new since then are in config.yml too', async () => {

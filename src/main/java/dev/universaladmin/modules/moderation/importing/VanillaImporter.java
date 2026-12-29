@@ -96,6 +96,10 @@ public final class VanillaImporter implements PunishmentImporter {
                     sink.skip(ImportSink.SkipReason.NO_PLAYER);
                     continue;
                 }
+                if (unreadableEnd(entry)) {
+                    sink.skip(ImportSink.SkipReason.INVALID);
+                    continue;
+                }
                 sink.punishment(new ImportedPunishment("player:" + id.get(), PunishmentType.BAN, id.get(), text(entry, "name"),
                         null, null, source(entry), text(entry, "reason"), date(entry, "created"), date(entry, "expires"),
                         true, null, null, null));
@@ -111,6 +115,10 @@ public final class VanillaImporter implements PunishmentImporter {
                 String ip = text(entry, "ip");
                 if (!ImportTargets.looksLikeIp(ip)) {
                     sink.skip(ImportSink.SkipReason.NO_PLAYER);
+                    continue;
+                }
+                if (unreadableEnd(entry)) {
+                    sink.skip(ImportSink.SkipReason.INVALID);
                     continue;
                 }
                 sink.punishment(new ImportedPunishment("ip:" + ip.trim(), PunishmentType.IP_BAN, ImportTargets.forIp(ip),
@@ -158,6 +166,12 @@ public final class VanillaImporter implements PunishmentImporter {
     private static String source(JsonObject entry) {
         String source = text(entry, "source");
         return source == null || source.equalsIgnoreCase("Server") || source.equalsIgnoreCase("Console") ? "CONSOLE" : source;
+    }
+
+    /** Taken over without its end, such a ban would last for ever - so it stays on the server's own list. */
+    private static boolean unreadableEnd(JsonObject entry) {
+        String end = text(entry, "expires");
+        return end != null && !end.equalsIgnoreCase("forever") && date(entry, "expires") == null;
     }
 
     /** Vanilla's "2024-05-01 18:30:00 +0200"; "forever" and anything unreadable read as none. */

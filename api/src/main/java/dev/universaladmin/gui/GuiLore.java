@@ -28,7 +28,11 @@ public final class GuiLore {
     private GuiLore() {
     }
 
-    /** {@code text} in lines of at most {@link #WIDTH} characters; a longer word gets a line of its own. */
+    /**
+     * {@code text} in lines of at most {@link #WIDTH} characters. A longer
+     * word, an address say, gets a line of its own; one that would run off the
+     * screen, as half a command can be one word, is broken.
+     */
     public static List<Component> wrap(Component text) {
         return wrap(text, WIDTH);
     }
@@ -75,6 +79,11 @@ public final class GuiLore {
             char c = i < content.length() ? content.charAt(i) : 0;
             if (i < content.length() && c != ' ' && c != '\n') {
                 continue;
+            }
+            for (; i - start > WIDEST; start += lines.width) {
+                lines.endWord();
+                lines.piece(Component.text(content.substring(start, start + lines.width), style), lines.width);
+                lines.endWord();
             }
             if (i > start) {
                 lines.piece(Component.text(content.substring(start, i), style), i - start);

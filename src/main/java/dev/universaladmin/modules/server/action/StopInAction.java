@@ -6,8 +6,10 @@ import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.localization.MessageKey;
-import dev.universaladmin.modules.server.ServerLifecycleService.PendingAction;
+import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.server.ServerLifecycleService;
+import dev.universaladmin.modules.server.ServerLifecycleService.CountdownListener;
+import dev.universaladmin.modules.server.ServerLifecycleService.PendingAction;
 import dev.universaladmin.modules.server.ServerSettings;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
@@ -25,30 +27,32 @@ public final class StopInAction implements Action<StopRequest, Void> {
 
     /** Minutes before it at which players are told, next to the configured seconds. */
     private static final int[] MINUTES = {60, 30, 15, 10, 5, 2, 1};
-    private static final ServerLifecycleService.CountdownListener NOBODY = new ServerLifecycleService.CountdownListener() {
-    };
 
     private final ActionId id;
     private final PendingAction what;
     private final TaskScheduler scheduler;
     private final ServerLifecycleService lifecycleService;
     private final SettingsService settings;
+    private final MessageService messages;
 
     private StopInAction(ActionId id, PendingAction what, TaskScheduler scheduler, ServerLifecycleService lifecycleService,
-            SettingsService settings) {
+            SettingsService settings, MessageService messages) {
         this.id = id;
         this.what = what;
         this.scheduler = scheduler;
         this.lifecycleService = lifecycleService;
         this.settings = settings;
+        this.messages = messages;
     }
 
-    public static StopInAction restart(TaskScheduler scheduler, ServerLifecycleService lifecycleService, SettingsService settings) {
-        return new StopInAction(ServerActionIds.RESTART_IN, PendingAction.RESTART, scheduler, lifecycleService, settings);
+    public static StopInAction restart(TaskScheduler scheduler, ServerLifecycleService lifecycleService, SettingsService settings,
+            MessageService messages) {
+        return new StopInAction(ServerActionIds.RESTART_IN, PendingAction.RESTART, scheduler, lifecycleService, settings, messages);
     }
 
-    public static StopInAction shutdown(TaskScheduler scheduler, ServerLifecycleService lifecycleService, SettingsService settings) {
-        return new StopInAction(ServerActionIds.SHUTDOWN_IN, PendingAction.SHUTDOWN, scheduler, lifecycleService, settings);
+    public static StopInAction shutdown(TaskScheduler scheduler, ServerLifecycleService lifecycleService, SettingsService settings,
+            MessageService messages) {
+        return new StopInAction(ServerActionIds.SHUTDOWN_IN, PendingAction.SHUTDOWN, scheduler, lifecycleService, settings, messages);
     }
 
     @Override
@@ -61,11 +65,26 @@ public final class StopInAction implements Action<StopRequest, Void> {
         CompletableFuture<ActionResult<Void>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
             boolean started = lifecycleService.schedule(what, request.reason(), request.in(),
-                    warnings(request.in(), ServerSettings.countdownSteps(settings)), NOBODY);
+                    warnings(request.in(), ServerSettings.countdownSteps(settings)), reasonAfterTheFirstWarning(request));
             future.complete(started ? ActionResult.success(null, MessageKey.of(result(request.in())), DurationParser.format(request.in()))
                     : ActionResult.failure(ActionResult.FailureReason.CONFLICT, MessageKey.of("server.action.already-pending")));
         });
         return future;
+    }
+
+    private CountdownListener reasonAfterTheFirstWarning(StopRequest request) {
+        return new CountdownListener() {
+
+            private boolean told = !request.tellPlayers() || request.reason() == null;
+
+            @Override
+            public void warned(int remainingSeconds) {
+                if (!told) {
+                    told = true;
+                    lifecycleService.broadcast(() -> messages.get(MessageKey.of("server.action.countdown-reason"), request.reason()));
+                }
+            }
+        };
     }
 
     private String result(Duration in) {
