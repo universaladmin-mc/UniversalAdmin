@@ -2,7 +2,7 @@
 // microphone is used, see client/src/.../HiddenWindow.java.
 
 import { sleep } from '../../lib/wait.mjs'
-import { PLACES, VIEWER, only, put } from '../content.mjs'
+import { PLACES, VIEWER, lookDown, only, put } from '../content.mjs'
 import { Voice } from '../voice.mjs'
 
 /** Who is connected; Hazel99 does not have the mod. */
@@ -13,14 +13,15 @@ const voice = (server, name) => server.players.get(name).voice
 const shots = [
   {
     name: '01-voice-mute',
-    async take ({ menu, client, shot }) {
+    async take ({ server, menu, client, shot }) {
+      await lookDown(server)
       await menu('/admin moderate BlockBaron', 'BlockBaron')
       await client.click(await client.slot('Mute'))
-      await client.choose('Reason', 'Spam')
+      await client.choose('Reason', 'Insults')
+      await client.choose('Duration', '1 hour')
       await client.choose('Mute in', 'Voice chat only')
-      await client.type('Plays loud music')
       await client.away()
-      await shot('Mute the voice', 'Every mute, temporary or permanent, covers the chat, the voice chat or both.', { featured: true })
+      await shot('Mute the voice', 'A mute covers the chat, the voice chat or both - here only the voice.', { featured: true })
     }
   },
   {
@@ -39,7 +40,7 @@ const shots = [
     async take ({ menu, client, shot }) {
       await menu('/admin player TomTom42', 'TomTom42')
       await client.hover('Voice Chat')
-      await shot('Who is connected', 'The profile shows whether a player has the mod, is connected and in which group they talk.')
+      await shot('Who is connected', 'The profile says whether a player is connected to the voice chat, and in which group they talk.')
     }
   },
   {
@@ -53,7 +54,7 @@ const shots = [
       await chat(() => server.as(VIEWER, '/admin voicegroup'))
       voice(server, 'Willow_K').talk(true)
       await sleep(1_500)
-      await shot('A group for staff', 'One command joins the hidden voice group of the team: only staff hear each other there.')
+      await shot('A group for staff', 'One command joins the voice group of the team: only staff hear you there.')
       voice(server, 'Willow_K').talk(false)
       for (const name of members) await server.as(name, '/admin voicegroup')
     }
@@ -62,10 +63,10 @@ const shots = [
     name: '05-settings',
     async take ({ menu, client, shot }) {
       await menu('/admin settings', 'Settings')
-      await client.click('voicechat')
-      await client.screen('voicechat')
+      await client.click('Voice Chat')
+      await client.screen('Voice Chat')
       await client.hover('Silence vanished staff')
-      await shot('Vanished means silent', 'Nobody hears staff who are vanished, so their voice does not give them away.')
+      await shot('Vanished means silent', 'Vanished staff cannot be heard, except in the voice group of the team. The setting is in the game.')
     }
   }
 ]
