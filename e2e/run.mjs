@@ -1,0 +1,74 @@
+// Runs the end-to-end tests: npm --prefix e2e test [-- <file or scenario name> ...]
+// See docs/development/testing.md.
+
+import { mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { basename, join } from 'node:path'
+import { run } from 'node:test'
+import { spec } from 'node:test/reporters'
+import { E2E, MINECRAFT_VERSION, RUN, pluginJar } from './lib/config.mjs'
+import { helperPlugin, languageFiles, paper } from './lib/downloads.mjs'
+import { findJdk, requiredJava } from './lib/java.mjs'
+
+const started = Date.now()
+const filters = process.argv.slice(2)
+const all = readdirSync(join(E2E, 'scenarios')).filter(name => name.endsWith('.test.mjs')).sort()
+const isFile = filter => all.some(name => name.replace('.test.mjs', '') === filter)
+const files = filters.some(isFile) ? all.filter(name => filters.includes(name.replace('.test.mjs', ''))) : all
+const names = filters.filter(filter => !isFile(filter))
+
+const jdk = findJdk(requiredJava(MINECRAFT_VERSION))
+const jar = pluginJar()
+const server = await paper(MINECRAFT_VERSION, jdk)
+const client = clientVersion(MINECRAFT_VERSION)
+console.log(`${basename(jar)} on ${basename(server.jar)}, Java ${jdk.major}, clients speak ${client}`)
+
+rmSync(RUN, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+mkdirSync(RUN, { recursive: true })
+Object.assign(process.env, {
+  E2E_RUNNER: String(process.pid),
+  E2E_JAVA: jdk.java,
+  E2E_PAPER_JAR: server.jar,
+  E2E_PAPER_REPOSITORY: server.repository,
+  E2E_PLUGIN_JAR: jar,
+  E2E_HELPER_JAR: helperPlugin(jdk, server.repository),
+  E2E_LANG_DIR: languageFiles(jdk, jar),
+  E2E_CLIENT_VERSION: client
+})
+
+const stop = new AbortController()
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(signal, () => {
+    process.exitCode = 1
+    stop.abort()
+  })
+}
+
+let failed = 0
+run({
+  files: files.map(name => join(E2E, 'scenarios', name)),
+  // One server at a time: each takes up to 1.5 GB.
+  concurrency: 1,
+  signal: stop.signal,
+  ...(names.length && { testNamePatterns: names.map(name => new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')) })
+})
+  .on('test:fail', event => { if (!event.todo && !event.skip) failed++ })
+  .on('end', () => {
+    console.log(`${failed ? 'FAILED' : 'Passed'} after ${Math.round((Date.now() - started) / 1000)} s.`)
+    if (failed) process.exitCode = 1
+  })
+  .compose(spec())
+  .pipe(process.stdout)
+
+/** The version a client has to speak to be let in: the server's, or another one with the same protocol. */
+function clientVersion (version) {
+  const require = createRequire(import.meta.url)
+  const known = require('minecraft-data').versionsByMinecraftVersion.pc
+  const supported = require('mineflayer').testedVersions
+  const protocol = known[version]?.version
+  const match = supported.includes(version) ? version : supported.find(candidate => known[candidate]?.version === protocol)
+  if (!protocol || !match) {
+    throw new Error(`Mineflayer has no client for Minecraft ${version}. It knows ${supported.slice(-6).join(', ')}.`)
+  }
+  return match
+}

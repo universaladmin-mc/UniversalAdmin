@@ -1,0 +1,282 @@
+// One Paper server in its own folder below .server/run, driven through its console.
+
+import { spawn } from 'node:child_process'
+import { copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { join } from 'node:path'
+import { parse, parseDocument } from 'yaml'
+import { CACHE, MINECRAFT_VERSION, RUN } from './config.mjs'
+import { Player } from './player.mjs'
+import { appearsIn } from './texts.mjs'
+import { until } from './wait.mjs'
+
+/** Lines Paper prints as "[12:34:56 INFO]: text"; anything else continues the entry before it (stack traces). */
+const ENTRY = /^\[\d\d:\d\d:\d\d (\w+)\]: (.*)$/
+
+/** Paper rewrites its own and every plugin's jar on their first start; kept, so only the first server of a run waits for it. */
+const REMAPPED = join(CACHE, 'paper', MINECRAFT_VERSION, 'remapped')
+
+const running = new Set()
+
+// Whatever ends this process also ends its servers. The helper plugin covers the
+// case where nothing here runs any more (kill -9, a closed terminal).
+process.on('exit', () => running.forEach(server => server.kill()))
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(signal, () => {
+    running.forEach(server => server.kill())
+    process.exit(1)
+  })
+}
+
+export class Server {
+  /**
+   * @param {string} name the folder below .server/run; an older one of the same name is removed
+   * @param {{config?: object, properties?: object, jar?: string}} options `config` are config.yml values by path
+   *        ({'general.language': 'de_DE'}), `properties` go into server.properties, `jar` replaces the tested jar
+   */
+  constructor (name, { config = {}, properties = {}, jar = process.env.E2E_PLUGIN_JAR } = {}) {
+    this.name = name
+    this.folder = join(RUN, name)
+    this.players = new Map()
+    this.log = []
+    this.allowed = []
+    this.checked = 0
+    this.marks = 0
+    rmSync(this.folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    mkdirSync(join(this.folder, 'plugins', 'UniversalAdmin'), { recursive: true })
+    this.properties = {
+      'online-mode': false,
+      'enforce-secure-profile': false,
+      'level-type': 'minecraft:flat',
+      'generate-structures': false,
+      'allow-nether': false,
+      'spawn-protection': 0,
+      'view-distance': 4,
+      'simulation-distance': 4,
+      difficulty: 'peaceful',
+      gamemode: 'survival',
+      'max-players': 20,
+      'sync-chunk-writes': false,
+      ...properties
+    }
+    this.write('eula.txt', 'eula=true\n')
+    // Bots of one test come and go within seconds, all from the same address.
+    this.write('bukkit.yml', 'settings:\n  allow-end: false\n  connection-throttle: -1\n')
+    this.write('spigot.yml', 'settings:\n  restart-on-crash: false\n')
+    // Never talks to the statistics or update servers; everything else is the plugin's own default.
+    this.write('plugins/UniversalAdmin/config.yml',
+      'telemetry:\n  enabled: false\nupdate:\n  check-for-updates: false\n  auto-download: false\n')
+    this.configure(config)
+    this.install(jar)
+    copyFileSync(process.env.E2E_HELPER_JAR, join(this.folder, 'plugins', 'E2EHelper.jar'))
+    if (existsSync(REMAPPED)) cpSync(REMAPPED, join(this.folder, 'plugins', '.paper-remapped'), { recursive: true })
+  }
+
+  // --- Files -----------------------------------------------------------------
+
+  write (path, content) { writeFileSync(join(this.folder, path), content) }
+
+  read (path) { return readFileSync(join(this.folder, path), 'utf8') }
+
+  exists (path) { return existsSync(join(this.folder, path)) }
+
+  /** Puts `jar` in place of the UniversalAdmin jar; the server must be stopped. */
+  install (jar) { copyFileSync(jar, join(this.folder, 'plugins', 'UniversalAdmin.jar')) }
+
+  /** The value at `path` in config.yml as it is on the disk now. */
+  config (path) {
+    return path.split('.').reduce((node, key) => node?.[key], parse(this.read('plugins/UniversalAdmin/config.yml')))
+  }
+
+  /** Writes values into config.yml by hand, as a server owner would with an editor. */
+  configure (values) {
+    const file = 'plugins/UniversalAdmin/config.yml'
+    const document = parseDocument(this.read(file))
+    for (const [path, value] of Object.entries(values)) document.setIn(path.split('.'), value)
+    this.write(file, document.toString())
+  }
+
+  // --- Running ---------------------------------------------------------------
+
+  async start () {
+    this.port = await freePort()
+    this.write('server.properties',
+      Object.entries({ ...this.properties, 'server-port': this.port }).map(([key, value]) => `${key}=${value}\n`).join(''))
+    const file = createWriteStream(join(this.folder, 'console.log'), { flags: 'a' })
+    this.process = spawn(process.env.E2E_JAVA, [
+      '-Xms512M', '-Xmx1500M', '-XX:+UseG1GC', '-Dterminal.jline=false', '-Dterminal.ansi=false',
+      '-Duser.language=en', '-Duser.country=US', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8',
+      `-De2e.runner=${process.pid}`, `-DbundlerRepoDir=${process.env.E2E_PAPER_REPOSITORY}`,
+      '-jar', process.env.E2E_PAPER_JAR, '--nogui'
+    ], { cwd: this.folder, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    running.add(this)
+    this.exited = new Promise(resolve => this.process.once('exit', code => {
+      running.delete(this)
+      this.process = null
+      file.end()
+      resolve(code)
+    }))
+    this.process.stdin.on('error', () => {})
+    for (const stream of [this.process.stdout, this.process.stderr]) {
+      let rest = ''
+      stream.setEncoding('utf8')
+      stream.on('data', chunk => {
+        file.write(chunk)
+        const lines = (rest + chunk).split(/\r?\n/)
+        rest = lines.pop()
+        lines.forEach(line => this.#append(line))
+      })
+    }
+    const since = this.log.length
+    await until(() => {
+      if (!this.process) throw new Error('the server ended while starting')
+      return this.log.slice(since).some(entry => /^Done \(/.test(entry.text))
+    }, { timeout: 180_000, message: () => `${this.name} to start\n${this.tail()}` })
+    return this
+  }
+
+  async stop () {
+    if (!this.process) return
+    this.players.forEach(player => player.leave())
+    this.console('stop')
+    const timeout = setTimeout(() => this.kill(), 60_000)
+    await this.exited
+    clearTimeout(timeout)
+    if (this.exists('plugins/.paper-remapped/index.json')) {
+      cpSync(join(this.folder, 'plugins', '.paper-remapped'), REMAPPED, { recursive: true })
+    }
+  }
+
+  async restart () {
+    await this.stop()
+    await this.start()
+  }
+
+  kill () { this.process?.kill('SIGKILL') }
+
+  #append (line) {
+    const [, level, text] = ENTRY.exec(line) ?? []
+    if (level) this.log.push({ level, text })
+    else if (this.log.length && line.trim()) this.log.at(-1).text += '\n' + line
+    else if (line.trim()) this.log.push({ level: 'INFO', text: line })
+  }
+
+  // --- Console ---------------------------------------------------------------
+
+  /** Types a console command and does not wait for anything. */
+  console (command) { this.process.stdin.write(command + '\n') }
+
+  /** Runs a console command and waits until `reply` is in the log. Returns that log entry's text. */
+  async command (command, reply, { timeout } = {}) {
+    const since = this.log.length
+    this.console(command)
+    return this.logged(reply, { since, timeout })
+  }
+
+  /** Waits for a log entry with `expected` in it, by default one that is new since the call. */
+  async logged (expected, { since = this.log.length, timeout = 10_000 } = {}) {
+    const entry = await until(() => this.log.slice(since).find(({ text }) => appearsIn(expected, text)),
+      { timeout, message: () => `"${expected}" in the server log. New lines:\n${this.tail(since)}` })
+    return entry.text
+  }
+
+  /** Runs a vanilla command (one that answers at once) and returns everything it printed. */
+  async query (command) {
+    const since = this.log.length
+    this.console(command)
+    await this.#mark()
+    return this.log.slice(since).map(entry => entry.text).filter(text => !text.startsWith('[E2EHelper]')).join('\n')
+  }
+
+  /** Waits until the server has done at least one whole tick from now on. */
+  async tick () {
+    // Console input is read once per tick, so the second mark is from a later one than the first.
+    await this.#mark()
+    await this.#mark()
+  }
+
+  async #mark () {
+    const mark = `[E2EHelper] mark ${++this.marks}.`
+    const since = this.log.length
+    this.console(`e2e mark ${this.marks}.`)
+    await this.logged(mark, { since, timeout: 30_000 })
+  }
+
+  /** A player's saved or live data as SNBT, e.g. nbt('Guest', 'Inventory') - exact down to item components. */
+  async nbt (player, path) {
+    const answer = await this.query(`data get entity ${player} ${path}`)
+    const found = /has the following entity data: ([\s\S]*)$/.exec(answer)
+    return found ? found[1] : null
+  }
+
+  /** Where the server thinks a player is. */
+  async position (player) {
+    const [x, y, z] = (await this.nbt(player, 'Pos')).match(/-?[\d.]+(?:E-?\d+)?/g).map(Number)
+    return { x, y, z }
+  }
+
+  tail (since = Math.max(0, this.log.length - 40)) {
+    return this.log.slice(since).filter(({ text }) => !text.startsWith('[E2EHelper]')).slice(-40)
+      .map(({ level, text }) => `    ${level}: ${text.replaceAll('\n', '\n      ')}`).join('\n')
+  }
+
+  // --- Players ---------------------------------------------------------------
+
+  /**
+   * Connects a client and waits until it is in the world.
+   *
+   * @param {string} name
+   * @param {{op?: boolean, permissions?: string[], language?: string}} options `permissions` without the leading
+   *        "universaladmin." (as in the documentation), `language` as the game sends it (de_de)
+   */
+  async join (name, options = {}) {
+    const player = await this.tryJoin(name, options)
+    if (player.refused) throw new Error(`${name} could not join: ${player.refused}`)
+    return player
+  }
+
+  /** Like join(), but a refusal is an answer, not an error: see Player#refused. */
+  async tryJoin (name, { op = false, permissions = [], language = 'en_us' } = {}) {
+    if (op) await this.query(`op ${name}`)
+    for (const node of permissions) await this.permission(name, node, true)
+    this.players.get(name)?.leave()
+    const player = new Player(this, name, { language })
+    this.players.set(name, player)
+    await player.connected()
+    return player
+  }
+
+  /** Gives or takes one permission, like a permission plugin would. */
+  async permission (name, node, value) {
+    await this.query(`e2e permission ${name} ${/^(minecraft|bukkit|universaladmin)\./.test(node) ? node : `universaladmin.${node}`} ${value}`)
+  }
+
+  // --- Errors ----------------------------------------------------------------
+
+  /** An error UniversalAdmin is supposed to log in this scenario. */
+  allowError (pattern) { this.allowed.push(pattern) }
+
+  /** What UniversalAdmin did wrong according to the log since the last call. */
+  takeProblems () {
+    const fresh = this.log.slice(this.checked)
+    this.checked = this.log.length
+    return fresh.filter(entry => isProblem(entry) && !this.allowed.some(pattern => appearsIn(pattern, entry.text)))
+      .map(({ level, text }) => `${level}: ${text.split('\n').slice(0, 25).join('\n')}`)
+  }
+}
+
+function isProblem ({ level, text }) {
+  if (text.includes('[missing: ') || text.includes('Missing localization key')) return true
+  const ours = /UniversalAdmin|dev\.universaladmin/.test(text)
+  const trace = /\n\s+at |Exception|NoSuchMethodError|NoClassDefFoundError/.test(text)
+  return ours && (level === 'ERROR' || level === 'FATAL' || trace)
+}
+
+async function freePort () {
+  const probe = createServer()
+  await new Promise((resolve, reject) => probe.once('error', reject).listen(0, '127.0.0.1', resolve))
+  const { port } = probe.address()
+  await new Promise(resolve => probe.close(resolve))
+  return port
+}
+

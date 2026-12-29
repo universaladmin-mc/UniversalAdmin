@@ -1,0 +1,160 @@
+// A Minecraft client: everything a scenario needs to act and to see what a real player would see.
+
+import mineflayer from 'mineflayer'
+import { plainText } from './component.mjs'
+import { Form, Menu } from './menu.mjs'
+import { appearsIn } from './texts.mjs'
+import { until } from './wait.mjs'
+
+export class Player {
+  constructor (server, name, { language = 'en_us' } = {}) {
+    this.server = server
+    this.name = name
+    this.language = language
+    /** Everything shown to the player: {position: 'chat' | 'system' | 'actionbar' | 'title' | 'subtitle', text} */
+    this.messages = []
+    this.menu = new Menu(this)
+    this.form = null
+    /** Why the player cannot be on the server (the text on the disconnect screen); null while connected. */
+    this.refused = null
+    this.online = false
+    this.#connect()
+  }
+
+  #connect () {
+    const bot = this.bot = mineflayer.createBot({
+      host: '127.0.0.1',
+      port: this.server.port,
+      username: this.name,
+      auth: 'offline',
+      version: process.env.E2E_CLIENT_VERSION,
+      viewDistance: 'tiny',
+      clientSettings: { locale: this.language, viewDistance: 6 },
+      checkTimeoutInterval: 60_000,
+      logErrors: false,
+      hideErrors: true
+    })
+    bot.once('inject_allowed', () => { bot.settings.locale = this.language })
+    bot.on('message', (message, position) => {
+      if (position !== 'game_info') this.messages.push({ position, text: message.toString() })
+    })
+    const client = bot._client
+    client.on('action_bar', packet => this.messages.push({ position: 'actionbar', text: plainText(packet.text) }))
+    client.on('set_title_text', packet => this.messages.push({ position: 'title', text: plainText(packet.text) }))
+    client.on('set_title_subtitle', packet => this.messages.push({ position: 'subtitle', text: plainText(packet.text) }))
+    client.on('show_dialog', packet => { this.form = new Form(this, packet) })
+    client.on('clear_dialog', () => { this.form = null })
+    bot.once('spawn', () => { this.online = true })
+    bot.on('kicked', reason => { this.refused = plainText(reason) })
+    bot.on('error', error => { this.failure = error })
+    bot.once('end', reason => {
+      this.online = false
+      this.ended = true
+      this.refused ??= this.failure ? String(this.failure) : reason
+    })
+  }
+
+  /** Waits until the player is in the world, or was refused. */
+  async connected () {
+    await until(() => this.online || this.ended, { timeout: 30_000, message: `${this.name} to join` })
+    return this
+  }
+
+  // --- Chat --------------------------------------------------------------------
+
+  /** Types into the chat line: a message, or a command with its slash. */
+  say (text) { this.bot.chat(text) }
+
+  /** Runs a command and waits for a reply with `expected` in it; returns the reply. */
+  async run (command, expected, options) {
+    const since = this.messages.length
+    this.say(command)
+    return this.sees(expected, { since, ...options })
+  }
+
+  /** Waits for a message with `expected` in it - by default one that is new since the call; returns its text. */
+  async sees (expected, { since = this.messages.length, position, timeout } = {}) {
+    const found = await until(
+      () => this.messages.slice(since).find(message => (!position || message.position === position) && appearsIn(expected, message.text)),
+      { timeout, message: () => `${this.name} to see "${expected}". Since then:\n${this.transcript(since)}` })
+    return found.text
+  }
+
+  /** Whether something with `expected` in it was shown since `since` (see now()). */
+  saw (expected, since = 0, position) {
+    return this.messages.slice(since).some(message => (!position || message.position === position) && appearsIn(expected, message.text))
+  }
+
+  /** The current end of the messages, to look only at later ones with sees() and saw(). */
+  now () { return this.messages.length }
+
+  /** What the player saw since `since`, for error messages. */
+  transcript (since) {
+    const lines = this.messages.slice(since).map(({ position, text }) => `    ${position}: ${text}`)
+    if (this.ended) lines.push(`    (disconnected: ${this.refused})`)
+    return lines.slice(-30).join('\n') || '    nothing'
+  }
+
+  // --- Menus ---------------------------------------------------------------------
+
+  /** Runs a command that opens a menu and waits for the page with that title. */
+  async open (command, title) {
+    this.say(command)
+    return this.menu.shown(title)
+  }
+
+  /** Waits for a form (dialog), optionally one whose title contains `title`. */
+  async asked (title) {
+    const form = await until(() => this.form && (!title || appearsIn(title, this.form.title)) && this.form,
+      { message: () => `${this.name} to be shown a form${title ? ` "${title}"` : ''}. ${this.form ?? this.menu}` })
+    // Paper accepts the answer to a dialog from the tick after it was shown - no human is faster, a test is.
+    await this.server.tick()
+    return form
+  }
+
+  // --- The world -----------------------------------------------------------------
+
+  /** Whether `name` is in this player's tab list. */
+  lists (name) { return Object.hasOwn(this.bot.players, name) && this.bot.players[name].listed !== false }
+
+  /** The player called `name` as an entity in this client's world, or undefined. */
+  entity (name) { return Object.values(this.bot.entities).find(entity => entity.type === 'player' && entity.username === name) }
+
+  /** Whether a floating text (text display) with `expected` in it is in this client's world. */
+  displays (expected) {
+    return Object.values(this.bot.entities).some(entity => entity.name === 'text_display' &&
+      Object.values(entity.metadata ?? {}).some(value => value && typeof value === 'object' && appearsIn(expected, plainText(value))))
+  }
+
+  /** Walks for `duration` ms with a key held down. */
+  async walk (duration = 1_000, key = 'forward') {
+    this.bot.setControlState(key, true)
+    await new Promise(resolve => setTimeout(resolve, duration))
+    this.bot.setControlState(key, false)
+  }
+
+  // --- Coming and going -------------------------------------------------------------
+
+  /** Waits for the server to end the connection; returns the text on the disconnect screen. */
+  async kicked () {
+    await until(() => this.ended, { message: `${this.name} to be kicked` })
+    return this.refused
+  }
+
+  /** Leaves like someone closing the game. */
+  leave () { if (!this.ended) this.bot.end('leaving') }
+
+  /** Leaves and waits until the server has noticed. */
+  async quit () {
+    this.leave()
+    await until(() => this.ended, { message: `${this.name} to leave` })
+    await until(async () => await this.server.nbt(this.name, 'Pos') === null,
+      { message: `the server to notice that ${this.name} left` })
+  }
+
+  /** Leaves and comes back with the same settings; returns the new client. */
+  async rejoin () {
+    if (!this.ended) await this.quit()
+    return this.server.join(this.name, { language: this.language })
+  }
+}
