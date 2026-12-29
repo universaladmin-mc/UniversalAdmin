@@ -10,8 +10,9 @@ import dev.universaladmin.settings.SettingsService;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.plugin.Plugin;
@@ -89,6 +90,9 @@ public final class VanishService {
      */
     static final String VANISHED_METADATA = "vanished";
 
+    /** Farther than any mob follows a player, in blocks. */
+    private static final double MOB_RANGE = 128;
+
     /**
      * Hides {@code player} from every online viewer who may not see vanished
      * players and shows them to everyone who may - or, ending vanish, shows
@@ -98,6 +102,7 @@ public final class VanishService {
         runtimeState.setVanished(player.getUniqueId(), vanished);
         if (vanished) {
             player.setMetadata(VANISHED_METADATA, new FixedMetadataValue(plugin, true));
+            shakeOffMobs(player);
         } else {
             player.removeMetadata(VANISHED_METADATA, plugin);
         }
@@ -120,6 +125,15 @@ public final class VanishService {
         }
         collisionState.refresh(player, vanished, staffModeState.isActive(player.getUniqueId())
                 && settings.get(ModerationSettings.STAFFMODE_AUTO_NOCOLLISION));
+    }
+
+    /** Mobs already after {@code player} give up - {@link VanishEnforcementListener} only keeps new ones from starting. */
+    private static void shakeOffMobs(Player player) {
+        for (Entity entity : player.getNearbyEntities(MOB_RANGE, MOB_RANGE, MOB_RANGE)) {
+            if (entity instanceof Mob mob && player.equals(mob.getTarget())) {
+                mob.setTarget(null);
+            }
+        }
     }
 
     /** Shows every currently-vanished online player to {@code viewer}, if they may see them. Main thread only. */

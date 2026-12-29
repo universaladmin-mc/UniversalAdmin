@@ -41,7 +41,8 @@ What it does, per toggle:
   standalone No-Collision toggle and Staff Mode's auto-no-collision - see
   "No-Collision" below for how those combine).
 - **Mob targeting** - `EntityTargetLivingEntityEvent` is cancelled when the
-  target is a vanished player.
+  target is a vanished player, and mobs already chasing you give up when you
+  vanish.
 - **Item pickup** - optional (`moderation.vanish.block-item-pickup`,
   default on): a vanished player picks up neither items nor arrows and
   tridents that stick in the ground.
