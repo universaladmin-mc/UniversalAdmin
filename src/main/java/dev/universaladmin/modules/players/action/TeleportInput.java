@@ -12,6 +12,15 @@ import java.util.UUID;
 public record TeleportInput(
         TeleportKind kind, UUID targetId, UUID referenceId, String worldName, double x, double y, double z) {
 
+    /** How far out a player can stand - Minecraft's own limit, just inside the world's edge at 30 million. */
+    private static final double MAX_HORIZONTAL = 29_999_984;
+    private static final double MAX_VERTICAL = 20_000_000;
+
+    /** Whether {@code x/y/z} are real numbers inside the world - a typed "NaN" or "1e300" is not a place. */
+    public boolean validPosition() {
+        return Math.abs(x) <= MAX_HORIZONTAL && Math.abs(z) <= MAX_HORIZONTAL && Math.abs(y) <= MAX_VERTICAL;
+    }
+
     public static TeleportInput of(TeleportKind kind, UUID targetId) {
         return new TeleportInput(kind, targetId, null, null, 0, 0, 0);
     }

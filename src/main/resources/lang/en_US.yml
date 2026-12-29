@@ -23,6 +23,7 @@ players:
       player-to-player: "teleported the player to another"
       world-spawn: "teleported the player to the world spawn"
       bed-respawn: "teleported the player to their bed"
+      coordinates: "teleported the player to coordinates"
   not-found: "No profile known for {0}."
   action:
     offline: "<red>That player is no longer online."
@@ -32,6 +33,10 @@ players:
     unknown-world: "<red>Unknown world: {0}"
     invalid-duration: "<red>Duration must be a positive number of seconds."
     out-of-range: "<red>Value must be between {0} and {1}."
+    invalid-amplifier: "<red>The amplifier must be between 0 and {0}."
+    invalid-coordinates: "<red>Those coordinates are not a place in the world."
+    dead: "<red>{0} is dead - wait until they have respawned."
+    teleport-refused: "<red>{0} could not be teleported - another plugin or the server refused it."
   gui:
     not-found: "<red>No profile known for that player."
     action:
@@ -170,7 +175,8 @@ players:
       add: "<green>Add Effect"
       remove: "<red>Remove Effect"
       clear: "<red>Clear Effects"
-      prompt-duration-amplifier: "Enter: seconds amplifier (e.g. 30 1)"
+      prompt-duration-amplifier: "Enter: seconds amplifier (e.g. 30 1 for 30 seconds of level 2)"
+      invalid-input: "<red>Enter the seconds and the amplifier as two whole numbers, e.g. 30 1."
     inventory:
       title: "<gold>Inventory · {0} <dark_gray>live"
       clear: "<red>Clear Inventory"

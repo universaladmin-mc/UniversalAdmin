@@ -38,7 +38,8 @@ final class PlayerResults {
 
     /** "12", "12.5" - no grouping, at most one decimal. */
     static String number(double value) {
-        return value == Math.rint(value) ? Long.toString((long) value) : String.format(Locale.ROOT, "%.1f", value);
+        double rounded = Math.rint(value * 10) / 10;
+        return rounded == Math.rint(rounded) ? Long.toString((long) rounded) : String.format(Locale.ROOT, "%.1f", rounded);
     }
 
     /** "world 120 64 -30". */

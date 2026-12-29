@@ -8,6 +8,7 @@ import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.time.DurationParser;
+import dev.universaladmin.localization.GameNames;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.players.PlayerPermissions;
@@ -142,13 +143,18 @@ public final class PlayerCommands {
             invocation.line("commands.info.uuid", snapshot.id().toString());
             invocation.line("commands.info.first-join", format(snapshot.firstJoin()));
             invocation.line("commands.info.last-seen", format(snapshot.lastSeen()));
-            invocation.line("commands.info.playtime", DurationParser.format(snapshot.totalPlaytime()));
+            invocation.line("commands.info.playtime", snapshot.totalPlaytime() == null ? "-" : DurationParser.format(snapshot.totalPlaytime()));
             if (snapshot.online() && snapshot.world() != null && snapshot.x() != null) {
                 invocation.line("commands.info.location", String.valueOf(snapshot.world()),
-                        Math.round(snapshot.x()), Math.round(snapshot.y()), Math.round(snapshot.z()));
-                invocation.line("commands.info.state", String.valueOf(snapshot.gamemode()),
-                        "%.1f".formatted(snapshot.health()), String.valueOf(snapshot.food()), String.valueOf(snapshot.ping()));
+                        // As text: a number would come out as "-1,234".
+                        block(snapshot.x()), block(snapshot.y()), block(snapshot.z()));
+                invocation.line("commands.info.state", GameNames.arg(GameNames.gameMode(snapshot.gamemode())),
+                        String.format(Locale.ROOT, "%.1f", snapshot.health()), String.valueOf(snapshot.food()), String.valueOf(snapshot.ping()));
             }
+        }
+
+        private static String block(double coordinate) {
+            return Long.toString((long) Math.floor(coordinate));
         }
 
         private static String format(Instant instant) {

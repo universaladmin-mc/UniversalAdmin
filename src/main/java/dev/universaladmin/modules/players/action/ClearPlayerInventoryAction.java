@@ -6,16 +6,21 @@ import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.scheduler.TaskScheduler;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.CraftingInventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
 /**
- * The dangerous "Clear Inventory" action - clears main storage, armor, and
- * offhand (matching vanilla {@code /clear} semantics), never the ender
- * chest. The GUI gates this behind {@code ConfirmationDialog} before ever
+ * The dangerous "Clear Inventory" action - clears main storage, armor,
+ * offhand, the item on the cursor and the 2x2 crafting grid (matching vanilla
+ * {@code /clear} semantics), never the ender chest. The GUI gates this behind {@code ConfirmationDialog} before ever
  * calling it; this class has no confirmation concept of its own (that's a
  * GUI-layer concern, see docs/development/gui-framework.md).
  */
@@ -45,29 +50,41 @@ public final class ClearPlayerInventoryAction implements Action<PlayerTargetInpu
                 return;
             }
             PlayerInventory inventory = player.getInventory();
-            ItemStack[] before = fullContents(inventory);
+            ItemStack[] before = fullContents(player);
             inventory.setStorageContents(new ItemStack[inventory.getStorageContents().length]);
             inventory.setHelmet(null);
             inventory.setChestplate(null);
             inventory.setLeggings(null);
             inventory.setBoots(null);
             inventory.setItemInOffHand(null);
-            InventoryChangeSummary summary = InventoryChangeSummary.of(before, fullContents(inventory));
+            // What the player is moving around right now would otherwise
+            // survive: it goes back into the inventory when they close it.
+            player.setItemOnCursor(null);
+            craftingGrid(player).ifPresent(grid -> grid.setMatrix(new ItemStack[grid.getMatrix().length]));
+            InventoryChangeSummary summary = InventoryChangeSummary.of(before, fullContents(player));
             future.complete(ActionResult.success(summary, MessageKey.of("players.result.inventory-cleared"),
                     player.getName(), Integer.toString(summary.nonEmptyBefore())));
         });
         return future;
     }
 
-    private ItemStack[] fullContents(PlayerInventory inventory) {
-        ItemStack[] storage = inventory.getStorageContents();
-        ItemStack[] all = new ItemStack[storage.length + 5];
-        System.arraycopy(storage, 0, all, 0, storage.length);
-        all[storage.length] = inventory.getHelmet();
-        all[storage.length + 1] = inventory.getChestplate();
-        all[storage.length + 2] = inventory.getLeggings();
-        all[storage.length + 3] = inventory.getBoots();
-        all[storage.length + 4] = inventory.getItemInOffHand();
-        return all;
+    /** The 2x2 grid of the player's own inventory screen - not a crafting table's 3x3, a chest or any other open inventory. */
+    private static Optional<CraftingInventory> craftingGrid(Player player) {
+        return player.getOpenInventory().getTopInventory() instanceof CraftingInventory grid && grid.getMatrix().length == 4
+                ? Optional.of(grid)
+                : Optional.empty();
+    }
+
+    private static ItemStack[] fullContents(Player player) {
+        PlayerInventory inventory = player.getInventory();
+        List<ItemStack> all = new ArrayList<>(Arrays.asList(inventory.getStorageContents()));
+        all.add(inventory.getHelmet());
+        all.add(inventory.getChestplate());
+        all.add(inventory.getLeggings());
+        all.add(inventory.getBoots());
+        all.add(inventory.getItemInOffHand());
+        all.add(player.getItemOnCursor());
+        craftingGrid(player).ifPresent(grid -> all.addAll(Arrays.asList(grid.getMatrix())));
+        return all.toArray(new ItemStack[0]);
     }
 }
