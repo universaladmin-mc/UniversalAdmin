@@ -180,6 +180,13 @@ bot:
 On Discord a rank does not bring its rights along, so list both - and use
 `universaladmin.*` for everything: next to `*` a rank is not recognised.
 
+## Show the rank in the tab list or the chat
+
+With PlaceholderAPI and the [Placeholders extension](../extensions/placeholderapi.md)
+(UniversalAdmin 2.4, Placeholders 2.1): `%universaladmin_rank%` is `Moderator`,
+`%universaladmin_rank_id%` is `moderator`. Both are empty for staff who play
+under a nick, so the rank does not give them away.
+
 ## If you update from an older version
 
 - **Nothing changes by itself.** Nobody has a rank until you give one, nobody
