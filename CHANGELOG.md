@@ -79,6 +79,11 @@ There is a doctor in the house.
   [MySQL 8 without SSL](docs/user/database.md#mysql-8-without-ssl).
 - A wrong link or a broken tag in a text could replace a whole ban, kick,
   maintenance or whitelist screen with an error.
+- Staff mode: the action bar and the tools mean the player your crosshair is
+  on. With somebody standing further behind, they could name, and freeze, the
+  wrong one.
+- Player heads in menus and in staff mode no longer ask Mojang for a skin with
+  every refresh, which also filled the log on servers in offline mode.
 - `/staff` right after joining on a slow database said staff mode was "still
   switching"; now it says that your inventory is still being checked.
 - The punishment list showed the address of imported IP bans to staff without
