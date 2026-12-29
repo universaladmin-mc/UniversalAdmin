@@ -15,9 +15,11 @@ import java.util.Optional;
  * module's {@code onEnable} with {@code ModuleContext#registerGuard}. It
  * counts from the next action on, until the module is disabled.
  *
- * <p>Not asked are the console and the plugin itself
+ * <p>Not asked are the console and the plugin's own housekeeping
  * ({@link ActorType#CONSOLE}, {@link ActorType#SYSTEM}), so nobody can lock
- * themselves out, and whoever acts on themselves.
+ * themselves out, and whoever acts on themselves. A rule that punishes by
+ * itself ({@link ActorType#AUTOMATIC}, since 2.3) is asked about: it has no
+ * rank, so whoever has one is best protected from it.
  *
  * @since 2.1
  */
@@ -30,8 +32,8 @@ public interface ActionGuard {
      * does not happen.
      *
      * @param context who wants to act, and from where. Not always a player: somebody on Discord
-     *                ({@link ActorType#REMOTE}) has no {@link Actor#playerId()} - do not mistake them for the
-     *                console
+     *                ({@link ActorType#REMOTE}) and a rule of the plugin ({@link ActorType#AUTOMATIC}) have no
+     *                {@link Actor#playerId()} - do not mistake them for the console
      * @param action  what they want to do
      * @param player  to whom; may be offline or never have joined, and {@link ActionTarget#playerId()} is
      *                {@code null} if only the name is known

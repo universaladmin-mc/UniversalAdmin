@@ -191,7 +191,8 @@ send it to a GUI viewer, both with the usual chat prefix
 
 ## `Actor` Instead of Bukkit `CommandSender`
 
-`Actor`/`ActorType` (`PLAYER`, `CONSOLE`, `WEB`, `SYSTEM`) describe who is
+`Actor`/`ActorType` (`PLAYER`, `CONSOLE`, `WEB`, `SYSTEM`, `REMOTE`,
+`AUTOMATIC`) describe who is
 acting, without the `action` package depending on Bukkit types -
 deliberately, with the future web app in mind: a web session isn't a
 `CommandSender`, but should still be able to trigger an `Action` the same
@@ -221,6 +222,9 @@ result**, with no wildcard logic of our own:
 - `Actor.console()` / `Actor.system(String)` - always authorized
   (`PermissionEvaluator.allowAll()`), since the console and internal system
   tasks are inherently trusted.
+- `Actor.automatic(String)` - a rule that acts against players by itself, such
+  as an automatic punishment. Always authorized, too, but the
+  [guards](#guards) are asked.
 - `Actor.web(String, PermissionEvaluator)` - a placeholder for a future web
   session (see ROADMAP.md Phase 6); there's no web layer yet, but the spot
   for its own session-based `PermissionEvaluator` is already there.

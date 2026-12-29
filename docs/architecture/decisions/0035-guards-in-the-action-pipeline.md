@@ -30,10 +30,12 @@ every new action would have had to remember to.
   (`ActionDefinition.Builder#affects`, `#affectsNobody`). A test enables the
   built-in modules and compares the actions without a guard with a list, so
   that a new one cannot be forgotten.
-- **Not asked: the console, the plugin itself, and players acting on
-  themselves.** Otherwise a rule could lock everybody out, stop a scheduled
+- **Not asked: the console, the plugin's own housekeeping, and players acting
+  on themselves.** Otherwise a rule could lock everybody out, stop a scheduled
   unban, or keep people of the same rank from healing themselves. Discord is
-  asked. Its actors have no player id, just like the console - telling them
+  asked, and since 2.3 rules that punish by themselves
+  (`ActorType.AUTOMATIC`): nobody decided to act there, which is no reason to
+  protect less. Their actors have no player id, just like the console - telling them
   apart is why the guard gets the whole context.
 - **A guard that throws is an objection.** The action does not happen and the
   log names the guard.

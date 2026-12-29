@@ -39,9 +39,9 @@ class OrdinaryChatTest {
     }
 
     @Test
-    void aTypicalWordListFindsNothingInThem() throws IOException {
+    void aTypicalWordListFindsOnlyWhoReallySwears() throws IOException {
         Set<ProtectionRule> onlyWords = EnumSet.complementOf(EnumSet.of(ProtectionRule.WORDS));
-        assertEquals(List.of(), messages(LINES).map(OrdinaryChatTest::withoutMark)
+        assertEquals(List.of("der creeper hat mein haus gesprengt so ne scheiße", "this shit is so hard", "you are such an idiot haha jk"), messages(LINES).map(OrdinaryChatTest::withoutMark)
                 .filter(line -> !check(line, WORDS, onlyWords).hits().isEmpty()).toList());
     }
 

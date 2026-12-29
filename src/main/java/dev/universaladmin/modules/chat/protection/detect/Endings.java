@@ -10,8 +10,10 @@ import java.util.Set;
 final class Endings {
 
     enum Kind {
-        /** Not a word people use: {@code com}, {@code de}, {@code eu}. */
+        /** Not a word people use: {@code com}, {@code de}, {@code org}. */
         CLEAR,
+        /** What people call a country or a region: {@code uk}, {@code eu}, {@code ch}. */
+        COUNTRY,
         /** Also a word or an abbreviation in some language: {@code si}, {@code io}, {@code tk}, {@code lt}. */
         SHORT_WORD,
         /** A word that may start a sentence: {@code gg}, {@code fun}, {@code live}. */
@@ -23,8 +25,10 @@ final class Endings {
     private static final Set<String> UNMISTAKABLE = Set.of("com", "org", "eu", "xyz", "biz");
 
     private static final Set<String> CLEAR = Set.of(
-            "com", "net", "org", "de", "eu", "xyz", "biz", "nl", "pl", "ru", "uk", "cz", "sk", "ch", "gr", "ua", "jp", "kr", "cn",
-            "nz", "mx", "cl", "vn", "sg", "hk", "ae", "cf", "gq", "ly", "icu", "ovh", "gmbh");
+            "com", "net", "org", "de", "xyz", "biz", "cf", "gq", "ly", "icu", "ovh", "gmbh");
+
+    private static final Set<String> COUNTRY = Set.of(
+            "eu", "nl", "pl", "ru", "uk", "cz", "sk", "ch", "gr", "ua", "jp", "kr", "cn", "nz", "mx", "cl", "vn", "sg", "hk", "ae");
 
     private static final Set<String> SHORT_WORD = Set.of(
             "io", "tk", "cc", "pw", "li", "si", "se", "il", "au", "nu", "ee", "dk", "fi", "hu", "ro", "pt", "tr", "br", "lu", "hr",
@@ -53,6 +57,9 @@ final class Endings {
     static Kind kindOf(String label) {
         if (CLEAR.contains(label)) {
             return Kind.CLEAR;
+        }
+        if (COUNTRY.contains(label)) {
+            return Kind.COUNTRY;
         }
         if (SHORT_WORD.contains(label)) {
             return Kind.SHORT_WORD;

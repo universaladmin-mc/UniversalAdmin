@@ -597,7 +597,7 @@ public final class ModerationModule implements Module {
             @Override
             public CompletableFuture<? extends ActionResult<?>> punish(String issuer, UUID targetId, String template, String note) {
                 return platform.actionExecutor().execute(ModerationActionIds.PUNISH,
-                        new ActionContext(Actor.system(issuer), Source.SYSTEM), new TemplateInput(targetId, template, note));
+                        new ActionContext(Actor.automatic(issuer), Source.SYSTEM), new TemplateInput(targetId, template, note));
             }
         });
         return templates;

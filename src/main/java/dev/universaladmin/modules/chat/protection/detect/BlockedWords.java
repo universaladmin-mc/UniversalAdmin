@@ -273,6 +273,10 @@ public final class BlockedWords {
             Map<String, List<WordEntry>> known = new HashMap<>();
             for (int i = 0; i < all.size() && !effort.exhausted(); i++) {
                 for (WordEntry phrase : known.computeIfAbsent(all.get(i).text(), this::phrasesFrom)) {
+                    effort.spend(1);
+                    if (effort.exhausted()) {
+                        return;
+                    }
                     int end = phraseEnd(all, i, phrase.words());
                     if (end > 0) {
                         add(all.get(i).start(), all.get(end).end(), phrase.line());

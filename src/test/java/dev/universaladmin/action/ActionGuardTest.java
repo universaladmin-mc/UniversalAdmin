@@ -124,6 +124,16 @@ class ActionGuardTest {
         assertRefused(run(Actor.remote("Discord:Helper", PermissionEvaluator.allowAll()), owner));
     }
 
+    /** A rule that punishes by itself decides about people, unlike a scheduled task. */
+    @Test
+    void aRuleThatActsByItselfIsAsked() {
+        register(definition -> definition.permission(PermissionNode.core("test")));
+        executor.addGuard(this::protectOwner);
+
+        assertRefused(run(Actor.automatic("Chat protection"), owner));
+        assertDone(run(Actor.automatic("Chat protection"), UUID.randomUUID()));
+    }
+
     @Test
     void withoutThePermissionNoGuardIsAsked() {
         register(definition -> definition.permission(PermissionNode.core("test")));
