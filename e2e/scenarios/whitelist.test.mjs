@@ -40,10 +40,8 @@ suite('whitelist', ({ server, scenario }) => {
     }
   })
 
-  scenario.knownBug('the own list of the game has the name of somebody added by UniversalAdmin who was never here',
-    'DefaultWhitelistService.named() only finds names in the user cache, and on an offline-mode server they never get there: whitelist.json has "name": ""',
-    async () => {
-      await server.command('admin whitelist add NeverHere', t('whitelist.result.added', 'NeverHere'))
-      assert.match(await server.query('whitelist list'), /NeverHere/)
-    })
+  scenario('the own list of the game has the name of somebody who was never here', async () => {
+    await server.command('admin whitelist add NeverHere', t('whitelist.result.added', 'NeverHere'))
+    assert.match(await server.query('whitelist list'), /NeverHere/)
+  })
 })
