@@ -4,6 +4,7 @@ import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionTarget;
+import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.PlayerMenuRegistry;
@@ -35,7 +36,8 @@ record PlayerGuiContext(
         SettingsService settings,
         PlayerMenuRegistry playerMenu,
         LiveInventoryService liveInventory,
-        NetworkService network) {
+        NetworkService network,
+        ServiceRegistry services) {
 
     /**
      * What speaks against {@code viewer} changing {@code target}'s items,

@@ -14,7 +14,17 @@ public interface PlayerTools {
     /** What {@link #openProfile} asks for - for a button that leads there. */
     PermissionNode VIEW_PROFILE = PermissionNode.core("players.view");
 
+    /** What {@link #goTo} and {@link #bring} ask for. */
+    PermissionNode TELEPORT = PermissionNode.core("players.teleport");
+
     void openProfile(Player viewer, PlayerRef target);
+
+    /** From a button of a page: "back" on the profile leads to that page again. */
+    default void openProfile(GuiClickContext click, PlayerRef target) {
+        GuiPage from = click.page();
+        click.session().pushHistory(() -> from.open(click.viewer()));
+        openProfile(click.viewer(), target);
+    }
 
     /** The live inventory; the target has to be online. */
     void openInventory(Player viewer, PlayerRef target);

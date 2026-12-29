@@ -188,6 +188,16 @@ public final class ReportService {
         return repository.findByTarget(targetId, limit);
     }
 
+    /** The reports about {@code targetId}, in numbers. */
+    public CompletableFuture<ReportTally> tallyAbout(UUID targetId) {
+        return repository.countsAbout(targetId).thenApply(ReportTally::of);
+    }
+
+    /** The reports {@code reporterId} has filed, in numbers - how far to trust the next one. */
+    public CompletableFuture<ReportTally> tallyBy(UUID reporterId) {
+        return repository.countsBy(reporterId).thenApply(ReportTally::of);
+    }
+
     public CompletableFuture<Integer> openCount() {
         return repository.countByStatus(OPEN);
     }

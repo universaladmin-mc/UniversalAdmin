@@ -23,6 +23,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class ReportServiceTest {
@@ -283,6 +285,21 @@ class ReportServiceTest {
         public CompletableFuture<Integer> countByStatus(Set<ReportStatus> statuses) {
             return CompletableFuture.completedFuture((int) reports.values().stream()
                     .filter(report -> statuses.contains(report.status())).count());
+        }
+
+        @Override
+        public CompletableFuture<Map<ReportStatus, Integer>> countsAbout(UUID targetId) {
+            return counts(report -> report.targetId().equals(targetId));
+        }
+
+        @Override
+        public CompletableFuture<Map<ReportStatus, Integer>> countsBy(UUID reporterId) {
+            return counts(report -> report.reporterId().equals(reporterId));
+        }
+
+        private CompletableFuture<Map<ReportStatus, Integer>> counts(Predicate<Report> which) {
+            return CompletableFuture.completedFuture(reports.values().stream().filter(which)
+                    .collect(Collectors.toMap(Report::status, report -> 1, Integer::sum)));
         }
 
         private static List<Report> sorted(List<Report> list) {

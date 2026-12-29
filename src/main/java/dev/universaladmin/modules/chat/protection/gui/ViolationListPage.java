@@ -8,7 +8,6 @@ import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiClickType;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
-import dev.universaladmin.gui.GuiPage;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiSession;
@@ -139,18 +138,8 @@ final class ViolationListPage extends AbstractListGuiPage<Violation> {
         if (player != null) {
             return;
         }
-        // Opened as a page of its own, so that "back" leads here again.
-        ctx.services().get(PlayerTools.class).ifPresent(players -> context.open(new GuiPage() {
-            @Override
-            public GuiPageId id() {
-                return PROFILE;
-            }
-
-            @Override
-            public void open(Player viewer) {
-                players.openProfile(viewer, new PlayerRef(violation.playerId(), violation.playerName()));
-            }
-        }));
+        ctx.services().get(PlayerTools.class).ifPresent(players ->
+                players.openProfile(context, new PlayerRef(violation.playerId(), violation.playerName())));
     }
 
     private static String age(Instant at) {

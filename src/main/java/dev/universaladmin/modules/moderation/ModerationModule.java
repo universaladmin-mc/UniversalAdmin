@@ -20,6 +20,7 @@ import dev.universaladmin.core.UniversalAdmin;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.ActionStatusToggle;
 import dev.universaladmin.gui.GuiGlass;
+import dev.universaladmin.gui.PlayerRecord;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -66,6 +67,8 @@ import dev.universaladmin.modules.moderation.gui.ModeratePlayerMenuEntry;
 import dev.universaladmin.modules.moderation.gui.ModerationGuiContext;
 import dev.universaladmin.modules.moderation.gui.ModerationHomePage;
 import dev.universaladmin.modules.moderation.gui.ModerationQuickEntry;
+import dev.universaladmin.modules.moderation.gui.PunishmentRecord;
+import dev.universaladmin.modules.moderation.gui.WatchUnseenEntry;
 import dev.universaladmin.modules.moderation.importing.AdvancedBanImporter;
 import dev.universaladmin.modules.moderation.importing.EssentialsImporter;
 import dev.universaladmin.modules.moderation.importing.ImportAction;
@@ -268,6 +271,8 @@ public final class ModerationModule implements Module {
                 context, punishmentService, vanishService, godmodeState, collisionState, staffModeState, templates, alts);
         ModerationQuickEntry.all(guiContext, freezeRuntimeState::isFrozen).forEach(context::registerPlayerMenuEntry);
         context.registerPlayerMenuEntry(ModerationQuickEntry.history(guiContext));
+        context.registerPlayerMenuEntry(new WatchUnseenEntry(guiContext));
+        context.registerService(PlayerRecord.class, new PunishmentRecord(guiContext));
 
         // StaffModeGuardListener needs the GUI context (Player Inspector/
         // Inventory Inspector open GUI pages) - registered after the context exists.
@@ -653,7 +658,7 @@ public final class ModerationModule implements Module {
 
         AltSupport.Context ctx = new AltSupport.Context(platform.guiFramework(), platform.messages(), platform.scheduler(),
                 platform.actionExecutor(), alts, platform.settings(), platform.notifications(), platform.network(),
-                platform.services().require(LoginGuard.class));
+                platform.services().require(LoginGuard.class), platform.services());
         context.registerPlayerMenuEntry(AltSupport.menuEntry(ctx));
         context.registerCommand(new AltSupport.AltsCommand(ctx));
         AltSupport.JoinListener listener = new AltSupport.JoinListener(ctx);

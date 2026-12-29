@@ -237,7 +237,7 @@ public final class PlayersModule implements Module {
         PlayerBrowserHomePage homePage = new PlayerBrowserHomePage(
                 context.platform().guiFramework(), context.platform().messages(), context.platform().scheduler(),
                 playerService, context.platform().actionExecutor(), context.platform().settings(), context.platform().playerMenu(),
-                liveInventory, context.platform().network());
+                liveInventory, context.platform().network(), context.platform().services());
         context.registerPage(homePage);
         context.registerPage(homePage.onlineList());
         return homePage;

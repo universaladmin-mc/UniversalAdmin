@@ -60,7 +60,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.moderation.mute` / `.tempmute` | op | Mutes |
 | `universaladmin.moderation.warn` / `.removewarn` | op | Warnings |
 | `universaladmin.moderation.punish` | op | Punishment templates (`/punish`); each step also needs its own punishment's node |
-| `universaladmin.moderation.alts` / `.alts.forget` | op | Possible alts and the alt hint on join / delete a player's stored addresses |
+| `universaladmin.moderation.alts` / `.alts.forget` | op | Second accounts and the hint on join / delete a player's stored addresses |
 | `universaladmin.bypass.alt-check` | op | Join although an account sharing the address is banned (with `moderation.alts.refuse-banned-alts`) |
 | `universaladmin.moderation.unban` / `.unmute` | op | Lift bans/mutes |
 | `universaladmin.moderation.freeze` / `.unfreeze` | op | Freeze |

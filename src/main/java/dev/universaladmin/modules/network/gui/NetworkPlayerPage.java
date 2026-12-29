@@ -92,7 +92,7 @@ public final class NetworkPlayerPage extends AbstractGuiPage {
         if (player.id() != null && profiles.isPresent()) {
             view.place(GuiLayout.contentSlot(24), new GuiButton(GuiItem.of(Material.BOOK, text("network.gui.player.profile"),
                     List.of(text("network.gui.player.profile-lore"))), PROFILE,
-                    click -> profiles.get().openProfile(click.viewer(), new PlayerRef(player.id(), player.name()))), viewer);
+                    click -> profiles.get().openProfile(click, new PlayerRef(player.id(), player.name()))), viewer);
         }
     }
 

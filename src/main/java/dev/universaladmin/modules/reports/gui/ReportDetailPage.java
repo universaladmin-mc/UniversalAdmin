@@ -12,8 +12,6 @@ import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.PlayerMenuEntry;
 import dev.universaladmin.gui.PlayerTools;
-import dev.universaladmin.localization.ComponentMessages;
-import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.reports.Report;
 import dev.universaladmin.modules.reports.ReportsPermissions;
 import dev.universaladmin.modules.reports.action.ReportActionIds;
@@ -155,7 +153,7 @@ final class ReportDetailPage extends AbstractGuiPage {
         }
         GuiItem head = GuiItem.playerHead(Bukkit.getOfflinePlayer(report.targetId()),
                 Component.text(report.targetName(), NamedTextColor.GOLD), lore);
-        return GuiButton.of(head, click -> profiles.ifPresent(tools -> tools.openProfile(click.viewer(), target)));
+        return GuiButton.of(head, click -> profiles.ifPresent(tools -> tools.openProfile(click, target)));
     }
 
     private void promptNote(Player viewer, UpdateReportAction.Kind kind) {

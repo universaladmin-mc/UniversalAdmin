@@ -12,6 +12,7 @@ import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.PlayerMenuEntry;
 import dev.universaladmin.gui.PlayerMenuGroup;
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.Dates;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
@@ -21,10 +22,9 @@ import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -37,8 +37,6 @@ import org.bukkit.event.player.PlayerJoinEvent;
  * {@code /admin notes} command and the "player with notes joined" alert.
  */
 public final class NotesSupport {
-
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
     /** Everything the notes frontends need. */
     public record Context(
@@ -75,6 +73,13 @@ public final class NotesSupport {
             @Override
             public GuiItem icon(Player viewer, PlayerRef target) {
                 return GuiItem.of(Material.WRITABLE_BOOK, ComponentMessages.render(ctx.messages().get(MessageKey.of("moderation.notes.gui.button"))));
+            }
+
+            @Override
+            public CompletableFuture<Supplier<GuiItem>> detailedIcon(Player viewer, PlayerRef target) {
+                return ctx.notes().countByTarget(target.id()).thenApply(count -> () -> GuiItem.of(Material.WRITABLE_BOOK,
+                        ComponentMessages.render(ctx.messages().get(MessageKey.of("moderation.notes.gui.button-count"), count)))
+                        .amount(count).glint(count > 0));
             }
 
             @Override
@@ -127,7 +132,7 @@ public final class NotesSupport {
                     } else {
                         invocation.line("moderation.notes.header", player.name(), list.size());
                         list.forEach(note -> invocation.line("moderation.notes.entry", String.valueOf(note.id()), note.text(),
-                                note.authorName(), TIME.format(note.createdAt())));
+                                note.authorName(), Dates.dateTime(ctx.messages(), note.createdAt())));
                     }
                 });
             });

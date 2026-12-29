@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.players.gui;
 
 import dev.universaladmin.action.ActionExecutor;
+import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiFramework;
@@ -40,10 +41,10 @@ public final class PlayerBrowserHomePage extends AbstractGuiPage {
     public PlayerBrowserHomePage(
             GuiFramework framework, MessageService messages, TaskScheduler scheduler,
             PlayerService playerService, ActionExecutor actionExecutor, SettingsService settings, PlayerMenuRegistry playerMenu,
-            LiveInventoryService liveInventory, NetworkService network) {
+            LiveInventoryService liveInventory, NetworkService network, ServiceRegistry services) {
         super(ID, framework, messages);
         this.ctx = new PlayerGuiContext(framework, messages, scheduler, playerService, actionExecutor, settings, playerMenu, liveInventory,
-                network);
+                network, services);
     }
 
     @Override

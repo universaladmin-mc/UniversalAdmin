@@ -228,7 +228,7 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
         }
         Consumer<PlayerTools> profile = tools -> view.place(GuiRows.slot(LOOK_ROW, 1 + LOOK_UP.size()),
                 new GuiButton(GuiItem.of(Material.NAME_TAG, text("moderation.gui.moderate.profile", target.name())), PlayerTools.VIEW_PROFILE,
-                        click -> tools.openProfile(click.viewer(), target)), viewer);
+                        click -> tools.openProfile(click, target)), viewer);
         if (viewer.hasPermission(PlayerTools.VIEW_PROFILE.value()) && ctx.services().get(PlayerTools.class).isPresent()) {
             ctx.services().get(PlayerTools.class).ifPresent(profile);
             any = true;

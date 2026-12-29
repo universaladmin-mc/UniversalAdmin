@@ -93,7 +93,7 @@ punishing** opens the punish page of that player (also `/punish <player>` and
 - **Lift** - only what is in force: unban (asks first, because reason and
   rest of the time are gone with it), unmute, unfreeze, take back a warning
   (opens the warnings that count). Who punished and why stands below.
-- **Look up** - history, notes, possible alts and reports with their numbers,
+- **Look up** - history, notes, second accounts and reports with their numbers,
   and the profile.
 
 Punishing is **one form** (a Paper dialog, see
@@ -238,9 +238,9 @@ templates:
 
 Off by default (`moderation.alts.enabled: false`). Once switched on, every
 login stores a keyed hash of the address the player connected from - never
-the address itself - and accounts that share one count as possible alts:
+the address itself - and accounts that share one count as possible second accounts:
 
-- `/admin alts <player>` and the **Possible Alts** button on a player's
+- `/admin alts <player>` and the **Second accounts** button on a player's
   profile list them, with how many addresses they share and when they were
   last seen; banned accounts are marked.
 - When a player joins who shares an address with a **banned** account, staff
@@ -330,7 +330,7 @@ An extension can add a rule of its own, see
 | `universaladmin.moderation.unfreeze` | op | Unfreeze a player |
 | `universaladmin.moderation.notes` | op | Read/write staff notes, get the join hint |
 | `universaladmin.moderation.notify` | op | Be told when staff punish or pardon someone |
-| `universaladmin.moderation.alts` | op | See possible alts, get the hint when an alt of a banned account joins |
+| `universaladmin.moderation.alts` | op | See second accounts, get the hint when one of a banned account joins |
 | `universaladmin.moderation.alts.forget` | op | Delete the stored addresses of a player |
 | `universaladmin.bypass.alt-check` | op | Join although an account sharing the address is banned (with `refuse-banned-alts`) |
 

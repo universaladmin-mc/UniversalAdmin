@@ -97,9 +97,9 @@ settings, issue some bans, then upgrade):
 - [ ] Self-punish (`/ban <yourself>`) is refused.
 - [ ] Alts (`moderation.alts.enabled: true`): Player and a second account
       join from the same machine; ban the first → when the second joins, staff
-      get "[Alts] ... shares an address with banned ..."; `/admin alts <second>`
-      lists the banned one; Profile → Possible Alts shows it in red; the audit
-      log shows "Viewed possible alts". `refuse-banned-alts: true` → the
+      get "[Second accounts] ... shares an address with the banned account ..."; `/admin alts <second>`
+      lists the banned one; Profile → Second accounts shows it in red; the audit
+      log shows who looked them up. `refuse-banned-alts: true` → the
       second account is refused, with `bypass.alt-check` let in.
       `/admin alts <second> forget` → list empty.
 - [ ] Templates: `/punish Player` opens the moderation menu, Punish with

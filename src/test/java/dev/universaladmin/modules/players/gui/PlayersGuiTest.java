@@ -37,7 +37,7 @@ class PlayersGuiTest {
     private final ActionExecutor executor = mock(ActionExecutor.class);
     private final MessageService messages = mock(MessageService.class);
     private final PlayerTools tools = new PlayersGui(new PlayerGuiContext(
-            mock(GuiFramework.class, RETURNS_DEEP_STUBS), messages, null, null, executor, null, null, null, null));
+            mock(GuiFramework.class, RETURNS_DEEP_STUBS), messages, null, null, executor, null, null, null, null, null));
 
     PlayersGuiTest() {
         when(viewer.getUniqueId()).thenReturn(UUID.randomUUID());

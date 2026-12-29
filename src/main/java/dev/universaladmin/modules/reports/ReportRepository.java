@@ -2,6 +2,7 @@ package dev.universaladmin.modules.reports;
 
 import dev.universaladmin.storage.Repository;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -20,4 +21,10 @@ public interface ReportRepository extends Repository<Report, Long> {
     CompletableFuture<Boolean> updateIfOpen(Report report);
 
     CompletableFuture<Integer> countByStatus(Set<ReportStatus> statuses);
+
+    /** How many reports there are about {@code targetId}; a status without any is missing. */
+    CompletableFuture<Map<ReportStatus, Integer>> countsAbout(UUID targetId);
+
+    /** How many reports {@code reporterId} has filed; a status without any is missing. */
+    CompletableFuture<Map<ReportStatus, Integer>> countsBy(UUID reporterId);
 }
