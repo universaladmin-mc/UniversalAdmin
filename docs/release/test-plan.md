@@ -286,6 +286,10 @@ settings, issue some bans, then upgrade):
 - [ ] Network: [A] has `uarank.admin` on one server and is an operator on
       another → [H] cannot `/ban` them on either, with `protect-operators`
       `true` and `false`.
+- [ ] Server updated from a version before 2.4: the console says once that the
+      ranks have the permissions of 2.3, `/admin ranks` and the menu page say
+      it, `config.yml` has `ranks.rights-version: "2.3"`, and `uarank.moderator`
+      does not see the schedule. With `"2.4"` and a restart it does.
 - [ ] [H] cannot delete a note an admin wrote about [H]; the audit entry of a
       deleted note has its text.
 - [ ] [P] (default) can `/report`, nothing else.
@@ -538,3 +542,25 @@ survival.
       online → "Left the server" is there.
 - [ ] Network: a backup from survival, restored on lobby → "on survival";
       it arrives there. **Everything, but on this server** restores it here.
+
+## 30. Schedule
+
+`npm --prefix e2e test -- schedule` plays most of it on one server. By hand:
+
+- [ ] Bedrock client: create an announcement and the nightly restart in the
+      forms; a wrong time brings the form back with everything that was entered.
+- [ ] Skip and postpone with the buttons in the chat while the countdown of the
+      nightly restart runs; the countdown is gone, or starts again later.
+- [ ] A start script that restarts the server: after the restart at the time of
+      the plan the server does not restart a second time.
+- [ ] Put the clock of the machine forward by an hour, but not past the time of
+      a task, and back again → it runs once, at its time.
+- [ ] Clean-up of monsters: named ones, those in boats and minecarts and a
+      zombie villager being cured are still there, also after by-hand clearing.
+- [ ] Network: a task for `lobby` created on `survival` runs on `lobby` only,
+      one for every server on each of them once. Skipping on one server leaves
+      the others alone.
+- [ ] Network: an admin without `universaladmin.schedule.network` sees the
+      tasks of other servers, but can neither change nor delete them, by command
+      either.
+- [ ] Network: a task on `lobby` fails → staff on `survival` are told, too.
