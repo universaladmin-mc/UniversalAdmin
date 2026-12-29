@@ -92,12 +92,19 @@ public final class ConfigFile {
             reload();
         } catch (ConfigFileException e) {
             FileConfiguration previous = previous();
-            config = previous != null ? previous : bundled.get();
+            config = previous != null ? previous : defaults();
             logger.severe(e.getMessage() + (previous != null
                     ? " UniversalAdmin runs with the settings it last started with (" + lastGood.getFileName() + ") until "
                     : " UniversalAdmin runs with its DEFAULT settings (including the database!) until ")
                     + "this is fixed; the file was not changed. Fix it and restart the server.");
         }
+    }
+
+    /** The defaults for a server that is no new one: it has a file, just not a readable one. */
+    private FileConfiguration defaults() {
+        YamlConfiguration defaults = new YamlConfiguration();
+        ConfigCompletion.complete(defaults, bundled.get());
+        return defaults;
     }
 
     /** The settings from {@link #lastGood}, or {@code null} if there are none. */
@@ -152,6 +159,7 @@ public final class ConfigFile {
         config = read;
         if (!added.isEmpty()) {
             logger.info(() -> "Added " + added.size() + " new option(s) to config.yml: " + String.join(", ", added));
+            ConfigCompletion.notices(read, added).forEach(logger::info);
         }
         if (changed || missing || !added.isEmpty()) {
             try {

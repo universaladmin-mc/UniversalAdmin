@@ -22,6 +22,9 @@ UniversalAdmin writes it into your existing `config.yml` on the next start,
 with its default value and its explanation, so you find it next to the
 others - the console lists what was added. Nothing you set is changed; the
 file is formatted anew when that happens (your values and comments stay).
+An option that would change by itself what your players can do is added
+switched off, and the console says how to switch it on: so far
+`chat.protection.enabled`.
 
 **A mistake in the file never costs you the file.** If `config.yml` cannot
 be read - a tab instead of spaces, a missing quote - the console names the
@@ -141,6 +144,9 @@ Each module keeps its settings in its own section - `players.*`,
 [nick](modules/nick.md#settings), [inventory backups](modules/backups.md#settings),
 [server](modules/server.md), [whitelist](modules/whitelist.md),
 [performance](modules/performance.md#settings).
+
+The words the chat protection blocks are in a file of their own,
+`blocked-words.txt` - see [chat](modules/chat.md#blocked-words).
 
 ## `performance`
 

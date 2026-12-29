@@ -7,6 +7,31 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-29
+
+The chat keeps itself clean.
+
+### Added
+
+- **Chat protection** against advertising, blocked words, too many and
+  repeated messages, stretched letters and shouting - in the chat, `/msg` and
+  `/me`, on signs, in books and item names. Each rule can be switched, tuned
+  and tested (`/admin filter test <text>`) in `/admin` → **Chat** → **Chat
+  protection**.
+- Whoever keeps breaking a rule can be punished with a punishment template, step
+  by step (off by default). The violations of a player are on their profile.
+- Your own words and regular expressions go into `blocked-words.txt`. A slow
+  expression cannot hold up the server, and staff are told when one is
+  switched off.
+- **On a server that is updated it is switched off** until you turn it on with
+  `/admin filter on` or in the menu; a new server starts with it. See
+  [Chat protection](docs/user/modules/chat.md#chat-protection).
+
+### For extension developers
+
+- `PlayerStatus#muteBlocksCommand` and `#muteBlocksWriting` tell what a mute
+  already stops.
+
 ## [2.1.0] - 2026-12-29
 
 What a player lost can be given back.

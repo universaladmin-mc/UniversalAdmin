@@ -911,6 +911,15 @@ audit:
       chat-lock:
         title: "Chat locked"
         text: "{0} locked the chat"
+      chat-protection-change:
+        title: "Chat protection"
+        text: "{0} changed the chat protection: {2}"
+      chat-protection-word-add:
+        title: "Blocked word added"
+        text: "{0} added the blocked word {2}"
+      chat-protection-word-remove:
+        title: "Blocked word removed"
+        text: "{0} removed the blocked word {2}"
       chat-slowmode:
         title: "Slow mode"
         text: "{0} set slow mode to {2} (0s is off)"
@@ -1409,6 +1418,23 @@ commands:
   chat:
     usage: "<lock|unlock|slow <duration|off>|clear|status>"
     description: "Lock the chat, set slow mode or clear the chat."
+  filter:
+    usage: "<on|off|status|test <text>|add <word>|remove <word>|list>"
+    description: "Switches and shows the chat protection, tests a text and manages blocked words."
+    status-on: "<gray>Chat protection: <green>on"
+    status-off: "<gray>Chat protection: <red>off</red> - with <white>/admin filter on</white> these rules apply:"
+    rule-on: "<green>●</green> <white>{0}</white> <gray>- {1}: {2}"
+    rule-off: "<red>●</red> <white>{0}</white> <dark_gray>- off"
+    list: "<gray>Blocked words (<white>{0}</white>): <white>{1}"
+    list-more: "<gray>... and <white>{0}</white> more in {1}"
+    list-empty: "<gray>No blocked words yet. Add some with <white>/admin filter add [word]</white> or in {0}."
+    test: "<gray>Test: <white>{0}"
+    test-nothing: "<green>No rule reacts to this text."
+    test-hit: "<gold>{0}</gold> <gray>- {1}: <white>{2}"
+    test-hit-off: "<gold>{0}</gold> <gray>- {1}: <dark_gray>the rule is off"
+    test-result: "<gray>Would be sent as: <white>{0}"
+    test-off: "<red>But the chat protection is off: nothing of this happens right now."
+    test-history: "<dark_gray>Not tested, because they depend on what was written before: {0}, {1}"
   report:
     usage: "<player> <reason>"
     description: "Reports a player to the staff team."
@@ -1512,8 +1538,8 @@ commands:
     usage: "[recover [player]]"
     description: "Enters or leaves staff mode."
   moderate:
-    usage: "<player>"
-    description: "Opens the moderation wizard for a player."
+    usage: "<player> [mute]"
+    description: "Opens the moderation wizard for a player, or straight the mute form."
   player:
     usage: "<player>"
     description: "Opens a player's profile."
@@ -1693,7 +1719,7 @@ menu:
       description: "<gray>Give players back what they lost."
     chat:
       name: "<aqua>Chat"
-      description: "<gray>Staff chat, chat lock, slow mode, clear chat."
+      description: "<gray>Staff chat, chat lock, slow mode, clear chat, chat protection."
     nick:
       name: "<light_purple>Nick"
       description: "<gray>Play under another name and skin."
@@ -1780,6 +1806,179 @@ settings:
       clear-lines:
         name: "Lines when clearing chat"
         description: "How many empty lines clearing the chat sends."
+      protection:
+        advertising:
+          allowed:
+            name: "Advertising: allowed addresses"
+            description: "Addresses players may post, e.g. your own domain or discord.gg/yourserver."
+          enabled:
+            name: "Advertising"
+            description: "Check for web addresses, invite links and IP addresses."
+          notify-staff:
+            name: "Advertising: tell staff"
+            description: "Tell staff when the rule finds something."
+          punish:
+            after:
+              name: "Advertising: punish after"
+              description: "Punish a player automatically after this many violations. 0: never."
+            template:
+              name: "Advertising: punish with"
+              description: "The punishment template, by its id in punishment-templates.yml."
+            within:
+              name: "Advertising: punish within"
+              description: "The time in which the violations have to happen."
+          reaction:
+            name: "Advertising: reaction"
+            description: "What happens to the message: block, replace or allow."
+        applies-to:
+          anvils:
+            name: "Chat protection: item names"
+            description: "Also check names given on an anvil."
+          books:
+            name: "Chat protection: books"
+            description: "Also check books."
+          commands:
+            name: "Chat protection: private messages"
+            description: "Also check /msg, /me and the other commands of the list."
+          signs:
+            name: "Chat protection: signs"
+            description: "Also check signs."
+        caps:
+          enabled:
+            name: "Capital letters"
+            description: "Check for messages in capital letters."
+          min-letters:
+            name: "Capital letters: minimum length"
+            description: "Messages with fewer letters may be in capital letters."
+          notify-staff:
+            name: "Capital letters: tell staff"
+            description: "Tell staff when the rule finds something."
+          percent:
+            name: "Capital letters: share"
+            description: "From this share of capital letters, in percent."
+          punish:
+            after:
+              name: "Capital letters: punish after"
+              description: "Punish a player automatically after this many violations. 0: never."
+            template:
+              name: "Capital letters: punish with"
+              description: "The punishment template, by its id in punishment-templates.yml."
+            within:
+              name: "Capital letters: punish within"
+              description: "The time in which the violations have to happen."
+          reaction:
+            name: "Capital letters: reaction"
+            description: "What happens to the message: block, replace or allow."
+        commands:
+          name: "Chat protection: commands"
+          description: "Commands that send a message, e.g. msg <player> <text>. Aliases are recognised."
+        enabled:
+          name: "Chat protection"
+          description: "Check what players write. Off: no rule applies."
+        flood:
+          enabled:
+            name: "Too many messages"
+            description: "Check for many messages in a few seconds."
+          messages:
+            name: "Too many messages: messages"
+            description: "How many messages a player can send in the time below."
+          notify-staff:
+            name: "Too many messages: tell staff"
+            description: "Tell staff when the rule finds something."
+          punish:
+            after:
+              name: "Too many messages: punish after"
+              description: "Punish a player automatically after this many violations. 0: never."
+            template:
+              name: "Too many messages: punish with"
+              description: "The punishment template, by its id in punishment-templates.yml."
+            within:
+              name: "Too many messages: punish within"
+              description: "The time in which the violations have to happen."
+          reaction:
+            name: "Too many messages: reaction"
+            description: "What happens to the message: block or allow."
+          within:
+            name: "Too many messages: time"
+            description: "The time the number of messages applies to."
+        keep-violations:
+          name: "Chat protection: keep violations"
+          description: "How long violations stay in the list. 0s: none are stored."
+        repeat:
+          enabled:
+            name: "Repeated messages"
+            description: "Check for the same message again and again."
+          min-letters:
+            name: "Repeated messages: minimum length"
+            description: "Messages with fewer letters, like gg, can be repeated."
+          notify-staff:
+            name: "Repeated messages: tell staff"
+            description: "Tell staff when the rule finds something."
+          punish:
+            after:
+              name: "Repeated messages: punish after"
+              description: "Punish a player automatically after this many violations. 0: never."
+            template:
+              name: "Repeated messages: punish with"
+              description: "The punishment template, by its id in punishment-templates.yml."
+            within:
+              name: "Repeated messages: punish within"
+              description: "The time in which the violations have to happen."
+          reaction:
+            name: "Repeated messages: reaction"
+            description: "What happens to the message: block or allow."
+          similarity:
+            name: "Repeated messages: similarity"
+            description: "From how much of the text two messages count as the same, in percent."
+          times:
+            name: "Repeated messages: times"
+            description: "How often the same message can be sent in the time below."
+          within:
+            name: "Repeated messages: time"
+            description: "The time the number of repetitions applies to."
+        stretched-letters:
+          enabled:
+            name: "Stretched letters"
+            description: "Check for one letter many times in a row."
+          max:
+            name: "Stretched letters: limit"
+            description: "How many of the same letter in a row are fine."
+          notify-staff:
+            name: "Stretched letters: tell staff"
+            description: "Tell staff when the rule finds something."
+          punish:
+            after:
+              name: "Stretched letters: punish after"
+              description: "Punish a player automatically after this many violations. 0: never."
+            template:
+              name: "Stretched letters: punish with"
+              description: "The punishment template, by its id in punishment-templates.yml."
+            within:
+              name: "Stretched letters: punish within"
+              description: "The time in which the violations have to happen."
+          reaction:
+            name: "Stretched letters: reaction"
+            description: "What happens to the message: block, replace or allow."
+        words:
+          enabled:
+            name: "Blocked words"
+            description: "Check for the words in blocked-words.txt."
+          notify-staff:
+            name: "Blocked words: tell staff"
+            description: "Tell staff when the rule finds something."
+          punish:
+            after:
+              name: "Blocked words: punish after"
+              description: "Punish a player automatically after this many violations. 0: never."
+            template:
+              name: "Blocked words: punish with"
+              description: "The punishment template, by its id in punishment-templates.yml."
+            within:
+              name: "Blocked words: punish within"
+              description: "The time in which the violations have to happen."
+          reaction:
+            name: "Blocked words: reaction"
+            description: "What happens to the message: block, replace or allow."
       staff-chat:
         log-to-console:
           name: "Staff chat in the console"
@@ -2425,6 +2624,180 @@ chat:
     staffchat: "<aqua>My staff chat mode"
     staffchat-on: "<green>On - what you type goes to staff chat"
     staffchat-off: "<gray>Off - type # first, or use /sc [message]"
+    protection: "<green>Chat protection"
+    protection-hint: "<green>On</green> <gray>- advertising, blocked words, repetitions, capital letters"
+    protection-click: "<dark_gray>Click: rules and last violations"
+    protection-off: "<red>Chat protection"
+    protection-off-status: "<red>Off - nothing is checked"
+    protection-off-does: "<gray>Stops advertising and spam, hides blocked words."
+    protection-off-mild: "<gray>Punishes nobody unless you set that up."
+    protection-off-click: "<green>Click: switch on"
+    protection-off-look: "<dark_gray>Right-click: look at the rules first"
+  protection:
+    issuer: "Chat protection"
+    punish-note: "{0} violations in {1}"
+    edit: "<aqua>[Edit]"
+    changed: "<green>Chat protection changed: <white>{0}"
+    unchanged: "<yellow>Nothing was changed."
+    switched-on: "<green>The chat protection is on."
+    switched-off: "<yellow>The chat protection is off - nothing players write is checked."
+    notice:
+      line: "<dark_gray>[<gold>Chat</gold>]</dark_gray> {0}{1} <gray>- {2}, {3}{4}:</gray> <white>{5}"
+      player: "<white>{0}</white>"
+      nicked: "<white>{0}</white> <gray>({1})</gray>"
+      server: "<dark_gray>[{0}]</dark_gray> "
+      surface: " ({0})"
+      switched-off: "<dark_gray>[<gold>Chat</gold>]</dark_gray> <yellow><white>{0}</white> takes too long to check. This entry of the word list is off until the next /admin reload."
+      mute: "<click:run_command:''/admin moderate {0} mute''><hover:show_text:''<gray>Open the mute form for {0}''><red>[Mute]</red></hover></click>"
+      profile: "<click:run_command:''/admin player {0}''><hover:show_text:''<gray>Open the profile of {0}''><aqua>[Profile]</aqua></hover></click>"
+    rule:
+      advertising:
+        name: "Advertising"
+        explained: "Web addresses, invite links and IP addresses,\nalso written like example (dot) com."
+        limit: "everything except {0} allowed addresses"
+        replace: "stars instead of the address"
+        found: "address {0}"
+        blocked: "<red>Your message was not sent: no addresses or invites, please. <gray>(<white>{0}</white>)"
+      words:
+        name: "Blocked words"
+        explained: "The words of your list, also in simple\ndisguises such as b4dw0rd or b a d w o r d."
+        limit: "the words on your list (entries: {0})"
+        replace: "stars instead of the word"
+        found: "entry {0}"
+        blocked: "<red>Your message was not sent: it contains a word that is not allowed here."
+      flood:
+        name: "Too many messages"
+        explained: "Many messages in a few seconds."
+        limit: "more than {0} messages in {1}"
+        found: "{0}"
+        blocked: "<red>Your message was not sent: you are writing too fast. Wait a moment."
+      repeat:
+        name: "Repeated messages"
+        explained: "The same message, or nearly the same,\nagain and again."
+        limit: "more than {0} times in {1}, from {2} % the same"
+        found: "{0}"
+        blocked: "<red>Your message was not sent: you have just written that."
+      stretched-letters:
+        name: "Stretched letters"
+        explained: "One letter or sign many times in a row,\nlike nooooooooo or !!!!!!!!!!"
+        limit: "more than {0} in a row"
+        replace: "cut off what is too much"
+        found: "{0} repeated many times"
+        blocked: "<red>Your message was not sent: too many of the same letter in a row."
+      caps:
+        name: "Capital letters"
+        explained: "Messages in capital letters.\nNames of online players do not count."
+        limit: "from {0} % capitals, with at least {1} letters"
+        replace: "lower case instead"
+        found: "{0} capital letters"
+        blocked: "<red>Your message was not sent: please do not write in capital letters."
+    reaction:
+      block:
+        does: "do not send it"
+        done: "<red>not sent</red>"
+      replace:
+        done: "<yellow>changed</yellow>"
+      allow:
+        does: "send it anyway, only take note"
+        done: "<green>sent</green>"
+    punish:
+      never: "never"
+      after: "after {0} violations in {1}: {2}"
+    surface:
+      chat: "Chat"
+      command: "Private messages"
+      sign: "Signs"
+      book: "Books"
+      anvil: "Item names"
+    words:
+      added: "<green>Added to the word list: <white>{0}"
+      removed: "<yellow>Removed from the word list: <white>{0}"
+      known: "<yellow>Already on the word list: <white>{0}"
+      unknown: "<red>Not on the word list: <white>{0}"
+      problem:
+        empty: "<red>The entry is empty."
+        comment: "<red>An entry cannot start with #."
+        too-long: "<red>An entry can have at most {0} characters."
+        no-letters: "<red>The entry has no letters or digits. For symbols, use an expression: <white>regex:..."
+        too-general: "<red>With * the entry needs at least two letters, or it would match almost everything."
+        long-exception: "<red>An exception (!word) is a single word."
+        broken-expression: "<red>The regular expression is not valid: <white>{0}"
+        endless-expression: "<red>The regular expression repeats something too often."
+        matches-everything: "<red>The regular expression would match every message."
+    form:
+      title: "<gold>{0}"
+      reaction: "What happens to the message"
+      notify: "Tell staff"
+      allowed: "Allowed addresses, one per line (your own domain, discord.gg/yourserver)"
+      words: "<gray>Entries on the word list: <white>{0}</white>. Manage them in the chat protection menu."
+      messages: "Messages in a row"
+      within: "within (e.g. 5s, 1m)"
+      times: "How often the same message may be sent"
+      similarity: "Counts as the same from (percent)"
+      stretched: "How many of the same letter in a row are fine"
+      percent: "Capital letters from (percent)"
+      letters: "Only messages with at least this many letters"
+      no-templates: "<gray>Automatic punishment needs a template in punishment-templates.yml."
+      punish_after: "Punish automatically after this many violations (0 = never)"
+      punish_within: "Violations within (e.g. 10m)"
+      punish_template: "Punish with"
+      word: "Word"
+      word-help: "<gray>word: only on its own <dark_gray>-</dark_gray> word*: also with an ending <dark_gray>-</dark_gray> *word*: also inside others\n!word: never blocked <dark_gray>-</dark_gray> regex:...: regular expression"
+    gui:
+      title: "<gold><bold>Chat protection"
+      rules: "<aqua>Rules"
+      rules-off: "<red>Rules - the chat protection is off"
+      surfaces: "<dark_aqua>Also checked"
+      more: "<yellow>More"
+      "on": "<green>On"
+      "off": "<red>Off"
+      all-off: "<red>On, but the chat protection is switched off"
+      rule-on: "<green>{0}"
+      rule-off: "<red>{0}"
+      line: "<gray>{0}"
+      limit: "<gray>Reacts to: <white>{0}"
+      reaction: "<gray>Then: <white>{0}"
+      notifies: "<gray>Staff: <white>are told"
+      silent: "<gray>Staff: <white>are not told"
+      punishment: "<gray>Punishes: <white>{0}"
+      click-toggle: "<dark_gray>Click: on or off"
+      click-form: "<dark_gray>Right-click: settings"
+      surface-hint:
+        command: "<gray>/msg, /me and other commands others read"
+        sign: "<gray>Advertising and blocked words on signs"
+        book: "<gray>Advertising and blocked words in books"
+        anvil: "<gray>Advertising and blocked words in item names"
+      main: "Chat protection"
+      main-hint: "<gray>Switches all rules at once."
+      main-off-hint: "<gray>Nothing is checked. Switched on, the green rules above apply."
+      words: "<yellow>Blocked words"
+      words-count: "<gray>Entries: <white>{0}"
+      words-hint: "<dark_gray>Click: show and change"
+      words-title: "<gold>Blocked words"
+      words-add: "<green>Add a word"
+      words-add-hint: "<gray>Applies at once."
+      words-file: "<gray>For long lists, edit <white>{0}"
+      words-remove: "<dark_gray>Click: remove"
+      words-switched-off: "<red>Takes too long to check - off until the next /admin reload"
+      words-kind:
+        word: "<gray>Word"
+        phrase: "<gray>Several words in a row"
+        regex: "<gray>Regular expression"
+        exception: "<gray>Never blocked"
+      violations: "<gold>Last violations"
+      violations-hint: "<gray>Who wrote what, and what happened to it."
+      violations-title: "<gold>Last violations"
+      violations-title-of: "<gold>Violations - {0}"
+      filter-all: "<yellow>All rules"
+      filter-rule: "<yellow>Only: {0}"
+      filter-hint: "<dark_gray>Click: next rule - Right-click: previous"
+      violation-rule: "<gray>{0}: <white>{1}"
+      violation-reaction: "<gray>Message: {0}"
+      violation-surface: "<gray>Where: <white>{0}"
+      violation-time: "<gray><white>{0}</white> ago"
+      violation-server: "<gray>Server: <white>{0}"
+      violation-open: "<dark_gray>Click: profile"
+      profile-button: "<gold>Chat violations"
 
 update:
   available: "<yellow>A new version of {2} is available: {0} (currently running {1}). Run /admin update to download it, then restart the server to apply it."

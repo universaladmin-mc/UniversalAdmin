@@ -65,6 +65,27 @@ public interface PlayerStatus {
         return mute(playerId).filter(mute -> mute.kind().coversVoice());
     }
 
+    /**
+     * Whether a mute keeps the player from using a command, because others
+     * would read what they write with it.
+     *
+     * @param commandLine as typed, with or without the slash
+     * @since 2.2
+     */
+    default boolean muteBlocksCommand(UUID playerId, String commandLine) {
+        return false;
+    }
+
+    /**
+     * Whether a mute keeps the player from writing on signs, in books and on
+     * items.
+     *
+     * @since 2.2
+     */
+    default boolean muteBlocksWriting(UUID playerId) {
+        return false;
+    }
+
     /** Warnings that are in force. */
     int activeWarnings(UUID playerId);
 
