@@ -16,17 +16,20 @@ export const VIEWER = 'Alex'
 /** The team besides the viewer, by rank. */
 const TEAM = { Willow_K: 'moderator', Finley: 'helper' }
 
-/** Where everybody stands: x, z, the direction, and up or down. The height is that of the ground. */
+/**
+ * Where everybody stands: x, z, the direction, and up or down. The height is that of the ground. In the pictures with the
+ * chat nobody is behind the text, and every name is on the picture.
+ */
 export const PLACES = {
-  Willow_K: [-351.5, 945.8, -75, 0],
-  TomTom42: [-351.5, 941.5, -60, 0],
-  Juniper_B: [-349.6, 940.3, -40, 5],
-  BlockBaron: [-358.5, 947.5, -110, 0],
-  Hazel99: [-356.5, 949.5, -100, 0],
-  Finley: [-355.5, 944.6, 60, 0]
+  Willow_K: [-358.5, 948.5, -110, 0],
+  Hazel99: [-360.5, 951.5, -100, 0],
+  BlockBaron: [-362.5, 946.5, -80, 0],
+  Finley: [-364.5, 943.5, 60, 0],
+  TomTom42: [-351.7, 939.7, -50, 0],
+  Juniper_B: [-350.4, 939.3, -30, 0]
 }
 /** The viewer's place: a village above a lake, houses and hills in front, the sun behind. */
-export const VIEW = [-346.5, 943.5, 90, 2]
+export const VIEW = [-346.5, 943.5, 97, 0]
 
 /** How many hours they have played. */
 const HOURS = { Alex: 412, Willow_K: 288, Finley: 97, TomTom42: 63, Juniper_B: 141, BlockBaron: 35, Hazel99: 12 }
@@ -34,6 +37,9 @@ const HOURS = { Alex: 412, Willow_K: 288, Finley: 97, TomTom42: 63, Juniper_B: 1
 /** Were here once. */
 const OFFLINE = ['AshTheMiner', 'Bramble_7', 'CobaltFox', 'DustyBoots', 'EmberLyn', 'FrostByte_X', 'GriefLord77', 'Harlow_M', 'IvyStone',
   'LavaLarry', 'MossyOak', 'NightOwl', 'PixelPia', 'QuartzQueen', 'RustyPick', 'SaltyWaves', 'Thistle', 'VelvetAnt']
+
+/** How the schedule calls a server that is not part of a network. */
+const SERVER_KEY = 'local'
 
 /** The world: a village on a lake shore. */
 export const PROPERTIES = { 'level-seed': 'cherry', 'generate-structures': true, 'allow-nether': true, motd: 'Oakhaven' }
@@ -66,6 +72,19 @@ export async function fill (server) {
   const finley = (...commands) => server.as('Finley', ...commands)
   const alex = (...commands) => server.as(VIEWER, ...commands)
 
+  // Inventories to look at later: before a trip, before dying in lava.
+  await server.run(...belongings('Juniper_B'))
+  await alex('/admin backup Juniper_B')
+  await server.run('execute in minecraft:the_nether run tp Juniper_B 8 90 8', 'item replace entity Juniper_B inventory.12 with quartz 64')
+  await sleep(1_000)
+  await server.run('execute in minecraft:overworld run tp Juniper_B -349 99 940', 'item replace entity Juniper_B inventory.13 with gold_ingot 11')
+  await sleep(1_000)
+  await server.query('damage Juniper_B 1000 minecraft:lava')
+  await sleep(1_500)
+  // What the lava would have burned.
+  await server.query('kill @e[type=item]')
+  await server.query('kill @e[type=experience_orb]')
+
   await finley('/warn Bramble_7 Spam in the chat', '/tempmute LavaLarry 2h Insulting other players')
   await willow('/tempban GriefLord77 30d Griefing the market', '/warn DustyBoots Building too close to the spawn', '/ban CobaltFox Cheating')
   await finley('/warn TomTom42 Spam in the chat', '/tempmute TomTom42 1h Spam in the chat')
@@ -86,6 +105,11 @@ export async function fill (server) {
   await server.join('Hazel99')
   await alex('/heal Hazel99', '/admin world world gamerule keep_inventory true', '/admin chat slow 3s', '/admin chat slow off')
   await willow('/tempmute TomTom42 3d Insults in private messages')
+
+  // The chat protection has something to do, too.
+  await alex('/admin filter add noob', '/admin filter add loser')
+  for (const [name, text] of [['BlockBaron', 'SELLING BRICKS AND STAIRS AT MY SHOP'], ['Hazel99', 'heeeeeeeeello everybody'],
+    ['BlockBaron', 'Come to play.example.com, we have free ranks!'], ['BlockBaron', 'join play (dot) example (dot) com now']]) await server.as(name, text)
   await sleep(1_000)
 
   // Until now everything happened within a minute: move it apart, the newest entries stay the newest.
@@ -95,10 +119,14 @@ export async function fill (server) {
     'UPDATE punishments SET expires_at = expires_at - ((SELECT MAX(id) FROM punishments) - id) * 100000000 - 1500000 WHERE expires_at IS NOT NULL',
     'UPDATE punishments SET created_at = created_at - ((SELECT MAX(id) FROM punishments) - id) * 100000000 - 1500000',
     'UPDATE punishments SET revoked_at = created_at + 7200000 WHERE revoked_at IS NOT NULL',
+    apart('ua_inventory_backups', 'created_at', 7 * HOUR),
+    apart('ua_chat_violations', 'created_at', 9 * HOUR),
     apart('ua_reports', 'created_at', 31 * HOUR),
     'UPDATE ua_reports SET created_at = created_at - 90000000, updated_at = created_at - 90000000 + 2400000',
     apart('ua_player_notes', 'created_at', 50 * HOUR),
     'UPDATE ua_whitelist SET added_at = added_at - 1036800000',
+    `UPDATE ua_staff_ranks SET known_since = known_since - ${40 * DAY}`,
+    ...schedule(now),
     ...['Alex', ...Object.keys(PLACES)].map((name, index) => `UPDATE player_profiles SET first_join = first_join - ${(96 - index * 11) * DAY + index * 5 * HOUR} WHERE id = '${offlineId(name)}'`)
   ])
   await server.stop()
@@ -109,6 +137,53 @@ export async function fill (server) {
     ;((statistics.stats ??= {})['minecraft:custom'] ??= {})['minecraft:play_time'] = Math.round((hours + 0.37) * HOUR / 50)
     writeFileSync(file, JSON.stringify(statistics))
   }
+}
+
+/** What a player carries who has built a farm for months. */
+function belongings (name) {
+  const armor = [['head', 'diamond_helmet'], ['chest', 'diamond_chestplate[enchantments={protection:3,unbreaking:2}]'], ['legs', 'iron_leggings'], ['feet', 'diamond_boots[enchantments={feather_falling:4}]']]
+  const hotbar = ['diamond_sword[enchantments={sharpness:4,looting:2}]', 'diamond_pickaxe[enchantments={efficiency:4,fortune:3}]', 'diamond_axe', 'iron_hoe', 'bow[enchantments={power:3}]', 'torch 52', 'cooked_beef 31', 'water_bucket', 'ender_pearl 7']
+  const bag = ['wheat 64', 'wheat 64', 'wheat_seeds 48', 'carrot 64', 'potato 39', 'bone_meal 22', 'oak_log 64', 'oak_planks 64', 'glass 32', 'diamond 14', 'emerald 23', 'lapis_lazuli 41', null, null,
+    'golden_apple 3', 'name_tag 2', 'lead 1', 'saddle 1', 'arrow 64', 'arrow 27', 'cobblestone 64', 'stone_bricks 64', 'lantern 12']
+  const chest = ['diamond 32', 'netherite_ingot 2', 'shulker_box', 'totem_of_undying', 'golden_carrot 40', 'enchanted_book 1', 'music_disc_cat']
+  return [
+    ...armor.map(([slot, item]) => `item replace entity ${name} armor.${slot} with ${item}`),
+    `item replace entity ${name} weapon.offhand with shield`,
+    ...hotbar.map((item, slot) => `item replace entity ${name} hotbar.${slot} with ${item}`),
+    ...bag.flatMap((item, slot) => item ? [`item replace entity ${name} inventory.${slot} with ${item}`] : []),
+    ...chest.map((item, slot) => `item replace entity ${name} enderchest.${slot * 2} with ${item}`),
+    `experience set ${name} 34 levels`
+  ]
+}
+
+/** What the server does on its own, and how it went. */
+function schedule (now) {
+  const at = (days, hour, minute = 0) => {
+    const day = new Date(now - days * DAY)
+    day.setUTCHours(hour, minute, 0, 0)
+    return day.getTime()
+  }
+  const times = (count, every, run) => Array.from({ length: count }, (_, index) => run(Math.floor(now / every) * every - index * every))
+  const tasks = [
+    ['Nightly restart', 'daily 04:00', 'restart', { warnings: '15m, 5m, 1m, 10s' },
+      [0, 1, 2, 3, 4, 5].map(days => [at(days, 4), 'done', 'server.task.restart.started', '04:00']).filter(([time]) => time < now)
+        // Somebody worked late.
+        .with(0, [at(now < at(0, 4) ? 1 : 0, 3, 47), 'skipped', 'schedule.result.called-off', 'Willow_K'])],
+    ['Tips for players', 'every 20m', 'announcement', { channel: 'chat', order: 'in-turn', min_players: '1', texts: 'Tip: /report <player> <reason> tells the team.\nTip: the market is right behind the bridge.\nTip: lost your things? Ask the team, they can give them back.' },
+      times(5, 20 * MINUTE, (time, index) => [time, 'done', 'server.task.announcement.shown', '6'])],
+    ['Remove dropped items', 'every 60m', 'clear-entities', { group: 'items', warn_seconds: '30', keep_holders: 'true' },
+      times(4, HOUR, time => [time, 'done', 'performance.task.done', String(20 + time / HOUR % 7 * 13)])],
+    ['Arena evening', 'weekly fri,sat 18:00', 'announcement', { channel: 'title', order: 'in-turn', min_players: '1', texts: '<gold>The arena is open|<gray>Good luck!' }, []],
+    ['Sunday maintenance', 'weekly sun 03:30', 'maintenance', { switch: 'on', kick: 'true', reason: 'Weekly backup' }, []]
+  ]
+  const text = value => `'${String(value).replaceAll("'", "''")}'`
+  return tasks.flatMap(([name, plan, kind, options, runs], index) => [
+    'INSERT INTO ua_schedule_tasks (id, name, server, enabled, time_plan, task_kind, task_options, created_by, created_at, updated_at) VALUES ' +
+      `(${index + 1}, ${text(name)}, NULL, 1, ${text(plan)}, 'core:${kind}', ${text(JSON.stringify(options))}, '${VIEWER}', ${now - 30 * DAY}, ${now - 30 * DAY})`,
+    ...(runs.length ? ['INSERT INTO ua_schedule_state (task_id, server_key, time_plan, last_planned, last_run, last_status, last_result, recent_runs, task_memory) ' +
+      `SELECT ${index + 1}, '${SERVER_KEY}', ${text(plan)}, ${runs[0][0]}, ${runs[0][0]}, '${runs[0][1]}', ${text(JSON.stringify(runs[0].slice(2)))}, ` +
+      `${text(JSON.stringify(runs.map(([time, ...rest]) => [String(time), ...rest])))}, 0`] : [])
+  ])
 }
 
 /** The second visit: everybody is where the pictures want them. The viewer comes himself. */
@@ -138,7 +213,13 @@ export async function populate (server) {
 /** The viewer arrived: also to his place, with a clean screen. */
 export async function welcome (server) {
   await put(server, VIEWER, VIEW)
-  await server.run(`gamemode creative ${VIEWER}`)
+  // Neither hearts nor hand nor an empty hotbar.
+  await server.run(`gamemode spectator ${VIEWER}`)
+}
+
+/** Everybody who is not in the picture stands behind the viewer. */
+export async function only (server, ...names) {
+  for (const [name, place] of Object.entries(PLACES)) await put(server, name, names.includes(name) ? place : [-336.5, 946.5, 0, 0])
 }
 
 export async function put (server, name, [x, z, yaw, pitch]) {

@@ -17,7 +17,7 @@ export class StageServer extends Server {
   #port
 
   /** @param packets the packet numbers of the client's version, for the other players */
-  constructor (name, packets, { properties = {}, ...options } = {}) {
+  constructor (name, packets, { properties = {}, config = {}, ...options } = {}) {
     super(name, {
       ...options,
       properties: {
@@ -32,9 +32,14 @@ export class StageServer extends Server {
       }
     })
     this.packets = packets
+    // All of it, as on a new server. With only a few settings in it the plugin would take this for a server that has
+    // been updated, and leave off what is new.
+    copyFileSync(process.env.E2E_DEFAULT_CONFIG, join(this.folder, 'plugins', 'UniversalAdmin', 'config.yml'))
+    this.configure({ 'telemetry.enabled': false, 'update.check-for-updates': false, 'update.auto-download': false, ...config })
     copyFileSync(process.env.E2E_STAGE_JAR, join(this.folder, 'plugins', 'E2EStage.jar'))
     // The heap the server class asks for is made for the tests; this one is read last and wins.
-    process.env._JAVA_OPTIONS = '-Xmx1200M'
+    // Dates are written with their time zone: that of whoever takes the pictures is nobody's business.
+    process.env._JAVA_OPTIONS = '-Xmx1200M -Duser.timezone=UTC'
   }
 
   // The base class picks any free port; here it is always one of ours.

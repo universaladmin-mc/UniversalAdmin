@@ -1,7 +1,7 @@
 // Finds and compiles what a run needs. Imported only after run.mjs has put the version into the environment.
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { CACHE, MINECRAFT_VERSION, pluginJar } from '../lib/config.mjs'
 import { helperPlugin, paper } from '../lib/downloads.mjs'
@@ -22,9 +22,19 @@ export async function prepare ({ launcher, paperJar }) {
     E2E_PAPER_REPOSITORY: server.repository,
     E2E_PLUGIN_JAR: jar,
     E2E_HELPER_JAR: helperPlugin(jdk, server.repository),
-    E2E_STAGE_JAR: stagePlugin(jdk, server.repository, jar)
+    E2E_STAGE_JAR: stagePlugin(jdk, server.repository, jar),
+    E2E_DEFAULT_CONFIG: defaultConfig(jdk, jar)
   })
   return { jdk, jar, files }
+}
+
+/** The config.yml of a new server. */
+function defaultConfig (jdk, jar) {
+  const folder = join(CACHE, 'stage-config')
+  rmSync(folder, { recursive: true, force: true })
+  mkdirSync(folder, { recursive: true })
+  execFileSync(jdk.jar, ['--extract', '--file', jar, 'config.yml'], { cwd: folder })
+  return join(folder, 'config.yml')
 }
 
 /** A Paper jar that is already here. If its libraries are next to it, nothing is downloaded. */

@@ -34,6 +34,9 @@ import org.lwjgl.sdl.SDLVideo;
  */
 public final class Stage {
 
+    /** Mouse buttons are counted like SDL does. */
+    private static final int LEFT = 1;
+
     private static final PrintStream ANSWERS = System.out;
 
     private Stage() {
@@ -209,7 +212,7 @@ public final class Stage {
         Screen screen = client.gui.screen();
         double x = client.mouseHandler.getScaledXPos(client.getWindow());
         double y = client.mouseHandler.getScaledYPos(client.getWindow());
-        MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(where.has("button") ? where.get("button").getAsInt() : 0, 0));
+        MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(where.has("button") ? where.get("button").getAsInt() : LEFT, 0));
         screen.mouseClicked(event, false);
         screen.mouseReleased(event);
     }

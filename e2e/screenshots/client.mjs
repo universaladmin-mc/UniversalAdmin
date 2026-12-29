@@ -150,29 +150,80 @@ export class Client {
     await sleep(12_000)
   }
 
-  /** Waits for a screen whose title has `title` in it (and an item called like `item`, if given), and for its contents. */
-  async screen (title, item) {
+  /** Waits for a menu whose title has `title` in it, and for its contents. */
+  async screen (title) {
     let state
     await until(async () => {
       state = await this.state()
-      return state.title?.includes(title) && !Object.values(state.slots ?? {}).some(name => name.startsWith('Loading')) &&
-        (!item || Object.values(state.slots).some(name => name.includes(item)))
-    }, { timeout: 15_000, message: () => `"${title}"${item ? ` with "${item}"` : ''} on the screen. There is: ${JSON.stringify(state)}` })
-    return state
+      return same(state.title, title) && !Object.values(state.slots ?? {}).some(name => name.startsWith('Loading'))
+    }, { timeout: 20_000, message: () => `"${title}" on the screen. There is: ${JSON.stringify(state)}` })
+    // Menus that load something are drawn a second time.
+    await sleep(700)
+    return this.state()
   }
 
-  /** The slot of the item called `name`, or else of one whose name has it in it; a coloured pane only if nothing else is. */
-  async slot (name) {
+  /** Waits for one of the game's own forms, and returns its parts. */
+  async form () {
+    let state
+    await until(async () => (state = await this.state()).screen?.endsWith('DialogScreen'),
+      { timeout: 20_000, message: () => `a form on the screen. There is: ${JSON.stringify(state)}` })
+    await sleep(300)
+    return state.widgets
+  }
+
+  /** Presses a button of a form that goes through its choices, until it shows `choice`. */
+  async choose (button, choice) {
+    for (let presses = 0; presses < 20; presses++) {
+      const { text } = (await this.form()).find(part => part.text?.startsWith(`${button}:`)) ?? {}
+      if (!text) throw new Error(`No "${button}" in this form`)
+      if (text === `${button}: ${choice}`) return
+      await this.press(text)
+    }
+    throw new Error(`"${button}" never shows "${choice}"`)
+  }
+
+  /** Fills the text fields of a form, from the top. */
+  async type (...texts) {
+    for (const [field, text] of texts.entries()) await this.ask({ do: 'type', field, text })
+  }
+
+  /**
+   * The slot of an item by its name, or by the first of several that is there - names change between versions. A coloured
+   * pane comes last, and a part of a name after a whole one.
+   */
+  async slot (...names) {
     const { slots = {}, panes = [] } = await this.state()
-    const all = Object.entries(slots).sort(([a], [b]) => panes.includes(Number(a)) - panes.includes(Number(b)))
-    const found = all.find(([, text]) => text === name) ?? all.find(([, text]) => text.includes(name))
-    if (!found) throw new Error(`No "${name}" on this page: ${JSON.stringify(slots)}`)
-    return Number(found[0])
+    const all = Object.entries(slots)
+    for (const isPane of [false, true]) {
+      const some = all.filter(([slot]) => panes.includes(Number(slot)) === isPane)
+      for (const name of names.flat()) {
+        const found = some.find(([, text]) => text.toLowerCase() === name.toLowerCase()) ?? some.find(([, text]) => same(text, name))
+        if (found) return Number(found[0])
+      }
+    }
+    throw new Error(`No "${names.flat().join('" or "')}" on this page: ${JSON.stringify(slots)}`)
   }
 
-  async click (name, button = 0) { return this.ask({ do: 'click', slot: typeof name === 'number' ? name : await this.slot(name), button }) }
+  /** @param button 1 is the left, 3 the right one */
+  async click (name, button = 1) {
+    const slot = typeof name === 'number' ? name : await this.slot(name)
+    // The game only knows what is below the mouse once it has drawn it.
+    await this.ask({ do: 'point', slot })
+    await sleep(150)
+    return this.ask({ do: 'click', slot, button })
+  }
 
-  async hover (name) { return this.ask({ do: 'point', slot: typeof name === 'number' ? name : await this.slot(name) }) }
+  /** Clicks a button of a form by its text. */
+  async press (text) {
+    const { widgets = [] } = await this.state()
+    const found = widgets.find(widget => widget.text === text) ?? widgets.find(widget => widget.text.includes(text))
+    if (!found) throw new Error(`No "${text}" in this form: ${JSON.stringify(widgets)}`)
+    await this.ask({ do: 'point', x: found.x, y: found.y })
+    await sleep(150)
+    return this.ask({ do: 'click', x: found.x, y: found.y })
+  }
+
+  async hover (...names) { return this.ask({ do: 'point', slot: typeof names[0] === 'number' ? names[0] : await this.slot(names) }) }
 
   /** The mouse where it is on nothing. */
   async away () { return this.ask({ do: 'point', x: 2, y: 2 }) }
@@ -183,8 +234,10 @@ export class Client {
   hud (shown) { return this.ask({ do: 'hud', shown }) }
 
   async shot (file) {
-    // A few frames, so that everything that was just asked for is on the picture.
+    // A few frames, so that everything that was just asked for is on the picture - but no news about recipes.
     await sleep(400)
+    await this.state()
+    await sleep(80)
     return this.ask({ do: 'shot', file: file.replaceAll('\\', '/') })
   }
 
@@ -194,4 +247,9 @@ export class Client {
     this.process.stdin.end()
     await Promise.race([ended, sleep(10_000).then(() => this.process?.kill('SIGKILL'))])
   }
+}
+
+/** Whether `text` has `part` in it, or one of several, in capital letters or not. */
+function same (text, part) {
+  return [part].flat().some(one => text?.toLowerCase().includes(one.toLowerCase()))
 }

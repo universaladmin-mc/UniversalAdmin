@@ -12,8 +12,10 @@ npm ci
 node screenshots/run.mjs --jar ../build/libs/universaladmin-core-2.4.0.jar
 ```
 
-That takes about three minutes and needs 4 GB of free memory. The pictures
-(1920×1080) are in `e2e/.server/screenshots/`.
+That takes about five minutes and needs 3 GB of free memory. The pictures
+(1920×1080) are in `e2e/.server/screenshots/`, numbered in the order of the
+gallery. A picture that could not be taken is named together with what was on
+the screen instead; the others are there all the same.
 
 | Option | |
 |---|---|
@@ -40,7 +42,11 @@ on working; if it became visible, the run would stop.
 ## Changing something
 
 - `shots.mjs` - the pictures. Menus are found by their title and items by their
-  name, so a menu can change its layout without a change here.
+  name, so a menu can change its layout without a change here. If a name
+  changes, add the new one: `['Gamerules', 'Game rules']`.
+- In every menu the mouse is on something that explains the picture. Choose it
+  so that its text falls beside the menu or on empty places. The game puts it
+  on the right of the mouse, or on the left if there is no room.
 - `content.mjs` - the world, who is there and what has happened.
 - `client/` - runs inside the client: starts it hidden and follows orders such
   as "mouse on this slot" or "save a picture".

@@ -65,9 +65,14 @@ export class Extra {
     } else if (is('player_position')) {
       const answer = this.#moved(content)
       // A tick later, like the game: the server judges how far somebody moved by the tick.
-      setTimeout(() => this.#send('accept_teleportation', answer), 50)
-      if (!this.placed) this.#send('player_loaded')
-      this.placed = true
+      setTimeout(() => {
+        this.#send('accept_teleportation', answer)
+        // After joining, dying and changing the world: until then nothing can happen to a player.
+        if (!this.loaded) this.#send('player_loaded')
+        this.placed = this.loaded = true
+      }, 50)
+    } else if (is('respawn')) {
+      this.loaded = false
     } else if (is('chunk_batch_finished')) {
       const perTick = Buffer.alloc(4)
       perTick.writeFloatBE(20)
