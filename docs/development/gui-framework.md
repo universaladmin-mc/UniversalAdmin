@@ -381,6 +381,10 @@ GuiForm.builder(title)
   characters. `GuiTextInput` uses 255.
 - Like `GuiTextInput`: single-use callbacks with a lifetime of 30 minutes,
   run by Paper on the main thread.
+- A form has no background, its title stands on the landscape. So the colours of
+  the title are lightened until they can be read there, as those of a page are
+  darkened for the chest; dark green becomes a light green. `GuiTextInput` does
+  the same, and neither needs a change.
 - Tests hand code that handles a form a `GuiForm.Response.of(Map)`.
 
 ## Main Menu

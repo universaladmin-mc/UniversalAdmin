@@ -71,7 +71,8 @@ get it without a change:
 
 - `GuiItem` wraps every lore line (`GuiLore#fit`), and a page's window title is
   darkened until it can be read on the chest (`GuiStyle#windowTitle`, at least
-  5 : 1). The item in the header keeps the colours the page gave it.
+  5 : 1). The title of a form stands on the landscape and is lightened instead
+  (`WindowTitle`). The item in the header keeps the colours the page gave it.
 - `GuiItem.of` and `#playerHead` make icons, and an icon has our text only: what
   the game writes into a tooltip on its own ("6 Attack Damage" on a sword,
   "Original" on a written book, "Dynamic" on a player's head) is hidden, with

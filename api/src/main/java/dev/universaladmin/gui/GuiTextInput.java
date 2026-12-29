@@ -80,7 +80,7 @@ public final class GuiTextInput {
                 .action(DialogAction.customClick((view, audience) -> LocaleScope.run(locale, onCancel), singleUse()))
                 .build();
 
-        DialogBase base = DialogBase.builder(title)
+        DialogBase base = DialogBase.builder(WindowTitle.onLandscape(title))
                 .body(List.of(DialogBody.plainMessage(label)))
                 .inputs(List.of(DialogInput.text(inputKey, Component.empty())
                         .initial(initialValue == null ? "" : initialValue)
