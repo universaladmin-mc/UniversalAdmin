@@ -19,6 +19,8 @@ public final class ImportTargets {
     /** Stored when a source has no name for a player at all. */
     public static final String UNKNOWN_NAME = "unknown";
 
+    private static final String IP_NAME = "IP address";
+
     private ImportTargets() {
     }
 
@@ -60,7 +62,12 @@ public final class ImportTargets {
     /** The name shown for an IP ban without a player: the address if it fits the 16-character column. */
     public static String nameForIp(String ip) {
         String value = ip.trim();
-        return value.length() <= ImportedPunishment.MAX_NAME ? value : "IP address";
+        return value.length() <= ImportedPunishment.MAX_NAME ? value : IP_NAME;
+    }
+
+    /** Whether {@code name} comes from {@link #nameForIp} - no player can be called like that. */
+    public static boolean isNameForIp(String name) {
+        return IP_NAME.equals(name) || looksLikeIp(name);
     }
 
     /** Whether {@code raw} looks like an IPv4 or IPv6 address (AdvancedBan keeps IP bans in its uuid column). */

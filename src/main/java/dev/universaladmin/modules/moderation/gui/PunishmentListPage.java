@@ -103,10 +103,20 @@ public final class PunishmentListPage extends AbstractListGuiPage<Punishment> {
 
     @Override
     protected GuiItem render(Punishment punishment) {
+        return render(punishment, false);
+    }
+
+    @Override
+    protected GuiItem render(Punishment punishment, Player viewer) {
+        return render(punishment, viewer.hasPermission(ModerationPermissions.ADDRESSES.value()));
+    }
+
+    private GuiItem render(Punishment punishment, boolean seesAddresses) {
         Material material = materialFor(punishment.type());
         boolean inForce = punishment.isActiveAt(Instant.now());
         Component name = Component.text(
-                ModerationFormat.typeName(punishment, messages) + PunishmentNumbers.suffix(punishment) + " - " + punishment.targetLastKnownName(),
+                ModerationFormat.typeName(punishment, messages) + PunishmentNumbers.suffix(punishment) + " - "
+                        + ModerationFormat.targetName(punishment, seesAddresses, messages),
                 inForce ? NamedTextColor.RED : NamedTextColor.GRAY);
         String reason = punishment.reason() == null || punishment.reason().isBlank()
                 ? messages.get(MessageKey.of("common.none"))

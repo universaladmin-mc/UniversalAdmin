@@ -68,11 +68,13 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
         GuiView view = context.view();
         Player viewer = context.viewer();
         view.place(INFO_SLOT, GuiItem.of(Material.PAPER, Component.text(
-                ModerationFormat.typeName(punishment, messages) + PunishmentNumbers.suffix(punishment), NamedTextColor.GOLD), detailLore()));
-        if (viewer.hasPermission(ModerationPermissions.NOTES.value())) {
-            view.place(NOTES_SLOT, GuiButton.of(GuiItem.of(Material.WRITABLE_BOOK, text("moderation.punishment.gui.notes"),
-                    List.of(text("moderation.punishment.gui.notes-lore"))), click -> click.open(new PunishmentNotesPage(
-                            ctx.framework(), messages, ctx.scheduler(), ctx.punishmentNotes(), ctx.actionExecutor(), ctx.settings(), punishment))), viewer);
+                ModerationFormat.typeName(punishment, messages) + PunishmentNumbers.suffix(punishment), NamedTextColor.GOLD), detailLore(viewer)));
+        if (viewer.hasPermission(ModerationPermissions.NOTES.value()) && !viewer.getUniqueId().equals(punishment.targetId())) {
+            ctx.punishmentNotes().ifPresent(notes -> view.place(NOTES_SLOT, GuiButton.of(
+                    GuiItem.of(Material.WRITABLE_BOOK, text("moderation.punishment.gui.notes"),
+                            List.of(text("moderation.punishment.gui.notes-lore"))),
+                    click -> click.open(new PunishmentNotesPage(ctx.framework(), messages, ctx.scheduler(), notes, ctx.actionExecutor(),
+                            ctx.settings(), punishment))), viewer));
         }
 
         RevokeAction revoke = revokeActionFor();
@@ -84,14 +86,15 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
         }
     }
 
-    private List<Component> detailLore() {
+    private List<Component> detailLore(Player viewer) {
         String reason = punishment.reason() == null || punishment.reason().isBlank()
                 ? messages.get(MessageKey.of("common.none"))
                 : punishment.reason();
         String template = ctx.templates().find(punishment.template())
                 .map(PunishmentTemplate::name).orElse(punishment.template());
         return List.of(
-                text("moderation.gui.detail.field-target", punishment.targetLastKnownName()),
+                text("moderation.gui.detail.field-target", ModerationFormat.targetName(
+                        punishment, viewer.hasPermission(ModerationPermissions.ADDRESSES.value()), messages)),
                 text("moderation.gui.detail.field-reason", reason),
                 template == null ? Component.empty() : text("moderation.gui.detail.field-template", template),
                 text("moderation.gui.detail.field-actor", punishment.actorName()),
@@ -116,21 +119,23 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
         return revokeActionFor(punishment);
     }
 
-    /** What lifts {@code punishment}, {@code null} if it is not in force. */
+    /** What lifts {@code punishment} and no other one of the player, {@code null} if it is not in force. */
     public static RevokeAction revokeActionFor(Punishment punishment) {
         if (!punishment.isActiveAt(Instant.now())) {
             return null;
         }
         return switch (punishment.type()) {
             case BAN, TEMP_BAN, IP_BAN -> new RevokeAction(
-                    ModerationActionIds.UNBAN, new UnbanInput(punishment.targetId()), ModerationPermissions.UNBAN, "moderation.gui.detail.unban");
+                    ModerationActionIds.UNBAN, new UnbanInput(punishment.targetId(), punishment.id()),
+                    ModerationPermissions.UNBAN, "moderation.gui.detail.unban");
             case MUTE, TEMP_MUTE -> new RevokeAction(
-                    ModerationActionIds.UNMUTE, new UnmuteInput(punishment.targetId()), ModerationPermissions.UNMUTE, "moderation.gui.detail.unmute");
+                    ModerationActionIds.UNMUTE, new UnmuteInput(punishment.targetId(), punishment.id()),
+                    ModerationPermissions.UNMUTE, "moderation.gui.detail.unmute");
             case WARN -> new RevokeAction(
                     ModerationActionIds.REMOVE_WARN, new RemoveWarnInput(punishment.id(), punishment.targetId()),
                     ModerationPermissions.REMOVE_WARN, "moderation.gui.detail.remove-warn");
             case FREEZE -> new RevokeAction(
-                    ModerationActionIds.UNFREEZE, new UnfreezeInput(punishment.targetId()),
+                    ModerationActionIds.UNFREEZE, new UnfreezeInput(punishment.targetId(), punishment.id()),
                     ModerationPermissions.UNFREEZE, "moderation.gui.detail.unfreeze");
             case KICK -> null;
         };

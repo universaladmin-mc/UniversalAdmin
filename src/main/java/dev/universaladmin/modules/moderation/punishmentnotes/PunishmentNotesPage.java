@@ -72,7 +72,7 @@ public final class PunishmentNotesPage extends AbstractListGuiPage<PunishmentNot
 
     @Override
     protected CompletableFuture<List<PunishmentNote>> loadItems(Player viewer) {
-        return notes.newest(punishment.id(), LIMIT);
+        return notes.newest(punishment, LIMIT);
     }
 
     @Override
@@ -87,7 +87,7 @@ public final class PunishmentNotesPage extends AbstractListGuiPage<PunishmentNot
 
     /** {@code text} for a tooltip, which wraps nothing on its own. */
     static List<String> lines(String text) {
-        return TextLines.wrap(LONG_WORD.matcher(text).replaceAll("$1 "));
+        return TextLines.wrap(LONG_WORD.matcher(NoteText.shown(text)).replaceAll("$1 "));
     }
 
     @Override

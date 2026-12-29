@@ -258,8 +258,14 @@ moderation:
     unban: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>unbanned</green> <white>{1}</white>"
     unmute: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>unmuted</green> <white>{1}</white>"
     unfreeze: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>unfroze</green> <white>{1}</white>"
+    # One of several was lifted, see /admin punishment <number> lift.
+    unban-others: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>lifted a ban of</green> <white>{1}</white> <gray>(still banned)"
+    unmute-others: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>lifted a mute of</green> <white>{1}</white> <gray>(still muted)"
+    unfreeze-others: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>lifted a freeze of</green> <white>{1}</white> <gray>(still frozen)"
     removewarn: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>removed a warning from</green> <white>{1}</white>"
     from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
+  # Instead of the address of an IP ban without a player (from an import), for staff who may not see addresses.
+  ip-address: "IP address"
   # Behind a line for staff, such as the announcement of a punishment.
   number: " <click:run_command:''/admin punishment {0}''><hover:show_text:''<gray>Show everything about it''><dark_gray>#{0}</dark_gray></hover></click>"
   punishment:
@@ -276,6 +282,8 @@ moderation:
     more-notes: "<dark_gray>- there are older ones; the menu shows them all"
     not-found: "<red>There is no punishment <white>#{0}</white>."
     nothing-to-lift: "<yellow>Punishment <white>#{0}</white> is not in force, so there is nothing to lift."
+    no-profile: "<yellow>Punishment <white>#{0}</white> is an IP ban without a player, so there is no profile."
+    notes-off: "<red>Notes on punishments are off: their database table could not be created. The server log says why."
     note-added: "<green>Note on punishment <white>#{0}</white> saved."
     button:
       profile: "<click:run_command:''/admin punishment {0} profile''><hover:show_text:''<gray>Open the profile''><aqua>[Profile]</aqua></hover></click>"
@@ -481,8 +489,8 @@ moderation:
       status-inactive: "<dark_gray>Inactive"
     detail:
       title: "<gold>Punishment Detail"
-      unban: "<green>Unban"
-      unmute: "<green>Unmute"
+      unban: "<green>Lift this ban"
+      unmute: "<green>Lift this mute"
       unfreeze: "<green>Unfreeze"
       remove-warn: "<green>Remove Warning"
       field-target: "<white>Target: {0}"
@@ -576,6 +584,10 @@ moderation:
     unban: "<gray>Unbanned <white>{0}</white> <dark_gray>({1} ban(s) lifted)</dark_gray>."
     unmute: "<gray>Unmuted <white>{0}</white> <dark_gray>({1} mute(s) lifted)</dark_gray>."
     unfreeze: "<gray>Unfroze <white>{0}</white>."
+    # One of several was lifted by its number; {2} are the others, to click.
+    unban-others: "<gray>Lifted ban <white>#{1}</white>. <white>{0}</white> <yellow>stays banned</yellow> because of {2}."
+    unmute-others: "<gray>Lifted mute <white>#{1}</white>. <white>{0}</white> <yellow>stays muted</yellow> because of {2}."
+    unfreeze-others: "<gray>Lifted freeze <white>#{1}</white>. <white>{0}</white> <yellow>stays frozen</yellow> because of {2}."
     removewarn: "<gray>Removed warning <dark_gray>#{1}</dark_gray> from <white>{0}</white>."
     vanish-on: "<gray>You are now <light_purple>vanished</light_purple> - only staff can see you."
     vanish-off: "<gray>You are <white>visible</white> again."

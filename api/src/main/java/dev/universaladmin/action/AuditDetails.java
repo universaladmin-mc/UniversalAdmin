@@ -21,7 +21,7 @@ public record AuditDetails(
      * {@code ,}. The audit log shows it behind the sentence of the entry:
      * "Admin banned Steve: Griefing #1234".
      *
-     * @since 2.5
+     * @since 2.4
      */
     public static final String NUMBER = "number";
 

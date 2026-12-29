@@ -81,7 +81,7 @@ Both listeners are pure event-to-service-call translation - the actual
 
 ## Punishment numbers
 
-Every punishment has a number, also those from before 2.5 and imported ones.
+Every punishment has a number, also those from before 2.4 and imported ones.
 In a network it is the same on every server.
 
 - **Players** see it below the reason: "Ban #1234" on the ban screen, and the
@@ -93,8 +93,17 @@ In a network it is the same on every server.
 - `/admin punishment 1234` (or `#1234`) shows everything about it: player,
   reason, who, when, how long, whether and by whom it was lifted, the template
   - and the notes. The buttons below open the player's profile, lift the
-  punishment and write a note. Lifting a ban or mute works like `/unban` and
-  `/unmute`: every ban or mute of that player ends.
+  punishment and write a note.
+- `/admin punishment 1234 lift` lifts exactly this punishment, and so does the
+  button in the menu. If the player has another ban or mute in force, it stays,
+  and the answer names it: "Lifted ban #1234. Steve stays banned because of
+  #1250." Only the [rank](../team.md) of whoever issued this one counts.
+  `/unban` and `/unmute` end every ban or mute of the player, as always.
+- An IP ban imported from another plugin can be without a player. It is then
+  called "IP address"; the address itself is only shown with
+  `universaladmin.players.ip`.
+- A remote console (RCON) hangs up before a command that asks the database
+  first can answer, so read a punishment on the server's own console.
 
 To hide the number from players, set the texts in
 `moderation.enforcement.number` to `""` in your
@@ -109,10 +118,12 @@ moderation:
 ```
 
 It comes last on every ban screen, also when a player is kicked because of
-the ban. MiniMessage as everywhere, `\n` starts another line. Empty (the
-default) = nothing changes. Players cannot click on a ban screen, so keep
-the address short. If you run UniversalAdmin on the proxy, set
-`messages.extra-line` there, too - see [network.md](../network.md).
+the ban. MiniMessage as everywhere, `\n` starts another line, also typed into
+the settings menu. Empty (the default) = nothing changes. Players cannot click
+on a ban screen, so click and hover tags are left out, and so are the few tags
+that need a running game, like `<selector:...>`; keep the address short.
+If you run UniversalAdmin on the proxy, set `messages.extra-line` there, too -
+see [network.md](../network.md).
 
 ### Notes on a punishment
 
@@ -120,16 +131,21 @@ the address short. If you run UniversalAdmin on the proxy, set
 the detail page of a punishment: what was seen, a link to a recording, what
 came out of the talk with the player. Shown with who wrote it and when.
 
-- Only staff with `universaladmin.moderation.notes` see and write them - the
-  same permission as for [staff notes](#staff-notes) about a player. The
-  player never sees them.
+- Staff with `universaladmin.moderation.notes` see and write them - the same
+  permission as for [staff notes](#staff-notes) about a player. Whoever may
+  open the audit log can read them there, too.
+- Nobody sees the notes on their own punishment or adds one, also not on the
+  team - except in the audit log, for those who may open it.
 - Addresses starting with `https://` can be clicked and are shown in full.
-  The server never opens them.
+  The server never opens them. For `§` the chat shows `&`, because the game
+  takes it for a colour.
 - A note stays: it cannot be changed or deleted, and nothing deletes it
   automatically. Write another one to correct it. Every note is in the audit
   log.
 - As many notes as you like. One holds what fits into a line of chat or the
   text field, from the console up to 512 characters.
+- If their database table cannot be created, the server log says so at the
+  start and only the notes are off.
 
 ## GUI flow
 
@@ -164,8 +180,7 @@ newest-first list capped at 200 rows per query, loaded once and paginated
 client-side (the same "load a bounded batch, slice in memory" shape every
 other list page in this plugin uses). Clicking a row opens its detail page,
 which shows the full record, its [notes](#notes-on-a-punishment) and, if it's
-still active, an Unban/Unmute/Remove Warning button gated on the matching
-permission.
+still active, a button that lifts this one, gated on the matching permission.
 
 ## Commands
 

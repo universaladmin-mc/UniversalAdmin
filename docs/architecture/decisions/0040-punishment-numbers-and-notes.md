@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2.5).
+Accepted (2.4).
 
 ## Context
 
@@ -27,6 +27,13 @@ and every old punishment has one already.
 own (`moderation.number`, `moderation.enforcement.number.*`; an empty one
 hides it) instead of another `{n}` in the existing ones.
 
+**A number lifts exactly one punishment.** Appeals are about one: a player with
+an hour for spam and a permanent ban for cheating must not get rid of the second
+by appealing against the first. `/unban` and `/unmute` keep their meaning,
+everything of that kind. What stays in force is named in the answer. The input
+of the existing actions carries the number (`UnbanInput#number`), so
+permissions, guards, the audit log and extensions see the same action as before.
+
 **A banned player learns the number and nothing else that is new.** Who
 issued the ban is not on the screen, as before.
 
@@ -34,7 +41,10 @@ issued the ban is not on the screen, as before.
 text. They can only be added - by the team, for the team. What was known at
 the time of a ban should not change after an appeal. Every note is in the
 audit log and passes the [guards](0035-guards-in-the-action-pipeline.md) like
-everything else that is done to a player.
+everything else that is done to a player. The person concerned is left out, also
+if they are on the team: the notes are about them, not for them. In the audit
+log they stay readable, because there nothing is hidden from those who may open
+it.
 
 **Notes need `universaladmin.moderation.notes`**, the permission of the staff
 notes about a player: it is the same kind of knowledge for the same people.
@@ -53,11 +63,16 @@ the database and does not know the servers' settings.
 ## Consequences
 
 - `core:moderation` is the first older module with migrations in a namespace
-  of its own ([storage.md](../storage.md#migrations)): if this table cannot be
-  created, moderation does not start, and the rest of the server does.
+  of its own ([storage.md](../storage.md#migrations)). A migration that fails
+  stops its module, and a server without bans is too high a price for a missing
+  note. So this one is registered when the module starts instead of when it
+  loads; if it fails, only the notes are off, with one line in the log.
 - The number tells a player roughly how many punishments there have been.
 - Moving to another database type starts again at 1, like everything else
-  that is not moved.
+  that is not moved. So does MySQL after a `TRUNCATE`, and the notes of the old
+  punishments would be on the new ones; notes that are older than their
+  punishment are not shown. Ten minutes are allowed for servers whose clocks
+  differ.
 - A wrong note stays. The next one corrects it.
 
 ## Alternatives

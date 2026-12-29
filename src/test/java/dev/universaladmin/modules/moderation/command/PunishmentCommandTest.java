@@ -10,11 +10,9 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionDefinition;
 import dev.universaladmin.action.ActionExecutor;
-import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionRegistry;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
@@ -37,8 +35,10 @@ import dev.universaladmin.modules.moderation.PunishmentService;
 import dev.universaladmin.modules.moderation.PunishmentTemplateMigration;
 import dev.universaladmin.modules.moderation.PunishmentType;
 import dev.universaladmin.modules.moderation.RecentNumbers;
-import dev.universaladmin.modules.moderation.action.ModerationActionIds;
-import dev.universaladmin.modules.moderation.action.UnbanInput;
+import dev.universaladmin.modules.moderation.action.Lifting;
+import dev.universaladmin.modules.moderation.action.UnbanAction;
+import dev.universaladmin.modules.moderation.importing.ImportTargets;
+import dev.universaladmin.modules.moderation.importing.ImportedPunishment;
 import dev.universaladmin.modules.moderation.jdbc.JdbcPunishmentNoteRepository;
 import dev.universaladmin.modules.moderation.jdbc.JdbcPunishmentRepository;
 import dev.universaladmin.modules.moderation.punishmentnotes.AddPunishmentNoteAction;
@@ -52,6 +52,8 @@ import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.MigrationRunner;
 import dev.universaladmin.storage.jdbc.DataSourceFactory;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -89,6 +91,7 @@ class PunishmentCommandTest {
     private DataSource dataSource;
     private PunishmentService punishments;
     private JdbcPunishmentNoteRepository notes;
+    private ModerationCommands.Dependencies dependencies;
     private PunishmentCommand command;
     private ActionExecutor executor;
     private final AuditService audit = mock(AuditService.class);
@@ -115,15 +118,16 @@ class PunishmentCommandTest {
         when(audit.record(any())).thenReturn(CompletableFuture.completedFuture(null));
         executor = new ActionExecutor(actions, audit, Logger.getAnonymousLogger());
         actions.register(new AddPunishmentNoteAction(punishments, notes).definition("moderation"));
-        actions.register(ActionDefinition.builder(unban()).permission(ModerationPermissions.UNBAN).build());
+        actions.register(ActionDefinition.builder(new UnbanAction(new Lifting(punishments, executor))).permission(ModerationPermissions.UNBAN).build());
 
         SettingsService settings = mock(SettingsService.class);
         when(settings.get(ModerationSettings.EXPIRY_DATE_PATTERN)).thenReturn("yyyy-MM-dd");
         when(settings.get(ModerationSettings.EXPIRY_SHOW_TIMEZONE)).thenReturn(false);
         ServiceRegistry services = new ServiceRegistry();
         services.register(PlayerTools.class, players);
-        command = new PunishmentCommand(new ModerationCommands.Dependencies(punishments, null, null, settings, RealMessages.load("en_US"),
-                new PunishmentTemplateService(punishments, Logger.getAnonymousLogger()), services), notes, recent);
+        dependencies = new ModerationCommands.Dependencies(punishments, null, null, settings, RealMessages.load("en_US"),
+                new PunishmentTemplateService(punishments, Logger.getAnonymousLogger()), services);
+        command = new PunishmentCommand(dependencies, Optional.of(notes), recent);
 
         permissions.addAll(List.of(ModerationPermissions.VIEW, ModerationPermissions.NOTES, ModerationPermissions.UNBAN));
         when(mod.locale()).thenReturn(Locale.US);
@@ -135,22 +139,6 @@ class PunishmentCommandTest {
     void tearDown() throws Exception {
         bukkit.close();
         ((AutoCloseable) dataSource).close();
-    }
-
-    /** What lifting itself does is tested with the actions; here it counts that the command asks for the right one. */
-    private Action<UnbanInput, List<Punishment>> unban() {
-        return new Action<>() {
-            @Override
-            public ActionId id() {
-                return ModerationActionIds.UNBAN;
-            }
-
-            @Override
-            public CompletableFuture<ActionResult<List<Punishment>>> execute(ActionContext context, UnbanInput input) {
-                return punishments.unban(input.targetId(), context.actor().displayName())
-                        .thenApply(lifted -> ActionResult.success(lifted, MessageKey.of("moderation.result.unban"), "Steve", lifted.size()));
-            }
-        };
     }
 
     private void answersOf(CommandSender sender) {
@@ -236,7 +224,7 @@ class PunishmentCommandTest {
         assertFalse(shown.toString().contains("Notes") || shown.toString().contains("secret"), shown.toString());
         assertEquals("[Profile]", shown.getLast());
         run("1", "note", "me too");
-        assertEquals(1, notes.newest(1, 10).join().size());
+        assertEquals(1, notes.newest(punishments.findById(1L).join().orElseThrow(), 10).join().size());
         assertEquals(List.of("profile"), command.complete(invocation(mod, "1", "")));
     }
 
@@ -246,7 +234,7 @@ class PunishmentCommandTest {
 
         assertEquals(List.of("Note on punishment #1 saved."), run("1", "note", "saw", "it", "live"));
 
-        PunishmentNote note = notes.newest(1, 10).join().getFirst();
+        PunishmentNote note = notes.newest(punishments.findById(1L).join().orElseThrow(), 10).join().getFirst();
         assertEquals(new PunishmentNote(note.id(), 1, MOD, "Mod", "saw it live", note.createdAt()), note);
         ArgumentCaptor<AuditEvent> entry = ArgumentCaptor.forClass(AuditEvent.class);
         verify(audit).record(entry.capture());
@@ -259,7 +247,7 @@ class PunishmentCommandTest {
         ban(null);
 
         assertEquals(List.of("That note is too long (at most 512 characters)."), run("1", "note", "x".repeat(513)));
-        assertEquals(List.of(), notes.newest(1, 10).join());
+        assertEquals(List.of(), notes.newest(punishments.findById(1L).join().orElseThrow(), 10).join());
         assertTrue(run("1", "note").getFirst().startsWith("Usage: /admin punishment <number>"));
     }
 
@@ -273,7 +261,7 @@ class PunishmentCommandTest {
 
         run("1", "note", "no");
 
-        assertEquals(List.of(), notes.newest(1, 10).join());
+        assertEquals(List.of(), notes.newest(punishments.findById(1L).join().orElseThrow(), 10).join());
     }
 
     @Test
@@ -333,5 +321,101 @@ class PunishmentCommandTest {
         assertEquals(List.of("12", "11"), command.complete(invocation(mod, "")));
         assertEquals(List.of("note", "lift", "profile"), command.complete(invocation(mod, "12", "")));
         assertEquals(List.of(), command.complete(invocation(mod, "12", "note", "")));
+    }
+
+    /** A player with an hour for spam and a permanent ban for cheating appeals against the first one. */
+    @Test
+    void liftsThisBanAndSaysWhichOneIsLeft() {
+        ban(Instant.now().plusSeconds(3600));
+        ban(null);
+
+        assertEquals(List.of("Lifted ban #1. Steve stays banned because of #2."), run("1", "lift"));
+        assertEquals(List.of(ClickEvent.runCommand("/admin punishment 2")), clicks(answers.getFirst()));
+        assertTrue(punishments.findById(2L).join().orElseThrow().active());
+
+        language = "de_DE";
+        ban(null);
+        assertEquals(List.of("Bann #2 aufgehoben. Steve bleibt gebannt wegen #3."), run(console(), "2", "lift"));
+    }
+
+    /** What the vanilla ban list, AdvancedBan and LiteBans have besides players: an address, which is stored as the name. */
+    @Test
+    void anImportedAddressIsOnlyForWhoMaySeeAddresses() {
+        for (String address : List.of("203.0.113.77", "2001:db8:85a3:8d3:1319:8a2e:370:7348")) {
+            new JdbcPunishmentRepository(dataSource, new ImmediateScheduler()).save(new ImportedPunishment("ip:" + address, PunishmentType.IP_BAN,
+                    ImportTargets.forIp(address), ImportTargets.nameForIp(address), address, null, "CONSOLE", "VPN", null, null, true,
+                    null, null, null).toPunishment("vanilla")).join();
+        }
+
+        List<String> shown = run("1");
+        assertEquals("IP-ban #1 - IP address [active]", shown.getFirst());
+        assertEquals("[Lift] [Add a note]", shown.getLast());
+        assertEquals(List.of("Punishment #1 is an IP ban without a player, so there is no profile."), run("1", "profile"));
+        run("1", "note", "from", "the", "old", "server");
+        ArgumentCaptor<AuditEvent> entry = ArgumentCaptor.forClass(AuditEvent.class);
+        verify(audit).record(entry.capture());
+        assertFalse(entry.getValue().toString().contains("203.0.113.77"), entry.getValue().toString());
+        assertEquals(List.of("Unbanned IP address (1 ban(s) lifted)."), run("1", "lift"));
+        language = "de_DE";
+        assertEquals("IP-Bann #2 - 2001:db8:85a3:8d3:1319:8a2e:370:7348 [aktiv]", run(console(), "2").getFirst());
+
+        language = "en_US";
+        permissions.add(ModerationPermissions.ADDRESSES);
+        assertEquals("IP-ban #1 - 203.0.113.77 [lifted by Mod]", run("1").getFirst());
+        assertEquals("IP-ban #2 - 2001:db8:85a3:8d3:1319:8a2e:370:7348 [active]", run("2").getFirst());
+    }
+
+    /** What the team wrote about a colleague's punishment. */
+    @Test
+    void theNotesOnOnesOwnPunishmentStayWithTheOthers() {
+        punishments.issue(PunishmentType.WARN, MOD, "Mod", null, null, "Owner", "Tone", null).join();
+        run(console(), "1", "note", "second", "time");
+
+        List<String> shown = run("1");
+        assertFalse(shown.toString().contains("Notes") || shown.toString().contains("second time"), shown.toString());
+        assertEquals("[Profile]", shown.getLast());
+        assertEquals(List.of("You cannot do that to yourself."), run("1", "note", "I", "was", "right"));
+        assertTrue(run(console(), "1").toString().contains("second time"));
+    }
+
+    /** German rules are cited with a section sign, which the game takes for a colour. */
+    @Test
+    void aSectionSignDoesNotDamageANote() {
+        ban(null);
+        run(console(), "1", "note", "Verstoß", "gegen", "§3", "Abs.", "2,", "siehe", "https://example.com/regeln#§3");
+
+        List<String> shown = run("1");
+
+        assertTrue(shown.stream().anyMatch(line -> line.endsWith("Verstoß gegen &3 Abs. 2, siehe https://example.com/regeln#&3")), shown.toString());
+        assertEquals(List.of(), clicks(answers.get(4)));
+    }
+
+    /** A database whose punishments were emptied counts from 1 again, and the notes of the old #1 are still there. */
+    @Test
+    void notesFromBeforeThePunishmentBelongToAnotherOne() throws Exception {
+        ban(null);
+        run("1", "note", "about", "somebody", "else");
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.executeUpdate("UPDATE ua_punishment_notes SET created_at = created_at - 86400000");
+        }
+
+        assertTrue(run("1").contains("Notes: none"));
+        run("1", "note", "about", "Steve");
+        List<String> shown = run("1");
+        assertTrue(shown.stream().anyMatch(line -> line.endsWith("about Steve")), shown.toString());
+        assertFalse(shown.toString().contains("somebody else"), shown.toString());
+    }
+
+    @Test
+    void withoutATableForTheNotesEverythingElseWorks() {
+        ban(null);
+        command = new PunishmentCommand(dependencies, Optional.empty(), recent);
+
+        List<String> shown = run("1");
+        assertFalse(shown.toString().contains("Notes"), shown.toString());
+        assertEquals("[Profile] [Lift]", shown.getLast());
+        assertEquals(List.of("lift", "profile"), command.complete(invocation(mod, "1", "")));
+        assertTrue(run("1", "note", "x").getFirst().startsWith("Notes on punishments are off"));
+        assertEquals(List.of("Unbanned Steve (1 ban(s) lifted)."), run("1", "lift"));
     }
 }

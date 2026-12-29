@@ -255,8 +255,14 @@ moderation:
     unban: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat</green> <white>{1}</white> <green>entbannt</green>"
     unmute: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat die Stummschaltung von</green> <white>{1}</white> <green>aufgehoben</green>"
     unfreeze: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat</green> <white>{1}</white> <green>freigegeben</green>"
+    # Eine von mehreren wurde aufgehoben, siehe /admin punishment <nummer> lift.
+    unban-others: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat einen Bann von</green> <white>{1}</white> <green>aufgehoben</green> <gray>(weiterhin gebannt)"
+    unmute-others: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat eine Stummschaltung von</green> <white>{1}</white> <green>aufgehoben</green> <gray>(weiterhin stummgeschaltet)"
+    unfreeze-others: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat ein Einfrieren von</green> <white>{1}</white> <green>aufgehoben</green> <gray>(weiterhin eingefroren)"
     removewarn: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat eine Verwarnung von</green> <white>{1}</white> <green>entfernt</green>"
     from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
+  # Statt der Adresse eines IP-Banns ohne Spieler (aus einem Import), für Teammitglieder, die keine Adressen sehen dürfen.
+  ip-address: "IP-Adresse"
   # Hinter einer Zeile für das Team, etwa der Meldung über eine Strafe.
   number: " <click:run_command:''/admin punishment {0}''><hover:show_text:''<gray>Alles dazu anzeigen''><dark_gray>#{0}</dark_gray></hover></click>"
   punishment:
@@ -273,6 +279,8 @@ moderation:
     more-notes: "<dark_gray>- es gibt ältere; im Menü stehen alle"
     not-found: "<red>Es gibt keine Strafe <white>#{0}</white>."
     nothing-to-lift: "<yellow>Strafe <white>#{0}</white> ist nicht in Kraft, es gibt also nichts aufzuheben."
+    no-profile: "<yellow>Strafe <white>#{0}</white> ist ein IP-Bann ohne Spieler, es gibt also kein Profil."
+    notes-off: "<red>Notizen zu Strafen sind aus: Ihre Datenbanktabelle ließ sich nicht anlegen. Der Grund steht im Server-Log."
     note-added: "<green>Notiz zu Strafe <white>#{0}</white> gespeichert."
     button:
       profile: "<click:run_command:''/admin punishment {0} profile''><hover:show_text:''<gray>Profil öffnen''><aqua>[Profil]</aqua></hover></click>"
@@ -478,8 +486,8 @@ moderation:
       status-inactive: "<dark_gray>Inaktiv"
     detail:
       title: "<gold>Strafdetails"
-      unban: "<green>Entbannen"
-      unmute: "<green>Stummschaltung aufheben"
+      unban: "<green>Diesen Bann aufheben"
+      unmute: "<green>Diese Stummschaltung aufheben"
       unfreeze: "<green>Auftauen"
       remove-warn: "<green>Verwarnung entfernen"
       field-target: "<white>Ziel: {0}"
@@ -573,6 +581,10 @@ moderation:
     unban: "<gray><white>{0}</white> entbannt <dark_gray>({1} Bann(e) aufgehoben)</dark_gray>."
     unmute: "<gray><white>{0}</white> entmutet <dark_gray>({1} Mute(s) aufgehoben)</dark_gray>."
     unfreeze: "<gray><white>{0}</white> aufgetaut."
+    # Eine von mehreren wurde über ihre Nummer aufgehoben; {2} sind die anderen, zum Anklicken.
+    unban-others: "<gray>Bann <white>#{1}</white> aufgehoben. <white>{0}</white> <yellow>bleibt gebannt</yellow> wegen {2}."
+    unmute-others: "<gray>Stummschaltung <white>#{1}</white> aufgehoben. <white>{0}</white> <yellow>bleibt stummgeschaltet</yellow> wegen {2}."
+    unfreeze-others: "<gray>Einfrieren <white>#{1}</white> aufgehoben. <white>{0}</white> <yellow>bleibt eingefroren</yellow> wegen {2}."
     removewarn: "<gray>Verwarnung <dark_gray>#{1}</dark_gray> von <white>{0}</white> entfernt."
     vanish-on: "<gray>Du bist jetzt <light_purple>unsichtbar</light_purple> - nur das Team sieht dich."
     vanish-off: "<gray>Du bist wieder <white>sichtbar</white>."

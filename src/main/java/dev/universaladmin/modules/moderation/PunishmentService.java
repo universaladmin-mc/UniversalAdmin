@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /**
  * Application service for the Moderation module - the layer between
@@ -131,24 +132,47 @@ public final class PunishmentService {
         return repository.findByQuery(new PunishmentQuery(targetId, types, true, ALL_IN_FORCE));
     }
 
+    /**
+     * What keeps the player of {@code lifted} banned, muted or frozen now
+     * that this one is lifted: the others of {@code types}, and for an IP
+     * ban whatever else bans that address. Newest first.
+     */
+    public CompletableFuture<List<Punishment>> stillInForce(Punishment lifted, Set<PunishmentType> types) {
+        CompletableFuture<List<Punishment>> others = inForce(lifted.targetId(), types);
+        return lifted.type() != PunishmentType.IP_BAN || lifted.targetIp() == null ? others
+                : others.thenCombine(activeIpBan(lifted.targetIp()), (own, onAddress) -> onAddress
+                        .filter(ban -> own.stream().noneMatch(one -> one.id() == ban.id()))
+                        .map(ban -> Stream.concat(own.stream(), Stream.of(ban)).toList()).orElse(own));
+    }
+
+    /** Lifts everything of {@code types} that is in force for {@code targetId}. */
+    public CompletableFuture<List<Punishment>> lift(UUID targetId, Set<PunishmentType> types, String revokedBy) {
+        return repository.revokeActiveByTarget(targetId, types, Instant.now(), revokedBy);
+    }
+
+    /** Lifts exactly the punishment with this number - empty if it was already lifted or never existed. */
+    public CompletableFuture<Optional<Punishment>> liftOne(long number, String revokedBy) {
+        return repository.revokeById(number, Instant.now(), revokedBy);
+    }
+
     /** Revokes every currently-active BAN/TEMP_BAN/IP_BAN row for {@code targetId}. */
     public CompletableFuture<List<Punishment>> unban(UUID targetId, String revokedBy) {
-        return repository.revokeActiveByTarget(targetId, BANS, Instant.now(), revokedBy);
+        return lift(targetId, BANS, revokedBy);
     }
 
     /** Revokes every currently-active MUTE/TEMP_MUTE row for {@code targetId}. */
     public CompletableFuture<List<Punishment>> unmute(UUID targetId, String revokedBy) {
-        return repository.revokeActiveByTarget(targetId, MUTES, Instant.now(), revokedBy);
+        return lift(targetId, MUTES, revokedBy);
     }
 
     /** Revokes the currently-active FREEZE for {@code targetId}, if any. */
     public CompletableFuture<List<Punishment>> unfreeze(UUID targetId, String revokedBy) {
-        return repository.revokeActiveByTarget(targetId, Set.of(PunishmentType.FREEZE), Instant.now(), revokedBy);
+        return lift(targetId, Set.of(PunishmentType.FREEZE), revokedBy);
     }
 
     /** Revokes exactly one warning by id - empty if it was already removed or never existed. */
     public CompletableFuture<Optional<Punishment>> removeWarn(long warnId, String revokedBy) {
-        return repository.revokeById(warnId, Instant.now(), revokedBy);
+        return liftOne(warnId, revokedBy);
     }
 
     /** Backs every GUI list (Active/Recent/Warnings/Bans/Mutes, one target's history). */

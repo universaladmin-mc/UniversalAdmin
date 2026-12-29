@@ -55,7 +55,7 @@ permission listed is checked by the action itself, not just by the command.
 | `/admin history <player> [page]` | `/history` | `moderation.view` | Full punishment history with numbers |
 | `/admin punishment <number>` | - | `moderation.view` | Everything about one punishment, with buttons - see [moderation.md](modules/moderation.md#punishment-numbers) |
 | `/admin punishment <number> note <text>` | - | `moderation.view` + `moderation.notes` | Write a note or a link on it |
-| `/admin punishment <number> lift` | - | `moderation.view` + the node for lifting it (`moderation.unban`, ...) | Unban, unmute, unfreeze or remove the warning |
+| `/admin punishment <number> lift` | - | `moderation.view` + the node for lifting it (`moderation.unban`, ...) | Lift this ban, mute, freeze or warning; others of the player stay |
 | `/admin punishment <number> profile` | - | `moderation.view` + `players.view` | Open the player's profile |
 | `/admin alts <player> [forget]` | - | `moderation.alts` (`forget`: `moderation.alts.forget`) | Possible alts - accounts from the same address (opt-in, see [moderation.md](modules/moderation.md#alt-detection)) |
 | `/admin check <player>` | `/checkban` | `moderation.view` | Banned / muted / frozen right now? |

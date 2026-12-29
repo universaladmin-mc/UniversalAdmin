@@ -22,6 +22,7 @@ import dev.universaladmin.permission.PermissionNode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -37,7 +38,8 @@ import java.util.stream.Stream;
  * chat only carry that and still mean the right player after a rename.
  *
  * <p>The address of an IP ban is not shown: who may see addresses is a
- * matter of its own ({@code universaladmin.players.ip}).
+ * matter of its own ({@code universaladmin.players.ip}). Neither are the
+ * notes, to somebody on the team whose own punishment it is.
  */
 public final class PunishmentCommand extends BaseAdminCommand {
 
@@ -52,10 +54,11 @@ public final class PunishmentCommand extends BaseAdminCommand {
             ModerationPermissions.UNFREEZE, ModerationPermissions.REMOVE_WARN);
 
     private final ModerationCommands.Dependencies deps;
-    private final PunishmentNoteRepository notes;
+    private final Optional<PunishmentNoteRepository> notes;
     private final RecentNumbers recent;
 
-    public PunishmentCommand(ModerationCommands.Dependencies deps, PunishmentNoteRepository notes, RecentNumbers recent) {
+    /** @param notes empty if they are off, because there is no table for them */
+    public PunishmentCommand(ModerationCommands.Dependencies deps, Optional<PunishmentNoteRepository> notes, RecentNumbers recent) {
         super("punishment", ModerationPermissions.VIEW,
                 MessageKey.of("commands.punishment.usage"), MessageKey.of("commands.punishment.description"));
         this.deps = deps;
@@ -81,6 +84,10 @@ public final class PunishmentCommand extends BaseAdminCommand {
             case NOTE -> {
                 if (text.isBlank()) {
                     invocation.usage(this);
+                    return;
+                }
+                if (notes.isEmpty()) {
+                    invocation.reply("moderation.punishment.notes-off");
                     return;
                 }
                 withPunishment(invocation, number.getAsLong(), punishment ->
@@ -130,6 +137,10 @@ public final class PunishmentCommand extends BaseAdminCommand {
             invocation.reply(CommandMessages.PLAYER_ONLY);
             return;
         }
+        if (punishment.withoutPlayer()) {
+            invocation.reply("moderation.punishment.no-profile", Long.toString(punishment.id()));
+            return;
+        }
         deps.services().get(PlayerTools.class).ifPresentOrElse(
                 players -> invocation.environment().scheduler().runOnMainThread(() -> players.openProfile(viewer.get(),
                         new PlayerRef(punishment.targetId(), punishment.targetLastKnownName()))),
@@ -137,8 +148,8 @@ public final class PunishmentCommand extends BaseAdminCommand {
     }
 
     private void show(CommandInvocation invocation, Punishment punishment) {
-        CompletableFuture<List<PunishmentNote>> written = invocation.hasPermission(ModerationPermissions.NOTES)
-                ? notes.newest(punishment.id(), NOTES_SHOWN + 1) : CompletableFuture.completedFuture(null);
+        CompletableFuture<List<PunishmentNote>> written = readsNotes(invocation, punishment)
+                ? notes.get().newest(punishment, NOTES_SHOWN + 1) : CompletableFuture.completedFuture(null);
         written.whenComplete((list, error) -> {
             if (error != null) {
                 failed(invocation, punishment.id(), error);
@@ -154,10 +165,17 @@ public final class PunishmentCommand extends BaseAdminCommand {
         });
     }
 
+    /** What the team thinks about a colleague's punishment is not for them to read. */
+    private boolean readsNotes(CommandInvocation invocation, Punishment punishment) {
+        return notes.isPresent() && invocation.hasPermission(ModerationPermissions.NOTES)
+                && !punishment.targetId().equals(invocation.actor().playerId());
+    }
+
     private void facts(CommandInvocation invocation, Punishment punishment) {
         MessageService messages = invocation.messages();
         invocation.line("moderation.punishment.header", ModerationFormat.typeName(punishment, messages), Long.toString(punishment.id()),
-                punishment.targetLastKnownName(), MessageService.markup(ModerationCommands.status(messages, punishment)));
+                ModerationFormat.targetName(punishment, invocation.hasPermission(ModerationPermissions.ADDRESSES), messages),
+                MessageService.markup(ModerationCommands.status(messages, punishment)));
         invocation.line("moderation.punishment.reason", punishment.reason() == null || punishment.reason().isBlank()
                 ? messages.get(MessageKey.of("common.none")) : punishment.reason());
         invocation.line("moderation.punishment.by", punishment.actorName() == null ? "CONSOLE" : punishment.actorName(),
@@ -194,14 +212,14 @@ public final class PunishmentCommand extends BaseAdminCommand {
 
     private void buttons(CommandInvocation invocation, Punishment punishment) {
         List<String> shown = new ArrayList<>();
-        if (deps.services().get(PlayerTools.class).isPresent()) {
+        if (deps.services().get(PlayerTools.class).isPresent() && !punishment.withoutPlayer()) {
             shown.add(PROFILE);
         }
         PunishmentDetailPage.RevokeAction lift = PunishmentDetailPage.revokeActionFor(punishment);
         if (lift != null && invocation.hasPermission(lift.permission())) {
             shown.add(LIFT);
         }
-        if (invocation.hasPermission(ModerationPermissions.NOTES)) {
+        if (readsNotes(invocation, punishment)) {
             shown.add(NOTE);
         }
         if (!shown.isEmpty()) {
@@ -219,9 +237,9 @@ public final class PunishmentCommand extends BaseAdminCommand {
         };
     }
 
-    private static boolean may(CommandInvocation invocation, String what) {
+    private boolean may(CommandInvocation invocation, String what) {
         return switch (what) {
-            case NOTE -> invocation.hasPermission(ModerationPermissions.NOTES);
+            case NOTE -> notes.isPresent() && invocation.hasPermission(ModerationPermissions.NOTES);
             case LIFT -> LIFTING.stream().anyMatch(invocation::hasPermission);
             default -> invocation.player().isPresent();
         };

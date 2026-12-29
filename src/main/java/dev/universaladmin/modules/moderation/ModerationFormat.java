@@ -26,6 +26,9 @@ import java.util.Locale;
  */
 public final class ModerationFormat {
 
+    /** What an IP ban without a player is called for those who may not see addresses. */
+    public static final MessageKey IP_ADDRESS = MessageKey.of("moderation.ip-address");
+
     private ModerationFormat() {
     }
 
@@ -53,6 +56,19 @@ public final class ModerationFormat {
     /** {@link #instant} without the time zone, for lists: there it would be behind every line. */
     public static String shortInstant(Instant instant, SettingsService settings) {
         return formatterFor(settings, ZoneId.systemDefault()).format(instant);
+    }
+
+    /**
+     * Who was punished. An IP ban without a player
+     * ({@link Punishment#withoutPlayer()}) is stored under its address, which
+     * only {@code seesAddresses} ({@link ModerationPermissions#ADDRESSES}) may
+     * read.
+     */
+    public static String targetName(Punishment punishment, boolean seesAddresses, MessageService messages) {
+        if (!punishment.withoutPlayer()) {
+            return punishment.targetLastKnownName();
+        }
+        return seesAddresses && punishment.targetIp() != null ? punishment.targetIp() : messages.get(IP_ADDRESS);
     }
 
     /** The localized type of a punishment, with the kind of a chat- or voice-only mute: "Mute (voice chat only)". */

@@ -190,7 +190,7 @@ public final class ModerationModule implements Module {
         context.registerMigration(new StaffModeSnapshotScopeMigration());
         context.registerMigration(new PlayerNotesMigration());
         context.registerMigration(new ImportRecordsMigration());
-        context.registerMigration(new PunishmentNotesMigration());
+        // Not the one of the notes on punishments, see punishmentNotes().
     }
 
     @Override
@@ -270,7 +270,7 @@ public final class ModerationModule implements Module {
                 new TargetNames(network, context.platform().services()), context.platform().actionExecutor(), alts);
         registerStatusToggles(context, vanishService, staffModeState, godmodeState);
         PunishmentTemplateService templates = registerTemplates(context, punishmentService);
-        PunishmentNoteRepository punishmentNotes = new JdbcPunishmentNoteRepository(context.platform().storage().dataSource(), scheduler);
+        Optional<PunishmentNoteRepository> punishmentNotes = punishmentNotes(context);
         ModerationGuiContext guiContext = registerGui(
                 context, punishmentService, vanishService, godmodeState, collisionState, staffModeState, templates, punishmentNotes);
         ModerationQuickEntry.all(guiContext, freezeRuntimeState::isFrozen).forEach(context::registerPlayerMenuEntry);
@@ -436,20 +436,20 @@ public final class ModerationModule implements Module {
                 .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
 
-        actions.register(ActionDefinition.builder(new UnbanAction(punishmentService, lifting))
+        actions.register(ActionDefinition.builder(new UnbanAction(lifting))
                 .permission(ModerationPermissions.UNBAN)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId())))
-                .auditSummary(in -> "Unbanned " + PlayerNames.of(in.targetId()))
+                .auditSummary(in -> (in.number() == 0 ? "Unbanned " : "Lifted ban #" + in.number() + " of ") + PlayerNames.of(in.targetId()))
                 .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
-        actions.register(ActionDefinition.builder(new UnmuteAction(punishmentService, lifting))
+        actions.register(ActionDefinition.builder(new UnmuteAction(lifting))
                 .permission(ModerationPermissions.UNMUTE)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId())))
-                .auditSummary(in -> "Unmuted " + PlayerNames.of(in.targetId()))
+                .auditSummary(in -> (in.number() == 0 ? "Unmuted " : "Lifted mute #" + in.number() + " of ") + PlayerNames.of(in.targetId()))
                 .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
         actions.register(ActionDefinition.builder(new RemoveWarnAction(punishmentService, lifting))
@@ -460,12 +460,12 @@ public final class ModerationModule implements Module {
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId()), in.warnId()))
                 .auditSummary(in -> "Removed warning #" + in.warnId() + " from " + PlayerNames.of(in.targetId()))
                 .build());
-        actions.register(ActionDefinition.builder(new UnfreezeAction(punishmentService, freezeRuntimeState, lifting))
+        actions.register(ActionDefinition.builder(new UnfreezeAction(freezeRuntimeState, lifting))
                 .permission(ModerationPermissions.UNFREEZE)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId())))
-                .auditSummary(in -> "Unfroze " + PlayerNames.of(in.targetId()))
+                .auditSummary(in -> (in.number() == 0 ? "Unfroze " : "Lifted freeze #" + in.number() + " of ") + PlayerNames.of(in.targetId()))
                 .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
 
@@ -572,7 +572,7 @@ public final class ModerationModule implements Module {
     private ModerationGuiContext registerGui(
             ModuleContext context, PunishmentService punishmentService, VanishService vanishService,
             GodmodeState godmodeState, CollisionState collisionState, StaffModeState staffModeState,
-            PunishmentTemplateService templates, PunishmentNoteRepository punishmentNotes) {
+            PunishmentTemplateService templates, Optional<PunishmentNoteRepository> punishmentNotes) {
         ModerationGuiContext guiContext = new ModerationGuiContext(
                 context.platform().guiFramework(), context.platform().messages(), context.platform().scheduler(),
                 punishmentService, context.platform().actionExecutor(), context.platform().settings(),
@@ -688,10 +688,33 @@ public final class ModerationModule implements Module {
                 }), ALT_SWEEP_TICKS, ALT_SWEEP_TICKS));
     }
 
+    /**
+     * The notes on punishments, empty if their table cannot be created. A
+     * migration registered in {@link #onLoad} that fails stops its module, and
+     * a server where nobody is banned any more is a high price for a missing
+     * note. Registered here it runs right away, and only the notes are off.
+     */
+    static Optional<PunishmentNoteRepository> punishmentNotes(ModuleContext context) {
+        var platform = context.platform();
+        try {
+            context.registerMigration(new PunishmentNotesMigration());
+            return Optional.of(new JdbcPunishmentNoteRepository(platform.storage().dataSource(), platform.scheduler()));
+        } catch (RuntimeException e) {
+            Throwable cause = e;
+            while (cause.getCause() != null) {
+                cause = cause.getCause();
+            }
+            context.logger().severe("Notes on punishments are off, because their database table could not be created: " + cause.getMessage()
+                    + " - bans, mutes and everything else work as always. The next start tries again.");
+            return Optional.empty();
+        }
+    }
+
     /** {@code /admin punishment}, the notes on punishments and the numbers it completes. */
     private static RecentNumbers registerPunishmentNotes(
-            ModuleContext context, ModerationCommands.Dependencies dependencies, PunishmentNoteRepository notes) {
-        context.registerAction(new AddPunishmentNoteAction(dependencies.punishments(), notes).definition(ID.key().name()));
+            ModuleContext context, ModerationCommands.Dependencies dependencies, Optional<PunishmentNoteRepository> notes) {
+        notes.ifPresent(table -> context.registerAction(
+                new AddPunishmentNoteAction(dependencies.punishments(), table).definition(ID.key().name())));
         RecentNumbers numbers = new RecentNumbers();
         context.subscribe(numbers);
         dependencies.punishments().newestNumbers(RecentNumbers.SIZE).thenAccept(numbers::addAll).exceptionally(error -> {

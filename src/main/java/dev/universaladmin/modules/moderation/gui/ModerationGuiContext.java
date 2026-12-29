@@ -24,6 +24,8 @@ import java.util.Optional;
  * builds exactly one instance and both passes it to this package's pages
  * and closes over it in the {@link ModeratePlayerMenuEntry}
  * it registers for the Players module to call into.
+ *
+ * @param punishmentNotes empty if the notes on punishments are off, because there is no table for them
  */
 public record ModerationGuiContext(
         GuiFramework framework,
@@ -38,7 +40,7 @@ public record ModerationGuiContext(
         StaffModeState staffModeState,
         PunishmentTemplateService templates,
         ServiceRegistry services,
-        PunishmentNoteRepository punishmentNotes) {
+        Optional<PunishmentNoteRepository> punishmentNotes) {
 
     /** The voice chat an extension connected, if any - only then can a mute be limited to the chat or the voice chat. */
     public Optional<VoiceChat> voiceChat() {

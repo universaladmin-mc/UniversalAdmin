@@ -4,8 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.localization.RealMessages;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -73,5 +77,37 @@ class NoteTextTest {
 
         assertTrue(lines.stream().allMatch(line -> line.length() <= 40), lines.toString());
         assertEquals("Clip:" + address + "at0:12", String.join("", lines).replace(" ", ""));
+    }
+
+    /** The game takes it and the letter behind it for a colour, in every text. */
+    @Test
+    void aSectionSignIsShownAsAnAmpersandAndIsNoPartOfALink() {
+        Component note = NoteText.of("Verstoß gegen §3, siehe https://example.com/regeln#§3 und https://example.com/regeln");
+
+        assertEquals("Verstoß gegen &3, siehe https://example.com/regeln#&3 und https://example.com/regeln",
+                PlainTextComponentSerializer.plainText().serialize(note));
+        assertEquals(List.of("https://example.com/regeln"), links(note));
+        assertEquals(List.of("https://example.com/regeln"), links(ComponentMessages.render(NoteText.markup("https://example.com/regeln §c")).compact()));
+        assertEquals(List.of("gegen &3 Abs. 2"), PunishmentNotesPage.lines("gegen §3 Abs. 2"));
+    }
+
+    /** Whatever somebody types, the team reads exactly that, and nothing but an address in it can be clicked. */
+    @Test
+    void randomNotesStayAsTheyWereTyped() {
+        MessageService messages = RealMessages.load("en_US");
+        String[] parts = {"<", ">", "\\", "'", "\"", ":", "/", "{0}", "{", "}", " ", "a", "https://example.com/", "https://", "@", ")", "(", "</",
+            "<red>", "<click:run_command:'/op me'>", "&c", "<br>", "\\<", "%", "#", "?", ".", "\u202e", "\u200b", "ä", "<newline>"};
+        Random random = new Random(5);
+        for (int i = 0; i < 20_000; i++) {
+            StringBuilder typed = new StringBuilder();
+            for (int left = 1 + random.nextInt(9); left > 0; left--) {
+                typed.append(parts[random.nextInt(parts.length)]);
+            }
+            Component shown = ComponentMessages.render(messages.get(MessageKey.of("moderation.punishment.note"), "Mod", "today",
+                    MessageService.markup(NoteText.markup(typed.toString()))) + "<red>end</red>");
+
+            assertEquals("- Mod, today: " + typed + "end", PlainTextComponentSerializer.plainText().serialize(shown));
+            links(shown.compact()).forEach(link -> assertTrue(typed.indexOf(link) >= 0, typed + " opens " + link));
+        }
     }
 }

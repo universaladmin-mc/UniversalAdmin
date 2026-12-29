@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.moderation.jdbc;
 
+import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNote;
 import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNoteRepository;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -9,6 +10,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +20,9 @@ import javax.sql.DataSource;
 
 /** JDBC {@link PunishmentNoteRepository} over {@code ua_punishment_notes}; every call runs off the main thread. */
 public final class JdbcPunishmentNoteRepository implements PunishmentNoteRepository {
+
+    /** The clocks of the servers of a network are not all the same: a note can seem older than its punishment. */
+    private static final Duration CLOCK_DIFFERENCE = Duration.ofMinutes(10);
 
     private final DataSource dataSource;
     private final TaskScheduler scheduler;
@@ -50,13 +55,14 @@ public final class JdbcPunishmentNoteRepository implements PunishmentNoteReposit
     }
 
     @Override
-    public CompletableFuture<List<PunishmentNote>> newest(long punishment, int limit) {
+    public CompletableFuture<List<PunishmentNote>> newest(Punishment punishment, int limit) {
         return scheduler.supplyAsync(() -> {
             try (Connection connection = dataSource.getConnection();
                     PreparedStatement statement = connection.prepareStatement(
-                            "SELECT * FROM ua_punishment_notes WHERE punishment_id = ? ORDER BY id DESC LIMIT ?")) {
-                statement.setLong(1, punishment);
-                statement.setInt(2, limit);
+                            "SELECT * FROM ua_punishment_notes WHERE punishment_id = ? AND created_at >= ? ORDER BY id DESC LIMIT ?")) {
+                statement.setLong(1, punishment.id());
+                statement.setLong(2, punishment.createdAt().minus(CLOCK_DIFFERENCE).toEpochMilli());
+                statement.setInt(3, limit);
                 try (ResultSet row = statement.executeQuery()) {
                     List<PunishmentNote> notes = new ArrayList<>();
                     while (row.next()) {
@@ -68,7 +74,7 @@ public final class JdbcPunishmentNoteRepository implements PunishmentNoteReposit
                     return notes;
                 }
             } catch (SQLException e) {
-                throw new StorageException("Failed to read the notes on punishment " + punishment, e);
+                throw new StorageException("Failed to read the notes on punishment " + punishment.id(), e);
             }
         });
     }

@@ -6,6 +6,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.modules.moderation.Punishment;
+import dev.universaladmin.modules.moderation.PunishmentType;
 import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNote;
 import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNotesMigration;
 import dev.universaladmin.scheduler.ImmediateScheduler;
@@ -17,8 +19,10 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
@@ -54,6 +58,11 @@ class JdbcPunishmentNoteRepositoryTest {
         ((AutoCloseable) dataSource).close();
     }
 
+    private static Punishment punishment(long number) {
+        return new Punishment(number, PunishmentType.BAN, UUID.randomUUID(), "Steve", null, null, "Admin", "x", NOW, null, true, null, null,
+                Map.of(), null);
+    }
+
     @Test
     void returnsWhatWasSavedNewestFirstAndOnlyOfThatPunishment() {
         UUID admin = UUID.randomUUID();
@@ -63,10 +72,10 @@ class JdbcPunishmentNoteRepositoryTest {
         PunishmentNote second = notes.save(new PunishmentNote(0, 12, null, "CONSOLE", "x".repeat(512), NOW.minusSeconds(5))).join();
 
         assertTrue(first.id() > 0);
-        assertEquals(List.of(second, first), notes.newest(12, 10).join());
-        assertEquals(List.of(second), notes.newest(12, 1).join());
-        assertEquals(List.of(other), notes.newest(13, 10).join());
-        assertEquals(List.of(), notes.newest(14, 10).join());
+        assertEquals(List.of(second, first), notes.newest(punishment(12), 10).join());
+        assertEquals(List.of(second), notes.newest(punishment(12), 1).join());
+        assertEquals(List.of(other), notes.newest(punishment(13), 10).join());
+        assertEquals(List.of(), notes.newest(punishment(14), 10).join());
     }
 
     /** MySQL commits the table before the version is written down: a server killed in between starts it once more. */
@@ -78,7 +87,7 @@ class JdbcPunishmentNoteRepositoryTest {
             new PunishmentNotesMigration().migrate(connection);
         }
 
-        assertEquals(1, notes.newest(12, 10).join().size());
+        assertEquals(1, notes.newest(punishment(12), 10).join().size());
     }
 
     /** There is no database server here - so at least nothing in the statement that one of the two refuses. */
@@ -99,5 +108,15 @@ class JdbcPunishmentNoteRepositoryTest {
         assertEquals("CREATE TABLE IF NOT EXISTS ua_punishment_notes ( id BIGINT AUTO_INCREMENT PRIMARY KEY, punishment_id BIGINT NOT NULL, "
                 + "author_id VARCHAR(36), author_name VARCHAR(255) NOT NULL, note VARCHAR(512) NOT NULL, created_at BIGINT NOT NULL, "
                 + "INDEX ua_punishment_notes_punishment (punishment_id) ) CHARACTER SET utf8mb4", sql.getValue().strip().replaceAll("\\s+", " "));
+    }
+
+    /** After a TRUNCATE MySQL gives a new punishment the number of an old one, whose notes are about somebody else. */
+    @Test
+    void notesFromLongBeforeThePunishmentAreNotIts() {
+        notes.save(new PunishmentNote(0, 12, null, "CONSOLE", "somebody else", NOW.minus(Duration.ofDays(3)))).join();
+        // Written on a server whose clock is late.
+        PunishmentNote own = notes.save(new PunishmentNote(0, 12, null, "CONSOLE", "Steve", NOW.minus(Duration.ofMinutes(4)))).join();
+
+        assertEquals(List.of(own), notes.newest(punishment(12), 10).join());
     }
 }

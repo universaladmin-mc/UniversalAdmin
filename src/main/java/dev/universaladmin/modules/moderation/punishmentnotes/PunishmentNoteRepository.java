@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.moderation.punishmentnotes;
 
+import dev.universaladmin.modules.moderation.Punishment;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -8,6 +9,10 @@ public interface PunishmentNoteRepository {
 
     CompletableFuture<PunishmentNote> save(PunishmentNote note);
 
-    /** The {@code limit} newest notes on the punishment with the number {@code punishment}, newest first. */
-    CompletableFuture<List<PunishmentNote>> newest(long punishment, int limit);
+    /**
+     * The {@code limit} newest notes on {@code punishment}, newest first.
+     * Notes from before the punishment belong to another one that had its
+     * number: a database whose punishments were emptied counts from 1 again.
+     */
+    CompletableFuture<List<PunishmentNote>> newest(Punishment punishment, int limit);
 }

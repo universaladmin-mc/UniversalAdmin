@@ -35,7 +35,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.settings.manage` | op | Settings GUI and `/admin settings` |
 | **Players** | | |
 | `universaladmin.players.view` | op | Player browser, profiles, `/admin info` |
-| `universaladmin.players.ip` | op | See a player's IP address |
+| `universaladmin.players.ip` | op | See a player's IP address, and that of an imported IP ban without a player |
 | `universaladmin.players.teleport` | op | Teleport to/with players |
 | `universaladmin.players.heal` / `.feed` / `.extinguish` | op | Heal, feed, extinguish |
 | `universaladmin.players.effects.add` / `.remove` / `.clear` | op | Potion effects |

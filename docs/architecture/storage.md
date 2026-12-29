@@ -169,7 +169,10 @@ A version is unique within its namespace:
   Everything else runs. The next start tries again. `MigrationRunner` knows
   whom to put it down to because `ModuleContext#registerMigration` registers
   every migration for its module, so a namespace needs no further
-  declaration. Two modules sharing one would both fail.
+  declaration. Two modules sharing one would both fail. A module that can do
+  without a table registers that migration in `onEnable` and catches the
+  failure, like moderation for the notes on punishments
+  ([ADR 0040](decisions/0040-punishment-numbers-and-notes.md)).
 - **In the namespace of an extension:** the same for the extension's module.
   It is not tried again until the next start, or until the extension is
   loaded anew.

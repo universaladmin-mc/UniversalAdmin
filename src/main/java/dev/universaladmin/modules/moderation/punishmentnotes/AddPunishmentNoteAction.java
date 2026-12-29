@@ -28,7 +28,9 @@ public final class AddPunishmentNoteAction implements Action<AddPunishmentNoteAc
     public record Input(long punishment, UUID targetId, String targetName, String text) {
 
         public static Input on(Punishment punishment, String text) {
-            return new Input(punishment.id(), punishment.targetId(), punishment.targetLastKnownName(), text);
+            // The audit log keeps the name, and an IP ban without a player is called like its address.
+            return new Input(punishment.id(), punishment.targetId(),
+                    punishment.withoutPlayer() ? "IP address" : punishment.targetLastKnownName(), text);
         }
     }
 
@@ -46,6 +48,8 @@ public final class AddPunishmentNoteAction implements Action<AddPunishmentNoteAc
                 .permission(ModerationPermissions.NOTES)
                 .module(module)
                 .target(input -> Optional.of(ActionTarget.player(input.targetId(), input.targetName())))
+                // They do not see the notes on their own punishment either.
+                .forbidSelfTarget()
                 .validator((context, input) -> objection(input.text() == null ? "" : input.text().trim()))
                 .auditArgs(input -> List.of(input.punishment(), input.text()))
                 .auditSummary(input -> "Wrote a note on punishment #" + input.punishment() + ": " + input.text())

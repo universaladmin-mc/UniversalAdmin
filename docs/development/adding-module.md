@@ -86,7 +86,9 @@ instead, the table doesn't exist yet at the point where that same
 triggers a database read immediately when built (even asynchronously/
 fire-and-forget), that's a guaranteed `no such table` error, not a
 theoretical risk (see
-[docs/architecture/threading.md](../architecture/threading.md)).
+[docs/architecture/threading.md](../architecture/threading.md)). The exception
+is a table the module can do without, see
+[storage.md](../architecture/storage.md#when-a-migration-fails).
 
 ```java
 public final class PlayersModule implements Module {
