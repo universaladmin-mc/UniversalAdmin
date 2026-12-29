@@ -29,7 +29,7 @@ public record ActionTarget(String type, String id, String displayName) {
      * @since 2.1
      */
     public UUID playerId() {
-        if (!PLAYER_TYPE.equals(type)) {
+        if (!PLAYER_TYPE.equals(type) || id == null) {
             return null;
         }
         try {

@@ -92,7 +92,8 @@ public final class DataBackup {
     /** " (606 MB)" - whoever waits for a large database should know why. */
     private String size(YamlConfiguration settings) throws IOException {
         Path database = database(settings);
-        return usesSqlite(settings) && Files.isRegularFile(database) ? " (" + Files.size(database) / (1024 * 1024) + " MB)" : "";
+        long megabytes = usesSqlite(settings) && Files.isRegularFile(database) ? Files.size(database) / (1024 * 1024) : 0;
+        return megabytes > 0 ? " (" + megabytes + " MB)" : "";
     }
 
     private Path database(YamlConfiguration settings) {
