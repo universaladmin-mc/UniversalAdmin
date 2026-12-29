@@ -130,6 +130,11 @@ public final class TicketsModule implements Module {
 - **No hard-coded texts.** Use `MessageKey`s with your own prefix
   (`tickets.closed`) and ship `lang/en_US.yml` in your jar. String arguments
   are escaped automatically, so player input can never inject formatting.
+- **An error costs your button, not the menu** (since 2.5). If your
+  `PlayerMenuEntry`, `StatusToggle` or main menu button throws, it is left out
+  or shown in grey, whoever clicks it is told that it does not work, and the
+  cause is in the server log once. Do not rely on it: check in `visible(...)`
+  whether another plugin that you need is there.
 - **Own namespace everywhere:** module/action/page ids (`tickets:...`),
   permission nodes (`tickets.close`), lang keys, table names
   (`tickets_...`).

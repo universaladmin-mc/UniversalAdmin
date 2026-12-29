@@ -495,6 +495,11 @@ See "Rules for Every Page" and
 - **`GuiLore`**: `wrap(text)` breaks a text into lore lines, `fit(lore)` does it
   for lines that are too wide - `GuiItem` calls it for every item. A page has
   `wrapped(key, args)`.
+- **An entry that throws costs itself, not the page**: `PlayerMenuRegistry`
+  hands out guarded entries (`GuardedPlayerMenuEntry`), and the main menu asks
+  modules and switches through `Contributed`. One that fails is left out or
+  grey, with one warning per entry and cause in the log. Whatever else the core
+  draws for somebody else should go through `Contributed`, too.
 - **Icons have our text only**: `GuiItem.of` and `#playerHead` hide what the
   game writes into a tooltip on its own, such as the attack damage of a sword.
   To show a real item with everything it says, use `new GuiItem(itemStack)`.

@@ -1,6 +1,8 @@
 package dev.universaladmin.e2e;
 
 import io.papermc.paper.inventory.tooltip.TooltipContext;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +31,9 @@ import org.bukkit.plugin.java.JavaPlugin;
  * <p>It also tells what the game writes into a tooltip below the text of a menu, as the client would show it:
  * {@code e2e tooltips <player>} for the menu a player has open, {@code e2e icons} for every item there is, made
  * into an icon by the plugin.
+ *
+ * <p>{@code e2e broken <visible|icon|click>} is an extension whose button on every profile throws there, as it does
+ * once a plugin it needs is disabled; {@code e2e broken <visible|icon|click> off} takes the button away.
  */
 public final class HelperPlugin extends JavaPlugin implements Listener {
 
@@ -99,7 +104,42 @@ public final class HelperPlugin extends JavaPlugin implements Listener {
             }
             return true;
         }
+        if (args.length >= 2 && args[0].equals("broken")) {
+            try {
+                broken(args[1], args.length == 2);
+            } catch (ReflectiveOperationException e) {
+                sender.sendMessage(e.toString());
+            }
+            return true;
+        }
         return false;
+    }
+
+    private void broken(String part, boolean on) throws ReflectiveOperationException {
+        ClassLoader loader = getServer().getPluginManager().getPlugin("UniversalAdmin").getClass().getClassLoader();
+        Class<?> entries = loader.loadClass("dev.universaladmin.gui.PlayerMenuEntry");
+        Class<?> items = loader.loadClass("dev.universaladmin.gui.GuiItem");
+        Class<?> api = loader.loadClass("dev.universaladmin.core.UniversalAdmin");
+        Object plugin = loader.loadClass("dev.universaladmin.core.UniversalAdminProvider").getMethod("get").invoke(null);
+        Object registry = api.getMethod("playerMenu").invoke(plugin);
+        String id = "e2e:broken-" + part;
+        if (!on) {
+            registry.getClass().getMethod("unregister", String.class).invoke(registry, id);
+            return;
+        }
+        Object entry = Proxy.newProxyInstance(loader, new Class<?>[] {entries}, (proxy, method, values) -> {
+            if (method.getName().equals(part) || method.getName().equals("onClick")) {
+                throw new NoClassDefFoundError("gone/" + part);
+            }
+            return switch (method.getName()) {
+                case "id" -> id;
+                case "permission" -> null;
+                case "icon" -> items.getMethod("of", Material.class, Component.class)
+                        .invoke(null, Material.STONE, Component.text("Broken " + part));
+                default -> InvocationHandler.invokeDefault(proxy, method, values);
+            };
+        });
+        registry.getClass().getMethod("register", entries).invoke(registry, entry);
     }
 
     private static Optional<String> addedByTheGame(ItemStack item, Player viewer) {

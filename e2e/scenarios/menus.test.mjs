@@ -261,6 +261,30 @@ suite('menus', ({ server, scenario }) => {
     assert.deepEqual(silent.map(item => item.name), [])
   })
 
+  scenario('an extension whose button throws does not take the profile away, and is in the log once', async () => {
+    const admin = await server.join('BrokenAdmin', { op: true })
+    await server.join('BrokenGuest')
+    const since = server.log.length
+    const said = part => server.log.slice(since).filter(({ text }) => text.includes(`Profile button e2e:broken-${part} failed`)).length
+    // Both places for extensions on a profile are taken by one that throws, the third is not there at all.
+    for (const part of ['visible', 'icon', 'click']) assert.equal(await server.query(`e2e broken ${part}`), '')
+    try {
+      for (let round = 0; round < 2; round++) {
+        await admin.open('/punish BrokenGuest', t('moderation.gui.moderate.title', 'BrokenGuest'))
+        await admin.menu.open(t('moderation.gui.moderate.profile', 'BrokenGuest'), /^BrokenGuest$/)
+        for (const kind of ['kick', 'ban', 'freeze']) await admin.menu.find(t(`moderation.gui.moderate.${kind}`))
+        await admin.menu.find(t('gui.broken.name'))
+        assert.equal(admin.menu.item('Broken visible'), undefined)
+      }
+      const clicked = admin.now()
+      await admin.menu.click('Broken click')
+      await admin.sees(t('gui.broken.click'), { since: clicked })
+      assert.deepEqual(['visible', 'icon', 'click'].map(said), [1, 1, 1])
+    } finally {
+      for (const part of ['visible', 'icon', 'click']) await server.query(`e2e broken ${part} off`)
+    }
+  })
+
   // Later versions leave a menu open when its player is teleported: there this would prove nothing.
   if (MINECRAFT_VERSION === '1.21.7') {
     scenario('a teleport closes the menu, and afterwards the page is there again', async () => {

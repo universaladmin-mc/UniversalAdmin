@@ -29,6 +29,7 @@ import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.core.UniversalAdmin;
 import dev.universaladmin.core.UniversalAdminProvider;
 import dev.universaladmin.gui.FindPlayer;
+import dev.universaladmin.gui.GuardedPlayerMenuEntry;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiListener;
 import dev.universaladmin.gui.GuiObjections;
@@ -365,7 +366,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
 
         UniversalAdmin platform = new UniversalAdminPlatform(
                 this, getPluginMeta().getVersion(), startedAt, getLogger(), settingRegistry, settingsService,
-                scheduler, storage, services, actions, actionExecutor, guiPages, guiFramework, new PlayerMenuRegistry(), statusToggles,
+                scheduler, storage, services, actions, actionExecutor, guiPages, guiFramework,
+                new PlayerMenuRegistry(entry -> new GuardedPlayerMenuEntry(entry, messages, getLogger())), statusToggles,
                 new TaskKindRegistry(), new CommandRegistry(), extensions, permissions, moduleRegistry, auditService, messages, notifications, network);
 
         // First of two migration runs (see the second one in onEnable(),

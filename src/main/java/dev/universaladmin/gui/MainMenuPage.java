@@ -23,11 +23,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
@@ -77,7 +74,8 @@ public final class MainMenuPage extends AbstractGuiPage {
     private final ServiceRegistry services;
     private final NetworkService network;
     private final FindPlayer findPlayer;
-    private final Set<String> failedToggles = ConcurrentHashMap.newKeySet();
+    /** One module's button or switch must not take the whole menu away. */
+    private final Contributed contributed;
 
     public MainMenuPage(GuiFramework framework, MessageService messages, ModuleRegistry moduleRegistry, GuiRegistry guiPages,
             StatusToggleRegistry toggles, ServiceRegistry services, NetworkService network, FindPlayer findPlayer) {
@@ -88,6 +86,7 @@ public final class MainMenuPage extends AbstractGuiPage {
         this.services = services;
         this.network = network;
         this.findPlayer = findPlayer;
+        this.contributed = new Contributed(messages, LOGGER);
     }
 
     /** Players online, TPS, open reports and your own switches change while you look. */
@@ -230,9 +229,13 @@ public final class MainMenuPage extends AbstractGuiPage {
                 .filter(descriptor -> descriptor.opensFor(viewer))
                 // Whoever gets "Staff & rights" finds the ranks there - one door is enough.
                 .filter(descriptor -> !(descriptor.homePage().equals(TeamHelpPage.RANKS) && viewer.hasPermission(TEAM_PERMISSION.value())))
-                .map(descriptor -> new Entry(descriptor.menuGroup(), descriptor.menuOrder(), descriptor.displayName(),
-                        GuiButton.of(item(descriptor), ctx -> guiPages.get(descriptor.homePage())
-                                .filter(page -> descriptor.opensFor(ctx.viewer())).ifPresent(ctx::open))));
+                .map(descriptor -> {
+                    String name = "Main menu button of " + descriptor.id();
+                    return new Entry(descriptor.menuGroup(), descriptor.menuOrder(), descriptor.displayName(),
+                            GuiButton.of(contributed.ask(name, () -> item(descriptor), contributed::broken),
+                                    contributed.click(name, ctx -> guiPages.get(descriptor.homePage())
+                                            .filter(page -> descriptor.opensFor(ctx.viewer())).ifPresent(ctx::open))));
+                });
     }
 
     /** What belongs to no module. */
@@ -266,7 +269,8 @@ public final class MainMenuPage extends AbstractGuiPage {
 
     private void renderToggles(GuiView view, Player viewer) {
         List<StatusToggle> visible = toggles.toggles().stream()
-                .filter(toggle -> toggle.permission() == null || viewer.hasPermission(toggle.permission().value()))
+                .filter(toggle -> contributed.ask(name(toggle),
+                        () -> toggle.permission() == null || viewer.hasPermission(toggle.permission().value()), () -> false))
                 .toList();
         if (visible.isEmpty()) {
             return;
@@ -277,30 +281,26 @@ public final class MainMenuPage extends AbstractGuiPage {
             if (slot > GuiLayout.TOOL_RIGHT_3) {
                 break;
             }
-            boolean on;
-            Component label;
-            Component hint;
-            try {
-                on = toggle.active(viewer);
-                label = toggle.label(viewer);
-                hint = toggle.hint(viewer);
-            } catch (RuntimeException | LinkageError failure) {
-                // One extension's switch must not take the whole menu away.
-                // Said once: the menu is drawn again every second.
-                if (failedToggles.add(toggle.id())) {
-                    LOGGER.log(Level.WARNING, "Status toggle " + toggle.id() + " failed and is left out of the menu", failure);
-                }
+            GuiItem item = contributed.ask(name(toggle), () -> toggleItem(toggle, viewer), () -> null);
+            if (item == null) {
                 continue;
             }
-            GuiItem item = GuiItem.of(on ? Material.LIME_DYE : Material.GRAY_DYE,
-                    text(on ? "gui.main-menu.toggle-on" : "gui.main-menu.toggle-off", PlainTextComponentSerializer.plainText().serialize(label)),
-                    toggleLore(toggle, on, hint));
-            view.place(slot++, GuiButton.of(item, ctx -> toggle.toggle(ctx, () -> {
+            view.place(slot++, GuiButton.of(item, contributed.click(name(toggle), ctx -> toggle.toggle(ctx, () -> {
                 if (ctx.viewer().isOnline()) {
                     this.open(ctx.viewer());
                 }
-            })), viewer);
+            }))), viewer);
         }
+    }
+
+    private static String name(StatusToggle toggle) {
+        return "Status toggle " + toggle.id();
+    }
+
+    private GuiItem toggleItem(StatusToggle toggle, Player viewer) {
+        boolean on = toggle.active(viewer);
+        return GuiItem.of(on ? Material.LIME_DYE : Material.GRAY_DYE, text(on ? "gui.main-menu.toggle-on" : "gui.main-menu.toggle-off",
+                PlainTextComponentSerializer.plainText().serialize(toggle.label(viewer))), toggleLore(toggle, on, toggle.hint(viewer)));
     }
 
     /**

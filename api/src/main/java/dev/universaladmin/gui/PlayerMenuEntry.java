@@ -18,6 +18,9 @@ import org.bukkit.entity.Player;
  *
  * <p>Like any GUI button, {@link #permission()} only hides the button - the
  * page or action it leads to must authorize on its own.
+ *
+ * <p>An entry that throws costs its own button only (since 2.5): it is left
+ * out or shown in grey, and the cause is in the server log once.
  */
 public interface PlayerMenuEntry {
 

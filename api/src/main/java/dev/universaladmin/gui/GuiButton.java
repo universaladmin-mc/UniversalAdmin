@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiFunction;
+import java.util.function.UnaryOperator;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 
@@ -137,6 +138,11 @@ public final class GuiButton {
      */
     public GuiButton withItem(GuiItem item) {
         return new GuiButton(item, permission, onClick, questions);
+    }
+
+    /** This button with {@code around} its click handler in place of the handler. */
+    GuiButton around(UnaryOperator<ClickHandler> around) {
+        return new GuiButton(item, permission, around.apply(onClick), questions);
     }
 
     @FunctionalInterface

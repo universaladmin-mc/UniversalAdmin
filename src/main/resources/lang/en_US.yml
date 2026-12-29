@@ -1868,6 +1868,10 @@ gui:
     online: "<white>Somebody who is online"
     everything: "<yellow>All again"
     not-set: "<gray>No filter is set."
+  broken:
+    name: "<gray>Not available right now"
+    hint: "<gray>This button does not work at the moment. The server log says why."
+    click: "<red>That does not work at the moment. The server log says why."
 
 error:
   no-permission: "<red>You do not have permission to do that."
