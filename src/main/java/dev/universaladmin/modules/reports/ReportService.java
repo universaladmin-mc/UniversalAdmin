@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Business rules for player reports: who may file one (not about yourself,
@@ -78,12 +79,9 @@ public final class ReportService {
             return CompletableFuture.completedFuture(new CreateResult.Rejected(Rejection.SELF, Duration.ZERO));
         }
         Instant now = clock.instant();
-        Instant last = lastReportAt.get(draft.reporterId());
-        if (last != null && !cooldown.isZero()) {
-            Duration elapsed = Duration.between(last, now);
-            if (elapsed.compareTo(cooldown) < 0) {
-                return CompletableFuture.completedFuture(new CreateResult.Rejected(Rejection.COOLDOWN, cooldown.minus(elapsed)));
-            }
+        Duration wait = startCooldown(draft.reporterId(), now, cooldown);
+        if (wait.isPositive()) {
+            return CompletableFuture.completedFuture(new CreateResult.Rejected(Rejection.COOLDOWN, wait));
         }
         CompletableFuture<Integer> openCount = maxOpen > 0
                 ? repository.countOpenByReporter(draft.reporterId())
@@ -92,9 +90,30 @@ public final class ReportService {
             if (maxOpen > 0 && open >= maxOpen) {
                 return CompletableFuture.<CreateResult>completedFuture(new CreateResult.Rejected(Rejection.TOO_MANY_OPEN, Duration.ZERO));
             }
-            lastReportAt.put(draft.reporterId(), now);
-            return repository.save(draft).thenApply(CreateResult.Created::new);
+            return repository.save(draft).<CreateResult>thenApply(CreateResult.Created::new);
+        }).whenComplete((result, error) -> {
+            if (error != null || result instanceof CreateResult.Rejected) {
+                lastReportAt.remove(draft.reporterId(), now);
+            }
         });
+    }
+
+    /**
+     * Starts the cooldown, or says how much of the last one is left. Before
+     * the database is asked, so that two reports at the same moment do not
+     * both find it over; {@link #create} takes it back if nothing was filed.
+     */
+    private Duration startCooldown(UUID reporterId, Instant now, Duration cooldown) {
+        AtomicReference<Duration> wait = new AtomicReference<>(Duration.ZERO);
+        lastReportAt.compute(reporterId, (id, last) -> {
+            Duration left = last == null ? Duration.ZERO : cooldown.minus(Duration.between(last, now));
+            if (left.isPositive()) {
+                wait.set(left);
+                return last;
+            }
+            return now;
+        });
+        return wait.get();
     }
 
     /** Marks an open report as being handled by a staff member. Re-claiming a claimed report hands it over. */
@@ -107,7 +126,7 @@ public final class ReportService {
             if (!report.status().isOpen()) {
                 return CompletableFuture.<UpdateResult>completedFuture(new UpdateResult.AlreadyClosed(report));
             }
-            return repository.save(report.claim(staffId, staffName, clock.instant())).thenApply(UpdateResult.Updated::new);
+            return store(report.claim(staffId, staffName, clock.instant()));
         });
     }
 
@@ -121,8 +140,17 @@ public final class ReportService {
             if (!report.status().isOpen()) {
                 return CompletableFuture.<UpdateResult>completedFuture(new UpdateResult.AlreadyClosed(report));
             }
-            return repository.save(report.close(status, staffId, staffName, note, clock.instant())).thenApply(UpdateResult.Updated::new);
+            return store(report.close(status, staffId, staffName, note, clock.instant()));
         });
+    }
+
+    /** Another staff member - here or on another server - may have closed it since it was read: theirs stands. */
+    private CompletableFuture<UpdateResult> store(Report changed) {
+        return repository.updateIfOpen(changed).thenCompose(stored -> stored
+                ? CompletableFuture.<UpdateResult>completedFuture(new UpdateResult.Updated(changed))
+                : repository.findById(changed.id()).thenApply(current -> current.isEmpty()
+                        ? new UpdateResult.NotFound()
+                        : new UpdateResult.AlreadyClosed(current.get())));
     }
 
     public CompletableFuture<Optional<Report>> find(long id) {

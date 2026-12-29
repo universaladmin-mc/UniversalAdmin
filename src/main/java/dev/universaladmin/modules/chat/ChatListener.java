@@ -13,18 +13,23 @@ import dev.universaladmin.modules.chat.action.ChatActions;
 import dev.universaladmin.permission.bukkit.PermissiblePermissionEvaluator;
 import dev.universaladmin.settings.SettingsService;
 import io.papermc.paper.event.player.AsyncChatEvent;
+import java.util.Locale;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 /**
  * Translates chat events into {@link ChatService} decisions: staff chat
  * (toggled, or a message starting with {@code chat.staff-chat.prefix}) is
  * routed to {@link ChatActions#STAFF_MESSAGE}; chat lock and slow mode
- * cancel a public message with a short explanation. Runs early (LOW) so
+ * cancel a public message ({@code /me} included) with a short explanation. Runs early (LOW) so
  * staff chat never reaches public chat, and before the Moderation module's
  * mute check, which skips messages already cancelled here.
  */
@@ -60,6 +65,28 @@ public final class ChatListener implements Listener {
             }
         }
 
+        applyRules(player, event);
+    }
+
+    /** {@code /me} says something to everyone, too - chat lock and slow mode apply to it as to a message. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onCommand(PlayerCommandPreprocessEvent event) {
+        if ((chat.locked() || !chat.slowMode().isZero()) && isEmote(event.getMessage())) {
+            applyRules(event.getPlayer(), event);
+        }
+    }
+
+    /** As typed ({@code /minecraft:me} included), or another plugin's alias of a command named {@code me}. */
+    private static boolean isEmote(String message) {
+        String typed = message.substring(1).trim().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        if (typed.substring(typed.indexOf(':') + 1).equals("me")) {
+            return true;
+        }
+        Command command = Bukkit.getCommandMap().getCommand(typed);
+        return command != null && command.getName().equalsIgnoreCase("me");
+    }
+
+    private void applyRules(Player player, Cancellable event) {
         switch (chat.check(player.getUniqueId(), player.hasPermission(ChatPermissions.BYPASS.value()))) {
             case ChatService.Decision.Allowed allowed -> {
             }

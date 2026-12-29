@@ -27,6 +27,12 @@ public final class JdbcReportRepository implements ReportRepository {
     private static final String COLUMNS = "reporter_id, reporter_name, target_id, target_name, reason, status, "
             + "handler_id, handler_name, resolution, world, x, y, z, created_at, updated_at, server";
 
+    private static final String UPDATE = """
+            UPDATE ua_reports SET reporter_id = ?, reporter_name = ?, target_id = ?, target_name = ?, reason = ?,
+                status = ?, handler_id = ?, handler_name = ?, resolution = ?, world = ?, x = ?, y = ?, z = ?,
+                created_at = ?, updated_at = ?, server = ?
+            WHERE id = ?""";
+
     private final DataSource dataSource;
     private final TaskScheduler scheduler;
 
@@ -123,17 +129,28 @@ public final class JdbcReportRepository implements ReportRepository {
     }
 
     private Report update(Connection connection, Report report) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement("""
-                UPDATE ua_reports SET reporter_id = ?, reporter_name = ?, target_id = ?, target_name = ?, reason = ?,
-                    status = ?, handler_id = ?, handler_name = ?, resolution = ?, world = ?, x = ?, y = ?, z = ?,
-                    created_at = ?, updated_at = ?, server = ?
-                WHERE id = ?
-                """)) {
+        try (PreparedStatement statement = connection.prepareStatement(UPDATE)) {
             bind(statement, report);
             statement.setLong(17, report.id());
             statement.executeUpdate();
             return report;
         }
+    }
+
+    @Override
+    public CompletableFuture<Boolean> updateIfOpen(Report report) {
+        return scheduler.supplyAsync(() -> {
+            try (Connection connection = dataSource.getConnection();
+                    PreparedStatement statement = connection.prepareStatement(UPDATE + " AND status IN (?, ?)")) {
+                bind(statement, report);
+                statement.setLong(17, report.id());
+                statement.setString(18, ReportStatus.OPEN.name());
+                statement.setString(19, ReportStatus.CLAIMED.name());
+                return statement.executeUpdate() > 0;
+            } catch (SQLException e) {
+                throw new StorageException("Failed to update report " + report.id(), e);
+            }
+        });
     }
 
     private static void bind(PreparedStatement statement, Report report) throws SQLException {
