@@ -73,6 +73,14 @@ JSON library (see docs/development/architecture-rules.md's "Dependencies" sectio
 anything sensitive in metadata (passwords, tokens, full chat logs) - it is
 visible to anyone with `universaladmin.audit.details`.
 
+Two kinds of keys are shown in the sentence of an entry instead of its
+details: `arg.0`, `arg.1`, ... fill the placeholders of the text, and `number`
+(`AuditDetails.NUMBER`, since 2.5) comes behind it as `#1234` - punishments
+store theirs there, several separated by commas. If only one punishment was
+lifted by its number, the entry has a sentence that says so ("Mod lifted ban #12
+of Steve", `.text-number` instead of `.text`): the player may still be banned
+because of another one.
+
 ## Querying
 
 `AuditService#query(AuditQuery)` supports filtering by actor, target,

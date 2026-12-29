@@ -1,8 +1,8 @@
 package dev.universaladmin.update;
 
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.notification.AlertKind;
 import dev.universaladmin.notification.NotificationService;
-import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
@@ -45,12 +45,12 @@ public final class UpdateCheckBootstrap implements AutoCloseable {
             UpdateStager stager,
             NotificationService notifications,
             MessageService messages,
-            PermissionNode notifyPermission,
+            AlertKind alert,
             RandomGenerator random,
             Logger logger) {
         Objects.requireNonNull(random, "random");
         UpdateCheckService service = new UpdateCheckService(
-                settings, taskScheduler, targets, clients, stager, notifications, messages, notifyPermission, logger);
+                settings, taskScheduler, targets, clients, stager, notifications, messages, alert, logger);
 
         Duration interval = settings.get(CoreSettings.UPDATE_CHECK_INTERVAL);
         UpdateCheckScheduler scheduler = new UpdateCheckScheduler(service, interval, random, logger);

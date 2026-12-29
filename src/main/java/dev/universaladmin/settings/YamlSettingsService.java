@@ -147,6 +147,46 @@ public final class YamlSettingsService implements SettingsService {
                 definition.sensitive() ? "******" : definition.type().format(saved), true));
     }
 
+    /**
+     * A value in {@code config.yml} that cannot be used - a typing mistake,
+     * or out of range - so that another one applies.
+     *
+     * @param used what applies now, {@code null} for a sensitive setting
+     * @param next what applies after a restart, the same as {@code used} for most
+     */
+    public record UnusableValue(SettingDefinition<?> definition, String used, String next) {
+    }
+
+    /** Every {@link UnusableValue}, as the file was last read. */
+    public synchronized List<UnusableValue> unusableValues() {
+        FileConfiguration config = configSupplier.get();
+        List<UnusableValue> unusable = new ArrayList<>();
+        for (SettingDefinition<?> definition : registry.all()) {
+            unusable(config, definition).ifPresent(unusable::add);
+        }
+        return List.copyOf(unusable);
+    }
+
+    private <T> Optional<UnusableValue> unusable(FileConfiguration config, SettingDefinition<T> definition) {
+        String path = definition.key().configPath();
+        if (!config.isSet(path) || usable(definition, config.get(path))) {
+            return Optional.empty();
+        }
+        if (definition.sensitive()) {
+            return Optional.of(new UnusableValue(definition, null, null));
+        }
+        return Optional.of(new UnusableValue(definition, definition.type().format(get(definition.key())),
+                definition.type().format(insteadOfUnusable(definition).orElse(definition.defaultValue()))));
+    }
+
+    private static <T> boolean usable(SettingDefinition<T> definition, Object raw) {
+        try {
+            return definition.validator().validate(definition.type().parse(raw)).isEmpty();
+        } catch (SettingParseException | RuntimeException e) {
+            return false; // was reported when the file was read
+        }
+    }
+
     private <T> SettingChange write(SettingDefinition<T> definition, String rawValue) throws SettingParseException {
         T parsed = definition.type().parseText(rawValue);
         var validationError = definition.validator().validate(parsed);
@@ -251,20 +291,24 @@ public final class YamlSettingsService implements SettingsService {
 
     /** The value instead of one that cannot be used, after telling the owner. */
     private <T> T fallback(SettingDefinition<T> definition, String problem, List<String> errors) {
-        T value = definition.defaultValue();
-        String used = "Using default (" + value + ").";
-        Optional<Object> other = ConfigCompletion.valueIfUnusable(definition.key().configPath());
-        if (other.isPresent()) {
-            try {
-                value = definition.type().parse(other.get());
-                used = "Using " + value + " until this is corrected.";
-            } catch (SettingParseException e) {
-                throw new IllegalStateException("The update value of " + definition.key() + " does not fit", e);
-            }
-        }
-        String message = problem + " " + used;
+        Optional<T> other = insteadOfUnusable(definition);
+        T value = other.orElse(definition.defaultValue());
+        String message = problem + (other.isPresent() ? " Using " + value + " until this is corrected." : " Using default (" + value + ").");
         errors.add(message);
         logger.warning(message);
         return value;
+    }
+
+    /** For the few settings where the default would be the wrong thing to fall back to. */
+    private static <T> Optional<T> insteadOfUnusable(SettingDefinition<T> definition) {
+        Optional<Object> other = ConfigCompletion.valueIfUnusable(definition.key().configPath());
+        if (other.isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(definition.type().parse(other.get()));
+        } catch (SettingParseException e) {
+            throw new IllegalStateException("The update value of " + definition.key() + " does not fit", e);
+        }
     }
 }

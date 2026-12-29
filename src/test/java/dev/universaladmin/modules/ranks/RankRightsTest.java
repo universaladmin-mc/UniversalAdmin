@@ -57,16 +57,17 @@ class RankRightsTest {
     @Test
     void whatCameLaterIsAddedByTheOwner() {
         RightsVersion schedule = new RightsVersion(2, 4);
+        assertEquals(List.of(), added(StaffRank.HELPER, RankRights.FIRST, schedule));
         assertEquals(List.of("schedule.view"), added(StaffRank.MODERATOR, RankRights.FIRST, schedule));
         assertEquals(List.of("schedule.view", "schedule.manage"), added(StaffRank.ADMIN, RankRights.FIRST, schedule));
         assertEquals(List.of("schedule.view", "schedule.manage", "schedule.commands", "schedule.network"),
                 added(StaffRank.OWNER, RankRights.FIRST, schedule));
-        assertEquals(List.of(), added(StaffRank.HELPER, RankRights.FIRST, schedule));
 
         RightsVersion menus = new RightsVersion(2, 5);
+        assertEquals(List.of(), added(StaffRank.HELPER, schedule, menus));
         assertEquals(List.of(), added(StaffRank.MODERATOR, schedule, menus));
-        assertEquals(List.of("performance.teleport"), added(StaffRank.ADMIN, schedule, menus));
-        assertEquals(List.of("performance.teleport"), added(StaffRank.OWNER, schedule, menus));
+        assertEquals(List.of("performance.teleport", "doctor"), added(StaffRank.ADMIN, schedule, menus));
+        assertEquals(List.of("performance.teleport", "doctor"), added(StaffRank.OWNER, schedule, menus));
         for (StaffRank rank : StaffRank.values()) {
             assertEquals(rank.rights(), rank.rights(RankRights.NEWEST));
         }

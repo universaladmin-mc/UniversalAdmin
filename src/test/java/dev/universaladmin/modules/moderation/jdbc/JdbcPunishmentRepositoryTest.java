@@ -93,6 +93,26 @@ class JdbcPunishmentRepositoryTest {
         }
     }
 
+    /** The number players and staff refer to: nobody may ever find another punishment under it. */
+    @Test
+    void aNumberIsNeverGivenOutAgain(@TempDir Path dir) throws Exception {
+        DataSource dataSource = openDatabase(dir, "numbers.db");
+        try {
+            JdbcPunishmentRepository repository = new JdbcPunishmentRepository(dataSource, IMMEDIATE);
+            for (int i = 0; i < 3; i++) {
+                repository.save(Punishment.kick(UUID.randomUUID(), "Steve", null, "Mod", "Spam", null)).join();
+            }
+            assertEquals(List.of(3L, 2L), repository.newestIds(2).join());
+
+            repository.deleteById(3L).join();
+
+            assertEquals(4, repository.save(Punishment.kick(UUID.randomUUID(), "Steve", null, "Mod", "Spam", null)).join().id());
+            assertEquals(List.of(4L, 2L, 1L), repository.newestIds(10).join());
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
     @Test
     void storesTheTemplateAndFindsOnlyTemplatePunishmentsOfTheTarget(@TempDir Path dir) throws Exception {
         DataSource dataSource = openDatabase(dir, "templates.db");
@@ -256,6 +276,28 @@ class JdbcPunishmentRepositoryTest {
         }
     }
 
+    /** An IP ban from another plugin without a player is called like its address, which not everybody may see - or guess. */
+    @Test
+    void anAddressIsOnlyFoundByThoseWhoMaySeeIt(@TempDir Path dir) throws Exception {
+        DataSource dataSource = openDatabase(dir, "addresses.db");
+        try {
+            JdbcPunishmentRepository repository = new JdbcPunishmentRepository(dataSource, IMMEDIATE);
+            long four = repository.save(ipBan("203.0.113.7", "Bots")).join().id();
+            long six = repository.save(ipBan("2001:db8::7", "More bots")).join().id();
+            long player = repository.save(ipBan(".Bedrock_7", "Alts")).join().id();
+            PunishmentQuery seven = new PunishmentQuery(null, null, null, null, "7", 10, 0);
+
+            assertEquals(List.of(player), repository.findByQuery(seven).join().stream().map(Punishment::id).toList());
+            assertEquals(1, repository.count(seven).join());
+            assertEquals(Set.of(four, six, player), repository.findByQuery(seven.findingAddresses(true)).join().stream()
+                    .map(Punishment::id).collect(Collectors.toSet()));
+            assertEquals(List.of(), found(repository, null, "203.0"));
+            assertEquals(Set.of(four, six), Set.copyOf(found(repository, null, "bots")), "by its reason everybody finds it");
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
     /** SQLite only knows the small letters of a to z. */
     @Test
     void anUmlautIsFoundInCapitalsAndInSmallLetters(@TempDir Path dir) throws Exception {
@@ -275,6 +317,10 @@ class JdbcPunishmentRepositoryTest {
 
     private static List<Long> found(JdbcPunishmentRepository repository, UUID staff, String text) {
         return repository.findByQuery(new PunishmentQuery(null, staff, null, null, text, 10, 0)).join().stream().map(Punishment::id).toList();
+    }
+
+    private static Punishment ipBan(String name, String reason) {
+        return Punishment.issue(PunishmentType.IP_BAN, UUID.randomUUID(), name, "203.0.113.7", null, "Import", reason, null);
     }
 
     private static Punishment warning(String target, UUID staff, String reason, Instant at) {

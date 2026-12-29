@@ -54,6 +54,7 @@ to be the one admin plugin your server needs.
 | **Reports** | `/report` for players, clickable instant alerts for staff, a reports GUI with claim/resolve/reject and one-click teleports. Spam-protected. |
 | **Staff tools** | Vanish (with fake join/leave), godmode, no-collision, and a crash-safe **staff mode** with a toolbar: player inspector, freeze stick, live inventory/ender chest inspectors, teleport picker. |
 | **Staff ranks** | Four ranks, one permission each, with the usual rights. A helper cannot ban a moderator or lift an admin's ban; operators can be protected from everybody else (on by default on a new server). `/admin ranks` shows who has what. |
+| **Your alerts** | Reports, punishments, lag, updates: everybody on the team chooses what they are told, `/admin alerts`. |
 | **Staff notes** | Private notes about players, with a heads-up when such a player joins. |
 | **Chat** | Staff chat (`/sc` or `#message`), chat lock, slow mode, clear chat. **Chat protection** against advertising, blocked words, spam and shouting - in the chat, `/msg`, on signs, in books and item names. |
 | **Nick** | `/nick Notch` - play under another name and skin, in the chat, the tab list and above your head; a random nick in one click. Staff with the permission see the real name, punishments and the audit log keep it, and a nick survives rejoining and follows you through a network. |
@@ -61,6 +62,7 @@ to be the one admin plugin your server needs.
 | **Inventory backups** | What players carry is saved when they die, leave or change worlds. Give it back with a click - everything, only the ender chest, or a single item, even to a player who is offline. |
 | **Server** | Dashboard, broadcasts (chat, title, action bar), maintenance mode with allow-list, shutdown/restart with countdown. |
 | **Schedule** | Automatic messages, the nightly restart with countdown, clean-ups and more at fixed times - set up in the menu, in words instead of cron syntax. Staff can skip or postpone tonight's restart with a click. |
+| **Doctor** | `/admin doctor` says what is wrong with your server and what to do about it: the database, a module that did not start, a typing mistake in the config, anybody being able to join under any name. With a report file for a GitHub issue, without passwords, addresses or player names. |
 | **Worlds** | Time, weather, difficulty, spawn, world border and a full gamerule editor - per world. |
 | **Whitelist** | With reasons, notes and **temporary** access that expires on its own - per server or for the whole network. |
 | **Performance** | TPS/MSPT/memory dashboard, per-world stats, entity overview, staff alerts, and a careful entity clear that never touches players or protected mobs. |
@@ -68,7 +70,7 @@ to be the one admin plugin your server needs.
 | **Switching** | `/admin import` brings bans, mutes, warnings and kicks over from LiteBans, AdvancedBan, the vanilla ban lists and EssentialsX - preview first, repeatable. |
 | **Network** | Velocity/BungeeCord: every server and its players in one menu, `/admin find`, cross-server teleports and `/admin send`, network-wide bans, staff chat, alerts and audit log. Optional Velocity plugin that keeps banned players out at the proxy. |
 | **Settings** | Edit every setting in-game - validated, saved with comments intact. |
-| **Extensions** | A public API for other plugins - see below. Official: **Discord** (log, two-way staff chat, moderation from Discord, report buttons), **PlaceholderAPI placeholders**, **Simple Voice Chat**, **TAB**. |
+| **Extensions** | A public API for other plugins - see below. Official: **Discord** (log, two-way staff chat, moderation from Discord, report buttons), **PlaceholderAPI placeholders**, **Simple Voice Chat**, **TAB**, **Vault**, **MiniMOTD**, **CoreProtect**, **WorldGuard**. |
 
 ## Requirements
 
@@ -109,6 +111,7 @@ That's it - the database (SQLite) is created automatically.
 | `/heal` · `/feed` · `/fly` · `/gm <mode>` `[player]` | Quick actions |
 | `/admin maintenance on\|off` · `/broadcast <message>` | Server |
 | `/admin schedule` | What the server does on its own, and when |
+| `/admin doctor` | What is wrong with the server, and what to do about it |
 | `/lag` · `/admin entities` | Performance |
 | `/admin audit [player]` | What happened? |
 | `/admin help` | Everything you may use |
@@ -196,6 +199,25 @@ UniversalAdminProvider.get().extensions().register(this, new MyModule());
 - **UniversalAdmin TAB** makes TAB's tab list and name tags follow nicks,
   vanish and staff mode: [docs/extensions/tab.md](docs/extensions/tab.md) ·
   [source](https://github.com/universaladmin-mc/universaladmin-tab).
+
+Also official, to download from GitHub:
+
+- **UniversalAdmin Vault** shows a player's money and group on the profile;
+  staff give, take and set money, with a reason and both balances in the audit
+  log: [docs/extensions/vault.md](docs/extensions/vault.md) ·
+  [source](https://github.com/universaladmin-mc/universaladmin-vault).
+- **UniversalAdmin MiniMOTD** shows a maintenance text of your own in the
+  server list, with the expected end and an icon, and keeps vanished staff out
+  of it: [docs/extensions/minimotd.md](docs/extensions/minimotd.md) ·
+  [source](https://github.com/universaladmin-mc/universaladmin-minimotd).
+- **UniversalAdmin CoreProtect** answers who broke, placed, opened or took
+  what, from the profile or the place of a report, and rolls back after a
+  preview: [docs/extensions/coreprotect.md](docs/extensions/coreprotect.md) ·
+  [source](https://github.com/universaladmin-mc/universaladmin-coreprotect).
+- **UniversalAdmin WorldGuard** puts the regions into the menu and says on the
+  profile who may build where, and because of which flag:
+  [docs/extensions/worldguard.md](docs/extensions/worldguard.md) ·
+  [source](https://github.com/universaladmin-mc/universaladmin-worldguard).
 
 ## Anonymous statistics
 

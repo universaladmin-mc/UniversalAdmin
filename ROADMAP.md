@@ -168,18 +168,37 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
       the next run, and extensions can add kinds of tasks
       ([ADR 0032](docs/architecture/decisions/0032-schedule.md))
 
+## Done - 2.5.0
+
+- [x] **Doctor**: `/admin doctor` says what is wrong with the server and what
+      to do about it, and writes a report without private data; extensions can
+      add checks ([ADR 0039](docs/architecture/decisions/0039-doctor.md))
+- [x] Punishments have a number for appeals, notes and links
+      ([ADR 0040](docs/architecture/decisions/0040-punishment-numbers-and-notes.md))
+- [x] Warnings and answers to reports wait for players who are offline
+- [x] Everybody on the staff chooses which alerts they get
+      ([ADR 0041](docs/architecture/decisions/0041-staff-alerts.md))
+- [x] Every character on MySQL/MariaDB, whatever the database is set to
+      ([ADR 0042](docs/architecture/decisions/0042-utf8mb4-tables.md))
+- [x] Login to MySQL 8 with its default method, also without SSL
+- [x] The server list shows maintenance and leaves vanished players out
+- [x] **Vault** as an official extension: money and group on the player
+      profile, and giving, taking and setting money with an entry in the audit
+      log ([docs](docs/extensions/vault.md))
+- [x] **MiniMOTD** as an official extension: a maintenance text with the
+      expected end in the server list, and a player count without vanished
+      players ([docs](docs/extensions/minimotd.md))
+- [x] **CoreProtect** as an official extension: block lookups from the player
+      profile and from reports, and rollbacks with a preview, also after a ban
+      for griefing ([docs](docs/extensions/coreprotect.md))
+- [x] **WorldGuard** as an official extension: the regions at a player's
+      position on the profile, who may do what there and why, and regions with
+      their flags in the menu ([docs](docs/extensions/worldguard.md))
+
 ## Next - 2.x
 
 New features release by release, no breaking changes.
 
-- [ ] **Vault** as an official extension: balance and rank on the player
-      profile
-- [ ] **CoreProtect** as an official extension: block lookups and rollbacks
-      from the player profile, e.g. together with a griefing ban
-- [ ] **WorldGuard** as an official extension: the regions at a player's
-      position on the profile, regions and their flags in the menu
-- [ ] **MiniMOTD** as an official extension: a maintenance MOTD and a
-      player count without vanished players
 - [ ] Forms for whole settings sections (checkboxes, sliders, option lists)
 - [ ] Ticket/support system as an official extension built on the API
 - [ ] More languages (community translations - `lang/<locale>.yml` is all it

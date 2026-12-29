@@ -245,7 +245,7 @@ public final class WhitelistModule implements Module {
         BukkitTask task = plugin.getServer().getScheduler().runTaskTimer(plugin,
                 () -> {
                     sweeper.sweep().exceptionally(error -> {
-                        context.logger().warning("Whitelist expiry sweep failed: " + error.getMessage());
+                        context.logger().log(Level.WARNING, "Whitelist expiry sweep failed", error);
                         return 0;
                     });
                     networkWhitelist.removeExpired().exceptionally(error -> 0);

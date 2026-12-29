@@ -10,7 +10,7 @@ group = "dev.universaladmin"
 // breaking change without a major version - see
 // docs/architecture/decisions/0010-extension-api.md. The api/ and extension
 // projects take this same version.
-version = "2.4.0"
+version = "2.5.0"
 description = "UniversalAdmin - a universal admin platform for Paper servers"
 
 java {
@@ -105,6 +105,12 @@ tasks.named<ShadowJar>("shadowJar") {
     // native code either, so both relocate safely.
     relocate("org.mariadb", "$shadePrefix.mariadb")
     relocate("com.zaxxer.hikari", "$shadePrefix.hikari")
+    // The MariaDB driver finds its login methods and value types through
+    // META-INF/services; relocate() alone leaves the old names in there, and
+    // then it finds none (see verifyServiceFiles below). java.sql.Driver goes
+    // on naming SQLite only: both libraries bring that file and Shadow keeps
+    // the first. Nothing needs the other entry - HikariCP is given the class.
+    mergeServiceFiles()
     // The server brings SLF4J. A second, older copy in here is one an
     // extension's library can pick up by mistake.
     dependencies {
@@ -152,6 +158,30 @@ val verifyShadedJarDrivers = tasks.register<JavaExec>("verifyShadedJarDrivers") 
     classpath = files(tasks.named("shadowJar")) + sourceSets.test.get().output +
             sourceSets.main.get().compileClasspath.filter { it.name.startsWith("slf4j-api") }
     mainClass.set("dev.universaladmin.storage.jdbc.ShadedJarDriverSmokeTestMain")
+}
+
+// The same kind of fault, for every shaded jar (this one and the proxies'):
+// a library that was moved to another package but no longer finds the parts
+// it looks up in META-INF/services (gradle/service-check/ServiceCheck.java).
+val serviceCheck = layout.projectDirectory.file("gradle/service-check/ServiceCheck.java").asFile
+val serviceCheckJava = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) }
+allprojects {
+    plugins.withId("com.gradleup.shadow") {
+        val verifyServiceFiles = tasks.register<Exec>("verifyServiceFiles") {
+            group = "verification"
+            description = "Checks that everything the service files in the shaded jar name is in there and is found."
+            dependsOn(tasks.named("jar"), tasks.named("shadowJar"))
+            val shadedJar = tasks.named<ShadowJar>("shadowJar").flatMap { it.archiveFile }
+            executable(serviceCheckJava.get().executablePath.asFile)
+            argumentProviders.add(CommandLineArgumentProvider {
+                val path = shadedJar.get().asFile.absolutePath
+                listOf("--class-path", path, serviceCheck.absolutePath, path)
+            })
+        }
+        tasks.named("check") {
+            dependsOn(verifyServiceFiles)
+        }
+    }
 }
 
 // Compiling against one Paper version proves nothing for the others: a

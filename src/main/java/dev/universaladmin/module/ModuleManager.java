@@ -11,6 +11,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -40,6 +41,7 @@ public final class ModuleManager {
     private final Logger logger;
     private final Map<ModuleId, ModuleContext> contexts = new LinkedHashMap<>();
     private final List<ModuleId> enabledOrder = new ArrayList<>();
+    private final Map<ModuleId, ModuleFailure> failures = new ConcurrentHashMap<>();
 
     public ModuleManager(UniversalAdmin platform) {
         this.platform = platform;
@@ -50,7 +52,18 @@ public final class ModuleManager {
     /** Registers a module. Must happen before {@link #loadAll()}. */
     public void register(Module module) {
         registry.register(module);
+        failures.remove(module.descriptor().id());
         logger.fine(() -> "Discovered module " + module.descriptor().id());
+    }
+
+    /** Why every module that is {@link ModuleState#FAILED} did not start. Safe from any thread. */
+    public Map<ModuleId, ModuleFailure> failures() {
+        return Map.copyOf(failures);
+    }
+
+    private void fail(ModuleId id, ModuleFailure failure) {
+        failures.put(id, failure);
+        registry.transition(id, ModuleState.FAILED);
     }
 
     /**
@@ -70,7 +83,7 @@ public final class ModuleManager {
             if (!unknownDependencies.isEmpty()) {
                 logger.severe(() -> "Module " + id + " depends on unregistered module(s) "
                         + unknownDependencies + " - marking it FAILED.");
-                registry.transition(id, ModuleState.FAILED);
+                fail(id, ModuleFailure.dependency(unknownDependencies));
                 continue;
             }
 
@@ -81,7 +94,7 @@ public final class ModuleManager {
                 registry.transition(id, ModuleState.LOADED);
             } catch (Exception | LinkageError e) {
                 logger.log(Level.SEVERE, "Module " + id + " failed to load - marking it FAILED.", e);
-                registry.transition(id, ModuleState.FAILED);
+                fail(id, ModuleFailure.of(e));
                 context.resources().closeAll(logger);
             }
         }
@@ -105,7 +118,7 @@ public final class ModuleManager {
                     + "else runs without it; the next start tries again.", error);
             ModuleContext context = contexts.get(id);
             if (context != null && registry.state(id) == ModuleState.LOADED) {
-                registry.transition(id, ModuleState.FAILED);
+                fail(id, ModuleFailure.of(error));
                 context.resources().closeAll(logger);
             }
         });
@@ -124,7 +137,7 @@ public final class ModuleManager {
             if (!unsatisfied.isEmpty()) {
                 logger.severe(() -> "Module " + id + " cannot enable - dependency/dependencies not enabled: "
                         + unsatisfied);
-                registry.transition(id, ModuleState.FAILED);
+                fail(id, ModuleFailure.dependency(unsatisfied));
                 continue;
             }
 
@@ -136,7 +149,7 @@ public final class ModuleManager {
                 logger.info(() -> module.descriptor().displayName() + " module enabled (" + id + ")");
             } catch (Exception | LinkageError e) {
                 logger.log(Level.SEVERE, "Module " + id + " failed to enable - marking it FAILED.", e);
-                registry.transition(id, ModuleState.FAILED);
+                fail(id, ModuleFailure.of(e));
                 // Release anything the module managed to register before it threw,
                 // so a half-failed enable never leaks a listener or task.
                 context.resources().closeAll(logger);
@@ -185,7 +198,7 @@ public final class ModuleManager {
         Set<ModuleId> unsatisfied = unsatisfiedDependencies(module);
         if (!unsatisfied.isEmpty()) {
             logger.severe(() -> "Module " + id + " cannot enable - dependency/dependencies not enabled: " + unsatisfied);
-            registry.transition(id, ModuleState.FAILED);
+            fail(id, ModuleFailure.dependency(unsatisfied));
             return ModuleState.FAILED;
         }
         ModuleContext context = ModuleContext.of(id, platform);
@@ -201,7 +214,7 @@ public final class ModuleManager {
             return ModuleState.ENABLED;
         } catch (Exception | LinkageError e) {
             logger.log(Level.SEVERE, "Module " + id + " failed to start - marking it FAILED.", e);
-            registry.transition(id, ModuleState.FAILED);
+            fail(id, ModuleFailure.of(e));
             context.resources().closeAll(logger);
             contexts.remove(id);
             return ModuleState.FAILED;

@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.auditlog.gui;
 
 import dev.universaladmin.action.ActionExecutor;
+import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.audit.AuditEvent;
 import dev.universaladmin.gui.GuiSwitch;
 import dev.universaladmin.localization.ComponentMessages;
@@ -14,6 +15,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
 
 /**
@@ -24,6 +27,10 @@ import net.kyori.adventure.text.Component;
  * entry whose sentence needs a value it does not have - written before the
  * value was stored, or by an action without a sentence - shows who did it and
  * the English summary it was saved with, an action without a title its type.
+ * The number of a punishment ({@link AuditDetails#NUMBER}) comes behind the
+ * sentence. An entry about exactly one of them has a sentence of its own that
+ * names it ({@code .text-number}): lifting one ban is not unbanning somebody
+ * who has two.
  */
 public final class AuditTexts {
 
@@ -45,6 +52,20 @@ public final class AuditTexts {
     }
 
     public static Component sentence(MessageService messages, AuditEvent event) {
+        Optional<Component> about = filled(messages, MessageKey.of(base(event) + ".text-number"), event);
+        if (about.isPresent()) {
+            return about.get();
+        }
+        Component sentence = withoutNumber(messages, event);
+        Object number = event.metadata().get(AuditDetails.NUMBER);
+        if (number == null) {
+            return sentence;
+        }
+        String numbers = Stream.of(number.toString().split(",")).map(one -> "#" + one).collect(Collectors.joining(", "));
+        return Component.textOfChildren(sentence, Component.space(), Component.text(numbers));
+    }
+
+    private static Component withoutNumber(MessageService messages, AuditEvent event) {
         MessageKey key = switched(messages, event).orElseGet(() -> MessageKey.of(base(event) + ".text"));
         return filled(messages, key, event).orElseGet(() -> Component.text(event.actor().displayName() + ": " + event.summary()));
     }
@@ -77,7 +98,8 @@ public final class AuditTexts {
 
     /** Whether the sentence says it already - then it is not shown again among the details. */
     static boolean isArg(String metadataKey) {
-        return metadataKey.startsWith(ActionExecutor.AUDIT_ARG_PREFIX) || metadataKey.equals(ActionExecutor.AUDIT_STATE);
+        return metadataKey.startsWith(ActionExecutor.AUDIT_ARG_PREFIX) || metadataKey.equals(ActionExecutor.AUDIT_STATE)
+                || metadataKey.equals(AuditDetails.NUMBER);
     }
 
     private static String base(AuditEvent event) {

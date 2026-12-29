@@ -52,8 +52,8 @@ public final class ConfigCompletion {
                     "Recommended. To switch it on: ranks.protect-operators: true in config.yml, then /admin reload. If you are not an "
                             + "operator yourself, give yourself the permission uarank.owner first."),
             new UpdateValue("ranks.rights-version", "2.3", "modules.ranks",
-                    "New: the schedule, for restarts, announcements and more at fixed times. An update gives nobody new permissions, so staff "
-                            + "who have theirs from a staff rank cannot use it yet; operators can.",
+                    "New: the schedule, for restarts, announcements and more at fixed times, and /admin doctor. An update gives nobody new "
+                            + "permissions, so staff who have theirs from a staff rank cannot use them yet; operators can.",
                     "To add the permissions to the ranks: ranks.rights-version: \"2.5\" in config.yml, then restart the server."));
 
     private ConfigCompletion() {

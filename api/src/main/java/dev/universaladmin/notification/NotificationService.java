@@ -24,7 +24,22 @@ public interface NotificationService {
 
     void notifyPlayer(UUID playerId, Notification notification);
 
+    /**
+     * Tells everybody online with {@code requiredPermission}, and nobody can
+     * switch it off: for what must not be missed. For anything else there is
+     * {@link #notifyStaff(AlertKind, Notification)}.
+     */
     void notifyStaff(PermissionNode requiredPermission, Notification notification);
+
+    /**
+     * Tells everybody online who has the permission of {@code kind} and has
+     * not switched it off for themselves - see {@link StaffAlerts}.
+     *
+     * @since 2.5
+     */
+    default void notifyStaff(AlertKind kind, Notification notification) {
+        notifyStaff(kind.permission(), notification);
+    }
 
     /** Sends {@code message} as a chat message to every currently online player. */
     void broadcast(Component message);

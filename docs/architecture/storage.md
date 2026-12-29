@@ -38,6 +38,7 @@ database:
   username: universaladmin
   password: ""
   ssl: true
+  trust-server-key: false
   pool-size: 10
 ```
 
@@ -51,7 +52,10 @@ typed `database.*` settings (see
 (SQLite has no real concurrent write concurrency), MySQL/MariaDB gets the
 configured pool size. The MariaDB JDBC driver is also used for "real" MySQL
 - it speaks the MySQL protocol, and a second driver just for MySQL would be
-an additional dependency without benefit. User documentation (SQLite vs.
+an additional dependency without benefit. `MySqlLogin` decides whether the
+driver may ask MySQL 8 for the key it encrypts the password with when there is no
+SSL (`allowPublicKeyRetrieval`): only on the same machine, or if the owner says
+so. User documentation (SQLite vs.
 MySQL, when which makes sense) is in
 [docs/user/database.md](../user/database.md).
 
@@ -65,7 +69,11 @@ HikariCP is the only connection-pool library in the project (see
 [decisions/0003-repository-storage.md](decisions/0003-repository-storage.md))
 - no pool implementation of our own. For SQLite the pool is deliberately
 limited to size 1 (see above); for MySQL/MariaDB it uses the configured
-`database.pool-size`. HikariCP also resets the state of every connection
+`database.pool-size`. Who waits for a connection gives up after 10 seconds
+with MySQL/MariaDB (5 on the proxies) and after HikariCP's 30 with SQLite,
+where one long write keeps everybody waiting. The start does not depend on
+that: it makes a single attempt to connect, for which the driver has its own
+30 seconds. HikariCP also resets the state of every connection
 (autocommit, read-only, catalog) before returning it to the pool -
 `Transactions` (see below) deliberately relies on that instead of
 restoring `setAutoCommit(true)` itself.
@@ -169,7 +177,10 @@ A version is unique within its namespace:
   Everything else runs. The next start tries again. `MigrationRunner` knows
   whom to put it down to because `ModuleContext#registerMigration` registers
   every migration for its module, so a namespace needs no further
-  declaration. Two modules sharing one would both fail.
+  declaration. Two modules sharing one would both fail. A module that can do
+  without a table registers that migration in `onEnable` and catches the
+  failure, like moderation for the notes on punishments
+  ([ADR 0040](decisions/0040-punishment-numbers-and-notes.md)).
 - **In the namespace of an extension:** the same for the extension's module.
   It is not tried again until the next start, or until the extension is
   loaded anew.
@@ -199,7 +210,13 @@ Modules with a numbering of their own: `core:backups` 1
 `ua_inventory_backups`, `ua_inventory_restores` and `ua_inventory_handouts` (see
 [ADR 0030](decisions/0030-inventory-backups.md)), `core:chat` 1
 `ua_chat_violations` (see [ADR 0031](decisions/0031-chat-protection.md)),
-`core:reports` 1 `ua_report_comments`.
+`core:reports` 1 `ua_report_comments`,
+`core:moderation` 1 `ua_punishment_notes` (see
+[ADR 0040](decisions/0040-punishment-numbers-and-notes.md)),
+`core:notices` 1 `ua_player_notices` (what waits for a player who was offline,
+and whether they have seen it: see
+[Warnings for somebody who is offline](../user/modules/moderation.md#warnings-for-somebody-who-is-offline)),
+`core:alerts` 1 `ua_alerts_off` (see [ADR 0041](decisions/0041-staff-alerts.md)).
 
 A migration registered after the start-up run - from a module's
 `onEnable` rather than its `onLoad` - runs right away when it is
@@ -209,6 +226,35 @@ Migrations run at plugin start (`ModuleManager#applyMigrations`, between
 every module's `onLoad` and `onEnable`), and once more for each extension module when its plugin
 registers it - see [threading.md](threading.md) for the exception to the
 "no blocking on the main thread" principle this represents.
+
+## Character set
+
+On MySQL/MariaDB a table takes the character set of its database unless its
+`CREATE TABLE` names one, and a `latin1` or `utf8mb3` table refuses a whole row
+for one character it does not know. `storage.jdbc.Utf8mb4Tables` therefore
+makes sure at every start that UniversalAdmin's tables are `utf8mb4`: right
+after the migrations (`JdbcStorageService#storeEveryCharacter`), when new
+tables are still empty. That is the one place for it - a migration of
+UniversalAdmin does not have to name a character set, but **every new table
+has to be added to `Utf8mb4Tables.OWN`** (a test fails otherwise).
+
+If a table cannot be converted, `StorableTextDataSource` saves a refused row
+once more with `?` for what the table does not know. Why it is a check and not
+a migration, which collation the tables get, and what other servers notice:
+[ADR 0042](decisions/0042-utf8mb4-tables.md).
+
+- **Extensions:** UniversalAdmin does not touch their tables and does not
+  replace anything in them. End your `CREATE TABLE` with
+  ` CHARACTER SET utf8mb4` on MySQL/MariaDB (SQLite does not know the clause,
+  so ask `connection.getMetaData().getDatabaseProductName()`), and keep an
+  indexed text column at 191 characters or less if servers with a database
+  from before MySQL 5.7 or MariaDB 10.2 should be able to use it.
+- **Comparing texts of two tables** in one statement (`JOIN`, `UNION`) fails
+  with "Illegal mix of collations" if both are `utf8mb4` with different
+  collations, and they may be: use numbers for that, or two statements.
+- **The connection** speaks `utf8mb4` whatever the server's default is; the
+  MariaDB driver sees to that, for the plugin and for the proxies (checked
+  against a server with `--skip-character-set-client-handshake`).
 
 ## Table names
 
@@ -254,10 +300,22 @@ and the practical benefit without an auto-reconnect or auto-restart
 strategy behind it is limited. What a login does in the meantime is decided
 per login: [ADR 0033](decisions/0033-login-without-the-database.md).
 
+**The log says once that the database is gone, and once that it is back.**
+`storage.DatabaseOutage` hears of both from the pool (`WatchedDataSource`,
+around every `getConnection()`): the first failure is a warning with the
+reason, the first connection afterwards a line with how long it took. In
+between, its log filter keeps back what the plugin and the modules log about
+a lost connection (SQL state 08, or a pool that cannot connect) - warnings go
+to `FINE`, something severe stays as one line without the stack trace - and
+the last line counts and names it. Every other error passes unchanged. The
+filter sits on the plugin's logger and, through `ModuleContext`, on the
+logger of every module, extensions included. All a module has to do is to
+hand the exception to its logger.
+
 **Decision: a complete DB failure at startup disables the whole plugin, no
 degraded operation.** `StorageService` is a *critical* bootstrap component
 (see
-[modules.md](modules.md#failure-isolation-whats-critical-whats-isnt)) - if
+[modules.md](modules.md#failure-isolation-whats-critical-what-isnt)) - if
 the constructor throws, `UniversalAdminPlugin#bootstrapCore` aborts and the
 plugin disables itself before any module loads. There's deliberately no
 "storage-less" mode: every built-in module assumes a working database, and

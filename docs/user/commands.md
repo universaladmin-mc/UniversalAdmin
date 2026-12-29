@@ -27,7 +27,12 @@ permission listed is checked by the action itself, not just by the command.
 | `/admin help [page]` | - | - | Commands you may use |
 | `/admin status` | - | `universaladmin.status` | Version, uptime, modules, database |
 | `/admin modules` | - | `universaladmin.status` | Every module and extension with its state |
+| `/admin doctor` | - | `universaladmin.doctor` | What is wrong with the server and what to do about it - a menu page, as text in the console (see [doctor.md](doctor.md)) |
+| `/admin doctor report` | - | `universaladmin.doctor` | Writes `doctor-report.txt` into the plugin folder, for an issue on GitHub. Nothing is uploaded |
 | `/admin reload` | - | `universaladmin.reload` | Reloads `config.yml` and the language files (never Bukkit's `/reload`) |
+| `/admin alerts` | - | `universaladmin.menu.open` | A switch for each [alert](alerts.md) you get as staff - only for you |
+| `/admin alerts list` | - | `universaladmin.menu.open` | The same in the chat |
+| `/admin alerts <alert> [on\|off]` | - | `universaladmin.menu.open` | Switches one, e.g. `/admin alerts reports off` |
 | `/admin ranks` | - | `universaladmin.ranks.view` | Who has which [staff rank](team.md), since when, and how to give one |
 | `/admin ranks forget <player>` | - | `universaladmin.ranks.forget` | Remove somebody from that list who lost their rank while offline, or what other servers of the network still have written down about it |
 | `/admin update` | - | `universaladmin.update.apply` | Downloads the newest release of UniversalAdmin and every official extension; applied on the next restart |
@@ -45,14 +50,18 @@ permission listed is checked by the action itself, not just by the command.
 | `/admin tempmute <player> <duration> [reason]` | `/tempmute` | `moderation.tempmute` | Temporary mute |
 | `/admin chatmute <player> [duration] [reason]` | `/chatmute` | `moderation.tempmute`; `moderation.mute` without a duration | Mute in the chat only - the voice chat stays free |
 | `/admin voicemute <player> [duration] [reason]` | `/voicemute` | `moderation.tempmute`; `moderation.mute` without a duration | Mute in the voice chat only - needs [UniversalAdmin Voice Chat](../extensions/voicechat.md) |
-| `/admin warn <player> [reason]` | `/warn` | `moderation.warn` | Warning (shown to the player, kept in history) |
+| `/admin warn <player> [reason]` | `/warn` | `moderation.warn` | Warning (shown to the player, at the next join if they are offline; kept in history) |
 | `/admin punish <player> [template] [note]` | `/punish` | `moderation.use`; applying a template `moderation.punish` + the step's own node | The next step of a punishment template - see [moderation.md](modules/moderation.md#punishment-templates). Without a template: the punishment wizard (console and Discord: what each template would do) |
 | `/admin unban <player>` | `/unban` | `moderation.unban` | Lift a ban |
 | `/admin unmute <player>` | `/unmute` | `moderation.unmute` | Lift a mute |
-| `/admin unwarn <id>` | `/unwarn` | `moderation.removewarn` | Remove a warning (id from `/history`) |
+| `/admin unwarn <id>` | `/unwarn` | `moderation.removewarn` | Remove a warning (its number, from `/history`) |
 | `/admin freeze <player> [reason]` | `/freeze` | `moderation.freeze` | Freeze in place |
 | `/admin unfreeze <player>` | `/unfreeze` | `moderation.unfreeze` | Unfreeze |
-| `/admin history <player> [page]` | `/history` | `moderation.view` | Full punishment history with ids |
+| `/admin history <player> [page]` | `/history` | `moderation.view` | Full punishment history with numbers; for a warning also whether the player has seen it |
+| `/admin punishment <number>` | - | `moderation.view` | Everything about one punishment, with buttons - see [moderation.md](modules/moderation.md#punishment-numbers) |
+| `/admin punishment <number> note <text>` | - | `moderation.view` + `moderation.notes` | Write a note or a link on it |
+| `/admin punishment <number> lift` | - | `moderation.view` + the node for lifting it (`moderation.unban`, ...) | Lift this ban, mute, freeze or warning; others of the player stay |
+| `/admin punishment <number> profile` | - | `moderation.view` + `players.view` | Open the player's profile |
 | `/admin alts <player> [forget]` | - | `moderation.alts` (`forget`: `moderation.alts.forget`) | Second accounts - from the same address (opt-in, see [moderation.md](modules/moderation.md#alt-detection)) |
 | `/admin check <player>` | `/checkban` | `moderation.view` | Banned / muted / frozen right now? |
 | `/admin moderate <player> [mute]` | - | `moderation.use` | Opens the punishment wizard GUI (also `/punish <player>`); with `mute` straight the mute form |

@@ -1,7 +1,7 @@
 import { MINECRAFT_VERSION } from '../lib/config.mjs'
 import { ANY, appearsIn, assert, de, equals, foreignTo, sleep, stays, suite, t, until } from '../lib/harness.mjs'
 
-const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'schedule', 'settings']
+const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'schedule', 'alerts', 'settings']
 const TITLES = {
   players: 'players.gui.home.title',
   moderation: 'moderation.gui.home.title',
@@ -15,6 +15,7 @@ const TITLES = {
   performance: 'performance.gui.home.title',
   'audit-log': 'audit.gui.title',
   schedule: 'schedule.gui.title',
+  alerts: 'alerts.gui.title',
   settings: 'settings.gui.home.title'
 }
 
@@ -50,7 +51,8 @@ suite('menus', ({ server, scenario }) => {
     const guest = await server.join('MenuGuest')
     const menu = await helper.open('/admin', t('gui.main-menu.title'))
     assert.ok(menu.item(t('menu.core.reports.name')))
-    for (const module of MODULES.filter(name => name !== 'reports')) {
+    assert.ok(menu.item(t('menu.core.alerts.name')), 'everybody on the team chooses their own alerts')
+    for (const module of MODULES.filter(name => name !== 'reports' && name !== 'alerts')) {
       assert.equal(menu.item(t(`menu.core.${module}.name`)), undefined, module)
     }
     await guest.run('/admin', /./)
@@ -67,6 +69,7 @@ suite('menus', ({ server, scenario }) => {
         'server.gui.home.broadcast-title', 'server.gui.home.broadcast-actionbar']],
       ['server.maintenance', 'server', ['server.gui.home.row.maintenance', 'server.gui.maintenance.switch']],
       ['server.restart', 'server', ['server.gui.home.row.lifecycle', 'server.gui.home.restart', 'server.gui.home.cancel']],
+      ['doctor', 'server', ['server.gui.home.doctor']],
       ['whitelist.add', 'whitelist', ['whitelist.gui.row.server', 'whitelist.gui.home.add']],
       ['nick.see', 'nick', ['nick.gui.none-active']]
     ]
@@ -75,7 +78,8 @@ suite('menus', ({ server, scenario }) => {
       await server.permission('MenuParts', permission, true)
       await helper.open('/admin', t('gui.main-menu.title'))
       const offered = MODULES.filter(name => helper.menu.item(t(`menu.core.${name}.name`)))
-      assert.deepEqual(offered, [module], permission)
+      // Everybody who may open the menu chooses their own alerts.
+      assert.deepEqual(offered, [module, 'alerts'], permission)
       await helper.menu.open(t(`menu.core.${module}.name`), t(TITLES[module]))
       const shown = helper.menu.items.filter(item => item.slot >= 9).map(item => item.name)
       assert.equal(shown.length, expected.length, `${permission}: ${shown}`)

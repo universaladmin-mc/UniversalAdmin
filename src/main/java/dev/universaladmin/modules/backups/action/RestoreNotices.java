@@ -9,18 +9,27 @@ import dev.universaladmin.modules.backups.BackupsPermissions;
 import dev.universaladmin.modules.backups.HiddenPlayers;
 import dev.universaladmin.modules.backups.RestoreOrder;
 import dev.universaladmin.modules.backups.RestoreOutcome;
+import dev.universaladmin.notification.AlertKind;
+import dev.universaladmin.notification.CoreAlert;
+import dev.universaladmin.notification.StaffAlerts;
 import java.util.Locale;
 import java.util.UUID;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /** Who hears about a restore: the player who got their things back, and whoever asked for one that had to wait. Main thread. */
 public final class RestoreNotices {
 
-    private final MessageService messages;
+    /** Whoever asked for a restore hears how it ended in any case; this is for the others. */
+    public static final AlertKind ALERT = CoreAlert.of("failed-restores", BackupsPermissions.RESTORE, Material.CHEST);
 
-    public RestoreNotices(MessageService messages) {
+    private final MessageService messages;
+    private final StaffAlerts alerts;
+
+    public RestoreNotices(MessageService messages, StaffAlerts alerts) {
         this.messages = messages;
+        this.alerts = alerts;
     }
 
     void tellPlayer(UUID playerId, RestoreOutcome.Applied applied) {
@@ -46,7 +55,7 @@ public final class RestoreNotices {
         RestoreOrder order = givenUp.order();
         String key = "backups.notify.given-up-" + givenUp.obstacle().name().toLowerCase(Locale.ROOT);
         for (Player staff : Bukkit.getOnlinePlayers()) {
-            boolean concerned = staff.getUniqueId().equals(order.requestedById()) || staff.hasPermission(BackupsPermissions.RESTORE.value());
+            boolean concerned = staff.getUniqueId().equals(order.requestedById()) || alerts.wants(staff, ALERT);
             if (concerned && HiddenPlayers.visible(staff, order.playerId()).isPresent()) {
                 tell(staff, key, String.valueOf(order.backupId()), order.playerName());
             }

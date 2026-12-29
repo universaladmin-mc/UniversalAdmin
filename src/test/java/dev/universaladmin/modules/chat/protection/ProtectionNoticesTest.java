@@ -11,9 +11,12 @@ import static org.mockito.Mockito.when;
 
 import dev.universaladmin.command.AdminCommand;
 import dev.universaladmin.command.CommandRegistry;
+import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.network.NetworkMessage;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.notification.AlertChoices;
+import dev.universaladmin.notification.DefaultStaffAlerts;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.status.Nicks;
 import java.time.Duration;
@@ -49,6 +52,7 @@ class ProtectionNoticesTest {
     private final ProtectionFixture fixture = new ProtectionFixture();
     private final List<String> log = new ArrayList<>();
     private final Logger logger = ProtectionFixture.logInto(log);
+    private final ServiceRegistry services = new ServiceRegistry();
     private MockedStatic<Bukkit> bukkit;
     private ProtectionNotices notices;
 
@@ -59,7 +63,8 @@ class ProtectionNoticesTest {
         when(moderate.permission()).thenReturn(PermissionNode.core("moderation.view"));
         when(commands.find(anyString())).thenReturn(Optional.empty());
         when(commands.find("moderate")).thenReturn(Optional.of(moderate));
-        notices = new ProtectionNotices(RealMessages.load("en_US"), commands, ProtectionFixture.IMMEDIATE, network, fixture.settings, logger);
+        notices = new ProtectionNotices(RealMessages.load("en_US"), commands, ProtectionFixture.IMMEDIATE, network, fixture.settings, logger,
+                new DefaultStaffAlerts(services));
     }
 
     @AfterEach
@@ -104,6 +109,22 @@ class ProtectionNoticesTest {
         String json = JSONComponentSerializer.json().serialize(received.get(knows).getFirst());
         assertTrue(json.contains("/admin moderate Steve mute"), json);
         assertFalse(JSONComponentSerializer.json().serialize(received.get(other).getFirst()).contains("Steve"));
+    }
+
+    /** Then the list protects less than its owner believes. */
+    @Test
+    void whoSwitchedTheAlertOffStillHearsThatAnExpressionIsNoLongerChecked() {
+        Player quiet = viewer(UUID.randomUUID(), NOTIFY);
+        Player other = viewer(UUID.randomUUID(), NOTIFY);
+        bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(quiet, other));
+        services.register(AlertChoices.class, (player, kind) -> player.equals(quiet.getUniqueId()) && kind.equals(ProtectionNotices.ALERT.id()));
+
+        notices.found(notice(Surface.CHAT, "join example.com"));
+        assertEquals("", shown(quiet));
+        assertFalse(shown(other).isEmpty());
+
+        notices.switchedOff("(a+)+");
+        assertTrue(shown(quiet).contains("(a+)+"), shown(quiet));
     }
 
     @Test

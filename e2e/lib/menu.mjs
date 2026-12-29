@@ -169,8 +169,8 @@ export function sendClickAction (client, id, payload) {
 }
 
 /**
- * The answer to a dialog as the game sends it. The client library knows the packet, but writes "there is a
- * payload" (one byte) where the game writes the payload's length.
+ * The answer to a dialog, or the click on a text with an answer of its own, as the game sends it. The client library
+ * knows the packet, but writes "there is a payload" (one byte) where the game writes the payload's length.
  */
 function clickAction (version, id, payload) {
   const packet = createSerializer({ state: 'play', isServer: false, version })

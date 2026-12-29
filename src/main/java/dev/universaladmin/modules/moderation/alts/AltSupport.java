@@ -18,6 +18,7 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.login.LoginGuard;
 import dev.universaladmin.login.NoAnswerException;
+import dev.universaladmin.modules.moderation.ModerationAlerts;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.ModerationSettings;
 import dev.universaladmin.network.NetworkListener;
@@ -220,7 +221,7 @@ public final class AltSupport {
             }
             pending.remove(player.getUniqueId());
             event.disallow(PlayerLoginEvent.Result.KICK_BANNED,
-                    ComponentMessages.render(ctx.messages().get(MessageKey.of("moderation.alts.refused"))));
+                    ComponentMessages.renderScreen(ctx.messages().get(MessageKey.of("moderation.alts.refused"))));
             announce(PlayerNames.real(player), banned);
         }
 
@@ -254,7 +255,7 @@ public final class AltSupport {
             Notification alert = Notification.localized(() -> server == null
                     ? ctx.messages().get(MessageKey.of("moderation.alts.join-alert"), player, names)
                     : ctx.messages().get(MessageKey.of("moderation.alts.join-alert-network"), player, names, server));
-            ctx.scheduler().runOnMainThread(() -> ctx.notifications().notifyStaff(ModerationPermissions.ALTS, alert));
+            ctx.scheduler().runOnMainThread(() -> ctx.notifications().notifyStaff(ModerationAlerts.ALTS, alert));
         }
     }
 }

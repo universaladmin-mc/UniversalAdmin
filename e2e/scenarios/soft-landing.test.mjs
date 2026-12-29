@@ -9,7 +9,7 @@ const DIED = /hit the ground too hard|fell from a high place/
 suite('soft-landing', ({ server, scenario }) => {
   scenario('leaving staff mode in the air does no damage, the next fall does', async () => {
     const staff = await server.join('AirStaff', { op: true })
-    await staff.run('/staff', t('moderation.result.staffmode-enter'))
+    await staff.enterStaffMode()
     await flyUp(staff, 100)
     await staff.run('/staff', t('moderation.result.staffmode-exit'))
     await landsUnhurt(staff)
@@ -27,7 +27,7 @@ suite('soft-landing', ({ server, scenario }) => {
 
   scenario('leaving the server while flying in staff mode: the fall after coming back does no damage', async () => {
     let staff = await server.join('AwayStaff', { op: true })
-    await staff.run('/staff', t('moderation.result.staffmode-enter'))
+    await staff.enterStaffMode()
     await flyUp(staff, 140)
     staff = await staff.rejoin()
     await landsUnhurt(staff)

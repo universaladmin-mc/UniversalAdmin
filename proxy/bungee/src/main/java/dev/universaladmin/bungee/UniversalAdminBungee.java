@@ -126,8 +126,8 @@ public final class UniversalAdminBungee extends Plugin implements Listener {
         });
     }
 
-    /** During network maintenance: the configured server-list text instead of the usual one. */
-    @EventHandler
+    /** During network maintenance: the configured server-list text instead of the usual one, and of the one a MOTD plugin has set. */
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onPing(ProxyPingEvent event) {
         ProxyChecks current = checks;
         if (current == null || !current.active()) {

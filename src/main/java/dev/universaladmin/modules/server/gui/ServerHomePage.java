@@ -1,13 +1,16 @@
 package dev.universaladmin.modules.server.gui;
 
 import dev.universaladmin.action.ActionId;
+import dev.universaladmin.command.builtin.CorePermissions;
 import dev.universaladmin.core.ComponentStatus;
 import dev.universaladmin.core.time.DurationParser;
+import dev.universaladmin.doctor.DoctorPage;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiForm;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.gui.GuiItem;
+import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
@@ -81,6 +84,9 @@ public final class ServerHomePage extends AbstractGuiPage {
             GuiRows.place(view, viewer, 2, 0, GuiGlass.ORANGE, text("server.gui.home.row.maintenance"), List.of(maintenanceTile(viewer)));
         }
         GuiRows.place(view, viewer, 3, 0, GuiGlass.RED, text("server.gui.home.row.lifecycle"), lifecycleButtons(viewer));
+        view.place(GuiLayout.TOOL_RIGHT_3, new GuiButton(
+                GuiItem.of(Material.SPYGLASS, text("server.gui.home.doctor"), wrapped("server.gui.home.doctor-lore")),
+                CorePermissions.DOCTOR, clickCtx -> ctx.guiPages().get(DoctorPage.ID).ifPresent(clickCtx::open)), viewer);
     }
 
     /** What the server is and how it is doing - the value in the name, readable without hovering. */

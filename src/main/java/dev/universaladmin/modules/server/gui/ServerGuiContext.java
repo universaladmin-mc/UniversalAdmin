@@ -2,6 +2,7 @@ package dev.universaladmin.modules.server.gui;
 
 import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.gui.GuiFramework;
+import dev.universaladmin.gui.GuiRegistry;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.module.ModuleRegistry;
 import dev.universaladmin.modules.server.MaintenanceService;
@@ -22,5 +23,6 @@ public record ServerGuiContext(
         MaintenanceService maintenanceService,
         ServerLifecycleService lifecycleService,
         ModuleRegistry modules,
-        RestartScript restartScript) {
+        RestartScript restartScript,
+        GuiRegistry guiPages) {
 }

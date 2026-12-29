@@ -15,6 +15,7 @@ import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.Dates;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.moderation.ModerationAlerts;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.ModerationSettings;
 import dev.universaladmin.notification.Notification;
@@ -174,7 +175,7 @@ public final class NotesSupport {
                 if (count > 0) {
                     String name = PlayerNames.real(player);
                     Notification alert = Notification.localized(() -> ctx.messages().get(MessageKey.of("moderation.notes.join-alert"), name, count));
-                    ctx.scheduler().runOnMainThread(() -> ctx.notifications().notifyStaff(ModerationPermissions.NOTES, alert));
+                    ctx.scheduler().runOnMainThread(() -> ctx.notifications().notifyStaff(ModerationAlerts.NOTES, alert));
                 }
             });
         }

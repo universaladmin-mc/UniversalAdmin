@@ -14,18 +14,24 @@ import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.PlayerHead;
 import dev.universaladmin.gui.PlayerTools;
 import dev.universaladmin.gui.Question;
+import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.Dates;
+import dev.universaladmin.modules.moderation.ModerationFormat;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.Punishment;
+import dev.universaladmin.modules.moderation.PunishmentNumbers;
 import dev.universaladmin.modules.moderation.PunishmentQuery;
 import dev.universaladmin.modules.moderation.PunishmentService;
 import dev.universaladmin.modules.moderation.PunishmentState;
+import dev.universaladmin.modules.moderation.WarningNotices;
 import dev.universaladmin.modules.moderation.action.ModerationActionIds;
 import dev.universaladmin.modules.moderation.action.RemoveWarnInput;
 import dev.universaladmin.modules.moderation.action.UnbanInput;
 import dev.universaladmin.modules.moderation.action.UnfreezeInput;
 import dev.universaladmin.modules.moderation.action.UnmuteInput;
+import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNotesPage;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplate;
+import dev.universaladmin.notice.NoticeReceipt;
 import dev.universaladmin.permission.PermissionNode;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -37,15 +43,16 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /**
- * One {@link Punishment}: what it is and what became of it, the player and
- * who punished them - a click opens their profile -, the player's other
- * punishments, and what lifts it. Built for the click that opens it.
+ * One {@link Punishment}: its number, what it is and what became of it, the
+ * notes on it, the player and who punished them - a click opens their
+ * profile -, the player's other punishments, and what lifts this one. Built
+ * for the click that opens it.
  */
 public final class PunishmentDetailPage extends AbstractGuiPage {
 
     public static final GuiPageId ID = GuiPageId.core("moderation.detail");
 
-    // 10 is for what staff write down about it.
+    private static final int NOTES_SLOT = 10;
     private static final int TARGET_SLOT = 11;
     private static final int STAFF_SLOT = 12;
     private static final int INFO_SLOT = 13;
@@ -65,7 +72,7 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
 
     @Override
     protected Component title(Player viewer) {
-        return text("moderation.gui.detail.title", target.name());
+        return text("moderation.gui.detail.title", name(viewer));
     }
 
     @Override
@@ -78,19 +85,32 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
         GuiView view = context.view();
         Player viewer = context.viewer();
         Instant now = Instant.now();
-        view.place(INFO_SLOT, GuiItem.of(PunishmentTexts.material(punishment.type()),
-                Component.text(PunishmentTexts.name(punishment, messages), PunishmentTexts.colour(punishment, now)), lore(now)));
-
-        GuiButton.ClickHandler profile = profile(viewer, target);
-        new PlayerHead(ctx.services(), ctx.scheduler()).place(view, TARGET_SLOT, viewer, target, online(viewer, target.id()),
-                List.of(), profile == null ? List.of() : List.of(text("moderation.gui.detail.open-profile")), profile);
+        view.place(INFO_SLOT, info(now, null));
+        WarningNotices.receipts(ctx.services(), List.of(punishment)).thenAccept(receipts -> ctx.scheduler().runOnMainThread(() -> {
+            if (receipts.containsKey(punishment.id()) && view.isOpenFor(viewer)) {
+                view.place(INFO_SLOT, info(now, receipts.get(punishment.id())));
+            }
+        }));
+        placeNotes(view, viewer);
+        placeTarget(view, viewer);
         placeStaff(view, viewer);
         placeOthers(view, viewer);
         placeRevoke(view, viewer, now);
     }
 
-    private List<Component> lore(Instant now) {
+    /** Who was punished, as {@code viewer} may read it: an IP ban without a player is stored under its address. */
+    private String name(Player viewer) {
+        return ModerationFormat.targetName(punishment, viewer.hasPermission(ModerationPermissions.ADDRESSES.value()), messages);
+    }
+
+    /** @param receipt whether the player has seen the warning, {@code null} while or if that is not known */
+    private GuiItem info(Instant now, NoticeReceipt receipt) {
         List<Component> lore = new ArrayList<>(PunishmentTexts.stateLines(punishment, messages, now));
+        String seen = WarningNotices.describe(receipt, punishment, "moderation.gui.detail.seen", messages,
+                time -> Dates.dateTime(messages, time));
+        if (!seen.isEmpty()) {
+            lore.add(ComponentMessages.render(seen));
+        }
         lore.addAll(wrapped("moderation.gui.list.reason", PunishmentTexts.reason(punishment, messages)));
         if (punishment.template() != null) {
             lore.add(text("moderation.gui.detail.template",
@@ -103,7 +123,40 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
         if (punishment.server() != null) {
             lore.add(text("moderation.gui.list.server", punishment.server()));
         }
-        return lore;
+        return GuiItem.of(PunishmentTexts.material(punishment.type()), Component.text(
+                PunishmentTexts.name(punishment, messages) + PunishmentNumbers.suffix(punishment), PunishmentTexts.colour(punishment, now)), lore);
+    }
+
+    /** Not for the player themselves: what the team thinks about a colleague's punishment is not for them to read. */
+    private void placeNotes(GuiView view, Player viewer) {
+        if (viewer.getUniqueId().equals(target.id())) {
+            return;
+        }
+        ctx.punishmentNotes().ifPresent(notes -> {
+            List<Component> lore = wrapped("moderation.punishment.gui.notes-lore");
+            GuiButton button = new GuiButton(GuiItem.of(Material.WRITABLE_BOOK, text("moderation.punishment.gui.notes"), lore),
+                    ModerationPermissions.NOTES, click -> click.open(new PunishmentNotesPage(ctx.framework(), messages, ctx.scheduler(), notes,
+                            ctx.actionExecutor(), punishment)));
+            view.place(NOTES_SLOT, button, viewer);
+            if (button.isVisibleTo(viewer)) {
+                notes.newest(punishment, PunishmentNotesPage.LIMIT).thenAccept(written -> ctx.scheduler().runOnMainThread(() -> {
+                    if (!written.isEmpty() && view.isOpenFor(viewer)) {
+                        view.place(NOTES_SLOT, button.withItem(GuiItem.of(Material.WRITABLE_BOOK,
+                                text("moderation.punishment.gui.notes-count", written.size()), lore).amount(written.size())), viewer);
+                    }
+                }));
+            }
+        });
+    }
+
+    private void placeTarget(GuiView view, Player viewer) {
+        if (punishment.withoutPlayer()) {
+            view.place(TARGET_SLOT, GuiItem.of(Material.COMPASS, Component.text(name(viewer)), wrapped("moderation.gui.detail.no-player")));
+            return;
+        }
+        GuiButton.ClickHandler profile = profile(viewer, target);
+        new PlayerHead(ctx.services(), ctx.scheduler()).place(view, TARGET_SLOT, viewer, target, online(viewer, target.id()),
+                List.of(), profile == null ? List.of() : List.of(text("moderation.gui.detail.open-profile")), profile);
     }
 
     private void placeStaff(GuiView view, Player viewer) {
@@ -124,13 +177,14 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
     }
 
     private void placeOthers(GuiView view, Player viewer) {
-        GuiButton all = new GuiButton(GuiItem.of(Material.WRITTEN_BOOK, text("moderation.gui.detail.all", target.name())), ModerationPermissions.VIEW,
-                click -> click.open(PunishmentListPage.forTarget(ctx, target)));
+        String name = name(viewer);
+        GuiButton all = new GuiButton(GuiItem.of(Material.WRITTEN_BOOK, text("moderation.gui.detail.all", name)), ModerationPermissions.VIEW,
+                click -> click.open(PunishmentListPage.forTarget(ctx, new PlayerRef(target.id(), name))));
         view.place(OTHERS_SLOT, all, viewer);
         ctx.punishmentService().count(PunishmentQuery.forTarget(target.id(), 1)).thenAccept(count -> ctx.scheduler().runOnMainThread(() -> {
             if (view.isOpenFor(viewer)) {
                 view.place(OTHERS_SLOT, all.withItem(GuiItem.of(Material.WRITTEN_BOOK,
-                        text("moderation.gui.detail.all-count", target.name(), count)).amount(count)), viewer);
+                        text("moderation.gui.detail.all-count", name, count)).amount(count)), viewer);
             }
         }));
     }
@@ -147,7 +201,7 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
 
     /** Stays, grey, once it is over; a kick was over at once, so there never is one. */
     private void placeRevoke(GuiView view, Player viewer, Instant now) {
-        RevokeAction revoke = revoke();
+        RevokeAction revoke = revoke(punishment);
         if (revoke == null) {
             return;
         }
@@ -172,27 +226,33 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
             lift.run();
             return;
         }
-        Question.ask(viewer, framework, messages, ctx.settings(), ConfirmationDialog.ask(text("moderation.gui.moderate.unban-question", target.name()))
+        Question.ask(viewer, framework, messages, ctx.settings(), ConfirmationDialog
+                .ask(text("moderation.gui.detail.unban-question", name(viewer), Long.toString(punishment.id())))
                 .icon(Material.LIME_DYE)
                 .line(text("moderation.gui.moderate.lift-lore", PunishmentTexts.name(punishment, messages), PunishmentTexts.reason(punishment, messages),
                         punishment.actorName()))
                 .confirmLabel(text(revoke.labelKey())), lift);
     }
 
-    private RevokeAction revoke() {
+    /** What lifts {@code punishment} and no other one of the player, {@code null} if it is not in force. */
+    public static RevokeAction revokeActionFor(Punishment punishment) {
+        return punishment.isActiveAt(Instant.now()) ? revoke(punishment) : null;
+    }
+
+    private static RevokeAction revoke(Punishment punishment) {
         return switch (punishment.type()) {
-            case BAN, TEMP_BAN, IP_BAN -> new RevokeAction(
-                    ModerationActionIds.UNBAN, new UnbanInput(punishment.targetId()), ModerationPermissions.UNBAN, "moderation.gui.moderate.unban");
-            case MUTE, TEMP_MUTE -> new RevokeAction(
-                    ModerationActionIds.UNMUTE, new UnmuteInput(punishment.targetId()), ModerationPermissions.UNMUTE, "moderation.gui.moderate.unmute");
+            case BAN, TEMP_BAN, IP_BAN -> new RevokeAction(ModerationActionIds.UNBAN, new UnbanInput(punishment.targetId(), punishment.id()),
+                    ModerationPermissions.UNBAN, "moderation.gui.detail.unban");
+            case MUTE, TEMP_MUTE -> new RevokeAction(ModerationActionIds.UNMUTE, new UnmuteInput(punishment.targetId(), punishment.id()),
+                    ModerationPermissions.UNMUTE, "moderation.gui.detail.unmute");
             case WARN -> new RevokeAction(ModerationActionIds.REMOVE_WARN, new RemoveWarnInput(punishment.id(), punishment.targetId()),
                     ModerationPermissions.REMOVE_WARN, "moderation.gui.detail.remove-warn");
-            case FREEZE -> new RevokeAction(
-                    ModerationActionIds.UNFREEZE, new UnfreezeInput(punishment.targetId()), ModerationPermissions.UNFREEZE, "moderation.gui.moderate.unfreeze");
+            case FREEZE -> new RevokeAction(ModerationActionIds.UNFREEZE, new UnfreezeInput(punishment.targetId(), punishment.id()),
+                    ModerationPermissions.UNFREEZE, "moderation.gui.detail.unfreeze");
             case KICK -> null;
         };
     }
 
-    private record RevokeAction(ActionId actionId, Object input, PermissionNode permission, String labelKey) {
+    public record RevokeAction(ActionId actionId, Object input, PermissionNode permission, String labelKey) {
     }
 }

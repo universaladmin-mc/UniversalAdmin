@@ -52,7 +52,9 @@ public final class ChatProtectionSupport {
         ProtectionPermissions.all().forEach(context::registerPermission);
 
         ProtectionNotices notices = new ProtectionNotices(
-                platform.messages(), platform.commands(), platform.scheduler(), platform.network(), platform.settings(), context.logger());
+                platform.messages(), platform.commands(), platform.scheduler(), platform.network(), platform.settings(), context.logger(),
+                platform.alerts());
+        context.registerAlert(ProtectionNotices.ALERT);
         BlockedWordsFile words = words(context, notices);
         ChatProtection protection = new ChatProtection(platform.settings(), words::words, Clock.systemUTC());
         platform.network().subscribe(ProtectionNotices.NETWORK_TOPIC, notices);

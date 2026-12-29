@@ -7,6 +7,126 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-29
+
+There is a doctor in the house.
+
+### Added
+
+- **Doctor.** `/admin doctor`, also a button on the Server page, says what is
+  wrong with your server and what to do about it: database, modules,
+  `config.yml`, login, disk space, plugins, network, updates, audit log and
+  permissions. The worst comes first. It only looks, nothing is changed. See
+  [Doctor](docs/user/doctor.md).
+- It warns if anybody can join under any name, for example behind BungeeCord
+  with an open port, and if nobody can join through your proxy.
+- It finds typing mistakes in `config.yml`, such as a wrong `database.type`
+  that silently starts an empty database.
+- It notices a database that answers but cannot save anything.
+- Whoever may use the doctor is told after joining if something is seriously
+  wrong, once per start of the server.
+- `/admin doctor report` writes a text file for an issue on GitHub, without
+  passwords, addresses or the names of servers and players. Nothing is
+  uploaded.
+- New permission `universaladmin.doctor`. **The staff ranks** admin and owner
+  have it on a new server. **After an update they do not** until you set
+  `ranks.rights-version: "2.5"` in `config.yml` and restart; `/admin ranks`
+  reminds you. See [Give more, or less](docs/user/team.md#give-more-or-less).
+- **Every punishment has a number** that players see on the ban screen, for
+  example for an appeal. `/admin punishment <number>` shows everything about it,
+  and staff can add notes and links to it. See
+  [Punishment numbers](docs/user/modules/moderation.md#punishment-numbers).
+- `/admin punishment <number> lift` and the button in the menu lift exactly this
+  punishment. If another ban or mute stays in force, the answer names it.
+- Your own line at the end of the ban screen, for example where to appeal:
+  `moderation.ban-screen.extra-line`, on the proxies `messages.extra-line`.
+- **Warnings wait for players who are offline**: they read them a moment after
+  they are back and play, once, on whichever server of the network they join.
+  This applies to warnings given after the update. `notices.wait-for` (90 days)
+  sets how long they wait, `0s` switches it off. See
+  [Warnings for somebody who is offline](docs/user/modules/moderation.md#warnings-for-somebody-who-is-offline).
+- What came of a report waits for a reporter who was offline, too.
+- Staff see on the page of a warning, in `/history` and with
+  `/admin punishment <number>` whether the player has seen or confirmed it.
+- **Everybody on the staff chooses which alerts they get**: `/admin alerts`, for
+  example reports, punishments, performance, updates or scheduled tasks.
+  Everything stays on until you switch it off. See
+  [Alerts for staff](docs/user/alerts.md).
+- A server without a proxy shows maintenance in the server list: its message,
+  and "Maintenance" instead of the player count. Off with
+  `maintenance.show-in-server-list: false`. See
+  [Maintenance mode](docs/user/modules/server.md#maintenance-mode).
+- **New official extensions**, to download from GitHub:
+  [Vault](docs/extensions/vault.md) (a player's money and group on the profile, and changing it),
+  [MiniMOTD](docs/extensions/minimotd.md) (your own maintenance text in the server list),
+  [CoreProtect](docs/extensions/coreprotect.md) (who broke or took what, and rollbacks with a preview) and
+  [WorldGuard](docs/extensions/worldguard.md) (regions in the menu, and why somebody cannot build there).
+
+### Changed
+
+- A performance alert that nobody receives is written to the console.
+
+### Fixed
+
+- MySQL/MariaDB: a ban, mute, note or report with an emoji - or, on many
+  servers, any Cyrillic or Polish letter - in its text was refused by the
+  database and not saved. UniversalAdmin's tables now store every character,
+  whatever the database is set to. The first start converts existing tables
+  once; in a network the other servers can keep running. If your log says that a
+  table could not be converted, see
+  [Every character](docs/user/database.md#every-character).
+- UniversalAdmin could not log in to MySQL 8 with its default login method
+  (`caching_sha2_password`) and switched itself off, with and without SSL. It
+  has been like that since the first version: the database driver in the
+  plugin did not find its own login methods. The same went for MariaDB users
+  with `ed25519`. Both work now. A user you changed to
+  `mysql_native_password` because of this can stay as it is.
+- MySQL 8 with `ssl: false`: a database on the same machine works on its own.
+  For one on another machine the log says what to do: `ssl: true`, or the new
+  option `database.trust-server-key`. The same goes for the proxy plugins, and
+  the import from LiteBans and AdvancedBan has its own message. See
+  [MySQL 8 without SSL](docs/user/database.md#mysql-8-without-ssl).
+- A database outage is one warning with the reason and one line when it is
+  over, instead of a stack trace from every module.
+- MySQL/MariaDB: during an outage a command says after about 10 seconds that it
+  did not work, not after 30.
+- Network: `/kick`, `/admin tp`, `tphere`, `send` and `find` work right after a
+  player changed servers, and nobody is reported as kicked who had already
+  left.
+- A wrong link or a broken tag in a text could replace a whole ban, kick,
+  maintenance or whitelist screen with an error.
+- Staff mode: the action bar and the tools mean the player your crosshair is
+  on. With somebody standing further behind, they could name, and freeze, the
+  wrong one.
+- Vanished players are no longer counted or named in the server list, not even
+  in the seconds after they leave.
+- The text for network maintenance stays when MiniMOTD runs on the Velocity or
+  BungeeCord proxy.
+- Player heads in menus and in staff mode no longer ask Mojang for a skin with
+  every refresh, which also filled the log on servers in offline mode.
+- `/staff` right after joining on a slow database said staff mode was "still
+  switching"; now it says that your inventory is still being checked. The same
+  goes for `/admin staff recover`.
+- The punishment list showed the address of imported IP bans to staff without
+  `universaladmin.players.ip`.
+
+### For extension developers
+
+- `ModuleContext#registerHealthCheck`: your extension adds its own line to
+  `/admin doctor`, see
+  [Writing an extension](docs/extensions/getting-started.md#8-example-a-line-in-admin-doctor).
+- `ModuleContext#registerAlert`: what your extension tells staff gets a switch in
+  `/admin alerts`, see
+  [the example](docs/extensions/getting-started.md#9-example-an-alert-with-a-switch).
+  `UniversalAdmin#alerts` (`StaffAlerts`) answers who gets which alert.
+- `SettingsService#waitingForRestart`: the settings that were changed but only
+  apply after a restart.
+- `ComponentMessages#renderScreen` for texts on a disconnect screen,
+  `AbstractListGuiPage#render(item, viewer)` for a list that does not show
+  everybody the same, `AuditDetails.NUMBER` for a number behind the sentence of
+  an audit entry, and `NetworkService#locate` for where a player of the network
+  is right now.
+
 ## [2.4.0] - 2026-12-29
 
 The server looks after itself at four in the morning.

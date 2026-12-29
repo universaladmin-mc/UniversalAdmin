@@ -40,7 +40,7 @@ class StopFormTest {
     }
 
     private static String read(Path folder, boolean shutdown) {
-        ServerGuiContext ctx = new ServerGuiContext(null, RealMessages.load("en_US"), null, null, null, null, null, null, null, new RestartScript(folder));
+        ServerGuiContext ctx = new ServerGuiContext(null, RealMessages.load("en_US"), null, null, null, null, null, null, null, new RestartScript(folder), null);
         return PlainTextComponentSerializer.plainText().serialize(new StopForm(ctx, shutdown).whatHappens());
     }
 }

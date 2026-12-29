@@ -42,7 +42,7 @@ Each is checked against its published checksum and kept in `.server/cache/`:
 |---|---|
 | Paper, newest build of the version | [fill.papermc.io](https://fill.papermc.io) |
 | ViaVersion and ViaBackwards, only for versions no client speaks yet | [Modrinth](https://modrinth.com/plugin/viaversion) |
-| UniversalAdmin 1.6.0, for the upgrade | [its GitHub release](https://github.com/universaladmin-mc/UniversalAdmin/releases) |
+| Older versions of UniversalAdmin, for the updates: fixed ones, and the release before the tested version, found by the tags | [its GitHub releases](https://github.com/universaladmin-mc/UniversalAdmin/releases) |
 
 Running the tests accepts the [Minecraft EULA](https://aka.ms/MinecraftEULA)
 for these servers. They listen on 127.0.0.1 only and run in offline mode;

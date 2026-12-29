@@ -6,9 +6,14 @@ import dev.universaladmin.action.ActionGuard;
 import dev.universaladmin.audit.AuditListener;
 import dev.universaladmin.command.AdminCommand;
 import dev.universaladmin.core.UniversalAdmin;
+import dev.universaladmin.core.id.Key;
 import dev.universaladmin.gui.GuiPage;
 import dev.universaladmin.gui.PlayerMenuEntry;
 import dev.universaladmin.gui.StatusToggle;
+import dev.universaladmin.health.HealthCheck;
+import dev.universaladmin.health.HealthCheckRegistry;
+import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.notification.AlertKind;
 import dev.universaladmin.permission.PermissionDefinition;
 import dev.universaladmin.schedule.TaskKind;
 import dev.universaladmin.settings.SettingDefinition;
@@ -37,6 +42,8 @@ public record ModuleContext(ModuleId moduleId, UniversalAdmin platform, Logger l
 
     static ModuleContext of(ModuleId moduleId, UniversalAdmin platform) {
         Logger moduleLogger = Logger.getLogger(platform.logger().getName() + "." + moduleId);
+        // A logger does not ask its parent's filter - and there is one that keeps a database outage to one message.
+        moduleLogger.setFilter(platform.logger().getFilter());
         ModuleResources resources = new ModuleResources(platform.plugin(), moduleId);
         return new ModuleContext(moduleId, platform, moduleLogger, resources);
     }
@@ -79,6 +86,17 @@ public record ModuleContext(ModuleId moduleId, UniversalAdmin platform, Logger l
     }
 
     /**
+     * Gives an alert a switch in {@code /admin alerts}, for everybody with its
+     * permission - see {@link AlertKind}.
+     *
+     * @since 2.5
+     */
+    public void registerAlert(AlertKind kind) {
+        platform.alerts().register(kind);
+        resources.closeable(() -> platform.alerts().unregister(kind));
+    }
+
+    /**
      * Registers a permission node. Nodes registered after UniversalAdmin
      * itself finished enabling (an extension) are synced to Bukkit by the
      * extension loader right after the module enables.
@@ -117,6 +135,24 @@ public record ModuleContext(ModuleId moduleId, UniversalAdmin platform, Logger l
     public void registerGuard(ActionGuard guard) {
         platform.actionExecutor().addGuard(guard);
         resources.closeable(() -> platform.actionExecutor().removeGuard(guard));
+    }
+
+    /**
+     * Adds a line to {@code /admin doctor}: whether something this module
+     * needs works, and what to do if it does not - see {@link HealthCheck}.
+     *
+     * @param id   unique within this module's namespace, e.g. {@code bot}
+     * @param name what it looks at, in one or two words, e.g. "Discord bot"
+     * @throws IllegalStateException    if this namespace already has a check with this id
+     * @throws IllegalArgumentException for a module of UniversalAdmin itself, whose checks are built in
+     * @since 2.5
+     */
+    public void registerHealthCheck(String id, MessageKey name, HealthCheck check) {
+        HealthCheckRegistry.Entry entry = new HealthCheckRegistry.Entry(Key.of(moduleId.key().namespace(), id), name, check);
+        platform.services().get(HealthCheckRegistry.class).ifPresent(checks -> {
+            checks.register(entry);
+            resources.closeable(() -> checks.unregister(entry.id()));
+        });
     }
 
     /** Observes every action execution - see {@link dev.universaladmin.action.ActionEvent}. */

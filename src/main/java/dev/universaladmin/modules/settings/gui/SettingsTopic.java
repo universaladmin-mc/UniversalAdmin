@@ -25,7 +25,7 @@ enum SettingsTopic {
     UPDATES(Group.IMPORTANT, Material.EXPERIENCE_BOTTLE, null, "update."),
     SHORTCUTS(Group.IMPORTANT, Material.OAK_SIGN, null, "commands."),
 
-    PUNISHMENTS(Group.TEAM, Material.IRON_SWORD, "moderation", "moderation.", "ranks."),
+    PUNISHMENTS(Group.TEAM, Material.IRON_SWORD, "moderation", "moderation.", "ranks.", "notices."),
     FREEZE(Group.TEAM, Material.PACKED_ICE, "moderation", "moderation.freeze."),
     VANISH(Group.TEAM, Material.GHAST_TEAR, "moderation", "moderation.vanish.", "moderation.staffmode."),
     ALTS(Group.TEAM, Material.SKELETON_SKULL, "moderation", "moderation.alts."),

@@ -102,7 +102,9 @@ feature, not part of this core version.
 
 `PerformanceSamplingService` checks three thresholds after every sample and,
 on a breach, notifies every online player holding
-`universaladmin.performance.view` via `NotificationService#notifyStaff` -
+`universaladmin.performance.view` who has not switched the alert off for
+themselves (`/admin alerts performance off`, see
+[Alerts for staff](../alerts.md)) via `NotificationService#notifyStaff` -
 the same interface a future Discord/web-push channel would implement,
 rather than a bespoke transport for this module:
 
@@ -114,7 +116,9 @@ rather than a bespoke transport for this module:
 
 An alert of one kind fires at most once per `performance.alerts.cooldown`
 (default `5m`) - whether the threshold stays breached or the value swings
-around it, as memory does with every garbage collection. This is
+around it, as memory does with every garbage collection. If nobody gets it -
+nobody with the permission is online, or all of them have switched it off -
+the same line is written to the console, just as often. This is
 deliberately simple, not a full alert engine (no escalation levels, no
 acknowledgement, no per-recipient preferences).
 

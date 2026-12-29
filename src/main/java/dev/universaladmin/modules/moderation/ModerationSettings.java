@@ -29,6 +29,9 @@ public final class ModerationSettings {
     public static final SettingKey<Boolean> NOTES_JOIN_ALERT = SettingKey.of("moderation", "moderation.notes.join-alert");
     public static final SettingKey<List<String>> DURATION_PRESETS = SettingKey.of("moderation", "moderation.durations.presets");
 
+    /** MiniMessage; under the ban screen, e.g. where to appeal. Empty: nothing. */
+    public static final SettingKey<String> BAN_SCREEN_EXTRA_LINE = SettingKey.of("moderation", "moderation.ban-screen.extra-line");
+
     /** Alt detection is opt-in: nothing about addresses is stored while this is off. */
     public static final SettingKey<Boolean> ALTS_ENABLED = SettingKey.of("moderation", "moderation.alts.enabled");
     public static final SettingKey<Duration> ALTS_RETENTION = SettingKey.of("moderation", "moderation.alts.retention");
@@ -91,6 +94,9 @@ public final class ModerationSettings {
                 .build());
 
         registry.register(bool(NOTIFY_STAFF, true, "Tell online staff (universaladmin.moderation.notify) whenever someone is punished or pardoned."));
+        registry.register(SettingDefinition.builder(BAN_SCREEN_EXTRA_LINE, SettingTypes.STRING, "")
+                .description("A line of your own under the ban screen, e.g. where to appeal (MiniMessage). Empty: none.")
+                .build());
         registry.register(bool(NOTES_JOIN_ALERT, true, "Tell staff with universaladmin.moderation.notes when a player who has staff notes joins."));
         registry.register(bool(ALTS_ENABLED, false,
                 "Alt detection: remember a keyed hash (never the address itself) of every login address to find accounts that share one."));

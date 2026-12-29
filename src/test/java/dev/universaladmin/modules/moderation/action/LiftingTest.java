@@ -101,19 +101,19 @@ class LiftingTest {
     @Test
     void aBan() {
         issued(PunishmentType.IP_BAN, admin, "Alice");
-        assertRefused(run(new UnbanAction(punishments, lifting), new UnbanInput(steve)));
+        assertRefused(run(new UnbanAction(lifting), new UnbanInput(steve)));
     }
 
     @Test
     void aMute() {
         issued(PunishmentType.TEMP_MUTE, admin, "Alice");
-        assertRefused(run(new UnmuteAction(punishments, lifting), new UnmuteInput(steve)));
+        assertRefused(run(new UnmuteAction(lifting), new UnmuteInput(steve)));
     }
 
     @Test
     void aFreeze() {
         issued(PunishmentType.FREEZE, admin, "Alice");
-        assertRefused(run(new UnfreezeAction(punishments, mock(FreezeRuntimeState.class), lifting), new UnfreezeInput(steve)));
+        assertRefused(run(new UnfreezeAction(mock(FreezeRuntimeState.class), lifting), new UnfreezeInput(steve)));
     }
 
     @Test
@@ -127,7 +127,7 @@ class LiftingTest {
     void oneOfSeveralIsEnough() {
         issued(PunishmentType.TEMP_BAN, colleague, "Ben");
         issued(PunishmentType.BAN, admin, "Alice");
-        assertRefused(run(new UnbanAction(punishments, lifting), new UnbanInput(steve)));
+        assertRefused(run(new UnbanAction(lifting), new UnbanInput(steve)));
     }
 
     @Test
@@ -137,7 +137,7 @@ class LiftingTest {
         // Another kind is none of an unban's business.
         issued(PunishmentType.MUTE, admin, "Alice");
 
-        assertInstanceOf(ActionResult.Success.class, run(new UnbanAction(punishments, lifting), new UnbanInput(steve)));
+        assertInstanceOf(ActionResult.Success.class, run(new UnbanAction(lifting), new UnbanInput(steve)));
         verify(repository).revokeActiveByTarget(eq(steve), eq(PunishmentService.BANS), any(), eq("Mia"));
     }
 
@@ -145,7 +145,7 @@ class LiftingTest {
     void theConsoleLiftsEverything() {
         issued(PunishmentType.BAN, admin, "Alice");
 
-        assertInstanceOf(ActionResult.Success.class, new UnbanAction(punishments, lifting)
+        assertInstanceOf(ActionResult.Success.class, new UnbanAction(lifting)
                 .execute(new ActionContext(Actor.console(), Source.COMMAND), new UnbanInput(steve)).join());
     }
 }

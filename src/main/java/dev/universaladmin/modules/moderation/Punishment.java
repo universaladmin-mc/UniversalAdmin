@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.moderation;
 
+import dev.universaladmin.modules.moderation.importing.ImportTargets;
 import dev.universaladmin.status.MuteKind;
 import java.time.Instant;
 import java.util.HashMap;
@@ -117,6 +118,11 @@ public record Punishment(
     /** Whether this is a mute ({@code MUTE} or {@code TEMP_MUTE}). */
     public boolean isMute() {
         return type == PunishmentType.MUTE || type == PunishmentType.TEMP_MUTE;
+    }
+
+    /** Whether this is an IP ban that another plugin had without a player, so that its address is all there is to call it by. */
+    public boolean withoutPlayer() {
+        return type == PunishmentType.IP_BAN && ImportTargets.isNameForIp(targetLastKnownName);
     }
 
     /** Whether this punishment is still in force at {@code now} - see {@link PunishmentRepository}. */

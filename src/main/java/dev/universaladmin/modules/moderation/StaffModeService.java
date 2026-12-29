@@ -44,6 +44,8 @@ public final class StaffModeService {
         ALREADY_ACTIVE,
         /** Another switch of this player is still running. */
         BUSY,
+        /** They have just joined, and whether a crash left something of theirs behind is still being looked up. */
+        RECOVERING,
         /** The player left in the meantime - nothing was changed. */
         LEFT
     }
@@ -59,7 +61,9 @@ public final class StaffModeService {
         RECOVERED,
         NOT_ONLINE,
         NO_SNAPSHOT,
-        BUSY
+        BUSY,
+        /** They have just joined: the same is running for them already. */
+        RECOVERING
     }
 
     /** One running enter/exit. */
@@ -127,7 +131,7 @@ public final class StaffModeService {
         }
         Switch entry = new Switch();
         if (!claim(id, entry)) {
-            return CompletableFuture.completedFuture(EntryOutcome.BUSY);
+            return CompletableFuture.completedFuture(isRecovering(id) ? EntryOutcome.RECOVERING : EntryOutcome.BUSY);
         }
         return repository.findById(id)
                 .thenCompose(existing -> existing.isEmpty()
@@ -218,7 +222,7 @@ public final class StaffModeService {
                         : exit(player.get()).thenApply(outcome -> switch (outcome) {
                             case RESTORED -> RecoveryOutcome.RECOVERED;
                             case NO_SNAPSHOT -> RecoveryOutcome.NO_SNAPSHOT;
-                            case BUSY -> RecoveryOutcome.BUSY;
+                            case BUSY -> isRecovering(targetId) ? RecoveryOutcome.RECOVERING : RecoveryOutcome.BUSY;
                             case LEFT -> RecoveryOutcome.NOT_ONLINE;
                         }));
     }

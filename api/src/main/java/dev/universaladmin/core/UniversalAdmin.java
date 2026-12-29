@@ -13,6 +13,7 @@ import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.module.ModuleRegistry;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.permission.PermissionRegistry;
 import dev.universaladmin.schedule.TaskKindRegistry;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -114,6 +115,14 @@ public interface UniversalAdmin {
     MessageService messages();
 
     NotificationService notifications();
+
+    /**
+     * Who gets which alert, and the kinds staff can switch off for
+     * themselves - see {@link StaffAlerts}.
+     *
+     * @since 2.5
+     */
+    StaffAlerts alerts();
 
     /**
      * UniversalAdmin across a proxy network - which servers exist, who is

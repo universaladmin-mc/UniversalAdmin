@@ -11,8 +11,10 @@ import dev.universaladmin.gui.GuiSwitch;
 import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.localization.Dates;
+import dev.universaladmin.modules.moderation.ModerationFormat;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.Punishment;
+import dev.universaladmin.modules.moderation.PunishmentNumbers;
 import dev.universaladmin.modules.moderation.PunishmentQuery;
 import dev.universaladmin.modules.moderation.PunishmentState;
 import dev.universaladmin.modules.moderation.PunishmentType;
@@ -90,7 +92,8 @@ public final class PunishmentListPage extends AbstractGuiPage {
         placeFilterButtons(view, viewer);
         placeholder(view, GuiItem.of(framework.icons().loading(), text("gui.loading")));
 
-        PunishmentQuery query = filter.query(GuiLayout.contentSize(), page * GuiLayout.contentSize());
+        PunishmentQuery query = filter.query(GuiLayout.contentSize(), page * GuiLayout.contentSize())
+                .findingAddresses(seesAddresses(viewer));
         ctx.punishmentService().history(query).thenCombine(ctx.punishmentService().count(query), Loaded::new)
                 .whenComplete((loaded, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!view.isOpenFor(viewer)) {
@@ -122,7 +125,7 @@ public final class PunishmentListPage extends AbstractGuiPage {
         boolean details = viewer.hasPermission(ModerationPermissions.VIEW.value()) || viewer.hasPermission(ModerationPermissions.REMOVE_WARN.value());
         for (int i = 0; i < loaded.items().size(); i++) {
             Punishment punishment = loaded.items().get(i);
-            GuiItem item = entry(punishment, details);
+            GuiItem item = entry(punishment, details, seesAddresses(viewer));
             if (details) {
                 view.place(GuiLayout.contentSlot(i), GuiButton.of(item, click -> click.open(new PunishmentDetailPage(ctx, punishment))), viewer);
             } else {
@@ -132,10 +135,14 @@ public final class PunishmentListPage extends AbstractGuiPage {
         placePaging(view, viewer, loaded.total());
     }
 
-    private GuiItem entry(Punishment punishment, boolean details) {
+    private static boolean seesAddresses(Player viewer) {
+        return viewer.hasPermission(ModerationPermissions.ADDRESSES.value());
+    }
+
+    private GuiItem entry(Punishment punishment, boolean details, boolean seesAddresses) {
         Instant now = Instant.now();
-        Component name = Component.text(PunishmentTexts.name(punishment, messages) + " - " + punishment.targetLastKnownName(),
-                PunishmentTexts.colour(punishment, now));
+        Component name = Component.text(PunishmentTexts.name(punishment, messages) + PunishmentNumbers.suffix(punishment) + " - "
+                + ModerationFormat.targetName(punishment, seesAddresses, messages), PunishmentTexts.colour(punishment, now));
         List<Component> lore = new ArrayList<>(PunishmentTexts.stateLines(punishment, messages, now));
         lore.addAll(wrapped("moderation.gui.list.reason", PunishmentTexts.reason(punishment, messages)));
         lore.add(text("moderation.gui.list.by", punishment.actorName(), Dates.dateTime(messages, punishment.createdAt())));

@@ -1,6 +1,7 @@
 // What a scenario file imports: suite() starts a server for the file, scenario() is one test on it.
 
 import { after, before, describe, test } from 'node:test'
+import { isBefore } from './downloads.mjs'
 import { Server } from './server.mjs'
 
 export { default as assert } from 'node:assert/strict'
@@ -61,15 +62,6 @@ export function suite (name, options, define) {
 
     define({ server, scenario })
   })
-}
-
-/** Whether a version like 2.1.0 or 2.2.0-SNAPSHOT comes before another one; what follows the numbers does not count. */
-function isBefore (version, other) {
-  const [a, b] = [version, other].map(text => /^\d+(?:\.\d+)*/.exec(text)[0].split('.').map(Number))
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0)
-  }
-  return false
 }
 
 async function play (server, run) {

@@ -6,6 +6,7 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionValidator;
 import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.action.ValidationError;
+import dev.universaladmin.command.builtin.CorePermissions;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.localization.MessageKey;
@@ -72,7 +73,7 @@ public final class ServerModule implements Module {
             .description("Server dashboard, broadcasts, maintenance mode, and confirmed shutdown/restart.")
             .icon(new GuiIcon("command_block", "Server"))
             .menuForAnyOf(ServerHomePage.ID, ServerPermissions.VIEW, ServerPermissions.BROADCAST, ServerPermissions.MAINTENANCE,
-                    ServerPermissions.RESTART, ServerPermissions.SHUTDOWN)
+                    ServerPermissions.RESTART, ServerPermissions.SHUTDOWN, CorePermissions.DOCTOR)
             .menuOrder(30)
             .menuGroup(MenuGroup.SERVER)
             .color(GuiGlass.CYAN)
@@ -111,6 +112,12 @@ public final class ServerModule implements Module {
         context.platform().services().register(MaintenanceService.class, maintenanceService);
         context.registerService(MaintenanceStatus.class, maintenanceService::active);
         context.resources().listener(new MaintenanceJoinListener(maintenanceService));
+        // Behind a proxy players see the proxy's entry. Some proxies pass a
+        // server's own on: one server's maintenance is not the network's.
+        if (!network.enabled() && !plugin.getServer().getServerConfig().isProxyEnabled()) {
+            context.resources().listener(new MaintenanceServerListListener(
+                    new MaintenanceServerListEntry(maintenanceService, settings, context.platform().messages())));
+        }
         if (network.enabled()) {
             // The network's maintenance, switched on another server: at once by
             // message, and re-read every few seconds in case one was missed.
@@ -133,7 +140,7 @@ public final class ServerModule implements Module {
         RestartScript script = new RestartScript();
         ServerGuiContext guiContext = new ServerGuiContext(context.platform().guiFramework(), context.platform().messages(),
                 scheduler, context.platform().actionExecutor(), settings, dashboardService, maintenanceService, lifecycleService,
-                context.platform().moduleRegistry(), script);
+                context.platform().moduleRegistry(), script, context.platform().guiPages());
         ServerHomePage homePage = new ServerHomePage(guiContext);
         context.platform().guiPages().register(homePage);
         context.resources().closeable(() -> context.platform().guiPages().unregister(ServerHomePage.ID));

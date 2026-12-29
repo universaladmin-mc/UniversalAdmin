@@ -36,11 +36,11 @@ import org.junit.jupiter.api.Test;
  */
 class RealLangFilesTest {
 
-    // Two call shapes reference a lang key in this codebase: MessageKey.of(...)
-    // directly, and the AbstractGuiPage/AbstractListGuiPage "text(...)"
-    // helper (never "Component.text(...)" or "foo.text(...)" - the negative
+    // Three call shapes reference a lang key in this codebase: MessageKey.of(...)
+    // directly, HealthResult.warn(...) and its siblings, and the
+    // AbstractGuiPage/AbstractListGuiPage "text(...)" helper (never "Component.text(...)" or "foo.text(...)" - the negative
     // lookbehind excludes those, since that's a literal display string, not
-    // a lang key). For both, this finds the call's argument list and then
+    // a lang key). For all, this finds the call's argument list and then
     // pulls every dotted, key-shaped quoted literal out of it - not just one
     // immediately after the opening paren - so a ternary like
     // "text(condition ? \"a.b\" : \"a.c\")" yields both "a.b" and "a.c"
@@ -50,7 +50,8 @@ class RealLangFilesTest {
     // to contain at least one dot and use only lowercase/digits/./-/_ -
     // display strings passed to Component.text(...) essentially never look
     // like that.
-    private static final Pattern KEY_LOOKUP_CALL = Pattern.compile("(?:MessageKey\\.of|(?<![.\\w])text|\\.reply|\\.line)\\(([^)]*)\\)");
+    private static final Pattern KEY_LOOKUP_CALL = Pattern.compile(
+            "(?:MessageKey\\.of|HealthResult\\.(?:ok|warn|fail)|(?<![.\\w])text|\\.reply|\\.line)\\(([^)]*)\\)");
     private static final Pattern KEY_SHAPED_LITERAL = Pattern.compile("\"([a-z][a-z0-9_-]*(?:\\.[a-z0-9_-]+)+)\"");
 
     @Test
@@ -186,7 +187,8 @@ class RealLangFilesTest {
             try (var paths = Files.walk(root)) {
                 List<Path> javaFiles = paths.filter(p -> p.toString().endsWith(".java")).toList();
                 for (Path file : javaFiles) {
-                    String content = Files.readString(file, StandardCharsets.UTF_8);
+                    // Without the examples in the javadoc - their keys are made up.
+                    String content = Files.readString(file, StandardCharsets.UTF_8).replaceAll("(?m)^\\s*\\*.*$", "");
                     Matcher calls = KEY_LOOKUP_CALL.matcher(content);
                     while (calls.find()) {
                         Matcher literals = KEY_SHAPED_LITERAL.matcher(calls.group(1));

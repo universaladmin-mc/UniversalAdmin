@@ -34,7 +34,8 @@ numbers from 1000 of the modules from before 2.0 get no new ones - see
 [storage.md](../architecture/storage.md#migrations). Handle dialect
 differences (SQLite vs. MySQL/MariaDB) via
 `connection.getMetaData().getDatabaseProductName()`, see
-`PlayerProfileMigration`/`AuditSchemaMigration` as an example.
+`PlayerProfileMigration`/`AuditSchemaMigration` as an example. Add the name of a new table
+to `Utf8mb4Tables.OWN`, so that it stores every character on MySQL/MariaDB, too.
 
 ## 4. JDBC Repository Implementation
 
@@ -86,7 +87,9 @@ instead, the table doesn't exist yet at the point where that same
 triggers a database read immediately when built (even asynchronously/
 fire-and-forget), that's a guaranteed `no such table` error, not a
 theoretical risk (see
-[docs/architecture/threading.md](../architecture/threading.md)).
+[docs/architecture/threading.md](../architecture/threading.md)). The exception
+is a table the module can do without, see
+[storage.md](../architecture/storage.md#when-a-migration-fails).
 
 ```java
 public final class PlayersModule implements Module {

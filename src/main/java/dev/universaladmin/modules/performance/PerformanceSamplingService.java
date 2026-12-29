@@ -7,6 +7,7 @@ import dev.universaladmin.modules.performance.gui.PerformanceHomePage;
 import dev.universaladmin.modules.performance.gui.PerformanceWorldsPage;
 import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Duration;
 import java.time.Instant;
@@ -50,6 +51,7 @@ public final class PerformanceSamplingService {
 
     private final Supplier<PluginStatus> statusSupplier;
     private final NotificationService notifications;
+    private final StaffAlerts alerts;
     private final MessageService messages;
     private final SettingsService settings;
     private final Logger logger;
@@ -64,10 +66,11 @@ public final class PerformanceSamplingService {
     private final AlertState memoryAlert = new AlertState();
 
     public PerformanceSamplingService(
-            Supplier<PluginStatus> statusSupplier, NotificationService notifications, MessageService messages,
+            Supplier<PluginStatus> statusSupplier, NotificationService notifications, StaffAlerts alerts, MessageService messages,
             SettingsService settings, Logger logger) {
         this.statusSupplier = statusSupplier;
         this.notifications = notifications;
+        this.alerts = alerts;
         this.messages = messages;
         this.settings = settings;
         this.logger = logger;
@@ -244,7 +247,9 @@ public final class PerformanceSamplingService {
      * spammed.
      * Delivered through {@link NotificationService#notifyStaff}, the same
      * interface a future Discord/web-push channel implements - see its
-     * javadoc - rather than a bespoke alert transport for this module.
+     * javadoc - rather than a bespoke alert transport for this module. If
+     * nobody gets it, because nobody is online or everybody has switched it
+     * off, it goes to the console instead.
      */
     private void checkAlert(AlertState state, boolean breached, Instant now, Duration cooldown, String messageKey, double threshold, double current) {
         if (!breached || Duration.between(state.lastFired, now).compareTo(cooldown) < 0) {
@@ -253,7 +258,10 @@ public final class PerformanceSamplingService {
         state.lastFired = now;
         String limit = format(threshold);
         String value = format(current);
-        notifications.notifyStaff(PerformancePermissions.VIEW, Notification.localized(() -> messages.get(MessageKey.of(messageKey), limit, value)));
+        notifications.notifyStaff(PerformanceAlerts.SLOW, Notification.localized(() -> messages.get(MessageKey.of(messageKey), limit, value)));
+        if (alerts.receivers(PerformanceAlerts.SLOW).isEmpty()) {
+            logger.warning(() -> messages.get(MessageKey.of(messageKey), limit, value));
+        }
     }
 
     private String format(double value) {

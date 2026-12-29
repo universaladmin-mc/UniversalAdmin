@@ -48,6 +48,12 @@ database:
   # Never shown or editable in-game.
   password: ""
   ssl: true
+  # Only matters with ssl: false. MySQL 8 then wants the password encrypted with
+  # a key it sends itself, and nobody checks whether that key is really from the
+  # database. On this machine that is safe and works on its own. For a database
+  # on another machine true allows it there, too: whoever is on the network
+  # between the two could read the password. See docs/user/database.md.
+  trust-server-key: false
   pool-size: 10
 
 gui:
@@ -126,6 +132,13 @@ moderation:
   # Tell other online staff (universaladmin.moderation.notify) whenever
   # someone is punished or pardoned.
   notify-staff: true
+  ban-screen:
+    # A line of your own at the end of the ban screen, for example where to
+    # appeal: "<gray>Appeal: <white>https://example.com/appeal". The player
+    # can tell you the number above it (/admin punishment <number>).
+    # MiniMessage, \n starts another line, empty = none. Behind a proxy with
+    # UniversalAdmin the same goes into messages.extra-line of its config.yml.
+    extra-line: ""
   notes:
     # Tell staff when a player with staff notes joins.
     join-alert: true
@@ -200,8 +213,17 @@ reports:
   notify-sound: true
   # Tell staff how many reports are open when they join.
   remind-staff-on-join: true
-  # Tell the reporter when their report was handled.
+  # Tell the reporter when their report was handled - at their next join, if
+  # they are offline then (see notices.wait-for).
   notify-reporter: true
+
+# What players are told later because they were offline when it happened:
+# warnings and what came of their reports. Shown once, a moment after joining.
+notices:
+  # Not told any more after this long (at most 365d). 0s: this server never
+  # tells anything later; in a network the others still do.
+  # Nothing from before the update that brought this is told.
+  wait-for: 90d
 
 chat:
   staff-chat:
@@ -373,7 +395,8 @@ ranks:
   # enter that version here and restart. docs/user/team.md lists them.
   # "2.4": moderators see the schedule, admins plan tasks, owners also plan
   # console commands and tasks for other servers of a network.
-  # "2.5": admins teleport to the places with the most entities.
+  # "2.5": admins and owners can use /admin doctor and teleport to the places
+  # with the most entities.
   rights-version: "2.5"
 
 backups:
@@ -460,6 +483,10 @@ maintenance:
   # unless a message was given when maintenance was switched on. Empty: the
   # text of the language file (server.maintenance.at-the-door).
   kick-message: ""
+  # Show maintenance in the server list: the first two lines of that message,
+  # and "Maintenance" instead of the player count. Not behind a proxy, which
+  # answers the server list itself.
+  show-in-server-list: true
 
 # Anonymous usage statistics. Exactly what is sent (and what never is):
 # docs/user/telemetry.md

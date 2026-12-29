@@ -11,6 +11,11 @@ import { fromPlugin, helperPlugin, paper, translators } from './lib/downloads.mj
 import { findJdk, requiredJava } from './lib/java.mjs'
 
 const started = Date.now()
+/** Files that take longer than about a minute, so that the parts of E2E_PART end at about the same time. */
+const MINUTES = {
+  menus: 6, backups: 5.5, schedule: 3, 'staff-mode': 3, 'chat-protection': 3, 'staff-mode-upgrade': 3, ranks: 2.5, 'database-locked': 2.5, upgrade: 2
+}
+
 const filters = process.argv.slice(2)
 const all = readdirSync(join(E2E, 'scenarios')).filter(name => name.endsWith('.test.mjs')).sort()
 const isFile = filter => all.some(name => name.replace('.test.mjs', '') === filter)
@@ -78,12 +83,19 @@ run({
   .compose(spec())
   .pipe(process.stdout)
 
-/** "2/4" is every fourth file, beginning with the second: four machines share the work. */
+/** "2/4" is the second of four parts that take about the same time: four machines share the work. */
 function part (files, text) {
   if (!text) return files
   const [, number, total] = /^(\d+)\/(\d+)$/.exec(text) ?? []
   if (!(number >= 1 && +number <= +total)) throw new Error(`E2E_PART is "${text}" - expected e.g. 2/4.`)
-  return files.filter((_, index) => index % total === number - 1)
+  const minutes = file => MINUTES[file.replace('.test.mjs', '')] ?? 1
+  const parts = Array.from({ length: +total }, () => ({ files: [], minutes: 0 }))
+  for (const file of [...files].sort((a, b) => minutes(b) - minutes(a))) {
+    const shortest = parts.reduce((least, other) => other.minutes < least.minutes ? other : least)
+    shortest.files.push(file)
+    shortest.minutes += minutes(file)
+  }
+  return parts[number - 1].files.sort()
 }
 
 /**

@@ -123,6 +123,8 @@ settings, issue some bans, then upgrade):
 - [ ] `/vanish` → Player can't see Admin, tab list hides Admin, join/quit
       messages hidden (settings), items not picked up; `/vanish` again.
 - [ ] Reconnect while vanished → still vanished (`restore-on-reconnect`).
+- [ ] While vanished: the server list of a third account shows one player
+      less, and not Admin's name.
 - [ ] `/god`, `/nocollision` toggle with on/off message.
 - [ ] `/staff` → staff mode toolbar; each tool works (inspector, freeze,
       inventory/ender inspectors, teleport picker, vanish, exit). `/staff`
@@ -218,6 +220,9 @@ settings, issue some bans, then upgrade):
       `/admin server actionbar Hi`.
 - [ ] `/admin maintenance on kick testing` → Player kicked and can't join;
       `allow Player` → can join; `off`.
+- [ ] During maintenance the server list shows its message and, in red
+      instead of the player count, "Maintenance"; Admin can still join by
+      double-clicking the entry.
 - [ ] Maintenance survives a restart.
 - [ ] `/admin server restart` → countdown messages; `/admin server cancel`
       stops it. (Let one shutdown run through on a test server.)
@@ -298,6 +303,9 @@ settings, issue some bans, then upgrade):
       ranks have the permissions of 2.3, `/admin ranks` and the menu page say
       it, `config.yml` has `ranks.rights-version: "2.3"`, and `uarank.moderator`
       does not see the schedule. With `"2.4"` and a restart it does.
+- [ ] Server updated from 2.4: `config.yml` still has `"2.4"`, `/admin ranks`
+      and the menu page say what came later, and `uarank.admin` cannot use
+      `/admin doctor`. With `"2.5"` and a restart it can.
 - [ ] [H] cannot delete a note an admin wrote about [H]; the audit entry of a
       deleted note has its text.
 - [ ] [P] (default) can `/report`, nothing else.
@@ -327,6 +335,10 @@ settings, issue some bans, then upgrade):
 - [ ] Fresh MariaDB database, `database.type: mysql` → starts, all tables
       created (including `ua_reports`, `ua_player_notes`), sections 4-7
       spot-checked.
+- [ ] MySQL 8 on this machine, `ssl: false`, a user made as in `database.md`,
+      database server just restarted → starts. Again with the machine's own
+      address as `host` → does not start, and the log names `database.ssl` and
+      `database.trust-server-key`; with the latter `true` → starts.
 
 ## 20. Update check
 
@@ -418,6 +430,11 @@ survival.
       servers.
 - [ ] Staff chat, staff notifications and a `/report` on survival appear on
       lobby with `[survival]`; `/admin alert hello` appears on both.
+- [ ] Player leaves; [A] on lobby: `/warn Player spam` → Player joins survival
+      and walks → "You were warned ... ago: spam" there; then switches to
+      lobby → not told again.
+- [ ] [A] on lobby: `/admin alerts punishments off` → a punishment on lobby
+      and, after switching, one on survival are not announced to Admin.
 - [ ] Audit log on lobby shows survival's entries with the server tag.
 - [ ] [A] on survival: `/admin maintenance on kick test` → Player is moved
       to lobby; `/server survival` is refused with the maintenance message;
@@ -426,6 +443,7 @@ survival.
       leaves the network; a new login is refused by the proxy; the server
       list shows "Maintenance"; Admin (bypass permission via LuckPerms on
       the proxy, or `/admin maintenance network allow Admin`) still gets in.
+      With MiniMOTD on the proxy the server list says so, too.
       `/admin maintenance status` on survival shows the network's
       maintenance. `network off` → everyone can join again.
 - [ ] [A] `/vanish` on survival → within ~5 s Player (without
@@ -575,3 +593,23 @@ survival.
       tasks of other servers, but can neither change nor delete them, by command
       either.
 - [ ] Network: a task on `lobby` fails → staff on `survival` are told, too.
+
+## 31. Doctor
+
+- [ ] A healthy server: every line in one green pane, `/admin doctor` in the
+      console says the same.
+- [ ] Bedrock client: the page, the report button and the link to it work.
+- [ ] MySQL/MariaDB: green. Stop the database server → red within five seconds,
+      the page still opens; start it again → green.
+- [ ] MySQL/MariaDB with a user that may only `SELECT` → red.
+- [ ] Velocity with modern forwarding: green. BungeeCord mode: yellow; with
+      BungeeGuard on proxy and server: green.
+- [ ] `online-mode=true` behind Velocity with forwarding → red, and nobody gets
+      in.
+- [ ] Network: kill one server (not `/stop`) → yellow on the others after 30
+      seconds. Stop it normally → no line.
+- [ ] `/admin doctor report`: no address, password, server or player name in
+      the file.
+- [ ] `online-mode=false` without a proxy or login plugin: [A] joins → about
+      five seconds later one line with a button that opens the doctor. Not at
+      the next join, but after a restart. With `/admin alerts doctor off` never.

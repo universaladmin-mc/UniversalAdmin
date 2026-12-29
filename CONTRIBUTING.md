@@ -29,8 +29,8 @@ cd UniversalAdmin
 ```
 
 `build` compiles, runs every test, builds the shaded jar under `build/libs/`,
-and additionally checks via `verifyShadedJarDrivers` that the bundled
-database drivers actually work in the final jar. More detail:
+and additionally checks via `verifyShadedJarDrivers` and `verifyServiceFiles`
+that the bundled database drivers actually work in the final jars. More detail:
 [docs/development/setup.md](docs/development/setup.md).
 
 ## Project layout

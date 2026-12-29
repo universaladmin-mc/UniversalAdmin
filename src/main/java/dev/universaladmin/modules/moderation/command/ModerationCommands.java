@@ -9,6 +9,7 @@ import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
+import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -16,11 +17,13 @@ import dev.universaladmin.modules.moderation.ModerationFormat;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.ModerationSettings;
 import dev.universaladmin.modules.moderation.Punishment;
+import dev.universaladmin.modules.moderation.PunishmentNumbers;
 import dev.universaladmin.modules.moderation.PunishmentQuery;
 import dev.universaladmin.modules.moderation.PunishmentService;
 import dev.universaladmin.modules.moderation.PunishmentType;
 import dev.universaladmin.modules.moderation.ReasonPresets;
 import dev.universaladmin.modules.moderation.StaffModeService;
+import dev.universaladmin.modules.moderation.WarningNotices;
 import dev.universaladmin.modules.moderation.action.BanInput;
 import dev.universaladmin.modules.moderation.action.FreezeInput;
 import dev.universaladmin.modules.moderation.action.IpBanInput;
@@ -38,6 +41,7 @@ import dev.universaladmin.modules.moderation.gui.ModerationGuiContext;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplate;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplateService;
 import dev.universaladmin.modules.moderation.templates.TemplateTexts;
+import dev.universaladmin.notice.NoticeReceipt;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.MuteKind;
@@ -46,12 +50,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 
 /**
@@ -381,22 +387,28 @@ public final class ModerationCommands {
                     }
                     int pages = (history.size() + HISTORY_PAGE_SIZE - 1) / HISTORY_PAGE_SIZE;
                     int page = Math.max(1, Math.min(requestedPage, pages));
-                    invocation.line("commands.history.header", player.name(), history.size(), page, pages);
-                    history.stream()
-                            .skip((long) (page - 1) * HISTORY_PAGE_SIZE)
-                            .limit(HISTORY_PAGE_SIZE)
-                            .forEach(punishment -> invocation.line("commands.history.entry",
-                                    punishment.id(),
-                                    ModerationFormat.typeName(punishment, deps.messages()),
-                                    punishment.reason() == null ? "-" : punishment.reason(),
-                                    punishment.actorName() == null ? "CONSOLE" : punishment.actorName(),
-                                    ModerationFormat.instant(punishment.createdAt(), deps.settings()),
-                                    MessageService.markup(status(deps.messages(), punishment))));
-                    if (page < pages) {
-                        invocation.line("commands.history.more", invocation.label(), player.name(), page + 1);
-                    }
+                    List<Punishment> shown = history.stream().skip((long) (page - 1) * HISTORY_PAGE_SIZE).limit(HISTORY_PAGE_SIZE).toList();
+                    // Without what is known about the warnings, if that cannot be read.
+                    WarningNotices.receipts(deps.services(), shown).exceptionally(unread -> Map.of()).thenAccept(receipts -> {
+                        invocation.line("commands.history.header", player.name(), history.size(), page, pages);
+                        shown.forEach(punishment -> entry(invocation, punishment, receipts.get(punishment.id())));
+                        if (page < pages) {
+                            invocation.line("commands.history.more", invocation.label(), player.name(), page + 1);
+                        }
+                    });
                 });
             });
+        }
+
+        private void entry(CommandInvocation invocation, Punishment punishment, NoticeReceipt receipt) {
+            String seen = WarningNotices.describe(receipt, punishment, "commands.history.seen", deps.messages(), deps.settings());
+            invocation.line("commands.history.entry",
+                    punishment.id(),
+                    ModerationFormat.typeName(punishment, deps.messages()),
+                    punishment.reason() == null ? "-" : punishment.reason(),
+                    punishment.actorName() == null ? "CONSOLE" : punishment.actorName(),
+                    ModerationFormat.instant(punishment.createdAt(), deps.settings()),
+                    MessageService.markup(status(deps.messages(), punishment) + (seen.isEmpty() ? "" : " " + seen)));
         }
 
         @Override
@@ -449,10 +461,12 @@ public final class ModerationCommands {
 
         private void report(CommandInvocation invocation, Optional<Punishment> active, String activeKey, String inactiveKey) {
             active.ifPresentOrElse(
-                    punishment -> invocation.line(MessageKey.of(activeKey),
-                            punishment.reason() == null ? "-" : punishment.reason(),
-                            ModerationFormat.expiry(punishment.expiresAt(), deps.settings(), deps.messages()),
-                            punishment.actorName() == null ? "CONSOLE" : punishment.actorName()),
+                    punishment -> invocation.send(Component.textOfChildren(
+                            ComponentMessages.render(invocation.messages().get(MessageKey.of(activeKey),
+                                    punishment.reason() == null ? "-" : punishment.reason(),
+                                    ModerationFormat.expiry(punishment.expiresAt(), deps.settings(), deps.messages()),
+                                    punishment.actorName() == null ? "CONSOLE" : punishment.actorName())),
+                            PunishmentNumbers.forStaff(punishment, invocation.messages()))),
                     () -> invocation.line(MessageKey.of(inactiveKey)));
         }
 
@@ -586,7 +600,8 @@ public final class ModerationCommands {
         }
     }
 
-    private static String status(MessageService messages, Punishment punishment) {
+    /** Whether {@code punishment} is in force, expired or lifted; nothing for a kick. */
+    static String status(MessageService messages, Punishment punishment) {
         if (punishment.revokedAt() != null) {
             return messages.get(MessageKey.of("commands.history.status-revoked"),
                     punishment.revokedBy() == null ? "-" : punishment.revokedBy());

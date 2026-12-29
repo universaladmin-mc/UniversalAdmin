@@ -29,6 +29,9 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
 
     /** The number of a punishment, as it is shown. */
     private static final Pattern NUMBER = Pattern.compile("#\\d{1,18}");
+    /** Leaves out names that are addresses, see {@link Punishment#withoutPlayer()} - no name of a player has a colon or three dots. */
+    private static final String NO_ADDRESS =
+            " AND NOT (type = 'IP_BAN' AND (target_last_known_name LIKE '%:%' OR target_last_known_name LIKE '%.%.%.%'))";
 
     private final DataSource dataSource;
     private final TaskScheduler scheduler;
@@ -268,6 +271,25 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
         });
     }
 
+    @Override
+    public CompletableFuture<List<Long>> newestIds(int limit) {
+        return scheduler.supplyAsync(() -> {
+            try (Connection connection = dataSource.getConnection();
+                    PreparedStatement statement = connection.prepareStatement("SELECT id FROM punishments ORDER BY id DESC LIMIT ?")) {
+                statement.setInt(1, limit);
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    List<Long> ids = new ArrayList<>();
+                    while (resultSet.next()) {
+                        ids.add(resultSet.getLong(1));
+                    }
+                    return ids;
+                }
+            } catch (SQLException e) {
+                throw new PunishmentStorageException("Failed to read the newest punishments", e);
+            }
+        });
+    }
+
     /** The WHERE clause for {@code query}, adding its parameters to {@code values}. */
     private static String where(PunishmentQuery query, List<Object> values) {
         List<String> conditions = new ArrayList<>();
@@ -284,7 +306,7 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
             values.add(query.actorId().toString());
         }
         if (query.text() != null) {
-            search(query.text().trim(), conditions, values);
+            search(query.text().trim(), query.addresses(), conditions, values);
         }
         long now = Instant.now().toEpochMilli();
         if (Boolean.TRUE.equals(query.active())) {
@@ -297,7 +319,7 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
         return conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
     }
 
-    private static void search(String text, List<String> conditions, List<Object> values) {
+    private static void search(String text, boolean addresses, List<String> conditions, List<Object> values) {
         if (NUMBER.matcher(text).matches()) {
             conditions.add("id = ?");
             values.add(Long.parseLong(text.substring(1)));
@@ -305,7 +327,7 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
         }
         Set<String> spellings = spellings(text);
         conditions.add("(" + String.join(" OR ", Collections.nCopies(spellings.size(),
-                "LOWER(target_last_known_name) LIKE ? ESCAPE '!' OR LOWER(reason) LIKE ? ESCAPE '!'")) + ")");
+                "(LOWER(target_last_known_name) LIKE ? ESCAPE '!'" + (addresses ? "" : NO_ADDRESS) + ") OR LOWER(reason) LIKE ? ESCAPE '!'")) + ")");
         for (String spelling : spellings) {
             String anywhere = "%" + spelling.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
             values.add(anywhere);

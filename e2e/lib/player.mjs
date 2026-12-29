@@ -2,10 +2,10 @@
 
 import mineflayer from 'mineflayer'
 import nbt from 'prismarine-nbt'
-import { plainText } from './component.mjs'
+import { clickIn, plainText } from './component.mjs'
 import { Form, Menu, sendClickAction, windowClick } from './menu.mjs'
-import { appearsIn } from './texts.mjs'
-import { until } from './wait.mjs'
+import { appearsIn, t } from './texts.mjs'
+import { sleep, until } from './wait.mjs'
 
 export class Player {
   constructor (server, name, { language = 'en_us' } = {}) {
@@ -13,10 +13,7 @@ export class Player {
     this.logStart = server.log.length
     this.name = name
     this.language = language
-    /**
-     * Everything shown to the player: {position: 'chat' | 'system' | 'actionbar' | 'title' | 'subtitle', text}, and in
-     * the chat also `commands`, what a click on its buttons runs, and `callbacks`, the buttons only the server knows.
-     */
+    /** Everything shown to the player: {position: 'chat' | 'system' | 'actionbar' | 'title' | 'subtitle', text, component} */
     this.messages = []
     this.menu = new Menu(this)
     this.form = null
@@ -44,7 +41,7 @@ export class Player {
       // A message the server changed comes with the original its writer signed; the game shows the changed one.
       if (position === 'game_info') return
       const shown = message.unsigned ?? message
-      this.messages.push({ position, text: shown.toString(), commands: commandsIn(shown.json), callbacks: callbacksIn(shown.json) })
+      this.messages.push({ position, text: shown.toString(), component: shown.json })
     })
     const client = bot._client
     this.menu.listen(client)
@@ -98,19 +95,51 @@ export class Player {
     return this.messages.slice(since).some(message => (!position || message.position === position) && appearsIn(expected, message.text))
   }
 
+  /** Clicks the text with `expected` in it in the newest chat message that has one: runs its command, or tells the server. */
+  async clickText (expected) {
+    const click = await until(
+      () => this.messages.findLast(message => clickIn(message.component, text => appearsIn(expected, text))),
+      { message: () => `a clickable "${expected}" for ${this.name}. Last seen:\n${this.transcript(-10)}` })
+      .then(message => clickIn(message.component, text => appearsIn(expected, text)))
+    if (click.action === 'run_command') return this.say(click.command ?? click.value)
+    if (click.action !== 'custom') throw new Error(`A click on "${expected}" does ${JSON.stringify(click)}`)
+    this.answer(click)
+  }
+
+  /**
+   * Switches staff mode on. After joining the plugin first looks for an inventory a crash left behind; if the
+   * database takes its time, /staff answers "try again in a moment" - and so does this.
+   */
+  async enterStaffMode () {
+    const entered = t('moderation.result.staffmode-enter')
+    const checking = t('moderation.action.staffmode-recovering')
+    const start = this.now()
+    await until(async () => {
+      const since = this.now()
+      this.say('/staff')
+      await until(() => this.saw(entered, since) || this.saw(checking, since), { message: 'an answer to /staff' })
+      return this.saw(entered, since) || sleep(500)
+    }, { message: () => `${this.name} to be in staff mode. Since then:\n${this.transcript(start)}` })
+  }
+
   /** Waits like sees(), and returns the commands behind the buttons of that message. */
   async offered (expected, { since = this.messages.length, timeout } = {}) {
     await this.sees(expected, { since, timeout })
-    return this.messages.slice(since).find(message => message.commands && appearsIn(expected, message.text)).commands
+    return commandsIn(this.messages.slice(since).find(message => message.component && appearsIn(expected, message.text)).component)
   }
 
   /** Waits like sees(), and clicks the button of that message that runs no command, such as [Undo]. */
   async press (expected, { since = this.messages.length, timeout } = {}) {
     await this.sees(expected, { since, timeout })
-    const [button] = this.messages.slice(since).find(message => message.callbacks?.length && appearsIn(expected, message.text)).callbacks
-    // The library shows the button's number as a UUID; the server reads it as the four numbers it sent.
-    const id = button.payload.id.replaceAll('-', '').match(/.{8}/g).map(part => Number.parseInt(part, 16) | 0)
-    sendClickAction(this.bot._client, button.id, { id: nbt.intArray(id) })
+    this.answer(this.messages.slice(since).filter(message => message.component && appearsIn(expected, message.text))
+      .flatMap(message => clicksIn(message.component)).find(click => click.action === 'custom'))
+  }
+
+  /** Tells the server that a text only it knows the meaning of was clicked. */
+  answer (click) {
+    // Paper knows the click by a UUID: four numbers in the packet, which the client library hands out as hex digits.
+    const uuid = click.payload.id.replaceAll('-', '').match(/.{8}/g).map(part => Number.parseInt(part, 16) | 0)
+    sendClickAction(this.bot._client, click.id, { id: nbt.intArray(uuid) })
   }
 
   /** The current end of the messages, to look only at later ones with sees() and saw(). */
@@ -269,10 +298,6 @@ export class Player {
 
 function commandsIn (component) {
   return clicksIn(component).filter(click => click.action === 'run_command').map(click => click.command ?? click.value)
-}
-
-function callbacksIn (component) {
-  return clicksIn(component).filter(click => click.action === 'custom')
 }
 
 /** What the buttons of a message do, from left to right. */

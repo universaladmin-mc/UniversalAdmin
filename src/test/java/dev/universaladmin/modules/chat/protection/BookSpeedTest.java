@@ -7,6 +7,7 @@ import dev.universaladmin.modules.chat.protection.detect.BlockedWords;
 import dev.universaladmin.modules.chat.protection.detect.Effort;
 import dev.universaladmin.modules.chat.protection.detect.Efforts;
 import dev.universaladmin.modules.chat.protection.detect.WordEntry;
+import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -29,8 +30,10 @@ class BookSpeedTest {
 
     private static final int PAGES = 100;
     private static final int PAGE_LENGTH = 1024;
-    /** A tick is 50 ms. Build machines are slower than servers and do several things at once. */
+    /** A tick is 50 ms, and build machines are slower than servers. */
     private static final long LIMIT_MILLIS = 250;
+    /** The first runs also compile; a server that just started is slow anyway. */
+    private static final int ROUNDS = 5;
 
     private static final String SENTENCE = "wer hat lust auf ein event am spawn, ich verkaufe dort auch dias und eisen für 3.50 pro stück ok ";
 
@@ -71,11 +74,7 @@ class BookSpeedTest {
         List<String> slow = new ArrayList<>();
         StringBuilder report = new StringBuilder();
         lists.forEach((listName, list) -> texts.forEach((textName, text) -> {
-            long millis = Long.MAX_VALUE;
-            // The first run also compiles; a server that just started is slow anyway.
-            for (int round = 0; round < 3; round++) {
-                millis = Math.min(millis, check(list, pages(textName, text)));
-            }
+            long millis = check(list, pages(textName, text), TextBefore.NOTHING);
             report.append(String.format("%-12s %-28s %4d ms%n", listName, textName, millis));
             if (millis > LIMIT_MILLIS) {
                 slow.add(listName + ", " + textName + ": " + millis + " ms");
@@ -106,26 +105,29 @@ class BookSpeedTest {
         List<String> after = new ArrayList<>(before);
         Collections.shuffle(after, new Random(5));
 
-        long millis = Long.MAX_VALUE;
-        for (int round = 0; round < 3; round++) {
-            millis = Math.min(millis, check(list("*", "*", 2000), after.toArray(String[]::new), new TextBefore(before)));
-        }
+        long millis = check(list("*", "*", 2000), after.toArray(String[]::new), new TextBefore(before));
 
         assertTrue(millis <= LIMIT_MILLIS, millis + " ms");
     }
 
-    private static long check(BlockedWords list, String[] pages) {
-        return check(list, pages, TextBefore.NOTHING);
+    /** The milliseconds of the fastest of a few runs; once one is within the limit, that is the answer. */
+    private static long check(BlockedWords list, String[] pages, TextBefore before) {
+        long fastest = Long.MAX_VALUE;
+        for (int round = 0; round < ROUNDS && fastest > LIMIT_MILLIS; round++) {
+            ChatProtection protection = protection(list);
+            Effort effort = new Effort();
+            long start = worked();
+            for (String page : pages) {
+                protection.check(message(page), before, effort);
+            }
+            fastest = Math.min(fastest, (worked() - start) / 1_000_000);
+        }
+        return fastest;
     }
 
-    private static long check(BlockedWords list, String[] pages, TextBefore before) {
-        ChatProtection protection = protection(list);
-        Effort effort = new Effort();
-        long start = System.nanoTime();
-        for (String page : pages) {
-            protection.check(message(page), before, effort);
-        }
-        return (System.nanoTime() - start) / 1_000_000;
+    /** What this thread has worked so far, in nanoseconds. Not the clock: on a busy machine it runs on while others have their turn. */
+    private static long worked() {
+        return ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
     }
 
     private static ChatProtection protection(BlockedWords list) {

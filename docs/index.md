@@ -19,13 +19,20 @@ from the [GitHub releases](https://github.com/universaladmin-mc/UniversalAdmin/r
   [permissions](user/permissions.md); every command:
   [commands](user/commands.md); every setting:
   [configuration](user/configuration.md).
+- **Something is wrong?** `/admin doctor` says what, and what to do about it -
+  [doctor](user/doctor.md).
 - **A network?** One shared database and `network.enabled: true` -
   [network guide](user/network.md).
 - **Coming from another plugin?** [Import](user/import.md) bans, mutes and
   warnings from LiteBans, AdvancedBan, the vanilla ban lists and EssentialsX.
 - **Extensions:** [Discord](extensions/discord.md),
   [PlaceholderAPI](extensions/placeholderapi.md),
-  [Simple Voice Chat](extensions/voicechat.md) and [TAB](extensions/tab.md) - or
+  [Simple Voice Chat](extensions/voicechat.md),
+  [TAB](extensions/tab.md),
+  [Vault](extensions/vault.md),
+  [MiniMOTD](extensions/minimotd.md),
+  [CoreProtect](extensions/coreprotect.md) and
+  [WorldGuard](extensions/worldguard.md) - or
   [write your own](extensions/getting-started.md).
 - **Contributing?** [Development setup](development/setup.md) and the
   [rules every change follows](development/architecture-rules.md).

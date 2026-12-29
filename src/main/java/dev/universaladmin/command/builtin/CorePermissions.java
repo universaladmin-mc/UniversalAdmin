@@ -10,6 +10,7 @@ public final class CorePermissions {
 
     public static final PermissionNode MENU = PermissionNode.core("menu.open");
     public static final PermissionNode STATUS = PermissionNode.core("status");
+    public static final PermissionNode DOCTOR = PermissionNode.core("doctor");
     public static final PermissionNode RELOAD = PermissionNode.core("reload");
     public static final PermissionNode UPDATE_APPLY = PermissionNode.core("update.apply");
 
@@ -20,5 +21,7 @@ public final class CorePermissions {
     public static void registerAll(PermissionRegistry registry) {
         registry.register(new PermissionDefinition(
                 STATUS, "View UniversalAdmin's version, uptime and module status", PermissionDefault.OP));
+        registry.register(new PermissionDefinition(
+                DOCTOR, "See what is wrong with the server and write the report file (/admin doctor)", PermissionDefault.OP));
     }
 }

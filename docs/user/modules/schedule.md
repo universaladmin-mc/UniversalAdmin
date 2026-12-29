@@ -116,7 +116,10 @@ on. A task that keeps failing for the same reason says so about once an hour,
 not every minute. Whoever clicked **Run now** gets the reason as the answer,
 and nobody else is told.
 
-Who was not online finds it in the list, in red.
+Who was not online finds it in the list, in red. Whoever does not want these
+messages, nor the one [before a restart](#restarts), switches them off for
+themselves: `/admin alerts scheduled-tasks off` - see
+[Alerts for staff](../alerts.md).
 
 ## Restarts
 

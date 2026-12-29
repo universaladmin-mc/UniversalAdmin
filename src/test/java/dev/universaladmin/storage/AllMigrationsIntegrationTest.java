@@ -2,9 +2,15 @@ package dev.universaladmin.storage;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 import dev.universaladmin.audit.AuditSchemaMigration;
 import dev.universaladmin.audit.AuditSchemaMigrationV2;
+import dev.universaladmin.modules.alerts.AlertsMigration;
 import dev.universaladmin.modules.backups.BackupsMigration;
 import dev.universaladmin.modules.moderation.ModerationPunishmentIndexMigration;
 import dev.universaladmin.modules.moderation.ModerationPunishmentMigration;
@@ -15,6 +21,8 @@ import dev.universaladmin.modules.moderation.VanishStateMigration;
 import dev.universaladmin.modules.moderation.alts.AltsMigration;
 import dev.universaladmin.modules.moderation.importing.ImportRecordsMigration;
 import dev.universaladmin.modules.moderation.notes.PlayerNotesMigration;
+import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNotesMigration;
+import dev.universaladmin.modules.notices.NoticesMigration;
 import dev.universaladmin.modules.players.PlayerProfileIndexMigration;
 import dev.universaladmin.modules.players.PlayerProfileMigration;
 import dev.universaladmin.modules.reports.ReportCommentsMigration;
@@ -28,8 +36,10 @@ import dev.universaladmin.modules.whitelist.WhitelistScopeMigration;
 import dev.universaladmin.storage.jdbc.DataSourceFactory;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.List;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
@@ -59,7 +69,7 @@ class AllMigrationsIntegrationTest {
             assertDoesNotThrow(runner::runPending); // a restart against an already-migrated DB must not re-apply or fail
 
             assertEquals(19, appliedMigrationCount(dataSource));
-            assertEquals(3, appliedModuleMigrationCount(dataSource));
+            assertEquals(6, appliedModuleMigrationCount(dataSource));
         } finally {
             ((AutoCloseable) dataSource).close();
         }
@@ -92,7 +102,7 @@ class AllMigrationsIntegrationTest {
             assertDoesNotThrow(newVersion::runPending);
 
             assertEquals(19, appliedMigrationCount(dataSource));
-            assertEquals(3, appliedModuleMigrationCount(dataSource));
+            assertEquals(6, appliedModuleMigrationCount(dataSource));
             try (Connection connection = dataSource.getConnection();
                     Statement statement = connection.createStatement();
                     ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM whitelist_entries")) {
@@ -101,6 +111,38 @@ class AllMigrationsIntegrationTest {
             }
         } finally {
             ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    /** A server that was killed before the version was written down runs the migration once more. */
+    @Test
+    void waitingMessagesAndAlertChoicesCanBeMigratedTwice(@TempDir Path dir) throws Exception {
+        DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("twice.db"), dir);
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            for (Migration migration : List.of(new NoticesMigration(), new AlertsMigration())) {
+                migration.migrate(connection);
+                assertDoesNotThrow(() -> migration.migrate(connection));
+            }
+            statement.executeQuery("SELECT player_id FROM ua_player_notices INDEXED BY idx_player_notices_player WHERE player_id = ''").close();
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    /** MySQL knows no {@code CREATE INDEX IF NOT EXISTS}, so there the index has to come with the table. */
+    @Test
+    void theirIndexesArePartOfTheTableOnMySql() throws Exception {
+        Connection connection = mock(Connection.class);
+        DatabaseMetaData mysql = mock(DatabaseMetaData.class);
+        when(mysql.getDatabaseProductName()).thenReturn("MariaDB");
+        when(connection.getMetaData()).thenReturn(mysql);
+        for (Migration migration : List.of(new NoticesMigration(), new AlertsMigration())) {
+            Statement statement = mock(Statement.class);
+            when(connection.createStatement()).thenReturn(statement);
+            migration.migrate(connection);
+            verify(statement).execute(startsWith("CREATE TABLE IF NOT EXISTS "));
+            verify(statement).close();
+            verifyNoMoreInteractions(statement);
         }
     }
 
@@ -127,6 +169,9 @@ class AllMigrationsIntegrationTest {
         runner.register(new AltsMigration());
         runner.register(new ScheduleMigration());
         runner.register(new BackupsMigration());
+        runner.register(new PunishmentNotesMigration());
+        runner.register(new NoticesMigration());
+        runner.register(new AlertsMigration());
     }
 
     private int appliedMigrationCount(DataSource dataSource) throws Exception {

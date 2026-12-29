@@ -101,6 +101,25 @@ class DefaultAuditServiceTest {
         assertEquals(List.of(entry), told);
     }
 
+    /** What /admin doctor shows: the database may answer again, but that entry is missing. */
+    @Test
+    void anEntryThatCouldNotBeSavedIsRememberedUntilOneCan() {
+        AuditEventRepository repository = mock(AuditEventRepository.class);
+        SettingsService settings = mock(SettingsService.class);
+        when(settings.get(CoreSettings.AUDIT_ENABLED)).thenReturn(true);
+        IllegalStateException full = new IllegalStateException("database or disk is full");
+        AuditEvent entry = entry();
+        when(repository.save(any())).thenReturn(CompletableFuture.failedFuture(full), CompletableFuture.completedFuture(entry));
+        DefaultAuditService service = new DefaultAuditService(repository, settings);
+        assertEquals(Optional.empty(), service.failedSave());
+
+        service.record(entry);
+        assertEquals(full, service.failedSave().orElseThrow().error());
+
+        service.record(entry).join();
+        assertEquals(Optional.empty(), service.failedSave());
+    }
+
     @Test
     void cleanupExpiredIsANoOpWhenRetentionIsUnlimited() {
         AuditEventRepository repository = mock(AuditEventRepository.class);

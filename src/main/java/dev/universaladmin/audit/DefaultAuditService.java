@@ -28,6 +28,11 @@ public final class DefaultAuditService implements AuditService {
     private final Supplier<String> serverName;
     private final Executor background;
     private final List<AuditListener> listeners = new CopyOnWriteArrayList<>();
+    private volatile FailedSave failedSave;
+
+    /** An entry that could not be saved. */
+    public record FailedSave(Instant when, Throwable error) {
+    }
 
     public DefaultAuditService(AuditEventRepository repository, SettingsService settings) {
         this(repository, settings, () -> null, Runnable::run);
@@ -63,6 +68,7 @@ public final class DefaultAuditService implements AuditService {
         // Saved or not: the event is the same, only its id is missing. A
         // failure still reaches the caller, which logs it.
         return repository.save(event)
+                .whenComplete((stored, error) -> failedSave = error == null ? null : new FailedSave(Instant.now(), error))
                 .whenComplete((stored, error) -> publish(error == null ? stored : event))
                 .thenAccept(stored -> { });
     }
@@ -108,6 +114,15 @@ public final class DefaultAuditService implements AuditService {
         return new AuditEvent(entry.id(), entry.timestamp(), entry.actor(), entry.type(), entry.module(), entry.target(),
                 entry.source(), entry.success(), entry.reason(), entry.oldValue(), entry.newValue(), entry.world(),
                 entry.position(), entry.summary(), metadata, entry.correlationId());
+    }
+
+    /**
+     * The last entry, if it could not be saved. Almost everything staff do
+     * leaves one, so it tells how it went the last time the database had to
+     * keep something.
+     */
+    public Optional<FailedSave> failedSave() {
+        return Optional.ofNullable(failedSave);
     }
 
     @Override

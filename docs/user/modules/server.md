@@ -27,6 +27,10 @@ Read-only, refreshed on every open/refresh click - never cached, never an
 - Database: fine, limited or not reachable
 - The features that are on, by the names of the main menu
 
+The **Doctor** button at the bottom right opens the page that says what is
+wrong with the server - see [doctor.md](../doctor.md). It needs
+`universaladmin.doctor`.
+
 ## Broadcasts
 
 Three independent actions, all gated on `universaladmin.server.broadcast`,
@@ -87,6 +91,21 @@ while either its own or the network's maintenance refuses them, and
 UniversalAdmin Velocity / BungeeCord refuses them at the proxy. Each server of a network
 keeps its own maintenance - switching one server into maintenance leaves the
 others open. Details in [network.md](../network.md#maintenance).
+
+**Server list**: while a server without a proxy is in maintenance, its entry
+in the server list shows the first two lines of the message that refused
+players get, and "Maintenance" in red instead of the player count
+(`maintenance.show-in-server-list`, default `true`). A message of one line is
+followed by "We will be back soon."; that line and the word are
+`server.server-list.*` in the language files and come in the server's
+language. The reason stays among the staff here, too. If a plugin for the
+server list sets a text of its own (MiniMOTD, for example), that text stays
+and only the word instead of the player count appears; the
+[UniversalAdmin MiniMOTD](../../extensions/minimotd.md) extension
+brings the two together. Behind a proxy
+(network mode, or forwarding for Velocity or BungeeCord switched on in
+Paper's configuration) nothing changes: players see the proxy's entry - see
+[network.md](../network.md#maintenance).
 
 Storage: one row per scope in `ua_maintenance` - `local` without network
 mode, `server:<name>` per network server, `network` for the whole network.

@@ -79,6 +79,6 @@ public final class WhitelistJoinListener implements Listener {
     }
 
     private Component kickMessage() {
-        return ComponentMessages.render(messages.get(MessageKey.of("whitelist.enforcement.expired")));
+        return ComponentMessages.renderScreen(messages.get(MessageKey.of("whitelist.enforcement.expired")));
     }
 }
