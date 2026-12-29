@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.moderation.notes;
 
 import dev.universaladmin.action.ActionExecutor;
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.ConfirmationDialog;
@@ -55,7 +56,7 @@ public final class NotesPage extends AbstractListGuiPage<PlayerNote> {
     @Override
     protected void renderControls(GuiRenderContext context) {
         context.view().place(ADD_SLOT, GuiButton.of(GuiItem.of(Material.WRITABLE_BOOK, text("moderation.notes.gui.add")),
-                ctx -> promptAdd(ctx.viewer())), context.viewer());
+                ctx -> promptAdd(ctx.viewer())).against(NoteActions.ADD, ActionTarget.player(target.id(), target.name())), context.viewer());
     }
 
     @Override

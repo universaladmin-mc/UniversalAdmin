@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -92,13 +93,30 @@ public final class ActionExecutor {
      * @since 2.1
      */
     public <R> Optional<ActionResult.Failure<R>> objection(ActionContext context, ActionId action, ActionTarget player) {
+        return ask(context, action, player, guard -> guard.check(context, action, player));
+    }
+
+    /**
+     * What an {@link ActionGuard} has against {@code context}'s actor undoing
+     * with {@code action} what {@code issuer} did, empty if nothing. An action
+     * that lifts something asks this once it knows whose doing it was; the
+     * player it was done to is covered by {@link #objection}.
+     *
+     * @since 2.1
+     */
+    public <R> Optional<ActionResult.Failure<R>> undoObjection(ActionContext context, ActionId action, ActionTarget issuer) {
+        return ask(context, action, issuer, guard -> guard.checkUndo(context, action, issuer));
+    }
+
+    private <R> Optional<ActionResult.Failure<R>> ask(ActionContext context, ActionId action, ActionTarget player,
+            Function<ActionGuard, Optional<ValidationError>> question) {
         Actor actor = context.actor();
         if (actor.type() == ActorType.CONSOLE || actor.type() == ActorType.SYSTEM || isSelfTarget(actor, Optional.of(player))) {
             return Optional.empty();
         }
         for (ActionGuard guard : guards) {
             try {
-                Optional<ValidationError> objection = guard.check(context, action, player);
+                Optional<ValidationError> objection = question.apply(guard);
                 if (objection.isPresent()) {
                     return objection.map(ActionExecutor::failure);
                 }

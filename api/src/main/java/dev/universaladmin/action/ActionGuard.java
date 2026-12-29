@@ -5,7 +5,7 @@ import java.util.Optional;
 /**
  * Has a say, on top of the permissions, in who may act against whom - the
  * place for staff ranks ("a moderator cannot ban an admin") or for players
- * nobody may touch. UniversalAdmin has no such rule of its own.
+ * nobody may touch. UniversalAdmin's own staff ranks are such a guard.
  *
  * <p>{@link ActionExecutor} asks every guard before every action that is
  * done to a player ({@link ActionDefinition#affected()}), whichever module
@@ -39,4 +39,17 @@ public interface ActionGuard {
      *         {@code ValidationError.of(FailureReason.NOT_PERMITTED, key, args)} -, or empty for no objection
      */
     Optional<ValidationError> check(ActionContext context, ActionId action, ActionTarget player);
+
+    /**
+     * Called when somebody is about to undo what somebody else did to a
+     * player - lift their ban, remove their warning. {@link #check} was asked
+     * about the player before. The same rules apply; no objection by default.
+     *
+     * @param context who wants to undo it
+     * @param action  the action that undoes it
+     * @param issuer  whose doing it was
+     */
+    default Optional<ValidationError> checkUndo(ActionContext context, ActionId action, ActionTarget issuer) {
+        return Optional.empty();
+    }
 }

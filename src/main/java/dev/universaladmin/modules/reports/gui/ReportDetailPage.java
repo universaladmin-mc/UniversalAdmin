@@ -107,7 +107,7 @@ final class ReportDetailPage extends AbstractGuiPage {
             if (menuSlot > GuiLayout.CONTENT_END_SLOT || (entry.requiresOnline() && !targetOnline)) {
                 continue;
             }
-            GuiButton button = new GuiButton(entry.icon(viewer, target), entry.permission(), click -> entry.onClick(click, target));
+            GuiButton button = entry.button(viewer, target);
             if (button.isVisibleTo(viewer)) {
                 view.place(menuSlot++, button, viewer);
             }

@@ -1,5 +1,7 @@
 package dev.universaladmin.modules.whitelist.gui;
 
+import dev.universaladmin.action.ActionId;
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiButton;
@@ -85,14 +87,18 @@ public final class WhitelistMemberDetailPage extends AbstractGuiPage {
         }
 
         view.place(GuiLayout.CONTENT_END_SLOT, new GuiButton(GuiItem.of(Material.BARRIER, text("whitelist.gui.member.remove")),
-                WhitelistPermissions.REMOVE, clickCtx -> confirmRemove(clickCtx.viewer())), viewer);
+                WhitelistPermissions.REMOVE, clickCtx -> confirmRemove(clickCtx.viewer()))
+                .against(removal(), ActionTarget.player(member.playerId(), member.playerName())), viewer);
+    }
+
+    private ActionId removal() {
+        return scope == WhitelistScope.NETWORK ? WhitelistActionIds.NETWORK_REMOVE : WhitelistActionIds.REMOVE;
     }
 
     private void confirmRemove(Player viewer) {
         // Reopens the Members list rather than "back" (ConfirmationDialog.back()
         // would replay this exact now-stale page) since the member is gone.
-        Runnable apply = () -> WhitelistGuiActions.runAction(ctx, viewer,
-                scope == WhitelistScope.NETWORK ? WhitelistActionIds.NETWORK_REMOVE : WhitelistActionIds.REMOVE, member.playerId(),
+        Runnable apply = () -> WhitelistGuiActions.runAction(ctx, viewer, removal(), member.playerId(),
                 () -> new WhitelistMembersListPage(ctx, scope).open(viewer));
         if (!ctx.settings().get(CoreSettings.GUI_CONFIRMATIONS)) {
             apply.run();

@@ -4,6 +4,7 @@ import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.inventory.ItemStack;
@@ -60,6 +61,18 @@ public record GuiItem(ItemStack itemStack) {
     private static Material material(GuiGlass glass) {
         Material material = Material.matchMaterial(glass.paneKey());
         return material != null ? material : Material.BLACK_STAINED_GLASS_PANE;
+    }
+
+    /**
+     * This item greyed out: a grey pane with the same name and, instead of
+     * the description, {@code reason}. See {@link GuiButton#against}.
+     *
+     * @since 2.1
+     */
+    public GuiItem unavailable(Component reason) {
+        Component name = itemStack.getItemMeta() == null ? null : itemStack.getItemMeta().displayName();
+        String plain = name == null ? "" : PlainTextComponentSerializer.plainText().serialize(name);
+        return glass(GuiGlass.GRAY, Component.text(plain, NamedTextColor.GRAY), List.of(reason));
     }
 
     /** An unnamed filler item - decorative border/spacer slots. */

@@ -1,7 +1,10 @@
 package dev.universaladmin.gui;
 
+import dev.universaladmin.action.ActionId;
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.permission.PermissionNode;
+import java.util.Optional;
 import org.bukkit.entity.Player;
 
 /**
@@ -50,6 +53,26 @@ public interface PlayerMenuEntry {
      */
     default boolean visible(Player viewer, PlayerRef target) {
         return true;
+    }
+
+    /**
+     * The action against {@code target} a click leads to, if it is one: the
+     * button is greyed out for a viewer who would be refused it.
+     *
+     * @since 2.1
+     */
+    default Optional<ActionId> action(PlayerRef target) {
+        return Optional.empty();
+    }
+
+    /**
+     * This entry as a button on {@code target}'s profile.
+     *
+     * @since 2.1
+     */
+    default GuiButton button(Player viewer, PlayerRef target) {
+        GuiButton button = new GuiButton(icon(viewer, target), permission(), click -> onClick(click, target));
+        return action(target).map(action -> button.against(action, ActionTarget.player(target.id(), target.name()))).orElse(button);
     }
 
     /** The button's icon and label for {@code viewer}, looking at {@code target}'s profile. */

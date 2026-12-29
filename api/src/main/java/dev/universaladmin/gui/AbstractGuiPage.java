@@ -111,7 +111,7 @@ public abstract class AbstractGuiPage implements GuiPage {
         Optional<GuiWindow> reusable = reusableWindow(viewer);
         GuiWindow window = reusable.orElseGet(() -> new GuiWindow(viewer.getUniqueId(), rows, title));
         window.getInventory().clear();
-        GuiView view = new GuiView(this, window);
+        GuiView view = new GuiView(this, window, framework.objections());
         window.current(view);
         renderChrome(view, session, viewer);
         renderContent(new GuiRenderContext(view, session, viewer));
