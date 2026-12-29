@@ -212,7 +212,7 @@ suite('ranks', { config: { 'ranks.protect-operators': true } }, ({ server, scena
     await menu.open(t('team.help.ranks'), t('ranks.gui.title'))
     await menu.click('PageHelper')
     await menu.shown(t('ranks.gui.forget', 'PageHelper'))
-    await menu.click(t('gui.confirm'))
+    await menu.click(t('ranks.gui.forget-yes'))
     await owner.sees(t('ranks.forget.done', 'PageHelper'), { since: 0 })
     await owner.run('/admin ranks forget PageHelper', t('ranks.forget.unknown', 'PageHelper'))
   })

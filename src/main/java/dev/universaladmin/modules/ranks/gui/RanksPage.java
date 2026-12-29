@@ -147,10 +147,12 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
             return;
         }
         PlayerRef player = new PlayerRef(row.member().playerId(), row.member().name());
-        ConfirmationDialog.open(context.viewer(), framework, messages, text("ranks.gui.forget", player.name()),
-                List.of(text("ranks.gui.forget-confirm-1"), text("ranks.gui.forget-confirm-2")), ConfirmationDialog.DangerLevel.WARNING,
-                confirm -> GuiActions.runAndReport(actions, scheduler, messages, confirm.viewer(), RankActions.FORGET, player, null,
-                        () -> this.open(confirm.viewer())),
-                GuiClickContext::back);
+        ConfirmationDialog.ask(text("ranks.gui.forget", player.name()))
+                .line(text("ranks.gui.forget-confirm-1"))
+                .line(text("ranks.gui.forget-confirm-2"))
+                .danger(ConfirmationDialog.DangerLevel.WARNING)
+                .confirmLabel(text("ranks.gui.forget-yes"))
+                .open(context.viewer(), framework, messages, confirm -> GuiActions.runAndReport(actions, scheduler, messages,
+                        confirm.viewer(), RankActions.FORGET, player, null, () -> this.open(confirm.viewer())));
     }
 }

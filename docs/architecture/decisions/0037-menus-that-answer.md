@@ -84,8 +84,9 @@ get it without a change:
 - `AbstractListGuiPage#emptyItem` and `AbstractGuiPage#nothingHere` draw the
   empty page.
 - `ConfirmationDialog.ask(title)` builds a question with an icon, wrapped lines
-  and a named button. In the core, `Question` asks it only where the owner has
-  not switched questions off (`gui.confirmations`).
+  and a named button, its name in the colour of the button. In the core,
+  `Question` asks it only where the owner has not switched questions off
+  (`gui.confirmations`).
 
 **What the menu cannot offer it does not show.** `maintenance.enabled` only
 counts for a fresh installation and is no longer in the settings menu;

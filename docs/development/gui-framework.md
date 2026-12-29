@@ -297,7 +297,10 @@ ConfirmationDialog.ask(text("whitelist.gui.switch.on"))
 ```
 
 "Cancel" leads back to where the question was asked, unless `onCancel` says
-otherwise. The older `ConfirmationDialog.open(...)` still works.
+otherwise. The older `ConfirmationDialog.open(...)` still works, but its button
+can only say "Confirm" - name the action wherever you know it. The name is
+always written in the colour of the button (green, yellow, red), whatever colour
+the text has.
 
 ## Selection
 

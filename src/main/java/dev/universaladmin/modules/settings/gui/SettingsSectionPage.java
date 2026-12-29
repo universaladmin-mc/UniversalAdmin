@@ -196,6 +196,7 @@ final class SettingsSectionPage extends AbstractListGuiPage<SettingDefinition<?>
         String path = definition.key().configPath();
         Question.ask(viewer, framework, messages, ctx.settings(), ConfirmationDialog.ask(text("settings.gui.reset.title"))
                         .danger(ConfirmationDialog.DangerLevel.WARNING)
+                        .confirmLabel(text("settings.gui.reset.confirm"))
                         .line(text("settings.gui.reset.body", SettingTexts.name(messages, path),
                                 SettingTexts.value(messages, path, formatDefault(definition)))),
                 () -> apply(viewer, definition, null));

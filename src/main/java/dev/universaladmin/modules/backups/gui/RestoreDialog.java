@@ -2,7 +2,6 @@ package dev.universaladmin.modules.backups.gui;
 
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiActions;
-import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiPage;
 import dev.universaladmin.modules.backups.BackupCause;
 import dev.universaladmin.modules.backups.BackupService;
@@ -65,10 +64,12 @@ final class RestoreDialog {
             body.add(ctx.texts().text("backups.gui.restore.no-undo"));
         }
         body.addAll(warnings);
-        ConfirmationDialog.open(viewer, ctx.framework(), ctx.messages(),
-                ctx.texts().text("backups.gui.restore.title", summary.playerName(), String.valueOf(summary.id())), body,
-                warnings.isEmpty() ? ConfirmationDialog.DangerLevel.WARNING : ConfirmationDialog.DangerLevel.DANGEROUS,
-                confirmed -> restore(confirmed.viewer(), scope, onThisServer), GuiClickContext::back);
+        ConfirmationDialog.Builder question = ConfirmationDialog
+                .ask(ctx.texts().text("backups.gui.restore.title", summary.playerName(), String.valueOf(summary.id())))
+                .danger(warnings.isEmpty() ? ConfirmationDialog.DangerLevel.WARNING : ConfirmationDialog.DangerLevel.DANGEROUS)
+                .confirmLabel(ctx.texts().text("backups.gui.restore.confirm"));
+        body.forEach(question::line);
+        question.open(viewer, ctx.framework(), ctx.messages(), confirmed -> restore(confirmed.viewer(), scope, onThisServer));
     }
 
     /** At once, at the next join, or on the server it belongs to. */

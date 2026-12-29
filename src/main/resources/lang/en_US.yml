@@ -3085,6 +3085,7 @@ settings:
     reset:
       title: "<yellow>Back to the default?"
       body: "<gray><white>{0}</white> back to <white>{1}</white>?"
+      confirm: "<yellow>Back to the default"
     warning:
       "off": "<dark_red>Switch off: {0}?"
       change: "<dark_red>{0}: {1}?"
@@ -3531,6 +3532,7 @@ backups:
     take-again:
       title: "<red>Give it to {0} once more?"
       twice: "<gray>After that {0} may have it twice"
+      confirm: "<red>Give it once more"
     restore:
       title: "<red>Restore #{1} for {0}?"
       replaces:
@@ -3545,6 +3547,7 @@ backups:
       other-world: "<yellow>⚠ Taken in <white>{0}</white>, but they are in <white>{1}</white> now - matters if worlds have their own inventories"
       undo: "<gray>What they carry now is backed up first"
       no-undo: "<red>What they carry now is lost (backups.keep.before-restore is 0)"
+      confirm: "<yellow>Restore"
     waiting:
       title: "<yellow>A restore is waiting"
       what: "<gray>Backup <white>#{0}</white> ({1})"
@@ -3615,6 +3618,7 @@ nick:
       skin-random: "A random skin"
       skin-account: "Skin of the account below"
       account: "Account for the skin"
+    remove-other-yes: "<yellow>End the nick"
 
 # Durations and enumerations, used inside other texts.
 words:
@@ -3941,6 +3945,7 @@ ranks:
     forget: "<red>Remove {0} from the ranks?"
     forget-confirm-1: "<gray>What is noted about their rank no longer protects them."
     forget-confirm-2: "<gray>If they still have the rank, they are back here at their next join."
+    forget-yes: "<yellow>Remove from the ranks"
 
 chat:
   toggle:

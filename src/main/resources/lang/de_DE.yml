@@ -3082,6 +3082,7 @@ settings:
     reset:
       title: "<yellow>Zurück auf den Standard?"
       body: "<gray><white>{0}</white> wieder auf <white>{1}</white>?"
+      confirm: "<yellow>Zurück auf den Standard"
     warning:
       "off": "<dark_red>Ausschalten: {0}?"
       change: "<dark_red>{0}: {1}?"
@@ -3528,6 +3529,7 @@ backups:
     take-again:
       title: "<red>{0} das noch einmal geben?"
       twice: "<gray>Danach hat {0} es vielleicht doppelt"
+      confirm: "<red>Noch einmal geben"
     restore:
       title: "<red>#{1} für {0} wiederherstellen?"
       replaces:
@@ -3542,6 +3544,7 @@ backups:
       other-world: "<yellow>⚠ Gesichert in <white>{0}</white>, der Spieler ist jetzt in <white>{1}</white> - wichtig, wenn Welten eigene Inventare haben"
       undo: "<gray>Der jetzige Stand wird vorher gesichert"
       no-undo: "<red>Der jetzige Stand geht verloren (backups.keep.before-restore ist 0)"
+      confirm: "<yellow>Wiederherstellen"
     waiting:
       title: "<yellow>Eine Wiederherstellung wartet"
       what: "<gray>Sicherung <white>#{0}</white> ({1})"
@@ -3612,6 +3615,7 @@ nick:
       skin-random: "Ein zufälliger Skin"
       skin-account: "Skin des Accounts unten"
       account: "Account für den Skin"
+    remove-other-yes: "<yellow>Nick beenden"
 
 # Zeitspannen und Aufzählungen, in anderen Texten verwendet.
 words:
@@ -3938,6 +3942,7 @@ ranks:
     forget: "<red>{0} aus den Rängen entfernen?"
     forget-confirm-1: "<gray>Was über den Rang notiert ist, schützt sie dann nicht mehr."
     forget-confirm-2: "<gray>Hat sie den Rang noch, steht sie nach dem nächsten Join wieder hier."
+    forget-yes: "<yellow>Aus den Rängen entfernen"
 
 chat:
   toggle:

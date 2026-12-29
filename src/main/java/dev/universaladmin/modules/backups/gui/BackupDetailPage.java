@@ -6,7 +6,6 @@ import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.EmptySlotPlaceholder;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
-import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
@@ -258,12 +257,13 @@ final class BackupDetailPage extends AbstractGuiPage {
             take(viewer, input);
             return;
         }
-        List<Component> body = new ArrayList<>();
-        body.add(given != null ? given(given) : text("backups.gui.warning.restored", from.restoredBy() == null ? "?" : from.restoredBy(),
+        ConfirmationDialog.Builder question = ConfirmationDialog.ask(text("backups.gui.take-again.title", from.playerName()));
+        question.line(given != null ? given(given) : text("backups.gui.warning.restored", from.restoredBy() == null ? "?" : from.restoredBy(),
                 from.restoredAt() == null ? "?" : BackupTimes.age(from.restoredAt())));
-        body.add(text("backups.gui.take-again.twice", from.playerName()));
-        ConfirmationDialog.open(viewer, framework, messages, text("backups.gui.take-again.title", from.playerName()), body,
-                ConfirmationDialog.DangerLevel.DANGEROUS, confirmed -> take(confirmed.viewer(), input), GuiClickContext::back);
+        question.line(text("backups.gui.take-again.twice", from.playerName()))
+                .danger(ConfirmationDialog.DangerLevel.DANGEROUS)
+                .confirmLabel(text("backups.gui.take-again.confirm"))
+                .open(viewer, framework, messages, confirmed -> take(confirmed.viewer(), input));
     }
 
     private void take(Player viewer, TakeBackupItemAction.Input input) {

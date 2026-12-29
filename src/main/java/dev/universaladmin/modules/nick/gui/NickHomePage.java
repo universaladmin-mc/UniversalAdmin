@@ -17,8 +17,8 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.localization.MessageService;
-import dev.universaladmin.modules.nick.NickNames;
 import dev.universaladmin.modules.nick.NickAudience;
+import dev.universaladmin.modules.nick.NickNames;
 import dev.universaladmin.modules.nick.NickPermissions;
 import dev.universaladmin.modules.nick.action.NickActions;
 import dev.universaladmin.modules.nick.action.NickInput;
@@ -127,10 +127,12 @@ public final class NickHomePage extends AbstractGuiPage {
     }
 
     private void confirmRemove(GuiClickContext ctx, Nicks.Nick nick) {
-        ConfirmationDialog.open(ctx.viewer(), framework, messages, text("nick.gui.remove-other", nick.name()),
-                List.of(text("nick.gui.remove-other-confirm", nick.name(), nick.realName())), ConfirmationDialog.DangerLevel.WARNING,
-                confirm -> run(confirm.viewer(), NickActions.CLEAR, new PlayerRef(nick.playerId(), nick.realName())),
-                GuiClickContext::back);
+        ConfirmationDialog.ask(text("nick.gui.remove-other", nick.name()))
+                .line(text("nick.gui.remove-other-confirm", nick.name(), nick.realName()))
+                .danger(ConfirmationDialog.DangerLevel.WARNING)
+                .confirmLabel(text("nick.gui.remove-other-yes"))
+                .open(ctx.viewer(), framework, messages,
+                        confirm -> run(confirm.viewer(), NickActions.CLEAR, new PlayerRef(nick.playerId(), nick.realName())));
     }
 
     /** One form: the name, and where the skin comes from. */
