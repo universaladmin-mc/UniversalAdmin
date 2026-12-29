@@ -30,6 +30,8 @@ public final class CoreSettings {
     public static final SettingKey<String> DATABASE_USERNAME = SettingKey.of("core", "database.username");
     public static final SettingKey<String> DATABASE_PASSWORD = SettingKey.of("core", "database.password");
     public static final SettingKey<Boolean> DATABASE_SSL = SettingKey.of("core", "database.ssl");
+    /** Applied by {@code storage.jdbc.MySqlLogin}. */
+    public static final SettingKey<Boolean> DATABASE_TRUST_SERVER_KEY = SettingKey.of("core", "database.trust-server-key");
     public static final SettingKey<Integer> DATABASE_POOL_SIZE = SettingKey.of("core", "database.pool-size");
     /** Applied by {@code login.LoginGuard} - see ADR 0033. */
     public static final SettingKey<UncheckedLogin> DATABASE_WHEN_LOGIN_CHECK_FAILS =
@@ -257,6 +259,11 @@ public final class CoreSettings {
         registry.register(SettingDefinition.builder(DATABASE_SSL, SettingTypes.BOOLEAN, true)
                 .requiresRestart(true)
                 .build());
+        registry.register(SettingDefinition.builder(DATABASE_TRUST_SERVER_KEY, SettingTypes.BOOLEAN, false)
+                .description("Without SSL: log in to a MySQL 8 database on another machine with a key nobody vouches for. "
+                        + "Whoever is on the network in between could read the password.")
+                .requiresRestart(true)
+                .build());
         registry.register(SettingDefinition.builder(DATABASE_POOL_SIZE, SettingTypes.INTEGER, 10)
                 .validator(SettingValidators.intRange(1, 100))
                 .requiresRestart(true)
@@ -285,6 +292,7 @@ public final class CoreSettings {
                 settings.get(DATABASE_USERNAME),
                 settings.get(DATABASE_PASSWORD),
                 settings.get(DATABASE_SSL),
+                settings.get(DATABASE_TRUST_SERVER_KEY),
                 settings.get(DATABASE_POOL_SIZE));
     }
 }

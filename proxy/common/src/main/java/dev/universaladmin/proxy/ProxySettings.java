@@ -15,8 +15,8 @@ import org.yaml.snakeyaml.Yaml;
  * start. A missing key falls back to the shipped default.
  */
 public record ProxySettings(
-        String host, int port, String database, String username, String password, boolean ssl, int poolSize,
-        boolean banCheck, boolean allowOnError, String bannedPermanent, String bannedTemporary, String noReason,
+        String host, int port, String database, String username, String password, boolean ssl, boolean trustServerKey,
+        int poolSize, boolean banCheck, boolean allowOnError, String bannedPermanent, String bannedTemporary, String noReason,
         String datePattern, boolean maintenanceCheck, String maintenanceMotd, String maintenanceVersionText,
         String maintenanceMessage, boolean whitelistCheck, String notWhitelisted, String checkUnavailable, boolean updateCheck) {
 
@@ -41,7 +41,7 @@ public record ProxySettings(
         return new ProxySettings(
                 config.string("database.host"), config.integer("database.port"), config.string("database.database"),
                 config.string("database.username"), config.string("database.password"), config.bool("database.ssl"),
-                config.integer("database.pool-size"),
+                config.bool("database.trust-server-key"), config.integer("database.pool-size"),
                 config.bool("ban-check.enabled"), config.bool("ban-check.allow-on-error"),
                 config.string("messages.banned-permanent"), config.string("messages.banned-temporary"),
                 config.string("messages.no-reason"), config.string("messages.date-pattern"),

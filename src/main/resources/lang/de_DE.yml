@@ -350,6 +350,7 @@ moderation:
       not-found: "<red>Auf diesem Server gibt es keine Daten von {0}."
       storage: "<red>Konnte nicht in die Datenbank von UniversalAdmin schreiben - siehe Konsole."
       connect: "<red>Konnte die Datenbank von {0} nicht öffnen: <white>{1}</white>"
+      server-key: "<red>Die Datenbank von {0} auf <white>{1}</white> nimmt das Passwort nur über eine verschlüsselte Verbindung an (Standard seit MySQL 8), und der Import hat keine. Starte den Server einmal mit {0}, damit es sich dort anmeldet, und importiere noch einmal - oder kopiere die Datenbank auf diesen Rechner."
       driver: "<red>Die Datenbank von {0} braucht den {1}-Treiber, den {0} mitbringt. Lass {0} bis zum Ende des Imports im plugins-Ordner."
       read: "<red>Konnte {0} nicht lesen: <white>{1}</white>"
       unsupported-database: "<red>{0} nutzt <white>{1}</white>, das UniversalAdmin nicht lesen kann. Unterstützt: MySQL, MariaDB, H2 und SQLite (LiteBans), MySQL und HSQLDB (AdvancedBan)."
@@ -2203,6 +2204,9 @@ settings:
       ssl:
         name: "Datenbank-SSL"
         description: "Verschlüsselt mit der Datenbank verbinden."
+      trust-server-key:
+        name: "Schlüssel der Datenbank vertrauen"
+        description: "Ohne SSL: Bei einer MySQL-8-Datenbank auf einem anderen Rechner mit einem Schlüssel anmelden, für den niemand bürgt. Wer im Netz dazwischen sitzt, könnte das Passwort mitlesen."
       type:
         name: "Datenbank"
         description: "sqlite (eine Datei, nichts einzurichten) oder mysql (auch MariaDB, nötig fürs Netzwerk)."

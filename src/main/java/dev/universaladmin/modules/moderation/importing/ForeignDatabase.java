@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.moderation.importing;
 
+import dev.universaladmin.storage.jdbc.MySqlLogin;
 import java.io.IOException;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
@@ -55,6 +56,7 @@ final class ForeignDatabase {
         properties.setProperty("user", user == null ? "" : user);
         properties.setProperty("password", password == null ? "" : password);
         properties.setProperty("connectTimeout", "10000");
+        properties.setProperty("allowPublicKeyRetrieval", Boolean.toString(MySqlLogin.isSameMachine(host)));
         String url = "jdbc:mariadb://" + host + ":" + port + "/" + database;
         try {
             Driver driver = (Driver) Class.forName("org.mariadb.jdbc.Driver").getDeclaredConstructor().newInstance();
@@ -65,6 +67,9 @@ final class ForeignDatabase {
             connection.setReadOnly(true);
             return connection;
         } catch (SQLException e) {
+            if (MySqlLogin.needsServerKey(e)) {
+                throw new ImportException("moderation.import.error.server-key", e, source, host);
+            }
             throw new ImportException("moderation.import.error.connect", e, source, e.getMessage());
         } catch (ReflectiveOperationException e) {
             throw new ImportException("moderation.import.error.driver", e, source, "MariaDB");

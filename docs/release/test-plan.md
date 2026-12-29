@@ -319,6 +319,10 @@ settings, issue some bans, then upgrade):
 - [ ] Fresh MariaDB database, `database.type: mysql` → starts, all tables
       created (including `ua_reports`, `ua_player_notes`), sections 4-7
       spot-checked.
+- [ ] MySQL 8 on this machine, `ssl: false`, a user made as in `database.md`,
+      database server just restarted → starts. Again with the machine's own
+      address as `host` → does not start, and the log names `database.ssl` and
+      `database.trust-server-key`; with the latter `true` → starts.
 
 ## 20. Update check
 
