@@ -144,12 +144,13 @@ export function helperPlugin (jdk, repository) {
 }
 
 /** The language files inside the tested jar, so the expected texts are always the ones it ships. */
-export function languageFiles (jdk, pluginJar) {
-  const folder = join(CACHE, 'lang')
+export function fromPlugin (jdk, pluginJar) {
+  const folder = join(CACHE, 'plugin')
   rmSync(folder, { recursive: true, force: true })
   mkdirSync(folder, { recursive: true })
-  execFileSync(jdk.jar, ['--extract', '--file', pluginJar, 'lang'], { cwd: folder, stdio: 'inherit' })
-  return join(folder, 'lang')
+  execFileSync(jdk.jar, ['--extract', '--file', pluginJar, 'lang', 'plugin.yml'], { cwd: folder, stdio: 'inherit' })
+  const version = /^version: *['"]?([^'"\s]+)/m.exec(readFileSync(join(folder, 'plugin.yml'), 'utf8'))[1]
+  return { languages: join(folder, 'lang'), version }
 }
 
 function jarsBelow (folder) {

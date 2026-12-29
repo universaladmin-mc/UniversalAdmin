@@ -42,21 +42,33 @@ export function suite (name, options, define) {
     /**
      * A scenario that fails because of a bug that is known and not fixed yet. It runs and is
      * reported, but does not fail the run - and says so once it passes, so the mark gets removed.
+     * From the version `fixedIn` on it is a scenario like any other.
      */
-    scenario.knownBug = (title, reason, run) => test(title, { timeout: SCENARIO_TIMEOUT }, async context => {
-      try {
-        await play(server, run)
-      } catch (error) {
-        context.todo(`known bug: ${reason}`)
-        context.diagnostic(`still there: ${error.message.split('\n\nServer log')[0]}`)
-        return
-      }
-      context.diagnostic(`FIXED - use scenario() instead of scenario.knownBug(): ${reason}`)
-      if (process.env.GITHUB_ACTIONS) console.log(`::warning::"${title}" passes now - remove its knownBug mark.`)
-    })
+    scenario.knownBug = (title, reason, run, { fixedIn } = {}) => fixedIn && !isBefore(process.env.E2E_PLUGIN_VERSION, fixedIn)
+      ? scenario(title, run)
+      : test(title, { timeout: SCENARIO_TIMEOUT }, async context => {
+        try {
+          await play(server, run)
+        } catch (error) {
+          context.todo(`known bug: ${reason}`)
+          context.diagnostic(`still there: ${error.message.split('\n\nServer log')[0]}`)
+          return
+        }
+        context.diagnostic(`FIXED - use scenario() instead of scenario.knownBug(): ${reason}`)
+        if (process.env.GITHUB_ACTIONS) console.log(`::warning::"${title}" passes now - remove its knownBug mark.`)
+      })
 
     define({ server, scenario })
   })
+}
+
+/** Whether a version like 2.1.0 or 2.2.0-SNAPSHOT comes before another one; what follows the numbers does not count. */
+function isBefore (version, other) {
+  const [a, b] = [version, other].map(text => /^\d+(?:\.\d+)*/.exec(text)[0].split('.').map(Number))
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0)
+  }
+  return false
 }
 
 async function play (server, run) {

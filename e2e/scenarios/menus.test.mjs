@@ -1,9 +1,10 @@
 import { ANY, appearsIn, assert, de, foreignTo, sleep, suite, t, until } from '../lib/harness.mjs'
 
-const MODULES = ['players', 'moderation', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'settings']
+const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'settings']
 const TITLES = {
   players: 'players.gui.home.title',
   moderation: 'moderation.gui.home.title',
+  backups: 'backups.gui.list.title',
   reports: 'reports.gui.list.title',
   chat: 'chat.gui.title',
   nick: 'nick.gui.title',
@@ -38,37 +39,119 @@ suite('menus', ({ server, scenario }) => {
     assert.ok(!guest.menu.isOpen)
   })
 
+  async function openWorld (player) {
+    await player.open('/admin', t('gui.main-menu.title'))
+    await player.menu.open(t('menu.core.worlds.name'), t('worlds.gui.home.title'))
+    await player.menu.open(/^world$/, /^world$/)
+  }
+
+  async function openChest (player) {
+    const { x, y, z } = player.bot.entity.position.floored().offset(1, 0, 0)
+    await server.query(`setblock ${x} ${y} ${z} minecraft:chest`)
+    const chest = await until(() => {
+      const found = player.bot.blockAt(player.bot.entity.position.clone().set(x, y, z))
+      return found?.name === 'chest' && found
+    }, { message: 'the chest' })
+    await player.bot.activateBlock(chest)
+    await until(() => player.menu.isOpen && player.menu.filled, { message: 'the chest to open' })
+  }
+
+  /** A button is only done when its entry in the audit log is written: until `during` is over, none is. */
+  async function withSlowDatabase (during) {
+    const lock = server.lockDatabase()
+    try {
+      await during()
+    } finally {
+      lock.release()
+    }
+  }
+
   scenario.knownBug('a page left while its button is still working does not come back',
     'pages reopen themselves when an action is done, without checking whether they are still open', async () => {
-    const admin = await server.join('LeftThePage', { op: true })
-    const other = t('gui.main-menu.title')
-    const world = t('worlds.gui.home.title')
-    const ways = {
-      'closing the menu': { leave: () => admin.menu.close(), still: () => !admin.menu.isOpen },
-      'opening the main menu': { leave: () => admin.open('/admin', other), still: () => admin.menu.isOpen && appearsIn(other, admin.menu.title) }
-    }
-    const back = []
-    for (const [way, { leave, still }] of Object.entries(ways)) {
-      await admin.open('/admin', other)
-      await admin.menu.open(t('menu.core.worlds.name'), world)
-      await admin.menu.open(/^world$/, /^world$/)
-      const spawn = admin.menu.items.find(item => item.lore.some(line => appearsIn(t('worlds.gui.buttons.set-spawn'), line)))
-      const since = admin.now()
-      // A slow database: the button is only done when its entry in the audit log is written.
-      const lock = server.lockDatabase()
-      try {
-        await admin.menu.clickSlot(spawn.slot)
-        await server.tick()
-        await leave()
-        assert.ok(still(), way)
-      } finally {
-        lock.release()
+      const admin = await server.join('LeftThePage', { op: true })
+      const main = t('gui.main-menu.title')
+      const openMain = () => admin.open('/admin', main)
+      const setSpawn = () => admin.menu.clickSlot(admin.menu.items.find(item =>
+        item.lore.some(line => appearsIn(t('worlds.gui.buttons.set-spawn'), line))).slot)
+      const setTime = async () => {
+        await admin.menu.click(CLOCK)
+        ;(await admin.asked(t('worlds.gui.buttons.set-time'))).submit({ value: '6000' })
       }
-      await admin.sees(t('worlds.result.spawn-set', ANY, ANY), { since })
-      await sleep(1_500)
-      if (!still()) back.push(`${way}: ${admin.menu}`)
+      const SPAWN_SET = t('worlds.result.spawn-set', ANY, ANY)
+      const ways = [
+        ['the menu closed', setSpawn, () => admin.menu.close(), SPAWN_SET],
+        ['the main menu opened', setSpawn, openMain, SPAWN_SET],
+        ['a chest opened', setSpawn, async () => { await admin.menu.close(); await openChest(admin) }, SPAWN_SET],
+        ['the main menu opened after a form', setTime, openMain, t('worlds.result.time-set', ANY, ANY, ANY)]
+      ]
+      const back = []
+      for (const [way, click, leave, done] of ways) {
+        await openWorld(admin)
+        const since = admin.now()
+        let left
+        await withSlowDatabase(async () => {
+          await click()
+          await server.tick()
+          await leave()
+          left = admin.menu.title
+          assert.notEqual(left, 'world', way)
+          assert.ok(!admin.saw(done, since), `${way}: done before the page was left`)
+        })
+        await admin.sees(done, { since })
+        await sleep(1_500)
+        if (admin.menu.title !== left) back.push(`${way}: "${admin.menu.title}" instead of "${left}"`)
+      }
+      assert.deepEqual(back, [], 'the page opened again by itself')
+    }, { fixedIn: '2.2.0' })
+
+  scenario('after a form, a choice, a confirmation or a teleport the page is there again', async () => {
+    const admin = await server.join('BackOnPage', { op: true })
+    const forward = async (done, step) => {
+      const since = admin.now()
+      await withSlowDatabase(async () => {
+        await step()
+        await server.tick()
+        assert.ok(!admin.saw(done, since), `"${done}" already`)
+      })
+      await admin.sees(done, { since })
     }
-    assert.deepEqual(back, [], 'the page opened again by itself')
+
+    await openWorld(admin)
+    await forward(t('worlds.result.time-set', ANY, ANY, ANY), async () => {
+      await admin.menu.click(CLOCK)
+      ;(await admin.asked(t('worlds.gui.buttons.set-time'))).submit({ value: '6000' })
+    })
+    await admin.menu.shown(/^world$/)
+
+    await forward(t('worlds.result.weather-set', ANY, ANY), async () => {
+      await admin.menu.click(new RegExp(`^${t('worlds.gui.field.weather').pattern}: `))
+      await admin.menu.shown(t('worlds.gui.buttons.set-weather'))
+      await admin.menu.click(t('worlds.gui.weather.rain'))
+    })
+    await admin.menu.shown(/^world$/)
+    await admin.menu.find(new RegExp(`: ${t('worlds.gui.weather.rain').pattern}`))
+
+    // Cancelling is not an action and leads back at once.
+    await admin.menu.click(CLOCK)
+    ;(await admin.asked(t('worlds.gui.buttons.set-time'))).cancel()
+    await admin.menu.shown(/^world$/)
+
+    // A teleport closes the menu of the player - which is not the player leaving it.
+    await server.query('tp BackOnPage 60.5 -60 60.5')
+    await until(() => Math.abs(admin.bot.entity.position.x - 60.5) < 1, { message: 'the teleport away' })
+    await forward(t('worlds.result.teleported-spawn', ANY, ANY), () => admin.menu.click(t('worlds.gui.buttons.teleport')))
+    await until(() => Math.abs(admin.bot.entity.position.x - 60.5) > 10, { message: 'the teleport to the spawn' })
+    await admin.menu.shown(/^world$/)
+
+    await server.query('summon minecraft:pig 5 -60 5')
+    await admin.open('/admin', t('gui.main-menu.title'))
+    await admin.menu.open(t('menu.core.performance.name'), t('performance.gui.home.title'))
+    await admin.menu.open(t('performance.gui.home.entities-nav'), t('performance.gui.entities.title'))
+    await forward(t('performance.result.entities-cleared', ANY, ANY, ANY), async () => {
+      await admin.menu.open(t('performance.gui.entities.clear-all'), t('performance.gui.entities.clear-all'))
+      await admin.menu.click(t('gui.confirm'))
+    })
+    await admin.menu.shown(t('performance.gui.entities.title'))
   })
 
   scenario('every page and form behind the menus opens without an error', async () => {
@@ -89,6 +172,9 @@ suite('menus', ({ server, scenario }) => {
     assert.ok(crawler.pages.size > 25, `only ${crawler.pages.size} pages: ${[...crawler.pages].join(', ')}`)
   })
 })
+
+/** The time on the page of a world, e.g. "Time: 12:00". */
+const CLOCK = new RegExp(`^${t('worlds.gui.field.time').pattern}: `)
 
 /** Something to show on every list: players online and offline, punishments, reports, notes, whitelist entries. */
 async function fill (server, suffix) {

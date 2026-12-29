@@ -151,7 +151,8 @@ suite('kick', ({ server, scenario }) => {
   scenario, whatever it checked itself.
 - A scenario that fails because of a bug nobody fixed yet becomes
   `scenario.knownBug(title, reason, run)`: it runs and is listed, but does
-  not fail the run - and says so once it passes.
+  not fail the run - and says so once it passes. With `{ fixedIn: '2.2.0' }`
+  as the last argument it counts like any other from that version on.
 
 ## What's Still Missing
 

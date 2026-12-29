@@ -7,7 +7,7 @@ import { basename, delimiter, join } from 'node:path'
 import { run } from 'node:test'
 import { spec } from 'node:test/reporters'
 import { E2E, MINECRAFT_VERSION, RUN, pluginJar } from './lib/config.mjs'
-import { helperPlugin, languageFiles, paper, translators } from './lib/downloads.mjs'
+import { fromPlugin, helperPlugin, paper, translators } from './lib/downloads.mjs'
 import { findJdk, requiredJava } from './lib/java.mjs'
 
 const started = Date.now()
@@ -22,7 +22,8 @@ const jar = pluginJar()
 const server = await paper(MINECRAFT_VERSION, jdk)
 const { client, translated } = clientVersion(MINECRAFT_VERSION)
 const plugins = translated ? await translators(MINECRAFT_VERSION) : []
-console.log(`${basename(jar)} on ${basename(server.jar)}, Java ${jdk.major}, clients speak ${client}` +
+const { languages, version } = fromPlugin(jdk, jar)
+console.log(`${basename(jar)} (${version}) on ${basename(server.jar)}, Java ${jdk.major}, clients speak ${client}` +
   (translated ? ` (translated by ${plugins.map(plugin => basename(plugin, '.jar')).join(' and ')})` : ''))
 
 rmSync(RUN, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
@@ -35,7 +36,8 @@ Object.assign(process.env, {
   E2E_PLUGIN_JAR: jar,
   E2E_HELPER_JAR: helperPlugin(jdk, server.repository),
   E2E_EXTRA_PLUGINS: plugins.join(delimiter),
-  E2E_LANG_DIR: languageFiles(jdk, jar),
+  E2E_LANG_DIR: languages,
+  E2E_PLUGIN_VERSION: version,
   E2E_CLIENT_VERSION: client
 })
 
