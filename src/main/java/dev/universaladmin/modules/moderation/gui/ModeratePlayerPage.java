@@ -5,6 +5,7 @@ import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.ConfirmationDialog;
+import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiForm;
@@ -42,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -181,19 +183,23 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
 
     /** Template -&gt; Confirmation -&gt; {@code moderation.punish}; each template shows the step this player would get. */
     private void promptTemplate(Player viewer) {
-        ctx.templates().preview(targetId).whenComplete((choices, error) -> ctx.scheduler().runOnMainThread(() -> {
-            if (error != null || choices.isEmpty()) {
-                ModerationGuiActions.notifyError(viewer, messages);
-                back(viewer);
-                return;
-            }
-            SelectionDialog.open(viewer, framework, messages, ctx.scheduler(), text("moderation.gui.moderate.select-template"), choices,
-                    choice -> GuiItem.of(templateMaterial(choice.step()), Component.text(choice.template().name()), List.of(
-                            text("moderation.gui.moderate.template-next", TemplateTexts.step(messages, choice.step()),
-                                    choice.stepNumber(), choice.template().steps().size()),
-                            text("moderation.gui.moderate.confirm-reason", choice.template().reason()))),
-                    (clickCtx, choice) -> confirmTemplate(viewer, choice));
-        }));
+        Consumer<List<PunishmentTemplateService.Choice>> next = GuiActions.ifStillThere(viewer, choices -> selectTemplate(viewer, choices));
+        ctx.templates().preview(targetId).whenComplete((choices, error) -> ctx.scheduler().runOnMainThread(
+                () -> next.accept(error == null ? choices : List.of())));
+    }
+
+    private void selectTemplate(Player viewer, List<PunishmentTemplateService.Choice> choices) {
+        if (choices.isEmpty()) {
+            ModerationGuiActions.notifyError(viewer, messages);
+            back(viewer);
+            return;
+        }
+        SelectionDialog.open(viewer, framework, messages, ctx.scheduler(), text("moderation.gui.moderate.select-template"), choices,
+                choice -> GuiItem.of(templateMaterial(choice.step()), Component.text(choice.template().name()), List.of(
+                        text("moderation.gui.moderate.template-next", TemplateTexts.step(messages, choice.step()),
+                                choice.stepNumber(), choice.template().steps().size()),
+                        text("moderation.gui.moderate.confirm-reason", choice.template().reason()))),
+                (clickCtx, choice) -> confirmTemplate(viewer, choice));
     }
 
     private void confirmTemplate(Player viewer, PunishmentTemplateService.Choice choice) {

@@ -116,7 +116,20 @@ public final class GuiActions {
         };
     }
 
+    /** {@link #ifStillThere(Player, Runnable)} with what was loaded in the meantime. @since 2.2 */
+    public static <T> Consumer<T> ifStillThere(Player viewer, Consumer<T> afterwards) {
+        GuiView before = shown(viewer).orElse(null);
+        return loaded -> {
+            if (isStillThere(viewer, before)) {
+                afterwards.accept(loaded);
+            }
+        };
+    }
+
     private static boolean isStillThere(Player viewer, GuiView before) {
+        if (!viewer.isOnline()) {
+            return false;
+        }
         Optional<GuiView> now = shown(viewer);
         if (now.isPresent()) {
             return before != null && now.get().page() == before.page();
