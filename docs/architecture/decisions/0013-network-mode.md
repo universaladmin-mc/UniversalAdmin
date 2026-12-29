@@ -38,8 +38,9 @@ for servers to tell each other about events (a ban, a staff chat message,
   A cross-server teleport is a proxy move plus an *arrival* message: the
   target server teleports the player once they join there.
 - **The database stays the source of truth** for everything that lasts.
-  Bans and mutes are checked against it on join and on every chat message,
-  so they apply on every server even if a message is missed; the
+  Bans and mutes are read from it on every login, and the mutes of everyone
+  online once a minute (since 2.0.0; before, on every chat message), so they
+  apply on every server even if a message is missed; the
   `moderation.applied` message only makes them take effect immediately on
   the server where the target is online.
 - **`NetworkService` is part of the public API**

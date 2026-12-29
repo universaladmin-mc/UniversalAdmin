@@ -103,7 +103,8 @@ deleted). When set above `0`, `AuditLogModule` runs a cleanup once an hour
 window via `AuditService#cleanupExpired()`. Disabling the whole Audit Log
 *module* (`modules.audit: false`) stops this cleanup task from running at
 all, but does not affect whether `AuditService` itself records events -
-that is `audit.enabled`, a separate switch.
+that is `audit.enabled`, a separate switch. No feature depends on the log:
+mutes, displays and extensions work the same with `audit.enabled: false`.
 
 ## Database
 
@@ -123,6 +124,12 @@ the entry's type.
 
 ## For extensions
 
-Every recorded entry is also published to `AuditListener`s
+Every entry is also handed to `AuditListener`s
 (`ModuleContext#subscribeAudit`) - the official Discord extension uses this
 to mirror selected events into a channel.
+
+That does not depend on the log: with `audit.enabled: false`, or when an
+entry could not be saved, listeners are told all the same, and the event has
+no id. The switch is about what this server *stores*; an extension that
+forwards events has its own switch. To send nothing to Discord, turn it off
+there.

@@ -22,7 +22,7 @@ import java.util.Objects;
  * for the rare audit entry that does not come from an {@code Action} at all
  * (e.g. a system-level event).
  *
- * @param id            assigned on persistence, {@code null} for a not-yet-saved entry
+ * @param id            assigned on persistence, {@code null} for an entry that is not (yet) in the log
  * @param timestamp     when the underlying change happened
  * @param actor         who did it
  * @param type          category of event; for an action-sourced entry this mirrors the {@code ActionId} (namespace:name)

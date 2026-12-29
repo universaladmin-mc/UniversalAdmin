@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted, amended in 2.0.0 (see [below](#amendment-200-listeners-do-not-depend-on-the-log)).
 
 ## Context
 
@@ -83,3 +83,31 @@ tick.
   client-side" pattern every other list page in the GUI framework uses
   today - deferred until the framework itself gets an extension point for
   it.
+
+## Amendment (2.0.0): Listeners Do Not Depend on the Log
+
+`AuditService#subscribe` was added for the Discord extension: a listener is
+told about every entry after it was stored. Two things went wrong with "after
+it was stored":
+
+- **Core modules used it as an event bus.** A player's mutes in memory and the
+  open-report count were reloaded when their audit entry arrived. With
+  `audit.enabled: false`, or after a failed write, they were not: a mute did
+  not silence the voice chat or block signs for up to a minute.
+- **`audit.enabled: false` also silenced Discord**, although nobody reading
+  "record every admin action" would expect that.
+
+So:
+
+- **State follows `ActionEvent.Executed`, not the audit log.** It is published
+  for every successful action and has the result. Audit listeners describe what
+  happened to people; the core no longer has one.
+- **Audit listeners are told in every case**, stored or not. An event that is
+  not in the log has no id. The setting decides about storing; whether an
+  extension forwards events is that extension's setting. An owner who turns
+  the log off to save space keeps their Discord channel, and one who wants
+  nothing forwarded turns off the forwarding.
+
+The price is that a server that had switched the log off *and* runs the
+Discord extension starts to see messages there after the update. That is what
+it was installed for.

@@ -7,6 +7,8 @@ import dev.universaladmin.action.Source;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.login.LoginGuard;
+import dev.universaladmin.login.NoAnswerException;
 import dev.universaladmin.modules.whitelist.action.WhitelistActionIds;
 import java.time.Instant;
 import java.util.Optional;
@@ -30,20 +32,23 @@ import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
  *
  * <p>Uses {@link AsyncPlayerPreLoginEvent} (see {@code ModerationJoinListener}'s
  * ban check) - fires off the main thread, before a {@code Player} object
- * exists, exactly what a DB-backed lookup needs; blocking on {@link
- * java.util.concurrent.CompletableFuture#join()} here is the standard idiom
- * for this event, not a main-thread stall.
+ * exists, exactly what a DB-backed lookup needs; waiting for the answer here
+ * is the standard idiom for this event, not a main-thread stall. {@link
+ * LoginGuard} bounds the wait and knows what happens without an answer.
  */
 public final class WhitelistJoinListener implements Listener {
 
     private final WhitelistEntryRepository repository;
     private final ActionExecutor actionExecutor;
     private final MessageService messages;
+    private final LoginGuard guard;
 
-    public WhitelistJoinListener(WhitelistEntryRepository repository, ActionExecutor actionExecutor, MessageService messages) {
+    public WhitelistJoinListener(WhitelistEntryRepository repository, ActionExecutor actionExecutor, MessageService messages,
+            LoginGuard guard) {
         this.repository = repository;
         this.actionExecutor = actionExecutor;
         this.messages = messages;
+        this.guard = guard;
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -51,7 +56,13 @@ public final class WhitelistJoinListener implements Listener {
         if (!Bukkit.hasWhitelist() || event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
             return;
         }
-        Optional<WhitelistEntry> managed = repository.findById(event.getUniqueId()).join();
+        Optional<WhitelistEntry> managed;
+        try {
+            managed = guard.await(repository.findById(event.getUniqueId()));
+        } catch (NoAnswerException e) {
+            guard.unchecked(event, "temporary whitelist entries", e);
+            return;
+        }
         if (managed.isEmpty()) {
             return;
         }

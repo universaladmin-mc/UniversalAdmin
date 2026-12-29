@@ -5,10 +5,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.login.LoginGuard;
+import dev.universaladmin.settings.SettingsService;
 import java.net.InetAddress;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.junit.jupiter.api.Test;
@@ -33,7 +37,8 @@ class IpBanLoginTest {
         PunishmentEnforcer enforcer = mock(PunishmentEnforcer.class);
         when(enforcer.banScreen(ban)).thenReturn(screen);
 
-        new ModerationJoinListener(punishments, new FreezeRuntimeState(), enforcer).onPreLogin(event);
+        new ModerationJoinListener(punishments, new FreezeRuntimeState(), enforcer, mock(ModerationPlayerStatus.class),
+                new LoginGuard(mock(SettingsService.class), mock(MessageService.class), Logger.getAnonymousLogger())).onPreLogin(event);
 
         verify(event).disallow(AsyncPlayerPreLoginEvent.Result.KICK_BANNED, screen);
     }
