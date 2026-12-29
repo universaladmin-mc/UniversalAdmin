@@ -90,17 +90,30 @@ the start: which words are too much differs from server to server, and a list
 in the jar would be wrong for most of them. In a network every server has its
 own.
 
-**On by default, also after an update.** The rules are careful, the default
-reactions mild, nobody is punished on their own. A protection that has to be
-found first protects nobody.
+**On for a new server, off after an update.** The rules are careful, the
+default reactions mild, nobody is punished on their own, and a protection
+that has to be found first protects nobody - so a new server starts with it.
+But updates install themselves, and no update may change overnight what the
+players of a running server can write. There it waits: the console names it
+once, the Chat menu shows it as off with what it would do, and one click or
+`/admin filter on` switches it on.
+
+This is a general rule of `ConfigCompletion`, not one of the Chat module: its
+list `UPDATE_VALUES` names options that an existing `config.yml` gets with
+another value than a new one, and what the console says then. The value is
+set in memory before the file is written, so it also holds for a file that
+is read-only or broken. "Reset to default" writes the default into the file
+instead of removing the line, or the next start would take the option for a
+new one. Later options that affect players belong on the same list.
 
 ## Consequences
 
 - A server needs no second plugin for the chat; staff see violations next to
   reports and punishments.
-- After an update to 2.0.0 the chat behaves differently: addresses outside
-  the short allow list are not sent any more. The changelog says so, and the
-  main switch turns everything off.
+- Updating to 2.0.0 changes nothing for players. The price is that owners who
+  read neither console, menu nor changelog never learn that it exists.
+- Two servers with the same version can differ in `chat.protection.enabled`
+  without anybody having changed it; `/admin filter` says which it is.
 - A starred message cannot be reported to Mojang by other players - it was
   never sent to them.
 - Plugins that read the old `AsyncPlayerChatEvent` run before Paper's event

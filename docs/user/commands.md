@@ -105,6 +105,7 @@ played on another server.
 | `/admin chat slow <duration\|off>` | - | `chat.manage` | One message per player per interval |
 | `/admin chat clear` | - | `chat.manage` | Clear the chat for everyone without `chat.bypass` |
 | `/admin chat status` | - | `chat.manage` | Lock and slow-mode state |
+| `/admin filter on\|off` | - | `chat.protection.manage` | Switch the [chat protection](modules/chat.md#chat-protection) on or off |
 | `/admin filter [status]` | - | `chat.protection.manage` | The rules of the [chat protection](modules/chat.md#chat-protection) |
 | `/admin filter test <text>` | - | `chat.protection.manage` | Which rules would react to a text, and why |
 | `/admin filter add\|remove <word>` | - | `chat.protection.manage` | Change the list of blocked words |

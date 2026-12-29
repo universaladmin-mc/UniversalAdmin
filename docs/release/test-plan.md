@@ -157,13 +157,18 @@ settings, issue some bans, then upgrade):
 - [ ] `#hello` → staff chat; `/sc` toggles mode (everything goes to staff
       chat) and back.
 - [ ] `/admin chat lock` → Player can't chat (message), Admin can; unlock.
-- [ ] `/admin chat slow 10s` → Player can send one message per 10s; `slow off`.
+- [ ] `/admin chat slow 10s` → Player can send one message per 10s, and right
+      after one the chat protection stopped; `slow off`.
 - [ ] `/admin chat clear` → Player's chat is cleared, Admin's not; everyone
       sees who cleared it.
 - [ ] Chat GUI buttons do the same.
 - [ ] Muted player: muted message; muted staff can still use staff chat.
 - [ ] With a chat-format plugin (e.g. LPC/ChatControl) installed: staff chat
       and lock still work, nothing is double-sent.
+- [ ] Update from a version without chat protection, `config.yml` kept → the
+      console names it once, `chat.protection.enabled: false`, players write
+      as before; `/admin` → Chat shows it as off, one click switches it on. A
+      new installation has it on and says nothing.
 - [ ] Chat protection, [Player] without operator rights: `join example . com`
       → not sent, reason with [Edit]; [A] reads the text with [Mute] (opens
       the mute form) and [Profile]. The same with `/msg`, `/minecraft:msg` and

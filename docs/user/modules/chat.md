@@ -37,11 +37,18 @@ lifts them.
 
 ## Chat protection
 
-Checks what players write, so that staff do not have to watch the chat. It
-is on from the start with careful rules; every rule can be changed or
-switched off in `/admin` → **Chat** → **Chat protection** (left-click: on or
-off, right-click: all its settings in one form), with `/admin settings` or in
-`config.yml`.
+Checks what players write, so that staff do not have to watch the chat.
+
+**A new server** has it switched on, with careful rules. **A server that was
+updated** has it switched off, so that an update never changes what your
+players may write: the console says so once, and `/admin` → **Chat** shows
+it. Switch it on with one click there or with `/admin filter on` (`off`
+switches it off again); a right click shows the rules first, and
+`/admin filter test <text>` what they would do.
+
+Every rule can be changed or switched off in `/admin` → **Chat** → **Chat
+protection** (left-click: on or off, right-click: all its settings in one
+form), with `/admin settings` or in `config.yml`.
 
 | Rule | Reacts to | What happens |
 |---|---|---|
@@ -82,7 +89,8 @@ starts again.
 signs, books and items only advertising and blocked words count - a sign in
 capital letters is just a sign. Never staff chat, and never players with
 `universaladmin.chat.protection.bypass` or the bypass of one rule. A locked
-chat, slow mode and mutes come first: a message they stop is not checked.
+chat, slow mode and mutes come first: a message they stop is not checked. A
+message the protection stops does not count for slow mode.
 
 **Commands** are listed the way they are typed: `msg <player> <text>` skips
 one word and checks the rest, `mail send <player> <text>` only `/mail send`.
@@ -143,7 +151,7 @@ switched off until the next reload - it cannot hold up the chat.
   A message with stars is sent as a server message instead, because a changed
   signed message still contains the original.
 - If another plugin already filters the chat, switch one of the two off:
-  `chat.protection.enabled: false`.
+  `/admin filter off`.
 
 ## Settings
 
@@ -152,7 +160,7 @@ switched off until the next reload - it cannot hold up the chat.
 | `chat.staff-chat.prefix` | `#` | Message prefix that routes to staff chat (max 3 characters, empty = off) |
 | `chat.staff-chat.log-to-console` | `true` | Copy staff chat to the console/log |
 | `chat.clear-lines` | `100` | Empty lines sent by a clear |
-| `chat.protection.enabled` | `true` | The chat protection as a whole |
+| `chat.protection.enabled` | `true`; `false` when an update adds it | The chat protection as a whole |
 | `chat.protection.applies-to.commands`, `.signs`, `.books`, `.anvils` | `true` | Where it checks besides the chat |
 | `chat.protection.commands` | `msg <player> <text>`, `me <text>`, ... | Commands that send a message |
 | `chat.protection.keep-violations` | `30d` | How long violations are stored (`0s` = not at all) |
