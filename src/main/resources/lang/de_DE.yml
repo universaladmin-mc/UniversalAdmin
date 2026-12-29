@@ -3581,7 +3581,7 @@ update:
   result:
     applied: "<green>●</green> <white>{0} {1}</white> <gray>ist heruntergeladen.</gray>"
     failed: "<red>●</red> <white>{0} {1}</white> <red>konnte nicht installiert werden: {2}</red>"
-    restart: "<yellow>Es läuft ab dem nächsten Neustart.</yellow>"
+    restart: "<yellow>Wird mit dem nächsten Neustart aktiv.</yellow>"
   # Warum ein Plugin nicht geprüft oder installiert werden konnte. Steht hinter "konnte nicht geprüft werden: " und "lässt sich nicht installieren: ".
   problem:
     no-release: "es gibt noch keine Veröffentlichung"

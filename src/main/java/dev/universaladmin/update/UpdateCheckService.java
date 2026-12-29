@@ -116,7 +116,7 @@ public final class UpdateCheckService {
                     + "applied at the next restart.");
         } catch (IOException | RuntimeException e) {
             logger.warning(() -> "Could not download " + target.name() + " " + release.version() + " automatically ("
-                    + e.getMessage() + "). Run /admin update to try again.");
+                    + UpdateProblem.inLog(e) + "). Run /admin update to try again.");
         }
     }
 

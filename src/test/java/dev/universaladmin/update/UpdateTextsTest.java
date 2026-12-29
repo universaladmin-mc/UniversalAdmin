@@ -79,14 +79,14 @@ class UpdateTextsTest {
         UpdateApplyResult failed = new UpdateApplyResult("Vault", "2.1.0", UpdateProblem.of(UpdateProblem.Reason.NEEDS_JAVA, "25"));
 
         assertEquals(List.of("● Tab 2.1.0 is downloaded.", "● Vault 2.1.0 could not be installed: it needs Java 25 or newer",
-                "It is in use after the next restart."), plain(texts.results(ENGLISH, List.of(done, failed), actor, true)));
+                "Takes effect with the next restart."), plain(texts.results(ENGLISH, List.of(done, failed), actor, true)));
         assertEquals(1, texts.results(ENGLISH, List.of(failed), actor, true).size(), "nothing a restart would change");
 
         when(restart.mayRestart(any())).thenReturn(true);
         when(restart.mayPlan(any())).thenReturn(true);
-        assertEquals("It is in use after the next restart. [Restart] [Plan a restart]",
+        assertEquals("Takes effect with the next restart. [Restart] [Plan a restart]",
                 plain(texts.results(ENGLISH, List.of(done), actor, true)).getLast());
-        assertEquals("It is in use after the next restart. (/admin server restart)",
+        assertEquals("Takes effect with the next restart. (/admin server restart)",
                 plain(texts.results(ENGLISH, List.of(done), actor, false)).getLast());
     }
 

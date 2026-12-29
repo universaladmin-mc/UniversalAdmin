@@ -71,7 +71,7 @@ public final class Updates implements AutoCloseable {
 
     /** The check in the background, and who hears about it. */
     public void start(UniversalAdmin platform, AlertKind alert, RandomGenerator random) {
-        UpdateNotices notices = new UpdateNotices(state, platform.alerts(), alert, platform.messages());
+        UpdateNotices notices = new UpdateNotices(state, platform.alerts(), alert, platform.messages(), platform.settings());
         checks = UpdateCheckBootstrap.start(platform.settings(), platform.scheduler(), targets, finder, state, downloader,
                 notices::tellStaff, random, logger);
         platform.plugin().getServer().getPluginManager()

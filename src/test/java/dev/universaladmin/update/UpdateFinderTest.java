@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.universaladmin.update.UpdateEntry.Status;
 import dev.universaladmin.update.UpdateProblem.Reason;
 import java.io.IOException;
+import java.net.ConnectException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -40,6 +41,7 @@ class UpdateFinderTest {
         UpdateProblem problem = entry(bench.look(), "UniversalAdmin").problem();
 
         assertEquals(new UpdateProblem(Reason.UNREACHABLE, List.of("connection refused")), problem);
+        assertEquals(List.of("ConnectException"), UpdateProblem.of(new ConnectException()).details(), "the JDK gives it no message");
     }
 
     @Test

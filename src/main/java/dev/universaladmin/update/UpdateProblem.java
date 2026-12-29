@@ -50,9 +50,13 @@ public record UpdateProblem(Reason reason, List<String> details) {
         if (error instanceof UpdateException known) {
             return known.problem();
         }
-        String detail = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
         // What is left of an IOException comes from the connection; ours are all UpdateExceptions.
-        return of(error instanceof IOException ? Reason.UNREACHABLE : Reason.OTHER, detail);
+        return of(error instanceof IOException ? Reason.UNREACHABLE : Reason.OTHER, inLog(error));
+    }
+
+    /** What the server log says about {@code error}. A refused connection has no message, only a name. */
+    static String inLog(Exception error) {
+        return error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
     }
 
     /** The reason in the language {@code messages} answers in. */

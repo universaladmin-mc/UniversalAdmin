@@ -3584,7 +3584,7 @@ update:
   result:
     applied: "<green>●</green> <white>{0} {1}</white> <gray>is downloaded.</gray>"
     failed: "<red>●</red> <white>{0} {1}</white> <red>could not be installed: {2}</red>"
-    restart: "<yellow>It is in use after the next restart.</yellow>"
+    restart: "<yellow>Takes effect with the next restart.</yellow>"
   # Why a plugin could not be checked or installed. Stands behind "could not be checked: " and "cannot be installed: ".
   problem:
     no-release: "there is no release yet"

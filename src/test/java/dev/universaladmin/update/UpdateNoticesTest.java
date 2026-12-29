@@ -14,6 +14,8 @@ import dev.universaladmin.notification.AlertKind;
 import dev.universaladmin.notification.CoreAlert;
 import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.permission.PermissionNode;
+import dev.universaladmin.settings.CoreSettings;
+import dev.universaladmin.settings.SettingsService;
 import java.util.List;
 import java.util.Locale;
 import net.kyori.adventure.text.Component;
@@ -30,6 +32,11 @@ class UpdateNoticesTest {
 
     private final StaffAlerts alerts = mock(StaffAlerts.class);
     private final MessageService messages = RealMessages.load("en_US");
+    private final SettingsService settings = mock(SettingsService.class);
+
+    UpdateNoticesTest() {
+        when(settings.get(CoreSettings.UPDATE_CHECK_ENABLED)).thenReturn(true);
+    }
 
     @Test
     void namesEveryPluginInOneMessageAndLeadsToTheList() {
@@ -40,7 +47,7 @@ class UpdateNoticesTest {
         Player helper = player(false);
         when(alerts.receivers(ALERT)).thenReturn(List.of(owner, helper));
 
-        new UpdateNotices(bench.state, alerts, ALERT, messages).tellStaff();
+        new UpdateNotices(bench.state, alerts, ALERT, messages, settings).tellStaff();
 
         assertEquals("[Updates] New versions: UniversalAdmin 3.0.0\n[Updates] Downloaded, in use after the next restart: Tab 2.1.0 [Show]", told(owner));
         assertEquals("[Updates] New versions: UniversalAdmin 3.0.0\n[Updates] Downloaded, in use after the next restart: Tab 2.1.0", told(helper),
@@ -53,9 +60,26 @@ class UpdateNoticesTest {
         bench.look();
         Player owner = player(true);
 
-        new UpdateNotices(bench.state, alerts, ALERT, messages).tell(owner);
+        new UpdateNotices(bench.state, alerts, ALERT, messages, settings).tell(owner);
 
         verify(owner, never()).sendMessage(any(Component.class));
+    }
+
+    /** Somebody typed /admin update; that is no reason to tell everybody who joins. */
+    @Test
+    void withTheCheckSwitchedOffOnlyWhatWaitsForTheRestartIsSaid() {
+        when(settings.get(CoreSettings.UPDATE_CHECK_ENABLED)).thenReturn(false);
+        UpdateBench bench = new UpdateBench("3.0.0").extension("Tab", "2.0.0", "2.1.0");
+        bench.look();
+        Player owner = player(true);
+        UpdateNotices notices = new UpdateNotices(bench.state, alerts, ALERT, messages, settings);
+
+        notices.tell(owner);
+        verify(owner, never()).sendMessage(any(Component.class));
+
+        bench.confirm("Tab");
+        notices.tell(owner);
+        assertEquals("[Updates] Downloaded, in use after the next restart: Tab 2.1.0 [Show]", told(owner));
     }
 
     private static Player player(boolean mayInstall) {

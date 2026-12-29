@@ -139,7 +139,7 @@ public final class ApplyUpdateAction implements Action<String, List<UpdateApplyR
     }
 
     private UpdateApplyResult failed(UpdateEntry entry, Exception e) {
-        logger.warning(() -> "Could not update " + entry.name() + " to " + entry.newest() + ": " + e.getMessage());
+        logger.warning(() -> "Could not update " + entry.name() + " to " + entry.newest() + ": " + UpdateProblem.inLog(e));
         return new UpdateApplyResult(entry.name(), entry.newest(), UpdateProblem.of(e));
     }
 

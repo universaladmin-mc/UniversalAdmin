@@ -73,7 +73,7 @@ public final class UpdateFinder {
             return new Found(target, null, UpdateProblem.of(e));
         } catch (IOException | RuntimeException e) {
             // One plugin without a reachable release must not hold back the others.
-            logger.warning(() -> "Could not check " + target.name() + " for updates: " + e.getMessage());
+            logger.warning(() -> "Could not check " + target.name() + " for updates: " + UpdateProblem.inLog(e));
             return new Found(target, null, UpdateProblem.of(e));
         }
     }

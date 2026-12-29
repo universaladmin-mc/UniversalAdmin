@@ -7,6 +7,8 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.notification.AlertKind;
 import dev.universaladmin.notification.StaffAlerts;
+import dev.universaladmin.settings.CoreSettings;
+import dev.universaladmin.settings.SettingsService;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -25,8 +27,10 @@ public final class UpdateNotices {
     private final StaffAlerts alerts;
     private final AlertKind alert;
     private final MessageService messages;
+    private final SettingsService settings;
 
-    public UpdateNotices(UpdateState state, StaffAlerts alerts, AlertKind alert, MessageService messages) {
+    public UpdateNotices(UpdateState state, StaffAlerts alerts, AlertKind alert, MessageService messages, SettingsService settings) {
+        this.settings = settings;
         this.state = state;
         this.alerts = alerts;
         this.alert = alert;
@@ -49,7 +53,8 @@ public final class UpdateNotices {
     }
 
     private Optional<Component> notice(boolean mayInstall) {
-        String available = names(state.notDownloaded());
+        // Switched off, only /admin update looks for new versions, and only whoever typed it is told.
+        String available = settings.get(CoreSettings.UPDATE_CHECK_ENABLED) ? names(state.notDownloaded()) : "";
         String waiting = names(state.waitingForRestart());
         StringBuilder text = new StringBuilder();
         if (!available.isEmpty()) {
