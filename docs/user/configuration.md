@@ -132,7 +132,7 @@ database - the setup is in [network.md](network.md).
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `ranks.protect-operators` | boolean | `true` | Staff who are not operators cannot act against operators. Can only be changed in this file. Reloadable live. |
+| `ranks.protect-operators` | boolean | `true` | Only operators (and the rank owner) can act against operators. Can only be changed in this file. Reloadable live. |
 
 There is nothing to switch on for the staff ranks: they are permissions, see
 [Setting up your team](team.md).

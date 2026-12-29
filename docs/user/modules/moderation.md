@@ -283,7 +283,7 @@ disabled, the button simply isn't there.
 
 Whoever has the permission can punish players without a rank. Against staff,
 the rank decides: nobody can act against somebody with a higher or the same
-[rank](../team.md), or against an operator without being one. Nobody can lift
+[rank](../team.md), and only operators and owners against an operator. Nobody can lift
 a ban, mute, freeze or warning of somebody with a higher rank either. An IP ban
 is refused if somebody like that plays from the same address. The console is
 never refused. The rules in full:

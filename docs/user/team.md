@@ -23,7 +23,7 @@ If you have groups (or want a prefix in the chat), give the rank to the group:
 
 That is all. It counts right away, Mia does not have to rejoin.
 
-| Rank | Permission | May, on top of the rank below |
+| Rank | Permission | May, on top of what the lower ranks may |
 |---|---|---|
 | Helper | `uarank.helper` | Answer reports, warn, mute, kick, freeze, vanish, staff chat and notes, teleport to players |
 | Moderator | `uarank.moderator` | Ban (also by address) and unban, punishment templates, staff mode, look into inventories, lock and clear the chat, read the audit log, add to the whitelist, move players in a network |
@@ -43,8 +43,8 @@ operators, `uarank.owner` puts you above them.
   each other's punishments, though.
 - **Players without a rank are not protected.** Everybody with the permission
   can act against them.
-- **An operator is protected from everybody who is not one**, without having
-  a rank. Operators among themselves can do everything, as before. If an
+- **An operator is protected from everybody but operators and owners**, without
+  having a rank. Operators among themselves can do everything, as before. If an
   operator has a rank, the rank counts.
 - **The console can do everything.** If a rank is ever in your way, use the
   console.
