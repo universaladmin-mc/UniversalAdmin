@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.scheduler.TaskScheduler;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -78,6 +79,20 @@ class DefaultWhitelistServiceTest {
                 id, "Steve", WhitelistSource.UNIVERSAL_ADMIN, null, "Admin", Instant.now(), null, null, null))));
 
         assertEquals("Steve", service.listMembers().join().getFirst().playerName());
+    }
+
+    /** By id the server knows no name for them, and whitelist.json gets an empty one. */
+    @Test
+    void inOfflineModeWhoNeverJoinedIsAddedWithTheirName() {
+        UUID offlineId = UUID.nameUUIDFromBytes("OfflinePlayer:Steve".getBytes(StandardCharsets.UTF_8));
+        OfflinePlayer byName = mock(OfflinePlayer.class);
+        bukkit.when(() -> Bukkit.getOfflinePlayer(offlineId)).thenReturn(player);
+        bukkit.when(() -> Bukkit.getOfflinePlayer("Steve")).thenReturn(byName);
+        when(repository.save(any())).thenAnswer(call -> CompletableFuture.completedFuture(call.getArgument(0)));
+
+        service.add(offlineId, "Steve", Actor.console(), null, null, null).join();
+
+        verify(byName).setWhitelisted(true);
     }
 
     /** A temporary access whose end was never stored would have no end. */
