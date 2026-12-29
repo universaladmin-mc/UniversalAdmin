@@ -109,6 +109,46 @@ class ScheduleActionsTest extends ScheduleBench {
         assertEquals(List.of("Tips", "60"), last.args());
     }
 
+    /** Up at 19:58, "restart at 20:02" at 19:58:30: that is how people try it out, and it would never happen. */
+    @Test
+    void aRestartRightAfterTheStartIsRefusedWithTheFirstPossibleTime() {
+        clock.set("2026-06-10T19:58:10");
+        Server fresh = new Server("local");
+        clock.set("2026-06-10T19:58:30");
+        TaskRules own = new TaskRules(fresh.kinds, texts, fresh.network);
+        ScheduleActions.Create create = new ScheduleActions.Create(fresh.service, own, texts, INLINE);
+
+        Answer refused = run(create, staff(), RESTART.draft("Try", null, once("20:03")));
+        assertEquals("schedule.error.just-started", refused.text());
+        assertEquals(List.of("20:04"), refused.args());
+        assertEquals("schedule.done.created", run(create, staff(), RESTART_AT_ONCE.draft("Later", null, once("20:04"))).text());
+        assertEquals("schedule.done.created", run(create, staff(), MESSAGE.draft("Harmless", null, once("20:00"))).text());
+
+        // Every day at 20:02 is a fine plan - but tonight is not meant.
+        Answer daily = run(create, staff(), RESTART_AT_ONCE.draft("Daily", null, daily("20:02")));
+        assertEquals("schedule.done.created-later", daily.text());
+        assertEquals("tomorrow at 20:02", daily.args().get(2));
+        assertEquals("schedule.done.created", run(create, staff(), RESTART_AT_ONCE.draft("Night", null, daily("04:00"))).text());
+
+        fresh.pass(Duration.ofMinutes(10));
+        assertEquals(List.of("Harmless", "Later"), fresh.operations.starts.stream().map(Start::task).toList());
+    }
+
+    @Test
+    void whatWasSwitchedOffIsNotSwitchedOnForARunThatIsLeftOut() {
+        long id = server.create("Tonight", once("20:02"), RESTART_AT_ONCE);
+        server.service.setEnabled(id, false).join();
+        clock.set("2026-06-10T19:58");
+        Server fresh = new Server("local");
+        ScheduleActions.Toggle on = new ScheduleActions.Toggle(true, fresh.service, new TaskRules(fresh.kinds, texts, fresh.network), INLINE);
+
+        assertEquals("schedule.error.just-started", run(on, staff(), new TaskInput(id, "Tonight")).text());
+    }
+
+    private static SchedulePlan once(String time) {
+        return new SchedulePlan.Once(LocalDateTime.parse("2026-06-10T" + time));
+    }
+
     @Test
     void aTaskThatWasDeletedElsewhereNoLongerExists() {
         long id = server.create("Tips", daily("20:00"), MESSAGE);

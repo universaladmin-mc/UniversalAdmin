@@ -191,7 +191,9 @@ final class TaskForms {
 
     private Optional<ValidationError> checkPlan(SchedulePlan plan, TaskDraft draft) {
         return gui.rules().kind(draft.kind()).flatMap(kind ->
-                gui.rules().checkPlan(plan, kind, draft.options(), gui.schedule().now(), gui.schedule().zone()));
+                gui.rules().checkPlan(plan, kind, draft.options(), gui.schedule().now(), gui.schedule().zone())
+                        .or(() -> gui.rules().checkStart(plan, kind, draft.server(),
+                                gui.schedule().now(), gui.schedule().zone(), gui.schedule().quietUntil())));
     }
 
     // --- When -----------------------------------------------------------------------------

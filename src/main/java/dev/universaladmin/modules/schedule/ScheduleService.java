@@ -173,6 +173,11 @@ public final class ScheduleService {
         return zone.get();
     }
 
+    /** Until then no task stops or restarts this server: it has only just started. */
+    public Instant quietUntil() {
+        return startedAt.plus(QUIET_AFTER_START);
+    }
+
     /** Every task: the next one due first, those without a next run last. */
     public List<TaskView> tasks() {
         List<TaskView> views = new ArrayList<>(entries.values().stream().map(this::view).toList());
@@ -784,8 +789,8 @@ public final class ScheduleService {
         TaskState state = entry.state;
         SchedulePlan plan = entry.task.plan();
         Instant earliest = now.minus(allowedDelay(entry));
-        if (entry.kind.stopsServer() && earliest.isBefore(startedAt.plus(QUIET_AFTER_START))) {
-            earliest = startedAt.plus(QUIET_AFTER_START);
+        if (entry.kind.stopsServer() && earliest.isBefore(quietUntil())) {
+            earliest = quietUntil();
         }
         Instant moved = state.deferredUntil();
         if (moved != null && !moved.isBefore(earliest) && !moved.isAfter(PlanCalculator.furthest(plan, now, zone.get()))) {

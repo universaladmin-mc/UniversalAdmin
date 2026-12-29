@@ -2845,6 +2845,9 @@ schedule:
   done:
     created: "<gray>Created <white>{0}</white>: <aqua>{1}</aqua>."
     edited: "<gray>Saved <white>{0}</white>: <aqua>{1}</aqua>."
+    # The same for what stops the server, in the first five minutes after a start.
+    created-later: "<gray>Created <white>{0}</white>: <aqua>{1}</aqua>. First run: <aqua>{2}</aqua> - the server has only just started, and nothing stops it again right away."
+    edited-later: "<gray>Saved <white>{0}</white>: <aqua>{1}</aqua>. Next run: <aqua>{2}</aqua> - the server has only just started, and nothing stops it again right away."
     deleted: "<gray>Deleted <white>{0}</white>."
     enabled: "<gray><white>{0}</white> is now <green>on</green>."
     disabled: "<gray><white>{0}</white> is now <red>off</red>."
@@ -2868,6 +2871,7 @@ schedule:
     name-too-long: "<red>The name is too long (at most {0} characters)."
     name-taken: "<red>There already is a task called <white>{0}</white>."
     time-past: "<red>That time has already passed."
+    just-started: "<red>The server has only just started, and for five minutes no task stops it again. The earliest possible time is <white>{0}</white>."
     warning-too-long: "<red>The first warning would come before the previous run. Please shorten the warnings or run it less often."
     interval-unreadable: "<red>Please enter a whole number - at most 24 hours."
     times-unreadable: "<red>Please enter the time like <white>04:00</white> - several with a comma."

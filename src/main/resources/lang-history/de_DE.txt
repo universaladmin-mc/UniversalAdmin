@@ -1451,9 +1451,11 @@ schedule.commands.off	55f391801f1eb82e
 schedule.commands.too-many	70812363b0a1b9fb
 schedule.commands.what	18cf7ccba408d215
 schedule.done.created	d33bceef0f3e6201
+schedule.done.created-later	9cac35dd0d0d7f8f
 schedule.done.deleted	bb6f0b045a10ebd8
 schedule.done.disabled	4aa8fd8b55214884
 schedule.done.edited	f7f23111af221e36
+schedule.done.edited-later	f4c41ef5284c84a4
 schedule.done.enabled	efeb7df216e2d78f
 schedule.done.postponed	11c5b362e789593b
 schedule.done.skipped	a300153b825efc7f
@@ -1462,6 +1464,7 @@ schedule.error.already-running	189b03e152dedbef
 schedule.error.date-unreadable	bf02e60b63721617
 schedule.error.gone	e96f7a7094e7a8cb
 schedule.error.interval-unreadable	af571dee9bab8463
+schedule.error.just-started	04c4189823d75d97
 schedule.error.kind-unknown	fac2190f9934cb78
 schedule.error.name-missing	41982c461ea02aac
 schedule.error.name-taken	0030de11adc332c8

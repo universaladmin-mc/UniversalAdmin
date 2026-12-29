@@ -128,14 +128,24 @@ public final class ScheduleActions {
             }
             return rules.checkTask(draft.name(), kind.get(), draft.options())
                     .or(() -> draft.plan() instanceof SchedulePlan.Once && draft.plan().equals(before) ? Optional.empty()
-                            : rules.checkPlan(draft.plan(), kind.get(), draft.options(), schedule.now(), schedule.zone()))
+                            : rules.checkPlan(draft.plan(), kind.get(), draft.options(), schedule.now(), schedule.zone())
+                                    .or(() -> rules.checkStart(draft.plan(), kind.get(), draft.server(),
+                                            schedule.now(), schedule.zone(), schedule.quietUntil())))
                     .or(() -> !schedule.nameTaken(draft.name(), id) ? Optional.empty() : Optional.of(ValidationError.of(
                             ActionResult.FailureReason.CONFLICT, MessageKey.of("schedule.error.name-taken"), draft.name())));
         }
 
         protected final ActionResult<ScheduledTask> saved(ScheduledTask task, String key, String locale) {
             // The database answers on its own thread, which does not know who asked in which language.
-            return ActionResult.success(task, MessageKey.of(key), task.name(), LocaleScope.call(locale, () -> texts.plan(task.plan())));
+            return LocaleScope.call(locale, () -> {
+                String plan = texts.plan(task.plan());
+                Optional<Instant> later = schedule.task(task.id()).filter(view -> view.next() != null && view.kind() != null
+                        && rules.startsLate(task.plan(), view.kind(), task.server(), schedule.now(), schedule.zone(), schedule.quietUntil()))
+                        .map(TaskView::next);
+                return later.isEmpty() ? ActionResult.success(task, MessageKey.of(key), task.name(), plan)
+                        : ActionResult.success(task, MessageKey.of(key + "-later"), task.name(), plan,
+                                texts.moment(later.get(), schedule.now(), schedule.zone()));
+            });
         }
     }
 
@@ -220,7 +230,9 @@ public final class ScheduleActions {
             ScheduledTask stored = found.get().task();
             // Switching off takes no right to what the task does; switching on is as much as creating it.
             Optional<ValidationError> refusal = !on ? rules.checkServer(stored.server(), context.actor()::hasPermission)
-                    : rules.checkUse(stored.kind(), stored.options(), stored.server(), context.actor()::hasPermission);
+                    : rules.checkUse(stored.kind(), stored.options(), stored.server(), context.actor()::hasPermission)
+                            .or(() -> rules.kind(stored.kind()).flatMap(kind -> rules.checkStart(stored.plan(), kind, stored.server(),
+                                    schedule.now(), schedule.zone(), schedule.quietUntil())));
             if (refusal.isPresent()) {
                 return refused(refusal.get());
             }

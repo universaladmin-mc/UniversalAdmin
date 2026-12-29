@@ -11,6 +11,7 @@ import dev.universaladmin.schedule.TaskOptions;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -100,6 +101,29 @@ public final class TaskRules {
         }
         return name.length() > ScheduledTask.MAX_NAME_LENGTH
                 ? invalid("schedule.error.name-too-long", String.valueOf(ScheduledTask.MAX_NAME_LENGTH)) : kind.check(options);
+    }
+
+    /**
+     * Whether a one-time task would never run, because this server has only
+     * just started and nothing stops it again right away. Repeated ones have
+     * a later run; {@link #startsLate} tells whoever saves one.
+     *
+     * @param server     where it runs, {@code null} for every server
+     * @param quietUntil {@link ScheduleService#quietUntil()}
+     */
+    public Optional<ValidationError> checkStart(SchedulePlan plan, TaskKind kind, String server, Instant now, ZoneId zone, Instant quietUntil) {
+        if (!(plan instanceof SchedulePlan.Once) || !startsLate(plan, kind, server, now, zone, quietUntil)) {
+            return Optional.empty();
+        }
+        Instant minute = quietUntil.truncatedTo(ChronoUnit.MINUTES);
+        return invalid("schedule.error.just-started",
+                texts.clock(minute.isBefore(quietUntil) ? minute.plus(1, ChronoUnit.MINUTES) : minute, zone));
+    }
+
+    /** Whether the next time of this plan is left out because this server has only just started. */
+    public boolean startsLate(SchedulePlan plan, TaskKind kind, String server, Instant now, ZoneId zone, Instant quietUntil) {
+        return kind.stopsServer() && (!network.enabled() || server == null || server.equalsIgnoreCase(network.serverName()))
+                && PlanCalculator.next(plan, now, zone).filter(next -> next.isBefore(quietUntil)).isPresent();
     }
 
     /** What is wrong with the time plan, for this kind of task. */

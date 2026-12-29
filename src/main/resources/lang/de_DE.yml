@@ -2842,6 +2842,9 @@ schedule:
   done:
     created: "<gray><white>{0}</white> angelegt: <aqua>{1}</aqua>."
     edited: "<gray><white>{0}</white> gespeichert: <aqua>{1}</aqua>."
+    # Dasselbe für alles, was den Server stoppt, in den ersten fünf Minuten nach einem Start.
+    created-later: "<gray><white>{0}</white> angelegt: <aqua>{1}</aqua>. Erster Lauf: <aqua>{2}</aqua> - der Server ist gerade erst gestartet und wird nicht gleich wieder gestoppt."
+    edited-later: "<gray><white>{0}</white> gespeichert: <aqua>{1}</aqua>. Nächster Lauf: <aqua>{2}</aqua> - der Server ist gerade erst gestartet und wird nicht gleich wieder gestoppt."
     deleted: "<gray><white>{0}</white> gelöscht."
     enabled: "<gray><white>{0}</white> ist jetzt <green>an</green>."
     disabled: "<gray><white>{0}</white> ist jetzt <red>aus</red>."
@@ -2865,6 +2868,7 @@ schedule:
     name-too-long: "<red>Der Name ist zu lang (höchstens {0} Zeichen)."
     name-taken: "<red>Es gibt schon eine Aufgabe namens <white>{0}</white>."
     time-past: "<red>Dieser Zeitpunkt ist schon vorbei."
+    just-started: "<red>Der Server ist gerade erst gestartet, und fünf Minuten lang stoppt ihn keine Aufgabe wieder. Frühestens möglich ist <white>{0}</white>."
     warning-too-long: "<red>Die erste Warnung käme noch vor dem vorigen Lauf. Bitte kürze die Warnungen oder plane die Aufgabe seltener."
     interval-unreadable: "<red>Bitte gib eine ganze Zahl ein - höchstens 24 Stunden."
     times-unreadable: "<red>Bitte gib die Uhrzeit so ein: <white>04:00</white> - mehrere mit Komma."
