@@ -162,11 +162,13 @@ export class Crawler {
   /** From the main menu to the page at the end of `path`; null if the way is not there (any more). */
   async walk (path) {
     let seen = await this.start()
+    const labels = []
     for (const step of path) {
       if (!seen.page) return null
+      labels.push(plain(seen.page.items.find(item => item.slot === step.slot)?.name ?? []) || step.label)
       seen = await this.step(step)
     }
-    return seen
+    return { ...seen, path: path.map((step, index) => ({ ...step, label: labels[index] })) }
   }
 
   // --- Exploring ---------------------------------------------------------------
@@ -305,6 +307,8 @@ export class Crawler {
   }
 
   async #goTo (node) {
+    // The key leaves names out: the page of another player has the same one.
+    const isAt = page => page?.key === node.key && plain(page.title) === plain(node.title)
     if (this.player.form) {
       this.player.form.cancel()
       await this.server.tick()
@@ -312,11 +316,13 @@ export class Crawler {
     }
     if (!this.player.form && this.menu.isOpen) {
       const seen = await this.look()
-      if (seen.page?.key === node.key) return true
-      if (seen.page?.buttons.includes(BACK) && (await this.step({ slot: BACK })).page?.key === node.key) return true
+      if (isAt(seen.page)) return true
+      if (seen.page?.buttons.includes(BACK) && isAt((await this.step({ slot: BACK })).page)) return true
     }
     for (let attempt = 0; attempt < 2; attempt++) {
-      if ((await this.walk(node.path))?.page?.key === node.key) return true
+      const { page } = await this.walk(node.path) ?? {}
+      // The same clicks lead to the same page, even if one of its texts went from "good" to "warning" since.
+      if (page?.id === node.id && plain(page.title) === plain(node.title)) return true
     }
     return false
   }
@@ -332,11 +338,16 @@ export class Crawler {
         this.missing.push(`${original.class} "${plain(original.title)}"`)
         continue
       }
-      this.pages.push({ ...original, ...seen.page, key: original.key })
+      this.pages.push({ ...original,
+        ...seen.page,
+        key: original.key,
+        path: seen.path,
+        // What was said and what it was called was in the other language.
+        edges: original.edges.map(({ says, like, ...edge }) => ({ ...edge, ...(like && { like: true }) })) })
     }
     for (const original of other.forms) {
       const seen = await this.walk(original.path).catch(() => null)
-      if (seen?.form) this.forms.push({ ...original, ...seen.form })
+      if (seen?.form) this.forms.push({ ...original, ...seen.form, path: seen.path })
       else this.missing.push(`form "${plain(original.title)}"`)
     }
     return this

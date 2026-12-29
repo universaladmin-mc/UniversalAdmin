@@ -77,10 +77,15 @@ export class Browser {
 
   async close () {
     const ended = new Promise(resolve => this.process.once('exit', resolve))
-    this.socket.close()
-    this.process.kill()
+    // Asked to, it ends its helpers as well; they would keep files of the profile open.
+    this.#send('Browser.close').catch(() => {})
+    const timer = setTimeout(() => this.process.kill(), 10_000)
     await ended
-    // Its helpers let go of their files a moment later.
-    rmSync(this.profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
+    clearTimeout(timer)
+    // A helper may need a moment longer. A folder left in the temporary ones is no reason to fail.
+    await until(() => {
+      rmSync(this.profile, { recursive: true, force: true })
+      return true
+    }, { timeout: 15_000, message: 'the browser to let go of its profile' }).catch(error => console.log(error.message))
   }
 }

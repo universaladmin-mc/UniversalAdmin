@@ -174,7 +174,7 @@ function legend (page, content) {
   const entries = []
   const frame = page.items.filter(item => [0, 1, 7, 8].includes(item.slot) && item.tooltip !== false)
   if (frame.length) {
-    entries.push({ height: 26 + 16 * Math.floor(frame.length / 4) + (page.back && !page.back.expected ? 32 : 0), html: `<div class="entry frame">${frame.map(item => `<b>${item.slot}</b> ${text(item.name)}`).join(' &nbsp; ')}${page.back && !page.back.expected ? `<div class="wrong">Back does not lead to where this was opened, but ${escape(page.back.closes ? 'closes the menu' : `to: ${page.back.title}`)}</div>` : ''}</div>` })
+    entries.push({ height: 26 + 16 * Math.floor(frame.length / 4) + (page.back && !page.back.expected ? 32 : 0), html: `<div class="entry frame">${frame.map(item => `<span class="part"><b>${item.slot}</b> ${text(item.name)}</span>`).join(' ')}${page.back && !page.back.expected ? `<div class="wrong">Back does not lead to where this was opened, but ${escape(page.back.closes ? 'closes the menu' : `to: ${page.back.title}`)}</div>` : ''}</div>` })
   }
   const same = new Map()
   for (const item of page.items) {
@@ -203,7 +203,7 @@ function leadsTo (edge, { pages }) {
   const acts = edge.actions?.map(action => action.replace(/^core:/, '')).join(', ')
   if (edge.form) return `${click}→ form ${edge.form}`
   if (acts) return `${click}→ acts at once: ${acts}`
-  if (target) return `${click}→ ${edge.like ? `${edge.like}, looks like ` : ''}${edge.to} ${plain(target.title)}${edge.inPlace ? ' (changes this page)' : ''}`
+  if (target) return `${click}→ ${edge.like ? `${edge.like === true ? '' : `${edge.like}, `}looks like ` : ''}${edge.to} ${plain(target.title)}${edge.inPlace ? ' (changes this page)' : ''}`
   if (edge.again) return `${click}→ another page like this`
   if (edge.closes) return `${click}→ closes the menu`
   if (edge.says) return `${click}→ says: ${edge.says.at(-1)}`
@@ -291,7 +291,7 @@ code { font: 12px/16px Consolas, monospace; color: #55565e; margin-left: 8px; fo
 .glint { box-shadow: inset 0 0 0 3px #b36bff } .button { outline: 1px solid #fff }
 .entry { background: #170b1c; border: 1px solid #33105e; border-radius: 4px; color: #fff; padding: 4px 8px 5px; margin-bottom: 5px; overflow-wrap: anywhere }
 .entry b { display: inline-block; background: #4b4b55; border-radius: 3px; padding: 0 5px; font-size: 12px } .entry .name { font-size: 14px; line-height: 17px } .entry small { color: #8f8f9c; font-size: 11px; margin-left: 4px }
-.entry em { color: #ff9b9b } .lead { color: #9ec5ff; font-size: 12px } .wrong { color: #ffb0b0; font-size: 12px }
+.entry em { color: #ff9b9b } .lead { color: #9ec5ff; font-size: 12px } .part { white-space: nowrap; margin-right: 8px } .wrong { color: #ffb0b0; font-size: 12px }
 .forms { display: flex; gap: 10px; margin: 8px 12px; align-items: stretch } .form { width: 485px; padding: 10px 12px; background: #f6f6f8; border-radius: 8px }
 .dialog { background: #2c2c34; color: #fff; border-radius: 6px; padding: 10px 14px } .dialog h4 { text-align: center; margin: 0 0 8px; font-size: 16px; line-height: 20px } .dialog p { text-align: center; margin: 0 0 8px }
 .label { margin-top: 8px } .input { background: #000; border: 1px solid #a0a0a0; padding: 4px 8px; margin-top: 3px } .input small { color: #8f8f9c; float: right } .options { color: #b9b9c4; font-size: 12px; margin-top: 3px }

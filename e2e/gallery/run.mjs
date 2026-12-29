@@ -36,7 +36,7 @@ async function photograph () {
   const { prepare } = await import('./environment.mjs')
   await prepare()
   const { GalleryServer } = await import('./server.mjs')
-  const { CONFIG, NETWORK_NAME, VIEWER, fill, populate, switchOff, switchOn } = await import('./content.mjs')
+  const { CONFIG, NETWORK_NAME, VIEWER, fill, populate, switchOff, switchOn, switchOnForNow } = await import('./content.mjs')
   const { Crawler } = await import('./crawl.mjs')
   const { texts } = await import('../lib/texts.mjs')
   process.env.E2E_GALLERY_NETWORK = NETWORK_NAME
@@ -68,6 +68,7 @@ async function photograph () {
     await switchOn(server)
     for (const language of languages) {
       const crawler = await look(language)
+      await switchOnForNow(server, crawler.player)
       await crawler.retrace({ pages: onePerId(first.pages, SWITCHES), forms: [] })
       extra[language].push(...crawler.pages.map(page => ({ ...page, note: 'Everything switched on:' })))
     }

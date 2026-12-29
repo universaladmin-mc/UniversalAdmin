@@ -179,9 +179,16 @@ export async function populate (server) {
 export async function switchOn (server) {
   await server.gallery('visitor', 'nobody')
   const viewer = await server.join(VIEWER, { op: true })
-  for (const command of ['vanish', 'god', 'nocollision']) await ensure(viewer, command)
-  await run(server, viewer, 'nick Notch_Fan own', 'staffchat', 'admin chat lock', 'admin maintenance on Moving to the new version',
+  for (const command of ['vanish', 'god']) await ensure(viewer, command)
+  await run(server, viewer, 'nick Notch_Fan own', 'admin chat lock', 'admin maintenance on Moving to the new version',
     'admin whitelist on', 'admin whitelist network on')
+}
+
+/** What is only on until one leaves: to be called for everybody who comes to look. */
+export async function switchOnForNow (server, viewer) {
+  await server.gallery('visitor', 'nobody')
+  await run(server, viewer, 'nocollision', 'staffchat')
+  await server.gallery('visitor', VIEWER)
 }
 
 export async function switchOff (server) {
