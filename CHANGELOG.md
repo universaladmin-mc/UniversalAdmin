@@ -35,9 +35,10 @@ dated, versioned section below it (see
 
 ### Fixed
 
-- If the server was stopped in the middle of a download, it could install the unfinished
-  file, called `update-<number>.jar.tmp`, next to the old jar. Downloads are written to
-  a place of their own now, and leftovers are removed at the next start.
+- If the server died at the end of a download, the next start could put the temporary
+  file, `update-<number>.jar.tmp`, in the place of the old jar. One start later the
+  plugin was gone, because the server loads no files with that name. Downloads are
+  written to a place of their own now, and leftovers are removed at the start.
 - With `settings.update-folder: ''` in `bukkit.yml`, an update replaced the jar that
   was running. It is refused now, because the server does not install updates then.
 - With another name in `settings.update-folder`, the log still said `plugins/update/`.
