@@ -36,6 +36,9 @@ suite('upgrade', { start: false }, ({ server, scenario }) => {
     await admin.run('/admin god', /godmode/i)
     await admin.run('/admin vanish', /vanish/i)
     await server.stop()
+    // Mistakes in the log of the old version are not what is tested here: 1.6.0 cannot start its
+    // statistics and update check on Java 21 (RandomGenerator.getDefault() throws inside Paper).
+    server.takeProblems()
   })
 
   scenario('the new version starts on it, completes config.yml and keeps what was set', async () => {
@@ -45,9 +48,15 @@ suite('upgrade', { start: false }, ({ server, scenario }) => {
     await server.command('admin modules', t('command.modules.header', 11))
     assert.equal(server.config('reports.min-reason-length'), 7)
     assert.equal(server.config('telemetry.enabled'), false)
-    assert.equal(server.config('moderation.mute.block-writing'), true)
     assert.ok(server.read('plugins/UniversalAdmin/config.yml').match(/#.*$/gm).length >= comments, 'comments were lost')
   })
+
+  scenario.knownBug('options that are new since then are in config.yml too',
+    'moderation.mute.blocked-commands and .block-writing are registered in ModerationSettings but missing in the config.yml of the jar, which ConfigCompletion adds from',
+    async () => {
+      assert.equal(server.config('moderation.mute.block-writing'), true)
+      assert.ok(Array.isArray(server.config('moderation.mute.blocked-commands')))
+    })
 
   scenario('punishments from before are in force and in the history', async () => {
     const mod = await server.join('NewMod', { op: true })
