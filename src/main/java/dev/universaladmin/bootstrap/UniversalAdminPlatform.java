@@ -21,6 +21,7 @@ import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.permission.PermissionRegistry;
+import dev.universaladmin.schedule.TaskKindRegistry;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingRegistry;
 import dev.universaladmin.settings.SettingsService;
@@ -52,6 +53,7 @@ public record UniversalAdminPlatform(
         GuiFramework guiFramework,
         PlayerMenuRegistry playerMenu,
         StatusToggleRegistry statusToggles,
+        TaskKindRegistry taskKinds,
         CommandRegistry commands,
         ExtensionManager extensions,
         PermissionRegistry permissions,
@@ -78,6 +80,7 @@ public record UniversalAdminPlatform(
         Objects.requireNonNull(guiFramework, "guiFramework");
         Objects.requireNonNull(playerMenu, "playerMenu");
         Objects.requireNonNull(statusToggles, "statusToggles");
+        Objects.requireNonNull(taskKinds, "taskKinds");
         Objects.requireNonNull(commands, "commands");
         Objects.requireNonNull(extensions, "extensions");
         Objects.requireNonNull(permissions, "permissions");

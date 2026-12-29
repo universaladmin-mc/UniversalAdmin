@@ -62,6 +62,23 @@ class VanillaImporterTest {
         assertEquals("banned-players.json, banned-ips.json", importer.locate().orElseThrow());
     }
 
+    /** Without its end it would become a ban for ever; it stays on the server's own list instead. */
+    @Test
+    void aBanWhoseEndCannotBeReadIsNotTakenOver(@TempDir Path server) throws Exception {
+        Files.writeString(server.resolve("banned-players.json"), """
+                [{"uuid": "069a79f4-44e9-4726-a5be-fca90e38aaf5", "name": "Notch", "expires": "01.01.2030", "reason": "griefing"}]
+                """);
+        Files.writeString(server.resolve("banned-ips.json"), """
+                [{"ip": "10.0.0.7", "expires": "soon", "reason": "alts"}]
+                """);
+        RecordingSink sink = new RecordingSink();
+
+        new VanillaImporter(List.of(server), (players, addresses) -> { }).read(sink);
+
+        assertEquals(2, sink.skipped(ImportSink.SkipReason.INVALID));
+        assertTrue(sink.find("player:" + NOTCH).isEmpty());
+    }
+
     /** However the list writes an IPv6 address: stored as the login check asks for it, or the ban never applies. */
     @Test
     void ipv6AddressesAreStoredAsPlayersConnectWithThem(@TempDir Path server) throws Exception {

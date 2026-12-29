@@ -42,6 +42,13 @@ public final class RankTexts {
                 .map(line -> messages.get(MessageKey.of("ranks.operators." + line))).toList();
     }
 
+    /** If the ranks lack what an update could add, and how to add it. Nothing otherwise. */
+    public static List<String> olderRights(MessageService messages, RightsVersion version) {
+        return version.compareTo(RankRights.NEWEST) >= 0 ? List.of()
+                : List.of(messages.get(MessageKey.of("ranks.rights.older"), version),
+                        messages.get(MessageKey.of("ranks.rights.how"), RankRights.NEWEST));
+    }
+
     /** What the owner should look at: nobody is known as owner, or a rank makes somebody less than they are. Usually nothing. */
     public static List<String> advice(MessageService messages, StaffDirectory staff) {
         List<String> lines = new ArrayList<>();

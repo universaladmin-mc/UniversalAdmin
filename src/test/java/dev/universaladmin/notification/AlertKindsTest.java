@@ -48,7 +48,7 @@ class AlertKindsTest {
     @Test
     void everyModuleHasItsSwitches() throws ReflectiveOperationException, IOException {
         assertEquals(Set.of("punishments", "freeze-quits", "notes", "alts", "reports", "open-reports", "chat-protection", "performance",
-                "failed-restores"), kinds().stream().map(kind -> kind.id().name()).collect(Collectors.toSet()));
+                "scheduled-tasks", "failed-restores"), kinds().stream().map(kind -> kind.id().name()).collect(Collectors.toSet()));
     }
 
     @Test

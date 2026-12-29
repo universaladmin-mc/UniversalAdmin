@@ -48,6 +48,9 @@ public final class UpdateReportAction implements Action<UpdateReportAction.Input
     /** The network channel a closed report is announced on - its reporter may be on another server. */
     public static final String NETWORK_TOPIC = "reports.closed";
 
+    /** Enough of the reason to recognise the report by, on one or two lines of chat. */
+    private static final int QUOTED_LENGTH = 60;
+
     private final Kind kind;
     private final ReportService reports;
     private final SettingsService settings;
@@ -88,10 +91,12 @@ public final class UpdateReportAction implements Action<UpdateReportAction.Input
             case UpdateResult.Updated updated -> {
                 if (kind != Kind.CLAIM) {
                     Report report = updated.report();
+                    String about = quoted(report);
                     notices.closed(report);
-                    notifyReporter(report.id(), report.reporterId(), report.targetName(), report.status() == ReportStatus.RESOLVED, report.updatedAt());
+                    notifyReporter(report.id(), report.reporterId(), about, report.status() == ReportStatus.RESOLVED, report.updatedAt());
+                    // "target" from when it was the name: servers before 2.4 put it into the same message.
                     network.publish(NETWORK_TOPIC, Map.of("id", Long.toString(report.id()), "reporter", report.reporterId().toString(),
-                            "target", report.targetName(), "resolved", Boolean.toString(report.status() == ReportStatus.RESOLVED),
+                            "target", about, "resolved", Boolean.toString(report.status() == ReportStatus.RESOLVED),
                             "closed-at", Long.toString(report.updatedAt().toEpochMilli())));
                 }
                 yield ActionResult.success(updated.report(), MessageKey.of(switch (kind) {
@@ -114,12 +119,23 @@ public final class UpdateReportAction implements Action<UpdateReportAction.Input
                 Boolean.parseBoolean(message.get("resolved", "false")), Instant.ofEpochMilli(Long.parseLong(message.get("closed-at", "0"))));
     }
 
-    private void notifyReporter(long reportId, UUID reporterId, String targetName, boolean resolved, Instant closedAt) {
+    /**
+     * What the reporter wrote, for them to know which report it is - not the
+     * reported player's name: that is the real one, and whoever reported a
+     * nick must not learn who is behind it.
+     */
+    public static String quoted(Report report) {
+        String reason = report.reason();
+        return reason.codePointCount(0, reason.length()) <= QUOTED_LENGTH
+                ? reason : reason.substring(0, reason.offsetByCodePoints(0, QUOTED_LENGTH)).stripTrailing() + "...";
+    }
+
+    private void notifyReporter(long reportId, UUID reporterId, String about, boolean resolved, Instant closedAt) {
         if (!settings.get(ReportsSettings.NOTIFY_REPORTER)) {
             return;
         }
         String key = resolved ? "reports.notify.reporter-resolved" : "reports.notify.reporter-rejected";
-        Notification notice = Notification.localized(() -> messages.get(MessageKey.of(key), targetName));
+        Notification notice = Notification.localized(() -> messages.get(MessageKey.of(key), about));
         scheduler.runOnMainThread(() -> {
             notifications.notifyPlayer(reporterId, notice);
             if (reportId != 0 && Bukkit.getPlayer(reporterId) != null) {

@@ -3,6 +3,7 @@ package dev.universaladmin.modules.reports;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.reports.action.UpdateReportAction;
 import dev.universaladmin.notice.NoticeSource;
 import dev.universaladmin.notice.PlayerNotices;
 import dev.universaladmin.settings.SettingsService;
@@ -25,8 +26,6 @@ import java.util.stream.Collectors;
 public final class ReporterNotices implements NoticeSource {
 
     private static final String KIND = "report";
-    /** Enough to recognise one's own words. */
-    private static final int QUOTED = 60;
 
     private final ServiceRegistry services;
     private final ReportService reports;
@@ -73,7 +72,6 @@ public final class ReporterNotices implements NoticeSource {
 
     private UnaryOperator<String> text(Report report) {
         String key = report.status() == ReportStatus.RESOLVED ? "reports.notify.later-resolved" : "reports.notify.later-rejected";
-        String reason = report.reason().length() <= QUOTED ? report.reason() : report.reason().substring(0, QUOTED).stripTrailing() + "...";
-        return ago -> messages.get(MessageKey.of(key), ago, reason);
+        return ago -> messages.get(MessageKey.of(key), ago, UpdateReportAction.quoted(report));
     }
 }

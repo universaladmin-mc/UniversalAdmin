@@ -3,6 +3,8 @@ package dev.universaladmin.modules.ranks;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -29,6 +31,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.logging.Logger;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.permissions.Permission;
+import org.bukkit.plugin.PluginManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -128,6 +132,37 @@ class OperatorProtectionTest {
         start();
         assertTrue(ownerWithoutOpMayBan(), "after a restart");
         assertEquals(List.of(), console, "said once");
+    }
+
+    /** The schedule came with 2.4: whoever is an admin plans tasks on a new server, and elsewhere once the owner wants it. */
+    @Test
+    void anUpdateGivesNoRankAnotherRight() throws IOException {
+        start();
+        assertTrue(adminsMayPlan());
+
+        Files.writeString(path, OLD_FILE);
+        start();
+        assertFalse(adminsMayPlan());
+        assertEquals(1, console.stream().filter(line -> line.contains("ranks.rights-version: \"2.4\"")).count(), console::toString);
+
+        // Without the quotes it is a number.
+        for (String typed : List.of("\"2.4\"", "2.4")) {
+            Files.writeString(path, OLD_FILE + "ranks:\n  rights-version: " + typed + "\n");
+            start();
+            assertTrue(adminsMayPlan(), typed);
+        }
+        Files.writeString(path, OLD_FILE + "ranks:\n  rights-version: newest\n");
+        start();
+        assertFalse(adminsMayPlan(), "a value nobody can read gives nothing away");
+    }
+
+    private boolean adminsMayPlan() {
+        PluginManager plugins = mock(PluginManager.class);
+        List<Permission> registered = new ArrayList<>();
+        doAnswer(call -> registered.add(call.getArgument(0))).when(plugins).addPermission(any());
+        new RankNodes(plugins, RanksSettings.rightsVersion(settings)).register(List.of());
+        return registered.stream().filter(permission -> permission.getName().equals("uarank.admin")).findFirst().orElseThrow()
+                .getChildren().containsKey("universaladmin.schedule.manage");
     }
 
     @Test

@@ -61,6 +61,7 @@ import dev.universaladmin.modules.players.PlayersModule;
 import dev.universaladmin.modules.ranks.RanksFailure;
 import dev.universaladmin.modules.ranks.RanksModule;
 import dev.universaladmin.modules.reports.ReportsModule;
+import dev.universaladmin.modules.schedule.ScheduleModule;
 import dev.universaladmin.modules.server.ServerModule;
 import dev.universaladmin.modules.settings.SettingsModule;
 import dev.universaladmin.modules.whitelist.WhitelistModule;
@@ -80,6 +81,7 @@ import dev.universaladmin.permission.PermissionDefinition;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.permission.PermissionRegistry;
 import dev.universaladmin.player.SoftLanding;
+import dev.universaladmin.schedule.TaskKindRegistry;
 import dev.universaladmin.scheduler.PaperTaskScheduler;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
@@ -371,7 +373,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         UniversalAdmin platform = new UniversalAdminPlatform(
                 this, getPluginMeta().getVersion(), startedAt, getLogger(), settingRegistry, settingsService,
                 scheduler, storage, services, actions, actionExecutor, guiPages, guiFramework, new PlayerMenuRegistry(), statusToggles,
-                new CommandRegistry(), extensions, permissions, moduleRegistry, auditService, messages, notifications, alerts, network);
+                new TaskKindRegistry(), new CommandRegistry(), extensions, permissions, moduleRegistry, auditService, messages, notifications, alerts,
+                network);
 
         // First of two migration runs (see the second one in onEnable(),
         // before moduleManager.enableAll()): this one only covers the two
@@ -473,6 +476,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_CHAT_ENABLED, ChatModule::new);
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_NICK_ENABLED, NickModule::new);
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_BACKUPS_ENABLED, BackupsModule::new);
+        registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_SCHEDULE_ENABLED, ScheduleModule::new);
         // Network mode on (network.enabled + a shared MySQL database): the
         // network menu and commands. Off: nothing to show.
         if (network.enabled()) {

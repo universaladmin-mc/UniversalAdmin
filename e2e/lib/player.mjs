@@ -39,8 +39,9 @@ export class Player {
     bot.once('inject_allowed', () => { bot.settings.locale = this.language })
     bot.on('message', (message, position) => {
       // A message the server changed comes with the original its writer signed; the game shows the changed one.
+      if (position === 'game_info') return
       const shown = message.unsigned ?? message
-      if (position !== 'game_info') this.messages.push({ position, text: shown.toString(), component: shown.json })
+      this.messages.push({ position, text: shown.toString(), component: shown.json })
     })
     const client = bot._client
     this.menu.listen(client)
@@ -106,6 +107,12 @@ export class Player {
     // Paper knows the click by a UUID: four numbers in the packet, which the client library hands out as hex digits.
     const uuid = click.payload.id.replaceAll('-', '').match(/.{8}/g).map(part => Number.parseInt(part, 16) | 0)
     client.writeRaw(clickAction(client.version, click.id, nbt.comp({ id: nbt.intArray(uuid) })))
+  }
+
+  /** Waits like sees(), and returns the commands behind the buttons of that message. */
+  async offered (expected, { since = this.messages.length, timeout } = {}) {
+    await this.sees(expected, { since, timeout })
+    return commandsIn(this.messages.slice(since).find(message => message.component && appearsIn(expected, message.text)).component)
   }
 
   /** The current end of the messages, to look only at later ones with sees() and saw(). */
@@ -260,4 +267,11 @@ export class Player {
     if (!this.ended) await this.quit()
     return this.server.join(this.name, { language: this.language })
   }
+}
+
+function commandsIn (component) {
+  if (Array.isArray(component)) return component.flatMap(commandsIn)
+  if (!component || typeof component !== 'object') return []
+  const click = component.click_event ?? component.clickEvent
+  return [...(click?.action === 'run_command' ? [click.command ?? click.value] : []), ...commandsIn(component.extra)]
 }

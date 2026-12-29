@@ -29,6 +29,7 @@ permission for.
 | `open-reports` | How many reports are waiting, when you join | `universaladmin.reports.view` |
 | `chat-protection` | A rule of the [chat protection](modules/chat.md#chat-protection) found something | `universaladmin.chat.protection.notify` |
 | `performance` | The server is slow or short of memory (if nobody gets it, the console does) | `universaladmin.performance.view` |
+| `scheduled-tasks` | A scheduled restart is coming, with buttons to put it off, or a [scheduled task](modules/schedule.md) failed | `universaladmin.schedule.manage` |
 | `updates` | There is a new version | `universaladmin.update.notify` |
 | `failed-restores` | An inventory that waited for a player could not be restored | `universaladmin.backups.restore` |
 

@@ -42,7 +42,9 @@ scene later.
 - **Handling** (`universaladmin.reports.manage`):
   - **Claim** - "I'll handle this" (others see who is on it),
   - **Resolve** / **Reject** - with an optional note. Whoever closes a report
-    first decides: someone who had it open meanwhile is told it is closed,
+    first decides: someone who had it open meanwhile is told it is closed.
+    The reporter hears what came of it, with the reason they wrote - not with
+    the name of the player, who may have been nicked,
   - **Teleport to the reported player** (if online) or **to the report location**,
   - every profile button for the reported player (Moderate, Staff notes, ...)
     is right on the report page; their head opens the whole profile.

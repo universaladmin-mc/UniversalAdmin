@@ -567,6 +567,7 @@ server:
     label-shutdown: "Shutdown"
     label-restart: "Restart"
     countdown-warning: "<yellow>{0} in {1} second(s)."
+    countdown-warning-minutes: "<yellow>{0} in {1} minute(s)."
     executing-now: "<red>{0} now."
     countdown-cancelled: "<green>{0} cancelled."
     network-required: "<red>Network maintenance needs network mode (network.enabled in config.yml)."
@@ -649,6 +650,87 @@ server:
     network-maintenance-on-kick: "<gray>Network maintenance is now <red>ON</red> - everyone without access left the network. Reason: <white>{0}</white> <dark_gray>({1} player(s) allowed)</dark_gray>"
     network-maintenance-off: "<gray>Network maintenance is now <green>OFF</green> - everyone can join the network again."
     network-maintenance-allowed: "<gray>Network maintenance allow list saved: <white>{0}</white> player(s)."
+  # What the schedule can do with this module.
+  task:
+    warnings: "Warnings before it, e.g. 15m, 5m, 1m, 10s"
+    warnings-unreadable: "<red>Please enter the warnings like <white>15m, 5m, 1m, 10s</white>."
+    countdown-cancelled: "countdown cancelled"
+    # How the run went if that other one was not called off.
+    waiting: "another countdown to a shutdown or restart was already running"
+    announcement:
+      name: "Announcement"
+      description: "<gray>A message to everyone, one of several each time if you like"
+      hint: "<gray>One text per line. Colours: <white>\\<red>text</white> - line break: <white>\\<newline></white> - title and subtitle: <white>title | subtitle"
+      what:
+        chat: "Message in the chat ({0} text(s))"
+        title: "Title on the screen ({0} text(s))"
+        actionbar: "Message in the action bar ({0} text(s))"
+      channel: "Where"
+      channels:
+        chat: "Chat"
+        title: "Title in the middle of the screen"
+        actionbar: "Action bar"
+      texts: "Texts, one per line"
+      order: "Several texts"
+      orders:
+        in-turn: "one after the other"
+        random: "at random"
+      min-players: "Only with at least this many players"
+      sound: "Sound"
+      sounds:
+        none: "none"
+        "1": "Bell"
+        "2": "Pling"
+        "3": "Experience orb"
+        "4": "Level up"
+        "5": "Fanfare"
+      in-turn: "<gray>One after the other"
+      at-random: "<gray>At random"
+      from-players: "<gray>Only with at least <white>{0}</white> players"
+      shown: "shown to {0} player(s)"
+      shown-text: "shown to {0} player(s), text {1} of {2}"
+      nobody-online: "nobody was online"
+      too-few-players: "fewer than {0} players online"
+      text-missing: "<red>Please enter at least one text."
+      too-many-texts: "<red>Too many texts (at most {0})."
+      text-too-long: "<red>One of the texts is too long (at most {0} characters)."
+    restart:
+      name: "Restart"
+      description: "<gray>Restarts the server after a countdown"
+      hint: "<gray>The restart happens at the planned time, the warnings before it."
+      no-script: "<yellow>Note: there is no restart script (<white>{0}</white>, see spigot.yml), so a restart only stops the server. That is fine if your host or your start script starts it again."
+      no-script-1: "<yellow>No restart script: the server only stops here,"
+      no-script-2: "<yellow>unless your host starts it again. <dark_gray>({0}, spigot.yml)"
+      what: "Restart, with warnings {0} before"
+      what-now: "Restart without a warning"
+      started: "countdown started, restart at {0}"
+      moved: "<yellow>The restart was moved to <white>{0}</white> <gray>(server time)</gray>."
+      still: "<yellow>The restart is still at <white>{0}</white> <gray>(server time)</gray>."
+    stop:
+      name: "Stop"
+      description: "<gray>Stops the server after a countdown"
+      hint: "<gray>The server stops at the planned time, the warnings come before it. It does not start again by itself."
+      what: "Stop the server, with warnings {0} before"
+      what-now: "Stop the server without a warning"
+      started: "countdown started, stop at {0}"
+      moved: "<yellow>The shutdown was moved to <white>{0}</white> <gray>(server time)</gray>."
+      still: "<yellow>The shutdown is still at <white>{0}</white> <gray>(server time)</gray>."
+    maintenance:
+      name: "Maintenance"
+      description: "<gray>Switches maintenance mode on or off"
+      hint: "<gray>Usually two tasks: one switches it on, one off again."
+      hint-restart: "<gray>With a restart in between, plan \"off\" at least five minutes after it. What is due while the server is starting is left out, and maintenance would stay on."
+      switch: "Maintenance"
+      switches:
+        "on": "switch on"
+        "off": "switch off"
+      kick: "Kick players without access when it goes on"
+      reason: "Reason (optional)"
+      what-on: "Switch maintenance on"
+      what-on-kick: "Switch maintenance on and kick players"
+      what-off: "Switch maintenance off"
+      "on": "maintenance switched on"
+      "off": "maintenance switched off"
 
 worlds:
   action:
@@ -757,6 +839,28 @@ worlds:
     easy: "Easy"
     normal: "Normal"
     hard: "Hard"
+  # What the schedule can do with this module.
+  task:
+    name: "World settings"
+    description: "<gray>Sets time, weather or difficulty"
+    hint: "<gray>Time and weather only change in overworlds."
+    world: "World"
+    all-worlds: "all worlds"
+    keep: "leave as it is"
+    time: "Time of day"
+    times:
+      day: "day"
+      noon: "noon"
+      evening: "evening"
+      night: "night"
+      midnight: "midnight"
+    what: "World: {0} ({1})"
+    what-time: "time {0}"
+    what-weather: "weather {0}"
+    what-difficulty: "difficulty {0}"
+    done: "{0} world(s) changed"
+    no-world: "<red>There is no world <white>{0}</white> here."
+    nothing-chosen: "<red>Please choose a time, a weather or a difficulty."
 
 whitelist:
   action:
@@ -884,6 +988,8 @@ performance:
       clear-all-confirm: "<gray>This removes {0} entities across every loaded world. Players and protected types are never touched."
       clear-type: "<red>Clear {0}"
       clear-type-confirm: "<gray>This removes {0} entities of type {1} across every loaded world."
+      # Under the number of entities, if there are any.
+      clear-lasting: "<yellow>Monsters among them that would never despawn: <white>{0}</white> <gray>(bred, placed, or holding something they picked up)"
       nothing-to-clear: "<gray>Nothing to clear."
       count: "<gray>Count: <white>{0}"
       protected: "<red>Protected - cannot be cleared."
@@ -891,6 +997,28 @@ performance:
   result:
     entities-cleared: "<gray>Removed <aqua>{0}</aqua> entities <dark_gray>({1})</dark_gray> in <white>{2}</white>."
     all-worlds: "all worlds"
+  # What the schedule can do with this module.
+  task:
+    name: "Clean up"
+    description: "<gray>Removes dropped items or monsters, after a warning"
+    hint: "<gray>Named and leashed entities and the protected types from the settings always stay. Animals, boats and minecarts are never removed."
+    group: "What is removed"
+    groups:
+      items: "dropped items"
+      drops: "dropped items, experience orbs and arrows"
+      hostile: "monsters"
+      both: "dropped items, orbs, arrows and monsters"
+    world: "World"
+    all-worlds: "all worlds"
+    warn-seconds: "Warn players this many seconds before (0: no warning)"
+    warned-before: "<gray>Players are warned <white>{0}</white> before"
+    keep-holders: "Keep monsters that picked something up"
+    holders-go: "<gray>Monsters that picked something up go, too"
+    what: "Remove {0} ({1})"
+    announced: "players warned, removal at {0}"
+    done: "{0} removed"
+    soon: "<yellow>Clean-up: {0} will be removed in <white>{1}</white>."
+    cancelled: "<yellow>The clean-up was cancelled."
 
 audit:
   entry:
@@ -1129,6 +1257,30 @@ audit:
       reports-teleport:
         title: "To the report"
         text: "{0} went to report {1}"
+      schedule-create:
+        title: "Task planned"
+        text: "{0} planned the task {1} ({2})"
+      schedule-delete:
+        title: "Task deleted"
+        text: "{0} deleted the scheduled task {1}"
+      schedule-disable:
+        title: "Task switched off"
+        text: "{0} switched off the scheduled task {1}"
+      schedule-edit:
+        title: "Task changed"
+        text: "{0} changed the scheduled task {1} ({2})"
+      schedule-enable:
+        title: "Task switched on"
+        text: "{0} switched on the scheduled task {1}"
+      schedule-postpone:
+        title: "Task postponed"
+        text: "{0} postponed the next run of {1} by {2} minutes"
+      schedule-run:
+        title: "Scheduled task"
+        text: "{0} ran the scheduled task {1}"
+      schedule-skip:
+        title: "Run skipped"
+        text: "{0} skipped the next run of {1}"
       server-broadcast-actionbar:
         title: "Action bar to all"
         text: "{0} showed everyone in the action bar: {2}"
@@ -1265,6 +1417,8 @@ audit:
         last-24h: "<aqua>Last 24 Hours"
         last-7d: "<aqua>Last 7 Days"
         all-time: "<aqua>All Time"
+    # Below a long value: {0} lines are missing.
+    show-all: "<yellow>{0} more lines - click to read all of it in the chat"
     field:
       actor: "<gray>Actor"
       action: "<gray>Action"
@@ -1729,6 +1883,27 @@ commands:
     none: "<red>There is no such backup of <white>{0}</white> <gray>({1})</gray>."
     again: "<yellow>Backup <white>#{0}</white> was already restored by <white>{1}</white>, {2} ago. Add <white>confirm</white> to give it out again."
     again-items: "<yellow>Single items were already given out of backup <white>#{0}</white>: <white>{1}</white>. Add <white>confirm</white> to restore all of it anyway."
+  schedule:
+    usage: "[list|info|run|enable|disable|skip|delete <task>|postpone <task> <time>]"
+    description: "Things the server does on its own: announcements, restarts, clean-ups."
+    none: "<gray>Nothing is planned yet. Create tasks in the menu: <white>/admin schedule</white>."
+    header: "<gold>{0} scheduled task(s) <dark_gray>- now {1} ({2})"
+    entry: "<dark_gray>#{0}</dark_gray> <white>{1}</white> <gray>- {2} - <aqua>{3}</aqua>"
+    entry-off: "<dark_gray>#{0}</dark_gray> <gray>{1} - {2} - <red>{3}</red>"
+    next: "in {0}"
+    "off": "off"
+    over: "done"
+    elsewhere: "on {0}"
+    name-unknown: "on {0} - this server does not know its own name yet"
+    running: "running right now"
+    info-name: "<gold>{1}</gold> <dark_gray>#{0} - {2}"
+    info-what: "<gray>What: <white>{0}"
+    info-when: "<gray>When: <white>{0}</white> - <aqua>{1}"
+    info-server: "<gray>Runs on: <white>{0}"
+    info-last: "<gray>Last run: <white>{0}</white> - {1}"
+    info-never: "<gray>Never ran so far."
+    postpone-usage: "<red>Please say by how long - 1 minute to 1 day: <white>/admin schedule postpone {0} 30m</white>"
+    unknown-kind: "not available here"
 
 # Main menu labels for each module. Extensions may add their own under
 # menu.<namespace>.<module>.name/description.
@@ -1749,6 +1924,9 @@ menu:
     nick:
       name: "<light_purple>Nick"
       description: "<gray>Play under another name and skin."
+    schedule:
+      name: "<light_purple>Schedule"
+      description: "<gray>Announcements, restarts and clean-ups at fixed times."
     ranks:
       name: "<#c98a4b>Ranks"
       description: "<gray>Who has which staff rank, and how to give one."
@@ -2101,6 +2279,9 @@ settings:
           name: "Show time zone"
           description: "Add the server's time zone after every date."
       freeze:
+        allowed-commands:
+          name: "Frozen: allowed commands"
+          description: "Commands a frozen player can still use, for example to answer staff. Without the slash; aliases count too."
         block-commands:
           name: "Frozen: no commands"
           description: "Frozen players cannot use commands."
@@ -2197,6 +2378,9 @@ settings:
       reports:
         name: "Module: Reports"
         description: "Switch the module on or off (takes effect after a restart)."
+      schedule:
+        name: "Module: Schedule"
+        description: "Switch the module on or off (takes effect after a restart)."
       server:
         name: "Module: Server"
         description: "Switch the module on or off (takes effect after a restart)."
@@ -2272,6 +2456,9 @@ settings:
       protect-operators:
         name: "Protect operators"
         description: "Staff who are not operators cannot act against operators."
+      rights-version:
+        name: "Permissions of the ranks"
+        description: "The staff ranks have the permissions they had in this version."
     reports:
       cooldown:
         name: "Time between reports"
@@ -2291,6 +2478,16 @@ settings:
       remind-staff-on-join:
         name: "Open reports on join"
         description: "Staff learn how many reports are open when they join."
+    schedule:
+      audit-announcements:
+        name: "Announcements in the audit log"
+        description: "Record scheduled announcements. Everything else the schedule does is always recorded."
+      console-commands:
+        name: "Scheduled console commands"
+        description: "Allow tasks that run console commands. They can do everything the console can."
+      time-zone:
+        name: "Time zone"
+        description: "The zone all times of the schedule are in, e.g. Europe/Berlin. Empty: the server's own."
     server:
       countdown:
         broadcast-steps:
@@ -2378,8 +2575,8 @@ reports:
   notify:
     new: "<gold>[Report #{3}]</gold> <white>{0}</white> <gray>reported</gray> <white>{1}</white><gray>: {2}</gray> <click:run_command:''/admin reports view {3}''><yellow><u>[View]</u></yellow></click>"
     reminder: "<gold>[Reports]</gold> <white>{0}</white> <gray>report(s) are waiting.</gray> <click:run_command:''/admin reports''><yellow><u>[Open]</u></yellow></click>"
-    reporter-resolved: "<green>Your report about <white>{0}</white> was handled by the staff team. Thank you!"
-    reporter-rejected: "<gray>Your report about <white>{0}</white> was reviewed - no action was needed this time. Thanks for helping!"
+    reporter-resolved: "<green>Your report \"<white>{0}</white>\" was handled by the staff team. Thank you!"
+    reporter-rejected: "<gray>Your report \"<white>{0}</white>\" was reviewed - no action was needed this time. Thanks for helping!"
     later-resolved: "<green>Your report \"<white>{1}</white>\" was handled by the staff team {0}. Thank you!"
     later-rejected: "<gray>Your report \"<white>{1}</white>\" was reviewed {0} - no action was needed this time. Thanks for helping!"
     from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
@@ -2481,6 +2678,9 @@ alerts:
     performance:
       name: "Performance"
       description: "The server is slow or short of memory."
+    scheduled-tasks:
+      name: "Scheduled tasks"
+      description: "A scheduled restart or shutdown is coming, or a scheduled task failed."
     updates:
       name: "Updates"
       description: "There is a new version - at once, and each time you join."
@@ -2701,6 +2901,255 @@ nick:
       skin-random: "A random skin"
       skin-account: "Skin of the account below"
       account: "Account for the skin"
+
+# Durations and enumerations, used inside other texts.
+words:
+  seconds: "{0} s"
+  minutes: "{0} min"
+  minutes-seconds: "{0} min {1} s"
+  hours: "{0} h"
+  hours-minutes: "{0} h {1} min"
+  days: "{0} d"
+  days-hours: "{0} d {1} h"
+  and: "{0} and {1}"
+
+schedule:
+  # In place of what a task does, if no module or extension offers its kind ({0}).
+  kind-unknown: "Not available here ({0})"
+  # A kind of task from an extension that has a mistake in it.
+  kind-nameless: "Nameless kind of task"
+  kind-broken: "<red>Something is wrong with this kind of task - the details are in the server log."
+  # The kind of task that runs console commands.
+  commands:
+    name: "Console commands"
+    description: "<gray>Runs commands as the console"
+    hint: "<gray>One command per line, without <white>/</white>. They run as the console and can do everything."
+    field: "Commands"
+    what: "Run {0} console command(s)"
+    line: "<gray>/{0}"
+    done: "{0} command(s) run"
+    failed: "command failed: {0}"
+    "off": "<red>Console commands are off (schedule.console-commands in config.yml)."
+    missing: "<red>Please enter at least one command."
+    too-many: "<red>Too many commands (at most {0})."
+  # A time plan in words.
+  plan:
+    every-minute: "every minute"
+    every-minutes: "every {0} minutes"
+    every-hour: "every hour"
+    every-hours: "every {0} hours"
+    daily: "every day at {0}"
+    workdays: "Monday to Friday at {0}"
+    weekend: "Saturday and Sunday at {0}"
+    weekly: "every {0} at {1}"
+    weekdays: "{0} at {1}"
+    once: "once on {0} at {1}"
+  time:
+    today: "today at {0}"
+    tomorrow: "tomorrow at {0}"
+    yesterday: "yesterday at {0}"
+    "on": "on {0}, {1} at {2}"
+  # How a run went, in the menu and in /admin schedule info.
+  result:
+    called-off: "called off by {0}"
+    postponed: "postponed by {0}"
+    changed: "called off - the task was changed"
+    still-running: "left out - the run before it was not done yet"
+    no-answer: "no answer - nobody knows how it went"
+    missed: "missed - the server was off or had only just started"
+    kind-gone: "called off - its module or extension was switched off"
+    # Instead of what an extension said about the run, once the extension is gone.
+    no-details: "only the missing extension knows the details"
+    failed-with: "{0}"
+    error: "unexpected error - the details are in the server log"
+  # To staff who may manage the schedule, during a countdown: {1} is the kind of task, e.g. Restart.
+  notify: "<gold>[Schedule]</gold> <white>{0}</white><gray>: {1} at <white>{2}</white> (in {3}).</gray>"
+  # Added for those who may change this task. {1} says which run is meant: the second click must not skip the next one, too.
+  notify-skip: " <click:run_command:''/admin schedule skip #{0} @{1}''><hover:show_text:''<gray>Leave it out this time''><red>[Skip]</red></hover></click>"
+  # Added for those who may plan such a task themselves.
+  notify-postpone: " <click:run_command:''/admin schedule postpone #{0} 30m @{1}''><hover:show_text:''<gray>Move it, the countdown starts again''><yellow>[+30 min]</yellow></hover></click> <click:run_command:''/admin schedule postpone #{0} 1h @{1}''><hover:show_text:''<gray>Move it, the countdown starts again''><yellow>[+1 h]</yellow></hover></click>"
+  # To the same staff, when a task failed that nobody was waiting for: {1} says why.
+  failed: "<gold>[Schedule]</gold> <white>{0}</white> <red>failed: {1}</red>"
+  failed-show: " <click:run_command:''/admin schedule info #{0}''><hover:show_text:''<gray>What it does, and when it runs next''><aqua>[Show]</aqua></hover></click>"
+  # In front of it, if it happened on another server of the network.
+  from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
+  done:
+    # The last placeholder is empty, or the text of "shared".
+    created: "<gray>Created <white>{0}</white>: <aqua>{1}</aqua>.{2}"
+    edited: "<gray>Saved <white>{0}</white>: <aqua>{1}</aqua>.{2}"
+    shared: " <yellow>Every server on this database runs this task. For one server only, switch on network mode."
+    # The same for what stops the server, in the first five minutes after a start.
+    created-later: "<gray>Created <white>{0}</white>: <aqua>{1}</aqua>. First run: <aqua>{2}</aqua> - the server has only just started, and nothing stops it again right away.{3}"
+    edited-later: "<gray>Saved <white>{0}</white>: <aqua>{1}</aqua>. Next run: <aqua>{2}</aqua> - the server has only just started, and nothing stops it again right away.{3}"
+    deleted: "<gray>Deleted <white>{0}</white>."
+    enabled: "<gray><white>{0}</white> is now <green>on</green>."
+    disabled: "<gray><white>{0}</white> is now <red>off</red>."
+    skipped: "<gray><white>{0}</white> will not run <aqua>{1}</aqua>. Next run: <aqua>{2}</aqua>."
+    skipped-last: "<gray><white>{0}</white> will not run <aqua>{1}</aqua>, and there is no later run."
+    postponed: "<gray><white>{0}</white> will run <aqua>{1}</aqua>."
+  error:
+    unknown: "<red>There is no task <white>{0}</white>. <gray>/admin schedule list"
+    gone: "<red><white>{0}</white> no longer exists."
+    already-running: "<red>The countdown of <white>{0}</white> is already running."
+    still-running: "<red>The last run of <white>{0}</white> is not done yet."
+    too-far-ahead: "<red><white>{0}</white>: more than {1} days ahead nothing can be skipped or postponed. Please switch the task off instead."
+    nothing-planned: "<red><white>{0}</white> has no planned run."
+    already-skipped: "<yellow><white>{1}</white> already called off this run of <white>{0}</white>."
+    already-postponed: "<yellow><white>{1}</white> already postponed this run of <white>{0}</white>. New time: <aqua>{2}</aqua>."
+    run-over: "<yellow>This run of <white>{0}</white> is not planned any more."
+    other-server: "<red>This task belongs to the server <white>{0}</white>."
+    not-allowed: "<red>This needs the permission <white>{0}</white>."
+    other-servers: "<red>Other servers of the network are affected, too. This needs the permission <white>{0}</white>."
+    kind-unknown: "<red>What this task does (<white>{0}</white>) is not available here: its module or extension is switched off or gone."
+    too-often: "<red>There must be at least {0} between two runs."
+    uneven-interval: "<red>This interval does not divide the day: the last run before midnight and the first one after it would be only {0} apart. Please choose one that does, such as 1, 2, 3, 4, 6, 8 or 12 hours."
+    name-missing: "<red>Please enter a name."
+    name-too-long: "<red>The name is too long (at most {0} characters)."
+    name-taken: "<red>There already is a task called <white>{0}</white>."
+    time-past: "<red>That time has already passed."
+    just-started: "<red>The server has only just started, and for five minutes no task stops it again. The earliest possible time is <white>{0}</white>."
+    warning-too-long: "<red>The first warning would come before the previous run. Please shorten the warnings or run it less often."
+    interval-unreadable: "<red>Please enter a whole number - at most 24 hours."
+    times-unreadable: "<red>Please enter the time like <white>04:00</white> - several with a comma."
+    date-unreadable: "<red>Please enter the date like <white>2026-12-31</white>."
+    no-day: "<red>Please tick at least one day."
+  # Ready-made tasks.
+  suggestion:
+    restart:
+      name: "Nightly restart"
+      description: "<gray>Every day at 04:00, with warnings from 15 minutes on"
+    tips:
+      name: "Tips for players"
+      description: "<gray>Every 20 minutes one of three tips in the chat"
+      text:
+        "1": "<gold>[Tip]</gold> <gray>Is someone breaking the rules? Tell us with <white>/report</white>."
+        "2": "<gold>[Tip]</gold> <gray>Be kind to each other - everyone was new here once."
+        "3": "<gold>[Tip]</gold> <gray>Stuck, or found a bug? Ask the team - we are happy to help."
+    lag:
+      name: "Remove dropped items"
+      description: "<gray>Every hour, players are warned 30 seconds before"
+  form:
+    title:
+      new: "<gold>New: {0}"
+      edit: "<gold>Change: {0}"
+      when: "<gold>When? - {0}"
+    next: "<green>Next: when?"
+    next-when: "<green>Next: when?"
+    create: "<green>Create"
+    save: "<green>Save"
+    name: "Name"
+    server: "Runs on"
+    all-servers: "every server"
+    zone: "<gray>It is now <white>{0}</white> here ({1})."
+    every: "Every"
+    every-hint: "<gray>Counted from midnight: every 30 minutes is 00:00, 00:30, 01:00 ..."
+    unit: "Unit"
+    unit-minutes: "minutes"
+    unit-hours: "hours"
+    times: "Time - several with a comma: 04:00, 16:00"
+    date: "Date, e.g. 2026-12-31"
+    time-of-day: "Time, e.g. 20:00"
+  gui:
+    title: "<light_purple><bold>Schedule"
+    header-hint: "<gray>What the server does on its own"
+    header-zone: "<gray>Now: <white>{0}</white> <dark_gray>({1})"
+    loading: "<yellow>The tasks are still being loaded ..."
+    empty: "<white>Nothing planned yet"
+    empty-hint: "<gray>Start with one of these, or with \"New task\" below"
+    new: "<green>New task"
+    new-hint: "<gray>Announcement, restart, clean-up and more"
+    new-title: "<light_purple>What should happen?"
+    when-title: "<light_purple>When? - {0}"
+    task-title: "<light_purple>{0}"
+    all-tasks: "<yellow>All tasks"
+    gone: "<red>This task no longer exists"
+    entry-on: "<gold>{0}"
+    entry-off: "<gray>{0} <red>(off)"
+    when: "<aqua>{0}"
+    next: "<gray>Next: <white>in {0}</white> <dark_gray>({1})"
+    next-postponed: "<gray>Postponed: <white>in {0}</white> <dark_gray>({1})"
+    counting-down: "<yellow>Countdown running: <white>{0}</white> left"
+    running: "<yellow>Running right now"
+    over: "<gray>Done - will not run again"
+    state-off: "<red>Switched off"
+    state-elsewhere: "<gray>Runs on the server <white>{0}"
+    # If this server never had a name in the network: the task may be its own.
+    name-unknown-1: "<yellow>This server does not know its own name yet: a player"
+    name-unknown-2: "<yellow>has to join once, or set <white>network.server-name"
+    state-unknown: "<red>Does not run: <white>{0}</white> is not available here"
+    unknown-1: "<gray>The module or extension it belongs to is switched off"
+    unknown-2: "<gray>or gone. The task waits until it is back."
+    never-ran: "<dark_gray>Never ran so far"
+    last-done: "<gray>Last: <white>{0}</white> <dark_gray>-</dark_gray> <green>{1}"
+    last-done-only: "<gray>Last: <green>{0}"
+    last-skipped: "<gray>Last: <white>{0}</white> <dark_gray>-</dark_gray> <yellow>{1}"
+    last-skipped-only: "<gray>Last: <yellow>{0}"
+    last-failed: "<gray>Last: <white>{0}</white> <dark_gray>-</dark_gray> <red>failed: {1}"
+    last-failed-only: "<gray>Last: <red>failed: {0}"
+    click-open: "<yellow>Click: open"
+    click-choose: "<yellow>Click: choose"
+    click-on: "<yellow>Right-click: switch on"
+    click-off: "<yellow>Right-click: switch off"
+    kind: "<gold>{0}"
+    row-kinds: "<aqua>What should happen?"
+    row-suggestions: "<green>Suggestions - filled in already"
+    suggestion: "<green>{0}"
+    suggestion-hint: "<yellow>Click: look at it and create it"
+    row-info: "<aqua>This task"
+    row-do: "<green>Do"
+    row-change: "<blue>Change"
+    row-danger: "<red>Delete"
+    info-what: "<gold>What"
+    info-when: "<gold>When"
+    info-last: "<gold>Last runs"
+    past-done: "<gray>{0} <dark_gray>-</dark_gray> <green>{1}"
+    past-skipped: "<gray>{0} <dark_gray>-</dark_gray> <yellow>{1}"
+    past-failed: "<gray>{0} <dark_gray>-</dark_gray> <red>failed: {1}"
+    info-about: "<gold>About"
+    what: "<white>{0}"
+    about-id: "<gray>Number: <white>#{0}"
+    about-created: "<gray>Created by <white>{0}</white>, {1}"
+    about-server: "<gray>Runs on: <white>{0}"
+    about-all-servers: "<gray>Runs on: <white>every server"
+    # MySQL without network mode; on the page of a task and in its form.
+    shared-1: "<yellow>Every server on this database runs this task."
+    shared-2: "<yellow>For one server only, switch on network mode."
+    about-not-yours-1: "<red>To plan more than this server's own tasks,"
+    about-not-yours-2: "<red>you need <white>{0}"
+    is-on: "<green>On"
+    is-on-hint: "<yellow>Click: switch off"
+    is-off: "<red>Off"
+    is-off-hint: "<yellow>Click: switch on"
+    run: "<green>Run now"
+    run-hint: "<gray>Once, right away - the plan stays as it is"
+    run-hint-countdown: "<gray>Starts the countdown now: <white>{0}"
+    run-title: "<yellow>Run now: {0}?"
+    skip: "<yellow>Skip the next run"
+    call-off: "<red>Stop the countdown"
+    skip-hint: "<gray>Only this time"
+    # In a network, for a task of every server: {0} is this one.
+    only-here: "<gray>Only on this server: <white>{0}"
+    postpone: "<yellow>Postpone by {0}"
+    postpone-hint: "<gray>Only the next run, with its warnings"
+    edit-what: "<blue>What happens"
+    edit-what-hint: "<gray>Name, texts, warnings"
+    edit-when: "<blue>When it happens"
+    edit-when-hint: "<gray>Interval, times, days"
+    delete: "<red>Delete"
+    delete-title: "<red>Delete \"{0}\"?"
+    delete-hint: "<gray>To pause it, switch it off instead"
+    plan:
+      every: "<gold>Again and again"
+      daily: "<gold>Every day"
+      weekly: "<gold>On certain weekdays"
+      once: "<gold>Once"
+    plan-hint:
+      every: "<gray>Every 30 minutes, every 2 hours"
+      daily: "<gray>At one or more times"
+      weekly: "<gray>For example Saturday at 20:00"
+      once: "<gray>On a date, at a time"
+    plan-current: "<green>Now: {0}"
+
 ranks:
   standing:
     none: "<gray>no rank</gray>"
@@ -2729,6 +3178,10 @@ ranks:
     unprotected-means: "<gray>Staff who are not operators can act against them, too."
     unprotected-how: "<gray>To protect them: <white>ranks.protect-operators: true</white> in config.yml, then /admin reload."
     unprotected-owner: "<gray>Not an operator yourself? Give yourself <white>uarank.owner</white> first."
+  # The ranks lack what came with a later version than {0}.
+  rights:
+    older: "<yellow>The ranks have the permissions of version {0}"
+    how: "<gray>To add what came later: <white>ranks.rights-version: \"{0}\"</white> in config.yml, then restart."
   advice:
     no-owner: "<yellow>Nobody is known as owner yet. Give yourself (or your owner group) <white>uarank.owner</white>."
     operator: "<yellow><white>{0}</white> is an operator, but counts as {1} because of that rank."
@@ -2775,6 +3228,7 @@ ranks:
     forget: "<red>Remove {0} from the ranks?"
     forget-confirm-1: "<gray>What is noted about their rank no longer protects them."
     forget-confirm-2: "<gray>If they still have the rank, they are back here at their next join."
+
 chat:
   toggle:
     staff-chat: "Staff chat"
@@ -2992,6 +3446,12 @@ chat:
       violation-server: "<gray>Server: <white>{0}"
       violation-open: "<dark_gray>Click: profile"
       profile-button: "<gold>Chat violations"
+  # What the schedule can do with this module.
+  task:
+    name: "Clear chat"
+    description: "<gray>Empties the chat for everyone"
+    what: "Clear the chat"
+    done: "chat cleared"
 
 update:
   available: "<yellow>A new version of {2} is available: {0} (currently running {1}). Run /admin update to download it, then restart the server to apply it."

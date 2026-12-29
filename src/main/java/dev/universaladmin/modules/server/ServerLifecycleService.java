@@ -6,9 +6,16 @@ import dev.universaladmin.module.ModuleResources;
 import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.settings.SettingsService;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Set;
+import java.util.NavigableSet;
+import java.util.TreeSet;
+import java.util.function.LongSupplier;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -42,24 +49,52 @@ public final class ServerLifecycleService {
     public record PendingSnapshot(PendingAction action, int remainingSeconds, String reason) {
     }
 
+    /** Follows a countdown someone else started here - called on the main thread. */
+    public interface CountdownListener {
+
+        /** Players were just warned, {@code remainingSeconds} before it happens. */
+        default void warned(int remainingSeconds) {
+        }
+
+        /** The countdown was called off, by whoever. */
+        default void cancelled() {
+        }
+    }
+
+    private static final CountdownListener NO_LISTENER = new CountdownListener() {
+    };
+    /** Four looks a second, so a warning is at most a quarter of a second late. */
+    private static final long TICK_PERIOD = 5L;
+    private static final long SECOND = 20L;
+
     private final Plugin plugin;
     private final ModuleResources resources;
     private final NotificationService notifications;
     private final MessageService messages;
     private final SettingsService settings;
+    private final LongSupplier nanoTime;
 
     private volatile PendingAction pending = PendingAction.NONE;
     private volatile int remainingSeconds;
     private volatile String pendingReason;
     private volatile BukkitTask activeTask;
+    private volatile long deadlineNanos;
+    private volatile NavigableSet<Integer> openWarnings = new TreeSet<>();
+    private volatile CountdownListener listener = NO_LISTENER;
 
     public ServerLifecycleService(
             Plugin plugin, ModuleResources resources, NotificationService notifications, MessageService messages, SettingsService settings) {
+        this(plugin, resources, notifications, messages, settings, System::nanoTime);
+    }
+
+    ServerLifecycleService(Plugin plugin, ModuleResources resources, NotificationService notifications, MessageService messages,
+            SettingsService settings, LongSupplier nanoTime) {
         this.plugin = plugin;
         this.resources = resources;
         this.notifications = notifications;
         this.messages = messages;
         this.settings = settings;
+        this.nanoTime = nanoTime;
     }
 
     public synchronized boolean scheduleShutdown(String reason) {
@@ -70,8 +105,55 @@ public final class ServerLifecycleService {
         return schedule(PendingAction.RESTART, reason);
     }
 
+    /**
+     * Starts a countdown with its own length and warnings instead of the
+     * configured ones - a scheduled restart. Main thread only.
+     *
+     * @param remaining how long until it happens
+     * @param warnings  seconds before it at which players are warned; those beyond {@code remaining} are left out
+     * @return {@code false} if another countdown is already running
+     */
+    public synchronized boolean schedule(PendingAction action, String reason, Duration remaining, Collection<Integer> warnings,
+            CountdownListener watcher) {
+        return start(action, reason, remaining, warnings, watcher);
+    }
+
+    /**
+     * For a countdown that met another one: asks every second whether it can
+     * begin now, because the other one may be called off. Main thread only.
+     *
+     * @param longest how long it is worth waiting
+     * @param again   gets the time left; whether it began
+     * @param tooLate when that time is over
+     * @return stops waiting
+     */
+    public Runnable keepTrying(Duration longest, Predicate<Duration> again, Runnable tooLate) {
+        long end = nanoTime.getAsLong() + longest.toNanos();
+        BukkitTask[] timer = new BukkitTask[1];
+        timer[0] = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
+            Duration left = Duration.ofNanos(Math.max(0, end - nanoTime.getAsLong()));
+            if (again.test(left)) {
+                timer[0].cancel();
+            } else if (left.isZero()) {
+                timer[0].cancel();
+                tooLate.run();
+            }
+        }, SECOND, SECOND);
+        resources.task(timer[0]);
+        return () -> timer[0].cancel();
+    }
+
     /** Cancels whichever countdown is active. Returns {@code false} if none was pending. */
     public synchronized boolean cancel() {
+        PendingAction cancelled = pending;
+        return cancel(() -> text("server.action.countdown-cancelled", cancelled));
+    }
+
+    /**
+     * Like {@link #cancel()}, but tells players {@code notice} instead - e.g.
+     * the new time of a postponed restart. Built once per player, in their language.
+     */
+    public synchronized boolean cancel(Supplier<String> notice) {
         if (pending == PendingAction.NONE) {
             return false;
         }
@@ -79,8 +161,10 @@ public final class ServerLifecycleService {
         if (task != null) {
             task.cancel();
         }
-        broadcast("server.action.countdown-cancelled", pending, remainingSeconds);
+        CountdownListener watcher = listener;
+        broadcast(notice);
         reset();
+        watcher.cancelled();
         return true;
     }
 
@@ -89,24 +173,35 @@ public final class ServerLifecycleService {
     }
 
     private boolean schedule(PendingAction action, String reason) {
-        if (pending != PendingAction.NONE) {
-            return false;
-        }
         List<Integer> steps = settings.get(ServerSettings.COUNTDOWN_BROADCAST_STEPS).stream()
                 .map(String::trim).map(Integer::parseInt).sorted(Comparator.reverseOrder()).toList();
         boolean countdownEnabled = settings.get(ServerSettings.COUNTDOWN_ENABLED);
         int start = countdownEnabled && !steps.isEmpty() ? steps.get(0) : 0;
-        Set<Integer> stepSet = Set.copyOf(steps);
+        return start(action, reason, Duration.ofSeconds(start), steps, NO_LISTENER);
+    }
 
+    private boolean start(PendingAction action, String reason, Duration remaining, Collection<Integer> warnings, CountdownListener watcher) {
+        if (pending != PendingAction.NONE) {
+            return false;
+        }
         pending = action;
         pendingReason = reason;
-        remainingSeconds = start;
-        activeTask = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> tick(action, stepSet), 0L, 20L);
+        listener = watcher;
+        deadlineNanos = nanoTime.getAsLong() + remaining.toNanos();
+        remainingSeconds = secondsLeft();
+        openWarnings = new TreeSet<>(warnings).headSet(remainingSeconds, true);
+        activeTask = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> tick(action), 0L, TICK_PERIOD);
         resources.task(activeTask);
         return true;
     }
 
-    private void tick(PendingAction action, Set<Integer> broadcastSteps) {
+    /** By the clock instead of by ticks: on a server that runs slowly, a minute is still a minute. */
+    private int secondsLeft() {
+        return (int) Math.max(0, Math.ceilDiv(deadlineNanos - nanoTime.getAsLong(), 1_000_000_000L));
+    }
+
+    private void tick(PendingAction action) {
+        remainingSeconds = secondsLeft();
         if (remainingSeconds <= 0) {
             BukkitTask task = activeTask;
             if (task != null) {
@@ -115,14 +210,19 @@ public final class ServerLifecycleService {
             execute(action);
             return;
         }
-        if (broadcastSteps.contains(remainingSeconds)) {
-            broadcast("server.action.countdown-warning", action, remainingSeconds);
+        // After a freeze several are due at once - only the shortest of them is still true.
+        Integer due = openWarnings.ceiling(remainingSeconds);
+        if (due != null) {
+            openWarnings = openWarnings.headSet(due, false);
+            broadcast(() -> due >= 60 && due % 60 == 0
+                    ? text("server.action.countdown-warning-minutes", action, Integer.toString(due / 60))
+                    : text("server.action.countdown-warning", action, Integer.toString(due)));
+            listener.warned(due);
         }
-        remainingSeconds--;
     }
 
     private void execute(PendingAction action) {
-        broadcast("server.action.executing-now", action, 0);
+        broadcast(() -> text("server.action.executing-now", action));
         reset();
         switch (action) {
             case SHUTDOWN -> Bukkit.shutdown();
@@ -137,17 +237,20 @@ public final class ServerLifecycleService {
         pendingReason = null;
         remainingSeconds = 0;
         activeTask = null;
+        listener = NO_LISTENER;
     }
 
-    /**
-     * To every player in their own language - not in the one of whoever
-     * started or cancelled the countdown. {@code {0}} is the action's name,
-     * {@code {1}} the seconds left where the text has them.
-     */
-    private void broadcast(String key, PendingAction action, int seconds) {
+    /** {@code {0}} is the action's name, {@code {1}} the time left where the text has it. */
+    private String text(String key, PendingAction action, String... timeLeft) {
         MessageKey label = MessageKey.of(action == PendingAction.RESTART ? "server.action.label-restart" : "server.action.label-shutdown");
-        Notification notification =
-                Notification.localized(() -> messages.get(MessageKey.of(key), messages.get(label), Integer.toString(seconds)));
+        List<Object> args = new ArrayList<>(List.of(messages.get(label)));
+        args.addAll(List.of(timeLeft));
+        return messages.get(MessageKey.of(key), args.toArray());
+    }
+
+    /** To every player in their own language - not in the one of whoever started or cancelled the countdown. */
+    private void broadcast(Supplier<String> text) {
+        Notification notification = Notification.localized(text);
         for (Player player : Bukkit.getOnlinePlayers()) {
             notifications.notifyPlayer(player.getUniqueId(), notification);
         }

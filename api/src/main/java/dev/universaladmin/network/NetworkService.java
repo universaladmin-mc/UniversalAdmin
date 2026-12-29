@@ -32,6 +32,18 @@ public interface NetworkService {
     String serverName();
 
     /**
+     * Whether {@link #serverName()} is that name. A server without {@code
+     * network.server-name} learns it from the proxy when its first player
+     * joins and remembers it from then on; until that first time it goes by a
+     * stand-in ({@code server-25566}).
+     *
+     * @since 2.4
+     */
+    default boolean serverNameKnown() {
+        return true;
+    }
+
+    /**
      * Every known server: the ones running UniversalAdmin (with TPS, player
      * count and version) and - when the proxy could be asked - the ones that
      * don't. A snapshot, refreshed every few seconds; safe from any thread.

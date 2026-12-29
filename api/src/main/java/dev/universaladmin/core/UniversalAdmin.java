@@ -15,6 +15,7 @@ import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.permission.PermissionRegistry;
+import dev.universaladmin.schedule.TaskKindRegistry;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingRegistry;
 import dev.universaladmin.settings.SettingsService;
@@ -91,6 +92,13 @@ public interface UniversalAdmin {
      * @since 1.7
      */
     StatusToggleRegistry statusToggles();
+
+    /**
+     * What the tasks of the schedule can do - see {@link TaskKindRegistry}.
+     *
+     * @since 2.4
+     */
+    TaskKindRegistry taskKinds();
 
     /** Every {@code /admin} subcommand - see {@link CommandRegistry}. */
     CommandRegistry commands();

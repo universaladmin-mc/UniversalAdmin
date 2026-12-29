@@ -72,6 +72,7 @@ nav:
           - user/modules/chat.md
           - user/modules/nick.md
           - user/modules/backups.md
+          - user/modules/schedule.md
           - user/modules/server.md
           - user/modules/worlds.md
           - user/modules/whitelist.md
@@ -138,6 +139,7 @@ nav:
           - architecture/decisions/0029-language-per-player.md
           - architecture/decisions/0030-inventory-backups.md
           - architecture/decisions/0031-chat-protection.md
+          - architecture/decisions/0032-schedule.md
           - architecture/decisions/0033-login-without-the-database.md
           - architecture/decisions/0034-backup-before-an-update.md
           - architecture/decisions/0035-guards-in-the-action-pipeline.md

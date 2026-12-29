@@ -11,7 +11,6 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiView;
-import dev.universaladmin.gui.TextLines;
 import dev.universaladmin.localization.MessageService;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -39,6 +38,9 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
 
     private static final DateTimeFormatter TIME_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT).withZone(ZoneId.systemDefault());
+
+    /** Of a long value; about as much as fits below an item on a small screen. */
+    private static final int MOST_LINES = 14;
 
     private final AuditLogGuiContext ctx;
     private final AuditEvent event;
@@ -80,7 +82,7 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
             details.add(GuiButton.display(field(Material.PAPER, "audit.gui.field.reason", event.reason())));
         }
         if (event.oldValue() != null || event.newValue() != null) {
-            details.add(GuiButton.display(GuiItem.of(Material.HOPPER, text("audit.gui.field.old-new"), change())));
+            details.add(change(event.oldValue(), event.newValue()));
         }
         if (event.world() != null || event.position() != null) {
             String location = (event.world() == null ? "" : event.world())
@@ -100,11 +102,34 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
         GuiRows.place(view, viewer, 1, 0, GuiGlass.LIGHT_BLUE, text("audit.gui.row.details"), details);
     }
 
-    /** A value may be a whole text, such as the one of a deleted note. */
-    private List<Component> change() {
-        String change = event.newValue() == null ? event.oldValue()
-                : (event.oldValue() == null ? "?" : event.oldValue()) + " -> " + event.newValue();
-        return TextLines.wrap(change).stream().map(line -> (Component) Component.text(line, NamedTextColor.GRAY)).toList();
+    /**
+     * Before and after, or the one there is. A value may be a whole text, such as the one of a deleted note:
+     * below each other if it does not fit into one line, and in the chat if it does not fit on the screen.
+     */
+    private GuiButton change(String before, String after) {
+        String line = before == null ? after : after == null ? before : before + " -> " + after;
+        if (AuditTexts.lines(line).size() == 1) {
+            return GuiButton.display(field(Material.HOPPER, "audit.gui.field.old-new", line));
+        }
+        List<Component> all = new ArrayList<>();
+        if (before != null) {
+            AuditTexts.lines(before).forEach(part -> all.add(Component.text(part, NamedTextColor.GRAY)));
+        }
+        if (before != null && after != null) {
+            all.add(Component.text("->", NamedTextColor.DARK_GRAY));
+        }
+        if (after != null) {
+            AuditTexts.lines(after).forEach(part -> all.add(Component.text(part, NamedTextColor.WHITE)));
+        }
+        if (all.size() <= MOST_LINES) {
+            return GuiButton.display(GuiItem.of(Material.HOPPER, text("audit.gui.field.old-new"), all));
+        }
+        List<Component> shown = new ArrayList<>(all.subList(0, MOST_LINES));
+        shown.add(text("audit.gui.show-all", Integer.toString(all.size() - MOST_LINES)));
+        return GuiButton.of(GuiItem.of(Material.HOPPER, text("audit.gui.field.old-new"), shown), click -> {
+            click.close();
+            all.forEach(click.viewer()::sendMessage);
+        });
     }
 
     private String formatPosition(AuditEvent event) {

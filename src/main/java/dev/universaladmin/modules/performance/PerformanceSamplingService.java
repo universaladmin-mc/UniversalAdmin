@@ -95,26 +95,39 @@ public final class PerformanceSamplingService {
         return EntityClearFilter.resolveProtectedTypes(settings.get(PerformanceSettings.ENTITY_CLEAR_PROTECTED_TYPES), logger).contains(type);
     }
 
-    /** Live count of entities {@link EntityClearFilter} would actually remove for this selection - always current, computed on demand (main thread only), not cached. */
-    public int previewClearCount(Set<EntityType> requestedTypes, String worldName) {
+    /**
+     * What a clear by hand would take.
+     *
+     * @param count   how many entities
+     * @param lasting how many of them are monsters that would never despawn: worth a second look, somebody may miss them
+     */
+    public record ClearPreview(int count, int lasting) {
+    }
+
+    /** What {@link EntityClearFilter} would actually remove for this selection - always current, computed on demand (main thread only), not cached. */
+    public ClearPreview previewClear(Set<EntityType> requestedTypes, String worldName) {
         Set<EntityType> protectedTypes = EntityClearFilter.resolveProtectedTypes(
                 settings.get(PerformanceSettings.ENTITY_CLEAR_PROTECTED_TYPES), logger);
         Set<EntityType> effectiveTargets = EntityClearFilter.effectiveTargets(requestedTypes, protectedTypes);
         if (effectiveTargets.isEmpty()) {
-            return 0;
+            return new ClearPreview(0, 0);
         }
         List<World> worlds = worldName == null
                 ? Bukkit.getWorlds()
                 : Bukkit.getWorld(worldName) != null ? List.of(Bukkit.getWorld(worldName)) : List.of();
         int count = 0;
+        int lasting = 0;
         for (World world : worlds) {
             for (Entity entity : world.getEntities()) {
                 if (EntityClearFilter.isClearable(entity, effectiveTargets)) {
                     count++;
+                    if (EntityClearFilter.isLasting(entity)) {
+                        lasting++;
+                    }
                 }
             }
         }
-        return count;
+        return new ClearPreview(count, lasting);
     }
 
     /** Takes a fresh sample, updates every cache above, records history, and checks alert thresholds. Main thread only. */

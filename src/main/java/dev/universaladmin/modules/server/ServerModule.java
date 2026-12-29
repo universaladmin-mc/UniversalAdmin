@@ -8,6 +8,7 @@ import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.action.ValidationError;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.module.GuiIcon;
 import dev.universaladmin.module.MenuGroup;
 import dev.universaladmin.module.Module;
@@ -30,6 +31,10 @@ import dev.universaladmin.modules.server.gui.ServerGuiContext;
 import dev.universaladmin.modules.server.gui.ServerHomePage;
 import dev.universaladmin.modules.server.gui.ServerMaintenancePage;
 import dev.universaladmin.modules.server.jdbc.JdbcMaintenanceStateRepository;
+import dev.universaladmin.modules.server.task.AnnouncementTask;
+import dev.universaladmin.modules.server.task.MaintenanceTask;
+import dev.universaladmin.modules.server.task.RestartScript;
+import dev.universaladmin.modules.server.task.ShutdownTask;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -129,6 +134,17 @@ public final class ServerModule implements Module {
         context.resources().closeable(() -> context.platform().guiPages().unregister(ServerMaintenancePage.ID));
 
         ServerCommands.all(dashboardService, maintenanceService).forEach(context::registerCommand);
+        registerTaskKinds(context, lifecycleService);
+    }
+
+    /** What the schedule can do with this module, in the order of its menu. */
+    private static void registerTaskKinds(ModuleContext context, ServerLifecycleService lifecycleService) {
+        MessageService messages = context.platform().messages();
+        RestartScript script = new RestartScript();
+        context.registerTaskKind(new AnnouncementTask(messages, context.platform().notifications(), context.platform().services()));
+        context.registerTaskKind(ShutdownTask.restart(messages, lifecycleService, script));
+        context.registerTaskKind(ShutdownTask.stop(messages, lifecycleService, script));
+        context.registerTaskKind(new MaintenanceTask(messages));
     }
 
     private static void registerActions(

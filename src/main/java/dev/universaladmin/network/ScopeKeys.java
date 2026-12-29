@@ -21,8 +21,9 @@ public final class ScopeKeys {
 
     /**
      * This server's own key: {@code server:<name>} in network mode, else
-     * {@link #LOCAL}. An unnamed network server's name can change once the
-     * proxy tells the real one, so callers ask again instead of keeping it.
+     * {@link #LOCAL}. The name of a network server can change while it runs -
+     * the proxy tells it to a new one when the first player joins - so callers
+     * ask again instead of keeping it.
      */
     public static String server(NetworkService network) {
         return network.enabled() ? server(network.serverName()) : LOCAL;

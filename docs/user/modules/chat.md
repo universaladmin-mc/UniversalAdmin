@@ -205,7 +205,7 @@ few short messages is switched off until the next reload; staff with
 | `chat.protection.<rule>.reaction` | see above | `block`, `replace` or `allow` |
 | `chat.protection.<rule>.notify-staff` | `true` for advertising | Tell staff |
 | `chat.protection.<rule>.punish.after`, `.within`, `.template` | `0`, `10m`, empty | Punish automatically (`0` = never) |
-| `chat.protection.advertising.allowed` | minecraft.net, modrinth.com, ... | Addresses players may post |
+| `chat.protection.advertising.allowed` | minecraft.net, modrinth.com, curseforge.com, ... | Addresses players may post |
 | `chat.protection.flood.messages`, `.within` | `5`, `5s` | Messages per time |
 | `chat.protection.repeat.times`, `.within` | `3`, `45s` | How often the same message, per recipient |
 | `chat.protection.repeat.similarity`, `.min-letters` | `85`, `5` | From how many percent it is the same; shorter messages do not count |
