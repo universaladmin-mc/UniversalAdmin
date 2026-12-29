@@ -58,6 +58,8 @@ The server looks after itself at four in the morning.
 
 ### Fixed
 
+- Whoever reported a nicked player learned the real name when the report was
+  closed. The message quotes the reason they wrote now, not the name.
 - `/nick list` and the nick menu no longer show nicked staff who are vanished to
   those who may not see them.
 - `/admin import` leaves a vanilla ban whose end cannot be read on the server's

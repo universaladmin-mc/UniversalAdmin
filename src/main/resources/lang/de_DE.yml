@@ -2551,8 +2551,8 @@ reports:
   notify:
     new: "<gold>[Meldung #{3}]</gold> <white>{0}</white> <gray>meldet</gray> <white>{1}</white><gray>: {2}</gray> <click:run_command:''/admin reports view {3}''><yellow><u>[Ansehen]</u></yellow></click>"
     reminder: "<gold>[Meldungen]</gold> <white>{0}</white> <gray>Meldung(en) warten auf Bearbeitung.</gray> <click:run_command:''/admin reports''><yellow><u>[Öffnen]</u></yellow></click>"
-    reporter-resolved: "<green>Deine Meldung über <white>{0}</white> wurde vom Team bearbeitet. Danke!"
-    reporter-rejected: "<gray>Deine Meldung über <white>{0}</white> wurde geprüft - diesmal war nichts zu tun. Danke für deine Hilfe!"
+    reporter-resolved: "<green>Deine Meldung „<white>{0}</white>“ wurde vom Team bearbeitet. Danke!"
+    reporter-rejected: "<gray>Deine Meldung „<white>{0}</white>“ wurde geprüft - diesmal war nichts zu tun. Danke für deine Hilfe!"
     from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
   gui:
     profile-button: "<gold>Meldungen"

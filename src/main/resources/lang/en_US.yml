@@ -2554,8 +2554,8 @@ reports:
   notify:
     new: "<gold>[Report #{3}]</gold> <white>{0}</white> <gray>reported</gray> <white>{1}</white><gray>: {2}</gray> <click:run_command:''/admin reports view {3}''><yellow><u>[View]</u></yellow></click>"
     reminder: "<gold>[Reports]</gold> <white>{0}</white> <gray>report(s) are waiting.</gray> <click:run_command:''/admin reports''><yellow><u>[Open]</u></yellow></click>"
-    reporter-resolved: "<green>Your report about <white>{0}</white> was handled by the staff team. Thank you!"
-    reporter-rejected: "<gray>Your report about <white>{0}</white> was reviewed - no action was needed this time. Thanks for helping!"
+    reporter-resolved: "<green>Your report \"<white>{0}</white>\" was handled by the staff team. Thank you!"
+    reporter-rejected: "<gray>Your report \"<white>{0}</white>\" was reviewed - no action was needed this time. Thanks for helping!"
     from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
   gui:
     profile-button: "<gold>Reports"
