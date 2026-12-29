@@ -592,3 +592,6 @@ survival.
       seconds. Stop it normally → no line.
 - [ ] `/admin doctor report`: no address, password, server or player name in
       the file.
+- [ ] `online-mode=false` without a proxy or login plugin: [A] joins → about
+      five seconds later one line with a button that opens the doctor. Not at
+      the next join, but after a restart. With `/admin alerts doctor off` never.

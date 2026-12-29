@@ -18,6 +18,10 @@ It only looks. Nothing is changed, and nothing is sent anywhere.
 - **Green (OK)** - everything else, in one line. In the menu, move the mouse
   over the green pane for the details.
 
+Whoever may use the doctor is told after joining if something is red, once per
+start of the server. It is one of the [alerts](alerts.md) everybody can switch
+off: `/admin alerts doctor off`.
+
 The worst comes first. Every check has five seconds. One that takes longer or
 fails is a yellow line of its own, and the others still answer.
 

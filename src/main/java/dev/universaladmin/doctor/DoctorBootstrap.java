@@ -98,6 +98,13 @@ public final class DoctorBootstrap {
         return doctor;
     }
 
+    /** Tells staff who join what is red. Called after the modules are enabled, so that its switch comes after theirs. */
+    public static void tellStaff(UniversalAdmin platform, DoctorService doctor) {
+        platform.alerts().register(DoctorAlert.KIND);
+        platform.plugin().getServer().getPluginManager().registerEvents(new DoctorAlert(platform.plugin(), doctor, platform.alerts(),
+                platform.scheduler(), platform.messages(), Clock.systemUTC(), platform.logger()), platform.plugin());
+    }
+
     private static List<DoctorCheck> checks(UniversalAdmin platform, Sources sources, Callable<ServerFacts> facts, PluginErrors errors) {
         SettingsService settings = platform.settings();
         Clock clock = Clock.systemUTC();

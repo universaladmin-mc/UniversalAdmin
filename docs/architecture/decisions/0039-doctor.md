@@ -80,6 +80,15 @@ broken: the database hangs, an extension throws. It must work then.
   yellow: the server believes the name and the UUID of everybody who reaches
   its port, and it cannot see the firewall in front of it. A login plugin does
   not change that, because it asks for the password of the name only.
+- **Staff are told after joining if a line is red** (an `AlertKind`, see
+  [ADR 0041](0041-staff-alerts.md)). A server that lets anybody in works fine,
+  so nobody would open the page. The checks run for it at that moment, a few
+  seconds after the join: an answer from the start of the server could be wrong
+  by now. Yellow lines are not told, and everybody is told once per start of
+  the server, or the message would be clicked away like any other. Whoever
+  leaves within a minute is told again, because on a server with a login plugin
+  that may have been a stranger. For the same reason the message only names
+  what is red.
 - **Admins and owners may see it** among the staff ranks, from
   `ranks.rights-version: "2.5"` on ([ADR 0036](0036-staff-ranks.md)). It names
   servers, plugins and error messages, which helpers and moderators do not need.

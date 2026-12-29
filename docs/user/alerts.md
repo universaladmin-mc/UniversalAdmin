@@ -30,6 +30,7 @@ permission for.
 | `chat-protection` | A rule of the [chat protection](modules/chat.md#chat-protection) found something | `universaladmin.chat.protection.notify` |
 | `performance` | The server is slow or short of memory (if nobody gets it, the console does) | `universaladmin.performance.view` |
 | `scheduled-tasks` | A scheduled restart is coming, with buttons to put it off, or a [scheduled task](modules/schedule.md) failed | `universaladmin.schedule.manage` |
+| `doctor` | Something is wrong with the server (a red line of the [doctor](doctor.md)), a moment after you join - once per start of the server | `universaladmin.doctor` |
 | `updates` | There is a new version | `universaladmin.update.notify` |
 | `failed-restores` | An inventory that waited for a player could not be restored | `universaladmin.backups.restore` |
 

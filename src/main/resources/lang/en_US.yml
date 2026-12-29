@@ -2693,6 +2693,9 @@ alerts:
     scheduled-tasks:
       name: "Scheduled tasks"
       description: "A scheduled restart or shutdown is coming, or a scheduled task failed."
+    doctor:
+      name: "Doctor"
+      description: "Something is wrong with the server when you join - once per start of the server."
     updates:
       name: "Updates"
       description: "There is a new version - at once, and each time you join."
@@ -3481,6 +3484,8 @@ doctor:
   report:
     written: "<green>Report written to <white>{0}</white>. <yellow>Look through it before you share it.</yellow> <gray>Nothing was uploaded."
     stopping: "The server is stopping, so no report was written."
+  # {0}: what is wrong, e.g. "Login, Disk space"
+  join-alert: "<gold>[Doctor]</gold> <gray>Something is wrong with this server:</gray> <red>{0}</red> <click:run_command:''/admin doctor''><hover:show_text:''<gray>What it is and what to do about it<newline><dark_gray>To switch this message off: /admin alerts''><yellow><u>[What to do]</u></yellow></hover></click>"
   status:
     ok: "OK"
     warn: "Hint"

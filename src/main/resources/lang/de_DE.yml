@@ -2690,6 +2690,9 @@ alerts:
     scheduled-tasks:
       name: "Geplante Aufgaben"
       description: "Ein geplanter Neustart oder ein geplantes Herunterfahren steht bevor, oder eine geplante Aufgabe ist fehlgeschlagen."
+    doctor:
+      name: "Doctor"
+      description: "Mit dem Server stimmt etwas nicht, wenn du auf den Server kommst - einmal pro Serverstart."
     updates:
       name: "Updates"
       description: "Es gibt eine neue Version - sofort und jedes Mal, wenn du auf den Server kommst."
@@ -3478,6 +3481,8 @@ doctor:
   report:
     written: "<green>Bericht geschrieben: <white>{0}</white>. <yellow>Sieh ihn durch, bevor du ihn weitergibst.</yellow> <gray>Hochgeladen wurde nichts."
     stopping: "Der Server fährt gerade herunter, deshalb wurde kein Bericht geschrieben."
+  # {0}: was nicht stimmt, z. B. "Anmeldung, Speicherplatz"
+  join-alert: "<gold>[Doctor]</gold> <gray>Mit diesem Server stimmt etwas nicht:</gray> <red>{0}</red> <click:run_command:''/admin doctor''><hover:show_text:''<gray>Was es ist und was du tun kannst<newline><dark_gray>Diese Meldung abschalten: /admin alerts''><yellow><u>[Was tun?]</u></yellow></hover></click>"
   status:
     ok: "OK"
     warn: "Hinweis"

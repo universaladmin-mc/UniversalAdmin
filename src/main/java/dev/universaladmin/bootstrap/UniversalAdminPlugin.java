@@ -262,6 +262,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                 new StatusLine(getServer(), platform.statusToggles(), platform.settings(), platform.messages(), getLogger()), 20L, 20L);
         getServer().getScheduler().runTaskTimer(this, new LiveRefresh(getServer(), getLogger()), 20L, 20L);
         getServer().getPluginManager().registerEvents(new StaffWelcome(this, platform.messages(), platform.settings()), this);
+        DoctorBootstrap.tellStaff(platform, doctor);
         startTelemetry(platform);
         startUpdateChecks(platform);
         logStartupSummary(platform);

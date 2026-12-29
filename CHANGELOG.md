@@ -23,6 +23,8 @@ There is a doctor in the house.
 - It finds typing mistakes in `config.yml`, such as a wrong `database.type`
   that silently starts an empty database.
 - It notices a database that answers but cannot save anything.
+- Whoever may use the doctor is told after joining if something is seriously
+  wrong, once per start of the server.
 - `/admin doctor report` writes a text file for an issue on GitHub, without
   passwords, addresses or the names of servers and players. Nothing is
   uploaded.
