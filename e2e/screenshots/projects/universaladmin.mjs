@@ -30,7 +30,7 @@ const shots = [
       await client.choose('Reason', 'Griefing')
       await client.choose('Duration', '7 days')
       await client.away()
-      await shot('Punish with one form', 'Reason and duration together: choose from the list or write your own.')
+      await shot('Punish with one form', 'Reason and duration together: choose one of the usual ones or write your own.')
     }
   },
   {
@@ -67,7 +67,7 @@ const shots = [
       for (const right of ['uarank.owner', 'universaladmin.bypass.vanish']) await server.query(`e2e permission ${VIEWER} ${right} false`)
       try {
         await list()
-        await shot('Players see nobody', 'The same moment for a player: nobody there, neither in the world nor in the list.', { part: '2-player' })
+        await shot('Players do not', 'The same moment for a player: Willow is neither in the world nor in the list.', { part: '2-player' })
       } finally {
         await client.ask({ do: 'players', shown: false })
         await server.query(`e2e permission ${VIEWER} uarank.owner true`)
