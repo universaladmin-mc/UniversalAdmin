@@ -30,7 +30,8 @@ export async function prepare ({ launcher, paper: paperJar, jars: folder, projec
     E2E_HELPER_JAR: helperPlugin(jdk, server.repository),
     E2E_STAGE_JAR: stagePlugin(jdk, server.repository, jar),
     E2E_DEFAULT_CONFIG: defaultConfig(jdk, jar),
-    E2E_EXTRA_PLUGINS: plugins.join(delimiter)
+    E2E_EXTRA_PLUGINS: plugins.join(delimiter),
+    E2E_LIBRARIES: folder ? join(resolve(folder), 'libraries') : ''
   })
   return { jdk, jar, files }
 }

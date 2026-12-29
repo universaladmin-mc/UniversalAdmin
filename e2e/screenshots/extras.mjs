@@ -5,6 +5,9 @@
 import { connect } from 'node:net'
 import { until } from '../lib/wait.mjs'
 
+/** The sides of a block, as the protocol counts them. */
+export const [UP, NORTH, SOUTH, WEST, EAST] = [1, 2, 3, 4, 5]
+
 export class Extra {
   /** @param packets what PacketIds printed */
   constructor (packets, port, name) {
@@ -29,6 +32,33 @@ export class Extra {
   leave () {
     this.voice?.close()
     this.socket.destroy()
+  }
+
+  /** Breaks a block at once: in creative mode, and not with a sword in the hand. */
+  dig (block) { this.#send('player_action', varint(0), position(block), Buffer.from([UP]), varint(0)) }
+
+  /** Clicks on one side of a block: puts what is in the hand there, or opens it. */
+  use (block, side = UP) {
+    const cursor = Buffer.alloc(12)
+    // The middle of that side.
+    const at = [0.5, 0.5, 0.5]
+    at[[1, 2, 0][side >> 1]] = side & 1
+    at.forEach((value, index) => cursor.writeFloatBE(value, index * 4))
+    this.#send('use_item_on', varint(0), position(block), varint(side), cursor, Buffer.from([0, 0]), varint(0))
+  }
+
+  /** Moves the stack in a slot of the open container to the other side, like a click with shift. */
+  move (slot) {
+    if (!this.window) throw new Error(`${this.name} has nothing open`)
+    const number = Buffer.alloc(2)
+    number.writeInt16BE(slot)
+    // What the game believes has changed: nothing, the server knows better and says so.
+    this.#send('container_click', varint(this.window), varint(0), number, Buffer.from([0]), varint(1), varint(0), Buffer.from([0]))
+  }
+
+  close () {
+    if (this.window) this.#send('container_close', varint(this.window))
+    this.window = null
   }
 
   /** A message for a plugin. What plugins send goes to `onPayload(channel, content)`. */
@@ -82,6 +112,8 @@ export class Extra {
         if (!this.loaded) this.#send('player_loaded')
         this.placed = this.loaded = true
       }, 50)
+    } else if (is('open_screen')) {
+      this.window = readVarint(content, 0).value
     } else if (is('respawn')) {
       this.loaded = false
     } else if (is('chunk_batch_finished')) {
@@ -120,6 +152,13 @@ export class Extra {
     const packet = Buffer.concat([varint(id), ...content])
     if (!this.socket.destroyed) this.socket.write(Buffer.concat([varint(packet.length), packet]))
   }
+}
+
+/** A block, in one number. */
+function position ([x, y, z]) {
+  const bytes = Buffer.alloc(8)
+  bytes.writeBigUInt64BE((BigInt(x & 0x3FFFFFF) << 38n) | (BigInt(z & 0x3FFFFFF) << 12n) | BigInt(y & 0xFFF))
+  return bytes
 }
 
 export function varint (value) {

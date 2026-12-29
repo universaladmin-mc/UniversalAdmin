@@ -2,7 +2,7 @@
 
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { parseDocument } from 'yaml'
@@ -45,6 +45,8 @@ export class StageServer extends Server {
     } else {
       rmSync(join(this.folder, 'plugins', 'UniversalAdmin.jar'))
     }
+    // What plugins of others would download at their first start; this server cannot.
+    if (existsSync(process.env.E2E_LIBRARIES)) cpSync(process.env.E2E_LIBRARIES, join(this.folder, 'libraries'), { recursive: true })
     // Cut out of one of the pictures.
     copyFileSync(join(E2E, 'screenshots', 'server-icon.png'), join(this.folder, 'server-icon.png'))
     copyFileSync(process.env.E2E_STAGE_JAR, join(this.folder, 'plugins', 'E2EStage.jar'))

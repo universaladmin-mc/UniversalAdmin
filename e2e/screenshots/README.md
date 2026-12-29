@@ -21,6 +21,7 @@ memory. Run only one at a time.
 |---|---|
 | `universaladmin` | - |
 | `universaladmin-more` | -; pictures the gallery does not have, for guides and announcements |
+| `universaladmin-coreprotect` | CoreProtect (`CoreProtect-CE`) and its libraries (see below), the extension |
 | `universaladmin-minimotd` | MiniMOTD (`minimotd-paper`), the extension |
 | `universaladmin-placeholders` | PlaceholderAPI, TAB, the extension (`universaladmin-placeholderapi`) |
 | `universaladmin-tab` | TAB, the extension |
@@ -28,6 +29,11 @@ memory. Run only one at a time.
 | `universaladmin-voicechat` | Simple Voice Chat for the server (`voicechat-bukkit`) and for the client (`voicechat-fabric`), the extension |
 | `universaladmin-worldguard` | WorldEdit (`worldedit-bukkit`), WorldGuard (`worldguard-bukkit`), the extension |
 | `withfriends`, `lightblockcrafting` | The plugin itself; these run without UniversalAdmin |
+
+A plugin that downloads libraries at its first start cannot do so here. Put
+them into `libraries/` in the folder of `--jars`, as a server that has started
+with this plugin has them in its own `libraries/`: for CoreProtect 25.0 that is
+`org/duckdb`.
 
 The pictures (1920×1080) are in `e2e/.server/screenshots/<project>/`, numbered in
 the order of the gallery. `gallery.json` next to them has the title and the
@@ -96,5 +102,6 @@ would end.
 - `shots.mjs` - what a picture can use, and how each one starts.
 - `client/` - runs inside the client: starts it hidden and follows orders such
   as "mouse on this slot" or "save a picture".
-- `extras.mjs` - the other players, a few packets of the protocol; `voice.mjs`
-  is the voice chat of one of them. A new version can change those packets.
+- `extras.mjs` - the other players, a few packets of the protocol: they can
+  break and place blocks, open containers and move stacks. `voice.mjs` is the
+  voice chat of one of them. A new version can change those packets.
