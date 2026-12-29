@@ -34,6 +34,8 @@ What a player lost can be given back.
 - The staff mode teleport tools say so when the Players module is switched
   off.
 - A failed action names its cause in the server log.
+- `/admin update` no longer shows up as "installed an update" in the audit log
+  when everything was up to date; the entry names what was installed.
 
 ### For extension developers
 

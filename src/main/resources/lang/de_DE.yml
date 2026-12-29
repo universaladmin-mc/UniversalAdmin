@@ -1150,7 +1150,7 @@ audit:
         text: "{0} hat die Einstellung {2} geändert"
       update-apply:
         title: "Update"
-        text: "{0} hat ein Update eingespielt"
+        text: "{0} hat nach Updates gesucht"
       whitelist-add:
         title: "Auf die Whitelist"
         text: "{0} hat {2} auf die Whitelist gesetzt"
