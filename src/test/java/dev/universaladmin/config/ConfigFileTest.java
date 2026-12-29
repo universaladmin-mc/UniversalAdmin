@@ -44,7 +44,11 @@ class ConfigFileTest {
     @BeforeEach
     void setUp() {
         path = directory.resolve("config.yml");
-        file = new ConfigFile(path, ConfigFileTest::bundled, ConfigMigrationRunner.withBuiltInMigrations(LOGGER), LOGGER);
+        file = configFile();
+    }
+
+    private ConfigFile configFile() {
+        return new ConfigFile(path, ConfigFileTest::bundled, ConfigMigrationRunner.withBuiltInMigrations(LOGGER), LOGGER);
     }
 
     private static YamlConfiguration bundled() {
@@ -71,6 +75,57 @@ class ConfigFileTest {
         ConfigFileException refused = assertThrows(ConfigFileException.class, file::save);
         assertTrue(refused.getMessage().contains("line 4"), refused.getMessage());
         assertEquals(BROKEN, Files.readString(path));
+    }
+
+    /** With the defaults a MySQL server would start on an empty SQLite file - without a single ban. */
+    @Test
+    void aBrokenFileAtStartupMeansTheSettingsOfTheLastStart() throws IOException {
+        Files.writeString(path, "config-version: 3\ndatabase:\n  type: mysql\n  host: db.example.com\n");
+        file.load();
+        Files.writeString(path, BROKEN);
+        ConfigFile restarted = configFile();
+
+        restarted.load();
+
+        assertEquals("mysql", restarted.config().getString("database.type"));
+        assertEquals("db.example.com", restarted.config().getString("database.host"));
+        assertThrows(ConfigFileException.class, restarted::save, "still refused, the owner's file is the one to fix");
+        assertEquals(BROKEN, Files.readString(path));
+
+        Files.writeString(path, "config-version: 3\ndatabase:\n  type: sqlite\n");
+        restarted = configFile();
+        restarted.load();
+        assertEquals("sqlite", restarted.config().getString("database.type"), "a fixed file counts again");
+    }
+
+    /** What a crash while saving or a full disk leaves behind. */
+    @Test
+    void anEmptiedFileIsNotFilledWithDefaults() throws IOException {
+        Files.writeString(path, "config-version: 3\naudit:\n  retention-days: 90\n");
+        file.load();
+        Files.writeString(path, "");
+        ConfigFile restarted = configFile();
+
+        restarted.load();
+
+        assertEquals(90, restarted.config().getInt("audit.retention-days"));
+        assertEquals("", Files.readString(path));
+
+        Files.delete(path);
+        restarted = configFile();
+        restarted.load();
+        assertEquals(0, restarted.config().getInt("audit.retention-days"), "deleting it is how to start over");
+        assertTrue(Files.exists(path));
+    }
+
+    @Test
+    void anEmptyFileOnTheFirstStartIsFilled() throws IOException {
+        Files.writeString(path, "");
+        file.load();
+        assertTrue(Files.readString(path).contains("retention-days: 0"));
+        try (var left = Files.list(path.getParent())) {
+            assertTrue(left.noneMatch(other -> other.toString().endsWith(".tmp")));
+        }
     }
 
     @Test

@@ -26,8 +26,9 @@ file is formatted anew when that happens (your values and comments stay).
 **A mistake in the file never costs you the file.** If `config.yml` cannot
 be read - a tab instead of spaces, a missing quote - the console names the
 line, and UniversalAdmin leaves the file exactly as it is: at the start it
-runs with the default values until you fixed it (that includes the
-database: a server on MySQL uses the local SQLite file meanwhile), with
+runs with the settings of the last start (it keeps a copy of the last
+readable file in `config-last-good.yml` - with the database password, so
+treat it like `config.yml`) until you fixed it, with
 `/admin reload` it keeps the values in use. In-game changes are refused
 until then, and so are they while the file is read-only. Edits you made in
 the file but did not reload yet survive an in-game change.

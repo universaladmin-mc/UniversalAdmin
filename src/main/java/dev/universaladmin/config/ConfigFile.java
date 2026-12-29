@@ -7,9 +7,11 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -33,6 +35,8 @@ public final class ConfigFile {
     private static final Pattern POSITION = Pattern.compile("line (\\d+), column (\\d+)");
 
     private final Path file;
+    /** The last config.yml that could be read, see {@link #load()}. */
+    private final Path lastGood;
     private final Supplier<YamlConfiguration> bundled;
     private final ConfigMigrationRunner migrations;
     private final Logger logger;
@@ -48,6 +52,7 @@ public final class ConfigFile {
      */
     public ConfigFile(Path file, Supplier<YamlConfiguration> bundled, ConfigMigrationRunner migrations, Logger logger) {
         this.file = file;
+        this.lastGood = file.resolveSibling("config-last-good.yml");
         this.bundled = bundled;
         this.migrations = migrations;
         this.logger = logger;
@@ -78,15 +83,49 @@ public final class ConfigFile {
 
     /**
      * Reads the file at startup. Never throws: with a file that cannot be
-     * read the defaults apply until it is fixed, and the file is left alone.
+     * read the settings of the last start apply until it is fixed, and the
+     * file is left alone. Not the defaults - those would mean another
+     * database on a server that uses MySQL, one without its bans.
      */
     public synchronized void load() {
         try {
             reload();
         } catch (ConfigFileException e) {
-            config = bundled.get();
-            logger.severe(e.getMessage() + " UniversalAdmin runs with its DEFAULT settings (including the database!) until "
+            FileConfiguration previous = previous();
+            config = previous != null ? previous : bundled.get();
+            logger.severe(e.getMessage() + (previous != null
+                    ? " UniversalAdmin runs with the settings it last started with (" + lastGood.getFileName() + ") until "
+                    : " UniversalAdmin runs with its DEFAULT settings (including the database!) until ")
                     + "this is fixed; the file was not changed. Fix it and restart the server.");
+        }
+    }
+
+    /** The settings from {@link #lastGood}, or {@code null} if there are none. */
+    private FileConfiguration previous() {
+        if (Files.notExists(lastGood)) {
+            return null;
+        }
+        try {
+            YamlConfiguration read = new YamlConfiguration();
+            read.loadFromString(decode(Files.readAllBytes(lastGood)));
+            migrations.run(read);
+            ConfigCompletion.complete(read, bundled.get());
+            return read;
+        } catch (IOException | InvalidConfigurationException e) {
+            logger.log(Level.WARNING, lastGood.getFileName() + " could not be read either.", e);
+            return null;
+        }
+    }
+
+    /** Keeps a copy of the file that could just be read or written - with its access rights, it may hold a password. */
+    private void rememberAsGood() {
+        try {
+            if (Files.exists(lastGood)) {
+                lastGood.toFile().setWritable(true); // Windows does not replace the copy of a read-only file
+            }
+            Files.copy(file, lastGood, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+        } catch (IOException e) {
+            logger.log(Level.FINE, "Could not write " + lastGood.getFileName(), e);
         }
     }
 
@@ -121,6 +160,8 @@ public final class ConfigFile {
                 // Not worth failing for: the upgrade is applied in memory and tried again next time.
                 logger.warning(e.getMessage() + " The upgraded config.yml only applies in memory.");
             }
+        } else {
+            rememberAsGood();
         }
     }
 
@@ -141,13 +182,22 @@ public final class ConfigFile {
         try {
             // Written next to it first: on a full disk this fails before config.yml
             // is touched. Then in place, which keeps its permissions and links.
+            if (Files.exists(file)) {
+                Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+            }
             Files.write(copy, content);
             Files.write(file, content);
             known = content;
-            Files.deleteIfExists(copy);
         } catch (IOException e) {
             throw new ConfigFileException(file.getFileName() + " could not be written (" + describe(e) + ").", e);
+        } finally {
+            try {
+                Files.deleteIfExists(copy);
+            } catch (IOException e) {
+                logger.log(Level.FINE, "Could not delete " + copy.getFileName(), e);
+            }
         }
+        rememberAsGood();
     }
 
     private FileConfiguration read() {
@@ -157,7 +207,12 @@ public final class ConfigFile {
         YamlConfiguration read = new YamlConfiguration();
         try {
             byte[] content = Files.readAllBytes(file);
-            read.loadFromString(decode(content));
+            String text = decode(content);
+            if (text.isBlank() && Files.exists(lastGood)) {
+                // Cut off by a crash or a full disk - filling it with defaults would lose every setting.
+                throw new ConfigFileException(file.getFileName() + " is empty. To start over with the defaults, delete it.");
+            }
+            read.loadFromString(text);
             known = content;
         } catch (InvalidConfigurationException e) {
             throw new ConfigFileException(file.getFileName() + " has a mistake" + position(e) + " and could not be read.", e);
