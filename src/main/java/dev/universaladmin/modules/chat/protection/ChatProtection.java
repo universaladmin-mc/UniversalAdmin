@@ -55,6 +55,11 @@ public final class ChatProtection {
             return !edits.isEmpty();
         }
 
+        /** Whether something was replaced that nobody else may read. */
+        public boolean hidesOriginal() {
+            return hits.stream().anyMatch(hit -> hit.reaction() == Reaction.REPLACE && hit.rule().hidesOriginal());
+        }
+
         /** The hit that blocked the message; only if it is {@link #blocked}. */
         public Hit blockedBy() {
             return hits.getLast();

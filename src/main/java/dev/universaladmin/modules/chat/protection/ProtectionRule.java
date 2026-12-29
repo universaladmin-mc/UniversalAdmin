@@ -56,6 +56,11 @@ public enum ProtectionRule {
         return replaceable;
     }
 
+    /** Whether nobody else may read what was replaced. The other rules only correct how something was written. */
+    public boolean hidesOriginal() {
+        return this == ADVERTISING || this == WORDS;
+    }
+
     public Reaction defaultReaction() {
         return defaultReaction;
     }

@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.chat.protection;
 
+import com.destroystokyo.paper.ClientOption;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.localization.ComponentMessages;
@@ -10,12 +11,14 @@ import dev.universaladmin.status.PlayerStatus;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.Bukkit;
@@ -38,7 +41,7 @@ import org.bukkit.inventory.meta.ItemMeta;
  * says: leaves the message alone, changes its text, or cancels it and tells
  * the player why.
  *
- * <p>Everything runs at LOW, for three reasons. After the Chat module's own
+ * <p>Every check runs at LOW, for three reasons. After the Chat module's own
  * listener, which is registered first at the same priority: staff chat, a
  * locked chat and slow mode have cancelled their messages by then, so they
  * are neither checked nor counted. Before plugins that format the chat or
@@ -48,7 +51,8 @@ import org.bukkit.inventory.meta.ItemMeta;
  * and left to it.
  *
  * <p>A chat message is only touched if a rule changed it. An unchanged one
- * keeps its signature; Paper sends a changed one as changed by the server.
+ * keeps its signature; a changed one is shown as changed by the server - see
+ * {@link #onDelivery} for the exception.
  */
 public final class ProtectionListener implements Listener {
 
@@ -59,6 +63,9 @@ public final class ProtectionListener implements Listener {
     private final MessageService messages;
     private final SettingsService settings;
     private final ServiceRegistry services;
+
+    /** Changed messages whose original nobody else may see, on their way from LOW to MONITOR. */
+    private final Set<AsyncChatEvent> hidden = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     /** The command list together with its parsed form; rebuilt when the setting changes. */
     private List<String> commandLines = List.of();
@@ -87,6 +94,33 @@ public final class ProtectionListener implements Listener {
             explain(player, verdict, text);
         } else if (verdict.changed()) {
             event.message(MessageComponents.apply(event.message(), verdict.edits()));
+            if (verdict.hidesOriginal()) {
+                hidden.add(event);
+            }
+        }
+    }
+
+    /**
+     * A changed message still carries what the player signed: their original
+     * text. The client shows it behind its "modified" marker - and instead of
+     * the new text to everyone who only wants to see secure chat. Where it
+     * must not be read, players get the message as one of the server instead,
+     * looking just as the other plugins formatted it. At MONITOR, because
+     * only then the format and the viewers are final.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDelivery(AsyncChatEvent event) {
+        if (!hidden.remove(event)) {
+            return;
+        }
+        Player writer = event.getPlayer();
+        List<Player> viewers = event.viewers().stream().filter(Player.class::isInstance).map(Player.class::cast).toList();
+        event.viewers().removeAll(viewers);
+        for (Player viewer : viewers) {
+            // Who hides the chat would still be shown messages of the server.
+            if (viewer.getClientOption(ClientOption.CHAT_VISIBILITY) == ClientOption.ChatVisibility.FULL) {
+                viewer.sendMessage(event.renderer().render(writer, writer.displayName(), event.message(), viewer));
+            }
         }
     }
 
