@@ -1,7 +1,7 @@
 import { MINECRAFT_VERSION } from '../lib/config.mjs'
 import { ANY, appearsIn, assert, de, foreignTo, sleep, suite, t, until } from '../lib/harness.mjs'
 
-const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'ranks', 'settings']
+const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'ranks', 'schedule', 'settings']
 const TITLES = {
   players: 'players.gui.home.title',
   moderation: 'moderation.gui.home.title',
@@ -15,6 +15,7 @@ const TITLES = {
   performance: 'performance.gui.home.title',
   'audit-log': 'audit.gui.title',
   ranks: 'ranks.gui.title',
+  schedule: 'schedule.gui.title',
   settings: 'settings.gui.home.title'
 }
 
