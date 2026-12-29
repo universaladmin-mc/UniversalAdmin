@@ -1970,6 +1970,9 @@ gui:
   names-and-more: "{0} and {1} more"
 
 error:
+  changed-meanwhile: "<yellow>Changed in the meantime: <white>{0}</white> is <white>{1}</white> now. It stays that way."
+  nothing-allowed: "<gray>There is nothing here for you"
+  nothing-allowed-why: "<gray>What this page offers needs permissions that you do not have."
   no-permission: "<red>You do not have permission to do that."
 
 common:

@@ -61,6 +61,34 @@ suite('worlds', ({ server, scenario }) => {
     await admin.run('/admin world world gamerule randomTickSpeed 3', t('worlds.result.gamerule-set', 'world', ANY, '3'))
   })
 
+  scenario('taking back a game rule leaves alone what somebody else chose since', async () => {
+    const admin = await server.join('UndoAdmin', { op: true })
+    await admin.open('/admin', t('gui.main-menu.title'))
+    await admin.menu.open(t('menu.core.worlds.name'), t('worlds.gui.home.title'))
+    await admin.menu.open(/^world$/, /^world$/)
+    await admin.menu.open(t('worlds.gui.buttons.gamerules'), t('worlds.gui.gamerules.title', 'world'))
+    const set = async value => {
+      await admin.menu.click(/./, { where: item => item.lore.some(line => /^players_?sleeping_?percentage$/i.test(line)) })
+      ;(await admin.asked()).submit({ value: String(value) })
+    }
+    const since = admin.now()
+    await set(7)
+    await admin.sees(t('worlds.result.gamerule-set', 'world', ANY, '7'), { since })
+    assert.equal(await asleep(), 7)
+    await server.command('admin world world gamerule playersSleepingPercentage 9', t('worlds.result.gamerule-set', 'world', ANY, '9'))
+    await admin.press(t('gui.undo.button'), { since })
+    await admin.sees(t('gui.changed-meanwhile', ANY, '9'), { since })
+    assert.equal(await asleep(), 9)
+
+    // Nobody touched it after this one.
+    await admin.menu.click(t('gui.refresh'))
+    const again = admin.now()
+    await set(100)
+    await admin.press(t('gui.undo.button'), { since: again })
+    await until(async () => await asleep() === 9, { message: 'the rule to be back' })
+    await server.command('admin world world gamerule playersSleepingPercentage 100', t('worlds.result.gamerule-set', 'world', ANY, '100'))
+  })
+
   scenario('a world border takes effect, and one out of range is refused', async () => {
     const admin = await server.join('BorderAdmin', { op: true })
     const size = async () => Number(/(\d+) block/.exec(await server.query('worldborder get'))[1])
@@ -111,11 +139,14 @@ suite('worlds', ({ server, scenario }) => {
   }
 
   /** Asks the game itself, by whichever name this version knows the rule. */
-  async function keepsInventory () {
-    for (const name of ['keep_inventory', 'keepInventory']) {
+  async function rule (...names) {
+    for (const name of names) {
       const found = /currently set to:? (\w+)/.exec(await server.query(`gamerule ${name}`))
-      if (found) return found[1] === 'true'
+      if (found) return found[1]
     }
-    throw new Error('the game knows no such rule')
+    throw new Error(`the game knows no rule ${names}`)
   }
+
+  const keepsInventory = async () => await rule('keep_inventory', 'keepInventory') === 'true'
+  const asleep = async () => Number(await rule('players_sleeping_percentage', 'playersSleepingPercentage'))
 })

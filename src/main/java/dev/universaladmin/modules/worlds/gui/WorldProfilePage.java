@@ -13,7 +13,9 @@ import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.Question;
 import dev.universaladmin.gui.SelectionDialog;
+import dev.universaladmin.gui.UndoableClick;
 import dev.universaladmin.localization.GameNames;
+import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.worlds.WeatherState;
 import dev.universaladmin.modules.worlds.WorldFormat;
 import dev.universaladmin.modules.worlds.WorldProfileSnapshot;
@@ -29,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.OptionalLong;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -171,7 +174,15 @@ public final class WorldProfilePage extends AbstractGuiPage {
 
     private void setSpawn(Player viewer, Location here) {
         ctx.undoable().<SetWorldSpawnInput, SpawnMove>run(viewer, WorldActionIds.SET_SPAWN, SetWorldSpawnInput.at(worldName, here),
-                move -> SetWorldSpawnInput.at(worldName, move.before()), () -> this.open(viewer));
+                move -> SetWorldSpawnInput.at(worldName, move.before()), move -> movedSince(move.after()), () -> this.open(viewer));
+    }
+
+    private Optional<UndoableClick.Other> movedSince(Location expected) {
+        World world = Bukkit.getWorld(worldName);
+        if (world == null || WorldFormat.block(world.getSpawnLocation()).equals(WorldFormat.block(expected))) {
+            return Optional.empty();
+        }
+        return Optional.of(new UndoableClick.Other(MessageKey.of("worlds.gui.field.spawn"), WorldFormat.block(world.getSpawnLocation())));
     }
 
     /** A time of day to choose, or an own one (ADR 0023) - nobody has to know what a tick is. */

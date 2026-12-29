@@ -135,17 +135,18 @@ public final class ProtectionPage extends AbstractGuiPage {
         boolean on = ctx.settings().get(key);
         return changing(mayChange, GuiSwitch.item(messages, icon, on, text("chat.protection.gui.rule", messages.get(name)),
                 switchLore(mayChange, on, List.of(text("chat.protection.gui.surface-hint." + surface)))),
-                click -> toggle(click.viewer(), name, key));
+                click -> set(click.viewer(), name, key, !on));
     }
 
     private GuiButton switchButton(boolean mayChange, SettingKey<Boolean> key, MessageKey name, List<Component> before) {
         boolean on = ctx.settings().get(key);
         return changing(mayChange, GuiSwitch.item(messages, on, text("chat.protection.gui.rule", messages.get(name)), switchLore(mayChange, on, before)),
-                click -> toggle(click.viewer(), name, key));
+                click -> set(click.viewer(), name, key, !on));
     }
 
-    private void toggle(Player viewer, MessageKey subject, SettingKey<Boolean> key) {
-        change(ctx, viewer, subject, Map.of(key, Boolean.toString(!ctx.settings().get(key))), () -> this.open(viewer));
+    /** @param on what the button said it does - not the opposite of what it is by now, if somebody else was faster */
+    private void set(Player viewer, MessageKey subject, SettingKey<Boolean> key, boolean on) {
+        change(ctx, viewer, subject, Map.of(key, Boolean.toString(on)), () -> this.open(viewer));
     }
 
     static void change(ProtectionGuiContext ctx, Player viewer, MessageKey subject, Map<SettingKey<?>, String> values, Runnable afterwards) {

@@ -5,11 +5,9 @@ import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.MessageKey;
-import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import org.bukkit.GameRule;
 import org.bukkit.World;
 
 /**
@@ -61,23 +59,9 @@ public final class SetGameRuleAction implements Action<SetGameRuleInput, WorldCh
             }
             String after = world.getGameRuleValue(rule);
             return ActionResult.success(new WorldChange(world.getName(), rule, before, after),
-                    MessageKey.of("worlds.result.gamerule-set"), world.getName(), name(rule), readable(after), readable(before));
+                    MessageKey.of("worlds.result.gamerule-set"), world.getName(), GameRuleTexts.name(rule),
+                    GameRuleTexts.readable(after), GameRuleTexts.readable(before));
         });
-    }
-
-    /** What the game calls the rule, in the reader's language. */
-    private static Object name(String rule) {
-        GameRule<?> known = GameRule.getByName(rule);
-        return known == null ? rule : MessageService.markup("<lang_or:'" + known.translationKey() + "':'" + rule + "'>");
-    }
-
-    /** "on" and "off" in the reader's language instead of true and false; a number stays one. */
-    private static Object readable(String value) {
-        return switch (String.valueOf(value)) {
-            case "true" -> MessageKey.of("gui.on");
-            case "false" -> MessageKey.of("gui.off");
-            default -> String.valueOf(value);
-        };
     }
 
     /** A server that checks the range of a rule itself refuses by throwing. */

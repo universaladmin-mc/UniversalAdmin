@@ -1967,6 +1967,9 @@ gui:
   names-and-more: "{0} und {1} weitere"
 
 error:
+  changed-meanwhile: "<yellow>Inzwischen geändert: <white>{0}</white> ist jetzt <white>{1}</white>. Dabei bleibt es."
+  nothing-allowed: "<gray>Hier gibt es nichts für dich"
+  nothing-allowed-why: "<gray>Für das, was es auf dieser Seite gibt, fehlen dir die Rechte."
   no-permission: "<red>Du hast keine Berechtigung dafür."
 
 common:
