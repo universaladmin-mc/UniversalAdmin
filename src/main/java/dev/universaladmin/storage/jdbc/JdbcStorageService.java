@@ -7,10 +7,13 @@ import dev.universaladmin.storage.MigrationRunner;
 import dev.universaladmin.storage.StorageException;
 import dev.universaladmin.storage.StorageService;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
+import javax.net.ssl.SSLException;
 import javax.sql.DataSource;
 
 /**
@@ -48,15 +51,46 @@ public final class JdbcStorageService implements StorageService {
     public JdbcStorageService(DatabaseConfig config, Path dataFolder, Logger logger) {
         this.type = config.type();
         health.set(DatabaseHealth.CONNECTING);
+        DataSource created = null;
         try {
-            this.dataSource = DataSourceFactory.create(config, dataFolder);
-            validate(dataSource);
+            created = DataSourceFactory.create(config, dataFolder);
+            validate(created);
             health.set(DatabaseHealth.READY);
         } catch (RuntimeException e) {
             health.set(DatabaseHealth.FAILED);
+            closePool(created);
+            if (config.type() == DatabaseType.MYSQL && config.ssl() && aboutEncryption(e)) {
+                logger.severe("The database refused an encrypted connection with a verified certificate (database.ssl: true "
+                        + "in config.yml). If the database server has no certificate or a self-signed one - most do, unless "
+                        + "someone set it up - use database.ssl: false. See docs/user/database.md.");
+            }
             throw e;
         }
+        this.dataSource = created;
         this.migrationRunner = new MigrationRunner(dataSource, logger);
+    }
+
+    /** Whether {@code error} is about {@code database.ssl}, as far as the driver tells. */
+    static boolean aboutEncryption(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            String message = String.valueOf(cause.getMessage()).toLowerCase(Locale.ROOT);
+            if (cause instanceof GeneralSecurityException || cause instanceof SSLException
+                    || message.contains("ssl") || message.contains("certificat")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A pool nobody will use: without this its threads would keep trying to connect until the server stops. */
+    private static void closePool(DataSource dataSource) {
+        if (dataSource instanceof AutoCloseable closeable) {
+            try {
+                closeable.close();
+            } catch (Exception ignored) {
+                // The reason it is not used is reported by the caller.
+            }
+        }
     }
 
     private static void validate(DataSource dataSource) {

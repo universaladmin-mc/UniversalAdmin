@@ -56,7 +56,9 @@ public final class ModuleManager {
      * Runs {@link Module#onLoad} for every {@code DISCOVERED} module, in
      * dependency order. A module whose declared dependency was never
      * registered at all, or whose {@code onLoad} throws, becomes
-     * {@link ModuleState#FAILED} and is skipped by {@link #enableAll()}.
+     * {@link ModuleState#FAILED} and is skipped by {@link #enableAll()}. That
+     * includes a {@link LinkageError}: an extension built against another API
+     * version, or an API this Paper version does not have.
      *
      * @throws IllegalStateException if the declared module graph contains a dependency cycle
      */
@@ -76,9 +78,10 @@ public final class ModuleManager {
             try {
                 module.onLoad(context);
                 registry.transition(id, ModuleState.LOADED);
-            } catch (Exception e) {
+            } catch (Exception | LinkageError e) {
                 logger.log(Level.SEVERE, "Module " + id + " failed to load - marking it FAILED.", e);
                 registry.transition(id, ModuleState.FAILED);
+                context.resources().closeAll(logger);
             }
         }
     }
@@ -106,7 +109,7 @@ public final class ModuleManager {
                 registry.transition(id, ModuleState.ENABLED);
                 enabledOrder.add(id);
                 logger.info(() -> module.descriptor().displayName() + " module enabled (" + id + ")");
-            } catch (Exception e) {
+            } catch (Exception | LinkageError e) {
                 logger.log(Level.SEVERE, "Module " + id + " failed to enable - marking it FAILED.", e);
                 registry.transition(id, ModuleState.FAILED);
                 // Release anything the module managed to register before it threw,
@@ -129,7 +132,7 @@ public final class ModuleManager {
             ModuleContext context = contexts.get(id);
             try {
                 module.onDisable(context);
-            } catch (Exception e) {
+            } catch (Exception | LinkageError e) {
                 logger.log(Level.SEVERE, "Module " + id + " threw while disabling - continuing cleanup.", e);
             } finally {
                 context.resources().closeAll(logger);
@@ -171,7 +174,7 @@ public final class ModuleManager {
             enabledOrder.add(id);
             logger.info(() -> module.descriptor().displayName() + " module enabled (" + id + ")");
             return ModuleState.ENABLED;
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             logger.log(Level.SEVERE, "Module " + id + " failed to start - marking it FAILED.", e);
             registry.transition(id, ModuleState.FAILED);
             context.resources().closeAll(logger);
@@ -199,7 +202,7 @@ public final class ModuleManager {
         ModuleContext context = contexts.get(id);
         try {
             module.onDisable(context);
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             logger.log(Level.SEVERE, "Module " + id + " threw while disabling - continuing cleanup.", e);
         } finally {
             context.resources().closeAll(logger);
