@@ -60,7 +60,12 @@ export class Crawler {
     await until(async () => {
       page = await this.server.gallery('page', this.player.name, ++this.asked)
       if (this.player.form) return true
-      if (!page) return !this.menu.isOpen
+      if (!page) {
+        // A form closes the menu before it comes itself.
+        if (this.menu.isOpen) return false
+        await this.server.tick()
+        return !this.player.form && !this.menu.isOpen
+      }
       if (!this.menu.isOpen || !this.menu.filled || this.menu.item(this.text('gui.loading'))) return false
       // Nothing was drawn between the question and the answer.
       const seen = JSON.stringify(this.#snapshot())
@@ -137,7 +142,8 @@ export class Crawler {
     this.clicks++
     this.player.form = null
     await this.menu.clickSlot(slot, { right })
-    // Until the click has arrived and the server has gone through a whole tick.
+    // Until the click has arrived and the server has gone through whole ticks: a form or an answer may come one later.
+    await this.server.tick()
     await this.server.tick()
     let seen = await this.look()
     if (answers && seen.form) {
