@@ -194,8 +194,9 @@ class AuditEntriesTest {
         SettingsService settings = mock(SettingsService.class);
         when(settings.get(any())).thenAnswer(call -> registry.get((SettingKey<?>) call.getArgument(0))
                 .map(SettingDefinition::defaultValue).orElse(null));
-        Plugin plugin = mock(Plugin.class, RETURNS_DEEP_STUBS);
-        when(plugin.namespace()).thenReturn("universaladmin");
+        // namespace() by its name: the oldest supported Paper does not have it yet.
+        Plugin plugin = mock(Plugin.class, call -> call.getMethod().getName().equals("namespace")
+                ? "universaladmin" : RETURNS_DEEP_STUBS.answer(call));
         when(plugin.getName()).thenReturn("UniversalAdmin");
         UniversalAdmin platform = mock(UniversalAdmin.class, RETURNS_DEEP_STUBS);
         when(platform.actions()).thenReturn(actions);
