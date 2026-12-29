@@ -105,6 +105,11 @@ tasks.named<ShadowJar>("shadowJar") {
     // native code either, so both relocate safely.
     relocate("org.mariadb", "$shadePrefix.mariadb")
     relocate("com.zaxxer.hikari", "$shadePrefix.hikari")
+    // The server brings SLF4J. A second, older copy in here is one an
+    // extension's library can pick up by mistake.
+    dependencies {
+        exclude(dependency("org.slf4j:.*"))
+    }
     // Both JDBC drivers are loaded reflectively by HikariCP
     // (HikariConfig#setDriverClassName -> Class.forName(...)), which
     // minimize()'s static-reachability analysis cannot see - left
@@ -143,7 +148,9 @@ val verifyShadedJarDrivers = tasks.register<JavaExec>("verifyShadedJarDrivers") 
     // that ambiguity unless both are named explicitly, even though
     // shadowJar already depends on jar and runs after it.
     dependsOn(tasks.jar, tasks.named("shadowJar"), tasks.compileTestJava)
-    classpath = files(tasks.named("shadowJar")) + sourceSets.test.get().output
+    // SLF4J comes from the server, not from the jar.
+    classpath = files(tasks.named("shadowJar")) + sourceSets.test.get().output +
+            sourceSets.main.get().compileClasspath.filter { it.name.startsWith("slf4j-api") }
     mainClass.set("dev.universaladmin.storage.jdbc.ShadedJarDriverSmokeTestMain")
 }
 

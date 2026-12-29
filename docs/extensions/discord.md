@@ -31,7 +31,7 @@ server's `libraries` folder - the server needs internet access for that.
 1. **Create the bot:** [Discord Developer Portal](https://discord.com/developers/applications)
    → **New Application** (name it e.g. "UniversalAdmin") → **Bot** →
    **Reset Token**, copy the token. On the same page switch on
-   **Message Content Intent** (needed to read the staff chat channel).
+   **Message Content Intent** (only needed for the staff chat channel).
 2. **Invite it:** **OAuth2 → URL Generator**, scopes `bot` and
    `applications.commands`, bot permissions *View Channels*, *Send
    Messages*, *Embed Links*, *Read Message History*, *Add Reactions*. Open
@@ -74,7 +74,7 @@ chat message is checked against those nodes exactly like in game - a
 moderator role with `universaladmin.moderation.mute` but not
 `universaladmin.moderation.ban` can `/mute` but not `/ban`. Members without
 a listed role can do nothing. In the audit log and in game they appear as
-`Discord:<name>`.
+`Discord:<display name> (<account>)`.
 
 ### Slash commands
 
@@ -109,7 +109,7 @@ Every new report appears in the reports channel with **Claim**,
 **Resolve** and **Reject** buttons (needs `universaladmin.reports.manage`);
 Resolve and Reject ask for an optional note. The card shows who is handling
 the report and is closed when the report is - also when that happens in
-game.
+game, on the server the bot runs on.
 
 ### Networks
 
@@ -159,13 +159,13 @@ share one channel.
   is escaped, so it cannot format Discord messages either.
 - **Secrets stay secret:** the webhook URL and the bot token are never
   logged or shown in game; only `https://discord.com/api/webhooks/...` URLs
-  are accepted.
+  (also `/api/v10/webhooks/...`) are accepted.
 - **Everything is checked and audited:** the bot has no powers of its own -
   it runs commands as the Discord member, with the permissions their roles
   grant.
 - **No lag:** Discord traffic runs on background threads. If Discord is
-  down, messages are dropped with a warning in the console - the server is
-  never affected.
+  down, messages wait and are sent again later, with a warning in the
+  console - the server is never affected.
 
 ## Commands
 

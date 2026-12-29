@@ -125,7 +125,8 @@ public final class PlayerCommands {
                 invocation.usage(this);
                 return;
             }
-            invocation.withPlayer(0, target -> players.snapshot(target.id()).whenComplete((snapshot, error) -> {
+            Player viewer = invocation.sender() instanceof Player player ? player : null;
+            invocation.withPlayer(0, target -> players.snapshot(target.id(), viewer).whenComplete((snapshot, error) -> {
                 if (error != null) {
                     invocation.reply("command.error.internal");
                 } else if (snapshot.isEmpty()) {
