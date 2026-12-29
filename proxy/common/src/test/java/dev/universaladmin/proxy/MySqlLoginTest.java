@@ -13,6 +13,8 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.sql.SQLInvalidAuthorizationSpecException;
+import java.sql.SQLTransientConnectionException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -128,5 +130,14 @@ class MySqlLoginTest {
     @Test
     void otherErrorsAreShownAsTheyAre() {
         assertEquals("Access denied", MySqlLogin.reason(new SQLException("Access denied", "28000")));
+    }
+
+    @Test
+    void whatTheDatabaseAnsweredCountsAndNotThatThePoolHasNoConnection() {
+        SQLException denied = new SQLInvalidAuthorizationSpecException("Access denied for user 'ua'@'localhost'", "28000");
+        String waited = "pool - Connection is not available, request timed out after 5017ms";
+
+        assertEquals("Access denied for user 'ua'@'localhost'", MySqlLogin.reason(new SQLTransientConnectionException(waited, "28000", denied)));
+        assertEquals(waited, MySqlLogin.reason(new SQLTransientConnectionException(waited)));
     }
 }

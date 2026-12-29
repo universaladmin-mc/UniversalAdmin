@@ -39,10 +39,9 @@ onDatabase('mysql-proxies', { config: { 'network.enabled': true, 'network.server
       assert.equal((await plugin.check(settings, ['MaintGuest'])).players.MaintGuest, 'welcome')
     }, { skip: plugin.missing })
 
-    if (plugin.missing) continue
-    scenario.knownBug(`the plugin for ${name} says when the password is wrong`, 'the log only says that no connection is available', async () => {
+    scenario(`the plugin for ${name} says when the password is wrong`, async () => {
       const { warnings } = await plugin.check({ ...settings, password: 'not the password' }, [])
       assert.match(warnings.join('\n'), /Access denied for user/)
-    })
+    }, { skip: plugin.missing })
   }
 })
