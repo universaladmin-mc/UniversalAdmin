@@ -1,6 +1,7 @@
 package dev.universaladmin.proxy;
 
 import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
 import java.util.regex.Pattern;
 
 /**
@@ -38,7 +39,8 @@ final class MySqlLogin {
 
     /**
      * Why the database could not be asked, for the log and the status command.
-     * A pool that cannot log in only says that no connection was available.
+     * A pool that cannot log in only says that no connection was available; what
+     * the database answered is behind that.
      */
     static String reason(Throwable error) {
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {
@@ -47,6 +49,7 @@ final class MySqlLogin {
                 return NEEDS_SERVER_KEY;
             }
         }
-        return error.getMessage();
+        return error instanceof SQLTransientConnectionException && error.getCause() instanceof SQLException answer
+                ? answer.getMessage() : error.getMessage();
     }
 }

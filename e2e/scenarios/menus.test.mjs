@@ -1,7 +1,7 @@
 import { MINECRAFT_VERSION } from '../lib/config.mjs'
 import { ANY, appearsIn, assert, de, equals, foreignTo, sleep, stays, suite, t, until } from '../lib/harness.mjs'
 
-const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'ranks', 'schedule', 'alerts', 'settings']
+const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'schedule', 'alerts', 'settings']
 const TITLES = {
   players: 'players.gui.home.title',
   moderation: 'moderation.gui.home.title',
@@ -14,7 +14,6 @@ const TITLES = {
   whitelist: 'whitelist.gui.home.title',
   performance: 'performance.gui.home.title',
   'audit-log': 'audit.gui.title',
-  ranks: 'ranks.gui.title',
   schedule: 'schedule.gui.title',
   alerts: 'alerts.gui.title',
   settings: 'settings.gui.home.title'
@@ -29,6 +28,10 @@ suite('menus', ({ server, scenario }) => {
       assertClean(`the page "${admin.menu.title}"`, admin.menu.texts)
       await main.open(t('gui.back'), t('gui.main-menu.title'))
     }
+    // The ranks are one click further, behind what the rights of the staff have to do with.
+    await main.open(t('team.help.button'), t('team.help.title'))
+    await main.open(t('team.help.ranks'), t('ranks.gui.title'))
+    assertClean(`the page "${admin.menu.title}"`, admin.menu.texts)
   })
 
   scenario('heads in an open menu do not ask Mojang for their skins again and again', async () => {
@@ -54,6 +57,65 @@ suite('menus', ({ server, scenario }) => {
     }
     await guest.run('/admin', /./)
     assert.ok(!guest.menu.isOpen)
+  })
+
+  scenario('one permission is enough for the page it belongs to, and the page shows only that part', async () => {
+    const parts = [
+      ['chat.protection.violations', 'chat', ['chat.protection.gui.violations']],
+      ['chat.protection.view', 'chat', ['chat.gui.protection']],
+      ['chat.staff', 'chat', ['chat.gui.staffchat']],
+      ['chat.manage', 'chat', ['chat.gui.open', 'chat.gui.slowmode', 'chat.gui.clear']],
+      ['server.broadcast', 'server', ['server.gui.home.row.broadcast', 'server.gui.home.broadcast-message',
+        'server.gui.home.broadcast-title', 'server.gui.home.broadcast-actionbar']],
+      ['server.maintenance', 'server', ['server.gui.home.row.maintenance', 'server.gui.maintenance.switch']],
+      ['server.restart', 'server', ['server.gui.home.row.lifecycle', 'server.gui.home.restart', 'server.gui.home.cancel']],
+      ['doctor', 'server', ['server.gui.home.doctor']],
+      ['whitelist.add', 'whitelist', ['whitelist.gui.row.server', 'whitelist.gui.home.add']],
+      ['nick.see', 'nick', ['nick.gui.none-active']]
+    ]
+    const helper = await server.join('MenuParts', { permissions: ['menu.open'] })
+    for (const [permission, module, expected] of parts) {
+      await server.permission('MenuParts', permission, true)
+      await helper.open('/admin', t('gui.main-menu.title'))
+      const offered = MODULES.filter(name => helper.menu.item(t(`menu.core.${name}.name`)))
+      // Everybody who may open the menu chooses their own alerts.
+      assert.deepEqual(offered, [module, 'alerts'], permission)
+      await helper.menu.open(t(`menu.core.${module}.name`), t(TITLES[module]))
+      const shown = helper.menu.items.filter(item => item.slot >= 9).map(item => item.name)
+      assert.equal(shown.length, expected.length, `${permission}: ${shown}`)
+      for (const key of expected) {
+        assert.ok(shown.some(name => appearsIn(t(key), name)), `${permission}: ${key} in ${shown}`)
+      }
+      if (permission === 'chat.protection.violations') {
+        await helper.menu.open(t('chat.protection.gui.violations'), t('chat.protection.gui.violations-title'))
+      }
+      await server.permission('MenuParts', permission, false)
+    }
+  })
+
+  scenario('a page that has nothing for somebody says so instead of being empty', async () => {
+    await server.join('NothingGuest')
+    const helper = await server.join('NothingHelper', { permissions: ['menu.open', 'players.view', 'moderation.use'] })
+    const { menu } = helper
+    await helper.open('/admin player NothingGuest', 'NothingGuest')
+    await menu.open(t('players.gui.profile.actions'), t('players.gui.actions.title', 'NothingGuest'))
+    await menu.find(t('gui.nothing-allowed'))
+    assert.deepEqual(menu.items.filter(item => item.slot >= 9).map(item => item.name).length, 1, String(menu))
+
+    // With players.view there would be the way to the profile.
+    await server.permission('NothingHelper', 'players.view', false)
+    await helper.open('/admin moderate NothingGuest', t('moderation.gui.moderate.title', 'NothingGuest'))
+    await menu.find(t('gui.nothing-allowed'))
+
+    // Something is in force, but it is not theirs to lift.
+    await server.permission('NothingHelper', 'moderation.unban', true)
+    await server.command('mute NothingGuest shouting', t('moderation.result.mute', 'NothingGuest', 'shouting'))
+    await helper.open('/admin moderate NothingGuest', t('moderation.gui.moderate.title', 'NothingGuest'))
+    await menu.find(t('moderation.gui.moderate.nothing-to-lift'))
+    await server.permission('NothingHelper', 'moderation.unmute', true)
+    await menu.click(t('gui.refresh'))
+    await menu.gone(t('moderation.gui.moderate.nothing-to-lift'))
+    await server.command('unmute NothingGuest', t('moderation.result.unmute', 'NothingGuest', 1))
   })
 
   async function openWorld (player) {
@@ -99,11 +161,13 @@ suite('menus', ({ server, scenario }) => {
       const admin = await server.join('LeftThePage', { op: true })
       const main = t('gui.main-menu.title')
       const openMain = () => admin.open('/admin', main)
-      const setSpawn = () => admin.menu.clickSlot(admin.menu.items.find(item =>
-        item.lore.some(line => appearsIn(t('worlds.gui.buttons.set-spawn'), line))).slot)
+      const setSpawn = async () => {
+        await admin.menu.open(t('worlds.gui.buttons.set-spawn'), t('worlds.gui.spawn.title', 'world'))
+        await admin.menu.click(t('worlds.gui.spawn.confirm'))
+      }
       const setTime = async () => {
         await admin.menu.click(CLOCK)
-        ;(await admin.asked(t('worlds.gui.buttons.set-time'))).submit({ value: '6000' })
+        ;(await admin.asked(t('worlds.gui.buttons.set-time'))).submit({ own: '6000' })
       }
       const SPAWN_SET = t('worlds.result.spawn-set', ANY, ANY)
       const ways = [
@@ -145,8 +209,8 @@ suite('menus', ({ server, scenario }) => {
         await admin.menu.open(t('menu.core.audit-log.name'), t('audit.gui.title'))
         await admin.menu.open(t('audit.gui.filter.open'), t('audit.gui.filter.page-title'))
         return async () => {
-          await admin.menu.click(t('audit.gui.filter.enter-actor'))
-          ;(await admin.asked(t('audit.gui.filter.enter-actor'))).submit({ value: 'NobodyKnowsMe' })
+          await admin.menu.click(t('audit.gui.filter.who-all'))
+          ;(await admin.asked(t('audit.gui.filter.who-title'))).submit({ value: 'NobodyKnowsMe' })
         }
       }
     }
@@ -175,7 +239,7 @@ suite('menus', ({ server, scenario }) => {
     await openWorld(admin)
     await forward(t('worlds.result.time-set', ANY, ANY, ANY), async () => {
       await admin.menu.click(CLOCK)
-      ;(await admin.asked(t('worlds.gui.buttons.set-time'))).submit({ value: '6000' })
+      ;(await admin.asked(t('worlds.gui.buttons.set-time'))).submit({ own: '6000' })
     })
     await admin.menu.shown(/^world$/)
 
@@ -197,10 +261,98 @@ suite('menus', ({ server, scenario }) => {
     await admin.menu.open(t('menu.core.performance.name'), t('performance.gui.home.title'))
     await admin.menu.open(t('performance.gui.home.entities-nav'), t('performance.gui.entities.title'))
     await forward(t('performance.result.entities-cleared', ANY, ANY, ANY), async () => {
-      await admin.menu.open(t('performance.gui.entities.clear-all'), t('performance.gui.entities.clear-all'))
-      await admin.menu.click(t('gui.confirm'))
+      await admin.menu.open(t('performance.gui.entities.group.all.name', ANY), t('performance.gui.entities.group.all.ask', ANY))
+      // The question begins with the same word as the button, and goes on after the number.
+      await admin.menu.click(t('performance.gui.entities.clear-confirm', ANY), { where: item => /\d$/.test(item.name) })
     })
     await admin.menu.shown(t('performance.gui.entities.title'))
+  })
+
+  scenario('below an icon there is our text only, whatever item it is', async () => {
+    const lines = await gameLines(server, 'icons')
+    // Nothing hides the lines of these two, so they are no icons for a menu.
+    const known = /^(\w+_SMITHING_TEMPLATE|DISC_FRAGMENT_5): /
+    assert.ok(lines.some(line => known.test(line)), `the check itself finds nothing any more: ${lines}`)
+    assert.deepEqual(lines.filter(line => !known.test(line)), [])
+  })
+
+  scenario('the profile of a player and the actions behind it say below every button what it does', async () => {
+    const admin = await server.join('ToldAdmin', { op: true })
+    await server.join('ToldGuest')
+    // Two buttons with one picture are told apart by reading only. Heads differ by whose they are.
+    const pictures = () => admin.menu.items.filter(({ name, type }) => name && type !== 'player_head' && !type.endsWith('_stained_glass_pane'))
+      .map(({ type }) => type)
+    const twice = () => pictures().filter((type, index, all) => all.indexOf(type) !== index)
+    await admin.open('/punish ToldGuest', t('moderation.gui.moderate.title', 'ToldGuest'))
+    assert.deepEqual(twice(), [])
+    await admin.menu.open(t('moderation.gui.moderate.profile', 'ToldGuest'), /^ToldGuest$/)
+    // The numbers are looked up after the page is drawn, and bring an item of their own.
+    await admin.menu.find(t('moderation.gui.moderate.history-count', 0))
+    const everywhere = ['gui.back', 'gui.home', 'gui.close', 'gui.refresh'].map(key => t(key))
+    // In slot 4 is whose profile this is.
+    const silent = () => admin.menu.items.filter(({ slot, name, lore, type }) =>
+      slot !== 4 && name && lore.length === 0 && !type.endsWith('_stained_glass_pane') && !everywhere.some(text => equals(text, name)))
+    assert.deepEqual(silent().map(item => item.name), [])
+    assert.deepEqual(twice(), [])
+    const where = await admin.menu.find(t('players.gui.profile.info.where', 'world'))
+    assert.ok(!where.lore.some(line => line.startsWith(`${t('players.gui.field.world')}:`)), `the world twice: ${where.lore.join(' | ')}`)
+    await admin.menu.open(t('players.gui.profile.actions'), t('players.gui.actions.title', 'ToldGuest'))
+    assert.deepEqual(silent().map(item => item.name), [])
+  })
+
+  scenario('an extension whose button throws does not take the profile away, and is in the log once', async () => {
+    const admin = await server.join('BrokenAdmin', { op: true })
+    await server.join('BrokenGuest')
+    // Both places for extensions on a profile are taken by one that throws, the third is not there at all.
+    for (const part of ['visible', 'icon', 'click']) assert.equal(await server.query(`e2e broken ${part}`), '')
+    try {
+      for (let round = 0; round < 2; round++) {
+        await admin.open('/punish BrokenGuest', t('moderation.gui.moderate.title', 'BrokenGuest'))
+        await admin.menu.open(t('moderation.gui.moderate.profile', 'BrokenGuest'), /^BrokenGuest$/)
+        for (const kind of ['kick', 'ban', 'freeze']) await admin.menu.find(t(`moderation.gui.moderate.${kind}`))
+        await admin.menu.find(t('gui.broken.name'))
+        assert.equal(admin.menu.item('Broken visible'), undefined)
+      }
+      const clicked = admin.now()
+      await admin.menu.click('Broken click')
+      await admin.sees(t('gui.broken.click'), { since: clicked })
+    } finally {
+      for (const part of ['visible', 'icon', 'click']) await server.query(`e2e broken ${part} off`)
+    }
+    // Only now: a command's answer comes after everything that was logged before it.
+    const logged = server.takeProblems()
+    for (const part of ['visible', 'icon', 'click']) {
+      assert.equal(logged.filter(text => text.includes(`Profile button e2e:broken-${part} failed`)).length, 1, `the warning about "${part}"`)
+    }
+    assert.equal(logged.length, 3, logged.join('\n'))
+  })
+
+  scenario('with twelve extensions nothing is missing from the main menu and the settings', async () => {
+    const admin = await server.join('ManyAdmin', { op: true })
+    assert.equal(await server.query('e2e extensions 12'), '')
+    try {
+      const { menu } = admin
+      const rest = async title => {
+        const seen = menu.names.filter(name => name.startsWith('Extra '))
+        await menu.open(t('gui.more-buttons', ANY), title)
+        return [...seen, ...menu.names.filter(name => name.startsWith('Extra '))]
+      }
+      const twelve = Array.from({ length: 12 }, (_, i) => `Extra ${i + 1}`).sort()
+
+      await admin.open('/admin', t('gui.main-menu.title'))
+      // The last group still has its row, with the way to the settings.
+      for (const name of [t('menu.core.server.name'), t('menu.core.settings.name'), t('gui.help.button')]) await menu.find(name)
+      assert.deepEqual((await rest(t('gui.main-menu.group.players'))).sort(), twelve)
+      await menu.open('Extra 12', t('team.help.title'))
+      await menu.open(t('gui.back'), t('gui.main-menu.group.players'))
+      await menu.open(t('gui.back'), t('gui.main-menu.title'))
+
+      await menu.open(t('menu.core.settings.name'), t('settings.gui.home.title'))
+      assert.deepEqual((await rest(t('settings.gui.home.group.extensions'))).sort(), twelve)
+      await menu.open('Extra 12', t('settings.gui.section.title', 'Extra 12'))
+    } finally {
+      await server.restart()
+    }
   })
 
   // Later versions leave a menu open when its player is teleported: there this would prove nothing.
@@ -219,6 +371,9 @@ suite('menus', ({ server, scenario }) => {
     })
   }
 
+  // The page with the updates opens like any other, and says that GitHub cannot be reached from here.
+  server.allowError(/Could not check UniversalAdmin for updates/)
+
   scenario('every page and form behind the menus opens without an error', async () => {
     await fill(server, 'en')
     const crawler = new Crawler(await server.join('Crawl_en', { op: true }), t)
@@ -226,7 +381,8 @@ suite('menus', ({ server, scenario }) => {
     crawler.report()
     assert.ok(crawler.pages.size > 40, `only ${crawler.pages.size} pages: ${[...crawler.pages].join(', ')}`)
     assert.ok(crawler.forms.size > 12, `only ${crawler.forms.size} forms: ${[...crawler.forms].join(', ')}`)
-  })
+    // It clicks more than 300 times: two to four minutes, and more with every new page.
+  }, { times: 3 })
 
   scenario('a German game gets German pages only, on a server that speaks English', async () => {
     await fill(server, 'de')
@@ -235,8 +391,14 @@ suite('menus', ({ server, scenario }) => {
     await crawler.run()
     crawler.report()
     assert.ok(crawler.pages.size > 25, `only ${crawler.pages.size} pages: ${[...crawler.pages].join(', ')}`)
-  })
+  }, { times: 2 })
 })
+
+/** The tooltips in which the game says something below our text, "MATERIAL: line | line" - see the helper plugin. */
+async function gameLines (server, command) {
+  // The server may be logging something else at the same time, such as a skin it cannot look up.
+  return (await server.query(`e2e ${command}`)).split('\n').filter(line => /^[A-Z][A-Z0-9_]*: .* \| /.test(line))
+}
 
 /** The time on the page of a world, e.g. "Time: 12:00". */
 const CLOCK = new RegExp(`^${t('worlds.gui.field.time').pattern}: `)
@@ -290,7 +452,7 @@ class Crawler {
       'gui.close', 'gui.back', 'gui.home', 'gui.refresh', 'gui.loading', 'gui.confirm', 'gui.cancel',
       'gui.next-page', 'gui.previous-page', 'gui.page-indicator',
       // Takes the own inventory (and with it the way back) or moves the crawler away from the menu.
-      'moderation.gui.home.staffmode-enter'
+      'moderation.gui.home.staffmode'
     ].map(key => texts(key))
     this.never.push(texts('gui.main-menu.toggle-off', texts('moderation.toggle.staff-mode')))
     // The world stays peaceful: a monster that kills the crawler closes the menu.
@@ -319,10 +481,12 @@ class Crawler {
   /** Everything worth a click on the page that is open now, then on to what it leads to. */
   async #visit (path) {
     assertClean(`the page "${this.menu.title}"`, this.menu.texts, this.foreign)
-    const kind = this.#kind(this.menu.title)
+    assert.deepEqual(await gameLines(this.player.server, `tooltips ${this.player.name}`), [],
+      `lines of the game in a tooltip on the page "${this.menu.title}"`)
+    const kind = this.#page
     this.pages.add(kind)
     if (path.length >= this.depth) return
-    for (const name of this.#candidates(kind)) {
+    for (const name of this.#candidates()) {
       if (!await this.#goTo(path, kind)) return
       await this.#click(name, path, kind)
     }
@@ -333,10 +497,18 @@ class Crawler {
     return title.replace(/(?:Seed|Other|Crawl)_\w+/g, '*').replace(/MenuAdmin|MenuHelper|MenuGuest/g, '*').replace(/#\d+/g, '#').replace(/world\w*/, 'world')
   }
 
-  #candidates (kind) {
+  /** The page that is open. The settings of the chat are not the page of the chat, although both are called that. */
+  get #page () { return this.#kind(this.menu.title) + (this.#showsSettings ? ' (settings)' : '') }
+
+  /** Every setting ends with where it is in config.yml. */
+  get #showsSettings () { return this.menu.items.some(item => /^[a-z-]+(\.[a-z0-9-]+)+$/.test(item.lore.at(-1) ?? '')) }
+
+  #candidates () {
+    // A question: the button beside "cancel" is named after what it does.
+    if (this.menu.item(this.t('gui.cancel'))) return []
     const items = this.menu.items.filter(item => item.slot !== 4 && !this.never.some(text => appearsIn(text, item.name)))
     // Settings have a test of their own; changing all of them here would change what the crawl sees.
-    if (appearsIn(this.t('settings.gui.section.title', ANY), kind)) return items.slice(0, 1).map(item => item.name)
+    if (this.#showsSettings) return items.slice(0, 1).map(item => item.name)
     // One or two entries stand for a whole list.
     const list = this.menu.item(this.t('gui.page-indicator'))
     let entries = 0
@@ -346,7 +518,7 @@ class Crawler {
   /** Back to the page at the end of `path`, from wherever the last click led. */
   async #goTo (path, kind) {
     this.player.form?.cancel()
-    if (this.menu.isOpen && this.#kind(this.menu.title) === kind) return true
+    if (this.menu.isOpen && this.#page === kind) return true
     await this.#home()
     for (const step of path) {
       const item = this.menu.item(step)
@@ -357,7 +529,7 @@ class Crawler {
       await until(() => this.menu.isOpen && this.menu.filled && this.menu.title !== before && !this.menu.item(this.t('gui.loading')),
         { message: () => `the page behind "${step}". ${this.menu}` })
     }
-    return this.#kind(this.menu.title) === kind
+    return this.#page === kind
   }
 
   async #click (name, path, kind) {
@@ -388,7 +560,7 @@ class Crawler {
       return
     }
     if (this.menu.isOpen && this.menu.title !== title) {
-      const next = this.#kind(this.menu.title)
+      const next = this.#page
       if (!this.pages.has(next) && next !== kind) await this.#visit([...path, name])
     }
   }

@@ -34,8 +34,7 @@ public record ActionContext(Actor actor, Source source, PlayerRef asked) {
      * @since 2.6
      */
     public String nameFor(UUID playerId, String realName) {
-        return asked != null && asked.id().equals(playerId) && !PlayerNames.mayKnow(actor, playerId)
-                ? asked.name() : PlayerNames.shownTo(actor, playerId, realName);
+        return PlayerNames.inRecordOf(actor, asked, playerId, realName);
     }
 
     /**
@@ -46,6 +45,6 @@ public record ActionContext(Actor actor, Source source, PlayerRef asked) {
      * @since 2.6
      */
     public boolean hides(UUID playerId) {
-        return asked != null && asked.id().equals(playerId) && PlayerNames.hiddenFrom(actor, asked);
+        return asked != null && asked.id().equals(playerId) && PlayerNames.isBehindNick(actor, asked);
     }
 }

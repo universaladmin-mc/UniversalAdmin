@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (1.6.0)
+Accepted (1.6.0). `/admin update` shows what is new and installs it after a
+confirmation since 2.6.0, see [0043](0043-updates-are-shown-first.md).
 
 ## Context
 
@@ -68,7 +69,8 @@ own releases, own changelog - grouped like the Modrinth collection.
 - Installations up to 1.10.0 only know the rule "same major version": 2.0.0
   tells their staff and waits for one `/admin update`.
 - An extension released on its own can need a newer UniversalAdmin; it says
-  so in its version check at start (`UniversalAdminProvider.supports`) and its Modrinth dependency.
+  so in its version check at start (`UniversalAdminProvider.supports`) and its Modrinth dependency,
+  since 2.6.0 also in its release ([0043](0043-updates-are-shown-first.md)).
 - The documentation stays in the core repository; each extension's own
   repository links to its page.
 

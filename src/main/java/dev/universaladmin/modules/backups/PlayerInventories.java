@@ -42,7 +42,7 @@ public interface PlayerInventories {
     /**
      * Whether the staff member {@code viewerId} may not know that the player
      * is online, here or on another server of the network: vanished for them,
-     * or nicked and called by the real name ({@link PlayerNames#hiddenFrom}).
+     * or nicked and called by the real name ({@link PlayerNames#isBehindNick(Player, PlayerRef)}).
      * {@code null} is the console, which sees everyone.
      */
     boolean hidden(PlayerRef player, UUID viewerId);

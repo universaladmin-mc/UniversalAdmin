@@ -29,6 +29,8 @@ repositories {
     maven("https://repo.papermc.io/repository/maven-public/") { name = "papermc" }
 }
 
+val log4jVersion = "2.25.4"
+
 dependencies {
     // The public extension API (api/) - shaded into the plugin jar
     // unrelocated, because extensions compile against these exact class
@@ -37,6 +39,12 @@ dependencies {
 
     // Paper API - provided by the server at runtime, never shaded.
     compileOnly("io.papermc.paper:paper-api:${property("paperApiVersion")}")
+
+    // The server's own logging library, never shaded: HikariCP writes to it
+    // directly, past the plugin's logger, and only a filter in there keeps an
+    // outage of the database one message (storage/jdbc/PoolLog).
+    compileOnly("org.apache.logging.log4j:log4j-core:$log4jVersion")
+    testImplementation("org.apache.logging.log4j:log4j-core:$log4jVersion")
 
     // Storage: SQLite is the default database, bundled and shaded into the
     // plugin jar because Paper does not provide a JDBC driver.
@@ -201,12 +209,14 @@ val binaryCompatibility = tasks.register("binaryCompatibility") {
     val java25 = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) }
     val checker = layout.projectDirectory.file("gradle/binary-check/BinCheck.java").asFile
     val output = layout.buildDirectory.dir("binary-check")
+    // Part of every server, but not of the API.
+    val log4j = sourceSets.main.get().compileClasspath.filter { it.name.startsWith("log4j-core") }
     doLast {
         binaryCompatibilityApis.forEach { version ->
             val api = configurations.detachedConfiguration(dependencies.create("io.papermc.paper:paper-api:$version")).resolve()
             val list = output.get().file("paper-api-$version.txt").asFile
             list.parentFile.mkdirs()
-            list.writeText(api.joinToString("\n") { it.absolutePath })
+            list.writeText((api + log4j).joinToString("\n") { it.absolutePath })
             val result = providers.exec {
                 commandLine(java25.get().executablePath.asFile.absolutePath, checker.absolutePath,
                         pluginJar.get().asFile.absolutePath, list.absolutePath)
@@ -240,16 +250,20 @@ tasks.register("printVersion") {
 // one on their own (GitHubRelease#installsOnItsOwnOver) - only when
 // gradle.properties has a line for this major version, so a release with
 // breaking changes is protected by default. Part of `assemble`, so a mistake
-// in that line fails every build and not first the release.
+// in that line fails every build and not first the release. In the same folder
+// needs-universaladmin-<extension>-<version>.txt for every extension that this
+// version leaves behind (GitHubRelease#oldestExtension).
 val autoUpdateMarker = tasks.register("autoUpdateMarker") {
     group = "distribution"
-    description = "Writes auto-update-from-<version>.txt if this major version may replace an older one automatically."
+    description = "Writes the release assets that tell the update check what this version may replace and what it needs."
     val releaseVersion = project.version.toString()
     val key = "autoUpdateFrom." + releaseVersion.substringBefore('.')
     val oldest = providers.gradleProperty(key).map { it.trim() }.orElse("")
+    val oldestExtensions = providers.gradlePropertiesPrefixedBy("oldestExtension.")
     val folder = layout.buildDirectory.dir("auto-update")
     inputs.property("version", releaseVersion)
     inputs.property("oldest", oldest)
+    inputs.property("oldestExtensions", oldestExtensions)
     outputs.dir(folder)
     doLast {
         val target = folder.get().asFile
@@ -261,6 +275,15 @@ val autoUpdateMarker = tasks.register("autoUpdateMarker") {
             target.resolve("auto-update-from-$from.txt").writeText(
                 "UniversalAdmin $releaseVersion has no breaking changes compared with $from and newer versions: "
                         + "servers running one of them may install it on their own.\n")
+        }
+        oldestExtensions.get().forEach { (property, value) ->
+            val extension = property.substringAfter('.')
+            val version = value.trim()
+            require(Regex("[a-z0-9]+").matches(extension) && Regex("""\d+\.\d+\.\d+""").matches(version)) {
+                "$property in gradle.properties is not of the form oldestExtension.tab=3.0.0: '$value'"
+            }
+            target.resolve("needs-universaladmin-$extension-$version.txt").writeText(
+                "UniversalAdmin $releaseVersion does not run with universaladmin-$extension older than $version.\n")
         }
     }
 }

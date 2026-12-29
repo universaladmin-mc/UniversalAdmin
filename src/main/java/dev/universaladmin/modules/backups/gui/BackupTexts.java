@@ -48,11 +48,11 @@ final class BackupTexts {
 
     /** What {@code viewer} may read a backup of {@code asked} as, or of whoever it is of if that is {@code null}. */
     static BackupSummary readableBy(Player viewer, PlayerRef asked, BackupSummary backup) {
-        return backup.named(PlayerNames.shownTo(viewer, asked, backup.playerId(), backup.playerName()));
+        return backup.calling(PlayerNames.inRecordOf(viewer, asked, backup.playerId(), backup.playerName()));
     }
 
     static RestoreOrder readableBy(Player viewer, PlayerRef asked, RestoreOrder order) {
-        return order.named(PlayerNames.shownTo(viewer, asked, order.playerId(), order.playerName()));
+        return order.calling(PlayerNames.inRecordOf(viewer, asked, order.playerId(), order.playerName()));
     }
 
     /** What was in it, where, when and why - the same everywhere. */

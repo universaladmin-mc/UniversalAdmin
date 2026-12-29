@@ -2,6 +2,7 @@ package dev.universaladmin.doctor;
 
 import dev.universaladmin.command.AdminCommand;
 import dev.universaladmin.command.CommandInvocation;
+import dev.universaladmin.command.RemoteConsole;
 import dev.universaladmin.command.builtin.CorePermissions;
 import dev.universaladmin.gui.GuiPage;
 import dev.universaladmin.health.HealthStatus;
@@ -9,8 +10,6 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.permission.PermissionNode;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.bukkit.Bukkit;
-import org.bukkit.command.RemoteConsoleCommandSender;
 
 /**
  * {@code /admin doctor} - what is wrong with this server: the menu page for a
@@ -66,18 +65,8 @@ final class DoctorCommand implements AdminCommand {
         }
     }
 
-    /**
-     * Who gets to read the result. A remote console (RCON) hangs up as soon as
-     * the command has returned, long before the checks are done: it is told
-     * where to look, and the console prints the rest into the log.
-     */
     private static CommandInvocation reader(CommandInvocation invocation) {
-        if (!(invocation.sender() instanceof RemoteConsoleCommandSender)) {
-            return invocation;
-        }
-        invocation.reply("command.doctor.in-log");
-        return new CommandInvocation(Bukkit.getConsoleSender(), invocation.actor(), invocation.label(), invocation.args(),
-                invocation.environment());
+        return RemoteConsole.reader(invocation, MessageKey.of("command.doctor.in-log"));
     }
 
     private static void print(CommandInvocation invocation, DoctorReport report) {

@@ -46,7 +46,10 @@ private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, 
   see [docs/development/settings.md](../development/settings.md)) - `Players`
   is the first built-in module to actually use this (`PlayersSettings.GUI_MAX_RESULTS`,
   registered via `context.platform().settingRegistry()` in `PlayersModule#onEnable`),
-  alongside the platform-level `core` settings.
+  alongside the platform-level `core` settings. In the settings menu, an
+  extension's settings are called like the module whose `settingsNamespace` is
+  the first part of their path in `config.yml` - so name that part. Without it
+  the menu goes by the ids of the module and of the settings.
 - `icon` is a [`GuiIcon`](../../api/src/main/java/dev/universaladmin/module/GuiIcon.java)
   placeholder (a plain material-key string, no Bukkit dependency) resolved
   by the GUI framework's `IconProvider` for a module's main-menu button and

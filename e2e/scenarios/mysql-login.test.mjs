@@ -1,4 +1,4 @@
-import { ANY, assert, onDatabase, t } from '../lib/harness.mjs'
+import { ANY, assert, onDatabase, t, until } from '../lib/harness.mjs'
 import { TRUST_STORE_PASSWORD } from '../lib/certificate.mjs'
 import { DatabaseServer } from '../lib/database.mjs'
 
@@ -15,6 +15,20 @@ onDatabase('mysql-login', { start: false }, ({ server, database, schema, scenari
   scenario('a user made as in the documentation logs in without SSL on the same machine', async () => {
     await login('e2e_plain', { ssl: false })
     await assertInUse('PlainGuest')
+  })
+
+  scenario('connections that are closed because nobody uses them are a hint in the log, and no outage', async () => {
+    const log = server.log.length
+    // The pool does not look at a connection that was in use a moment ago.
+    const inUse = async () => (await database.query(
+      `SELECT id FROM information_schema.processlist WHERE db = '${schema}' AND (command <> 'Sleep' OR time < 2)`)).flat()
+    await until(async () => !(await inUse()).length, { interval: 500, message: 'nobody to use a connection' })
+    await server.line.drop()
+    await until(async () => {
+      await (await server.join('IdleGuest')).quit()
+      return server.log.slice(log).some(({ text }) => /Failed to validate connection .* shorter maxLifetime value/.test(text))
+    }, { interval: 1_000, message: 'the hint that maxLifetime is too long' })
+    assert.ok(!server.log.slice(log).some(({ text }) => text.includes('The database cannot be reached')), 'it was taken for an outage')
   })
 
   scenario('a user with the login from before MySQL 8 gets in as well', async () => {

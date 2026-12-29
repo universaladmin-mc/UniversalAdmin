@@ -54,16 +54,17 @@ export async function startDatabase () {
 
 /**
  * Starts a program that ends with this process, however that ends - even killed, or by closing the window. In between is
- * a process that only waits for its input to be closed, which the system does in all these cases.
+ * a process that only waits for its input to be closed, which the system does in all these cases. `stdin.end()` on what
+ * this returns ends the program earlier.
  */
-function spawnWhileThisRuns (program, args) {
+export function spawnWhileThisRuns (program, args, variables = {}) {
   const guard = `
     const [program, ...args] = process.argv.slice(1)
     const child = require('node:child_process').spawn(program, args, { stdio: 'ignore', windowsHide: true })
     child.on('error', () => process.exit(1)).on('exit', code => process.exit(code ?? 1))
     process.stdin.on('error', () => child.kill('SIGKILL')).on('close', () => child.kill('SIGKILL')).resume()`
   const running = spawn(process.execPath, ['--input-type=commonjs', '-e', guard, '--', program, ...args],
-    { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true })
+    { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true, env: { ...process.env, ...variables } })
   // Nobody has to stop it for this process to end.
   running.unref()
   running.stdin.unref()
@@ -142,6 +143,14 @@ export class DatabaseServer {
  */
 export class DatabaseLine {
   #connections = new Set()
+  #opened = 0
+
+  /**
+   * Set before the server starts: its connections are not equally fast, the second takes this many milliseconds longer
+   * for every message, the third twice as long and so on, up to the fourth. So whatever the server hands in at the same
+   * time reaches the database in another order.
+   */
+  uneven = 0
 
   constructor (server) { this.server = server }
 
@@ -157,7 +166,9 @@ export class DatabaseLine {
           this.#connections.delete(connection)
         })
       }
-      near.pipe(far)
+      const slower = this.uneven * (this.#opened++ % 4)
+      if (slower) near.on('data', data => setTimeout(() => far.write(data), slower))
+      else near.pipe(far)
       far.pipe(near)
     })
     await new Promise((resolve, reject) => {
@@ -171,11 +182,16 @@ export class DatabaseLine {
   /** As if the database was stopped: open connections break, new ones are refused. */
   async cut () {
     const closed = new Promise(resolve => this.listener.close(resolve))
+    await this.drop()
+    await closed
+  }
+
+  /** As if a firewall closed the open connections: new ones get through. */
+  async drop () {
     this.#connections.forEach(({ near, far }) => {
       near.destroy()
       far.destroy()
     })
-    await closed
     // The sockets of the server need a moment to notice.
     await sleep(100)
   }

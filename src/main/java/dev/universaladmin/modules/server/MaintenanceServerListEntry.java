@@ -20,8 +20,8 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
  * first two lines of the screen that refused players get, so that both say
  * the same, and a word instead of the player count. A screen of one line is
  * followed by a line from the language file, in the server's language - who
- * asks is not known. Both lines come from there while nobody has changed the
- * message in {@code config.yml}: it is English on every server.
+ * asks is not known. Both lines come from there while nobody has set a
+ * message: what refused players read then is a sentence, not a title.
  *
  * <p>If the game does not accept a text, the server sends no answer at all
  * and looks as if it was off. So links and the like, which nobody can click
@@ -64,7 +64,7 @@ public final class MaintenanceServerListEntry {
             return Optional.empty();
         }
         String message = maintenance.kickMessage(MaintenanceScope.SERVER);
-        List<Component> screen = message.equals(CoreSettings.MAINTENANCE_KICK_MESSAGE_AS_SHIPPED)
+        List<Component> screen = message.equals(messages.get(DefaultMaintenanceService.AT_THE_DOOR))
                 ? List.of()
                 : linesWithText(ComponentMessages.renderScreen(message));
         Component first = !screen.isEmpty() ? screen.get(0) : fromLanguageFile(TITLE);

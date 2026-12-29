@@ -34,7 +34,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
  * and the player gets the staff member's edits immediately.
  *
  * <p>An editor ends when its view is no longer open (closed, or navigated
- * away from) or the player leaves. Whatever the staff member changed during
+ * away from), the player leaves or the staff member loses the permission. Whatever the staff member changed during
  * the session is then recorded once, through {@link ActionExecutor} - one
  * audit entry per editing session ({@link PlayerActionIds#INVENTORY_EDIT} /
  * {@link PlayerActionIds#ENDERCHEST_EDIT}), not one per click.
@@ -79,12 +79,13 @@ public final class LiveInventoryService implements Listener {
         for (LiveInventorySession session : List.copyOf(sessions.values())) {
             Player viewer = Bukkit.getPlayer(session.viewerId());
             Player target = Bukkit.getPlayer(session.targetId());
-            if (viewer != null && target != null && session.view().isOpenFor(viewer)) {
+            String lost = viewer == null ? null : lostPermission(session, viewer);
+            if (viewer != null && target != null && lost == null && session.view().isOpenFor(viewer)) {
                 session.sync(target, viewer);
                 continue;
             }
             if (sessions.remove(session.viewerId(), session)) {
-                end(session, viewer, target, target == null);
+                end(session, viewer, target, target == null ? "players.gui.inventory.target-left" : lost);
             }
         }
     }
@@ -104,7 +105,8 @@ public final class LiveInventoryService implements Listener {
             boolean targetLeft = session.targetId().equals(player.getUniqueId());
             if ((viewerLeft || targetLeft) && sessions.remove(session.viewerId(), session)) {
                 end(session, viewerLeft ? player : Bukkit.getPlayer(session.viewerId()),
-                        targetLeft ? player : Bukkit.getPlayer(session.targetId()), targetLeft && !viewerLeft);
+                        targetLeft ? player : Bukkit.getPlayer(session.targetId()),
+                        targetLeft && !viewerLeft ? "players.gui.inventory.target-left" : null);
             }
         }
     }
@@ -114,18 +116,26 @@ public final class LiveInventoryService implements Listener {
         List<LiveInventorySession> open = List.copyOf(sessions.values());
         sessions.clear();
         for (LiveInventorySession session : open) {
-            end(session, Bukkit.getPlayer(session.viewerId()), Bukkit.getPlayer(session.targetId()), false);
+            end(session, Bukkit.getPlayer(session.viewerId()), Bukkit.getPlayer(session.targetId()), null);
         }
     }
 
-    private void end(LiveInventorySession session, Player viewer, Player target, boolean targetLeft) {
+    /** What to say to somebody whose permission was taken away while the editor is open; {@code null} while they have it. */
+    private static String lostPermission(LiveInventorySession session, Player viewer) {
+        if (!session.kind().mayView(viewer)) {
+            return "gui.not-allowed";
+        }
+        return session.editable() && !session.kind().mayEdit(viewer) ? "error.no-permission" : null;
+    }
+
+    /** @param why the text that says why it ended, {@code null} for none */
+    private void end(LiveInventorySession session, Player viewer, Player target, String why) {
         syncOnceMore(session, viewer, target);
         if (viewer != null && session.view().isOpenFor(viewer)) {
             viewer.closeInventory();
-            if (targetLeft) {
+            if (why != null) {
                 viewer.sendMessage(ComponentMessages.render(messages.get(viewer, MessageKey.of("command.prefix"))
-                        + messages.get(viewer, MessageKey.of("players.gui.inventory.target-left"),
-                                PlayerNames.shownTo(viewer, session.targetId(), session.targetName()))));
+                        + messages.get(viewer, MessageKey.of(why), PlayerNames.shownTo(viewer, session.targetId(), session.targetName()))));
             }
         }
         finish(session, viewer);
@@ -159,12 +169,13 @@ public final class LiveInventoryService implements Listener {
     }
 
     /**
-     * The staff member as actor. If they already left, their permissions are
-     * gone with them - the session was opened as editable, which is exactly
-     * the permission the record needs.
+     * The staff member as actor. If they already left, or just lost the
+     * permission, what they changed before is recorded all the same - the
+     * session was opened as editable, which is exactly the permission the
+     * record needs.
      */
     private static ActionContext contextFor(LiveInventorySession session, Player viewer) {
-        PermissionEvaluator permissions = viewer != null && viewer.isOnline()
+        PermissionEvaluator permissions = viewer != null && viewer.isOnline() && lostPermission(session, viewer) == null
                 ? new PermissiblePermissionEvaluator(viewer)
                 : node -> session.editable();
         String name = viewer != null ? PlayerNames.real(viewer) : Bukkit.getOfflinePlayer(session.viewerId()).getName();

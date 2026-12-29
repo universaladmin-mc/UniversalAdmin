@@ -43,7 +43,7 @@ final class WhitelistGuiActions {
     static boolean online(Player viewer, WhitelistMemberView member) {
         Player here = Bukkit.getPlayer(member.playerId());
         return member.online() && (here == null || viewer.canSee(here))
-                && !PlayerNames.hiddenFrom(viewer, new PlayerRef(member.playerId(), member.playerName()));
+                && !PlayerNames.isBehindNick(viewer, new PlayerRef(member.playerId(), member.playerName()));
     }
 
     /** Tells {@code viewer} what the action did (or why it failed) - see {@link GuiActions#report}. */

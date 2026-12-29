@@ -52,9 +52,10 @@ name is theirs.
 - **Staff without it** read the nick, in every answer, announcement and menu
   of UniversalAdmin. They look a player up by the nick, also after the player
   has left: `/ban Thistle`, `/history Thistle` and `/unban Thistle` all work.
-  If they ask for the real name, the player is not online, and nothing says
-  that it is the one behind the nick. The same goes for commands from Discord,
-  where the roles decide.
+  If they ask for the real name - in a command, in the search of the menu or in a
+  filter - they get somebody who is offline, and nothing says that it is the one
+  behind the nick. The same goes for commands from Discord, where the roles
+  decide.
 - **The records keep the real identity.** Punishments, notes, reports,
   inventory edits, the player profiles and the audit log store the real
   player. The audit log also shows it to everybody who may read it, and keeps
@@ -63,7 +64,7 @@ name is theirs.
   kicks or locks the chat does so as themselves - the announcement names
   them. A nick hides who you are while you play, not who punished someone. A
   report you file while you play is different: staff who may not know read
-  your nick.
+  your nick. They also read it as the one who handles a report.
 
 ## Private messages
 
@@ -94,6 +95,8 @@ themselves, and is told.
 In a network the nick is stored in the shared database: it follows its
 player to every server, `/nick list` and the player list show the nicks of
 the other servers too, and a nick ended on one server ends everywhere.
+`/admin find`, `goto`, `send` and `bring` know somebody on another server by the
+nick only, also for staff who may see the real name.
 
 ## What a nick does not hide
 
@@ -121,15 +124,18 @@ does not on purpose:
   knows.
 - **Punishments and notes.** They belong to the account. Staff who read the
   history by the nick and by the real name find the same entries with the same
-  numbers.
+  numbers. The search of the punishment list finds a nicked player by the nick
+  only, unless the reason has the other name in it.
 - **The audit log** names real players. Give `universaladmin.audit.view` only to
   staff who may know them.
 - **`/admin alts`** lists the other accounts of a player, which may well tell who
   it is. Give `universaladmin.moderation.alts` only together with
   `universaladmin.nick.see`.
-- **Lists of accounts.** The whitelist, the staff ranks and the lists of offline
-  players name accounts, not nicks, and a nicked player looks offline there.
-  Whoever puts a nick on the whitelist and then reads the list finds the account.
+- **Lists of accounts.** The whitelist, the players allowed during maintenance,
+  the staff ranks and the lists of offline players name accounts, not nicks, and a
+  nicked player looks offline there. Whoever puts a nick on the whitelist or
+  allows one during maintenance does it for the account behind it: the answer
+  says the nick, but whoever then reads the list finds the account.
 - **Other plugins and the commands for operators.** `/tp`, `/data`, `/list uuids`
   and the like look for the real name and answer with the nick, and so do some
   plugins with their own `/msg`.

@@ -8,11 +8,8 @@ at the end, how a module builds its own page on top of it. It replaces the
 the short version of the architecture rule (a frontend only calls a
 service/action), this one covers the *how*.
 
-Currently two concrete pages from the framework itself exist: the main
-menu (`MainMenuPage`) and a placeholder page per built-in module
-(`PlaceholderGuiPage`) - see "Main Menu Skeleton" below. No module has a
-real feature GUI today; that's deliberately out of scope for this task
-(see ROADMAP.md Phase 1).
+How a page should behave - what a button says, when it asks, which colour
+means what - is in "Rules for Every Page" below.
 
 ## The One Architecture Rule Still Holds
 
@@ -45,6 +42,48 @@ every page bringing its own `InventoryClickListener`. See
 | Text input | [`GuiTextInput`](../../api/src/main/java/dev/universaladmin/gui/GuiTextInput.java) | Free text via the Paper dialog API - see "Search". |
 | Form | [`GuiForm`](../../api/src/main/java/dev/universaladmin/gui/GuiForm.java) | Several inputs in one Paper dialog - text, sliders, checkboxes, option lists - see "Forms". |
 | Bundle | [`GuiFramework`](../../api/src/main/java/dev/universaladmin/gui/GuiFramework.java) | `GuiSessionManager` + `IconProvider`, passed to every page via the constructor (`UniversalAdmin#guiFramework()`). |
+
+## Rules for Every Page
+
+Decided in [ADR 0037](../architecture/decisions/0037-menus-that-answer.md);
+they hold for pages of modules and extensions alike.
+
+1. **A button keeps its place.** What cannot work right now stays, grey, and
+   says why; only what the viewer has no permission for is absent.
+
+   ```java
+   GuiButton bring = new GuiButton(item, SEND, click -> bring(click));
+   view.place(slot, here ? bring.unavailable(text("...already-here")) : bring, viewer);
+   ```
+2. **Lime is on, grey is off, red is bad or dangerous** - and the name says it,
+   too: `GuiSwitch.item(messages, on, label, lore)` for one switch,
+   `GuiSwitch.item(messages, material, on, label, lore)` for several side by
+   side, which then differ by their material and glint while on.
+3. **What one needs to know is in the item's name**: "Allowed players: 3", not
+   "Allowed players" with the number below. `wrapped(key, args)` turns a text
+   into lore lines; whatever is still too wide is wrapped by `GuiItem`.
+4. **One click with a big or silent effect asks first** and names what the
+   button does. In the core through `Question.ask(viewer, framework, messages,
+   settings, ConfirmationDialog.ask(title).line(...).confirmLabel(...), yes)`,
+   which leaves the question out where the owner switched questions off. A form
+   is a question already: say in it what will happen, name its button after the
+   action, and ask nothing afterwards - except before a ban and anything that
+   deletes. What can be undone exactly offers that in chat instead
+   (`UndoableClick`).
+5. **Every right click has a second way with a left click.**
+6. **An empty page says what would be here and how it gets there**: override
+   `emptyItem(viewer)` and return `nothingHere(name, hint)`.
+7. **One word per thing**, in both languages: look up what the thing is called
+   elsewhere before you name it. A module's name comes from `ModuleNames`, a
+   setting's from `SettingTexts`, "on" and "off" from `GuiSwitch`.
+8. **Each part of a page opens the page**: whoever holds the permission of one
+   part finds it in the main menu - see "Main Menu" below.
+9. **A page says who may see it**: override `mayOpen(viewer)` - see
+   "Permissions" below.
+
+Hints are written the same way everywhere: `gui.hint.open`, `gui.hint.change`,
+`gui.hint.choose`, `gui.hint.switch-on`, `gui.hint.switch-off`; the button of a
+form that stores something is `gui.save`.
 
 ## Slots
 
@@ -125,8 +164,25 @@ A `GuiButton` optionally carries a `PermissionNode`. The rule is
 mechanically enforced, not just documented: `GuiView#place(int, GuiButton, Player)`
 only places the button if `viewer.hasPermission(...)` is true - otherwise
 the slot stays empty ("hide by default").
-`GuiButton#handle` checks again on click as a safety net (defense against
-a click racing a permission change).
+`GuiButton#handle` checks again on click: whoever lost the permission while the
+page was open is told so, and the page is drawn again without the button.
+
+**A page has a permission as well**, because its button is not the only way to
+it: other pages, a command and "back" lead there, and it may be open while the
+permission is taken away. So a page answers for itself:
+
+```java
+@Override
+protected boolean mayOpen(Player viewer) {
+    return hasOneOf(viewer, BackupsPermissions.VIEW);
+}
+```
+
+It is asked each time the page is drawn - also by refresh, "back", the paging
+and once a second on a live page - and on every click. Whoever may not see it
+is told so, and the menu closes. The default is `true`; a test of the core
+fails for a page of its own that does not say (`PagePermissionTest`). A page
+that only shows a part of itself to some viewers checks each part, too.
 
 **GUI permission is display only.** The service/action a button ultimately
 calls must re-authorize itself - see
@@ -244,15 +300,26 @@ target is deliberately *not* the chosen path).
 
 ## Confirmations
 
-`ConfirmationDialog.open(...)` renders a small inventory (not the Paper
-dialog API - see "Search" below for the trade-off between the two) with a
-title, description, confirm/cancel button, and a `DangerLevel`
-(`NORMAL`/`WARNING`/`DANGEROUS`) that determines the confirm button's color
-via `IconProvider#confirm(DangerLevel)` (lime/yellow/red wool). Ephemeral:
-not registered in `GuiRegistry`, a click handler opens a fresh instance
-directly with the concrete parameters (e.g. "ban player X?"). Intended for
-ban/clear-inventory/restart/shutdown/entity-clear, once the respective
-modules need it - not wired up yet.
+`ConfirmationDialog` is a small inventory (not the Paper dialog API - see
+"Search" below for the trade-off between the two) with a title, what will
+happen, a confirm and a cancel button, and a `DangerLevel` (`NORMAL`,
+`WARNING`, `DANGEROUS`) that colours its frame and the confirm button. It is
+not registered in `GuiRegistry`; a click handler opens a new one each time:
+
+```java
+ConfirmationDialog.ask(text("whitelist.gui.switch.on"))
+        .icon(Material.NAME_TAG)                               // of the button that was clicked
+        .danger(ConfirmationDialog.DangerLevel.WARNING)
+        .line(text("whitelist.gui.switch.on-effect", listed))  // as many as needed, each wraps itself
+        .confirmLabel(text("whitelist.gui.switch.confirm-on")) // the action, not "confirm"
+        .open(viewer, framework, messages, click -> switchOn(click.viewer()));
+```
+
+"Cancel" leads back to where the question was asked, unless `onCancel` says
+otherwise. The older `ConfirmationDialog.open(...)` still works, but its button
+can only say "Confirm" - name the action wherever you know it. The name is
+always written in the colour of the button (green, yellow, red), whatever colour
+the text has.
 
 ## Selection
 
@@ -336,34 +403,42 @@ GuiForm.builder(title)
   characters. `GuiTextInput` uses 255.
 - Like `GuiTextInput`: single-use callbacks with a lifetime of 30 minutes,
   run by Paper on the main thread.
+- A form has no background, its title stands on the landscape. So the colours of
+  the title are lightened until they can be read there, as those of a page are
+  darkened for the chest; dark green becomes a light green. `GuiTextInput` does
+  the same, and neither needs a change.
 - Tests hand code that handles a form a `GuiForm.Response.of(Map)`.
 
-## Main Menu Skeleton
+## Main Menu
 
-`MainMenuPage` (`/admin` with no arguments, see below) shows one button per
-built-in module, filtered by:
+`MainMenuPage` (`/admin` with no arguments, see below) has a row of status
+tiles, three rows of modules (players, server, administration) and "My
+status". A module's button is there if
 
-1. **The module is actually `ENABLED`** (`ModuleRegistry#state(...)`) - a
-   module disabled via `config.yml` or failed doesn't show up at all,
-   never as "disabled".
-2. **Permission** - the module's own existing permission node
-   (`universaladmin.players.view`, `universaladmin.moderation.use`, ...),
-   via `GuiButton`'s hide-by-default rule.
+1. **the module is `ENABLED`** (`ModuleRegistry#state(...)`) - one that is
+   switched off in `config.yml` or failed does not show up at all, and
+2. **the viewer has the permission** of its menu, or one of them
+   (`ModuleDescriptor#menuPermissions`, `#opensFor`).
 
-`MainMenuPage` only references each module through its `ModuleId` literal
-(`ModuleId.core("players")`, identical to what each module class defines
-for itself) - **not** through an import of the concrete
-`dev.universaladmin.modules.*` class. That keeps the GUI framework package
-generic and not dependent "upward" on individual built-in modules, see
-the "Package Rules" section of the
-[development rules](architecture-rules.md).
+`MainMenuPage` only references modules through their `ModuleId`
+(`ModuleId.core("players")`) and through services of the core packages
+(`ReportOverview`, `MaintenanceStatus`, `PlayerDirectory`, `PlayerTools`) -
+**not** through an import of a `dev.universaladmin.modules.*` class. That keeps
+the GUI package independent of individual modules, see the "Package Rules"
+section of the [development rules](architecture-rules.md).
 
-Every button today opens a `PlaceholderGuiPage` ("not built yet") under a
-stable `GuiPageId` (`core:<module>.home`, e.g. `core:players.home`). A
-module that later gets a real GUI registers its own page under the same
-`GuiPageId` - `GuiRegistry` allows exactly one owner per id, so the
-placeholder registration in `UniversalAdminPlugin#registerMainMenu` then
-has to be removed for that module.
+A module registers its main page in `GuiRegistry` and names it in its
+descriptor (`.menu(HomePage.ID, permission)`); modules of extensions appear in
+the row their `MenuGroup` says. Every group keeps a row of its own, whatever is
+installed: with more than eight buttons the last place is "More", a page with
+the rest (`MoreButtonsPage`). The same goes for the extensions in the settings.
+
+**A page whose parts have permissions of their own** is declared with
+`.menuForAnyOf(HomePage.ID, first, others...)`: whoever holds one of them gets
+the button. The page then leaves out everything the viewer may not use - a
+`GuiButton` with a permission does that by itself, what only shows something
+has to ask. `ModuleMenuTest` reads every main page and fails if a part has a
+permission that does not open the page.
 
 ## The `/admin` Command
 
@@ -374,23 +449,18 @@ has to be removed for that module.
 - `/admin reload`: unchanged, entirely separate from the menu - see
   [docs/user/configuration.md#reload](../user/configuration.md#reload).
 
-## Extension Readiness
+## Extensions
 
-Like the rest of the platform (see
-[docs/architecture/decisions/0005-extension-ready-design.md](../architecture/decisions/0005-extension-ready-design.md)),
-this framework is built so a future external extension could use the same
-building blocks as a built-in module - `AbstractGuiPage`, `GuiButton`,
-`GuiFramework` aren't coupled to `dev.universaladmin.modules.*`. But there
-is **no public, versioned API boundary yet** (no `universaladmin-api`
-module, see ROADMAP.md Phase 4) - so this package can still change without
-a compatibility promise.
+Everything in the table above except `GuiListener` is part of the API and
+stays source and binary compatible (see
+[docs/architecture/extensions.md](../architecture/extensions.md)): an extension
+builds its pages with the same classes as a built-in module and gets the frame,
+the wrapped tooltips and the readable titles without doing anything for them.
 
 ## A Module Builds a Page: Example
 
-Suppose `PlayersModule` got a real "player list" page (not yet part of
-this task, but the pattern is already usable). The service already exists
-(`PlayerService`, see
-[docs/development/adding-module.md](adding-module.md)):
+A list of players, reduced to what matters. The service comes from the module
+(see [docs/development/adding-module.md](adding-module.md)):
 
 ```java
 package dev.universaladmin.modules.players.gui;
@@ -405,6 +475,11 @@ public final class PlayerListPage extends AbstractListGuiPage<PlayerProfile> {
             GuiFramework framework, MessageService messages, TaskScheduler scheduler, PlayerService playerService) {
         super(ID, framework, messages, scheduler);
         this.playerService = playerService;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.VIEW); // however they got here
     }
 
     @Override
@@ -429,8 +504,7 @@ public final class PlayerListPage extends AbstractListGuiPage<PlayerProfile> {
 }
 ```
 
-Registration in `PlayersModule#onEnable` simply replaces the previous
-`PlaceholderGuiPage` registration for `core:players.home`:
+Registration in the module's `onEnable`:
 
 ```java
 context.platform().guiPages().register(
@@ -443,6 +517,64 @@ hopping - `AbstractListGuiPage` provides all of that. The click handler
 (`onSelect`) only calls navigation and (indirectly, through the service)
 domain logic, never SQL or computation directly - see "The One
 Architecture Rule Still Holds" above.
+
+## Added in 2.5
+
+See "Rules for Every Page" and
+[ADR 0037](../architecture/decisions/0037-menus-that-answer.md).
+
+- **`GuiSwitch`**, **`GuiButton#unavailable(reason)`** and
+  `GuiItem#unavailable`, `#glint`, `#amount`.
+- **`GuiLore`**: `wrap(text)` breaks a text into lore lines, `fit(lore)` does it
+  for lines that are too wide - `GuiItem` calls it for every item. A page has
+  `wrapped(key, args)`.
+- **An entry that throws costs itself, not the page**: `PlayerMenuRegistry`
+  hands out guarded entries (`GuardedPlayerMenuEntry`), and the main menu asks
+  modules and switches through `Contributed`. One that fails is left out or
+  grey, with one warning per entry and cause in the log. Whatever else the core
+  draws for somebody else should go through `Contributed`, too.
+- **Icons have our text only**: `GuiItem.of` and `#playerHead` hide what the
+  game writes into a tooltip on its own, such as the attack damage of a sword.
+  To show a real item with everything it says, use `new GuiItem(itemStack)`.
+- **`AbstractListGuiPage#emptyItem(viewer)`** and `nothingHere(name, hint)`.
+- **A page without anything for the viewer says so**, if it left out buttons for
+  lack of a permission. Leave the permission to the `GuiButton` instead of
+  asking for it before, and it works by itself.
+- **`GuiClickContext#canGoBack()`**: whether `back()` leads to a page - it does
+  not on a page that was opened by a command.
+- **`GuiItem#playerHead(viewer, player, name, lore)`** (2.6) takes a `PlayerRef`:
+  the head that belongs to the name `viewer` reads, so the real skin for a record
+  that is called by the real name. The one without a viewer (2.5) is deprecated.
+- **`PlayerNames`**: `shownTo(viewer, player)`, `isBehindNick(viewer, player)` and
+  `inRecordOf(viewer, asked, recorded)` - what a menu may call a player, see
+  [ADR 0025](../architecture/decisions/0025-nick-system.md). **`Whereabouts`** (2.6)
+  - whether that player is online for `viewer`, and where.
+- **`AbstractGuiPage#mayOpen(viewer)`** and `hasOneOf(viewer, permissions...)` -
+  see "Permissions". A page of an extension from before 2.5 stays open to
+  whoever gets to it, as it was.
+- **`ConfirmationDialog.ask(title)`** - see "Confirmations".
+- **`GuiStyle#windowTitle(title)`**: the colours of a title are darkened until
+  they can be read on the grey of a chest. A page needs no change; override it
+  in a style of your own.
+- **`GuiLayout.CENTER_SLOT`**, the middle of the content area.
+- **`ModuleDescriptor.Builder#menuForAnyOf(page, permissions...)`**,
+  `ModuleDescriptor#menuPermissions` and `#opensFor(viewer)` - see "Main Menu".
+- **`GuiRows.label(view, slot, glass, label)`**: the label of a row whose buttons
+  have slots of their own. Place the buttons first; without one to its right
+  there is no label.
+- **`GuiButton#withItem(item)`**: the same button with another icon, for a name
+  that gets a number once it is loaded.
+- **`PlayerMenuEntry#detailedIcon(viewer, target)`**: looks up what a profile
+  button should also say - "Notes (2)". The profile is drawn without waiting
+  for it.
+- **`cancelLabel`** of a confirmation: where "Cancel" is not what the other
+  button does ("Not yet").
+
+## Added in 2.2
+
+- **`GuiActions.ifStillThere(viewer, afterwards)`**: runs `afterwards` only if
+  the viewer is still where they are now. For everything that opens a page
+  after something that takes a moment; `runAndReport` does it already.
 
 ## Added in 1.10
 

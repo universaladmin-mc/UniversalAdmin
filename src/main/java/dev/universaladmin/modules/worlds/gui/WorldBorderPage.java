@@ -4,10 +4,12 @@ import dev.universaladmin.command.Arguments;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiForm;
+import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
+import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.modules.worlds.WorldBorderSnapshot;
 import dev.universaladmin.modules.worlds.WorldFormat;
@@ -21,7 +23,6 @@ import java.util.List;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -48,6 +49,11 @@ public final class WorldBorderPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, WorldsPermissions.BORDER);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("worlds.gui.border.title", worldName);
     }
@@ -58,28 +64,29 @@ public final class WorldBorderPage extends AbstractGuiPage {
         Player viewer = context.viewer();
         World world = Bukkit.getWorld(worldName);
         if (world == null) {
-            view.place(GuiLayout.contentSlot(GuiLayout.contentSize() / 2), GuiItem.of(framework.icons().empty(), text("worlds.gui.not-found")));
+            view.place(GuiLayout.CENTER_SLOT, GuiItem.of(framework.icons().empty(), text("worlds.gui.not-found")));
             return;
         }
         WorldBorderSnapshot border = ctx.infoService().border(world);
 
-        int slot = GuiLayout.CONTENT_START_SLOT;
-        view.place(slot++, field("worlds.gui.border.center", WorldsGuiFormat.coordinates(border.center())));
-        view.place(slot++, field("worlds.gui.border.size", WorldFormat.number(border.size())));
-        view.place(slot++, field("worlds.gui.border.damage-amount", WorldFormat.number(border.damageAmount())));
-        view.place(slot++, field("worlds.gui.border.damage-buffer", WorldFormat.number(border.damageBuffer())));
-        view.place(slot++, field("worlds.gui.border.warning-distance", String.valueOf(border.warningDistance())));
-        view.place(slot++, field("worlds.gui.border.warning-time", String.valueOf(border.warningTime())));
+        Component change = text("worlds.gui.hint.change");
+        GuiRows.place(view, viewer, 0, 0, GuiGlass.LIME, text("worlds.gui.row.border"), List.of(
+                button(Material.COMPASS, WorldsGuiFormat.value(text("worlds.gui.border.center"),
+                                Component.text(WorldFormat.number(border.center().getX()) + ", " + WorldFormat.number(border.center().getZ()))),
+                        change, () -> promptCenter(viewer, border)),
+                button(Material.MAP, WorldsGuiFormat.value(text("worlds.gui.border.size"),
+                                text("worlds.gui.border.blocks", WorldFormat.number(border.size()))),
+                        change, () -> promptSize(viewer, border)),
+                button(Material.MAGMA_BLOCK, WorldsGuiFormat.value(text("worlds.gui.border.damage"),
+                                text("worlds.gui.border.damage-value", WorldFormat.number(border.damageAmount()), WorldFormat.number(border.damageBuffer()))),
+                        change, () -> promptDamage(viewer, border)),
+                button(Material.BELL, WorldsGuiFormat.value(text("worlds.gui.border.warning"),
+                                text("worlds.gui.border.warning-value", String.valueOf(border.warningDistance()), String.valueOf(border.warningTime()))),
+                        change, () -> promptWarning(viewer, border))));
+    }
 
-        int actionSlot = GuiLayout.CONTENT_START_SLOT + GuiLayout.COLUMNS;
-        view.place(actionSlot++, new GuiButton(GuiItem.of(Material.COMPASS, text("worlds.gui.border.set-center")),
-                WorldsPermissions.BORDER, clickCtx -> promptCenter(clickCtx.viewer(), border)), viewer);
-        view.place(actionSlot++, new GuiButton(GuiItem.of(Material.MAP, text("worlds.gui.border.set-size")),
-                WorldsPermissions.BORDER, clickCtx -> promptSize(clickCtx.viewer(), border)), viewer);
-        view.place(actionSlot++, new GuiButton(GuiItem.of(Material.MAGMA_BLOCK, text("worlds.gui.border.set-damage")),
-                WorldsPermissions.BORDER, clickCtx -> promptDamage(clickCtx.viewer(), border)), viewer);
-        view.place(actionSlot, new GuiButton(GuiItem.of(Material.BELL, text("worlds.gui.border.set-warning")),
-                WorldsPermissions.BORDER, clickCtx -> promptWarning(clickCtx.viewer(), border)), viewer);
+    private static GuiButton button(Material material, Component name, Component hint, Runnable onClick) {
+        return new GuiButton(GuiItem.of(material, name, List.of(hint)), WorldsPermissions.BORDER, clickCtx -> onClick.run());
     }
 
     /** Center as two fields, or the viewer's own position (ADR 0023). */
@@ -88,7 +95,7 @@ public final class WorldBorderPage extends AbstractGuiPage {
                 .text("x", text("worlds.gui.prompt.border-x"), WorldFormat.number(border.center().getX()), 16)
                 .text("z", text("worlds.gui.prompt.border-z"), WorldFormat.number(border.center().getZ()), 16)
                 .toggle("here", text("worlds.gui.prompt.border-here"), false)
-                .open(viewer, text("gui.confirm"), text("gui.cancel"), response -> {
+                .open(viewer, text("gui.save"), text("gui.cancel"), response -> {
                     boolean here = response.toggle("here");
                     if (here && !viewer.getWorld().getName().equals(worldName)) {
                         viewer.sendMessage(text("worlds.action.other-world", worldName));
@@ -113,7 +120,7 @@ public final class WorldBorderPage extends AbstractGuiPage {
         GuiForm.builder(text("worlds.gui.border.set-size"))
                 .text("size", text("worlds.gui.prompt.border-size-value"), WorldFormat.number(border.size()), 16)
                 .number("transition", text("worlds.gui.prompt.border-transition"), 0, MAX_TRANSITION_SECONDS, 5, 0)
-                .open(viewer, text("gui.confirm"), text("gui.cancel"), response -> {
+                .open(viewer, text("gui.save"), text("gui.cancel"), response -> {
                     Double size = decimal(viewer, response.text("size"));
                     if (size == null) {
                         return;
@@ -128,7 +135,7 @@ public final class WorldBorderPage extends AbstractGuiPage {
         GuiForm.builder(text("worlds.gui.border.set-damage"))
                 .text("amount", text("worlds.gui.prompt.border-damage-amount"), WorldFormat.number(border.damageAmount()), 16)
                 .text("buffer", text("worlds.gui.prompt.border-damage-buffer"), WorldFormat.number(border.damageBuffer()), 16)
-                .open(viewer, text("gui.confirm"), text("gui.cancel"), response -> {
+                .open(viewer, text("gui.save"), text("gui.cancel"), response -> {
                     Double amount = decimal(viewer, response.text("amount"));
                     Double buffer = amount == null ? null : decimal(viewer, response.text("buffer"));
                     if (buffer == null) {
@@ -143,7 +150,7 @@ public final class WorldBorderPage extends AbstractGuiPage {
         GuiForm.builder(text("worlds.gui.border.set-warning"))
                 .text("distance", text("worlds.gui.prompt.border-warning-distance"), String.valueOf(border.warningDistance()), 10)
                 .text("time", text("worlds.gui.prompt.border-warning-time"), String.valueOf(border.warningTime()), 10)
-                .open(viewer, text("gui.confirm"), text("gui.cancel"), response -> {
+                .open(viewer, text("gui.save"), text("gui.cancel"), response -> {
                     Integer distance = whole(viewer, response.text("distance"));
                     Integer time = distance == null ? null : whole(viewer, response.text("time"));
                     if (time == null) {
@@ -176,9 +183,5 @@ public final class WorldBorderPage extends AbstractGuiPage {
     private void invalid(Player viewer, String typed) {
         viewer.sendMessage(text("command.error.invalid-number", typed));
         this.open(viewer);
-    }
-
-    private GuiItem field(String labelKey, String value) {
-        return GuiItem.of(Material.PAPER, text(labelKey), List.of(Component.text(value, NamedTextColor.GRAY)));
     }
 }

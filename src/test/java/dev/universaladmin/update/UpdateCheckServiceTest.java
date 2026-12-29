@@ -5,31 +5,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.universaladmin.localization.MessageService;
-import dev.universaladmin.notification.AlertKind;
-import dev.universaladmin.notification.CoreAlert;
-import dev.universaladmin.notification.Notification;
-import dev.universaladmin.notification.NotificationService;
-import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingRegistry;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.settings.YamlSettingsService;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.logging.Logger;
-import net.kyori.adventure.text.Component;
 import org.bukkit.configuration.InvalidConfigurationException;
-import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The behavioural guarantees an update check makes: off means no request at
@@ -41,15 +34,25 @@ import org.junit.jupiter.api.Test;
 class UpdateCheckServiceTest {
 
     private static final Logger LOGGER = Logger.getLogger("update-check-test");
-    private static final AlertKind ALERT = CoreAlert.of("updates", PermissionNode.core("update.notify"), Material.NETHER_STAR);
-    private static final MessageService MESSAGES = (key, args) -> key.value() + ":" + args[2] + ":" + args[0];
 
     private final AtomicReference<YamlConfiguration> config = new AtomicReference<>(configOf(""));
     private final InlineTaskScheduler scheduler = new InlineTaskScheduler();
-    private final RecordingNotificationService notifications = new RecordingNotificationService();
+    private int notices;
+    /** The update folder. */
+    @TempDir
+    private Path folder;
     private final List<String> staged = new ArrayList<>();
-    private final UpdateStager stager = (target, release) -> staged.add(target.name() + " " + release.version());
+    /** The jar of this version is refused. */
+    private String broken = "";
+    private final UpdateStager stager = (target, release, replaces) -> {
+        staged.add(target.name() + " " + release.version());
+        if (release.version().equals(broken)) {
+            throw new UpdateException("another version", UpdateProblem.Reason.WRONG_VERSION, "1.0.0");
+        }
+        return Files.writeString(folder.resolve(target.jarFile().getFileName().toString()), release.version());
+    };
     private final UpdateTargets targets = new UpdateTargets();
+    private UpdateState state = new UpdateState(targets, Clock.systemUTC());
 
     private SettingsService settings() {
         SettingRegistry registry = new SettingRegistry();
@@ -58,8 +61,20 @@ class UpdateCheckServiceTest {
     }
 
     private UpdateCheckService serviceWith(Function<String, GitHubReleaseClient> clients, SettingsService settings) {
-        return new UpdateCheckService(settings, scheduler, targets, clients, stager, notifications, MESSAGES, ALERT,
-                LOGGER);
+        return serviceWith(clients, settings, LOGGER);
+    }
+
+    private UpdateCheckService serviceWith(Function<String, GitHubReleaseClient> clients, SettingsService settings, Logger logger) {
+        return new UpdateCheckService(settings, scheduler, targets, finder(clients), state, automatic(), () -> notices++, logger);
+    }
+
+    private UpdateCheckService.AutomaticDownload automatic() {
+        DownloadUpdateAction action = new DownloadUpdateAction(scheduler, new UpdateInstaller(state, stager));
+        return (target, release) -> action.execute(null, new DownloadUpdateAction.Download(target, release)).join();
+    }
+
+    private UpdateFinder finder(Function<String, GitHubReleaseClient> clients) {
+        return new UpdateFinder(scheduler, targets, clients, state, Clock.systemUTC(), LOGGER);
     }
 
     private void core(String version) {
@@ -90,10 +105,43 @@ class UpdateCheckServiceTest {
         service.checkNow();
 
         assertEquals(List.of("UniversalAdmin 1.6.0"), staged, "downloaded once, not on every check");
-        assertEquals(2, notifications.notified().size(), "every check repeats the notice");
-        assertEquals(List.of("update.downloaded:UniversalAdmin:1.6.0"), service.pendingNotices());
-        assertEquals(Map.of("UniversalAdmin", "1.6.0"), service.waitingForRestart());
-        assertEquals(Map.of(), service.notDownloaded());
+        assertEquals(2, notices, "every check repeats the notice");
+        assertEquals(Map.of("UniversalAdmin", "1.6.0"), state.waitingForRestart());
+        assertEquals(Map.of(), state.notDownloaded());
+    }
+
+    /** 1.7.0 disappears from GitHub: nothing goes back on its own, but staff hear about it. */
+    @Test
+    void aVersionThatWasWithdrawnIsNotReplacedByAnOlderOne() {
+        core("1.5.0");
+        SettingsService settings = settings();
+        serviceWith(fixedRelease("v1.7.0"), settings).checkNow();
+        serviceWith(fixedRelease("v1.6.1"), settings).checkNow();
+
+        assertEquals(List.of("UniversalAdmin 1.7.0"), staged);
+        assertEquals(Map.of("UniversalAdmin", "1.7.0"), state.waitingForRestart());
+        assertEquals(Map.of("UniversalAdmin", "1.7.0"), UpdateState.versions(state.withdrawn()));
+        assertEquals(Map.of(), state.notDownloaded(), "an older one is not news");
+
+        serviceWith(fixedRelease("v1.7.1"), settings).checkNow();
+        assertEquals(Map.of("UniversalAdmin", "1.7.1"), state.waitingForRestart());
+        assertEquals(Map.of(), state.withdrawn());
+    }
+
+    /** A jar that says it is another version was downloaded with every check, and again after every restart. */
+    @Test
+    void aFileThatIsOfNoUseIsNotDownloadedAgain() {
+        core("1.5.0");
+        broken = "1.6.0";
+        SettingsService settings = settings();
+
+        serviceWith(fixedRelease("v1.6.0"), settings).checkNow();
+        serviceWith(fixedRelease("v1.6.0"), settings).checkNow();
+        assertEquals(List.of("UniversalAdmin 1.6.0"), staged);
+        assertEquals(Map.of("UniversalAdmin", "1.6.0"), state.notDownloaded(), "staff still see it");
+
+        serviceWith(fixedRelease("v1.6.1"), settings).checkNow();
+        assertEquals(Map.of("UniversalAdmin", "1.6.1"), state.waitingForRestart());
     }
 
     @Test
@@ -104,9 +152,39 @@ class UpdateCheckServiceTest {
         service.checkNow();
 
         assertTrue(staged.isEmpty());
-        assertEquals(List.of("update.available:UniversalAdmin:2.0.0"), service.pendingNotices());
-        assertTrue(service.waitingForRestart().isEmpty(), "nothing a restart would install");
-        assertEquals(Map.of("UniversalAdmin", "2.0.0"), service.notDownloaded());
+        assertEquals(1, notices);
+        assertTrue(state.waitingForRestart().isEmpty(), "nothing a restart would install");
+        assertEquals(Map.of("UniversalAdmin", "2.0.0"), state.notDownloaded());
+    }
+
+    @Test
+    void aUniversalAdminThatStopsAnExtensionWaitsForAStaffMember() {
+        core("2.0.0");
+        targets.add(new UpdateTarget("Tab", "universaladmin-mc/universaladmin-tab", "universaladmin-tab-", "2.1.0", Path.of("tab.jar")));
+        UpdateCheckService service = serviceWith(releaseWithMarker("v2.1.0", "needs-universaladmin-tab-2.2.0.txt"), settings());
+
+        service.checkNow();
+        assertEquals(List.of(), staged);
+        assertEquals(Map.of("UniversalAdmin", "2.1.0"), state.notDownloaded(), "staff hear about it");
+
+        targets.remove("Tab");
+        service.checkNow();
+        assertEquals(List.of("UniversalAdmin 2.1.0"), staged);
+    }
+
+    /** What is only recognized could still be somebody's own version. */
+    @Test
+    void anExtensionThatDidNotNameItsRepositoryIsNotDownloadedOnItsOwn() {
+        UpdateTargets withRecognized = new UpdateTargets(() -> List.of(new UpdateTarget("Tab", "universaladmin-mc/universaladmin-tab",
+                "universaladmin-tab-", "2.0.0", Path.of("tab.jar"), false, true)));
+        state = new UpdateState(withRecognized, Clock.systemUTC());
+        UpdateFinder finder = new UpdateFinder(scheduler, withRecognized, fixedRelease("v2.1.0"), state, Clock.systemUTC(), LOGGER);
+
+        new UpdateCheckService(settings(), scheduler, withRecognized, finder, state, automatic(), () -> notices++, LOGGER).checkNow();
+
+        assertEquals(List.of(), staged);
+        assertEquals(Map.of("Tab", "2.1.0"), state.notDownloaded());
+        assertEquals(1, notices);
     }
 
     private static Function<String, GitHubReleaseClient> releaseWithMarker(String tagName, String marker) {
@@ -123,7 +201,6 @@ class UpdateCheckServiceTest {
         service.checkNow();
 
         assertEquals(List.of("UniversalAdmin 2.1.0"), staged);
-        assertEquals(List.of("update.downloaded:UniversalAdmin:2.1.0"), service.pendingNotices());
     }
 
     @Test
@@ -134,7 +211,7 @@ class UpdateCheckServiceTest {
         serviceWith(releaseWithMarker("v2.0.0", "auto-update-from-1.0.0.txt"), settings()).checkNow();
 
         assertTrue(staged.isEmpty());
-        assertEquals(2, notifications.notified().size(), "staff still hear about it");
+        assertEquals(2, notices, "staff still hear about it");
     }
 
     @Test
@@ -154,7 +231,7 @@ class UpdateCheckServiceTest {
         serviceWith(releaseWithMarker("v2.0.0", "auto-update-from-1.0.0.txt"), settings()).checkNow();
 
         assertTrue(staged.isEmpty());
-        assertEquals(1, notifications.notified().size());
+        assertEquals(1, notices);
     }
 
     /**
@@ -163,12 +240,12 @@ class UpdateCheckServiceTest {
      */
     @Test
     void theBuildWritesTheNameTheUpdaterLooksFor() throws IOException {
-        assertTrue(java.nio.file.Files.readString(Path.of("build.gradle.kts"))
+        assertTrue(Files.readString(Path.of("build.gradle.kts"))
                 .contains("\"" + GitHubRelease.AUTO_UPDATE_FROM_PREFIX + "$from.txt\""));
-        assertTrue(java.nio.file.Files.readString(Path.of(".github/workflows/release.yml"))
+        assertTrue(Files.readString(Path.of(".github/workflows/release.yml"))
                 .contains("'" + GitHubRelease.AUTO_UPDATE_FROM_PREFIX + "*.txt'"));
         java.util.Properties properties = new java.util.Properties();
-        try (var reader = java.nio.file.Files.newBufferedReader(Path.of("gradle.properties"))) {
+        try (var reader = Files.newBufferedReader(Path.of("gradle.properties"))) {
             properties.load(reader);
         }
         properties.stringPropertyNames().stream().filter(name -> name.startsWith("autoUpdateFrom.")).forEach(name -> {
@@ -201,12 +278,12 @@ class UpdateCheckServiceTest {
             public void close() {
             }
         });
-        UpdateCheckService service = new UpdateCheckService(settings(), scheduler, targets, repository -> () -> {
+        UpdateCheckService service = serviceWith(repository -> () -> {
             if (!repository.equals(UpdateTargets.CORE_REPOSITORY)) {
                 throw new IOException("no release published yet (HTTP 404)");
             }
             return new GitHubRelease("v1.6.0", "https://example.com", false, List.of());
-        }, stager, notifications, MESSAGES, ALERT, logger);
+        }, settings(), logger);
 
         service.checkNow();
         service.checkNow();
@@ -222,9 +299,8 @@ class UpdateCheckServiceTest {
         config.set(configOf("update:\n  check-for-updates: false\n"));
         core("1.5.0");
         SettingsService settings = settings();
-        UpdateCheckBootstrap.ReleaseClients clients = new UpdateCheckBootstrap.ReleaseClients("1.5.0");
-        try (UpdateCheckBootstrap checks = UpdateCheckBootstrap.start(settings, scheduler, targets, clients, stager,
-                notifications, MESSAGES, ALERT, new java.util.Random(1), LOGGER)) {
+        try (UpdateCheckBootstrap checks = UpdateCheckBootstrap.start(settings, scheduler, targets, finder(fixedRelease("v1.6.0")),
+                state, automatic(), () -> notices++, new java.util.Random(1), LOGGER)) {
             assertFalse(checks.service().isEnabled());
             assertTrue(checks.isTicking());
         }
@@ -239,8 +315,8 @@ class UpdateCheckServiceTest {
         service.checkNow();
 
         assertTrue(staged.isEmpty());
-        assertEquals(1, notifications.notified().size());
-        assertEquals("1.6.0", service.latestKnown("UniversalAdmin").orElseThrow().version());
+        assertEquals(1, notices);
+        assertEquals("1.6.0", state.latest(targets.all().getFirst()).orElseThrow().version());
     }
 
     @Test
@@ -256,7 +332,43 @@ class UpdateCheckServiceTest {
         service.checkNow();
 
         assertEquals(List.of("UniversalAdminDiscord 1.6.1"), staged);
-        assertEquals(List.of("update.downloaded:UniversalAdminDiscord:1.6.1"), service.pendingNotices());
+        assertEquals(Map.of("UniversalAdminDiscord", "1.6.1"), state.waitingForRestart());
+    }
+
+    private void extensionThatNeeds(String universalAdmin) {
+        targets.add(new UpdateTarget("Tab", "someone/tab", "tab-", "1.0.0", Path.of("tab.jar")));
+        needed = "needs-universaladmin-" + universalAdmin + ".txt";
+    }
+
+    private String needed;
+
+    private Function<String, GitHubReleaseClient> coreAndTab(String coreTag) {
+        return repository -> () -> repository.equals(UpdateTargets.CORE_REPOSITORY)
+                ? new GitHubRelease(coreTag, "https://example.com", false, List.of())
+                : new GitHubRelease("v1.1.0", "https://example.com", false, List.of(new ReleaseAsset(needed, "https://example.com/needs")));
+    }
+
+    @Test
+    void anExtensionThatNeedsTheNewUniversalAdminIsDownloadedAfterIt() {
+        core("2.5.0");
+        extensionThatNeeds("2.6.0");
+
+        serviceWith(coreAndTab("v2.6.0"), settings()).checkNow();
+
+        assertEquals(List.of("UniversalAdmin 2.6.0", "Tab 1.1.0"), staged);
+    }
+
+    /** With 3.0 waiting for a staff member, the extension would switch itself off at the next start. */
+    @Test
+    void anExtensionWaitsWithTheUniversalAdminItNeeds() {
+        core("2.5.0");
+        extensionThatNeeds("3.0.0");
+
+        serviceWith(coreAndTab("v3.0.0"), settings()).checkNow();
+
+        assertTrue(staged.isEmpty());
+        assertEquals(1, notices, "one notice for both");
+        assertEquals(Map.of("UniversalAdmin", "3.0.0", "Tab", "1.1.0"), state.notDownloaded());
     }
 
     @Test
@@ -266,9 +378,9 @@ class UpdateCheckServiceTest {
 
         service.checkNow();
 
-        assertTrue(notifications.notified().isEmpty());
-        assertTrue(service.pendingNotices().isEmpty());
-        assertEquals("0.1.0-alpha", service.latestKnown("UniversalAdmin").orElseThrow().version());
+        assertEquals(0, notices);
+        assertTrue(state.notDownloaded().isEmpty() && state.waitingForRestart().isEmpty());
+        assertEquals("0.1.0-alpha", state.latest(targets.all().getFirst()).orElseThrow().version());
     }
 
     @Test
@@ -285,7 +397,7 @@ class UpdateCheckServiceTest {
         assertEquals(0, counter.requests());
         assertEquals(0, scheduler.mainThreadHops());
         assertEquals(0, scheduler.asyncTasks());
-        assertTrue(notifications.notified().isEmpty());
+        assertEquals(0, notices);
     }
 
     @Test
@@ -298,8 +410,8 @@ class UpdateCheckServiceTest {
         assertDoesNotThrow(service::checkNow);
         assertDoesNotThrow(service::checkNow);
 
-        assertTrue(service.latestKnown("UniversalAdmin").isEmpty());
-        assertTrue(notifications.notified().isEmpty());
+        assertTrue(state.latest(targets.all().getFirst()).isEmpty());
+        assertEquals(0, notices);
     }
 
     @Test
@@ -309,13 +421,13 @@ class UpdateCheckServiceTest {
         UpdateCheckService service = serviceWith(fixedRelease("v0.2.0"), settings);
 
         service.checkNow();
-        assertEquals(1, notifications.notified().size());
+        assertEquals(1, notices);
 
         config.set(configOf("update:\n  check-for-updates: false\n"));
         settings.reload();
         service.checkNow();
 
-        assertEquals(1, notifications.notified().size(), "no further check after check-for-updates: false");
+        assertEquals(1, notices, "no further check after check-for-updates: false");
     }
 
     private static final class AtomicRequestCounter implements GitHubReleaseClient {
@@ -329,35 +441,6 @@ class UpdateCheckServiceTest {
 
         int requests() {
             return requests;
-        }
-    }
-
-    private static final class RecordingNotificationService implements NotificationService {
-        private final List<Notification> notified = new ArrayList<>();
-
-        @Override
-        public void notifyPlayer(UUID playerId, Notification notification) {
-        }
-
-        @Override
-        public void notifyStaff(PermissionNode requiredPermission, Notification notification) {
-            notified.add(notification);
-        }
-
-        @Override
-        public void broadcast(Component message) {
-        }
-
-        @Override
-        public void broadcastTitle(Component title, Component subtitle, Duration fadeIn, Duration stay, Duration fadeOut) {
-        }
-
-        @Override
-        public void broadcastActionBar(Component message) {
-        }
-
-        List<Notification> notified() {
-            return notified;
         }
     }
 }

@@ -110,7 +110,8 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
       `/admin notes ${NICK} add keep an eye on this one`, `/admin notes ${NICK}`, `/admin alts ${NICK}`, `/admin info ${NICK}`,
       '/admin punishment 1', `/heal ${NICK}`, `/feed ${NICK}`, `/extinguish ${NICK}`, `/fly ${NICK}`, `/fly ${NICK}`,
       `/admin gamemode survival ${NICK}`, `/speed walk 2 ${NICK}`, `/tphere ${NICK}`, `/admin tp ${NICK}`, `/admin tp ${NICK} Onlooker`,
-      `/clearinv ${NICK} confirm`, `/admin backup ${NICK}`, `/admin whitelist add ${NICK}`, `/admin whitelist remove ${NICK}`]) {
+      `/clearinv ${NICK} confirm`, `/admin backup ${NICK}`, `/admin whitelist add ${NICK}`, `/admin whitelist remove ${NICK}`,
+      `/admin reports assign 1 ${NICK}`]) {
       await mod.run(line, NICK)
     }
     await aide.sees(t('moderation.notify.warn', 'Mod', NICK, 'mind your tone'), { since: since.aide })
@@ -127,6 +128,19 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
       await mod.open('/admin', t('gui.main-menu.title'))
       await mod.menu.open(t(`menu.core.${module}.name`), t(title))
       await sleep(1_200)
+    }
+    // What a list calls by the nick is not found by the real name - a part of it, because the page repeats what is searched for.
+    await mod.open('/admin', t('gui.main-menu.title'))
+    await mod.menu.open(t('menu.core.moderation.name'), t('moderation.gui.home.title'))
+    await mod.menu.open(t('moderation.gui.home.recent-count', ANY), t('moderation.gui.list.title.all'))
+    let button = t('moderation.gui.list.search')
+    for (const [typed, found] of [['rowan', t('moderation.gui.list.empty-filtered')], [NICK.toLowerCase(), new RegExp(` - ${NICK}$`)]]) {
+      await mod.menu.click(button)
+      const form = await mod.asked()
+      form.submit({ [form.inputs[0].key]: typed })
+      button = t('moderation.gui.list.searching', typed)
+      await mod.menu.find(button)
+      await mod.menu.find(found)
     }
     await mod.menu.close()
 
@@ -167,7 +181,7 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
     for (const line of ['heal NAME', 'feed NAME', 'extinguish NAME', 'fly NAME', 'admin gamemode survival NAME', 'speed walk 2 NAME',
       'tphere NAME', 'admin tp NAME', 'admin tp NAME Warden', 'clearinv NAME confirm', 'invsee NAME', 'endersee NAME', 'kick NAME out',
       'admin info NAME', 'admin backup NAME', 'admin staff recover NAME', 'admin notes NAME',
-      'history NAME', 'admin alts NAME', 'report NAME sings']) {
+      'history NAME', 'admin alts NAME', 'report NAME sings', 'admin reports assign 1 NAME']) {
       assert.equal(await texts(REAL, line), await texts('Gone_One', line), line)
     }
     // Paper's list of players is all that may name the nick here; an answer that did would tie the two together.
@@ -175,5 +189,34 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
     assert.ok(mod.menu.texts.some(text => text?.includes('Offline')), mod.menu.texts.join(', '))
     await stays(() => mod.packets.holding(NICK, since).length === 0, { duration: 1_500, message: () => `nothing about ${NICK}: ${mod.packets.holding(NICK, since)}` })
     for (const name of [REAL, NICK]) await lead.run(`/heal ${name}`, t('players.result.heal', ANY, ANY))
+  })
+
+  // Whoever joins is known by the real name, so that is what the list has to have - and nobody has to be told.
+  scenario('a nick allowed during maintenance lets the player behind it in', async () => {
+    const [REAL, NICK] = ['Maple_V', 'Clover']
+    const star = await nicked(REAL, NICK)
+    const mod = await unknowing('Doorkeeper')
+    const lead = await server.join('Door_Lead', { op: true })
+    const everything = from(mod)
+
+    await mod.run(`/admin maintenance deny ${NICK}`, t('commands.maintenance.not-allowed', NICK))
+    await mod.run(`/admin maintenance allow ${NICK}`, t('commands.maintenance.allow-added', NICK))
+    await mod.run(`/admin maintenance allow ${NICK.toLowerCase()}`, t('commands.maintenance.already-allowed', NICK.toLowerCase()))
+    await lead.run(`/admin maintenance allow ${NICK}`, t('commands.maintenance.already-allowed', REAL))
+    await mod.run('/admin maintenance on kick', t('server.result.maintenance-on-kick', ANY, 1))
+    await server.tick()
+    assert.ok(star.online)
+    await star.quit()
+    const back = await server.join(REAL)
+    await mod.run(`/admin maintenance deny ${NICK}`, t('commands.maintenance.allow-removed', NICK))
+    await back.quit()
+    assert.ok((await server.tryJoin(REAL)).refused, 'no longer allowed')
+
+    // Whoever was sent away by the maintenance is offline, and the staff know the nick only.
+    await mod.run(`/admin maintenance allow ${NICK}`, t('commands.maintenance.allow-added', NICK))
+    await server.join(REAL)
+    assertUnknown(REAL, everything)
+    await lead.run('/admin maintenance list', REAL.toLowerCase())
+    await mod.run('/admin maintenance off', t('server.result.maintenance-off'))
   })
 })

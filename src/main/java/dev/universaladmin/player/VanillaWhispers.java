@@ -90,7 +90,7 @@ public final class VanillaWhispers implements Listener {
     private Optional<String> nameFor(CommandSender sender, String typed) {
         Player found = Bukkit.getPlayerExact(typed);
         if (found != null) {
-            boolean nobody = vanishedFor(sender, found) || PlayerNames.hiddenFrom(sender, new PlayerRef(found.getUniqueId(), typed));
+            boolean nobody = vanishedFor(sender, found) || PlayerNames.isBehindNick(sender, new PlayerRef(found.getUniqueId(), typed));
             return nobody ? Optional.of(NOBODY) : Optional.empty();
         }
         return services.get(Nicks.class).flatMap(nicks -> nicks.byName(typed))

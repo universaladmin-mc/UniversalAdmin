@@ -38,21 +38,41 @@ scene later.
   has one, whether that player was reported or wrote the report.
 - **On join:** staff are reminded how many reports are open
   (`reports.remind-staff-on-join`).
-- **GUI:** `/admin` → **Reports** - open reports by default, the hopper in
-  the top row switches to all recent ones. A report shows reason, reporter,
-  time, status, location and staff note.
+- **List:** `/admin` → **Reports** - the open ones, whoever waits longest
+  first. Below: **all open ones**, **mine**, **not taken yet** and **closed
+  ones, too**, each with its number. The name of an entry says how long it has
+  been open or who handles it: `#9 Alina_B - open for 11h`.
+- **A report** has everything on one page, every button always in the same
+  place:
+  - the reported player with what is in force against them (click: their
+    profile), the reason with time, server and place, the reporter with how many
+    reports they have filed and how many of those were confirmed, other
+    reports about the same player, and their history, notes and second accounts;
+  - the way there: **to where it was reported**, **to the player**, their
+    **inventory**, **bring to me** - in a network also from another server. The
+    menu closes, a line in chat leads **back to the report**;
+  - the same **punish row** as on the profile. If you punish the reported player,
+    the report asks once whether that settles it; the punishment becomes the note;
+  - what can be done with the report itself, see below;
+  - the arrows at the bottom go through all open reports.
 - **Handling** (`universaladmin.reports.manage`):
-  - **Claim** - "I'll handle this" (others see who is on it),
-  - **Resolve** / **Reject** - with an optional note. Whoever closes a report
-    first decides: someone who had it open meanwhile is told it is closed.
-    The reporter hears what came of it, with the reason they wrote - not with
-    the name of the player, who may have been nicked,
-  - **Teleport to the reported player** (if online) or **to the report location**,
-  - every profile button for the reported player (Moderate, Staff notes, ...)
-    is right on the report page; their head opens the whole profile.
+  - **Take it** - the others see who is on it. **Put it back** when somebody
+    else should. Taking over from somebody asks first, and they are told;
+  - **Give to ...** - somebody on the team who is on this server gets the report
+    and is told;
+  - **Comments** - what whoever goes on with it should know. Only staff read
+    them;
+  - **Resolve** / **Reject** - with an optional note; then comes the next open
+    report that nobody else handles. Whoever closes a report first decides:
+    someone who had it open meanwhile is told it is closed. The reporter hears
+    what came of it, with the reason they wrote - not with the name of the
+    player, who may have been nicked;
+  - a report about **yourself** you can read, but somebody else has to handle
+    it, and nobody can give it to you. Owners and operators are excepted -
+    nobody is above them (see [Staff ranks](../team.md)).
 - **Profile:** every player profile has a **Reports** button listing all
-  reports about that player.
-- **Chat/console:** `/admin reports [open|all|view <id>|claim <id>|resolve <id> [note]|reject <id> [note]]`.
+  reports about that player - and one back to the report you come from.
+- **Chat/console:** `/admin reports [open|all|view <id>|claim <id>|release <id>|assign <id> <player>|comment <id> <text>|resolve <id> [note]|reject <id> [note]]`.
 
 Every report and every status change is audited, so the audit log shows who
 handled what.
@@ -75,11 +95,11 @@ handled what.
 |---|---|---|
 | `universaladmin.reports.create` | everyone | `/report` |
 | `universaladmin.reports.view` | op | See reports, notifications, reminder |
-| `universaladmin.reports.manage` | op | Claim/resolve/reject, teleports |
+| `universaladmin.reports.manage` | op | Everything under "Handling", teleports |
 | `universaladmin.reports.bypass-limits` | op | No cooldown/limit |
 
 ## Database
 
 `ua_reports` (migration 1009): reporter, target, reason, status
 (`OPEN`/`CLAIMED`/`RESOLVED`/`REJECTED`), handler, note, location,
-timestamps. The cooldown itself is kept in memory and resets on restart.
+timestamps. `ua_report_comments` (migration 1 of `core:reports`): the comments. The cooldown itself is kept in memory and resets on restart.

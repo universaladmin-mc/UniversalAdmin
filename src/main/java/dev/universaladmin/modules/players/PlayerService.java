@@ -1,8 +1,8 @@
 package dev.universaladmin.modules.players;
 
-import dev.universaladmin.command.Arguments;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.player.Whereabouts;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,7 +31,7 @@ import org.bukkit.potion.PotionEffect;
  * "what does it mean to see a player join" business logic lives, not in a
  * Bukkit {@code PlayerJoinEvent} listener.
  *
- * <p>{@link #snapshot(UUID)} is the one method that reaches past the
+ * <p>{@link #snapshot} is the one method that reaches past the
  * repository into live Bukkit state - see {@link PlayerSnapshot}'s javadoc
  * for why that data isn't persisted. It always resolves online/offline on
  * the main thread first ({@link Bukkit#getPlayer(UUID)} touches live entity
@@ -94,7 +94,7 @@ public final class PlayerService {
         boolean changed = false;
         for (PlayerProfile profile : profiles) {
             Optional<Instant> seen = Bukkit.getPlayer(profile.id()) == null
-                    || Arguments.onlinePlayer(viewer, new PlayerRef(profile.id(), profile.lastKnownName())).isPresent()
+                    || Whereabouts.here(viewer, new PlayerRef(profile.id(), profile.lastKnownName())).isPresent()
                     ? Optional.empty()
                     : sessionTracker.before(profile.id()).map(PlayerSessionTracker.Before::seen);
             readable.add(seen.map(before -> new PlayerProfile(profile.id(), profile.lastKnownName(), profile.firstJoin(), before)).orElse(profile));
@@ -121,17 +121,17 @@ public final class PlayerService {
      * one with the few things a {@link PlayerProfile} holds.
      *
      * @param target by the name the viewer asked for or was shown
-     * @param viewer who gets to see it: somebody they may not know to be here
-     *               ({@link Arguments#onlinePlayer(CommandSender, PlayerRef)}: vanished, or nicked and asked for
-     *               by the real name) is offline to them, with what was known before they joined; {@code null}
-     *               for the console, which sees everyone
+     * @param viewer who gets to see it: somebody they may not know to be
+     *               online ({@link Whereabouts}) is offline to them, with what
+     *               was known before they joined; {@code null} for the
+     *               console, which sees everyone
      */
     public CompletableFuture<Optional<PlayerSnapshot>> snapshot(PlayerRef target, Player viewer) {
         UUID playerId = target.id();
         CompletableFuture<Optional<PlayerSnapshot>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
             Player online = Bukkit.getPlayer(playerId);
-            boolean hidden = online != null && viewer != null && Arguments.onlinePlayer(viewer, target).isEmpty();
+            boolean hidden = online != null && viewer != null && Whereabouts.here(viewer, target).isEmpty();
             boolean named = viewer == null || PlayerNames.mayKnow(viewer, playerId);
             if (online != null && !hidden) {
                 withStoredFirstJoin(buildOnlineSnapshot(online)).thenAccept(snapshot -> future.complete(Optional.of(snapshot)));

@@ -6,6 +6,8 @@ import dev.universaladmin.command.AdminCommand;
 import dev.universaladmin.command.Arguments;
 import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
+import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.server.MaintenanceScope;
@@ -17,12 +19,18 @@ import dev.universaladmin.modules.server.ServerPermissions;
 import dev.universaladmin.modules.server.action.BroadcastTitleInput;
 import dev.universaladmin.modules.server.action.EnableMaintenanceInput;
 import dev.universaladmin.modules.server.action.ServerActionIds;
+import dev.universaladmin.modules.server.action.SetMaintenanceAllowedPlayersAction;
+import dev.universaladmin.modules.server.action.StopRequest;
+import dev.universaladmin.player.Whereabouts;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import org.bukkit.Bukkit;
 
 /** Every {@code /admin} subcommand of the Server module. */
 public final class ServerCommands {
@@ -68,6 +76,8 @@ public final class ServerCommands {
 
         private static final List<String> SUBCOMMANDS = List.of("status", "title", "actionbar", "shutdown", "restart", "cancel", "broadcast");
 
+        private static final List<String> TIMES = List.of("now", "1m", "5m", "10m");
+
         private final ServerDashboardService dashboard;
 
         ServerControl(ServerDashboardService dashboard) {
@@ -95,8 +105,8 @@ public final class ServerCommands {
                     }
                     invocation.run(ServerActionIds.BROADCAST_ACTIONBAR, invocation.joinArgs(1));
                 }
-                case "shutdown" -> invocation.run(ServerActionIds.SHUTDOWN, emptyToNull(invocation.joinArgs(1)));
-                case "restart" -> invocation.run(ServerActionIds.RESTART, emptyToNull(invocation.joinArgs(1)));
+                case "shutdown" -> stop(invocation, ServerActionIds.SHUTDOWN, ServerActionIds.SHUTDOWN_IN);
+                case "restart" -> stop(invocation, ServerActionIds.RESTART, ServerActionIds.RESTART_IN);
                 case "cancel" -> cancel(invocation);
                 default -> invocation.usage(this);
             }
@@ -108,7 +118,7 @@ public final class ServerCommands {
             invocation.line("commands.server.status.version", snapshot.pluginVersion(), snapshot.paperVersion(),
                     snapshot.minecraftVersion(), snapshot.javaVersion());
             invocation.line("commands.server.status.uptime", DurationParser.format(snapshot.uptime()));
-            invocation.line("commands.server.status.players", Integer.toString(snapshot.onlinePlayers()),
+            invocation.line("commands.server.status.players", Integer.toString(Whereabouts.seen(invocation.sender(), Bukkit.getOnlinePlayers())),
                     Integer.toString(snapshot.maxPlayers()));
             invocation.line("commands.server.status.memory", Long.toString(snapshot.usedMemoryBytes() / MEGABYTE),
                     Long.toString(snapshot.maxMemoryBytes() / MEGABYTE));
@@ -131,6 +141,28 @@ public final class ServerCommands {
             invocation.run(ServerActionIds.BROADCAST_TITLE, new BroadcastTitleInput(title, subtitle));
         }
 
+        /** {@code restart 5m Update} says when; without a time it is the configured countdown. */
+        private static void stop(CommandInvocation invocation, ActionId withCountdown, ActionId withTime) {
+            Optional<Duration> in = invocation.arg(1).flatMap(ServerControl::time);
+            if (in.isPresent()) {
+                invocation.run(withTime, new StopRequest(in.get(), emptyToNull(invocation.joinArgs(2))));
+            } else {
+                invocation.run(withCountdown, emptyToNull(invocation.joinArgs(1)));
+            }
+        }
+
+        /** {@code now}, {@code 30s} or {@code 5m}; empty if the word is the start of a reason. */
+        static Optional<Duration> time(String word) {
+            if (word.equalsIgnoreCase("now")) {
+                return Optional.of(Duration.ZERO);
+            }
+            try {
+                return DurationParser.parse(word);
+            } catch (DurationParseException e) {
+                return Optional.empty();
+            }
+        }
+
         /** Cancels whichever of a pending shutdown/restart is actually active. */
         private void cancel(CommandInvocation invocation) {
             invocation.<Void, Object>execute(ServerActionIds.CANCEL_SHUTDOWN, null).thenCompose(result ->
@@ -148,7 +180,11 @@ public final class ServerCommands {
 
         @Override
         public List<String> complete(CommandInvocation invocation) {
-            return invocation.argCount() <= 1 ? SUBCOMMANDS : List.of();
+            if (invocation.argCount() <= 1) {
+                return SUBCOMMANDS;
+            }
+            String sub = invocation.arg(0).orElse("").toLowerCase(Locale.ROOT);
+            return invocation.argCount() == 2 && (sub.equals("restart") || sub.equals("shutdown")) ? TIMES : List.of();
         }
 
         private static String emptyToNull(String value) {
@@ -227,20 +263,26 @@ public final class ServerCommands {
                 return;
             }
             String name = invocation.args().get(first + 1);
+            String account = SetMaintenanceAllowedPlayersAction.account(name);
+            // The answer must not say who is behind a nick, but whoever may know that reads what is on the list now.
+            String shown = PlayerNames.mayKnow(invocation.sender(), null) ? account : name;
             Set<String> allowed = new LinkedHashSet<>(maintenance.current(scope).allowedPlayers());
-            boolean known = allowed.removeIf(existing -> existing.equalsIgnoreCase(name));
+            boolean known = allowed.removeIf(existing -> existing.equalsIgnoreCase(account));
             if (allow) {
-                allowed.add(name);
+                allowed.add(account);
+            } else {
+                // Before 2.6 a nick was put on the list as it is.
+                known |= allowed.removeIf(existing -> existing.equalsIgnoreCase(name));
             }
             boolean changed = known != allow;
             if (!changed) {
-                invocation.reply(allow ? "commands.maintenance.already-allowed" : "commands.maintenance.not-allowed", name);
+                invocation.reply(allow ? "commands.maintenance.already-allowed" : "commands.maintenance.not-allowed", shown);
                 return;
             }
             ActionId action = scope == MaintenanceScope.NETWORK
                     ? ServerActionIds.NETWORK_MAINTENANCE_SET_ALLOWED_PLAYERS : ServerActionIds.MAINTENANCE_SET_ALLOWED_PLAYERS;
             invocation.run(action, Set.copyOf(allowed),
-                    MessageKey.of(allow ? "commands.maintenance.allow-added" : "commands.maintenance.allow-removed"), name);
+                    MessageKey.of(allow ? "commands.maintenance.allow-added" : "commands.maintenance.allow-removed"), shown);
         }
 
         @Override

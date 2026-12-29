@@ -75,7 +75,7 @@ public final class NetworkActions {
     }
 
     private static boolean hidden(ActionContext context, NetworkPlayer player, String typed) {
-        return player.id() != null && PlayerNames.hiddenFrom(context.actor(), new PlayerRef(player.id(), typed));
+        return player.id() != null && PlayerNames.isBehindNick(context.actor(), new PlayerRef(player.id(), typed));
     }
 
     /** The guards were asked before the action, when nobody may have known yet whose name it is: somebody who just joined under a nick. */

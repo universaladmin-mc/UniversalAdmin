@@ -3,7 +3,8 @@
 ## Status
 
 Accepted (1.8.0). Builds on [ADR 0004](0004-gui-service-separation.md) and
-[ADR 0010](0010-extension-api.md).
+[ADR 0010](0010-extension-api.md). Since 2.5 red no longer means "off", see
+[ADR 0037](0037-menus-that-answer.md).
 
 ## Context
 

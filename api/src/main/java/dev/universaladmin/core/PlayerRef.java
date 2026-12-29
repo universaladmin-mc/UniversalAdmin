@@ -13,7 +13,7 @@ import java.util.UUID;
  *             For a nicked player it is the name they were asked for by, the
  *             nick or the real one: an answer must not call them by the other
  *             one to somebody who may not know both, see
- *             {@link PlayerNames#hiddenFrom}
+ *             {@link PlayerNames#isBehindNick(CommandSender, PlayerRef)}
  */
 public record PlayerRef(UUID id, String name) {
 

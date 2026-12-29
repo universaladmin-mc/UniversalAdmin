@@ -4,19 +4,20 @@ import dev.universaladmin.command.AdminCommand;
 import dev.universaladmin.command.Arguments;
 import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
-import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.localization.Dates;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.reports.Report;
+import dev.universaladmin.modules.reports.ReportCommentRepository;
 import dev.universaladmin.modules.reports.ReportNames;
 import dev.universaladmin.modules.reports.ReportService;
 import dev.universaladmin.modules.reports.ReportsPermissions;
 import dev.universaladmin.modules.reports.action.CreateReportAction;
+import dev.universaladmin.modules.reports.action.HandleReportActions;
 import dev.universaladmin.modules.reports.action.ReportActionIds;
 import dev.universaladmin.modules.reports.action.UpdateReportAction;
 import dev.universaladmin.modules.reports.gui.ReportsGui;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
 /** {@code /report <player> <reason>} for everyone, {@code /admin reports ...} for staff. */
 public final class ReportCommands {
@@ -26,8 +27,8 @@ public final class ReportCommands {
     private ReportCommands() {
     }
 
-    public static List<AdminCommand> all(ReportService reports, ReportsGui gui) {
-        return List.of(new FileReport(), new Reports(reports, gui));
+    public static List<AdminCommand> all(ReportService reports, ReportCommentRepository comments, ReportsGui gui) {
+        return List.of(new FileReport(), new Reports(reports, comments, gui));
     }
 
     /** {@code /report <player> <reason>} - registered as a top-level command even with admin shortcuts off. */
@@ -57,17 +58,22 @@ public final class ReportCommands {
         }
     }
 
-    /** {@code /admin reports [open|all|view <id>|claim <id>|resolve <id> [note]|reject <id> [note]]}. */
+    /**
+     * {@code /admin reports [open|all|view <id>|claim <id>|release <id>|assign <id> <player>|comment <id> <text>|resolve <id>
+     * [note]|reject <id> [note]]}.
+     */
     static final class Reports extends BaseAdminCommand {
 
-        private static final List<String> SUBCOMMANDS = List.of("open", "all", "view", "claim", "resolve", "reject");
+        private static final List<String> SUBCOMMANDS = List.of("open", "all", "view", "claim", "release", "assign", "comment", "resolve", "reject");
 
         private final ReportService reports;
+        private final ReportCommentRepository comments;
         private final ReportsGui gui;
 
-        Reports(ReportService reports, ReportsGui gui) {
+        Reports(ReportService reports, ReportCommentRepository comments, ReportsGui gui) {
             super("reports", ReportsPermissions.VIEW, MessageKey.of("commands.reports.usage"), MessageKey.of("commands.reports.description"));
             this.reports = reports;
+            this.comments = comments;
             this.gui = gui;
         }
 
@@ -92,6 +98,21 @@ public final class ReportCommands {
                     }
                 });
                 case "claim" -> withId(invocation, id -> update(invocation, ReportActionIds.CLAIM, id, null));
+                case "release" -> withId(invocation, id -> invocation.run(ReportActionIds.RELEASE, id));
+                case "assign" -> withId(invocation, id -> {
+                    if (invocation.argCount() < 3) {
+                        invocation.usage(this);
+                        return;
+                    }
+                    invocation.withPlayer(2, player -> invocation.run(ReportActionIds.ASSIGN, new HandleReportActions.AssignInput(id, player)));
+                });
+                case "comment" -> withId(invocation, id -> {
+                    if (invocation.argCount() < 3) {
+                        invocation.usage(this);
+                        return;
+                    }
+                    invocation.run(ReportActionIds.COMMENT, new HandleReportActions.CommentInput(id, invocation.joinArgs(2)));
+                });
                 case "resolve" -> withId(invocation, id -> update(invocation, ReportActionIds.RESOLVE, id, invocation.joinArgs(2)));
                 case "reject" -> withId(invocation, id -> update(invocation, ReportActionIds.REJECT, id, invocation.joinArgs(2)));
                 default -> invocation.usage(this);
@@ -109,9 +130,9 @@ public final class ReportCommands {
                     return;
                 }
                 invocation.line(all ? "commands.reports.header-all" : "commands.reports.header-open", list.size());
-                list.forEach(report -> invocation.line("commands.reports.entry", String.valueOf(report.id()),
-                        ReportNames.target(report, invocation.sender()), ReportNames.reporter(report, invocation.sender()), report.reason(),
-                        report.status().name().toLowerCase(Locale.ROOT)));
+                list.stream().map(report -> ReportNames.asKnown(report, invocation.sender(), null)).forEach(report ->
+                        invocation.line("commands.reports.entry", String.valueOf(report.id()), report.targetName(),
+                                report.reporterName(), report.reason(), status(invocation, report)));
             });
         }
 
@@ -121,12 +142,17 @@ public final class ReportCommands {
                     invocation.reply("reports.action.not-found", String.valueOf(id));
                     return;
                 }
-                Report report = found.get();
-                invocation.line("commands.reports.detail", String.valueOf(report.id()),
-                        ReportNames.target(report, invocation.sender()), ReportNames.reporter(report, invocation.sender()),
-                        report.reason(), report.status().name().toLowerCase(Locale.ROOT),
+                Report report = ReportNames.asKnown(found.get(), invocation.sender(), null);
+                invocation.line("commands.reports.detail", String.valueOf(report.id()), report.targetName(), report.reporterName(),
+                        report.reason(), status(invocation, report),
                         report.handlerName() == null ? "-" : report.handlerName());
+                comments.of(id).thenAccept(list -> list.forEach(comment -> invocation.line("commands.reports.comment",
+                        comment.authorName(), Dates.dateTime(invocation.messages(), comment.createdAt()), comment.text())));
             });
+        }
+
+        private static String status(CommandInvocation invocation, Report report) {
+            return invocation.messages().get(MessageKey.of("commands.reports.status." + report.status().name().toLowerCase(Locale.ROOT)));
         }
 
         private void update(CommandInvocation invocation, dev.universaladmin.action.ActionId action, long id, String note) {
@@ -148,7 +174,11 @@ public final class ReportCommands {
 
         @Override
         public List<String> complete(CommandInvocation invocation) {
-            return invocation.argCount() <= 1 ? SUBCOMMANDS : List.of();
+            if (invocation.argCount() <= 1) {
+                return SUBCOMMANDS;
+            }
+            return invocation.argCount() == 3 && invocation.args().get(0).equalsIgnoreCase("assign")
+                    ? Arguments.visiblePlayerNames(invocation.sender()) : List.of();
         }
     }
 }

@@ -12,6 +12,7 @@ import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.Pagination;
 import dev.universaladmin.localization.GameNames;
+import dev.universaladmin.modules.players.PlayerPermissions;
 import dev.universaladmin.network.NetworkServer;
 import dev.universaladmin.network.NetworkVisibility;
 import java.util.ArrayList;
@@ -57,6 +58,11 @@ public final class OnlinePlayersListPage extends AbstractGuiPage {
     public OnlinePlayersListPage(PlayerGuiContext ctx) {
         super(ID, ctx.framework(), ctx.messages());
         this.ctx = ctx;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.VIEW);
     }
 
     @Override
@@ -137,7 +143,7 @@ public final class OnlinePlayersListPage extends AbstractGuiPage {
             String realName = PlayerNames.revealedTo(viewer, target.id()).orElse(null);
             GuiItem item = target.local() != null
                     ? PlayerGuiItems.onlinePlayerItem(messages, target.local(), target.server(), realName)
-                    : PlayerGuiItems.networkPlayerItem(messages, target.id(), target.name(), target.server(), realName);
+                    : PlayerGuiItems.networkPlayerItem(messages, viewer, target.id(), target.name(), target.server(), realName);
             view.place(GuiLayout.contentSlot(i),
                     GuiButton.of(item, clickCtx -> clickCtx.open(new PlayerProfilePage(ctx, target.id(), target.name()))),
                     viewer);

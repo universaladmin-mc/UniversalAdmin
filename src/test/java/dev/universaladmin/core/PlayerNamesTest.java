@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.status.Nicks;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
@@ -58,26 +59,49 @@ class PlayerNamesTest {
 
         assertEquals(NICK, PlayerNames.shownTo(server.aide, server.id, REAL));
         assertEquals(REAL, PlayerNames.real(server.id, NICK));
-        assertFalse(PlayerNames.hiddenFrom(server.aide, server.byRealName()), "they are offline, there is nothing to hide");
+        assertFalse(PlayerNames.isBehindNick(server.aide, server.byRealName()), "they are offline, there is nothing to hide");
     }
 
     @Test
     void askedForByTheRealNameTheyAreNotHere() {
-        assertTrue(PlayerNames.hiddenFrom(server.aide, server.byRealName()));
-        assertFalse(PlayerNames.hiddenFrom(server.aide, server.byNick()));
-        assertFalse(PlayerNames.hiddenFrom(server.lead, server.byRealName()));
-        assertFalse(PlayerNames.hiddenFrom(server.player, server.byRealName()));
-        assertFalse(PlayerNames.hiddenFrom(server.aide, new PlayerRef(UUID.randomUUID(), "Steve")));
-        assertTrue(PlayerNames.hiddenFrom(server.actor(server.aide), server.byRealName()));
+        assertTrue(PlayerNames.isBehindNick(server.aide, server.byRealName()));
+        assertFalse(PlayerNames.isBehindNick(server.aide, server.byNick()));
+        assertFalse(PlayerNames.isBehindNick(server.lead, server.byRealName()));
+        assertFalse(PlayerNames.isBehindNick(server.player, server.byRealName()));
+        assertFalse(PlayerNames.isBehindNick(server.aide, new PlayerRef(UUID.randomUUID(), "Steve")));
+        assertTrue(PlayerNames.isBehindNick(server.actor(server.aide), server.byRealName()));
     }
 
     @Test
     void aPageAboutOnePlayerCallsThemAsItWasOpened() {
-        assertEquals(REAL, PlayerNames.shownTo(server.aide, server.byRealName(), server.id, REAL));
-        assertEquals(NICK, PlayerNames.shownTo(server.aide, server.byNick(), server.id, REAL));
-        assertEquals(REAL, PlayerNames.shownTo(server.lead, server.byNick(), server.id, REAL));
-        assertEquals(NICK, PlayerNames.shownTo(server.aide, new PlayerRef(UUID.randomUUID(), "Steve"), server.id, REAL));
-        assertEquals(NICK, PlayerNames.shownTo(server.aide, null, server.id, REAL));
+        assertEquals(REAL, PlayerNames.inRecordOf(server.aide, server.byRealName(), server.id, REAL));
+        assertEquals(NICK, PlayerNames.inRecordOf(server.aide, server.byNick(), server.id, REAL));
+        assertEquals(REAL, PlayerNames.inRecordOf(server.lead, server.byNick(), server.id, REAL));
+        assertEquals(NICK, PlayerNames.inRecordOf(server.aide, new PlayerRef(UUID.randomUUID(), "Steve"), server.id, REAL));
+        assertEquals(NICK, PlayerNames.inRecordOf(server.aide, null, server.id, REAL));
+        assertEquals(NICK, PlayerNames.inRecordOf(server.actor(server.aide), server.byNick(), server.id, REAL));
+        assertEquals(REAL, PlayerNames.inRecordOf(server.actor(server.lead), server.byNick(), server.id, REAL));
+    }
+
+    /** A search must not find by the real name what it shows by the nick. */
+    @Test
+    void aSearchKnowsWhomItsReaderKnowsByTheNickOnly() {
+        assertEquals(Map.of(server.id, NICK), PlayerNames.nicksTo(server.aide));
+        assertEquals(Map.of(), PlayerNames.nicksTo(server.lead));
+        assertEquals(Map.of(), PlayerNames.nicksTo(server.player));
+
+        server.left();
+        assertEquals(Map.of(server.id, NICK), PlayerNames.nicksTo(server.aide));
+    }
+
+    /** Another sender than a player is asked the same way, for example somebody on Discord. */
+    @Test
+    void theNameThatWasTypedIsTheNameInTheAnswer() {
+        CommandSender discord = mock(CommandSender.class);
+
+        assertEquals(server.byRealName(), PlayerNames.asTyped(discord, "juniper_v", server.byNick()));
+        assertEquals(server.byNick(), PlayerNames.asTyped(discord, NICK, server.byNick()));
+        assertEquals(server.byNick(), PlayerNames.asTyped(server.lead, REAL, server.byNick()), "who may know sees both anyway");
     }
 
     @Test

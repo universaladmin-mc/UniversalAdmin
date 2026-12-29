@@ -5,6 +5,7 @@ import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.UniversalAdminProvider;
 import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
+import dev.universaladmin.player.Whereabouts;
 import dev.universaladmin.status.Nicks;
 import java.time.Duration;
 import java.util.Arrays;
@@ -51,56 +52,25 @@ public final class Arguments {
     /**
      * {@link #onlinePlayer(String)}, but only somebody {@code asker} may know
      * to be online: nobody who is vanished for them, and a nicked player by
-     * the real name only for whoever may see it.
+     * the real name only for whoever may see it. For a player who was already
+     * resolved it is {@link Whereabouts#here}.
      *
      * @since 2.6
      */
     public static Optional<Player> onlinePlayer(CommandSender asker, String name) {
-        return onlinePlayer(name)
-                .filter(found -> !(asker instanceof Player self) || self.canSee(found))
-                .filter(found -> !PlayerNames.hiddenFrom(asker, askedFor(found, name)));
-    }
-
-    /**
-     * The same for a player who was already resolved, on a page about them for
-     * example: empty as well if {@code asker} may not know that they are here.
-     *
-     * @since 2.6
-     */
-    public static Optional<Player> onlinePlayer(CommandSender asker, PlayerRef target) {
-        return Optional.ofNullable(Bukkit.getPlayer(target.id()))
-                .filter(found -> !(asker instanceof Player self) || self.canSee(found))
-                .filter(found -> !PlayerNames.hiddenFrom(asker, target));
+        return onlinePlayer(name).filter(found -> Whereabouts.here(asker,
+                PlayerNames.asTyped(asker, name, new PlayerRef(found.getUniqueId(), found.getName()))).isPresent());
     }
 
     /**
      * Any player the server has seen, by name: an online player first, then
      * the server's cached profile of an offline one. Never contacts Mojang -
-     * a name the server has never seen resolves to empty.
+     * a name the server has never seen resolves to empty. A nicked player is
+     * called by the nick; for an answer to somebody who may have typed the real
+     * name see {@link PlayerNames#asTyped}.
      */
     public static Optional<PlayerRef> knownPlayer(String name) {
         return onlinePlayer(name).map(online -> new PlayerRef(online.getUniqueId(), online.getName())).or(() -> notHere(name));
-    }
-
-    /**
-     * {@link #knownPlayer(String)} for an answer to {@code asker}: whoever
-     * asks for a nicked player by the real name, and may not know that it is
-     * them, gets the name they asked for and not the nick
-     * ({@link PlayerNames#hiddenFrom}).
-     *
-     * @since 2.6
-     */
-    public static Optional<PlayerRef> knownPlayer(CommandSender asker, String name) {
-        return onlinePlayer(name).map(online -> {
-            PlayerRef asked = askedFor(online, name);
-            return PlayerNames.hiddenFrom(asker, asked) ? asked : new PlayerRef(online.getUniqueId(), online.getName());
-        }).or(() -> notHere(name));
-    }
-
-    /** {@code online} by the one of their names that was typed. */
-    private static PlayerRef askedFor(Player online, String typed) {
-        return new PlayerRef(online.getUniqueId(),
-                online.getName().equalsIgnoreCase(typed) ? online.getName() : PlayerNames.real(online));
     }
 
     private static Optional<PlayerRef> notHere(String name) {

@@ -14,9 +14,9 @@ public record RestoreOrder(
         UUID playerId, String playerName, long backupId, RestoreScope scope, String server,
         String requestedBy, UUID requestedById, Instant requestedAt) {
 
-    /** The same with the player called {@code shown}, as somebody may read it. */
-    public RestoreOrder named(String shown) {
-        return new RestoreOrder(playerId, shown, backupId, scope, server, requestedBy, requestedById, requestedAt);
+    /** For somebody who knows the player by another name than the recorded one. */
+    public RestoreOrder calling(String name) {
+        return new RestoreOrder(playerId, name, backupId, scope, server, requestedBy, requestedById, requestedAt);
     }
 
     /** What the player's own data remembers of the last order they received. */

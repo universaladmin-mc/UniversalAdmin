@@ -10,12 +10,12 @@ import dev.universaladmin.module.ModuleState;
 import dev.universaladmin.storage.MigrationRunner;
 import dev.universaladmin.update.UpdateTarget;
 import dev.universaladmin.update.UpdateTargets;
-import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
@@ -88,14 +88,12 @@ final class DefaultExtensionManager implements ExtensionManager, Listener {
     @Override
     public void updatesFrom(Plugin owner, String repository, String assetPrefix) {
         Objects.requireNonNull(owner, "owner");
-        Path jar;
-        try {
-            jar = Path.of(owner.getClass().getProtectionDomain().getCodeSource().getLocation().toURI());
-        } catch (URISyntaxException | RuntimeException e) {
+        Optional<Path> jar = UpdateTarget.jarOf(owner);
+        if (jar.isEmpty()) {
             logger.warning(() -> owner.getName() + " gave an update source, but its jar could not be found - it is not updated.");
             return;
         }
-        updateTargets.add(new UpdateTarget(owner.getName(), repository, assetPrefix, owner.getPluginMeta().getVersion(), jar));
+        updateTargets.add(new UpdateTarget(owner.getName(), repository, assetPrefix, owner.getPluginMeta().getVersion(), jar.get()));
         logger.fine(() -> "Update checks cover " + owner.getName() + " from https://github.com/" + repository);
     }
 

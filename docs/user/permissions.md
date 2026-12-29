@@ -14,7 +14,9 @@ Wildcards work as usual - `universaladmin.*` grants everything,
 ## Role templates
 
 For a helper, moderator, admin or owner you do not have to pick nodes: each
-has one permission that brings the usual ones along.
+has one permission that brings the usual ones along. In the game, `/admin` →
+**Staff & rights** says what each of them may do and puts the command into the
+chat (needs `universaladmin.settings.manage`).
 
 ```
 /lp user Mia permission set uarank.moderator
@@ -32,7 +34,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.doctor` | op | `/admin doctor` and its report file. Shows error messages and the names of servers and plugins, so give it to people who look after the server |
 | `universaladmin.reload` | op | `/admin reload` |
 | `universaladmin.update.notify` | op | Be told when a new version is out |
-| `universaladmin.update.apply` | op | `/admin update` |
+| `universaladmin.update.apply` | op | `/admin update`: see new versions and install them |
 | `universaladmin.settings.manage` | op | Settings GUI and `/admin settings` |
 | **Players** | | |
 | `universaladmin.players.view` | op | Player browser, profiles, `/admin info` |
@@ -58,7 +60,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.moderation.mute` / `.tempmute` | op | Mutes |
 | `universaladmin.moderation.warn` / `.removewarn` | op | Warnings |
 | `universaladmin.moderation.punish` | op | Punishment templates (`/punish`); each step also needs its own punishment's node |
-| `universaladmin.moderation.alts` / `.alts.forget` | op | Possible alts and the alt hint on join / delete a player's stored addresses |
+| `universaladmin.moderation.alts` / `.alts.forget` | op | Second accounts and the hint on join / delete a player's stored addresses |
 | `universaladmin.bypass.alt-check` | op | Join although an account sharing the address is banned (with `moderation.alts.refuse-banned-alts`) |
 | `universaladmin.moderation.unban` / `.unmute` | op | Lift bans/mutes |
 | `universaladmin.moderation.freeze` / `.unfreeze` | op | Freeze |
@@ -74,14 +76,14 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | **Reports** | | |
 | `universaladmin.reports.create` | **everyone** | `/report` |
 | `universaladmin.reports.view` | op | See reports, get notified about new ones |
-| `universaladmin.reports.manage` | op | Claim, resolve, reject, teleport to reports |
+| `universaladmin.reports.manage` | op | Take, give away, comment, resolve and reject reports, teleport to them |
 | `universaladmin.reports.bypass-limits` | op | No report cooldown or open-report limit |
 | **Chat** | | |
 | `universaladmin.chat.staff` | op | Read and write staff chat |
 | `universaladmin.chat.manage` | op | Lock, slow mode, clear chat |
 | `universaladmin.chat.bypass` | op | Chat while locked/slowed; history survives a clear |
 | `universaladmin.chat.protection.notify` | op | Be told when a rule found something |
-| `universaladmin.chat.protection.violations` | op | See who broke a rule, with the text (profile, list) |
+| `universaladmin.chat.protection.violations` | op | See who broke a rule, with the text (`/admin` → Chat, and on the profile) |
 | `universaladmin.chat.protection.view` | op | Look at the rules and the blocked words, `/admin filter status`, `list` and `test` |
 | `universaladmin.chat.protection.manage` | op | Change the chat protection and the blocked words; comes with the two above. With `apply-bukkit-child-permissions: false` in LuckPerms, or if you set this one to `false`, give the two above themselves |
 | `universaladmin.chat.protection.bypass` | op | Write without being checked by the chat protection |
@@ -120,6 +122,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.bypass.network-whitelist` | op | Join while the network whitelist is on without being on it |
 | **Performance** | | |
 | `universaladmin.performance.view` | op | Dashboard, `/admin perf`; receives performance alerts |
+| `universaladmin.performance.teleport` | op | Teleport to the places with the most entities |
 | `universaladmin.performance.entity-clear` | op | Entity clear |
 | **Audit log** | | |
 | `universaladmin.audit.view` | op | Audit log list, `/admin audit` |

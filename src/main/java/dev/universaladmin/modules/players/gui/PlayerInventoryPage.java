@@ -2,7 +2,6 @@ package dev.universaladmin.modules.players.gui;
 
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionTarget;
-import dev.universaladmin.command.Arguments;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.ConfirmationDialog;
@@ -21,6 +20,7 @@ import dev.universaladmin.modules.players.action.PlayerActionIds;
 import dev.universaladmin.modules.players.action.PlayerTargetInput;
 import dev.universaladmin.modules.players.inventory.LiveInventoryKind;
 import dev.universaladmin.modules.players.inventory.LiveInventorySlot;
+import dev.universaladmin.player.Whereabouts;
 import dev.universaladmin.settings.CoreSettings;
 import java.util.List;
 import java.util.Optional;
@@ -63,6 +63,11 @@ public final class PlayerInventoryPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.INVENTORY_VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text(mayEdit(viewer) && objection(viewer).isEmpty()
                 ? "players.gui.inventory.title" : "players.gui.inventory.title-view-only", targetName);
@@ -72,7 +77,7 @@ public final class PlayerInventoryPage extends AbstractGuiPage {
     protected void renderContent(GuiRenderContext context) {
         GuiView view = context.view();
         Player viewer = context.viewer();
-        Player target = Arguments.onlinePlayer(viewer, asked()).orElse(null);
+        Player target = Whereabouts.here(viewer, asked()).orElse(null);
         if (target == null) {
             view.place(GuiLayout.contentSlot(GuiLayout.contentSize() / 2), GuiItem.of(framework.icons().empty(), text("players.action.offline")));
             return;
@@ -104,12 +109,11 @@ public final class PlayerInventoryPage extends AbstractGuiPage {
             clear(viewer);
             return;
         }
-        ConfirmationDialog.open(viewer, framework, messages,
-                text("players.gui.inventory.clear-confirm-title"),
-                List.of(text("players.gui.inventory.clear-confirm-body", targetName)),
-                ConfirmationDialog.DangerLevel.DANGEROUS,
-                confirmCtx -> clear(confirmCtx.viewer()),
-                GuiClickContext::back);
+        ConfirmationDialog.ask(text("players.gui.inventory.clear-confirm-title"))
+                .line(text("players.gui.inventory.clear-confirm-body", targetName))
+                .danger(ConfirmationDialog.DangerLevel.DANGEROUS)
+                .confirmLabel(text("players.gui.inventory.clear"))
+                .open(viewer, framework, messages, confirmCtx -> clear(confirmCtx.viewer()));
     }
 
     private void clear(Player viewer) {

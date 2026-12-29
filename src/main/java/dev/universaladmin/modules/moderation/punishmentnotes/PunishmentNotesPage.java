@@ -13,12 +13,13 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.TextLines;
+import dev.universaladmin.localization.Dates;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.moderation.ModerationFormat;
+import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentNumbers;
 import dev.universaladmin.scheduler.TaskScheduler;
-import dev.universaladmin.settings.SettingsService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -33,29 +34,34 @@ public final class PunishmentNotesPage extends AbstractListGuiPage<PunishmentNot
 
     private static final GuiPageId ID = GuiPageId.core("moderation.detail.notes");
     private static final int ADD_SLOT = GuiLayout.TOOL_RIGHT_3;
-    private static final int LIMIT = 200;
+    /** The oldest ones beyond it are not shown; nobody writes that many about one punishment. */
+    public static final int LIMIT = 200;
     /** Links to recordings are one word of hundreds of characters - too wide for any screen. */
     private static final Pattern LONG_WORD = Pattern.compile("(\\S{40})(?=\\S)");
 
     private final PunishmentNoteRepository notes;
     private final ActionExecutor actions;
     private final TaskScheduler scheduler;
-    private final SettingsService settings;
     private final Punishment punishment;
 
     public PunishmentNotesPage(GuiFramework framework, MessageService messages, TaskScheduler scheduler, PunishmentNoteRepository notes,
-            ActionExecutor actions, SettingsService settings, Punishment punishment) {
+            ActionExecutor actions, Punishment punishment) {
         super(ID, framework, messages, scheduler);
         this.notes = notes;
         this.actions = actions;
         this.scheduler = scheduler;
-        this.settings = settings;
         this.punishment = punishment;
     }
 
     /** "Ban #1234". */
     private String name() {
         return ModerationFormat.typeName(punishment, messages) + PunishmentNumbers.suffix(punishment);
+    }
+
+    /** Not for the player themselves, see {@link AddPunishmentNoteAction}. */
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ModerationPermissions.NOTES) && !viewer.getUniqueId().equals(punishment.targetId());
     }
 
     @Override
@@ -76,13 +82,17 @@ public final class PunishmentNotesPage extends AbstractListGuiPage<PunishmentNot
     }
 
     @Override
+    protected GuiItem emptyItem(Player viewer) {
+        return nothingHere(text("moderation.punishment.gui.empty"), text("moderation.notes.gui.empty-hint"));
+    }
+
+    @Override
     protected GuiItem render(PunishmentNote note) {
         List<Component> lore = new ArrayList<>();
         lines(note.text()).forEach(line -> lore.add(Component.text(line, NamedTextColor.WHITE)));
         lore.add(Component.empty());
         lore.add(text("moderation.punishment.gui.note-hint"));
-        return GuiItem.of(Material.PAPER, text("moderation.punishment.gui.note", note.authorName(),
-                ModerationFormat.shortInstant(note.createdAt(), settings)), lore);
+        return GuiItem.of(Material.PAPER, text("moderation.punishment.gui.note", note.authorName(), Dates.dateTime(messages, note.createdAt())), lore);
     }
 
     /** {@code text} for a tooltip, which wraps nothing on its own. */
@@ -94,7 +104,7 @@ public final class PunishmentNotesPage extends AbstractListGuiPage<PunishmentNot
     protected void onSelect(GuiClickContext context, PunishmentNote note) {
         context.close();
         context.viewer().sendMessage(text("moderation.punishment.gui.note-in-chat", name(), note.authorName(),
-                ModerationFormat.shortInstant(note.createdAt(), settings), MessageService.markup(NoteText.markup(note.text()))));
+                Dates.dateTime(messages, note.createdAt()), MessageService.markup(NoteText.markup(note.text()))));
     }
 
     private void promptAdd(Player viewer) {

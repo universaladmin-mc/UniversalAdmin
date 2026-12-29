@@ -10,6 +10,7 @@ import dev.universaladmin.audit.AuditEventType;
 import dev.universaladmin.audit.AuditPage;
 import dev.universaladmin.audit.AuditPosition;
 import dev.universaladmin.audit.AuditQuery;
+import dev.universaladmin.audit.AuditSlice;
 import dev.universaladmin.core.id.Key;
 import dev.universaladmin.permission.PermissionEvaluator;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -102,6 +103,60 @@ public final class JdbcAuditEventRepository implements AuditEventRepository {
                 throw new AuditStorageException("Failed to query audit events", e);
             }
         });
+    }
+
+    /**
+     * Goes down the ids, which every index of the table ends with: nothing is
+     * counted, and nothing is read again that an earlier page has shown. Only
+     * a time range on its own is sorted - and that is a week at most.
+     */
+    @Override
+    public CompletableFuture<AuditSlice> newest(AuditQuery query, Long beforeId) {
+        return scheduler.supplyAsync(() -> {
+            try (Connection connection = dataSource.getConnection()) {
+                WhereClause where = WhereClause.from(query);
+                if (query.actorId() != null) {
+                    where.and("actor_type = ?", ActorType.PLAYER.name());
+                }
+                if (isUuid(query.targetId())) {
+                    where.and("target_type = ?", ActionTarget.PLAYER_TYPE);
+                }
+                if (beforeId != null) {
+                    where.and("id < ?", beforeId);
+                }
+                List<AuditEvent> found = read(connection, "SELECT * FROM audit_log" + where.sql() + " ORDER BY id DESC LIMIT ?",
+                        where, query.pageSize() + 1);
+                boolean more = found.size() > query.pageSize();
+                return new AuditSlice(more ? found.subList(0, query.pageSize()) : found, more);
+            } catch (SQLException e) {
+                throw new AuditStorageException("Failed to read the audit log", e);
+            }
+        });
+    }
+
+    private List<AuditEvent> read(Connection connection, String sql, WhereClause where, int limit) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(where.bind(statement), limit);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                List<AuditEvent> events = new ArrayList<>();
+                while (resultSet.next()) {
+                    events.add(map(resultSet));
+                }
+                return events;
+            }
+        }
+    }
+
+    private static boolean isUuid(String value) {
+        if (value == null || value.length() != 36) {
+            return false;
+        }
+        try {
+            UUID.fromString(value);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     @Override
@@ -332,6 +387,11 @@ public final class JdbcAuditEventRepository implements AuditEventRepository {
                 values.add(query.to().toEpochMilli());
             }
             return new WhereClause(conditions, values);
+        }
+
+        void and(String condition, Object value) {
+            conditions.add(condition);
+            values.add(value);
         }
 
         String sql() {

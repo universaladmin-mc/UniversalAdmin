@@ -35,7 +35,7 @@ public final class HiddenPlayers {
     /** For the backups of {@code target}, who is hidden, too, if the viewer asked for a nicked player by the real name. */
     public static HiddenPlayers from(Player viewer, NetworkService network, PlayerRef target) {
         HiddenPlayers hidden = from(viewer, network);
-        if (PlayerNames.hiddenFrom(viewer, target)) {
+        if (PlayerNames.isBehindNick(viewer, target)) {
             Player here = Bukkit.getPlayer(target.id());
             Instant since = here != null ? Instant.ofEpochMilli(here.getLastLogin())
                     : network.player(target.id()).map(NetworkPlayer::since).orElse(null);
@@ -65,7 +65,7 @@ public final class HiddenPlayers {
     }
 
     static boolean hidden(Player viewer, PlayerRef target, NetworkService network) {
-        if (PlayerNames.hiddenFrom(viewer, target)) {
+        if (PlayerNames.isBehindNick(viewer, target)) {
             return true;
         }
         Player here = Bukkit.getPlayer(target.id());

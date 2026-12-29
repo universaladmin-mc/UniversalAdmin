@@ -294,6 +294,9 @@ Full detail: [docs/architecture/modules.md](../architecture/modules.md).
   with a different plugin's own sqlite-jdbc copy on the same server is the
   accepted trade-off, same as for any other Bukkit plugin bundling this
   driver.
+- `log4j-core` is compile-only, for one class (`storage.jdbc.PoolLog`): the
+  server brings it, and a filter in there is the only way to the messages of
+  HikariCP. Whoever uses it has to work without it (`LinkageError`).
 - A shaded jar with relocated libraries calls `mergeServiceFiles()`: many
   libraries find parts of themselves through `META-INF/services`, and
   `relocate()` alone leaves the old names in there. `verifyServiceFiles`

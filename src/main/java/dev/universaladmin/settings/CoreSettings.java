@@ -41,6 +41,7 @@ public final class CoreSettings {
     public static final SettingKey<Boolean> GUI_STATUS_LINE = SettingKey.of("core", "gui.status-line");
 
     public static final SettingKey<Boolean> AUDIT_ENABLED = SettingKey.of("core", "audit.enabled");
+    public static final SettingKey<Boolean> AUDIT_STAFF_COMMANDS = SettingKey.of("core", "audit.staff-commands");
     public static final SettingKey<Integer> AUDIT_RETENTION_DAYS = SettingKey.of("core", "audit.retention-days");
 
     public static final SettingKey<Boolean> MODULE_PLAYERS_ENABLED = SettingKey.of("core", "modules.players");
@@ -62,7 +63,10 @@ public final class CoreSettings {
 
     public static final SettingKey<Boolean> MAINTENANCE_ENABLED = SettingKey.of("core", "maintenance.enabled");
     public static final SettingKey<String> MAINTENANCE_KICK_MESSAGE = SettingKey.of("core", "maintenance.kick-message");
-    /** What {@link #MAINTENANCE_KICK_MESSAGE} is until somebody changes it. */
+    /**
+     * What {@link #MAINTENANCE_KICK_MESSAGE} was until 2.4, in the config.yml of
+     * every updated server: English everywhere. It counts as not set.
+     */
     public static final String MAINTENANCE_KICK_MESSAGE_AS_SHIPPED = "<red>Server is currently under maintenance.";
     public static final SettingKey<Boolean> MAINTENANCE_SERVER_LIST = SettingKey.of("core", "maintenance.show-in-server-list");
 
@@ -109,6 +113,9 @@ public final class CoreSettings {
         registry.register(SettingDefinition.builder(AUDIT_ENABLED, SettingTypes.BOOLEAN, true)
                 .description("Whether AuditService actually records events.")
                 .build());
+        registry.register(SettingDefinition.builder(AUDIT_STAFF_COMMANDS, SettingTypes.BOOLEAN, true)
+                .description("Also record commands like /op, /give, /gamemode, /lp and /stop when staff types them.")
+                .build());
         registry.register(SettingDefinition.builder(AUDIT_RETENTION_DAYS, SettingTypes.INTEGER, 0)
                 .description("How many days of audit history to keep; 0 = unlimited (never deleted).")
                 .validator(SettingValidators.intRange(0, 3650))
@@ -138,8 +145,8 @@ public final class CoreSettings {
                 .description("Reject new joins with maintenance-kick-message while true.")
                 .build());
         registry.register(SettingDefinition.builder(
-                        MAINTENANCE_KICK_MESSAGE, SettingTypes.STRING, MAINTENANCE_KICK_MESSAGE_AS_SHIPPED)
-                .description("MiniMessage-formatted kick message used while maintenance.enabled is true.")
+                        MAINTENANCE_KICK_MESSAGE, SettingTypes.STRING, "")
+                .description("What players read who cannot join during maintenance (MiniMessage). Empty: the text of the language file.")
                 .build());
         registry.register(SettingDefinition.builder(MAINTENANCE_SERVER_LIST, SettingTypes.BOOLEAN, true)
                 .description("Show this server's maintenance in the server list; behind a proxy the proxy answers it.")

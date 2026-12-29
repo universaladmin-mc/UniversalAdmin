@@ -8,10 +8,13 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Boat;
+import org.bukkit.entity.ChestedHorse;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Hanging;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Minecart;
@@ -36,13 +39,13 @@ import org.bukkit.inventory.InventoryHolder;
  * default. Beyond the configured {@code protected-types} list
  * ({@link PerformanceSettings#ENTITY_CLEAR_PROTECTED_TYPES}), this also
  * always protects what plainly belongs to somebody: named, tamed, and
- * leashed entities, whatever a player rides, a chest boat, minecart or
- * donkey with items in it, a monster somebody put into a boat or minecart
- * for a farm, a zombie villager somebody is curing, items on display that
- * nobody can pick up, and another plugin's NPCs - a config typo should not
- * be the only thing standing between a lag-cleanup click and someone's named
- * pet. What becomes of other monsters that would never despawn is a question
- * of who is looking: {@link Lasting}.
+ * leashed entities, whatever a player rides or has put a saddle, a harness,
+ * armour or a chest on, a chest boat or minecart with items in it, a boat or minecart with anybody in it, the
+ * monster somebody put there for a farm, a zombie villager somebody is
+ * curing, items on display that nobody can pick up, and another plugin's
+ * NPCs - a config typo should not be the only thing standing between a
+ * lag-cleanup click and someone's named pet. What becomes of other monsters
+ * that would never despawn is a question of who is looking: {@link Lasting}.
  */
 public final class EntityClearFilter {
 
@@ -71,6 +74,8 @@ public final class EntityClearFilter {
     private static final List<EquipmentSlot> SLOTS = List.of(
             EquipmentSlot.HAND, EquipmentSlot.OFF_HAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
 
+    private static final List<EquipmentSlot> PUT_ON = List.of(EquipmentSlot.SADDLE, EquipmentSlot.BODY);
+
     /** The metadata key plugins with NPCs mark them with (Citizens and others). */
     private static final String NPC_METADATA = "NPC";
     /** The pickup delay that never runs out - what shop plugins give the items they show. */
@@ -89,6 +94,13 @@ public final class EntityClearFilter {
     /** Whether {@code types} is what {@link #everything()} selects - worth one word instead of a list of 140 names. */
     public static boolean isEverything(Set<EntityType> types) {
         return types.containsAll(everything());
+    }
+
+    /** Whether {@code type} moves or falls - unlike a painting or a hologram, of which hundreds in one place cost nothing. */
+    static boolean moves(EntityType type) {
+        Class<? extends Entity> kind = type.getEntityClass();
+        return kind != null && !PLACED_ON_PURPOSE.contains(type.name()) && !Hanging.class.isAssignableFrom(kind)
+                && !ArmorStand.class.isAssignableFrom(kind);
     }
 
     /** For staff who saw the preview: {@link Lasting#REMOVE}. */
@@ -116,11 +128,15 @@ public final class EntityClearFilter {
         if (entity instanceof Leashable leashable && leashable.isLeashed()) {
             return false;
         }
-        return !entity.hasMetadata(NPC_METADATA) && !carriesPlayer(entity) && !carriesItems(entity) && !staysOnPurpose(entity)
+        return !entity.hasMetadata(NPC_METADATA) && !carriesPlayer(entity) && !wearsSomething(entity) && !carriesItems(entity) && !staysOnPurpose(entity)
                 && !(isLasting(entity) && (lasting == Lasting.KEEP || lasting == Lasting.REMOVE_HOLDERS && !holdsSomethingPickedUp(entity)));
     }
 
-    /** A zombie villager being cured, a monster in a vehicle - and the vehicle - and an item that is on display. */
+    /**
+     * A zombie villager being cured, a monster in a vehicle, and an item that
+     * is on display. And a vehicle with anybody in it: that is how players
+     * keep and move villagers and animals.
+     */
     private static boolean staysOnPurpose(Entity entity) {
         if (entity instanceof ZombieVillager villager && villager.isConverting()) {
             return true;
@@ -128,8 +144,7 @@ public final class EntityClearFilter {
         if (entity instanceof Item item) {
             return item.getPickupDelay() >= NEVER_PICKED_UP || !item.canPlayerPickup();
         }
-        return entity instanceof Enemy ? isInVehicle(entity)
-                : isVehicle(entity) && entity.getPassengers().stream().anyMatch(Enemy.class::isInstance);
+        return entity instanceof Enemy ? isInVehicle(entity) : isVehicle(entity) && !entity.getPassengers().isEmpty();
     }
 
     /** A monster that would never despawn. Animals are no part of this: none of them do. */
@@ -166,7 +181,21 @@ public final class EntityClearFilter {
         return false;
     }
 
-    /** Chest and hopper minecarts, chest boats, donkeys, saddled horses - and a mineshaft's chest nobody has opened yet. */
+    /**
+     * What only a player puts on an animal: the saddle of a pig or a strider,
+     * the harness of a happy ghast, a horse's or a wolf's armour, a llama's
+     * carpet, a donkey's chest. Not the armour of a monster, which it may
+     * have spawned with.
+     */
+    private static boolean wearsSomething(Entity entity) {
+        if (entity instanceof ChestedHorse animal && animal.isCarryingChest()) {
+            return true;
+        }
+        EntityEquipment equipment = entity instanceof LivingEntity living ? living.getEquipment() : null;
+        return equipment != null && PUT_ON.stream().map(equipment::getItem).anyMatch(item -> item != null && !item.isEmpty());
+    }
+
+    /** Chest and hopper minecarts, chest boats, donkeys - and a mineshaft's chest nobody has opened yet. */
     private static boolean carriesItems(Entity entity) {
         if (entity instanceof LootableInventory loot && loot.hasLootTable()) {
             return true;

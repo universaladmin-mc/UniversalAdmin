@@ -216,7 +216,7 @@ public final class BackupCommands {
                 invocation.reply("commands.restore.again-items", String.valueOf(backup.id()), String.valueOf(backup.handedOut()));
                 return;
             }
-            invocation.run(BackupActionIds.RESTORE, RestoreBackupAction.Input.of(backup.named(player.name()), scope, false));
+            invocation.run(BackupActionIds.RESTORE, RestoreBackupAction.Input.of(backup.calling(player.name()), scope, false));
         }
 
         @Override

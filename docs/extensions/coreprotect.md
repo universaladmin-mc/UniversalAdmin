@@ -41,13 +41,26 @@ server.
 **Block log** in `/admin` has forms to roll back and to restore, with player,
 time and radius.
 
-1. **The preview** says how many blocks come back and vanish, of which kinds
-   and in which area - and how many of them somebody else has changed since.
-   Nobody can start a rollback without having seen one, and a preview is good
-   for ten minutes.
-2. **The confirmation** repeats these numbers.
-3. **Afterwards** a button takes the rollback back. The menu keeps the last
-   27, also after a restart.
+1. **The preview** says how many blocks come back and vanish, of which kinds,
+   in which area and between which heights - and how many of them other players
+   have changed since. CoreProtect goes by the entries of its log alone: what
+   is rolled back already is set once more, and the preview says how much that
+   is.
+2. **The confirmation** repeats these numbers. Nobody can start a rollback
+   without having seen a preview, and a preview is good for ten minutes. If
+   more has happened there by then, nothing is changed and you get the new
+   numbers.
+3. **A second question** follows if something would be lost for good, and says
+   how much: blocks that other players have built or changed there since, and
+   places where contents would be lost, whoever put them there. Contents are
+   what is in a container, a frame, a lectern, a hive or a cauldron, on an
+   armor stand or on a sign. In chunks that are not loaded nobody looks; places
+   there are counted separately, as there may be contents. None of this comes
+   back when you take the rollback back.
+4. **The way back:** a button takes the rollback back, also if the player has
+   another name by then. The menu keeps the last 27, also after a restart, and
+   also one that stopped in the middle. If that was itself a way back, take it
+   back first, then the rollback before it; the menu says which one.
 
 Only one runs at a time on the whole server. It changes the world on the main
 thread, as with CoreProtect's own command, so a very large one can be felt
@@ -82,6 +95,10 @@ They work in the game, not on the console. `/co` stays CoreProtect's own command
 [Staff ranks](../user/team.md) count here, too: whoever may not act against
 somebody cannot roll back their blocks either.
 
+A lookup shows everything the log has, with name, time and coordinates: also
+what vanished staff did, and also to those who may not teleport there. Give
+`universaladmin.coreprotect.lookup` only to staff who may know that.
+
 ## Settings
 
 In-game under `/admin` → Settings → coreprotect, or in `config.yml`:
@@ -100,14 +117,40 @@ In-game under `/admin` → Settings → coreprotect, or in `config.yml`:
 ## Limits
 
 - Rollbacks are about blocks only: CoreProtect does not offer the contents of
-  containers to other plugins. A rolled back chest comes back empty. The
-  preview has a button that puts CoreProtect's own command for the items into
-  your chat.
+  containers to other plugins. Chests, frames and armor stands come back empty.
+  The preview has a button that puts CoreProtect's own command for the items
+  into your chat.
+- Contents are lost as soon as what they are in vanishes. CoreProtect does the
+  entries of its log one by one, so this also goes for a chest that is there
+  again at the end, and for the other half of a double chest. What is back
+  already and is only set once more keeps its contents if it is a container, an
+  armor stand, a campfire or a sign. Frames are replaced by empty ones, and
+  lecterns, jukeboxes, chiseled bookshelves, cauldrons, composters, respawn
+  anchors and hives with honey go back to what the log says. The second
+  question counts all of this, and rather too much than too little: the text of
+  a sign may come back.
+- A door, a bed or a tall plant comes back with its other half, over whatever
+  is there now. CoreProtect does not know which side a frame hung on, so all
+  frames and paintings in the same spot go along. Both are counted, too.
+- Not counted are settings such as the delay of a repeater, the name and pose
+  of an armor stand, and what only hangs on a block that vanishes: a frame
+  falls off as an item, a sign stays in the air.
+- CoreProtect writes its log with a short delay. A block that somebody places
+  in the last second before your yes may be missing in the numbers, and is
+  overwritten all the same.
+- CoreProtect knows players by the name everybody saw at that moment. What
+  somebody did under a [nick](../user/modules/nick.md) is listed under the nick, not under their own
+  name: look up both. While somebody wears a nick, whoever may see through
+  nicks gets both at once.
+- Tried with CoreProtect 25.0 on DuckDB, its default for a new installation,
+  and on SQLite. MySQL and ClickHouse should work the same, but are not tested.
 - Chat messages, commands and the texts of signs are in CoreProtect's log,
   too, but are never shown here.
 - If CoreProtect's database is busy, the menu says that it did not answer -
   never that nothing happened.
 
-The audit log has every rollback and restore: who did it, about whom, where,
-and the numbers. CoreProtect is a separate plugin with a license of its own;
+The audit log has every rollback and restore, also one that stopped in the
+middle: who did it, about whom, where, and the numbers. Only if the server
+crashes or is killed meanwhile, the entry is missing there; the block log menu
+still has it. CoreProtect is a separate plugin with a license of its own;
 nothing of it is in this jar.

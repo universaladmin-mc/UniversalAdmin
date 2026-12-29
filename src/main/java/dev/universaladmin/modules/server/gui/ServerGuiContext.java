@@ -4,9 +4,11 @@ import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiRegistry;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.module.ModuleRegistry;
 import dev.universaladmin.modules.server.MaintenanceService;
 import dev.universaladmin.modules.server.ServerDashboardService;
 import dev.universaladmin.modules.server.ServerLifecycleService;
+import dev.universaladmin.modules.server.task.RestartScript;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
 
@@ -20,5 +22,7 @@ public record ServerGuiContext(
         ServerDashboardService dashboardService,
         MaintenanceService maintenanceService,
         ServerLifecycleService lifecycleService,
+        ModuleRegistry modules,
+        RestartScript restartScript,
         GuiRegistry guiPages) {
 }

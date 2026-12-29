@@ -52,8 +52,12 @@ proxies:
     secret: '<the content of the proxy's forwarding.secret>'
 ```
 
-(BungeeCord: `settings.bungeecord: true` in `spigot.yml` instead.) Real IP
-addresses and UUIDs then reach the servers - IP bans need that.
+With BungeeCord it is BungeeCord mode instead: `settings.bungeecord: true` in
+`spigot.yml`, since Paper 26.4 `proxies.bungee-cord.enabled: true` in
+`config/paper-global.yml`. (That version moves the settings of an existing
+`spigot.yml` there by itself, and ignores the file from then on.)
+
+Real IP addresses and UUIDs then reach the servers - IP bans need that.
 
 **With BungeeCord, close the ports of the Paper servers** for everybody but the
 proxy, in the firewall. In this mode a server believes whoever connects, so
@@ -91,7 +95,7 @@ that one's tasks and maintenance.
 
 Restart the servers. The log says
 `Network mode: this server is 'lobby'.` - and `/admin status` shows
-`Network: lobby (2 server(s), 0 player(s))`.
+`Network: lobby (servers: 2, players: 0)`.
 
 All servers may start at the same time, also on an empty database: the
 schema is created under a database lock, one server after the other.
@@ -245,8 +249,9 @@ themselves: replace the jar and restart the proxy. Switch the notice off with
 
 - **Heartbeat.** Every 5 seconds each server writes its row (players, TPS,
   version) into `ua_network_servers` and its players into
-  `ua_network_players`; joins and quits are written immediately. Lists and
-  menus read this every 5 seconds. A kick, `/admin tp`, `tphere`, `send` and
+  `ua_network_players`; joins and quits are written immediately. A player is
+  on the server they joined last, even if the one before has not noticed yet
+  that they left. Lists and menus read this every 5 seconds. A kick, `/admin tp`, `tphere`, `send` and
   the jump to a reported player look up where somebody is at that moment, so
   they also work right after a server switch. A server without a heartbeat
   for 20 seconds shows as offline. The times are the

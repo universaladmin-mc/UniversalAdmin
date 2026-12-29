@@ -67,7 +67,20 @@ public final class GuiActions {
     public static <I, R> void run(
             ActionExecutor executor, TaskScheduler scheduler, MessageService messages,
             Player viewer, ActionId id, I input, Consumer<R> onSuccess) {
-        executor.<I, R>execute(id, contextFor(viewer), input).whenComplete((result, error) -> scheduler.runOnMainThread(() -> {
+        run(executor, scheduler, messages, viewer, null, id, input, onSuccess);
+    }
+
+    /**
+     * {@link #run(ActionExecutor, TaskScheduler, MessageService, Player, ActionId, Object, Consumer)}
+     * from a page about one player.
+     *
+     * @param about the player as the page was opened for them, see {@link ActionContext#asked}
+     * @since 2.6
+     */
+    public static <I, R> void run(
+            ActionExecutor executor, TaskScheduler scheduler, MessageService messages,
+            Player viewer, PlayerRef about, ActionId id, I input, Consumer<R> onSuccess) {
+        executor.<I, R>execute(id, contextFor(viewer, about), input).whenComplete((result, error) -> scheduler.runOnMainThread(() -> {
             if (!viewer.isOnline()) {
                 return;
             }

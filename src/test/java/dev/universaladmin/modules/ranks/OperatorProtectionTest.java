@@ -134,11 +134,15 @@ class OperatorProtectionTest {
         assertEquals(List.of(), console, "said once");
     }
 
-    /** The schedule came with 2.4: whoever is an admin plans tasks on a new server, and elsewhere once the owner wants it. */
+    /**
+     * The schedule came with 2.4, the way to the places with the most entities with 2.5: admins have both on a new
+     * server, and elsewhere once the owner wants it.
+     */
     @Test
     void anUpdateGivesNoRankAnotherRight() throws IOException {
         start();
         assertTrue(adminsMayPlan());
+        assertTrue(adminsMay("universaladmin.performance.teleport"));
 
         Files.writeString(path, OLD_FILE);
         start();
@@ -150,19 +154,27 @@ class OperatorProtectionTest {
             Files.writeString(path, OLD_FILE + "ranks:\n  rights-version: " + typed + "\n");
             start();
             assertTrue(adminsMayPlan(), typed);
+            assertFalse(adminsMay("universaladmin.performance.teleport"), typed);
         }
+        Files.writeString(path, OLD_FILE + "ranks:\n  rights-version: \"2.5\"\n");
+        start();
+        assertTrue(adminsMay("universaladmin.performance.teleport"));
         Files.writeString(path, OLD_FILE + "ranks:\n  rights-version: newest\n");
         start();
         assertFalse(adminsMayPlan(), "a value nobody can read gives nothing away");
     }
 
     private boolean adminsMayPlan() {
+        return adminsMay("universaladmin.schedule.manage");
+    }
+
+    private boolean adminsMay(String permission) {
         PluginManager plugins = mock(PluginManager.class);
         List<Permission> registered = new ArrayList<>();
         doAnswer(call -> registered.add(call.getArgument(0))).when(plugins).addPermission(any());
         new RankNodes(plugins, RanksSettings.rightsVersion(settings)).register(List.of());
-        return registered.stream().filter(permission -> permission.getName().equals("uarank.admin")).findFirst().orElseThrow()
-                .getChildren().containsKey("universaladmin.schedule.manage");
+        return registered.stream().filter(rank -> rank.getName().equals("uarank.admin")).findFirst().orElseThrow()
+                .getChildren().containsKey(permission);
     }
 
     @Test

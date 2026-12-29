@@ -55,7 +55,7 @@ public final class ScheduleModule implements Module {
 
     private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Schedule")
             .description("Announcements, restarts and clean-ups at fixed times.")
-            .icon(new GuiIcon("clock", "Schedule"))
+            .icon(new GuiIcon("daylight_detector", "Schedule"))
             .menu(ScheduleHomePage.ID, SchedulePermissions.VIEW)
             .menuOrder(35)
             .menuGroup(MenuGroup.SERVER)

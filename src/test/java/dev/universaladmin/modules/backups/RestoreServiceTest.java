@@ -88,6 +88,10 @@ class RestoreServiceTest {
 
     /** The waiting restore of {@code backup}, made while Steve was offline; he is back now. */
     private RestoreOrder waiting(BackupSummary backup) {
+        long before = System.currentTimeMillis();
+        while (System.currentTimeMillis() == before) {
+            Thread.onSpinWait(); // the millisecond tells two orders of one backup apart
+        }
         steve.state = PlayerInventories.State.OFFLINE;
         RestoreOrder order = assertInstanceOf(RestoreOutcome.Waiting.class, restoreNow(backup, RestoreScope.EVERYTHING)).order();
         steve.state = PlayerInventories.State.READY;

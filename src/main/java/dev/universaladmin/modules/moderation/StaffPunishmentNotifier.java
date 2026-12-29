@@ -101,7 +101,8 @@ public final class StaffPunishmentNotifier implements ActionEventListener {
                     ? messages.get(MessageKey.of("moderation.gui.permanent"))
                     : DurationParser.formatRemaining(punishment.expiresAt());
             String text = messages.get(MessageKey.of(messageKey), actorName,
-                    ModerationFormat.targetName(punishment, player, null, player.hasPermission(ModerationPermissions.ADDRESSES.value()), messages),
+                    ModerationFormat.targetName(ModerationFormat.asKnown(punishment, player, null),
+                            player.hasPermission(ModerationPermissions.ADDRESSES.value()), messages),
                     punishment.reason() == null ? "-" : punishment.reason(), duration);
             if (server != null) {
                 text = messages.get(MessageKey.of("moderation.notify.from-server"), server) + text;

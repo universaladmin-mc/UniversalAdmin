@@ -137,7 +137,7 @@ public final class NetworkCommands {
         /** Somebody the sender may know to be online, and by that name. */
         private Optional<NetworkPlayer> player(CommandInvocation invocation, String name) {
             return network.player(name).filter(player -> NetworkVisibility.canSee(invocation.sender(), network, player))
-                    .filter(player -> player.id() == null || !PlayerNames.hiddenFrom(invocation.sender(), new PlayerRef(player.id(), name)));
+                    .filter(player -> player.id() == null || !PlayerNames.isBehindNick(invocation.sender(), new PlayerRef(player.id(), name)));
         }
 
         private void answer(CommandInvocation invocation, String name) {

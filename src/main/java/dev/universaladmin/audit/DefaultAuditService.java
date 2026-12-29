@@ -151,6 +151,11 @@ public final class DefaultAuditService implements AuditService {
     }
 
     @Override
+    public CompletableFuture<AuditSlice> newest(AuditQuery query, Long beforeId) {
+        return repository.newest(query, beforeId);
+    }
+
+    @Override
     public CompletableFuture<List<AuditEvent>> recent(int limit) {
         return repository.recent(limit);
     }

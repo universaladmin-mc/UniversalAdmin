@@ -82,14 +82,27 @@ The rules forbid packet hacks and NMS in the core.
     left (`Nicks#kept`): whoever is banned is gone at once, and the staff still
     have to find the ban.
   - Asked for by the real name, a nicked player **is not online**
-    (`PlayerNames#hiddenFrom`), with the same words and, on the profile, the same
+    (`PlayerNames#isBehindNick`), with the same words and, on the profile, the same
     last seen as before they joined. A punishment by the real name still works:
     it is meant for the account.
+  - In a menu they have two players in front of them: the nick, who is online, and
+    the real name, who is not. The search, the filters and the pages about a player
+    keep them apart - whether they are here, on which server, in which skin
+    (`Whereabouts`, `GuiItem#playerHead` with the viewer). What was recorded about a
+    player is called by the nick where the page was opened for the nick, and by the
+    real name where it was opened for that one (`PlayerNames#inRecordOf`).
   - Lists and announcements about many players say the nick, each reader for
-    themselves (`PlayerNames#shownTo`, `Notification#personal`). Lists of accounts
-    - whitelist, ranks, offline players - keep the real name and show no nick.
+    themselves (`PlayerNames#shownTo`, `Notification#personal`), also for records
+    from before the nick. A search through such a list has to compare with what the
+    list shows (`PlayerNames#nicksTo`): an entry found by the real name and shown
+    by the nick connects the two.
+  - Lists of accounts - whitelist, maintenance, ranks, offline players - keep the
+    real name and show no nick. A nick put on such a list is stored as the account.
   - The name that was asked for travels with the action (`ActionContext#asked`)
     and never into a record: what is stored and audited is the real name.
+  - One rule decides all of this: `PlayerNames#mayKnow`. Everything else in
+    `PlayerNames` and `Whereabouts` asks it. Both are in the API, because an
+    extension that says something about an online player has the same question.
 - **The game's whispers (2.6).** `/msg`, `/tell` and `/w` are the only commands of
   the game that everybody may use and that take a player's name. `VanillaWhispers`
   replaces the name in the line, right before the game reads it: a nick by the

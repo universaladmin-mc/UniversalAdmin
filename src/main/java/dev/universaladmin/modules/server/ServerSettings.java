@@ -5,6 +5,8 @@ import dev.universaladmin.settings.SettingKey;
 import dev.universaladmin.settings.SettingRegistry;
 import dev.universaladmin.settings.SettingTypes;
 import dev.universaladmin.settings.SettingValidator;
+import dev.universaladmin.settings.SettingsService;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +27,18 @@ public final class ServerSettings {
 
     /** Remaining-seconds marks a countdown broadcasts a warning at, largest first - e.g. {@code 60,30,10,5,4,3,2,1}. */
     public static final SettingKey<List<String>> COUNTDOWN_BROADCAST_STEPS = SettingKey.of("server", "server.countdown.broadcast-steps");
+
+    /** The configured marks as numbers, the longest first. */
+    public static List<Integer> countdownSteps(SettingsService settings) {
+        return settings.get(COUNTDOWN_BROADCAST_STEPS).stream()
+                .map(String::trim).map(Integer::parseInt).sorted(Comparator.reverseOrder()).toList();
+    }
+
+    /** How long the configured countdown takes, in seconds; 0 if it is switched off. */
+    public static int countdownSeconds(SettingsService settings) {
+        List<Integer> steps = countdownSteps(settings);
+        return settings.get(COUNTDOWN_ENABLED) && !steps.isEmpty() ? steps.getFirst() : 0;
+    }
 
     public static void registerAll(SettingRegistry registry) {
         registry.register(SettingDefinition.builder(COUNTDOWN_ENABLED, SettingTypes.BOOLEAN, true)

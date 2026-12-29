@@ -73,7 +73,7 @@ class DoctorAlertTest {
                     return List.of(login, login);
                 }),
                 DoctorCheck.core("disk", () -> List.of(disk)),
-                DoctorCheck.core("audit", () -> List.of(YELLOW))), DoctorService.TIME_LIMIT, Logger.getAnonymousLogger());
+                DoctorCheck.core("audit", () -> List.of(YELLOW))), DoctorService.TIME_LIMIT, () -> false, Logger.getAnonymousLogger());
         alert = new DoctorAlert(plugin, doctor, alerts, new ImmediateScheduler(), RealMessages.load("en_US"), clock, Logger.getAnonymousLogger());
         bukkit = mockStatic(Bukkit.class);
     }

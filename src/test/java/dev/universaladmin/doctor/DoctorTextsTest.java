@@ -120,10 +120,4 @@ class DoctorTextsTest {
 
         assertTrue(DoctorTexts.forViewer(messages).text(extension(HealthResult.warn("example.bot", "x\ny ".repeat(5000)))).length() < 600);
     }
-
-    @Test
-    void linesAreBrokenBetweenWords() {
-        assertEquals(List.of("one two", "three", "averylongword", "four"), DoctorTexts.wrap("one two three averylongword four", 7));
-        assertEquals(List.of(""), DoctorTexts.wrap("", 7));
-    }
 }

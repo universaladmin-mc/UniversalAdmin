@@ -184,7 +184,8 @@ public final class PunishmentCommand extends BaseAdminCommand {
         MessageService messages = invocation.messages();
         String seen = WarningNotices.describe(receipt, punishment, "commands.history.seen", messages, deps.settings());
         invocation.line("moderation.punishment.header", ModerationFormat.typeName(punishment, messages), Long.toString(punishment.id()),
-                ModerationFormat.targetName(punishment, invocation.sender(), null, invocation.hasPermission(ModerationPermissions.ADDRESSES), messages),
+                ModerationFormat.targetName(ModerationFormat.asKnown(punishment, invocation.sender(), null),
+                        invocation.hasPermission(ModerationPermissions.ADDRESSES), messages),
                 MessageService.markup(ModerationCommands.status(messages, punishment) + (seen.isEmpty() ? "" : " " + seen)));
         invocation.line("moderation.punishment.reason", punishment.reason() == null || punishment.reason().isBlank()
                 ? messages.get(MessageKey.of("common.none")) : punishment.reason());

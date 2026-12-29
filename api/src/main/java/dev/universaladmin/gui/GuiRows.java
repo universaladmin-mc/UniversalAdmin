@@ -48,6 +48,8 @@ public final class GuiRows {
         for (GuiButton entry : entries) {
             if (entry.isVisibleTo(viewer)) {
                 visible.add(entry);
+            } else {
+                view.withhold();
             }
         }
         if (visible.isEmpty()) {
@@ -59,6 +61,22 @@ public final class GuiRows {
             view.place(slot(row, column + 1 + i), visible.get(i), viewer);
         }
         return visible.size() > room ? List.copyOf(visible.subList(room, visible.size())) : List.of();
+    }
+
+    /**
+     * For a row whose buttons have places of their own: the label at
+     * {@code slot}, if something is to its right. Call it when the row is
+     * drawn - without permission for any of its buttons there is no row.
+     *
+     * @since 2.5
+     */
+    public static void label(GuiView view, int slot, GuiGlass glass, Component label) {
+        for (int right = slot + 1; right % GuiLayout.COLUMNS != 0; right++) {
+            if (view.isTaken(right)) {
+                view.place(slot, GuiItem.glass(glass, label, List.of()));
+                return;
+            }
+        }
     }
 
     /** A light grey pane between two sections - at one slot. */

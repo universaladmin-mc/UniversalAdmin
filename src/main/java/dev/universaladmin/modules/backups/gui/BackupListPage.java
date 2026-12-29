@@ -1,7 +1,6 @@
 package dev.universaladmin.modules.backups.gui;
 
 import dev.universaladmin.action.ActionTarget;
-import dev.universaladmin.command.Arguments;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.GuiActions;
@@ -18,6 +17,7 @@ import dev.universaladmin.modules.backups.BackupSummary;
 import dev.universaladmin.modules.backups.BackupsPermissions;
 import dev.universaladmin.modules.backups.HiddenPlayers;
 import dev.universaladmin.modules.backups.action.BackupActionIds;
+import dev.universaladmin.player.Whereabouts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -56,6 +56,11 @@ public final class BackupListPage extends AbstractListGuiPage<BackupSummary> {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, BackupsPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return target == null ? text("backups.gui.list.title") : text("backups.gui.list.title-of", target.name());
     }
@@ -73,7 +78,7 @@ public final class BackupListPage extends AbstractListGuiPage<BackupSummary> {
         if (target == null) {
             return;
         }
-        if (Arguments.onlinePlayer(viewer, target).isPresent()) {
+        if (Whereabouts.here(viewer, target).isPresent()) {
             context.view().place(CREATE_SLOT, new GuiButton(GuiItem.of(Material.WRITABLE_BOOK, text("backups.gui.list.create"),
                     List.of(text("backups.gui.list.create-hint", target.name()))), BackupsPermissions.CREATE,
                     click -> GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, click.viewer(),

@@ -4,9 +4,11 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -33,8 +35,14 @@ public final class GuiView implements InventoryHolder {
     private final GuiObjections objections;
     private final Map<Integer, GuiButton> buttons = new HashMap<>();
     private final Set<Integer> frame = new HashSet<>();
+    private final Set<Integer> taken = new HashSet<>();
     private boolean editable;
     private Consumer<GuiView> onClose;
+    /** Whether the page itself has drawn nothing yet, only the frame around it. */
+    private boolean blank = true;
+    private boolean withheld;
+    /** Where it says that there is nothing for the viewer - see {@link #explainEmptiness}. */
+    private OptionalInt explained = OptionalInt.empty();
     private Consumer<GuiView> onChange;
 
     GuiView(GuiPage page, GuiWindow window, GuiObjections objections) {
@@ -176,9 +184,11 @@ public final class GuiView implements InventoryHolder {
         if (!isCurrent()) {
             return;
         }
+        drawing();
         window.getInventory().setItem(slot, item.itemStack());
         buttons.remove(slot);
         frame.remove(slot);
+        taken.add(slot);
     }
 
     /**
@@ -189,7 +199,11 @@ public final class GuiView implements InventoryHolder {
      * not act against becomes a grey pane that says why.
      */
     public void place(int slot, GuiButton button, Player viewer) {
-        if (!isCurrent() || !button.isVisibleTo(viewer)) {
+        if (!isCurrent()) {
+            return;
+        }
+        if (!button.isVisibleTo(viewer)) {
+            withhold();
             return;
         }
         Optional<Component> objection = button.objection(objections, viewer);
@@ -197,8 +211,10 @@ public final class GuiView implements InventoryHolder {
             placeFrame(slot, button.item().unavailable(objection.get()));
             return;
         }
+        drawing();
         window.getInventory().setItem(slot, button.item().itemStack());
         buttons.put(slot, button);
+        taken.add(slot);
     }
 
     /** Empties {@code slot} - in a menu that means the black pane of unused space, in an editable view a real empty slot. */
@@ -209,11 +225,45 @@ public final class GuiView implements InventoryHolder {
         window.getInventory().setItem(slot, editable ? null : GuiItem.pane(GuiGlass.BLACK).itemStack());
         buttons.remove(slot);
         frame.remove(slot);
+        taken.remove(slot);
     }
 
     /** Clears every slot in {@link GuiLayout}'s content area (rows 1-4), buttons included. */
     public void clearContentArea() {
         for (int slot = GuiLayout.CONTENT_START_SLOT; slot <= GuiLayout.CONTENT_END_SLOT; slot++) {
+            clear(slot);
+        }
+    }
+
+    /** Header, footer and their buttons are there; what is drawn from now on is the page's own. */
+    void frameDrawn() {
+        blank = true;
+    }
+
+    /** A button of the page was left out, because the viewer lacks the permission for it. */
+    void withhold() {
+        withheld = true;
+    }
+
+    /**
+     * If all this page has is behind permissions the viewer lacks, {@code explanation} is in the middle of it - an
+     * empty page looks broken. It goes as soon as something is drawn after all, by work that took a moment.
+     */
+    void explainEmptiness(Supplier<GuiItem> explanation) {
+        if (editable || !withheld || !blank || !isCurrent()) {
+            return;
+        }
+        int rows = window.getInventory().getSize() / GuiLayout.COLUMNS;
+        int middle = (rows - 1) / 2 * GuiLayout.COLUMNS + GuiLayout.COLUMNS / 2;
+        window.getInventory().setItem(middle, explanation.get().itemStack());
+        explained = OptionalInt.of(middle);
+    }
+
+    private void drawing() {
+        blank = false;
+        if (explained.isPresent()) {
+            int slot = explained.getAsInt();
+            explained = OptionalInt.empty();
             clear(slot);
         }
     }
@@ -229,6 +279,11 @@ public final class GuiView implements InventoryHolder {
                 inventory.setItem(slot, GuiItem.pane(GuiGlass.BLACK).itemStack());
             }
         }
+    }
+
+    /** Whether the page drew something into {@code slot} - the black pane of unused space does not count. */
+    boolean isTaken(int slot) {
+        return taken.contains(slot);
     }
 
     Optional<GuiButton> buttonAt(int slot) {

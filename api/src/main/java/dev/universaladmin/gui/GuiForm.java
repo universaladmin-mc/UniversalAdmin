@@ -158,14 +158,14 @@ public final class GuiForm {
             ActionButton cancel = ActionButton.builder(cancelLabel)
                     .action(DialogAction.customClick((view, audience) -> LocaleScope.run(locale, onCancel), singleUse()))
                     .build();
-            DialogBase base = DialogBase.builder(title)
+            DialogBase base = DialogBase.builder(WindowTitle.onLandscape(title))
                     .body(List.copyOf(body))
                     .inputs(List.copyOf(inputs))
                     .canCloseWithEscape(true)
                     .build();
             viewer.showDialog(Dialog.create(factory -> factory.empty()
                     .base(base)
-                    .type(DialogType.multiAction(List.of(submit, cancel), cancel, 2))));
+                    .type(DialogType.confirmation(submit, cancel))));
         }
 
         private TextDialogInput.Builder textInput(String key, Component label, String initial, int maxLength) {

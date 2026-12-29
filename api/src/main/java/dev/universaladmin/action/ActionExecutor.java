@@ -44,6 +44,16 @@ public final class ActionExecutor {
      */
     public static final String AUDIT_ARG_PREFIX = "arg.";
 
+    /**
+     * The audit metadata key that says what an action switched something to,
+     * {@code on} or {@code off}. Written for every action whose result is a
+     * {@code Boolean}. If the language files have {@code .text-on} and
+     * {@code .text-off} next to the entry's {@code .text}, those are used.
+     *
+     * @since 2.5
+     */
+    public static final String AUDIT_STATE = "state";
+
     private static final MessageKey SELF_TARGET = MessageKey.of("command.error.self-target");
 
     private final ActionRegistry registry;
@@ -285,7 +295,7 @@ public final class ActionExecutor {
                 .newValue(details.newValue())
                 .world(details.world())
                 .position(details.position())
-                .metadata(withArgs(details.metadata(), args))
+                .metadata(withState(withArgs(details.metadata(), args), result))
                 .correlationId(details.correlationId());
         described(definition, () -> definition.targetExtractor().apply(input), Optional.<ActionTarget>empty()).ifPresent(entry::target);
         return auditService.record(entry.build());
@@ -315,6 +325,16 @@ public final class ActionExecutor {
         for (int i = 0; i < args.size(); i++) {
             merged.put(AUDIT_ARG_PREFIX + i, args.get(i) == null ? "" : String.valueOf(args.get(i)));
         }
+        return merged;
+    }
+
+    /** An action that answers yes or no has switched something: what it is now belongs into the entry. */
+    private static Map<String, Object> withState(Map<String, Object> metadata, ActionResult<?> result) {
+        if (!(result instanceof ActionResult.Success<?> success) || !(success.value() instanceof Boolean on) || metadata.containsKey(AUDIT_STATE)) {
+            return metadata;
+        }
+        Map<String, Object> merged = new LinkedHashMap<>(metadata);
+        merged.put(AUDIT_STATE, on ? "on" : "off");
         return merged;
     }
 

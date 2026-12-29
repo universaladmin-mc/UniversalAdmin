@@ -1,6 +1,5 @@
 package dev.universaladmin.modules.players.gui;
 
-import dev.universaladmin.command.Arguments;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiButton;
@@ -12,10 +11,12 @@ import dev.universaladmin.gui.GuiSession;
 import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.Pagination;
+import dev.universaladmin.modules.players.PlayerPermissions;
 import dev.universaladmin.modules.players.PlayerProfile;
 import dev.universaladmin.modules.players.PlayerSearchQuery;
 import dev.universaladmin.modules.players.PlayerSort;
 import dev.universaladmin.modules.players.PlayersSettings;
+import dev.universaladmin.player.Whereabouts;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -41,6 +42,11 @@ public final class OfflinePlayersListPage extends AbstractGuiPage {
     public OfflinePlayersListPage(PlayerGuiContext ctx) {
         super(ID, ctx.framework(), ctx.messages());
         this.ctx = ctx;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.VIEW);
     }
 
     @Override
@@ -74,12 +80,11 @@ public final class OfflinePlayersListPage extends AbstractGuiPage {
 
     /**
      * Without those the viewer sees online. Somebody vanished stays in the
-     * list, and so does a nicked player for whoever may not know their real
-     * name: missing here, they would be online.
+     * list, and so does whoever they see under a nick: missing here, they
+     * would be online.
      */
     private static List<PlayerProfile> offlineTo(Player viewer, List<PlayerProfile> profiles) {
-        return profiles.stream()
-                .filter(profile -> Arguments.onlinePlayer(viewer, new PlayerRef(profile.id(), profile.lastKnownName())).isEmpty()).toList();
+        return profiles.stream().filter(profile -> Whereabouts.here(viewer, new PlayerRef(profile.id(), profile.lastKnownName())).isEmpty()).toList();
     }
 
     private void renderList(GuiRenderContext context, List<PlayerProfile> profiles, String query, PlayerSort sort) {

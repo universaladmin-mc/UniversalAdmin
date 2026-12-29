@@ -11,6 +11,7 @@ import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.settings.YamlSettingsService;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.logging.Logger;
 import java.util.random.RandomGenerator;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -51,6 +52,7 @@ class TelemetryBootstrapTest {
                 dataFolder,
                 ENVIRONMENT,
                 () -> new PlayerCounts(3, 20),
+                List::of,
                 RandomGenerator.getDefault(),
                 LOGGER);
     }

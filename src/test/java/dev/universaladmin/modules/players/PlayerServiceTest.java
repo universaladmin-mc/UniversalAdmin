@@ -159,7 +159,7 @@ class PlayerServiceTest {
             bukkit.when(() -> Bukkit.getOfflinePlayer(any(UUID.class))).thenReturn(known);
 
             assertEquals(elsewhere, service.snapshot(new PlayerRef(regular, "Notch"), null).join().orElseThrow().firstJoin());
-            assertEquals(here, service.snapshot(new PlayerRef(newcomer, "Newcomer"), null).join().orElseThrow().firstJoin());
+            assertEquals(here, service.snapshot(new PlayerRef(newcomer, "Steve"), null).join().orElseThrow().firstJoin());
         }
     }
 

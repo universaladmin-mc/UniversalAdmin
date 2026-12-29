@@ -8,7 +8,8 @@ import { parse } from 'yaml'
 
 const languages = new Map()
 
-function language (locale) {
+/** The texts of one language by their keys, as they are in the file. */
+export function textsOf (locale) {
   if (languages.size === 0) {
     const folder = process.env.E2E_LANG_DIR
     for (const file of readdirSync(folder).filter(name => name.endsWith('.yml'))) {
@@ -43,10 +44,10 @@ export const ANY = Symbol('any')
 /** The texts of one language: texts('de_DE')('gui.close'). */
 export function texts (locale) {
   return (key, ...args) => {
-    const template = language(locale)?.get(key)
+    const template = textsOf(locale)?.get(key)
     if (template === undefined) throw new Error(`There is no text ${key} in ${locale}.yml`)
-    return new Text(`${key}${args.length ? ` (${args.map(String).join(', ')})` : ''} "${plain(template)}"`,
-      toPattern(plain(template), args))
+    const text = plain(chosen(template, args))
+    return new Text(`${key}${args.length ? ` (${args.map(String).join(', ')})` : ''} "${text}"`, toPattern(text, args))
   }
 }
 
@@ -56,8 +57,8 @@ export function texts (locale) {
  * also names of settings and commands.
  */
 export function foreignTo (locale, other) {
-  const own = new Set(language(locale).values().map(plain))
-  const foreign = new Set(language(other).values().map(plain).filter(text => /^\P{Ll}| /u.test(text) && /\p{L}{3}/u.test(text) && !text.includes('{') && !own.has(text)))
+  const own = new Set(textsOf(locale).values().map(plain))
+  const foreign = new Set(textsOf(other).values().map(plain).filter(text => /^\P{Ll}| /u.test(text) && /\p{L}{3}/u.test(text) && !text.includes('{') && !own.has(text)))
   return text => foreign.has(text)
 }
 
@@ -82,6 +83,32 @@ function plain (template) {
     } else {
       result += template[i]
     }
+  }
+  return result
+}
+
+/** The template with every {0,choice,1#one report|1<{0} reports} decided by its number; without one, anything may stand there. */
+function chosen (template, args) {
+  let result = ''
+  for (let i = 0; i < template.length; i++) {
+    const start = /^\{(\d+),choice,/.exec(template.slice(i, i + 16))
+    if (!start) {
+      result += template[i]
+      continue
+    }
+    let depth = 1
+    let end = i + start[0].length
+    for (; depth > 0; end++) depth += { '{': 1, '}': -1 }[template[end]] ?? 0
+    const number = args[Number(start[1])]
+    let choice = `{${args.length}}`
+    if (typeof number === 'number') {
+      for (const option of template.slice(i + start[0].length, end - 1).split('|')) {
+        const [, limit, sign, text] = /^(\d+)([#<])([\s\S]*)$/.exec(option)
+        if (choice === `{${args.length}}` || (sign === '#' ? number >= Number(limit) : number > Number(limit))) choice = text
+      }
+    }
+    result += choice
+    i = end - 1
   }
   return result
 }

@@ -91,15 +91,18 @@ settings, issue some bans, then upgrade):
 - [ ] Reason injection: `/ban Player <red><bold>x <click:run_command:/op Player>y`
       → all staff messages and the kick screen show the text literally, no
       colour, no click.
-- [ ] GUI wizard: Player profile → Moderate → Temp Ban → reason → duration →
-      confirm. **Cancel** in the confirmation returns to the previous page
-      (not two pages back). Double-clicking confirm bans only once.
+- [ ] Menu: Player profile → Ban → reason, duration → "Ban for 1 day".
+      **Cancel** in the question returns to the profile (not a page further
+      back). An empty form comes back and says what is missing. Double-clicking confirm bans only once.
+- [ ] Menu: Moderation → **Banned (n)** shows the bans in force; the switch at the
+      bottom adds the old ones; Filter → by yourself; Search → a part of a
+      reason; an entry leads to the profile and lifts the ban (asks first).
 - [ ] Self-punish (`/ban <yourself>`) is refused.
 - [ ] Alts (`moderation.alts.enabled: true`): Player and a second account
       join from the same machine; ban the first → when the second joins, staff
-      get "[Alts] ... shares an address with banned ..."; `/admin alts <second>`
-      lists the banned one; Profile → Possible Alts shows it in red; the audit
-      log shows "Viewed possible alts". `refuse-banned-alts: true` → the
+      get "[Second accounts] ... shares an address with the banned account ..."; `/admin alts <second>`
+      lists the banned one; Profile → Second accounts shows it in red; the audit
+      log shows who looked them up. `refuse-banned-alts: true` → the
       second account is refused, with `bypass.alt-check` let in.
       `/admin alts <second> forget` → list empty.
 - [ ] Templates: `/punish Player` opens the moderation menu, Punish with
@@ -132,7 +135,7 @@ settings, issue some bans, then upgrade):
 
 ## 6. Staff notes
 
-- [ ] Profile → Staff notes → Add → text appears; right-click → confirm →
+- [ ] Profile → Staff notes → Add → text appears; click on it → confirm →
       deleted.
 - [ ] `/admin notes Player add suspicious`, `/admin notes Player`,
       `/admin notes remove <id>`.
@@ -148,7 +151,12 @@ settings, issue some bans, then upgrade):
 - [ ] [A] click **[View]** → detail page: Claim → status "In progress";
       teleport to player / to location; Resolve with a note → [P] gets the
       thank-you; Reject works the same.
-- [ ] Report list: hopper toggles open/all; closed reports show their note.
+- [ ] Report list: the four filters at the bottom, with numbers; closed
+      reports show their note.
+- [ ] Take over a report from somebody → it asks, and they are told; give one
+      to somebody; put one back; comment; the arrows go through the open ones.
+- [ ] Mute the reported player from the report → it asks whether to close it,
+      then the next open report comes.
 - [ ] Profile → Reports lists reports about that player.
 - [ ] Admin rejoins with open reports → reminder.
 - [ ] `/admin reports open|all|view 1|claim 1|resolve 1 done` from the console.
@@ -335,7 +343,28 @@ settings, issue some bans, then upgrade):
 ## 20. Update check
 
 - [ ] On 1.1.0 with no newer release: no update notice.
-- [ ] `/admin update` → "already the latest version".
+- [ ] `/admin update` → every installed plugin with "up to date", nothing is
+      downloaded.
+- [ ] With an older version installed: `/admin update` shows both versions, and
+      [What is new] opens the release on GitHub. [Only this one] and [Install
+      all] download; after a restart the new version runs.
+- [ ] `/admin` → Server → Updates shows the same, and the notice after joining
+      leads to the list.
+- [ ] An official extension that switched itself off (e.g. UniversalAdmin TAB
+      with a TAB that is too old) is in the list, marked "switched off".
+- [ ] A second jar of an extension in `plugins/update/`, under another name →
+      its update is refused, the answer names the file, and it is still there.
+- [ ] A jar in `plugins/update/` with the name of the installed one, put there by
+      hand → the update is refused, and the jar is still there.
+- [ ] A downloaded update deleted from `plugins/update/` → `/admin update` offers
+      it again.
+- [ ] An empty `settings.update-folder` in `bukkit.yml` (since Paper 26.4
+      `misc.update-folder` in `config/paper-global.yml`) → the update is refused,
+      the answer names the setting and the file, and the jar in `plugins/` is
+      still the old one.
+- [ ] Left on its own for three minutes with an older version and
+      `update.auto-download: true` → the audit log has an entry by
+      UniversalAdmin.
 
 ## 21. Import
 
@@ -456,9 +485,9 @@ survival.
 
 ## 25. Forms
 
-- [ ] Punish: **Moderate → Temp Mute** opens one form (reason choice, own
-      reason, duration choice, own duration); a typed reason wins; a bad
-      duration reports an error and reopens the menu.
+- [ ] Punish: **Mute...** opens one form (reason choice, own reason, duration
+      choice, own duration); a typed reason wins; with a bad duration the form
+      is there again, says so and still has what was typed.
 - [ ] Whitelist add: reason, notes (multi-line) and expiry in one form;
       without `whitelist.temporary` no expiry field.
 - [ ] Broadcast title: title and subtitle in one form; chat broadcast keeps

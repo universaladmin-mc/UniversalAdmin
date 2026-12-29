@@ -8,7 +8,7 @@ import org.bukkit.Material;
 final class ScheduleAlerts {
 
     /** A restart or the like is coming, with the buttons to put it off - or a task failed. */
-    static final AlertKind TASKS = CoreAlert.of("scheduled-tasks", SchedulePermissions.MANAGE, Material.CLOCK);
+    static final AlertKind TASKS = CoreAlert.of("scheduled-tasks", SchedulePermissions.MANAGE, Material.DAYLIGHT_DETECTOR);
 
     private ScheduleAlerts() {
     }

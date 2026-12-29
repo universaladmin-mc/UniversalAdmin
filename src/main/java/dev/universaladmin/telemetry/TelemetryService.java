@@ -6,6 +6,7 @@ import dev.universaladmin.settings.SettingsService;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -69,6 +70,11 @@ public final class TelemetryService {
      * actual work is handed to {@link TaskScheduler}.
      */
     public void sendHeartbeat() {
+        send(players -> TelemetryPayload.of(identity, environment, players));
+    }
+
+    /** @param payload builds the heartbeat - in the background, and only if it is sent */
+    void send(Function<PlayerCounts, TelemetryPayload> payload) {
         if (!isEnabled()) {
             return;
         }
@@ -85,8 +91,7 @@ public final class TelemetryService {
             if (!isEnabled()) {
                 return;
             }
-            TelemetryPayload payload = TelemetryPayload.of(identity, environment, counts);
-            scheduler.runAsync(() -> deliver(payload));
+            scheduler.runAsync(() -> deliver(payload, counts));
         });
     }
 
@@ -100,9 +105,9 @@ public final class TelemetryService {
         return sentHeartbeats.get();
     }
 
-    private void deliver(TelemetryPayload payload) {
+    private void deliver(Function<PlayerCounts, TelemetryPayload> payload, PlayerCounts counts) {
         try {
-            client.send(payload);
+            client.send(payload.apply(counts));
             sentHeartbeats.incrementAndGet();
             logger.fine(() -> "Anonymous usage statistics heartbeat sent.");
         } catch (InterruptedException e) {

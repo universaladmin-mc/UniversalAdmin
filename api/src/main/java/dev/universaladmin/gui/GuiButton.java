@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiFunction;
+import java.util.function.UnaryOperator;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 
@@ -17,8 +18,8 @@ import org.bukkit.entity.Player;
  * <p><b>Permission is display-only.</b> {@link GuiView#place(int, GuiButton, org.bukkit.entity.Player)}
  * refuses to place a button the viewer lacks permission for - the slot is
  * left empty rather than shown disabled, so there is nothing to click in
- * the first place. {@link #handle} re-checks anyway, purely as defense in
- * depth against a stale click racing a permission change; it is not the
+ * the first place. {@link #handle} re-checks anyway, for a page that was
+ * drawn before the viewer lost the permission; it is not the
  * real authorization. The {@link dev.universaladmin.action.Action}/service
  * this button ultimately calls into must authorize again on its own - see
  * docs/architecture/decisions/0004-gui-service-separation.md and the
@@ -111,10 +112,44 @@ public final class GuiButton {
     }
 
     void handle(GuiClickContext context) {
+        AbstractGuiPage page = context.page() instanceof AbstractGuiPage drawn ? drawn : null;
+        if (page != null && page.refused(context.viewer())) {
+            return;
+        }
         if (!isVisibleTo(context.viewer())) {
+            if (page != null) {
+                page.buttonRefused(context.viewer());
+            }
             return;
         }
         onClick.handle(context);
+    }
+
+    /**
+     * This button while it cannot work - the player is offline, nothing is
+     * running: it keeps its place, grey, and says why instead of doing
+     * nothing. Whoever lacks its permission still does not see it.
+     *
+     * @since 2.5
+     */
+    public GuiButton unavailable(net.kyori.adventure.text.Component reason) {
+        return new GuiButton(item.unavailable(reason), permission, context -> {
+        });
+    }
+
+    /**
+     * This button with another icon - the same permission, the same click.
+     * For one whose name gets a number once it is loaded.
+     *
+     * @since 2.5
+     */
+    public GuiButton withItem(GuiItem item) {
+        return new GuiButton(item, permission, onClick, questions);
+    }
+
+    /** This button with {@code around} its click handler in place of the handler. */
+    GuiButton around(UnaryOperator<ClickHandler> around) {
+        return new GuiButton(item, permission, around.apply(onClick), questions);
     }
 
     @FunctionalInterface

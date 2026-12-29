@@ -29,12 +29,10 @@ public final class HttpTelemetryClient implements TelemetryClient {
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
 
     private final URI endpoint;
-    private final String userAgent;
     private final HttpClient httpClient;
 
-    public HttpTelemetryClient(URI endpoint, String universalAdminVersion) {
+    public HttpTelemetryClient(URI endpoint) {
         this.endpoint = Objects.requireNonNull(endpoint, "endpoint");
-        this.userAgent = "UniversalAdmin/" + Objects.requireNonNull(universalAdminVersion, "universalAdminVersion");
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(CONNECT_TIMEOUT)
                 // Redirects are not followed: an endpoint that moved should be
@@ -46,18 +44,24 @@ public final class HttpTelemetryClient implements TelemetryClient {
 
     @Override
     public void send(TelemetryPayload payload) throws IOException, InterruptedException {
-        HttpRequest request = HttpRequest.newBuilder(endpoint)
-                .timeout(REQUEST_TIMEOUT)
-                .header("Content-Type", "application/json; charset=utf-8")
-                .header("User-Agent", userAgent)
-                .POST(HttpRequest.BodyPublishers.ofString(payload.toJson(), StandardCharsets.UTF_8))
-                .build();
-
-        HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
+        HttpResponse<Void> response = httpClient.send(request(endpoint, payload), HttpResponse.BodyHandlers.discarding());
         int status = response.statusCode();
         if (status < 200 || status >= 300) {
             throw new IOException("Telemetry endpoint returned HTTP " + status);
         }
+    }
+
+    /**
+     * The headers say nothing that the body does not: UniversalAdmin's version
+     * in the one of an extension would be an eighth field.
+     */
+    static HttpRequest request(URI endpoint, TelemetryPayload payload) {
+        return HttpRequest.newBuilder(endpoint)
+                .timeout(REQUEST_TIMEOUT)
+                .header("Content-Type", "application/json; charset=utf-8")
+                .header("User-Agent", payload.pluginId())
+                .POST(HttpRequest.BodyPublishers.ofString(payload.toJson(), StandardCharsets.UTF_8))
+                .build();
     }
 
     @Override

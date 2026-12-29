@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 /** Row rendering shared by the Online/Offline/Recently-Seen list pages. */
@@ -44,14 +43,14 @@ final class PlayerGuiItems {
     }
 
     /** A player on another server of the network - {@code realName} as for {@link #onlinePlayerItem}. */
-    static GuiItem networkPlayerItem(MessageService messages, UUID id, String name, String server, String realName) {
+    static GuiItem networkPlayerItem(MessageService messages, Player viewer, UUID id, String name, String server, String realName) {
         List<Component> lore = new ArrayList<>();
         if (realName != null) {
             lore.add(line(messages, "players.gui.row.nick", realName));
         }
         lore.add(line(messages, "players.gui.row.server", server));
         lore.add(line(messages, "players.gui.row.elsewhere", server));
-        return GuiItem.playerHead(Bukkit.getOfflinePlayer(id), Component.text(name, NamedTextColor.AQUA), lore);
+        return GuiItem.playerHead(viewer, new PlayerRef(id, name), Component.text(name, NamedTextColor.AQUA), lore);
     }
 
     static GuiItem offlineProfileItem(MessageService messages, Player viewer, PlayerProfile profile) {

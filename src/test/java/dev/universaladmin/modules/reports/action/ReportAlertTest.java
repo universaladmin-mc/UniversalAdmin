@@ -20,8 +20,6 @@ import dev.universaladmin.settings.SettingsService;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-import org.bukkit.Bukkit;
-import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +39,6 @@ class ReportAlertTest {
     private String readBy(Player reader, Map<String, String> payload) {
         SettingsService settings = mock(SettingsService.class);
         when(settings.get(ReportsSettings.NOTIFY_SOUND)).thenReturn(false);
-        server.bukkit.when(Bukkit::getConsoleSender).thenReturn(mock(ConsoleCommandSender.class));
         new CreateReportAction(null, settings, notifications, RealMessages.load("en_US"), new ImmediateScheduler(), null, null)
                 .onNetworkMessage(new NetworkMessage(CreateReportAction.NETWORK_TOPIC, "lobby", payload, Instant.now()));
         ArgumentCaptor<Notification> alert = ArgumentCaptor.forClass(Notification.class);

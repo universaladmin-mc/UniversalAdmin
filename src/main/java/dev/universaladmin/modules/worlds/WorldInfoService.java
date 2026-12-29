@@ -1,7 +1,9 @@
 package dev.universaladmin.modules.worlds;
 
+import dev.universaladmin.player.Whereabouts;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
+import org.bukkit.command.CommandSender;
 
 /**
  * Pure reads of live {@link World} state - no persistence, no {@link
@@ -12,17 +14,18 @@ import org.bukkit.WorldBorder;
 public final class WorldInfoService {
 
 
-    public WorldSummary summary(World world) {
+    /** @param viewer who reads it - vanished staff they do not see are not in the number of players */
+    public WorldSummary summary(World world, CommandSender viewer) {
         return new WorldSummary(
-                world.getName(), world.getEnvironment(), world.getPlayers().size(), world.getChunkCount(),
+                world.getName(), world.getEnvironment(), Whereabouts.seen(viewer, world.getPlayers()), world.getChunkCount(),
                 world.getEntityCount(), world.getDifficulty(), world.getTime(), world.hasStorm(), world.isThundering());
     }
 
     /** @param includeSeed whether the caller holds {@link WorldsPermissions#VIEW_SEED} - the seed is omitted entirely otherwise. */
-    public WorldProfileSnapshot profile(World world, boolean includeSeed) {
+    public WorldProfileSnapshot profile(World world, boolean includeSeed, CommandSender viewer) {
         return new WorldProfileSnapshot(
                 world.getName(), world.getEnvironment(), includeSeed ? world.getSeed() : null, world.getSpawnLocation(),
-                border(world), world.getPlayers().size(), world.getChunkCount(), world.getEntityCount(),
+                border(world), Whereabouts.seen(viewer, world.getPlayers()), world.getChunkCount(), world.getEntityCount(),
                 world.getDifficulty(), world.getTime(), world.hasStorm(), world.isThundering());
     }
 

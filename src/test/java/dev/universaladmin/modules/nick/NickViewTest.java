@@ -49,6 +49,7 @@ class NickViewTest {
         assertTrue(view.byName("Alice").isEmpty());
         assertTrue(view.byName("Admin").isEmpty(), "only nicks, not the real names behind them");
         assertEquals(List.of("Notch", "Bob"), view.active().stream().map(Nicks.Nick::name).toList());
+        assertEquals(List.of("Notch", "Bob", "Alice"), view.allKept().stream().map(Nicks.Nick::name).toList());
     }
 
     @Test

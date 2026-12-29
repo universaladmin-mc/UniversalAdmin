@@ -1,8 +1,12 @@
 package dev.universaladmin.modules.server;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 /**
  * Maintenance mode's persisted state - own domain model rather than a
@@ -29,5 +33,23 @@ public record MaintenanceState(
 
     public boolean isAllowedByName(String playerName) {
         return allowedPlayers.contains(playerName.toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * The list after somebody edited it in a form. Only the names they added or took off are different: somebody else
+     * may have changed the list while the form was open.
+     *
+     * @param shown   the list the form started with
+     * @param typed   what became of it, with commas in between
+     * @param account the account a name that is new on the list stands for, see
+     *                {@link dev.universaladmin.modules.server.action.SetMaintenanceAllowedPlayersAction#account}
+     */
+    public Set<String> allowedAfterEdit(Set<String> shown, String typed, UnaryOperator<String> account) {
+        Set<String> wanted = Arrays.stream(typed == null ? new String[0] : typed.split(","))
+                .map(name -> name.trim().toLowerCase(Locale.ROOT)).filter(name -> !name.isEmpty()).collect(Collectors.toSet());
+        Set<String> allowed = new TreeSet<>(allowedPlayers);
+        allowed.removeIf(name -> shown.contains(name) && !wanted.contains(name));
+        wanted.stream().filter(name -> !shown.contains(name)).map(account).map(name -> name.toLowerCase(Locale.ROOT)).forEach(allowed::add);
+        return allowed;
     }
 }

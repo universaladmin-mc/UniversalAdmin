@@ -130,6 +130,11 @@ public final class TicketsModule implements Module {
 - **No hard-coded texts.** Use `MessageKey`s with your own prefix
   (`tickets.closed`) and ship `lang/en_US.yml` in your jar. String arguments
   are escaped automatically, so player input can never inject formatting.
+- **An error costs your button, not the menu** (since 2.5). If your
+  `PlayerMenuEntry`, `StatusToggle` or main menu button throws, it is left out
+  or shown in grey, whoever clicks it is told that it does not work, and the
+  cause is in the server log once. Do not rely on it: check in `visible(...)`
+  whether another plugin that you need is there.
 - **Own namespace everywhere:** module/action/page ids (`tickets:...`),
   permission nodes (`tickets.close`), lang keys, table names
   (`tickets_...`).
@@ -181,10 +186,15 @@ public final class TicketsModule implements Module {
   staff hear about a new release, it is downloaded on its own within the
   same major version, and `/admin update` includes it. Publish your jar as a
   release asset named `myextension-<version>.jar` (tag `v<version>`), with
-  a `.sha256` next to it if you can. A new major version waits for
+  a `.sha256` next to it - without one it is not installed, and neither (since
+  2.6) if your `plugin.yml` names another version. A new major version waits for
   `/admin update`, unless the release has an asset named
   `auto-update-from-1.0.0.txt`: then every version from 1.0.0 on may be
-  replaced by it automatically (core 2.0 and newer).
+  replaced by it automatically (core 2.0 and newer). If the release needs a
+  newer UniversalAdmin than the one before, add an asset named
+  `needs-universaladmin-2.6.0.txt`: core 2.6 and newer then installs it only
+  together with, or after, that version. Only the names of these two count,
+  the files can be empty.
 - Forms (1.4): `GuiForm` asks for several values in one Paper dialog -
   text fields, sliders, checkboxes, option lists; see
   [gui-framework.md](../development/gui-framework.md#forms).
@@ -407,6 +417,34 @@ platform.notifications().notifyStaff(NEW_TICKET, Notification.personal(reader ->
   `context.hides(playerId)` like somebody who is not there.
 - A head in a menu: `GuiItem.playerHead(viewer, player, name, lore)`. The head of
   an online player contains the name of the profile.
+- A search through many records: `PlayerNames.nicksTo(reader)` has the players it
+  must find by the nick and not by the name you stored.
+
+**Is the player online?** On the profile, a `PlayerMenuEntry` gets the player as a
+`PlayerRef`, by the name the page was opened with. That page can be about somebody
+who is offline *for this viewer*: a vanished player, or a nicked one who was looked
+up by the real name. `Bukkit.getPlayer(target.id())` finds both of them, and a button
+or an icon that then shows their health, their world or "online" gives them away.
+Ask `Whereabouts` instead, for the button, for `detailedIcon` and again for the click:
+
+```java
+@Override
+public GuiItem icon(Player viewer, PlayerRef target) {
+    return Whereabouts.here(viewer, target)
+            .map(online -> GuiItem.of(Material.MAP, text("tickets.region", regionOf(online))))
+            .orElseGet(() -> GuiItem.of(Material.MAP, text("tickets.region-offline")));
+}
+```
+
+- `Whereabouts.here(viewer, player)`: the online player on this server, or empty if
+  they are not there for `viewer`.
+- `Whereabouts.elsewhere(viewer, network, player)` and `inNetwork(...)`: the same for
+  the other servers of the network, and for all of them.
+- `Whereabouts.seen(viewer, players)`: how many of them there are for `viewer`. A
+  number that is higher than the list says that somebody is hidden.
+- `PlayerNames.isBehindNick(viewer, player)`: whether the only reason is the nick.
+- `requiresOnline()` is asked with the same rule: the button is not shown for
+  somebody who is offline for the viewer.
 
 ## Reference
 

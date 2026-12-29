@@ -2,17 +2,20 @@ package dev.universaladmin.network;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+import dev.universaladmin.config.ServerSetting;
 import dev.universaladmin.network.NetworkRepository.MessageRow;
 import dev.universaladmin.network.NetworkRepository.PlayerRow;
 import dev.universaladmin.network.NetworkRepository.ServerRow;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.storage.DatabaseOutage;
 import java.lang.reflect.Type;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -27,6 +30,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -78,6 +82,7 @@ public final class DefaultNetworkService implements NetworkService {
     private static final Duration CLOCK_WARNING = Duration.ofSeconds(10);
     private static final Type PAYLOAD_TYPE = new TypeToken<Map<String, String>>() { }.getType();
 
+    private final Clock clock;
     private final Plugin plugin;
     private final NetworkRepository repository;
     private final TaskScheduler scheduler;
@@ -93,7 +98,12 @@ public final class DefaultNetworkService implements NetworkService {
     private final Predicate<UUID> locallyVanished;
     private final Map<String, List<NetworkListener>> listeners = new ConcurrentHashMap<>();
     private final Map<UUID, Arrival> arrivals = new ConcurrentHashMap<>();
-    private final Map<UUID, Instant> joinedAt = new ConcurrentHashMap<>();
+    /** Who is on this server, as the others are told. */
+    private final Map<UUID, PlayerRow> present = new ConcurrentHashMap<>();
+    /** What the next write tells the others, {@code null} if it is on its way already. */
+    private final AtomicReference<Report> newest = new AtomicReference<>();
+    /** The last thing this server writes about itself, see {@link #inOrder}. */
+    private CompletableFuture<Void> lastWrite = CompletableFuture.completedFuture(null);
     private final MessageCursor cursor = new MessageCursor();
     private final AtomicBoolean heartbeatFailed = new AtomicBoolean();
     private final AtomicLong listReads = new AtomicLong();
@@ -119,6 +129,9 @@ public final class DefaultNetworkService implements NetworkService {
     private record Arrival(ArrivalTarget target, Instant expiresAt) {
     }
 
+    private record Report(ServerRow server, List<PlayerRow> players) {
+    }
+
     /**
      * @param enabled          network mode requested and a shared MySQL/MariaDB database in use
      * @param configuredName   {@code network.server-name}; empty = what the proxy said last time, and ask it once a player joins
@@ -129,6 +142,16 @@ public final class DefaultNetworkService implements NetworkService {
             Plugin plugin, NetworkRepository repository, TaskScheduler scheduler, Logger logger, String version,
             boolean enabled, String configuredName, Duration pollInterval, BooleanSupplier listOtherServers,
             Predicate<UUID> locallyVanished) {
+        this(plugin, repository, scheduler, logger, version, enabled, configuredName, pollInterval, listOtherServers, locallyVanished,
+                Clock.systemUTC());
+    }
+
+    /** @param clock this server's, which may differ from that of the database server */
+    DefaultNetworkService(
+            Plugin plugin, NetworkRepository repository, TaskScheduler scheduler, Logger logger, String version,
+            boolean enabled, String configuredName, Duration pollInterval, BooleanSupplier listOtherServers,
+            Predicate<UUID> locallyVanished, Clock clock) {
+        this.clock = clock;
         this.plugin = plugin;
         this.repository = repository;
         this.scheduler = scheduler;
@@ -155,8 +178,10 @@ public final class DefaultNetworkService implements NetworkService {
             return;
         }
         if (!proxy.behindProxy()) {
-            logger.warning("Network mode is on, but this server is not set up for a proxy (spigot.yml bungeecord / "
-                    + "paper-global.yml velocity forwarding) - moving players between servers will not work.");
+            ServerSetting bungeeCord = proxy.setup().bungeeCordSetting();
+            logger.warning(() -> "Network mode is on, but this server is not set up for a proxy (Velocity forwarding in "
+                    + "config/paper-global.yml, or " + bungeeCord.path() + " in " + bungeeCord.file()
+                    + ") - moving players between servers will not work.");
         }
         logger.info(() -> "Network mode: this server is '" + serverName + "'"
                 + (nameConfirmed ? "." : nameKnown ? ", as the proxy called it last time."
@@ -189,7 +214,7 @@ public final class DefaultNetworkService implements NetworkService {
 
     /** Now, as the database server's clock has it. */
     private Instant networkNow() {
-        return Instant.now().plus(clockOffset);
+        return clock.instant().plus(clockOffset);
     }
 
     private CompletableFuture<Void> readClock() {
@@ -216,7 +241,7 @@ public final class DefaultNetworkService implements NetworkService {
         proxy.unregister();
         if (enabled) {
             try {
-                repository.removeServer(serverName).get(3, java.util.concurrent.TimeUnit.SECONDS);
+                inOrder(() -> repository.removeServer(serverName)).get(3, TimeUnit.SECONDS);
             } catch (Exception e) {
                 logger.log(Level.FINE, "Network mode: could not remove this server on shutdown", e);
             }
@@ -298,7 +323,7 @@ public final class DefaultNetworkService implements NetworkService {
     public Optional<NetworkPlayer> player(UUID playerId) {
         Player local = Bukkit.getPlayer(playerId);
         if (local != null) {
-            return Optional.of(new NetworkPlayer(local.getUniqueId(), local.getName(), serverName, joinedAt.get(local.getUniqueId())));
+            return Optional.of(new NetworkPlayer(local.getUniqueId(), local.getName(), serverName, joinedAt(local)));
         }
         return enabled ? playerSnapshot.stream().filter(player -> playerId.equals(player.id())).findFirst() : Optional.empty();
     }
@@ -497,15 +522,13 @@ public final class DefaultNetworkService implements NetworkService {
 
     /** Called by {@link NetworkPresenceListener} - main thread. */
     void playerJoined(Player player) {
-        Instant now = Instant.now();
-        joinedAt.put(player.getUniqueId(), now);
+        present.put(player.getUniqueId(), row(player, networkNow()));
         // The arrival teleport needs the player fully in the world - next tick.
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> applyArrival(player), 5L);
         if (!enabled) {
             return;
         }
-        repository.playerJoined(new PlayerRow(player.getUniqueId(), player.getName(), serverName, now,
-                locallyVanished.test(player.getUniqueId())));
+        report();
         if (!nameConfirmed && proxy.behindProxy()) {
             proxy.serverName(player).thenAccept(this::adoptProxyName).exceptionally(error -> null);
         }
@@ -513,10 +536,20 @@ public final class DefaultNetworkService implements NetworkService {
 
     /** Called by {@link NetworkPresenceListener} - main thread. */
     void playerLeft(Player player) {
-        joinedAt.remove(player.getUniqueId());
+        present.remove(player.getUniqueId());
         if (enabled) {
-            repository.playerLeft(player.getUniqueId(), serverName);
+            report();
         }
+    }
+
+    private PlayerRow row(Player player, Instant joinedAt) {
+        return new PlayerRow(player.getUniqueId(), player.getName(), serverName, joinedAt, locallyVanished.test(player.getUniqueId()));
+    }
+
+    /** By this server's clock, {@code null} if nobody knows. */
+    private Instant joinedAt(Player player) {
+        PlayerRow row = present.get(player.getUniqueId());
+        return row == null ? null : row.joinedAt().minus(clockOffset);
     }
 
     /** What the proxy calls this server, as soon as a player is there to ask it through. */
@@ -532,15 +565,15 @@ public final class DefaultNetworkService implements NetworkService {
         }
         String previous = serverName;
         // Under its new name this server would take what it sent as '<previous>' for another server's messages.
-        repository.latestMessageId().handle((id, error) -> error == null ? id : Long.MAX_VALUE).thenAccept(id -> {
+        repository.latestMessageId().handle((id, error) -> error == null ? id : Long.MAX_VALUE).thenAccept(id -> scheduler.runOnMainThread(() -> {
             cursor.renamed(previous, id);
             serverName = name;
             nameKnown = true;
-            repository.removeServer(previous);
+            inOrder(() -> repository.removeServer(previous));
             logger.info(() -> "Network mode: the proxy calls this server '" + name + "' - using that name "
                     + "(set network.server-name: " + name + " to skip the lookup).");
-            scheduler.runOnMainThread(this::heartbeat);
-        });
+            heartbeat();
+        }));
     }
 
     private void applyArrival(Player player) {
@@ -565,27 +598,53 @@ public final class DefaultNetworkService implements NetworkService {
     }
 
     private void heartbeat() {
-        List<PlayerRow> players = new ArrayList<>();
-        int visible = 0;
+        Set<UUID> online = new HashSet<>();
         for (Player player : Bukkit.getOnlinePlayers()) {
-            boolean vanished = locallyVanished.test(player.getUniqueId());
-            players.add(new PlayerRow(player.getUniqueId(), player.getName(), serverName,
-                    joinedAt.getOrDefault(player.getUniqueId(), Instant.now()), vanished));
-            visible += vanished ? 0 : 1;
+            online.add(player.getUniqueId());
+            present.compute(player.getUniqueId(), (id, known) -> row(player, known == null ? networkNow() : known.joinedAt()));
         }
+        present.keySet().retainAll(online);
+        report();
+    }
+
+    /**
+     * Tells the others who is here - always everybody, never just who came or
+     * went: only one report is written at a time, and if several wait for
+     * that, the newest is all it takes. Main thread.
+     */
+    private void report() {
+        List<PlayerRow> players = List.copyOf(present.values());
         // The count other servers show - vanished players are not in it.
-        ServerRow row = new ServerRow(serverName, visible, Bukkit.getMaxPlayers(), currentTps(), version, startedAt, networkNow());
-        repository.heartbeat(row, players).whenComplete((ignored, error) -> {
-            if (error == null) {
-                heartbeatFailed.set(false);
-            } else if (!DatabaseOutage.isLostConnection(error) && !heartbeatFailed.getAndSet(true)) {
-                // Once, not every 5 seconds. That the database is gone is said for the whole plugin.
-                logger.log(Level.WARNING, "Network mode: this server cannot write its heartbeat - the other servers "
-                        + "see it as offline until it can.", error);
-            } else {
-                logger.log(Level.FINE, "Network mode: heartbeat failed", error);
-            }
+        int visible = (int) players.stream().filter(player -> !player.vanished()).count();
+        newest.set(new Report(new ServerRow(serverName, visible, Bukkit.getMaxPlayers(), currentTps(), version, startedAt, networkNow()), players));
+        inOrder(() -> {
+            Report report = newest.getAndSet(null);
+            return report == null ? CompletableFuture.completedFuture(null)
+                    : repository.heartbeat(report.server(), report.players()).whenComplete((ignored, error) -> reported(error));
         });
+    }
+
+    private void reported(Throwable error) {
+        if (error == null) {
+            heartbeatFailed.set(false);
+        } else if (!DatabaseOutage.isLostConnection(error) && !heartbeatFailed.getAndSet(true)) {
+            // Once, not every 5 seconds. That the database is gone is said for the whole plugin.
+            logger.log(Level.WARNING, "Network mode: this server cannot write its heartbeat - the other servers "
+                    + "see it as offline until it can.", error);
+        } else {
+            logger.log(Level.FINE, "Network mode: heartbeat failed", error);
+        }
+    }
+
+    /**
+     * Starts {@code write} when everything handed in before is written, or
+     * has failed. Background work has no order of its own: that somebody left
+     * could reach the database after they were back, and a heartbeat after
+     * they had moved on.
+     */
+    private synchronized CompletableFuture<Void> inOrder(Supplier<CompletableFuture<Void>> write) {
+        lastWrite = lastWrite.handle((ignored, error) -> null).thenCompose(ignored -> write.get());
+        return lastWrite;
     }
 
     private void refresh() {
@@ -623,7 +682,7 @@ public final class DefaultNetworkService implements NetworkService {
         }
         List<NetworkPlayer> players = playerRows.stream()
                 .filter(row -> online.contains(row.server()))
-                .map(row -> new NetworkPlayer(row.playerId(), row.name(), row.server(), row.joinedAt()))
+                .map(row -> new NetworkPlayer(row.playerId(), row.name(), row.server(), row.joinedAt().minus(offset)))
                 .toList();
         Set<UUID> vanished = playerRows.stream()
                 .filter(row -> row.vanished() && online.contains(row.server()))
@@ -721,7 +780,7 @@ public final class DefaultNetworkService implements NetworkService {
         Collection<? extends Player> online = Bukkit.getOnlinePlayers();
         List<NetworkPlayer> players = new ArrayList<>(online.size());
         for (Player player : online) {
-            players.add(new NetworkPlayer(player.getUniqueId(), player.getName(), serverName, joinedAt.get(player.getUniqueId())));
+            players.add(new NetworkPlayer(player.getUniqueId(), player.getName(), serverName, joinedAt(player)));
         }
         players.sort(Comparator.comparing(NetworkPlayer::name, String.CASE_INSENSITIVE_ORDER));
         return players;

@@ -11,7 +11,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -130,20 +129,5 @@ final class DoctorTexts {
     static String ago(Instant when, Clock clock) {
         Duration ago = Duration.between(when, clock.instant());
         return DurationParser.format(ago.toMinutes() > 0 ? ago.truncatedTo(ChronoUnit.MINUTES) : ago);
-    }
-
-    /** Broken into lines a tooltip can show - the game itself never breaks one. */
-    static List<String> wrap(String text, int width) {
-        List<String> lines = new ArrayList<>();
-        StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            if (!line.isEmpty() && line.length() + 1 + word.length() > width) {
-                lines.add(line.toString());
-                line.setLength(0);
-            }
-            line.append(line.isEmpty() ? "" : " ").append(word);
-        }
-        lines.add(line.toString());
-        return lines;
     }
 }

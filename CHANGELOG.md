@@ -7,38 +7,112 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+### Added
+
+- **Updates with a look first.** `/admin update` shows the installed and the newest
+  version of UniversalAdmin and of every extension, with a link to what is new, and
+  installs nothing yet. **[Install all]** or **[Only this one]** does, in the console
+  `/admin update confirm` or `/admin update confirm <plugin>`. There is a page for it,
+  too: `/admin` → Server → Updates. See [Updating](docs/user/installation.md#updating).
+- The list says beforehand what would go wrong: a new major version, an extension
+  that needs a newer UniversalAdmin (the two are then installed together), and an
+  official extension that would not run any more with the new UniversalAdmin.
+- An official extension that switched itself off at the start is in the list as well
+  and can be updated there. The log says what it is missing.
+- **Anonymous usage statistics count the official extensions, too**, with the same few
+  values as UniversalAdmin and a random id of its own for each. The same switch,
+  `telemetry.enabled: false`, turns all of it off. What is sent, and what this cannot
+  hide, is in [Usage statistics](docs/user/telemetry.md#official-extensions).
+
 ### Changed
 
+- `/admin update` no longer installs right away. If you have it in a script, use
+  `update.auto-download`: the console has to look before it may confirm.
+- The audit log says which versions were installed, which could not be and why, and
+  what `update.auto-download` downloaded.
+- An update whose jar says another version than its release is refused. It would have
+  been offered again after every restart.
 - **Private messages work with nicks.** `/msg`, `/tell` and `/w` of the game reach
   a player by the nick. The `/msg` of another plugin, such as EssentialsX, is left
   alone.
 - **Staff without `universaladmin.nick.see` read the nick everywhere**: in the
   answers of commands, the announcements to staff, reports, punishments, notes,
-  backups and menus. They find the player by the nick, also after a ban or a kick.
-  With the permission everything is as before, and the audit log keeps the real
-  names.
+  backups and menus, also for entries from before the nick. They find the player by
+  the nick, also after a ban or a kick. With the permission everything is as before,
+  and the audit log keeps the real names.
 - [What a nick does not hide](docs/user/modules/nick.md#what-a-nick-does-not-hide)
   now says so openly. The most important point: with your own skin
   (`/nick <name> own`) a client mod can read your real name.
-- For extensions: `PlayerNames.shownTo`, `ActionContext.nameFor`,
-  `Notification.personal` and a few more give every reader the right name. See
-  [the example](docs/extensions/getting-started.md#10-example-the-right-name-for-every-reader).
 
 ### Fixed
 
+- A database outage is really only two lines in the log now: the connection pool
+  no longer adds stack traces and the misleading advice to shorten
+  `maxLifetime`. What it says outside an outage is still there, see
+  [When the database stops answering](docs/user/database.md#when-the-database-stops-answering).
+- `/admin doctor` during an outage writes one line to the log for each run
+  instead of a stack trace for each check.
+- What an outage cuts off in the middle of writing belongs to those two lines as
+  well, instead of a stack trace about "Connection is closed".
+- "The database answers again, after ... seconds" counts from the first attempt
+  that failed, not from the moment it gave up.
+- The proxy plugins say why they cannot log in to the database, for example
+  that the password is wrong, instead of "Connection is not available".
+- Network: whoever reconnects or changes servers is there for the other servers.
+  For up to five seconds they could be "no longer online", so that `/kick` or
+  `/admin tp` did not find them. The same way somebody who had left could still
+  be listed.
+- If the server died at the end of a download, the next start could put the temporary
+  file, `update-<number>.jar.tmp`, in the place of the old jar. One start later the
+  plugin was gone, because the server loads no files with that name. Downloads are
+  written to a place of their own now, and leftovers are removed at the start.
+- With an empty `update-folder` in the server's settings, an update replaced the jar
+  that was running. It is refused now, because the server does not install updates
+  then.
+- With another name in `update-folder`, the log still said `plugins/update/`.
+- A jar that you put into the update folder yourself, under the name of the installed
+  one, was overwritten by an update. It is left alone now, and the answer says what
+  to do.
+- A downloaded update that you deleted again was still taken for one that waits for
+  the restart, and could not be downloaded again before that.
+- Without a connection to GitHub, `/admin update` said "ConnectException". Now it says
+  what that means, and the name of the error is in the log.
+- With a second jar of the same plugin in the update folder, the server installed one
+  now and the other one restart later. An update waits now until you have moved yours.
+- A download that stalls ends after ten minutes instead of never, and files of an
+  absurd size are not read into the memory.
+- A version such as "3" is understood as 3.0.0. Before, any other version was taken for
+  a newer one.
 - `/msg <real name>` answered with the nick and gave it away. For everybody
   without `universaladmin.nick.see` it now finds nobody.
 - `/msg` told whether a vanished player is online. It now finds nobody, unless you
   can see that player.
 - `/admin ban <nick>` and many other commands answered staff who may not know with
   the real name, or answered the real name with the nick.
+- The search of the punishment list found a nicked player by the real name.
+- `/admin maintenance allow <nick>` put the nick on the list, and the player could not
+  join. Now it is the account behind the nick, the same for `deny` and in the menu.
 - The profile of a vanished player said "last seen" a moment ago to staff who
   cannot see them.
 - Whoever was banned or kicked under a nick could not be found by it afterwards.
 
-## [2.5.0] - 2026-12-29
+### For extension developers
 
-There is a doctor in the house.
+- A release with the file `needs-universaladmin-<version>.txt` is only installed with or
+  after that UniversalAdmin. The version in your `plugin.yml` has to be that of the
+  release. See [Writing an extension](docs/extensions/getting-started.md).
+- `PlayerNames.shownTo`, `ActionContext.nameFor`, `Notification.personal` and a few
+  more give every reader the right name, and `Whereabouts` says whether a player is
+  online as far as the reader may know. A button on the profile
+  (`PlayerMenuEntry`) needs that, too: `Bukkit.getPlayer` finds a nicked or vanished
+  player for everybody. See
+  [the example](docs/extensions/getting-started.md#10-example-the-right-name-for-every-reader).
+- `GuiItem.playerHead(PlayerRef, ...)` is deprecated. Give it the viewer as the first
+  parameter, because not everybody may see the same head.
+
+## [2.5.0] - 2026-12-30
+
+There is a doctor in the house, and every menu says what it does.
 
 ### Added
 
@@ -85,6 +159,29 @@ There is a doctor in the house.
   you have set for it, and "Maintenance" instead of the player count. Off with
   `maintenance.show-in-server-list: false`. See
   [Maintenance mode](docs/user/modules/server.md#maintenance-mode).
+- **Punishments are found again**: one list with a filter and a search for a
+  player, a reason or a number, back to the very first one. See
+  [The punishment list](docs/user/modules/moderation.md#the-punishment-list).
+- The audit log goes back to its first entry, too, with one filter for who, whom,
+  what and when.
+- **Reports**: write comments for each other, give a report to somebody or put it
+  back. The page of a report shows what is in force against the player, and
+  after closing one the next open report comes. See
+  [For staff](docs/user/modules/reports.md#for-staff).
+- **Entities**: where the most of them are, a click takes you there, and items,
+  monsters, animals and empty minecarts can be cleared separately. The staff
+  ranks admin and owner may teleport there from `ranks.rights-version: "2.5"`
+  on. See [Entities](docs/user/modules/performance.md#entities).
+- **Try a text** on the chat protection page says what would happen to it,
+  without anybody being punished.
+- Restart now or in 1, 5 or 10 minutes, with a reason players can read below the
+  countdown. The form says when your server has no restart script and would
+  stay off.
+- The audit log can record commands of the game that hand out power or things,
+  such as `/op`, `/give` or `/gamemode`, when staff type them:
+  `audit.staff-commands`, on for a new server, off after an update.
+- The main menu searches for a player, and **Staff & rights** there says what each
+  rank may do and how to give it.
 - **New official extensions**, to download from GitHub:
   [Vault](docs/extensions/vault.md) (a player's money and group on the profile, and changing it),
   [MiniMOTD](docs/extensions/minimotd.md) (your own maintenance text in the server list),
@@ -93,6 +190,24 @@ There is a doctor in the house.
 
 ### Changed
 
+- **Every menu was reworked.** A button keeps its place, and if it does not work
+  right now it is grey and says why. What is on says so and glints. Numbers and
+  states are in the name of a button, what a click does is below it, and an
+  empty page says what would be there.
+- **One form punishes**: kind, reason and duration together, nothing chosen
+  beforehand. What does not fit is said in the form, and what you typed stays.
+- The profile and the page of a report have what you need first: what is in
+  force, punish, help, go there.
+- Clicks with a big effect ask first and say what will happen. Many others can
+  be taken back with **[Undo]** in the chat.
+- Settings are sorted by topic and have names instead of paths. What waits for a
+  restart is listed.
+- A report about yourself has to be handled by somebody else. Owners and
+  operators are excepted.
+- The IP address of a player is one click further, no longer on the profile for
+  everybody who looks over your shoulder.
+- One permission of a module is enough for its page in the main menu, which then
+  shows that part only.
 - A performance alert that nobody receives is written to the console.
 
 ### Fixed
@@ -117,6 +232,13 @@ There is a doctor in the house.
   option `database.trust-server-key`. The same goes for the proxy plugins, and
   the import from LiteBans and AdvancedBan has its own message. See
   [MySQL 8 without SSL](docs/user/database.md#mysql-8-without-ssl).
+- Paper 26.4 behind BungeeCord: UniversalAdmin took the server for one without a
+  proxy and moved nobody any more - no `/admin send`, `tp` or `tphere` to another
+  server. That Paper version moves the settings of `spigot.yml` into
+  `config/paper-global.yml`, where nobody looked. Servers behind Velocity were
+  not affected.
+- Paper 26.4: a restart script with a name of its own was not found, for the same
+  reason, so the menu and the schedule said that a restart only stops the server.
 - A database outage is one warning with the reason and one line when it is
   over, instead of a stack trace from every module.
 - MySQL/MariaDB: during an outage a command says after about 10 seconds that it
@@ -133,6 +255,11 @@ There is a doctor in the house.
   could fall to their death when they came back.
 - Vanished players are no longer counted or named in the server list, not even
   in the seconds after they leave.
+- The Server, Performance and Worlds pages and their commands counted vanished
+  staff for everybody, and so did the answers to an announcement and to clearing
+  the chat. Whoever may not see them gets the number without them.
+- A staff member without `universaladmin.nick.see` who opened a player by the
+  real name could see in the menu that this player is online under a nick.
 - The text for network maintenance stays when MiniMOTD runs on the Velocity or
   BungeeCord proxy.
 - Player heads in menus and in staff mode no longer ask Mojang for a skin with
@@ -140,6 +267,25 @@ There is a doctor in the house.
 - `/staff` right after joining on a slow database said staff mode was "still
   switching"; now it says that your inventory is still being checked. The same
   goes for `/admin staff recover`.
+- A button of an extension that fails no longer takes the whole profile or main
+  menu away. It is grey, and the reason is in the log once.
+- Icons no longer show the game's own lines, such as "6 Attack Damage", and
+  titles can be read on the chest.
+- Forms had two **Cancel** buttons.
+- Removing a kind of entity keeps minecarts and boats with anybody in them, for
+  example a villager, not only those with a monster. It also keeps whatever
+  wears a saddle or a harness, such as pigs, striders and happy ghasts.
+- With many extensions the last buttons of the main menu, Settings among them,
+  were missing. Every group has its row now, and the rest is behind "More".
+- A page on which somebody may do nothing was empty from top to bottom. It says
+  so now.
+- Whoever lost a permission could go on with the page or the inventory they had
+  open. It closes now, and says why.
+- Two staff on the same page: a click on "off" switched a setting, a game rule or
+  a player's flying on again if somebody else had been faster. Now nothing
+  happens, and the page shows how it is.
+- Two staff who edited the list of players allowed during maintenance at the
+  same time: the later save dropped the names of the earlier one.
 - The punishment list showed the address of imported IP bans to staff without
   `universaladmin.players.ip`.
 
@@ -152,6 +298,15 @@ There is a doctor in the house.
   `/admin alerts`, see
   [the example](docs/extensions/getting-started.md#9-example-an-alert-with-a-switch).
   `UniversalAdmin#alerts` (`StaffAlerts`) answers who gets which alert.
+- Menus of extensions get the new look without a change: wrapped lines, readable
+  titles, icons without the game's lines. New for them: `GuiButton#unavailable`
+  (grey, with the reason), `GuiSwitch` (on and off), `ConfirmationDialog.ask`,
+  `AbstractGuiPage#nothingHere` and `AbstractListGuiPage#emptyItem`,
+  `GuiRows#label`, `GuiLore`, `PlayerMenuEntry#detailedIcon` for a number that is
+  looked up, `GuiClickContext#canGoBack`, a `GuiItem#playerHead` for a
+  `PlayerRef`, and `ModuleDescriptor.Builder#menuForAnyOf`. The rules behind it
+  are in
+  [ADR 0037](docs/architecture/decisions/0037-menus-that-answer.md).
 - `SettingsService#waitingForRestart`: the settings that were changed but only
   apply after a restart.
 - `ComponentMessages#renderScreen` for texts on a disconnect screen,

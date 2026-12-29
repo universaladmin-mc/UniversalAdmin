@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.bukkit.Server;
@@ -48,11 +49,12 @@ public final class DoctorBootstrap {
      * @param switchedOff      the built-in modules config.yml switches off
      * @param stagedUpdates    the downloaded version per plugin that waits for the restart
      * @param availableUpdates the newer version per plugin that was not downloaded
+     * @param databaseSilent   whether the database gives no answer right now
      */
     public record Sources(ConfigFile configFile, Supplier<List<UnusableValue>> unusableValues, Supplier<Optional<FailedSave>> failedSave,
             DefaultNetworkService network, NetworkRepository networkRepository, Supplier<Map<ModuleId, ModuleFailure>> moduleFailures,
             Supplier<List<SwitchedOff>> switchedOff, Supplier<Map<String, String>> stagedUpdates,
-            Supplier<Map<String, String>> availableUpdates) {
+            Supplier<Map<String, String>> availableUpdates, BooleanSupplier databaseSilent) {
     }
 
     /** @param setting the path of the switch in config.yml */
@@ -78,7 +80,7 @@ public final class DoctorBootstrap {
         List<DoctorCheck> own = checks(platform, sources, facts, errors);
         DoctorService doctor = new DoctorService(
                 () -> Stream.concat(own.stream(), registered.all().stream().map(DoctorCheck::of)).toList(),
-                DoctorService.TIME_LIMIT, platform.logger());
+                DoctorService.TIME_LIMIT, sources.databaseSilent(), platform.logger());
 
         DoctorReportFile file = new DoctorReportFile(dataFolder(platform), platform.messages());
         platform.actions().register(ActionDefinition.builder(new DoctorActions.Run(platform.scheduler(), doctor))

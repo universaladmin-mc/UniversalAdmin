@@ -13,8 +13,12 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
-/** Sets {@code worldName}'s spawn point - to explicit coordinates, or the acting player's current location if none were given. */
-public final class SetWorldSpawnAction implements Action<SetWorldSpawnInput, Void> {
+/**
+ * Sets {@code worldName}'s spawn point - to explicit coordinates, or the
+ * acting player's current location if none were given. The result is where it
+ * was before, so it can be put back.
+ */
+public final class SetWorldSpawnAction implements Action<SetWorldSpawnInput, SpawnMove> {
 
     public static final ActionId ID = WorldActionIds.SET_SPAWN;
 
@@ -30,7 +34,7 @@ public final class SetWorldSpawnAction implements Action<SetWorldSpawnInput, Voi
     }
 
     @Override
-    public CompletableFuture<ActionResult<Void>> execute(ActionContext context, SetWorldSpawnInput input) {
+    public CompletableFuture<ActionResult<SpawnMove>> execute(ActionContext context, SetWorldSpawnInput input) {
         return WorldActionSupport.change(scheduler, input.worldName(), world -> {
             Location location = resolveLocation(context, world, input);
             if (location == null) {
@@ -39,10 +43,13 @@ public final class SetWorldSpawnAction implements Action<SetWorldSpawnInput, Voi
             if (!world.equals(location.getWorld())) {
                 return ActionResult.failure(ActionResult.FailureReason.CONFLICT, MessageKey.of("worlds.action.other-world"), world.getName());
             }
-            return world.setSpawnLocation(location)
-                    ? ActionResult.success(null, MessageKey.of("worlds.result.spawn-set"),
-                            world.getName(), WorldActionSupport.blockCoordinates(world.getSpawnLocation()))
-                    : ActionResult.failure(ActionResult.FailureReason.CONFLICT, MessageKey.of("worlds.action.spawn-refused"));
+            Location before = world.getSpawnLocation();
+            if (!world.setSpawnLocation(location)) {
+                return ActionResult.failure(ActionResult.FailureReason.CONFLICT, MessageKey.of("worlds.action.spawn-refused"));
+            }
+            Location after = world.getSpawnLocation();
+            return ActionResult.success(new SpawnMove(before, after), MessageKey.of("worlds.result.spawn-set"), world.getName(),
+                    WorldActionSupport.blockCoordinates(after), WorldActionSupport.blockCoordinates(before));
         });
     }
 

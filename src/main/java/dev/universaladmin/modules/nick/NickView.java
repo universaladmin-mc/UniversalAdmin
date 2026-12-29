@@ -4,7 +4,9 @@ import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.status.Nicks;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -67,6 +69,14 @@ final class NickView implements Nicks {
             }
         }
         return nicks;
+    }
+
+    @Override
+    public List<Nick> allKept() {
+        Map<UUID, Nick> nicks = new LinkedHashMap<>();
+        active().forEach(nick -> nicks.put(nick.playerId(), nick));
+        state.allStored().forEach(stored -> nicks.putIfAbsent(stored.playerId(), nick(stored, null)));
+        return List.copyOf(nicks.values());
     }
 
     private Optional<String> elsewhere(UUID playerId) {

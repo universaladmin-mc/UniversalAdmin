@@ -4,16 +4,15 @@ import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
+import dev.universaladmin.localization.Durations;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.MuteKind;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.bukkit.command.CommandSender;
@@ -62,18 +61,27 @@ public final class ModerationFormat {
     }
 
     /**
-     * Who was punished, as {@code reader} may know them
-     * ({@link PlayerNames#shownTo}) - or as they asked for them. An IP ban without a player
+     * {@code punishment} as {@code reader} may read it: with the name they
+     * know the punished player by.
+     *
+     * @param asked the player whose punishments these are, {@code null} if they are those of everybody
+     */
+    public static Punishment asKnown(Punishment punishment, CommandSender reader, PlayerRef asked) {
+        return punishment.withoutPlayer() ? punishment : punishment.calling(
+                PlayerNames.inRecordOf(reader, asked, punishment.targetId(), punishment.targetLastKnownName()));
+    }
+
+    /**
+     * Who was punished. An IP ban without a player
      * ({@link Punishment#withoutPlayer()}) is stored under its address, which
      * only {@code seesAddresses} ({@link ModerationPermissions#ADDRESSES}) may
      * read.
      *
-     * @param asked the player whose punishments these are, {@code null} if they are those of everybody
+     * @param punishment {@link #asKnown} by whoever reads this
      */
-    public static String targetName(
-            Punishment punishment, CommandSender reader, PlayerRef asked, boolean seesAddresses, MessageService messages) {
+    public static String targetName(Punishment punishment, boolean seesAddresses, MessageService messages) {
         if (!punishment.withoutPlayer()) {
-            return PlayerNames.shownTo(reader, asked, punishment.targetId(), punishment.targetLastKnownName());
+            return punishment.targetLastKnownName();
         }
         return seesAddresses && punishment.targetIp() != null ? punishment.targetIp() : messages.get(IP_ADDRESS);
     }
@@ -98,8 +106,8 @@ public final class ModerationFormat {
     /**
      * An expiry timestamp: the localized "Permanent" text for {@code null},
      * otherwise the absolute date/time (see {@link #instant}) followed by a
-     * remaining-time breakdown in parentheses, e.g.
-     * {@code "2026-09-15 14:30 (Europe/Berlin) (in 3mo 2d 5h 12m)"}.
+     * time left in parentheses, e.g.
+     * {@code "2026-09-15 14:30 (Europe/Berlin) (7 days left)"}.
      */
     public static String expiry(Instant expiresAt, SettingsService settings, MessageService messages) {
         if (expiresAt == null) {
@@ -110,47 +118,11 @@ public final class ModerationFormat {
         return absolute + " (" + relative + ")";
     }
 
-    /**
-     * "in 3mo 2d 5h 12m" / "expired" style countdown, cascading from months
-     * down to minutes - each unit's remainder carries into the next, so this
-     * is an accurate calendar breakdown (via {@link ChronoUnit} on {@link
-     * ZonedDateTime}), not a naive division of total seconds (which would
-     * get "months" wrong since months aren't a fixed length). Zero-value
-     * units are omitted entirely, except minutes, which always shows (even
-     * "0m") so the string is never empty for an imminent expiry.
-     */
+    /** "2 days 6 hours left", or that it is over. */
     public static String remaining(Instant expiresAt, MessageService messages) {
-        ZoneId zone = ZoneId.systemDefault();
-        ZonedDateTime now = ZonedDateTime.now(zone);
-        ZonedDateTime end = expiresAt.atZone(zone);
-        if (!end.isAfter(now)) {
-            return messages.get(MessageKey.of("moderation.gui.expired"));
-        }
-
-        long months = ChronoUnit.MONTHS.between(now, end);
-        ZonedDateTime cursor = now.plusMonths(months);
-        long weeks = ChronoUnit.WEEKS.between(cursor, end);
-        cursor = cursor.plusWeeks(weeks);
-        long days = ChronoUnit.DAYS.between(cursor, end);
-        cursor = cursor.plusDays(days);
-        long hours = ChronoUnit.HOURS.between(cursor, end);
-        cursor = cursor.plusHours(hours);
-        long minutes = ChronoUnit.MINUTES.between(cursor, end);
-
-        List<String> parts = new ArrayList<>();
-        addIfPositive(parts, months, "moderation.gui.time-unit.months", messages);
-        addIfPositive(parts, weeks, "moderation.gui.time-unit.weeks", messages);
-        addIfPositive(parts, days, "moderation.gui.time-unit.days", messages);
-        addIfPositive(parts, hours, "moderation.gui.time-unit.hours", messages);
-        parts.add(messages.get(MessageKey.of("moderation.gui.time-unit.minutes"), minutes));
-
-        return messages.get(MessageKey.of("moderation.gui.time-remaining"), String.join(" ", parts));
-    }
-
-    private static void addIfPositive(List<String> parts, long amount, String unitKey, MessageService messages) {
-        if (amount > 0) {
-            parts.add(messages.get(MessageKey.of(unitKey), amount));
-        }
+        Duration left = Duration.between(Instant.now(), expiresAt);
+        return left.isPositive() ? messages.get(MessageKey.of("moderation.gui.time-remaining"), Durations.left(messages, left))
+                : messages.get(MessageKey.of("moderation.gui.expired"));
     }
 
     private static DateTimeFormatter formatterFor(SettingsService settings, ZoneId zone) {

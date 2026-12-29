@@ -18,6 +18,7 @@ import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.command.CommandRegistry;
 import dev.universaladmin.config.ConfigFile;
 import dev.universaladmin.config.ConfigMigrationRunner;
+import dev.universaladmin.config.ServerSetting;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.core.UniversalAdmin;
 import dev.universaladmin.core.id.Key;
@@ -147,9 +148,9 @@ class DoctorBootstrapTest {
                 .when(console).sendMessage(any(Component.class));
 
         DefaultNetworkService network = mock(DefaultNetworkService.class);
-        when(network.proxySetup()).thenReturn(new ProxySetup(false, false, false));
+        when(network.proxySetup()).thenReturn(new ProxySetup(false, false, false, new ServerSetting("settings.bungeecord", "spigot.yml", null)));
         doctor = DoctorBootstrap.install(platform, new DoctorBootstrap.Sources(configFile, settings::unusableValues, Optional::empty,
-                network, mock(NetworkRepository.class), moduleManager::failures, List::of, Map::of, Map::of));
+                network, mock(NetworkRepository.class), moduleManager::failures, List::of, Map::of, Map::of, () -> false));
     }
 
     @AfterEach

@@ -1,16 +1,11 @@
 import { appearsIn, assert, joinKnown, network, sleep, t, until } from '../lib/harness.mjs'
 
 const AWAY = 'The database cannot be reached: '
-const BACK = /^\[UniversalAdmin\] The database answers again, after \d+ seconds\. What failed meanwhile \(\d+\): /
-/** What may be in the log besides, one line each. A stack trace from anywhere else fails the scenario. */
+const BACK = /^\[UniversalAdmin\] The database answers again, after (\d+) seconds\. What failed meanwhile \(\d+\): /
+/** What did not happen meanwhile, one line each. A stack trace fails the scenario, whoever it comes from. */
 const SAID_MEANWHILE = [
   / - the database cannot be reached$/,
-  /^\[UniversalAdmin\] Action [\w:.-]+ failed: [^\n]*$/,
-  // The only two with a stack trace. To be taken out here with 2.6.0, which is to keep them out of the log as well: the
-  // connection pool has a logger of its own, which storage.DatabaseOutage does not see, and the doctor logs a
-  // TimeoutException, which does not tell that the database is the reason.
-  /^\[dev\.universaladmin\.libs\.hikari\.pool\.ProxyConnection\] universaladmin-pool - Connection \S+ marked as broken because of SQLSTATE\(08/,
-  /^\[UniversalAdmin\] Doctor: the check core:(database|network) gave no answer within/
+  /^\[UniversalAdmin\] Action [\w:.-]+ failed: [^\n]*$/
 ]
 
 // Written from docs/user/database.md, "When the database stops answering", and docs/user/network.md.
@@ -20,6 +15,7 @@ network('network-outage', ({ lobby, survival, scenario }) => {
     const staying = await joinKnown(lobby, 'OutStaying', mod)
     const griefer = await joinKnown(lobby, 'OutGriefer', mod)
     const log = lobby.log.length
+    const cut = Date.now()
 
     await withoutDatabase([lobby], async () => {
       const refused = (await lobby.tryJoin('OutNew')).refused
@@ -36,15 +32,22 @@ network('network-outage', ({ lobby, survival, scenario }) => {
       assert.ok(staying.online && griefer.online, 'somebody online was disconnected')
     })
 
+    await until(() => said(lobby, BACK, log).length, { timeout: 40_000, message: 'the log to say that the database is back' })
+    // From the first attempt on, not from the first one that has given up after ten seconds.
+    const seconds = Number(BACK.exec(said(lobby, BACK, log)[0].text)[1])
+    const real = (Date.now() - cut) / 1000
+    assert.ok(seconds > real - 5 && seconds <= real, `an outage of ${real} seconds is said to be one of ${seconds}`)
+
     // The lobby catches up with what it missed, without anybody doing anything.
     await until(() => !griefer.online, { timeout: 40_000, message: 'the lobby to catch up with the ban' })
     assert.match(await griefer.kicked(), /burned the village/)
-    await until(() => said(lobby, BACK, log).length, { timeout: 40_000, message: 'the log to say that the database is back' })
     assert.ok(staying.online)
     await letsIn(lobby, 'OutNew')
     assert.match((await lobby.tryJoin('OutGriefer')).refused, /burned the village/)
     for (const line of [AWAY, BACK]) assert.equal(said(lobby, line, log).length, 1, `one line for one outage: ${line}`)
-    assert.ok(!lobby.log.slice(log).some(({ text }) => text.includes('Network mode: ')), 'network mode has a message of its own')
+    for (const own of ['Network mode: ', 'universaladmin-pool']) {
+      assert.deepEqual(said(lobby, own, log).map(({ text }) => text), [], 'more than one message for one outage')
+    }
   })
 
   scenario('a command while the database is away says that it did not work, and works afterwards', async () => {
@@ -52,7 +55,13 @@ network('network-outage', ({ lobby, survival, scenario }) => {
     const guest = await lobby.join('FailGuest')
     const log = lobby.log.length
     await withoutDatabase([lobby], async () => {
+      // Before the first one has given up waiting for a connection, but not with one that was in use a moment ago: the pool
+      // hands that out without a look, and the doctor knows at once that it is dead.
+      await sleep(1_000)
+      mod.say('/admin doctor')
+      await until(() => said(lobby, 'Doctor: ', log).length, { timeout: 30_000, message: 'the doctor to have looked' })
       await until(() => said(lobby, AWAY, log).length, { timeout: 30_000, message: 'the log to say that the database is away' })
+      for (const check of ['core:database', 'core:network']) assert.equal(said(lobby, check, log).length, 1, `one line about ${check}`)
       const since = guest.now()
       const asked = Date.now()
       await mod.run('/warn FailGuest first try', t('command.error.internal'), { timeout: 45_000 })
@@ -70,7 +79,7 @@ network('network-outage', ({ lobby, survival, scenario }) => {
 
   scenario('the database itself is restarted: both servers find back to it and to each other', async () => {
     const mod = await lobby.join('BothMod', { op: true })
-    await joinKnown(survival, 'BothGuest', mod)
+    await (await joinKnown(survival, 'BothGuest', mod)).quit()
     await withoutDatabase([lobby, survival], () => sleep(12_000))
     for (const server of [lobby, survival]) await letsIn(server, 'BothOther')
     const guest = await joinKnown(survival, 'BothGuest', mod)

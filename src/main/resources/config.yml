@@ -98,6 +98,11 @@ audit:
   # Record every admin action in the audit log. Extensions that forward them,
   # like Discord, work either way.
   enabled: true
+  # Also record commands of the game and other plugins that hand out power or
+  # things or stop the server, when somebody of the team types them: /op, /give,
+  # /item, /gamemode, /effect, /kill, /lp, /stop and a few more. Never what may
+  # contain a password (/login, /register, ...).
+  staff-commands: true
   # Days of audit history to keep. 0 = keep forever. Cleanup runs hourly.
   retention-days: 0
 
@@ -151,13 +156,15 @@ moderation:
     # Shared homes, schools and mobile networks share addresses too.
     refuse-banned-alts: false
   reasons:
-    # Reasons offered in the moderation GUI (plus a custom option).
-    presets: [Cheating, Griefing, Spam, Advertising, Harassment, Bug Abuse, Other]
+    # Your own list of reasons offered for a punishment, e.g. [Spam, X-Ray].
+    # Empty: the ones of the language file (moderation.reasons).
+    presets: []
   durations:
     # Durations offered for temporary punishments (plus a custom option).
     presets: [10m, 30m, 1h, 6h, 1d, 3d, 7d, 30d, permanent]
   expiry:
-    # Date format for punishment times (Java DateTimeFormatter pattern).
+    # Date format for punishment times in chat and on the ban screen (Java
+    # DateTimeFormatter pattern). Menus write dates the way the language does.
     date-pattern: "yyyy-MM-dd HH:mm"
     show-timezone: true
   vanish:
@@ -388,7 +395,8 @@ ranks:
   # enter that version here and restart. docs/user/team.md lists them.
   # "2.4": moderators see the schedule, admins plan tasks, owners also plan
   # console commands and tasks for other servers of a network.
-  # "2.5": admins and owners can use /admin doctor.
+  # "2.5": admins and owners can use /admin doctor and teleport to the places
+  # with the most entities.
   rights-version: "2.5"
 
 backups:
@@ -472,17 +480,20 @@ maintenance:
   # in the database across restarts.
   enabled: false
   # Shown to players who cannot join during maintenance (MiniMessage),
-  # unless a custom message was given when maintenance was switched on.
-  kick-message: "<red>Server is currently under maintenance."
+  # unless a message was given when maintenance was switched on. Empty: the
+  # text of the language file (server.maintenance.at-the-door).
+  kick-message: ""
   # Show maintenance in the server list: the first two lines of that message
-  # once you have changed it, and "Maintenance" instead of the player count.
-  # Not behind a proxy, which answers the server list itself.
+  # once you have set one, and "Maintenance" instead of the player count. Not
+  # behind a proxy, which answers the server list itself.
   show-in-server-list: true
 
-# Anonymous usage statistics. Exactly what is sent (and what never is):
+# Anonymous usage statistics of UniversalAdmin and, since 2.6, of each of its
+# official extensions. Exactly what is sent (and what never is):
 # docs/user/telemetry.md
 telemetry:
-  # false sends nothing at all, and no installation id is created.
+  # false sends nothing at all, for the extensions neither, and no installation
+  # id is created.
   enabled: true
   # Time between heartbeats (5m - 24h). Requires a restart.
   interval: 30m
@@ -490,13 +501,16 @@ telemetry:
 update:
   # Check GitHub for new releases of UniversalAdmin and its extensions and
   # tell staff (universaladmin.update.notify) and the console.
-  # /admin update downloads them; the server applies them on the next restart.
+  # /admin update shows what is new and installs it once you confirm; the
+  # server applies it on the next restart.
   check-for-updates: true
   # Requires a restart.
   check-interval: 6h
-  # Download a new release on its own into plugins/update/ - applied at the
-  # next restart. A major version with breaking changes waits for
-  # /admin update.
+  # Download a new release of UniversalAdmin or an extension on its own into
+  # plugins/update/ - applied at the next restart. What needs a decision waits
+  # for /admin update: a major version with breaking changes, an extension that
+  # needs a newer UniversalAdmin than there is, one that is switched off, and a
+  # UniversalAdmin that an installed extension would not run with.
   auto-download: true
   # Before a new version starts for the first time, the settings, texts and the
   # SQLite database are copied into plugins/UniversalAdmin/backups/. This many

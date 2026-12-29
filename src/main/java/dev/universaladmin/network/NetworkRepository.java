@@ -2,6 +2,7 @@ package dev.universaladmin.network;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -18,8 +19,12 @@ public interface NetworkRepository {
     record ServerRow(String name, int onlinePlayers, int maxPlayers, double tps, String version, Instant startedAt, Instant lastSeen) {
     }
 
-    /** One player and the server they are on; {@code vanished} on that server. */
+    /** One player and the server they are on; {@code joinedAt} in database time, {@code vanished} on that server. */
     record PlayerRow(UUID playerId, String name, String server, Instant joinedAt, boolean vanished) {
+
+        public PlayerRow {
+            joinedAt = joinedAt.truncatedTo(ChronoUnit.MILLIS); // as the table has it
+        }
 
         public PlayerRow(UUID playerId, String name, String server, Instant joinedAt) {
             this(playerId, name, server, joinedAt, false);
@@ -30,14 +35,13 @@ public interface NetworkRepository {
     record MessageRow(long id, Instant createdAt, String source, String target, String topic, String payload) {
     }
 
-    /** Writes this server's heartbeat and replaces its player list in one go. */
+    /**
+     * Writes this server's heartbeat and that {@code players} are on it, and
+     * nobody else, in one go. Whoever has joined another server after this
+     * one stays there: this server has not noticed yet that they left.
+     * What one server reports has to be written in the order it happened.
+     */
     CompletableFuture<Void> heartbeat(ServerRow server, Collection<PlayerRow> players);
-
-    /** A player joined this server - visible to the others before the next heartbeat. */
-    CompletableFuture<Void> playerJoined(PlayerRow player);
-
-    /** A player left {@code server}; does nothing if they already show up on another server. */
-    CompletableFuture<Void> playerLeft(UUID playerId, String server);
 
     /** Removes {@code server} and its players (shutdown, or a stale entry). */
     CompletableFuture<Void> removeServer(String server);

@@ -2,7 +2,6 @@ package dev.universaladmin.modules.players.gui;
 
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionTarget;
-import dev.universaladmin.command.Arguments;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.AbstractGuiPage;
@@ -21,6 +20,7 @@ import dev.universaladmin.modules.players.action.AddEffectInput;
 import dev.universaladmin.modules.players.action.PlayerActionIds;
 import dev.universaladmin.modules.players.action.PlayerTargetInput;
 import dev.universaladmin.modules.players.action.RemoveEffectInput;
+import dev.universaladmin.player.Whereabouts;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -63,6 +63,11 @@ public final class PlayerEffectsPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("players.gui.effects.title", targetName);
     }
@@ -71,7 +76,7 @@ public final class PlayerEffectsPage extends AbstractGuiPage {
     protected void renderContent(GuiRenderContext context) {
         GuiView view = context.view();
         Player viewer = context.viewer();
-        Player target = Arguments.onlinePlayer(viewer, asked()).orElse(null);
+        Player target = Whereabouts.here(viewer, asked()).orElse(null);
         List<PotionEffect> effects = target != null ? List.copyOf(target.getActivePotionEffects()) : List.of();
 
         if (effects.isEmpty()) {

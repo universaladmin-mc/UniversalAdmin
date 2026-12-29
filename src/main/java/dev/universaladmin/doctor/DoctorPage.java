@@ -10,6 +10,7 @@ import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
+import dev.universaladmin.gui.GuiLore;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.health.HealthStatus;
@@ -32,8 +33,6 @@ public final class DoctorPage extends AbstractListGuiPage<List<DoctorLine>> {
 
     public static final GuiPageId ID = GuiPageId.core("server.doctor");
 
-    private static final int LORE_WIDTH = 46;
-
     private final TaskScheduler scheduler;
     private final ActionExecutor actions;
 
@@ -41,6 +40,11 @@ public final class DoctorPage extends AbstractListGuiPage<List<DoctorLine>> {
         super(ID, framework, messages, scheduler);
         this.scheduler = scheduler;
         this.actions = actions;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, CorePermissions.DOCTOR);
     }
 
     @Override
@@ -90,7 +94,6 @@ public final class DoctorPage extends AbstractListGuiPage<List<DoctorLine>> {
     }
 
     private static List<Component> lore(List<String> texts) {
-        return texts.stream().flatMap(text -> DoctorTexts.wrap(text, LORE_WIDTH).stream())
-                .<Component>map(line -> Component.text(line, NamedTextColor.GRAY)).toList();
+        return texts.stream().flatMap(text -> GuiLore.wrap(Component.text(text, NamedTextColor.GRAY)).stream()).toList();
     }
 }

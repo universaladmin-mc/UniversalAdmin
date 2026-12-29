@@ -15,8 +15,6 @@ import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.permission.PermissionNode;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import org.bukkit.Bukkit;
-import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +31,6 @@ class InGameNotificationServiceTest {
 
     @Test
     void everybodyReadsTheNameTheyMayKnow() {
-        server.bukkit.when(Bukkit::getConsoleSender).thenReturn(mock(ConsoleCommandSender.class));
         when(server.aide.hasPermission(PermissionNode.of("test.alerts").value())).thenReturn(true);
         when(server.lead.hasPermission(anyString())).thenReturn(true);
 

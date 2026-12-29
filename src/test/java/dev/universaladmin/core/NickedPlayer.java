@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.bukkit.Bukkit;
+import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
@@ -55,6 +56,8 @@ public final class NickedPlayer implements AutoCloseable {
         lenient().when(nicks.kept(any())).thenAnswer(call -> id.equals(call.getArgument(0)) ? Optional.of(nick) : Optional.empty());
         lenient().when(nicks.keptByName(any())).thenAnswer(call ->
                 NICK.equalsIgnoreCase(call.getArgument(0)) ? Optional.of(nick) : Optional.empty());
+        lenient().when(nicks.active()).thenAnswer(call -> online ? List.of(nick) : List.of());
+        lenient().when(nicks.allKept()).thenReturn(List.of(nick));
         services.register(Nicks.class, nicks);
         NetworkService network = mock(NetworkService.class);
         lenient().when(platform.services()).thenReturn(services);
@@ -66,6 +69,8 @@ public final class NickedPlayer implements AutoCloseable {
         bukkit.when(() -> Bukkit.getPlayerExact(anyString())).thenAnswer(call -> here()
                 .filter(one -> one == player ? names.contains(call.<String>getArgument(0).toLowerCase(Locale.ROOT))
                         : one.getName().equalsIgnoreCase(call.getArgument(0))).findFirst().orElse(null));
+        ConsoleCommandSender console = mock(ConsoleCommandSender.class);
+        bukkit.when(Bukkit::getConsoleSender).thenReturn(console);
         bukkit.when(Bukkit::getOnlinePlayers).thenAnswer(call -> here().toList());
         UniversalAdminProvider.register(platform);
     }

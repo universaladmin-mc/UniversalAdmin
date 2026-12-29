@@ -5,6 +5,8 @@ import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.permission.PermissionNode;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import org.bukkit.entity.Player;
 
 /**
@@ -16,6 +18,16 @@ import org.bukkit.entity.Player;
  *
  * <p>Like any GUI button, {@link #permission()} only hides the button - the
  * page or action it leads to must authorize on its own.
+ *
+ * <p>{@code target} is the player by the name the page was opened with, and
+ * the page may be about somebody who is offline for this viewer only: a
+ * vanished player, or a nicked one who is called by the real name. Ask
+ * {@link dev.universaladmin.player.Whereabouts#here} whether they are online -
+ * {@code Bukkit.getPlayer} finds them for everybody, and an icon that says so
+ * gives them away.
+ *
+ * <p>An entry that throws costs its own button only (since 2.5): it is left
+ * out or shown in grey, and the cause is in the server log once.
  */
 public interface PlayerMenuEntry {
 
@@ -77,6 +89,20 @@ public interface PlayerMenuEntry {
 
     /** The button's icon and label for {@code viewer}, looking at {@code target}'s profile. */
     GuiItem icon(Player viewer, PlayerRef target);
+
+    /**
+     * Looks up what the icon should also say - "Notes (2)" instead of
+     * "Notes". The page is drawn with {@link #icon} right away and never
+     * waits for this; once it is there, the supplier is asked for the icon
+     * to put in its place. The supplier runs on the main thread, in the
+     * viewer's language; the lookup must not block it.
+     *
+     * @return {@code null}, the default, if there is nothing to look up
+     * @since 2.5
+     */
+    default CompletableFuture<Supplier<GuiItem>> detailedIcon(Player viewer, PlayerRef target) {
+        return null;
+    }
 
     /** Runs when the button is clicked - typically {@code context.open(new MyPage(..., target))}. */
     void onClick(GuiClickContext context, PlayerRef target);

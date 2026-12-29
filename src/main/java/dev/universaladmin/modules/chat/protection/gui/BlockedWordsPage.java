@@ -2,6 +2,7 @@ package dev.universaladmin.modules.chat.protection.gui;
 
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.gui.AbstractListGuiPage;
+import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiClickContext;
@@ -10,6 +11,7 @@ import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
+import dev.universaladmin.gui.Question;
 import dev.universaladmin.modules.chat.protection.BlockedWordsFile;
 import dev.universaladmin.modules.chat.protection.ProtectionPermissions;
 import dev.universaladmin.modules.chat.protection.action.ProtectionActions;
@@ -38,6 +40,11 @@ final class BlockedWordsPage extends AbstractListGuiPage<WordEntry> {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ProtectionPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("chat.protection.gui.words-title");
     }
@@ -52,6 +59,11 @@ final class BlockedWordsPage extends AbstractListGuiPage<WordEntry> {
     @Override
     protected CompletableFuture<List<WordEntry>> loadItems(Player viewer) {
         return CompletableFuture.completedFuture(ctx.words().words().entries());
+    }
+
+    @Override
+    protected GuiItem emptyItem(Player viewer) {
+        return nothingHere(text("chat.protection.gui.words-empty"), text("chat.protection.gui.words-empty-hint"));
     }
 
     @Override
@@ -70,16 +82,22 @@ final class BlockedWordsPage extends AbstractListGuiPage<WordEntry> {
 
     @Override
     protected void onSelect(GuiClickContext context, WordEntry entry) {
-        if (mayChange) {
-            run(context.viewer(), ProtectionActions.REMOVE_WORD, entry.line());
+        if (!mayChange) {
+            return;
         }
+        Player viewer = context.viewer();
+        Question.ask(viewer, framework, messages, ctx.settings(), ConfirmationDialog.ask(text("chat.protection.gui.words-remove-title"))
+                        .icon(Material.BOOK).danger(ConfirmationDialog.DangerLevel.WARNING)
+                        .line(Component.text(entry.line(), NamedTextColor.WHITE))
+                        .confirmLabel(text("chat.protection.gui.words-remove-confirm")),
+                () -> run(viewer, ProtectionActions.REMOVE_WORD, entry.line()));
     }
 
     private void add(Player viewer) {
         GuiForm.builder(text("chat.protection.gui.words-add"))
                 .message(text("chat.protection.form.word-help"))
                 .text("word", text("chat.protection.form.word"), "", MAX_ENTRY)
-                .open(viewer, text("gui.confirm"), text("gui.cancel"), response -> {
+                .open(viewer, text("chat.protection.gui.words-add"), text("gui.cancel"), response -> {
                     String entry = response.textOrNull("word");
                     if (entry == null) {
                         this.open(viewer);

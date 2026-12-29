@@ -58,6 +58,12 @@ public record Report(
                 null, null, null, world, x, y, z, server, now, now);
     }
 
+    /** For somebody who knows the players by other names than the recorded ones, see {@link ReportNames#asKnown}. */
+    Report calling(String target, String reporter, String handler) {
+        return new Report(id, reporterId, reporter, targetId, target, reason, status,
+                handlerId, handler, resolution, world, x, y, z, server, createdAt, updatedAt);
+    }
+
     public Report withId(long newId) {
         return new Report(newId, reporterId, reporterName, targetId, targetName, reason, status,
                 handlerId, handlerName, resolution, world, x, y, z, server, createdAt, updatedAt);
@@ -66,6 +72,12 @@ public record Report(
     public Report claim(UUID staffId, String staffName, Instant now) {
         return new Report(id, reporterId, reporterName, targetId, targetName, reason, ReportStatus.CLAIMED,
                 staffId, staffName, resolution, world, x, y, z, server, createdAt, now);
+    }
+
+    /** Nobody handles it any more. */
+    public Report release(Instant now) {
+        return new Report(id, reporterId, reporterName, targetId, targetName, reason, ReportStatus.OPEN,
+                null, null, resolution, world, x, y, z, server, createdAt, now);
     }
 
     /** Resolves or rejects the report. */

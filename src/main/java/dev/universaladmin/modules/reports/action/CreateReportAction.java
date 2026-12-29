@@ -135,15 +135,8 @@ public final class CreateReportAction implements Action<CreateReportAction.Input
 
     /** A report was filed on another server of the network. */
     public void onNetworkMessage(NetworkMessage message) {
-        announce(named(message, "reporter"), named(message, "target"),
+        announce(ReportNames.in(message, "reporter"), ReportNames.in(message, "target"),
                 message.get("reason", ""), Long.parseLong(message.get("id", "0")), message.source());
-    }
-
-    /** A player in a message from another server; one before 2.6 does not say whose name it is. */
-    private static Function<CommandSender, String> named(NetworkMessage message, String role) {
-        String name = message.get(role, "?");
-        String id = message.get(role + "-id", "");
-        return id.isEmpty() ? reader -> name : reader -> PlayerNames.shownTo(reader, UUID.fromString(id), name);
     }
 
     /**

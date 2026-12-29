@@ -120,7 +120,7 @@ public final class BuiltInModules {
     }
 
     /** Every {@code modules/<name>/<Name>Module.java}, so that a new module is looked at, too. */
-    private static List<Module> all() throws ReflectiveOperationException, IOException {
+    static List<Module> all() throws ReflectiveOperationException, IOException {
         List<Path> files;
         try (Stream<Path> tree = Files.walk(Path.of("src/main/java/dev/universaladmin/modules"), 2)) {
             files = tree.filter(file -> file.toString().endsWith("Module.java")).toList();

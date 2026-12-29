@@ -1,20 +1,29 @@
 package dev.universaladmin.modules.moderation.gui;
 
 import dev.universaladmin.action.ActionExecutor;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.gui.GuiFramework;
+import dev.universaladmin.gui.PlayerMenuRegistry;
+import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.moderation.CollisionState;
 import dev.universaladmin.modules.moderation.GodmodeState;
+import dev.universaladmin.modules.moderation.IpBanReach;
 import dev.universaladmin.modules.moderation.PunishmentService;
 import dev.universaladmin.modules.moderation.StaffModeState;
 import dev.universaladmin.modules.moderation.VanishService;
 import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNoteRepository;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplateService;
+import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.player.Whereabouts;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.voice.VoiceChat;
 import java.util.Optional;
+import net.kyori.adventure.text.Component;
+import org.bukkit.entity.Player;
 
 /**
  * The dependencies every Moderation GUI page needs, bundled into one
@@ -40,10 +49,28 @@ public record ModerationGuiContext(
         StaffModeState staffModeState,
         PunishmentTemplateService templates,
         ServiceRegistry services,
+        PlayerMenuRegistry playerMenu,
+        NetworkService network,
+        IpBanReach ipBanReach,
         Optional<PunishmentNoteRepository> punishmentNotes) {
 
     /** The voice chat an extension connected, if any - only then can a mute be limited to the chat or the voice chat. */
     public Optional<VoiceChat> voiceChat() {
         return services.get(VoiceChat.class);
+    }
+
+    /** Whether {@code player} is on this server, as far as {@code viewer} may know - see {@link Whereabouts}. */
+    boolean onlineHere(Player viewer, PlayerRef player) {
+        return Whereabouts.here(viewer, player).isPresent();
+    }
+
+    /** Whether {@code player} is on this server or on another one of the network, as far as {@code viewer} may know. */
+    boolean online(Player viewer, PlayerRef player) {
+        return onlineHere(viewer, player) || Whereabouts.inNetwork(viewer, network, player).isPresent();
+    }
+
+    /** In the language of the menu being drawn. */
+    Component text(String key, Object... args) {
+        return ComponentMessages.render(messages.get(MessageKey.of(key), args));
     }
 }

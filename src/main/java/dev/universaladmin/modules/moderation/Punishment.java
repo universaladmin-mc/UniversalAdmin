@@ -3,13 +3,14 @@ package dev.universaladmin.modules.moderation;
 import dev.universaladmin.modules.moderation.importing.ImportTargets;
 import dev.universaladmin.status.MuteKind;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
  * One row in the {@code punishments} table - every punishment type the
  * module supports (see {@link PunishmentType}), kicks and warns included, so
- * "Recent Punishments"/history has one source. {@code id == 0} for a
+ * the lists and the history have one source. {@code id == 0} for a
  * not-yet-persisted instance (see {@link PunishmentRepository#save}).
  *
  * <p>{@code targetIp} is populated only for {@link PunishmentType#IP_BAN}
@@ -44,6 +45,8 @@ public record Punishment(
         Map<String, String> metadata,
         String template,
         MuteKind muteKind) {
+
+    private static final String SERVER = "server";
 
     public Punishment {
         metadata = Map.copyOf(metadata);
@@ -84,12 +87,28 @@ public record Punishment(
     /**
      * A {@link PunishmentType#KICK} record - momentary, never "in force", so
      * unlike {@link #issue} it is persisted already inactive: it exists only
-     * for "Recent Punishments" history, never for an active-punishment query.
+     * for the history, never for an active-punishment query.
      */
     public static Punishment kick(
             UUID targetId, String targetLastKnownName, UUID actorId, String actorName, String reason, String template) {
         return new Punishment(0, PunishmentType.KICK, targetId, targetLastKnownName, null, actorId, actorName, reason,
                 Instant.now(), null, false, null, null, Map.of(), template);
+    }
+
+    /** The name of the server it was issued on, {@code null} outside a network or before 2.5. */
+    public String server() {
+        return metadata.get(SERVER);
+    }
+
+    /** @param server {@code null} for none */
+    public Punishment issuedOn(String server) {
+        if (server == null) {
+            return this;
+        }
+        Map<String, String> more = new HashMap<>(metadata);
+        more.put(SERVER, server);
+        return new Punishment(id, type, targetId, targetLastKnownName, targetIp, actorId, actorName, reason,
+                createdAt, expiresAt, active, revokedAt, revokedBy, more, template, muteKind);
     }
 
     public boolean permanent() {
@@ -114,6 +133,12 @@ public record Punishment(
     public Punishment revoke(Instant revokedAt, String revokedBy) {
         return new Punishment(id, type, targetId, targetLastKnownName, targetIp, actorId, actorName, reason,
                 createdAt, expiresAt, false, revokedAt, revokedBy, metadata, template, muteKind);
+    }
+
+    /** For somebody who knows the player by another name than the recorded one. */
+    public Punishment calling(String targetName) {
+        return new Punishment(id, type, targetId, targetName, targetIp, actorId, actorName, reason,
+                createdAt, expiresAt, active, revokedAt, revokedBy, metadata, template, muteKind);
     }
 
     public Punishment withId(long id) {

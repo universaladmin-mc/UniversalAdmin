@@ -14,14 +14,27 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.IntUnaryOperator;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.sql.DataSource;
 
 public final class JdbcPunishmentRepository implements PunishmentRepository {
+
+    /** The number of a punishment, as it is shown or without the hash. */
+    private static final Pattern NUMBER = Pattern.compile("#?(\\d{1,18})");
+    /** Leaves out names that are addresses, see {@link Punishment#withoutPlayer()} - no name of a player has a colon or three dots. */
+    private static final String NO_ADDRESS =
+            " AND NOT (type = 'IP_BAN' AND (target_last_known_name LIKE '%:%' OR target_last_known_name LIKE '%.%.%.%'))";
 
     private final DataSource dataSource;
     private final TaskScheduler scheduler;
@@ -228,12 +241,13 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
     public CompletableFuture<List<Punishment>> findByQuery(PunishmentQuery query) {
         return scheduler.supplyAsync(() -> {
             List<Object> values = new ArrayList<>();
-            String sql = "SELECT * FROM punishments" + where(query, values) + " ORDER BY created_at DESC LIMIT ?";
+            String sql = "SELECT * FROM punishments" + where(query, values) + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?";
 
             try (Connection connection = dataSource.getConnection();
                     PreparedStatement statement = connection.prepareStatement(sql)) {
                 int index = bindAll(statement, values);
                 statement.setInt(index, query.limit());
+                statement.setInt(index + 1, query.offset());
                 try (ResultSet resultSet = statement.executeQuery()) {
                     return mapAll(resultSet);
                 }
@@ -290,6 +304,13 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
             conditions.add("type IN (" + placeholders(query.types().size()) + ")");
             query.types().forEach(type -> values.add(type.name()));
         }
+        if (query.actorId() != null) {
+            conditions.add("actor_id = ?");
+            values.add(query.actorId().toString());
+        }
+        if (query.text() != null) {
+            search(query.text().trim(), query, conditions, values);
+        }
         long now = Instant.now().toEpochMilli();
         if (Boolean.TRUE.equals(query.active())) {
             conditions.add("active = TRUE AND (expires_at IS NULL OR expires_at > ?)");
@@ -299,6 +320,57 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
             values.add(now);
         }
         return conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
+    }
+
+    private static void search(String text, PunishmentQuery query, List<String> conditions, List<Object> values) {
+        Matcher number = NUMBER.matcher(text);
+        boolean isNumber = number.matches();
+        if (isNumber) {
+            values.add(Long.parseLong(number.group(1)));
+        }
+        if (text.startsWith("#") && isNumber) {
+            conditions.add("id = ?");
+            return;
+        }
+        // Without the hash it may as well be a part of a name or a reason.
+        List<String> anyOf = new ArrayList<>();
+        if (isNumber) {
+            anyOf.add("id = ?");
+        }
+        // Whoever is known by a nick only is not found by the name on record: that would say who it is.
+        Map<UUID, String> nicks = query.nicks();
+        String byRecordedName = "(LOWER(target_last_known_name) LIKE ? ESCAPE '!'" + (query.addresses() ? "" : NO_ADDRESS)
+                + (nicks.isEmpty() ? "" : " AND target_id NOT IN (" + placeholders(nicks.size()) + ")") + ")";
+        for (String spelling : spellings(text)) {
+            String anywhere = "%" + spelling.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+            anyOf.add(byRecordedName);
+            values.add(anywhere);
+            nicks.keySet().forEach(player -> values.add(player.toString()));
+            anyOf.add("LOWER(reason) LIKE ? ESCAPE '!'");
+            values.add(anywhere);
+        }
+        List<String> byNick = nicks.entrySet().stream()
+                .filter(nick -> nick.getValue().toLowerCase(Locale.ROOT).contains(text.toLowerCase(Locale.ROOT)))
+                .map(nick -> nick.getKey().toString()).toList();
+        if (!byNick.isEmpty()) {
+            anyOf.add("target_id IN (" + placeholders(byNick.size()) + ")");
+            values.addAll(byNick);
+        }
+        conditions.add("(" + String.join(" OR ", anyOf) + ")");
+    }
+
+    /**
+     * LOWER leaves an "Ü" as it is on SQLite. So what is not ASCII is looked for as
+     * it was typed, in small and in capital letters - mostly these are the same.
+     */
+    private static Set<String> spellings(String text) {
+        return new LinkedHashSet<>(List.of(
+                spelled(text, letter -> letter), spelled(text, Character::toLowerCase), spelled(text, Character::toUpperCase)));
+    }
+
+    private static String spelled(String text, IntUnaryOperator notAscii) {
+        return text.codePoints().map(letter -> letter < 128 ? Character.toLowerCase(letter) : notAscii.applyAsInt(letter))
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString();
     }
 
     /** Binds {@code values} from the first parameter on; returns the next free index. */

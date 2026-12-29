@@ -10,6 +10,7 @@ import dev.universaladmin.modules.chat.protection.action.ProtectionActions;
 import dev.universaladmin.modules.chat.protection.command.FilterCommand;
 import dev.universaladmin.modules.chat.protection.gui.ProtectionGuiContext;
 import dev.universaladmin.modules.chat.protection.gui.ProtectionPage;
+import dev.universaladmin.modules.chat.protection.gui.ViolationListPage;
 import dev.universaladmin.modules.chat.protection.gui.ViolationsPlayerMenuEntry;
 import dev.universaladmin.modules.chat.protection.jdbc.JdbcViolationRepository;
 import dev.universaladmin.settings.ReloadConfigAction;
@@ -67,11 +68,13 @@ public final class ChatProtectionSupport {
         context.registerListener(new ProtectionListener(
                 protection, violations, platform.messages(), platform.settings(), platform.services(), chat));
         ProtectionTexts texts = new ProtectionTexts(platform.messages(), platform.settings(), words);
+        TextTrial trial = new TextTrial(protection, texts, platform.messages());
         ProtectionGuiContext gui = new ProtectionGuiContext(platform.guiFramework(), platform.messages(), platform.scheduler(),
-                platform.actionExecutor(), platform.settings(), platform.services(), violations, words, texts);
+                platform.actionExecutor(), platform.settings(), platform.services(), violations, words, texts, trial);
         context.registerPage(new ProtectionPage(gui));
+        context.registerPage(new ViolationListPage(gui, null));
         context.registerPlayerMenuEntry(new ViolationsPlayerMenuEntry(gui));
-        context.registerCommand(new FilterCommand(protection, words, texts, platform.settings()));
+        context.registerCommand(new FilterCommand(protection, trial, words, texts, platform.settings()));
         context.resources().task(platform.plugin().getServer().getScheduler().runTaskTimer(
                 platform.plugin(), () -> sweep(protection, violations, context.logger()), SWEEP_TICKS, SWEEP_TICKS));
     }

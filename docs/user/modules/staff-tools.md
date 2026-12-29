@@ -10,10 +10,10 @@ public API - **no NMS, no packet hacks, no ProtocolLib dependency**
 anywhere in this module.
 
 Freeze is a punishment (targets another player, goes through the
-**Moderate** wizard like Ban/Mute/Warn - see [moderation.md](moderation.md#gui-flow)).
+same page and form as Ban/Mute/Warn - see [moderation.md](moderation.md#gui-flow)).
 Vanish/Godmode/No-Collision/Staff Mode are self-directed (a staff member
-toggles their own state) and live as buttons on the Moderation home page
-(`/admin` → **Moderation**) instead.
+toggles their own state) and are switches on the Moderation home page
+(`/admin` → **Moderation** → *Your switches*) instead.
 
 ## Vanish
 
@@ -271,7 +271,7 @@ firing, so a click never dispatches twice.
 | Ender Chest Inspector | Aim at a player, right-click | Same as the Inventory Inspector, for their ender chest - requires `universaladmin.players.enderchest.edit` to write. |
 | Teleport to/Bring Player | Right-click air | Opens a picker over every online player, then a "Teleport to them" / "Bring them to me" choice - runs through the Players module's own audited teleport action (`TeleportKind.ADMIN_TO_PLAYER`/`BRING_TO_ADMIN`), unlike "Teleport to Player" below. |
 | Vanish Toggle | Right-click air | Runs the Vanish action on yourself |
-| Moderate Tool | Aim at a player, right-click | Opens the full Moderate wizard (Kick/Ban/Mute/Warn) for that player directly - no need to leave Staff Mode and find them again in the Player Browser |
+| Moderate Tool | Aim at a player, right-click | Opens the page with everything about punishing that player directly - no need to leave Staff Mode and find them again in the Player Browser |
 | Teleport to Player | Aim at a player, right-click | Teleports you to that player, through the Players module's audited teleport action (needs `universaladmin.players.teleport`) |
 | Exit Staff Mode | Right-click air | Runs Exit Staff Mode |
 

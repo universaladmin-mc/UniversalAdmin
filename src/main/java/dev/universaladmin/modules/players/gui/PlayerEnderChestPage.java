@@ -2,7 +2,6 @@ package dev.universaladmin.modules.players.gui;
 
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionTarget;
-import dev.universaladmin.command.Arguments;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiActions;
@@ -17,6 +16,7 @@ import dev.universaladmin.modules.players.PlayerPermissions;
 import dev.universaladmin.modules.players.action.PlayerActionIds;
 import dev.universaladmin.modules.players.inventory.LiveInventoryKind;
 import dev.universaladmin.modules.players.inventory.LiveInventorySlot;
+import dev.universaladmin.player.Whereabouts;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -54,6 +54,11 @@ public final class PlayerEnderChestPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.ENDERCHEST_VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text(mayEdit(viewer) && objection(viewer).isEmpty()
                 ? "players.gui.enderchest.title" : "players.gui.enderchest.title-view-only", targetName);
@@ -63,7 +68,7 @@ public final class PlayerEnderChestPage extends AbstractGuiPage {
     protected void renderContent(GuiRenderContext context) {
         GuiView view = context.view();
         Player viewer = context.viewer();
-        Player target = Arguments.onlinePlayer(viewer, asked()).orElse(null);
+        Player target = Whereabouts.here(viewer, asked()).orElse(null);
         if (target == null) {
             view.place(GuiLayout.contentSlot(GuiLayout.contentSize() / 2), GuiItem.of(framework.icons().empty(), text("players.action.offline")));
             return;

@@ -1,8 +1,8 @@
 package dev.universaladmin.gui;
 
-import dev.universaladmin.command.Arguments;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.player.Whereabouts;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.List;
@@ -12,6 +12,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
@@ -22,6 +23,10 @@ import org.bukkit.inventory.ItemStack;
  * A purely visual slot in a {@link GuiView} - no click behavior. Use
  * {@link GuiButton} instead for anything the viewer can interact with.
  * Immutable: building one never touches an already-open inventory.
+ *
+ * <p>What {@link #of} and {@link #playerHead} make are icons: since 2.5 their
+ * tooltip has only the given name and lore, none of the game's own lines. To
+ * show a real item with everything it says, use the constructor.
  */
 public record GuiItem(ItemStack itemStack) {
 
@@ -38,10 +43,10 @@ public record GuiItem(ItemStack itemStack) {
         stack.editMeta(meta -> {
             meta.displayName(name(name));
             if (!lore.isEmpty()) {
-                meta.lore(lore.stream().map(GuiItem::loreLine).toList());
+                meta.lore(GuiLore.fit(lore).stream().map(GuiItem::loreLine).toList());
             }
         });
-        return new GuiItem(stack);
+        return new GuiItem(IconTooltip.clean(stack));
     }
 
     /**
@@ -73,7 +78,8 @@ public record GuiItem(ItemStack itemStack) {
 
     /**
      * This item greyed out: a grey pane with the same name and, instead of
-     * the description, {@code reason}. See {@link GuiButton#against}.
+     * the description, {@code reason}. See {@link GuiButton#against} and
+     * {@link GuiButton#unavailable}.
      *
      * @since 2.3
      */
@@ -103,10 +109,58 @@ public record GuiItem(ItemStack itemStack) {
      * owner comes last.
      */
     public static GuiItem playerHead(OfflinePlayer player, Component name, List<Component> lore) {
+        if (!(player instanceof Player online)) {
+            return ownHead(player.getUniqueId(), name, lore);
+        }
         ItemStack stack = of(Material.PLAYER_HEAD, name, lore).itemStack();
-        stack.setData(DataComponentTypes.PROFILE, player instanceof Player online
-                ? ResolvableProfile.resolvableProfile(online.getPlayerProfile())
-                : ResolvableProfile.resolvableProfile().uuid(player.getUniqueId()).build());
+        stack.setData(DataComponentTypes.PROFILE, ResolvableProfile.resolvableProfile(online.getPlayerProfile()));
+        return new GuiItem(stack);
+    }
+
+    /**
+     * The head that belongs to {@code player}'s name: somebody nicked wears
+     * another skin, and beside their real name - in a list of punishments, say -
+     * it would tell who is behind the nick.
+     *
+     * @since 2.5
+     * @deprecated does not know who looks at it, so it gives away who is
+     *     vanished and whoever left under a nick; see
+     *     {@link #playerHead(Player, PlayerRef, Component, List)}
+     */
+    @Deprecated(since = "2.6")
+    public static GuiItem playerHead(PlayerRef player, Component name, List<Component> lore) {
+        return PlayerNames.isBehindNick(player) ? ownHead(player.id(), name, lore)
+                : playerHead(Bukkit.getOfflinePlayer(player.id()), name, lore);
+    }
+
+    private static GuiItem ownHead(UUID playerId, Component name, List<Component> lore) {
+        ItemStack stack = of(Material.PLAYER_HEAD, name, lore).itemStack();
+        stack.setData(DataComponentTypes.PROFILE, ResolvableProfile.resolvableProfile().uuid(playerId).build());
+        return new GuiItem(stack);
+    }
+
+    /**
+     * This item with the glint of an enchanted one, or without it - what is
+     * switched on or selected right now.
+     *
+     * @since 2.5
+     */
+    public GuiItem glint(boolean glint) {
+        ItemStack stack = itemStack.clone();
+        // Not through the meta: on a head that would look the skin up again, see #playerHead.
+        stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, glint);
+        return new GuiItem(stack);
+    }
+
+    /**
+     * This item as a stack of {@code amount} - a number that can be read
+     * without pointing at it. Kept between 1 and the most the item stacks to.
+     *
+     * @since 2.5
+     */
+    public GuiItem amount(int amount) {
+        ItemStack stack = itemStack.clone();
+        stack.setAmount(Math.max(1, Math.min(stack.getMaxStackSize(), amount)));
         return new GuiItem(stack);
     }
 
@@ -121,15 +175,11 @@ public record GuiItem(ItemStack itemStack) {
      * @since 2.6
      */
     public static GuiItem playerHead(Player viewer, PlayerRef shown, Component name, List<Component> lore) {
-        Optional<Player> here = Arguments.onlinePlayer(viewer, shown);
+        Optional<Player> here = Whereabouts.here(viewer, shown);
         if (here.isPresent()) {
             return playerHead(here.get(), name, lore);
         }
-        ItemStack stack = of(Material.PLAYER_HEAD, name, lore).itemStack();
-        if (!PlayerNames.isNickTo(viewer, shown)) {
-            stack.setData(DataComponentTypes.PROFILE, ResolvableProfile.resolvableProfile().uuid(shown.id()).build());
-        }
-        return new GuiItem(stack);
+        return PlayerNames.isNickTo(viewer, shown) ? of(Material.PLAYER_HEAD, name, lore) : ownHead(shown.id(), name, lore);
     }
 
     // Vanilla renders custom names and lore italic, lore in dark purple and

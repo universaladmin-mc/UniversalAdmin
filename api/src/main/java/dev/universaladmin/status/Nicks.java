@@ -55,6 +55,16 @@ public interface Nicks {
     List<Nick> active();
 
     /**
+     * {@link #active}, and the nicks of players who left under one and still
+     * have it - for a search through many records.
+     *
+     * @since 2.6
+     */
+    default List<Nick> allKept() {
+        return active();
+    }
+
+    /**
      * @param playerId the nicked player
      * @param name     the name everyone sees
      * @param realName the player's own name
