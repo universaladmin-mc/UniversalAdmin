@@ -41,6 +41,8 @@ dated, versioned section below it (see
   [When the database stops answering](docs/user/database.md#when-the-database-stops-answering).
 - `/admin doctor` during an outage writes one line to the log for each run
   instead of a stack trace for each check.
+- What an outage cuts off in the middle of writing belongs to those two lines as
+  well, instead of a stack trace about "Connection is closed".
 - "The database answers again, after ... seconds" counts from the first attempt
   that failed, not from the moment it gave up.
 - The proxy plugins say why they cannot log in to the database, for example

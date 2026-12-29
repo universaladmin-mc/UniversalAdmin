@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -16,11 +18,13 @@ import dev.universaladmin.network.NetworkSchemaMigration;
 import dev.universaladmin.network.NetworkVanishMigration;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.storage.DatabaseConfig;
+import dev.universaladmin.storage.DatabaseOutage;
 import dev.universaladmin.storage.MigrationRunner;
 import dev.universaladmin.storage.jdbc.DataSourceFactory;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.SQLNonTransientConnectionException;
 import java.sql.SQLTransactionRollbackException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -185,6 +189,25 @@ class JdbcNetworkRepositoryTest {
         assertSame(deadlock, assertThrows(NetworkStorageException.class,
                 () -> new JdbcNetworkRepository(busy, IMMEDIATE).heartbeat(server("lobby", 1), players)).getCause());
         assertTrue(Integer.MAX_VALUE - refusals.get() < 10, "not forever");
+    }
+
+    /** The pool then closes the connection, and undoing the rest fails with nothing but "Connection is closed". */
+    @Test
+    void aReportCutOffInTheMiddleIsAnOutage() throws Exception {
+        DataSource cut = mock(DataSource.class);
+        when(cut.getConnection()).thenAnswer(call -> {
+            Connection connection = mock(Connection.class, delegatesTo(dataSource.getConnection()));
+            doAnswer(commit -> {
+                SQLException closed = new SQLException("Connection is closed");
+                doThrow(closed).when(connection).rollback();
+                doThrow(closed).when(connection).setAutoCommit(anyBoolean());
+                throw new SQLNonTransientConnectionException("Socket error", "08000");
+            }).when(connection).commit();
+            return connection;
+        });
+
+        assertTrue(DatabaseOutage.isLostConnection(assertThrows(NetworkStorageException.class,
+                () -> new JdbcNetworkRepository(cut, IMMEDIATE).heartbeat(server("lobby", 0), List.of()))));
     }
 
     @Test

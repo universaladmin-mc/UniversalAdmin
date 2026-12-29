@@ -5,6 +5,7 @@ import dev.universaladmin.modules.backups.RestoreOrderRepository;
 import dev.universaladmin.modules.backups.RestoreScope;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.storage.StorageException;
+import dev.universaladmin.storage.jdbc.AllOrNothing;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -146,31 +147,21 @@ public final class JdbcRestoreOrderRepository implements RestoreOrderRepository 
 
     @Override
     public CompletableFuture<Boolean> finish(RestoreOrder order, Instant at) {
-        return run("finish the waiting restore of " + order.playerName(), connection -> {
-            boolean autoCommit = connection.getAutoCommit();
-            connection.setAutoCommit(false);
-            try {
-                boolean mine = update(connection, "DELETE FROM ua_inventory_restores WHERE " + THIS_ORDER,
-                        statement -> bind(statement, 1, order));
-                if (mine) {
-                    update(connection, """
-                            UPDATE ua_inventory_backups SET restore_count = restore_count + 1, restored_at = ?, restored_by = ?
-                            WHERE id = ?
-                            """, statement -> {
-                                statement.setLong(1, at.toEpochMilli());
-                                statement.setString(2, order.requestedBy());
-                                statement.setLong(3, order.backupId());
-                            });
-                }
-                connection.commit();
-                return mine;
-            } catch (SQLException | RuntimeException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(autoCommit);
+        return run("finish the waiting restore of " + order.playerName(), connection -> AllOrNothing.run(connection, () -> {
+            boolean mine = update(connection, "DELETE FROM ua_inventory_restores WHERE " + THIS_ORDER,
+                    statement -> bind(statement, 1, order));
+            if (mine) {
+                update(connection, """
+                        UPDATE ua_inventory_backups SET restore_count = restore_count + 1, restored_at = ?, restored_by = ?
+                        WHERE id = ?
+                        """, statement -> {
+                            statement.setLong(1, at.toEpochMilli());
+                            statement.setString(2, order.requestedBy());
+                            statement.setLong(3, order.backupId());
+                        });
             }
-        });
+            return mine;
+        }));
     }
 
     private static void bind(PreparedStatement statement, int first, RestoreOrder order) throws SQLException {

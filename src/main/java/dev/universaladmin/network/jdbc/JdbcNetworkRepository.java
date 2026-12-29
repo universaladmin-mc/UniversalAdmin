@@ -2,6 +2,7 @@ package dev.universaladmin.network.jdbc;
 
 import dev.universaladmin.network.NetworkRepository;
 import dev.universaladmin.scheduler.TaskScheduler;
+import dev.universaladmin.storage.jdbc.AllOrNothing;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -250,29 +251,16 @@ public final class JdbcNetworkRepository implements NetworkRepository {
      */
     private void inTransaction(SqlWork work) {
         for (int attempt = 1; ; attempt++) {
-            try {
-                tryInTransaction(work);
+            try (Connection connection = dataSource.getConnection()) {
+                AllOrNothing.run(connection, () -> {
+                    work.run(connection);
+                    return null;
+                });
                 return;
             } catch (SQLException e) {
                 if (attempt == ATTEMPTS || !GAVE_WAY.equals(e.getSQLState())) {
                     throw new NetworkStorageException("Network storage write failed", e);
                 }
-            }
-        }
-    }
-
-    private void tryInTransaction(SqlWork work) throws SQLException {
-        try (Connection connection = dataSource.getConnection()) {
-            boolean autoCommit = connection.getAutoCommit();
-            connection.setAutoCommit(false);
-            try {
-                work.run(connection);
-                connection.commit();
-            } catch (SQLException | RuntimeException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(autoCommit);
             }
         }
     }

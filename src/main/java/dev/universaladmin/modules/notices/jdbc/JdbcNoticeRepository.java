@@ -5,6 +5,7 @@ import dev.universaladmin.modules.notices.NoticeRepository;
 import dev.universaladmin.notice.NoticeReceipt;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.storage.StorageException;
+import dev.universaladmin.storage.jdbc.AllOrNothing;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -130,9 +131,7 @@ public final class JdbcNoticeRepository implements NoticeRepository {
     @Override
     public CompletableFuture<List<NoticeRecord>> claim(List<NoticeRecord> notices, Instant at) {
         // All or none: one that was marked but not returned would never be shown.
-        return run("mark notices as seen", connection -> {
-            boolean autoCommit = connection.getAutoCommit();
-            connection.setAutoCommit(false);
+        return run("mark notices as seen", connection -> AllOrNothing.run(connection, () -> {
             try (PreparedStatement statement = connection.prepareStatement(
                     "UPDATE ua_player_notices SET seen_at = ? WHERE kind = ? AND ref_id = ? AND seen_at IS NULL")) {
                 List<NoticeRecord> claimed = new ArrayList<>();
@@ -144,15 +143,9 @@ public final class JdbcNoticeRepository implements NoticeRepository {
                         claimed.add(notice);
                     }
                 }
-                connection.commit();
                 return claimed;
-            } catch (SQLException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(autoCommit);
             }
-        });
+        }));
     }
 
     @Override
