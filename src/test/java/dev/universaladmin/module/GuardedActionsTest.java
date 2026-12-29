@@ -86,7 +86,7 @@ class GuardedActionsTest {
             "server.broadcast.actionbar", "server.broadcast.message", "server.broadcast.title",
             "server.maintenance.allowed-players", "server.maintenance.disable", "server.maintenance.enable",
             "server.maintenance.network.allowed-players", "server.maintenance.network.disable", "server.maintenance.network.enable",
-            "server.restart", "server.restart.cancel", "server.shutdown", "server.shutdown.cancel",
+            "server.restart", "server.restart.cancel", "server.restart.in", "server.shutdown", "server.shutdown.cancel", "server.shutdown.in",
             "settings.set",
             "whitelist.disable", "whitelist.enable", "whitelist.network.disable", "whitelist.network.enable",
             "worlds.border.center", "worlds.border.damage", "worlds.border.size", "worlds.border.warning",

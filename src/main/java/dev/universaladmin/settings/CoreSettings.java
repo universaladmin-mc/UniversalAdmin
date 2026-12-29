@@ -135,8 +135,8 @@ public final class CoreSettings {
                 .description("Reject new joins with maintenance-kick-message while true.")
                 .build());
         registry.register(SettingDefinition.builder(
-                        MAINTENANCE_KICK_MESSAGE, SettingTypes.STRING, "<red>Server is currently under maintenance.")
-                .description("MiniMessage-formatted kick message used while maintenance.enabled is true.")
+                        MAINTENANCE_KICK_MESSAGE, SettingTypes.STRING, "")
+                .description("What players read who cannot join during maintenance (MiniMessage). Empty: the text of the language file.")
                 .build());
 
         registerTelemetrySettings(registry);

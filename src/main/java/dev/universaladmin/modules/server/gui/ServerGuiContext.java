@@ -3,6 +3,7 @@ package dev.universaladmin.modules.server.gui;
 import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.module.ModuleRegistry;
 import dev.universaladmin.modules.server.MaintenanceService;
 import dev.universaladmin.modules.server.ServerDashboardService;
 import dev.universaladmin.modules.server.ServerLifecycleService;
@@ -18,5 +19,6 @@ public record ServerGuiContext(
         SettingsService settings,
         ServerDashboardService dashboardService,
         MaintenanceService maintenanceService,
-        ServerLifecycleService lifecycleService) {
+        ServerLifecycleService lifecycleService,
+        ModuleRegistry modules) {
 }

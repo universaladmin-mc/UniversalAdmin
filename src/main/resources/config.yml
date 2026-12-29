@@ -417,8 +417,9 @@ maintenance:
   # in the database across restarts.
   enabled: false
   # Shown to players who cannot join during maintenance (MiniMessage),
-  # unless a custom message was given when maintenance was switched on.
-  kick-message: "<red>Server is currently under maintenance."
+  # unless a message was given when maintenance was switched on. Empty: the
+  # text of the language file (server.maintenance.at-the-door).
+  kick-message: ""
 
 # Anonymous usage statistics. Exactly what is sent (and what never is):
 # docs/user/telemetry.md

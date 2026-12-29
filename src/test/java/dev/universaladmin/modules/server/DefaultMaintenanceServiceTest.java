@@ -14,6 +14,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.universaladmin.action.Actor;
+import dev.universaladmin.localization.LocaleScope;
+import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.network.NetworkMessage;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -114,6 +116,19 @@ class DefaultMaintenanceServiceTest {
 
         assertNull(repository.rows.get(DefaultMaintenanceService.LOCAL_SCOPE).message());
         assertEquals("from config.yml", service.kickMessage(MaintenanceScope.SERVER));
+    }
+
+    @Test
+    void withoutAConfiguredTextTheOneOfTheLanguageFileIsShown() {
+        String nothing = service(new FakeRepository(), standalone(), true, "").kickMessage(MaintenanceScope.SERVER);
+        // The English text every config.yml had before 2.5.
+        String old = service(new FakeRepository(), standalone(), true, "<red>Server is currently under maintenance.")
+                .kickMessage(MaintenanceScope.SERVER);
+
+        assertTrue(nothing.contains("try again later"), nothing);
+        assertEquals(nothing, old);
+        DefaultMaintenanceService service = service(new FakeRepository(), standalone(), true, "");
+        assertTrue(LocaleScope.call("de_DE", () -> service.kickMessage(MaintenanceScope.SERVER)).contains("versuche es später"));
     }
 
     @Test
@@ -267,7 +282,8 @@ class DefaultMaintenanceServiceTest {
         Map<SettingKey<?>, Object> values = new HashMap<>();
         values.put(CoreSettings.MAINTENANCE_ENABLED, maintenanceEnabled);
         values.put(CoreSettings.MAINTENANCE_KICK_MESSAGE, kickMessage);
-        return new DefaultMaintenanceService(repository, new FakeSettingsService(values), scheduler, Logger.getAnonymousLogger(), network);
+        return new DefaultMaintenanceService(repository, new FakeSettingsService(values), RealMessages.load("en_US"), scheduler,
+                Logger.getAnonymousLogger(), network);
     }
 
     private static NetworkService standalone() {
