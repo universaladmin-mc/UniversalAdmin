@@ -138,7 +138,8 @@ On Discord a rank does not bring its rights along, so list both - and use
 - Nobody has a rank until you give one, and nobody has more or fewer
   permissions than before.
 - One thing changes right away: **somebody who is not an operator can no longer
-  ban, kick, freeze ... an operator.** If your server needs that, set
+  ban, kick, freeze ... an operator.** Whoever has the permission `*` counts as
+  one. If your server needs it the way it was, set
   `ranks.protect-operators: false` in `config.yml` and run `/admin reload`. This
   can only be changed in the file, so that nobody switches it off in a menu.
 - The long permission lists from earlier versions of these docs still work.
