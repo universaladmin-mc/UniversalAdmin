@@ -11,6 +11,7 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.gui.TextLines;
 import dev.universaladmin.localization.MessageService;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -79,8 +80,7 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
             details.add(GuiButton.display(field(Material.PAPER, "audit.gui.field.reason", event.reason())));
         }
         if (event.oldValue() != null || event.newValue() != null) {
-            details.add(GuiButton.display(field(Material.HOPPER, "audit.gui.field.old-new",
-                    (event.oldValue() == null ? "?" : event.oldValue()) + " -> " + (event.newValue() == null ? "?" : event.newValue()))));
+            details.add(GuiButton.display(GuiItem.of(Material.HOPPER, text("audit.gui.field.old-new"), change())));
         }
         if (event.world() != null || event.position() != null) {
             String location = (event.world() == null ? "" : event.world())
@@ -98,6 +98,13 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
             details.add(GuiButton.display(field(Material.STRING, "audit.gui.field.correlation-id", event.correlationId())));
         }
         GuiRows.place(view, viewer, 1, 0, GuiGlass.LIGHT_BLUE, text("audit.gui.row.details"), details);
+    }
+
+    /** A value may be a whole text, such as the one of a deleted note. */
+    private List<Component> change() {
+        String change = event.newValue() == null ? event.oldValue()
+                : (event.oldValue() == null ? "?" : event.oldValue()) + " -> " + event.newValue();
+        return TextLines.wrap(change).stream().map(line -> (Component) Component.text(line, NamedTextColor.GRAY)).toList();
     }
 
     private String formatPosition(AuditEvent event) {

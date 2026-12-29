@@ -58,7 +58,7 @@ public final class ChatProtectionSupport {
         context.resources().closeable(() -> platform.network().unsubscribe(ProtectionNotices.NETWORK_TOPIC, notices));
         ViolationService violations = new ViolationService(platform.settings(),
                 new JdbcViolationRepository(platform.storage().dataSource(), platform.scheduler()), platform.services(), platform.messages(),
-                notices::announce, () -> platform.network().enabled() ? platform.network().serverName() : null, context.logger(),
+                notices, () -> platform.network().enabled() ? platform.network().serverName() : null, context.logger(),
                 Clock.systemUTC());
 
         registerActions(context, module, words);

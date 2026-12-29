@@ -1,0 +1,97 @@
+package dev.universaladmin.player;
+
+import java.time.Clock;
+import java.time.Duration;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.persistence.PersistentDataType;
+
+/**
+ * Nobody dies because UniversalAdmin took their flight away in the air:
+ * leaving staff mode, or flight switched off by staff. The fall that follows
+ * does no damage - one fall, and only within half a minute.
+ *
+ * <p>Kept in the player's own data, not in memory: whoever leaves the server
+ * while flying in staff mode is saved in the air and falls when they are
+ * back.
+ */
+public final class SoftLanding implements Listener {
+
+    static final NamespacedKey KEY = NamespacedKey.fromString("universaladmin:soft-landing");
+
+    /** Longer than any fall from the highest place of a world to its bottom. */
+    static final Duration TIME = Duration.ofSeconds(30);
+
+    private final Clock clock;
+
+    public SoftLanding() {
+        this(Clock.systemUTC());
+    }
+
+    SoftLanding(Clock clock) {
+        this.clock = clock;
+    }
+
+    /**
+     * Runs {@code change}, which may end the player's flight, and lets them
+     * land softly if it did. Main thread only.
+     */
+    public static void after(Player player, Runnable change) {
+        boolean flying = player.isFlying();
+        change.run();
+        if (flying && !player.isFlying()) {
+            player.setFallDistance(0);
+            begin(player, Clock.systemUTC());
+        }
+    }
+
+    private static void begin(Player player, Clock clock) {
+        player.getPersistentDataContainer().set(KEY, PersistentDataType.LONG, clock.millis());
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onFall(EntityDamageEvent event) {
+        if (event.getCause() != EntityDamageEvent.DamageCause.FALL || !(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        Long since = player.getPersistentDataContainer().get(KEY, PersistentDataType.LONG);
+        if (since == null) {
+            return;
+        }
+        player.getPersistentDataContainer().remove(KEY);
+        if (clock.millis() - since <= TIME.toMillis()) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Whoever landed long ago leaves without it, or the next join in the air would start its time again. */
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        Player player = event.getPlayer();
+        Long since = player.getPersistentDataContainer().get(KEY, PersistentDataType.LONG);
+        if (since != null && clock.millis() - since > TIME.toMillis()) {
+            player.getPersistentDataContainer().remove(KEY);
+        }
+    }
+
+    /** Back in the air where they left: the fall begins now. */
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        if (!player.getPersistentDataContainer().has(KEY, PersistentDataType.LONG)) {
+            return;
+        }
+        if (((Entity) player).isOnGround()) {
+            player.getPersistentDataContainer().remove(KEY);
+        } else {
+            begin(player, clock);
+        }
+    }
+}

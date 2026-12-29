@@ -287,7 +287,8 @@ chat:
 
     # The same message more often than so many times. Can only block or allow.
     # Private messages count per recipient; with other numbers in it, it is
-    # another message.
+    # another message. One word of thanks or greeting ("welcome") may be
+    # repeated three times as often.
     repeat:
       enabled: true
       reaction: block
@@ -342,6 +343,18 @@ nick:
   # Accounts whose skins /nick random picks from. Empty: players keep their
   # own skin.
   random-skins: [MHF_Steve, MHF_Alex]
+
+ranks:
+  # Staff who are not operators cannot ban, kick, freeze ... an operator, also
+  # while the operator is offline. Operators can still do it to each other.
+  # Staff ranks (permissions uarank.helper, .moderator, .admin, .owner) have
+  # nothing to switch on: docs/user/team.md. Can only be changed here, not in
+  # the game.
+  # On for a new server. An update that brings this option to a server that has
+  # been running leaves it off; true is recommended there, too. If you are not
+  # an operator yourself, give yourself uarank.owner first - otherwise you can
+  # no longer act against operators either.
+  protect-operators: true
 
 backups:
   # When the inventory of a player is backed up, and how many backups of each

@@ -99,18 +99,21 @@ public final class ChatHomePage extends AbstractGuiPage {
                 ChatPermissions.STAFF_CHAT, ctx -> run(ctx.viewer(), ChatActions.STAFF_TOGGLE, null)), viewer);
 
         boolean checked = settings.get(ProtectionSettings.ENABLED);
+        boolean mayChange = viewer.hasPermission(ProtectionPermissions.MANAGE.value());
         view.place(33, new GuiButton(GuiItem.of(Material.SHIELD,
                         text(checked ? "chat.gui.protection" : "chat.gui.protection-off"),
                         checked ? List.of(text("chat.gui.protection-hint"), text("chat.gui.protection-click"))
-                                : List.of(text("chat.gui.protection-off-status"), text("chat.gui.protection-off-does"),
+                                : mayChange ? List.of(text("chat.gui.protection-off-status"), text("chat.gui.protection-off-does"),
                                         text("chat.gui.protection-off-mild"), Component.empty(),
-                                        text("chat.gui.protection-off-click"), text("chat.gui.protection-off-look"))),
-                ProtectionPermissions.MANAGE, ctx -> onProtection(ctx, checked)), viewer);
+                                        text("chat.gui.protection-off-click"), text("chat.gui.protection-off-look"))
+                                : List.of(text("chat.gui.protection-off-status"), text("chat.gui.protection-off-does"),
+                                        text("chat.gui.protection-click"))),
+                ProtectionPermissions.VIEW, ctx -> onProtection(ctx, checked || !mayChange)), viewer);
     }
 
     /** Off, as an update leaves it, one click switches it on; a right click looks at the rules first. */
-    private void onProtection(GuiClickContext ctx, boolean checked) {
-        if (checked || ctx.clickType() == GuiClickType.RIGHT || ctx.clickType() == GuiClickType.SHIFT_RIGHT) {
+    private void onProtection(GuiClickContext ctx, boolean onlyLook) {
+        if (onlyLook || ctx.clickType() == GuiClickType.RIGHT || ctx.clickType() == GuiClickType.SHIFT_RIGHT) {
             pages.get(ProtectionPage.ID).ifPresent(ctx::open);
         } else {
             run(ctx.viewer(), ProtectionActions.CHANGE, ProtectionActions.Change.mainSwitch(true));

@@ -38,7 +38,7 @@ public final class ViolationsPlayerMenuEntry implements PlayerMenuEntry {
 
     @Override
     public PermissionNode permission() {
-        return ProtectionPermissions.MANAGE;
+        return ProtectionPermissions.VIOLATIONS;
     }
 
     @Override

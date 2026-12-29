@@ -18,6 +18,11 @@ public final class Similarity {
         return result.toString();
     }
 
+    /** Whether an essence is one word of thanks or greeting, also stretched - what people say to one after the other. */
+    public static boolean courtesy(String essence) {
+        return ChatWords.courtesy(WordPattern.squeezed(essence));
+    }
+
     /** How many letters an essence has - digits do not make a message. */
     public static int letters(String essence) {
         int letters = 0;

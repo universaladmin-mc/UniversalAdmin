@@ -1,0 +1,102 @@
+// Runs the end-to-end tests: npm --prefix e2e test [-- <file or scenario name> ...]
+// See docs/development/testing.md.
+
+import { mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { basename, delimiter, join } from 'node:path'
+import { run } from 'node:test'
+import { spec } from 'node:test/reporters'
+import { E2E, MINECRAFT_VERSION, RUN, pluginJar } from './lib/config.mjs'
+import { fromPlugin, helperPlugin, paper, translators } from './lib/downloads.mjs'
+import { findJdk, requiredJava } from './lib/java.mjs'
+
+const started = Date.now()
+const filters = process.argv.slice(2)
+const all = readdirSync(join(E2E, 'scenarios')).filter(name => name.endsWith('.test.mjs')).sort()
+const isFile = filter => all.some(name => name.replace('.test.mjs', '') === filter)
+const wanted = filters.some(isFile) ? all.filter(name => filters.includes(name.replace('.test.mjs', ''))) : all
+const files = part(wanted, process.env.E2E_PART)
+const names = filters.filter(filter => !isFile(filter))
+
+const jdk = findJdk(requiredJava(MINECRAFT_VERSION))
+const jar = pluginJar()
+const server = await paper(MINECRAFT_VERSION, jdk)
+const { client, translated } = clientVersion(MINECRAFT_VERSION)
+const plugins = translated ? await translators(MINECRAFT_VERSION) : []
+const { languages, version } = fromPlugin(jdk, jar)
+console.log(`${basename(jar)} (${version}) on ${basename(server.jar)}, Java ${jdk.major}, clients speak ${client}` +
+  (translated ? ` (translated by ${plugins.map(plugin => basename(plugin, '.jar')).join(' and ')})` : ''))
+
+rmSync(RUN, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+mkdirSync(RUN, { recursive: true })
+Object.assign(process.env, {
+  E2E_RUNNER: String(process.pid),
+  E2E_JAVA: jdk.java,
+  E2E_PAPER_JAR: server.jar,
+  E2E_PAPER_REPOSITORY: server.repository,
+  E2E_PLUGIN_JAR: jar,
+  E2E_HELPER_JAR: helperPlugin(jdk, server.repository),
+  E2E_EXTRA_PLUGINS: plugins.join(delimiter),
+  E2E_LANG_DIR: languages,
+  E2E_PLUGIN_VERSION: version,
+  E2E_CLIENT_VERSION: client
+})
+
+const stop = new AbortController()
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(signal, () => {
+    process.exitCode = 1
+    stop.abort()
+  })
+}
+
+let failed = 0
+let played = 0
+// A file in which no name matches is reported as a passed test called like the file.
+const count = event => { if (event.details?.type !== 'suite' && event.name !== event.file && !event.skip) played++ }
+run({
+  files: files.map(name => join(E2E, 'scenarios', name)),
+  // One server at a time: each takes up to 1.5 GB.
+  concurrency: 1,
+  signal: stop.signal,
+  ...(names.length && { testNamePatterns: names.map(name => new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')) })
+})
+  .on('test:pass', count)
+  .on('test:fail', event => {
+    count(event)
+    if (!event.todo && !event.skip) failed++
+  })
+  .on('end', () => {
+    // Otherwise a mistyped name would look like a success.
+    if (!played) {
+      console.log(`No scenario matches ${filters.join(', ')}. Files: ${all.map(name => name.replace('.test.mjs', '')).join(', ')}`)
+      failed++
+    }
+    console.log(`${failed ? 'FAILED' : 'Passed'} after ${Math.round((Date.now() - started) / 1000)} s.`)
+    if (failed) process.exitCode = 1
+  })
+  .compose(spec())
+  .pipe(process.stdout)
+
+/** "2/4" is every fourth file, beginning with the second: four machines share the work. */
+function part (files, text) {
+  if (!text) return files
+  const [, number, total] = /^(\d+)\/(\d+)$/.exec(text) ?? []
+  if (!(number >= 1 && +number <= +total)) throw new Error(`E2E_PART is "${text}" - expected e.g. 2/4.`)
+  return files.filter((_, index) => index % total === number - 1)
+}
+
+/**
+ * The version a client speaks to be let in: the server's, or another one with the same protocol. For a server
+ * newer than any client the newest one, `translated` by plugins on the server.
+ */
+function clientVersion (version) {
+  const require = createRequire(import.meta.url)
+  const known = require('minecraft-data').versionsByMinecraftVersion.pc
+  const supported = require('mineflayer').testedVersions
+  const protocol = known[version]?.version
+  const client = supported.includes(version)
+    ? version
+    : supported.find(candidate => protocol && known[candidate]?.version === protocol)
+  return client ? { client, translated: false } : { client: supported.at(-1), translated: true }
+}

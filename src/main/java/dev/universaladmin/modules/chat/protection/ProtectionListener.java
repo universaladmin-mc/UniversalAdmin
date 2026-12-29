@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +27,7 @@ import java.util.function.Predicate;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.Bukkit;
+import org.bukkit.block.Sign;
 import org.bukkit.command.Command;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -62,6 +64,8 @@ import org.bukkit.inventory.meta.ItemMeta;
 public final class ProtectionListener implements Listener {
 
     private static final int ANVIL_RESULT = 2;
+    private static final Set<ProtectionRule> ABOUT_THE_TEXT = Set.copyOf(EnumSet.complementOf(
+            EnumSet.of(ProtectionRule.FLOOD, ProtectionRule.REPEAT)));
 
     private final ChatProtection protection;
     private final ViolationService violations;
@@ -94,7 +98,7 @@ public final class ProtectionListener implements Listener {
             return;
         }
         String text = MessageComponents.plain(event.message());
-        ChatProtection.Verdict verdict = check(player, Surface.CHAT, text);
+        ChatProtection.Verdict verdict = check(player, Surface.CHAT, text, TextBefore.NOTHING);
         if (verdict.blocked()) {
             event.setCancelled(true);
             chat.takeBack(player.getUniqueId());
@@ -143,7 +147,11 @@ public final class ProtectionListener implements Listener {
             if (muted(status -> status.muteBlocksCommand(player.getUniqueId(), line))) {
                 return;
             }
-            ChatProtection.Verdict verdict = check(player, Surface.COMMAND, command.text(), command.recipient());
+            Set<ProtectionRule> exempt = ProtectionPermissions.exemptions(player);
+            if (toStaff(player, command.recipient())) {
+                exempt.addAll(ABOUT_THE_TEXT);
+            }
+            ChatProtection.Verdict verdict = check(player, Surface.COMMAND, command.text(), command.recipient(), exempt, TextBefore.NOTHING);
             if (verdict.blocked()) {
                 event.setCancelled(true);
                 if (ChatListener.isEmote(line)) { // the only command slow mode covers
@@ -163,8 +171,10 @@ public final class ProtectionListener implements Listener {
         }
         List<Component> lines = event.lines();
         // As one text, or an address could be spread over two lines.
-        String text = String.join("\n", lines.stream().map(MessageComponents::plain).toList());
-        ChatProtection.Verdict verdict = check(event.getPlayer(), Surface.SIGN, text);
+        String text = joined(lines);
+        TextBefore before = event.getBlock().getState() instanceof Sign sign
+                ? new TextBefore(List.of(joined(sign.getSide(event.getSide()).lines()))) : TextBefore.NOTHING;
+        ChatProtection.Verdict verdict = check(event.getPlayer(), Surface.SIGN, text, before);
         if (verdict.blocked()) {
             event.setCancelled(true);
             explain(event.getPlayer(), verdict, null);
@@ -176,6 +186,10 @@ public final class ProtectionListener implements Listener {
                 }
             }
         }
+    }
+
+    private static String joined(List<Component> lines) {
+        return String.join("\n", lines.stream().map(MessageComponents::plain).toList());
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -197,10 +211,11 @@ public final class ProtectionListener implements Listener {
         Effort effort = new Effort();
         Set<ProtectionRule> exempt = ProtectionPermissions.exemptions(player);
         Set<String> names = onlineNames(Bukkit.getOnlinePlayers());
+        TextBefore before = new TextBefore(event.getPreviousBookMeta().pages().stream().map(MessageComponents::plain).toList());
         for (int i = 0; i < parts.size() && blocked == null; i++) {
             String text = MessageComponents.plain(parts.get(i));
             ChatProtection.Verdict verdict = protection.check(
-                    new ChatProtection.Message(player.getUniqueId(), text, Surface.BOOK, exempt, names), effort);
+                    new ChatProtection.Message(player.getUniqueId(), text, Surface.BOOK, exempt, names), before, effort);
             verdict.hits().forEach(hit -> hits.putIfAbsent(hit.rule(), hit));
             found = found.isEmpty() && !verdict.hits().isEmpty() ? text : found;
             if (verdict.blocked()) {
@@ -238,10 +253,12 @@ public final class ProtectionListener implements Listener {
         }
         ItemStack result = event.getCurrentItem();
         Component name = nameOf(result);
-        if (name == null || name.equals(nameOf(event.getView().getTopInventory().getItem(0)))) {
+        Component nameBefore = nameOf(event.getView().getTopInventory().getItem(0));
+        if (name == null || name.equals(nameBefore)) {
             return;
         }
-        ChatProtection.Verdict verdict = check(player, Surface.ANVIL, MessageComponents.plain(name));
+        ChatProtection.Verdict verdict = check(player, Surface.ANVIL, MessageComponents.plain(name),
+                nameBefore == null ? TextBefore.NOTHING : new TextBefore(List.of(MessageComponents.plain(nameBefore))));
         if (verdict.blocked()) {
             event.setCancelled(true);
             explain(player, verdict, null);
@@ -258,13 +275,26 @@ public final class ProtectionListener implements Listener {
         return item != null && item.hasItemMeta() && item.getItemMeta().hasDisplayName() ? item.getItemMeta().displayName() : null;
     }
 
-    private ChatProtection.Verdict check(Player player, Surface surface, String text) {
-        return check(player, surface, text, "");
+    /**
+     * Whether a private message goes to somebody who watches over the chat:
+     * how else should they hear what somebody else wrote? Not to staff the
+     * writer cannot see or knows by another name - that a message gets
+     * through would tell who they are.
+     */
+    private static boolean toStaff(Player writer, String recipient) {
+        Player reader = recipient.isEmpty() ? null : Bukkit.getPlayerExact(recipient);
+        return reader != null && !reader.equals(writer) && ProtectionPermissions.watches(reader) && writer.canSee(reader)
+                && PlayerNames.real(reader).equals(reader.getName());
     }
 
-    private ChatProtection.Verdict check(Player player, Surface surface, String text, String recipient) {
+    private ChatProtection.Verdict check(Player player, Surface surface, String text, TextBefore before) {
+        return check(player, surface, text, "", ProtectionPermissions.exemptions(player), before);
+    }
+
+    private ChatProtection.Verdict check(
+            Player player, Surface surface, String text, String recipient, Set<ProtectionRule> exempt, TextBefore before) {
         ChatProtection.Verdict verdict = protection.check(new ChatProtection.Message(player.getUniqueId(), text, surface, recipient,
-                ProtectionPermissions.exemptions(player), onlineNames(Bukkit.getOnlinePlayers())));
+                exempt, onlineNames(Bukkit.getOnlinePlayers())), before, new Effort());
         report(player, surface, text, verdict.hits());
         return verdict;
     }

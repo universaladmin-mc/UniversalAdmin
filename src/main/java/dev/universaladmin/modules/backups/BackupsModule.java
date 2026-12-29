@@ -213,6 +213,7 @@ public final class BackupsModule implements Module {
                 .permission(BackupsPermissions.TELEPORT)
                 .module(module)
                 .target(input -> Optional.of(ActionTarget.player(input.playerId(), input.playerName())))
+                .affectsNobody()
                 .auditArgs(input -> List.of(String.valueOf(input.backupId())))
                 .auditSummary(input -> "Teleported to where inventory backup #" + input.backupId() + " of " + input.playerName() + " was taken")
                 .auditDetails((input, result) -> AuditDetails.builder().correlationId(correlation(input.backupId())).build())
