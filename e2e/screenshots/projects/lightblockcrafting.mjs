@@ -2,10 +2,13 @@
 // taken at midnight.
 
 import { sleep } from '../../lib/wait.mjs'
-import { PLACES, VIEWER, only } from '../content.mjs'
+import { VIEWER, only } from '../content.mjs'
 
-/** A plain away from the village, levelled and all of clay, so that nothing but the light changes along the row. */
+/** A plain away from the village, levelled and without a pattern, so that nothing but the light changes along the row. */
 const PLAIN = { from: [-680, 1325], to: [-560, 1398], y: 110 }
+
+/** From dark to bright, as far apart as the light needs to get from one to the next. */
+const ROW = { 3: -627, 6: -624, 9: -621, 12: -618, 15: -615 }
 
 /** Around the paths and in front of the houses: x and z. */
 const OUTSIDE = [[-351, 948], [-350, 955], [-352, 962], [-359, 952], [-360, 961], [-366, 943], [-368, 947], [-370, 957], [-373, 964], [-375, 946], [-381, 956],
@@ -17,15 +20,13 @@ const INSIDE = [[-379, 99, 950], [-384, 100, 961], [-390, 99, 951]]
 /** The village from above, with the lake behind it. */
 const ABOVE_THE_VILLAGE = '-349.5 107 943.5 72 24'
 
-/** Fifteen lights in a row, from dark to bright, two blocks apart. */
 async function row (server) {
   const { from: [x0, z0], to: [x1, z1], y } = PLAIN
   const box = (low, high) => `${x0} ${low} ${z0} ${x1} ${high} ${z1}`
   await server.query(`forceload add ${x0} ${z0} ${x1} ${z1}`)
   await sleep(8_000)
-  await server.run('gamerule max_block_modifications 1000000', `fill ${box(y, y + 26)} air`, `fill ${box(y - 5, y - 2)} dirt`, `fill ${box(y - 1, y - 1)} clay`, 'kill @e[type=item]')
-  for (let level = 1; level <= 15; level++) await server.query(`setblock ${-636 + 2 * level} ${y} 1370 light[level=${level}]`)
-  for (const [i, name] of Object.keys(PLACES).entries()) await server.query(`tp ${name} ${-619.5 + 4.6 * (i - 2.5)} ${y} 1367.5 ${(2.5 - i) * -7} 0`)
+  await server.run('gamerule max_block_modifications 1000000', `fill ${box(y, y + 26)} air`, `fill ${box(y - 5, y - 2)} dirt`, `fill ${box(y - 1, y - 1)} terracotta`, 'kill @e[type=item]')
+  for (const [level, x] of Object.entries(ROW)) await server.query(`setblock ${x} ${y} 1370 light[level=${level}]`)
 }
 
 /** The village at midnight without a single lamp. */
@@ -64,17 +65,17 @@ const shots = [
     name: '01-levels',
     async take ({ server, client, shot }) {
       await row(server)
-      // Somebody who stands on nothing, a little higher than the others.
-      await server.run('time set 18000', `clear ${VIEWER}`, `gamemode creative ${VIEWER}`, `tp ${VIEWER} -620.5 115 1382.5 180 37`, 'setblock -621 114 1382 barrier', `gamemode survival ${VIEWER}`)
+      // On a block that is not to be seen, a little above the lights.
+      await server.run('time set 18000', `gamemode creative ${VIEWER}`, `tp ${VIEWER} -621.5 112 1375.4 190 24`, 'setblock -622 111 1375 barrier', `gamemode survival ${VIEWER}`)
       await server.as(VIEWER, `/lightblock give 15 ${VIEWER} 1`)
       // What the plugin offers for lights that were set by hand.
       await server.as(VIEWER, '/lightblock repair 48')
       await client.ask({ do: 'slot', slot: 0 })
-      await client.hud(true)
+      // The light block stays in the hand, which is not in the picture.
+      await client.hud(false)
       await sleep(12_000)
-      await client.ask({ do: 'clear-chat' })
-      await shot('Fifteen levels of light', 'Pick how bright it gets, from 1 to 15. Whoever holds a light block sees where each one is and its level.', { featured: true })
-      await server.run('forceload remove all', 'time set 2000', `clear ${VIEWER}`)
+      await shot('Fifteen levels of light', 'From a faint glimmer to as bright as day. Whoever holds a light block sees where the others are and their level.')
+      await server.run('forceload remove all', 'time set 2000')
     }
   },
   {
@@ -84,7 +85,7 @@ const shots = [
       for (const [x, z] of OUTSIDE) await server.query(`execute positioned ${x} 0 ${z} positioned over motion_blocking_no_leaves run setblock ~ ~1 ~ light[level=15] keep`)
       for (const place of INSIDE) await server.query(`setblock ${place.join(' ')} light[level=15] keep`)
       await sleep(6_000)
-      await shot('Light without a lamp', 'A village at midnight, lit by invisible light blocks alone: no torch, no lantern, nothing in the way.')
+      await shot('Light without a lamp', 'A village at midnight, lit by invisible light blocks alone: no torch, no lantern, nothing in the way.', { featured: true })
       await server.query('time set 2000')
     }
   },
@@ -133,8 +134,6 @@ const shots = [
 export default {
   core: false,
   plugins: ['LightBlockCrafting'],
-  // The hand with the light block is on the dark side of the row.
-  options: { mainHand: '"left"' },
   async before (server) {
     server.folderFor('plugins/LightBlockCrafting')
     server.write('plugins/LightBlockCrafting/config.yml', 'telemetry:\n  enabled: false\n')

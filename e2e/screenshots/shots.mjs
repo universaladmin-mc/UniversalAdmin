@@ -73,7 +73,7 @@ export async function take (shots, server, client, folder, wanted, log = console
       await noTips()
       await client.close()
       await client.ask({ do: 'players', shown: false })
-      await server.query(`gamemode spectator ${VIEWER}`)
+      await server.run(`clear ${VIEWER}`, `gamemode spectator ${VIEWER}`)
       for (const [player, place] of Object.entries({ ...PLACES, [VIEWER]: VIEW })) await put(server, player, place)
       await client.ask({ do: 'clear-chat' })
       await take(tools(server, client, name, async picture => {
