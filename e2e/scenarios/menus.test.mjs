@@ -302,6 +302,34 @@ suite('menus', ({ server, scenario }) => {
     assert.equal(logged.length, 3, logged.join('\n'))
   })
 
+  scenario('with twelve extensions nothing is missing from the main menu and the settings', async () => {
+    const admin = await server.join('ManyAdmin', { op: true })
+    assert.equal(await server.query('e2e extensions 12'), '')
+    try {
+      const { menu } = admin
+      const rest = async title => {
+        const seen = menu.names.filter(name => name.startsWith('Extra '))
+        await menu.open(t('gui.more-buttons', ANY), title)
+        return [...seen, ...menu.names.filter(name => name.startsWith('Extra '))]
+      }
+      const twelve = Array.from({ length: 12 }, (_, i) => `Extra ${i + 1}`).sort()
+
+      await admin.open('/admin', t('gui.main-menu.title'))
+      // The last group still has its row, with the way to the settings.
+      for (const name of [t('menu.core.server.name'), t('menu.core.settings.name'), t('gui.help.button')]) await menu.find(name)
+      assert.deepEqual((await rest(t('gui.main-menu.group.players'))).sort(), twelve)
+      await menu.open('Extra 12', t('team.help.title'))
+      await menu.open(t('gui.back'), t('gui.main-menu.group.players'))
+      await menu.open(t('gui.back'), t('gui.main-menu.title'))
+
+      await menu.open(t('menu.core.settings.name'), t('settings.gui.home.title'))
+      assert.deepEqual((await rest(t('settings.gui.home.group.extensions'))).sort(), twelve)
+      await menu.open('Extra 12', t('settings.gui.section.title', 'Extra 12'))
+    } finally {
+      await server.restart()
+    }
+  })
+
   // Later versions leave a menu open when its player is teleported: there this would prove nothing.
   if (MINECRAFT_VERSION === '1.21.7') {
     scenario('a teleport closes the menu, and afterwards the page is there again', async () => {

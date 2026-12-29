@@ -446,7 +446,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                 .build());
         guiPages.register(new TeamHelpPage(guiFramework, messages, guiPages));
         guiPages.register(new MainMenuPage(guiFramework, messages, moduleRegistry, guiPages, platform.statusToggles(),
-                services, platform.network(), new FindPlayer(guiFramework, messages, scheduler, services)));
+                services, platform.network(), new FindPlayer(guiFramework, messages, scheduler, services), scheduler));
         registerCoreCommands(platform);
         doctor = DoctorBootstrap.install(platform, new DoctorBootstrap.Sources(configFile, settingsService::unusableValues,
                 auditService::failedSave, network, new JdbcNetworkRepository(storage.dataSource(), scheduler),

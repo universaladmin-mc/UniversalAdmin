@@ -9,6 +9,7 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.gui.MoreButtonsPage;
 import dev.universaladmin.modules.settings.SettingsPermissions;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.settings.SettingDefinition;
@@ -38,6 +39,7 @@ public final class SettingsHomePage extends AbstractGuiPage {
     private static final PermissionNode CHAT_PROTECTION_PERMISSION = PermissionNode.core("chat.protection.manage");
     private static final int WAITING_SLOT = GuiLayout.CONTENT_START_SLOT + GuiLayout.COLUMNS - 1;
     private static final int EXTENSIONS_SLOT = GuiLayout.CONTENT_START_SLOT + 4 * GuiLayout.COLUMNS;
+    private static final int EXTENSIONS_SHOWN = GuiLayout.COLUMNS - 1;
 
     private final SettingsGuiContext ctx;
 
@@ -74,7 +76,7 @@ public final class SettingsHomePage extends AbstractGuiPage {
                     text("settings.gui.home.group." + group.name().toLowerCase(Locale.ROOT)), buttons);
         }
         view.place(WAITING_SLOT, waiting(), viewer);
-        renderExtensions(view, viewer, SettingsTopic.others(settings));
+        renderExtensions(view, viewer);
     }
 
     /** Empty for a topic whose module this version does not have. */
@@ -106,20 +108,24 @@ public final class SettingsHomePage extends AbstractGuiPage {
                 click -> click.open(new WaitingForRestartPage(ctx)));
     }
 
-    /** Eight fit into the row; an extension usually has one section. */
-    private void renderExtensions(GuiView view, Player viewer, Map<String, List<SettingDefinition<?>>> sections) {
-        if (sections.isEmpty()) {
+    /** An extension usually has one section. */
+    private void renderExtensions(GuiView view, Player viewer) {
+        Component label = text("settings.gui.home.group.extensions");
+        List<GuiButton> buttons = MoreButtonsPage.fit(framework, messages, ctx.scheduler(), viewer,
+                new MoreButtonsPage.Row(label, this::mayOpen, who -> extensions()), EXTENSIONS_SHOWN);
+        if (buttons.isEmpty()) {
             return;
         }
-        view.place(EXTENSIONS_SLOT, GuiItem.glass(GuiGlass.PURPLE, text("settings.gui.home.group.extensions"), List.of()));
-        int slot = EXTENSIONS_SLOT;
-        for (Map.Entry<String, List<SettingDefinition<?>>> section : sections.entrySet()) {
-            if (++slot >= EXTENSIONS_SLOT + GuiLayout.COLUMNS) {
-                return;
-            }
-            view.place(slot, GuiButton.of(GuiItem.of(Material.COMMAND_BLOCK, Component.text(ctx.nameOf(section.getKey()), NamedTextColor.WHITE),
-                    List.of(text("gui.hint.open"))), click -> click.open(new SettingsSectionPage(ctx, section.getKey()))), viewer);
+        view.place(EXTENSIONS_SLOT, GuiItem.glass(GuiGlass.PURPLE, label, List.of()));
+        for (int i = 0; i < buttons.size(); i++) {
+            view.place(EXTENSIONS_SLOT + 1 + i, buttons.get(i), viewer);
         }
+    }
+
+    private List<GuiButton> extensions() {
+        return SettingsTopic.others(ctx.offered()).keySet().stream()
+                .map(section -> GuiButton.of(GuiItem.of(Material.COMMAND_BLOCK, Component.text(ctx.nameOf(section), NamedTextColor.WHITE),
+                        List.of(text("gui.hint.open"))), click -> click.open(new SettingsSectionPage(ctx, section)))).toList();
     }
 
     private static GuiGlass glass(SettingsTopic.Group group) {
