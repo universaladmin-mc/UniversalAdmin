@@ -34,7 +34,9 @@ public final class StatusToggleRegistry {
 
     /** Keeps the status line out of {@code playerId}'s action bar for {@code duration}, so another message stays readable. */
     public void pauseStatusLine(UUID playerId, Duration duration) {
-        Instant until = Instant.now().plus(duration);
+        Instant now = Instant.now();
+        pausedUntil.values().removeIf(end -> end.isBefore(now)); // players who left meanwhile
+        Instant until = now.plus(duration);
         pausedUntil.merge(playerId, until, (current, next) -> next.isAfter(current) ? next : current);
     }
 

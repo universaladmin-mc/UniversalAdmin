@@ -43,6 +43,27 @@ class ApplyUpdateActionTest {
         assertEquals(List.of("UniversalAdmin 2.0.0"), told);
     }
 
+    /** An extension's repository name with a space made the request's address invalid - and UniversalAdmin's update fail. */
+    @Test
+    void aPluginWithABrokenRepositoryNameDoesNotHoldBackTheOthers() {
+        UpdateTargets targets = new UpdateTargets();
+        targets.add(new UpdateTarget("UniversalAdmin", UpdateTargets.CORE_REPOSITORY, UpdateTargets.CORE_ASSET_PREFIX, "1.6.0",
+                Path.of("UniversalAdmin.jar")));
+        targets.add(new UpdateTarget("Broken", "some one/broken", "broken-", "1.0.0", Path.of("broken.jar")));
+        List<String> staged = new ArrayList<>();
+        ApplyUpdateAction action = new ApplyUpdateAction(new InlineTaskScheduler(), targets,
+                repository -> repository.contains(" ") ? new HttpGitHubReleaseClient(repository, "1.6.0")
+                        : () -> new GitHubRelease("v1.6.1", "https://example.com", false, List.of()),
+                (target, release) -> staged.add(target.name()), (name, version) -> { },
+                Logger.getLogger("ApplyUpdateActionTest"));
+
+        ActionResult<List<UpdateApplyResult>> result = action.execute(new ActionContext(Actor.console(), Source.COMMAND), null).join();
+
+        List<UpdateApplyResult> results = ((ActionResult.Success<List<UpdateApplyResult>>) result).value();
+        assertEquals(List.of("UniversalAdmin"), staged);
+        assertTrue(results.get(1).failed());
+    }
+
     @Test
     void aPluginWithoutAReleaseDoesNotHoldBackTheOthers() {
         UpdateTargets targets = new UpdateTargets();

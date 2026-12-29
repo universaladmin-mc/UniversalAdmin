@@ -15,23 +15,15 @@ import java.util.logging.Logger;
 import java.util.random.RandomGenerator;
 
 /**
- * Wires the update-check subsystem together, the same two-outcome shape as
- * {@code telemetry.TelemetryBootstrap}:
- *
- * <ol>
- *   <li>{@code update.check-for-updates: false} - nothing is constructed
- *       beyond a service that {@code /admin update} and the join notice can
- *       still use; no background timer runs.
- *   <li>Enabled (the default) - an {@link UpdateCheckScheduler} ticking in
- *       the background over every {@link UpdateTargets target}.
- * </ol>
+ * Wires the update-check subsystem together: the service, and an
+ * {@link UpdateCheckScheduler} ticking in the background over every
+ * {@link UpdateTargets target}.
  *
  * <p>{@code update.check-for-updates} and {@code update.auto-download} are
- * live settings (read fresh on every check) but, the same as telemetry,
- * whether the background timer exists at all is decided once here at
- * startup - switching checks on via {@code /admin reload} takes effect for
- * {@code /admin update} immediately, the periodic check only after a
- * restart.
+ * live settings, read fresh on every check. The timer therefore also runs
+ * while checks are switched off - a tick then does nothing, no request leaves
+ * the server - so that switching them on in-game or with
+ * {@code /admin reload} works without a restart.
  */
 public final class UpdateCheckBootstrap implements AutoCloseable {
 
@@ -60,19 +52,19 @@ public final class UpdateCheckBootstrap implements AutoCloseable {
         UpdateCheckService service = new UpdateCheckService(
                 settings, taskScheduler, targets, clients, stager, notifications, messages, notifyPermission, logger);
 
-        if (!settings.get(CoreSettings.UPDATE_CHECK_ENABLED)) {
-            logger.info("Automatic update checks are disabled (update.check-for-updates: false); "
-                    + "/admin update still works on demand.");
-            return new UpdateCheckBootstrap(service, null, clients);
-        }
-
         Duration interval = settings.get(CoreSettings.UPDATE_CHECK_INTERVAL);
         UpdateCheckScheduler scheduler = new UpdateCheckScheduler(service, interval, random, logger);
         scheduler.start();
+        if (!service.isEnabled()) {
+            logger.info("Automatic update checks are disabled (update.check-for-updates: false); "
+                    + "/admin update still works on demand.");
+            return new UpdateCheckBootstrap(service, scheduler, clients);
+        }
         logger.info(() -> "Update checks enabled: checking https://github.com/" + UpdateTargets.CORE_REPOSITORY
                 + "/releases (and the extensions' own) roughly every " + interval.toHours() + " hours"
                 + (settings.get(CoreSettings.UPDATE_AUTO_DOWNLOAD)
-                        ? "; new versions within the same major version are downloaded and applied at the next restart"
+                        ? "; new versions are downloaded and applied at the next restart (a major version with breaking changes waits "
+                                + "for /admin update)"
                         : "")
                 + ". Set update.check-for-updates: false in config.yml to switch this off.");
         return new UpdateCheckBootstrap(service, scheduler, clients);
@@ -82,11 +74,14 @@ public final class UpdateCheckBootstrap implements AutoCloseable {
         return service;
     }
 
+    /** For tests: whether the background timer runs. */
+    boolean isTicking() {
+        return !scheduler.isClosed();
+    }
+
     @Override
     public void close() {
-        if (scheduler != null) {
-            scheduler.close();
-        }
+        scheduler.close();
         clients.close();
     }
 

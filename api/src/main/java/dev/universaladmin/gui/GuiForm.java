@@ -11,7 +11,6 @@ import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import io.papermc.paper.registry.data.dialog.input.SingleOptionDialogInput;
 import io.papermc.paper.registry.data.dialog.input.TextDialogInput;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -52,7 +51,6 @@ import org.bukkit.entity.Player;
 public final class GuiForm {
 
     private static final int INPUT_WIDTH = 300;
-    private static final Duration CALLBACK_LIFETIME = Duration.ofMinutes(5);
     private static final Pattern KEY = Pattern.compile("[a-z0-9_]+");
 
     private GuiForm() {
@@ -188,7 +186,7 @@ public final class GuiForm {
         }
 
         private static ClickCallback.Options singleUse() {
-            return ClickCallback.Options.builder().uses(1).lifetime(CALLBACK_LIFETIME).build();
+            return ClickCallback.Options.builder().uses(1).lifetime(GuiTextInput.CALLBACK_LIFETIME).build();
         }
     }
 

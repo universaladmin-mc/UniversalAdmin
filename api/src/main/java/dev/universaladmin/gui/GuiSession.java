@@ -25,9 +25,19 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class GuiSession {
 
+    /**
+     * Minimum time between two dispatched button clicks of a player - a
+     * double click (or a lagging client re-sending a click) must never run a
+     * "ban"/"clear inventory"/"shutdown" button twice. Across pages on
+     * purpose: the first click often redraws the page or opens the next one,
+     * and the second would hit whatever is in that slot there.
+     */
+    static final long MIN_BUTTON_CLICK_INTERVAL_NANOS = 150_000_000L;
+
     private final UUID playerId;
     private final Deque<Runnable> history = new ArrayDeque<>();
     private final Map<String, Object> attributes = new ConcurrentHashMap<>();
+    private final ClickThrottle clickThrottle = new ClickThrottle(MIN_BUTTON_CLICK_INTERVAL_NANOS);
 
     GuiSession(UUID playerId) {
         this.playerId = playerId;
@@ -61,6 +71,16 @@ public final class GuiSession {
     /** Clears every attribute - not navigation history. Called when a fresh top-level page is opened. */
     public void clearAttributes() {
         attributes.clear();
+    }
+
+    /**
+     * Records a button click at {@code nowNanos} ({@link System#nanoTime()})
+     * and returns whether it should be dispatched - {@code false} for a click
+     * that follows the previous dispatched one within
+     * {@link #MIN_BUTTON_CLICK_INTERVAL_NANOS}.
+     */
+    boolean acceptButtonClick(long nowNanos) {
+        return clickThrottle.tryAcquire(nowNanos);
     }
 
     /** How to redraw the page being navigated away from; popped by {@link GuiClickContext#back()}. */

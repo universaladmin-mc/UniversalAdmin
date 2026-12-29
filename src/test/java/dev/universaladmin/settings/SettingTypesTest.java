@@ -65,6 +65,14 @@ class SettingTypesTest {
     }
 
     @Test
+    void valuesThatOverflowAreAnErrorLikeAnyOther() {
+        assertThrows(SettingParseException.class, () -> SettingTypes.DURATION.parse("99999999999999999999d"));
+        assertThrows(SettingParseException.class, () -> SettingTypes.DURATION.parse("106751991167301d"));
+        assertThrows(SettingParseException.class, () -> SettingTypes.DURATION.parse("9223372036854775807s"));
+        assertThrows(SettingParseException.class, () -> SettingTypes.DOUBLE.parse("NaN"));
+    }
+
+    @Test
     void durationRejectsGarbageWithAClearMessage() {
         SettingParseException exception =
                 assertThrows(SettingParseException.class, () -> SettingTypes.DURATION.parse("soon"));

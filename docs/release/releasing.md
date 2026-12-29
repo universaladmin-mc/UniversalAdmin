@@ -8,6 +8,8 @@ and publishes:
   `universaladmin-velocity-<v>.jar` (+ `.sha256`),
   `universaladmin-bungee-<v>.jar` (+ `.sha256`) and
   `universaladmin-api-<v>.jar` with `-sources.jar` and `-javadoc.jar`,
+  `auto-update-from-<version>.txt` for a major version without breaking
+  changes ([below](#major-versions-and-automatic-updates)),
   release notes from the matching `CHANGELOG.md` section;
 - on the Modrinth project (id `wGP5uSse`): the plugin jar as version `<v>`
   (loaders `paper`, `purpur`; every game version in
@@ -54,6 +56,37 @@ What a version number promises from 1.0 on:
 The minor number stops at 9: after `2.9.x` comes `3.0.0`, whether or not it
 breaks anything, because `1.10` reads like a step back from `1.9`. 2.0.0 was
 the first such case - it follows 1.10.0 and is compatible with it.
+
+### Major versions and automatic updates
+
+With `update.auto-download` a server installs newer releases on its own, but
+only within its major version: whoever runs 1.x does not get 2.0 with
+breaking changes over night, they run `/admin update` when they are ready.
+
+A major version *without* breaking changes can say so. Name the oldest
+version it may replace in `gradle.properties`, by major version:
+
+```properties
+autoUpdateFrom.2=1.0.0
+```
+
+The build then writes `build/auto-update/auto-update-from-1.0.0.txt`, and
+`release.yml` attaches it to every 2.x release. The update check reads the
+version from the asset's **name** (the file is never downloaded): a server on
+1.0.0 or newer installs that release on its own, everything older waits for
+`/admin update`.
+
+- Keep the line for the whole life of 2.x - a server may skip 2.0 and go
+  straight from 1.9 to 2.3. If a later 2.x release needs a manual step for
+  servers coming from 1.x, remove it from then on.
+- 3.0 has no line of its own, so it is protected without anyone having to
+  remember it. Only add `autoUpdateFrom.3` after checking that nothing needs
+  a manual step. If 3.0 breaks compared with 1.x but not with 2.x, write
+  `autoUpdateFrom.3=2.0.0`.
+- Servers with UniversalAdmin 1.10.0 or older do not know the file yet. They
+  see the notice about 2.x and need `/admin update` once.
+- The official extensions follow the same rule: attach
+  `auto-update-from-<version>.txt` to their GitHub release.
 
 ## Releasing a stable version
 

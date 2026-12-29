@@ -44,8 +44,6 @@ database:
   pool-size: 10
 
 gui:
-  # Inventory GUI page size; a multiple of 9 between 9 and 54.
-  page-size: 45
   # Ask for confirmation before destructive GUI actions.
   confirmations: true
   # Show staff what they have switched on in the action bar, e.g.
@@ -255,8 +253,8 @@ update:
   # Requires a restart.
   check-interval: 6h
   # Download a new release on its own into plugins/update/ - applied at the
-  # next restart. Only within the same major version; a new major version
-  # waits for /admin update.
+  # next restart. A major version with breaking changes waits for
+  # /admin update.
   auto-download: true
 
 web:

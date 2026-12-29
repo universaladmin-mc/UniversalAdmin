@@ -199,6 +199,39 @@ tasks.register("printVersion") {
     doLast { println(projectVersion) }
 }
 
+// The release asset that lets servers on an older major version install this
+// one on their own (GitHubRelease#installsOnItsOwnOver) - only when
+// gradle.properties has a line for this major version, so a release with
+// breaking changes is protected by default. Part of `assemble`, so a mistake
+// in that line fails every build and not first the release.
+val autoUpdateMarker = tasks.register("autoUpdateMarker") {
+    group = "distribution"
+    description = "Writes auto-update-from-<version>.txt if this major version may replace an older one automatically."
+    val releaseVersion = project.version.toString()
+    val key = "autoUpdateFrom." + releaseVersion.substringBefore('.')
+    val oldest = providers.gradleProperty(key).map { it.trim() }.orElse("")
+    val folder = layout.buildDirectory.dir("auto-update")
+    inputs.property("version", releaseVersion)
+    inputs.property("oldest", oldest)
+    outputs.dir(folder)
+    doLast {
+        val target = folder.get().asFile
+        target.deleteRecursively()
+        target.mkdirs()
+        val from = oldest.get()
+        if (from.isNotEmpty()) {
+            require(Regex("""\d+\.\d+\.\d+""").matches(from)) { "$key in gradle.properties is not a version like 1.0.0: '$from'" }
+            target.resolve("auto-update-from-$from.txt").writeText(
+                "UniversalAdmin $releaseVersion has no breaking changes compared with $from and newer versions: "
+                        + "servers running one of them may install it on their own.\n")
+        }
+    }
+}
+
+tasks.assemble {
+    dependsOn(autoUpdateMarker)
+}
+
 // Every jar carries the license it is distributed under as META-INF/LICENSE:
 // a project's own LICENSE file if it has one (the API and the example
 // extension - Apache-2.0), the repository's GPL-3.0-or-later otherwise. The

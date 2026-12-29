@@ -24,7 +24,7 @@ public final class ProxyUpdateCheck {
 
     static final String REPOSITORY = "universaladmin-mc/UniversalAdmin";
     private static final Pattern TAG = Pattern.compile("\"tag_name\"\\s*:\\s*\"v?([^\"]+)\"");
-    private static final Pattern VERSION = Pattern.compile("^(\\d+)\\.(\\d+)\\.(\\d+)(-.+)?$");
+    private static final Pattern VERSION = Pattern.compile("^(\\d{1,18})\\.(\\d{1,18})\\.(\\d{1,18})(-.+)?$");
 
     private final String currentVersion;
     private final String jarPrefix;
@@ -89,7 +89,7 @@ public final class ProxyUpdateCheck {
             return !candidate.equals(current);
         }
         for (int group = 1; group <= 3; group++) {
-            int compared = Integer.compare(Integer.parseInt(a.group(group)), Integer.parseInt(b.group(group)));
+            int compared = Long.compare(Long.parseLong(a.group(group)), Long.parseLong(b.group(group)));
             if (compared != 0) {
                 return compared > 0;
             }

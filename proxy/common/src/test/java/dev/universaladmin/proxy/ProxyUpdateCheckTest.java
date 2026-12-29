@@ -21,6 +21,7 @@ class ProxyUpdateCheckTest {
         assertTrue(ProxyUpdateCheck.isNewer("1.6.0", "1.5.0"));
         assertTrue(ProxyUpdateCheck.isNewer("1.10.0", "1.9.3"));
         assertTrue(ProxyUpdateCheck.isNewer("1.6.0", "1.6.0-alpha.2"));
+        assertTrue(ProxyUpdateCheck.isNewer("1.6.20261206120000", "1.6.0"));
         assertFalse(ProxyUpdateCheck.isNewer("1.5.0", "1.5.0"));
         assertFalse(ProxyUpdateCheck.isNewer("1.4.2", "1.5.0"));
         assertFalse(ProxyUpdateCheck.isNewer("1.6.0-alpha.1", "1.6.0"));

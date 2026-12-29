@@ -150,6 +150,13 @@ across the whole database, not per module:
   at startup. Migrations of the shared numbering run first, so an
   extension's migrations can build on UniversalAdmin's tables.
 
+A failing migration of UniversalAdmin's own numbering ends the start. On
+SQLite they run in one transaction, so an interrupted first start leaves
+nothing half done; MySQL commits every `CREATE`/`ALTER` on its own, there a
+migration that was cut off has to be repaired by hand. A failing migration
+of an *extension* is reported to that extension only and not tried again
+until the next start (or until the extension is loaded anew).
+
 Used versions: 1-2 audit, 3 network tables (`ua_network_servers`,
 `ua_network_players`, `ua_network_messages`), 4 `ua_network_players.vanished`, 1000-1001 players, 1002-1003
 punishments, 1004 vanish state, 1005 staff-mode snapshots, 1006

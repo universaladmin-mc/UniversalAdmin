@@ -1298,6 +1298,7 @@ command:
     not-found: "<red>Not found: {0}"
     disabled: "<red>This feature is currently disabled."
     invalid: "<red>{0}"
+    self-target: "<red>You cannot do that to yourself."
     internal: "<red>Something went wrong - the details are in the server log."
     player-not-found: "<red>No player named <white>{0}</white> has played on this server."
     player-not-online: "<red><white>{0}</white> is not online."
@@ -1734,9 +1735,6 @@ settings:
       confirmations:
         name: "Ask before risky clicks"
         description: "Ask before bans and other risky actions in menus."
-      page-size:
-        name: "Menu size"
-        description: "Slots of a menu page, a multiple of 9 up to 54."
       status-line:
         name: "Status line"
         description: "Staff see what they have switched on (vanish, godmode, nick ...) in the action bar."
@@ -1984,6 +1982,7 @@ settings:
     unknown: "<red>There is no setting called <white>{0}</white>."
     sensitive: "<red><white>{0}</white> can only be changed in config.yml."
     invalid: "<red>Invalid value for <white>{0}</white>: {1}"
+    not-saved: "<red><white>{0}</white> was not changed: {1}"
   gui:
     home:
       title: "<gold><bold>Settings"
