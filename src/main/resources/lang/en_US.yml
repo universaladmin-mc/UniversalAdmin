@@ -1679,6 +1679,7 @@ commands:
     description: "Gives a player an inventory backup back; without an id, shows which there are."
     none: "<red>There is no such backup of <white>{0}</white> <gray>({1})</gray>."
     again: "<yellow>Backup <white>#{0}</white> was already restored by <white>{1}</white>, {2} ago. Add <white>confirm</white> to give it out again."
+    again-items: "<yellow>Single items were already given out of backup <white>#{0}</white>: <white>{1}</white>. Add <white>confirm</white> to restore all of it anyway."
 
 # Main menu labels for each module. Extensions may add their own under
 # menu.<namespace>.<module>.name/description.
@@ -1740,6 +1741,13 @@ settings:
       keep-days:
         name: "Keep for days"
         description: "Backups older than this are deleted (0: only the limits per player count)."
+      keep-megabytes:
+        name: "Space per player"
+        description: "MB all backups of one player may take together; the oldest go first (0: no limit)."
+      restore:
+        join-delay:
+          name: "Wait after joining"
+          description: "How long a waiting restore leaves a player alone who just joined. More if a plugin shares inventories between servers and loads them slowly."
       keep:
         death:
           name: "Backups: death"
@@ -2204,10 +2212,13 @@ backups:
     offline: "<red><white>{0}</white> is not online on this server."
     dead: "<red><white>{0}</white> is on the death screen."
     staff-mode: "<red><white>{0}</white> is in staff mode - their own inventory was backed up when they entered it."
+    staff-mode-no-backup: "<red><white>{0}</white> is in staff mode. Try again when they have left it."
     unreadable: "<red>The items of backup <white>#{0}</white> cannot be read on this server."
     already-waiting: "<red>Backup <white>#{1}</white> is already waiting for <white>{0}</white> <gray>(by {2})</gray>. Cancel that restore first."
     not-waiting: "<yellow>No restore is waiting for <white>{0}</white> any more."
     restored-meanwhile: "<red><white>{1}</white> just restored backup <white>#{0}</white>. Look at it again before you give it out twice."
+    items-given-meanwhile: "<red>Somebody just gave out items of backup <white>#{0}</white>. Look at it again before they exist twice."
+    item-given-meanwhile: "<red>Somebody else was faster: <white>{0}</white> just got something from this backup. Look at it again."
     busy: "<red>Another restore for <white>{0}</white> is running right now."
     unsteady: "<red>The inventory of <white>{0}</white> keeps changing, so nothing was restored. Please try again."
     other-server: "<red>Backup <white>#{0}</white> is from <aqua>{1}</aqua>. Single items can only be handed out there."
@@ -2221,6 +2232,10 @@ backups:
       ender-chest: "<green>The team gave you back the ender chest you had <white>{0}</white> ago."
       experience: "<green>The team gave you back the experience you had <white>{0}</white> ago."
     staff-applied: "<green>Backup <white>#{0}</white> reached <white>{1}</white>."
+    staff-applied-partly: "<yellow>Backup <white>#{0}</white> reached <white>{1}</white>, but <white>{2}</white> item(s) cannot be read on this server and are missing."
+    given-up-unsteady: "<yellow>Backup <white>#{0}</white> is still waiting for <white>{1}</white>: something in their inventory changes all the time, so it could not be restored safely. It is tried again when they join the next time."
+    given-up-unreadable: "<yellow>Backup <white>#{0}</white> cannot be restored for <white>{1}</white>: it does not exist any more, or this server cannot read it. The restore stays on their backups page until somebody cancels it."
+    given-up-error: "<red>Restoring backup <white>#{0}</white> for <white>{1}</white> failed again and again, the log says why. It is tried again when they join the next time."
   gui:
     profile-button: "<blue>Inventory backups"
     profile-button-hint: "<gray>See what they had, and give it back"
@@ -2242,6 +2257,7 @@ backups:
       taken: "<yellow>⚠ Nothing dropped: another plugin took the items (a grave?)."
       creative: "<yellow>⚠ They were in creative mode."
       restored: "<yellow>⚠ Already restored by <white>{0}</white>, {1} ago."
+      items-given: "<yellow>⚠ Single items were already given out of it: <white>{0}"
     list:
       title: "<blue><bold>Inventory backups"
       title-of: "<blue>Backups of {0}"
@@ -2266,6 +2282,8 @@ backups:
       parts-hint: "<gray>Only inventory, ender chest or experience"
       restore: "<green><bold>Restore everything"
       take-hint: "<yellow>Click: give {0} a copy"
+      given: "<yellow>⚠ Already given back by <white>{0}</white>, {1} ago"
+      given-times: "<yellow>⚠ Already given back {2} times, last by <white>{0}</white>, {1} ago"
       unreadable: "<red>These items cannot be read on this server"
       unreadable-hint: "<gray>The log says why. Other backups are not affected."
       item-unreadable: "<red>Unreadable item"
@@ -2283,10 +2301,13 @@ backups:
       experience: "<yellow>Only the experience"
       here: "<yellow>Everything, but on this server"
       here-hint: "<gray>If inventories are shared between the servers"
+    take-again:
+      title: "<red>Give it to {0} once more?"
+      twice: "<gray>After that {0} may have it twice"
     restore:
       title: "<red>Restore #{1} for {0}?"
       replaces:
-        everything: "<gray>Replaces inventory, armor, ender chest and experience"
+        everything: "<gray>Replaces inventory, armor, offhand, ender chest and experience"
         inventory: "<gray>Replaces inventory, armor and offhand"
         ender-chest: "<gray>Replaces the ender chest"
         experience: "<gray>Replaces level and experience"
@@ -2294,6 +2315,7 @@ backups:
       when-now: "<gray>Right now"
       when-join: "<gray>They are offline: when they join"
       when-server: "<gray>On <aqua>{0}</aqua>, as soon as they are there"
+      other-world: "<yellow>⚠ Taken in <white>{0}</white>, but they are in <white>{1}</white> now - matters if worlds have their own inventories"
       undo: "<gray>What they carry now is backed up first"
       no-undo: "<red>What they carry now is lost (backups.keep.before-restore is 0)"
     waiting:

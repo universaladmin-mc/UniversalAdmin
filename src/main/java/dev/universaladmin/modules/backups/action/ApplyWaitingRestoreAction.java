@@ -36,16 +36,19 @@ public final class ApplyWaitingRestoreAction implements Action<RestoreOrder, Res
 
     @Override
     public CompletableFuture<ActionResult<RestoreOutcome>> execute(ActionContext context, RestoreOrder order) {
-        return restores.applyWaiting(order.playerId()).thenApply(applied -> {
-            if (applied.isEmpty()) {
-                // Called off, or the player is gone again - nothing happened, nothing to record.
-                return ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("backups.action.not-waiting"), order.playerName());
+        return restores.applyWaiting(order.playerId()).thenApply(outcome -> {
+            if (outcome instanceof RestoreOutcome.Applied applied) {
+                scheduler.runOnMainThread(() -> {
+                    notices.tellPlayer(order.playerId(), applied);
+                    notices.tellStaff(order, applied);
+                });
+                return ActionResult.success(outcome);
             }
-            scheduler.runOnMainThread(() -> {
-                notices.tellPlayer(order.playerId(), applied.get());
-                notices.tellStaff(order.requestedById(), order.playerName(), applied.get());
-            });
-            return ActionResult.success(applied.get());
+            if (outcome instanceof RestoreOutcome.GivenUp givenUp) {
+                scheduler.runOnMainThread(() -> notices.tellGivenUp(givenUp));
+            }
+            // Called off, the player is gone again, or it is tried once more - nothing happened, nothing to record.
+            return ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("backups.action.not-waiting"), order.playerName());
         });
     }
 }

@@ -17,6 +17,11 @@ public final class BackupsSettings {
     public static final SettingKey<Duration> INTERVAL = SettingKey.of("backups", "backups.interval");
     public static final SettingKey<Integer> KEEP_DAYS = SettingKey.of("backups", "backups.keep-days");
 
+    /** How much all backups of one player may take together. */
+    public static final SettingKey<Integer> KEEP_MEGABYTES = SettingKey.of("backups", "backups.keep-megabytes");
+    /** How long a waiting restore leaves a player alone who just joined. */
+    public static final SettingKey<Duration> JOIN_DELAY = SettingKey.of("backups", "backups.restore.join-delay");
+
     private static final int MAX_KEEP = 200;
 
     private BackupsSettings() {
@@ -44,6 +49,14 @@ public final class BackupsSettings {
         all.add(SettingDefinition.builder(KEEP_DAYS, SettingTypes.INTEGER, 30)
                 .description("Delete backups after this many days (0 = keep them until newer ones replace them).")
                 .validator(SettingValidators.intRange(0, 3650))
+                .build());
+        all.add(SettingDefinition.builder(KEEP_MEGABYTES, SettingTypes.INTEGER, 50)
+                .description("Delete a player's oldest backups once all of theirs take more than this many MB (0 = no limit).")
+                .validator(SettingValidators.intRange(0, 10_000))
+                .build());
+        all.add(SettingDefinition.builder(JOIN_DELAY, SettingTypes.DURATION, Duration.ofSeconds(2))
+                .description("How long a waiting restore waits after its player joined, so that a plugin sharing inventories has loaded them.")
+                .validator(SettingValidators.durationRange(Duration.ZERO, Duration.ofMinutes(5)))
                 .build());
         return all;
     }

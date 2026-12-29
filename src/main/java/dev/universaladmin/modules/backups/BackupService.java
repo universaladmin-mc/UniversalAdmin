@@ -4,12 +4,16 @@ import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import java.util.logging.Level;
@@ -31,22 +35,27 @@ public final class BackupService {
     public record Loaded(BackupSummary summary, BackupContents contents) {
     }
 
-    /** What a MySQL {@code MEDIUMBLOB} holds, with some room for the rest of the statement. */
-    static final long MAX_BYTES = 15L * 1024 * 1024;
+    /** How many backups of one player are looked at to find the newest one. */
+    private static final int MOST_SHOWN = 500;
 
     private final BackupRepository repository;
     private final InventoryPacker packer;
     private final ToIntFunction<BackupCause> keep;
+    private final LongSupplier bytesPerPlayer;
     private final TaskScheduler scheduler;
     private final Logger logger;
     /** The last save under way per player: the next one waits for it, so it compares with what that one stored. */
     private final Map<UUID, CompletableFuture<Void>> saving = new ConcurrentHashMap<>();
+    /** Backups of {@link #saveBefore} whose restore has not happened yet. */
+    private final Set<Long> provisional = ConcurrentHashMap.newKeySet();
 
+    /** @param bytesPerPlayer what all backups of one player may take together, 0 for no limit */
     public BackupService(BackupRepository repository, InventoryPacker packer, ToIntFunction<BackupCause> keep,
-            TaskScheduler scheduler, Logger logger) {
+            LongSupplier bytesPerPlayer, TaskScheduler scheduler, Logger logger) {
         this.repository = repository;
         this.packer = packer;
         this.keep = keep;
+        this.bytesPerPlayer = bytesPerPlayer;
         this.scheduler = scheduler;
         this.logger = logger;
     }
@@ -58,41 +67,109 @@ public final class BackupService {
 
     /** Stores {@code capture} if it is worth it. A failure is logged here; the future still fails. */
     public CompletableFuture<Saved> save(InventoryCapture capture) {
+        return save(capture, false).whenComplete((saved, error) -> {
+            if (error != null) {
+                logger.log(Level.SEVERE, "The inventory backup of " + capture.playerName() + " ("
+                        + capture.cause().key() + ") could not be stored", error);
+            }
+        });
+    }
+
+    /**
+     * Stores what a player carries right before a restore replaces it. Until
+     * {@link #confirm} it deletes no older backup: a restore that does not
+     * work out must not cost one that did.
+     *
+     * @param superseded what an earlier attempt of the same restore stored, or {@code null} - this one takes its place
+     */
+    CompletableFuture<Saved> saveBefore(InventoryCapture capture, Saved superseded) {
+        return save(capture, true).thenCompose(saved -> {
+            boolean same = superseded != null && saved.backup() != null && superseded.backup() != null
+                    && saved.backup().id() == superseded.backup().id();
+            return same ? CompletableFuture.completedFuture(superseded) : discard(superseded).thenApply(ignored -> saved);
+        });
+    }
+
+    /** The restore happened: {@code before} stays, and the surplus goes. Never fails. */
+    CompletableFuture<Void> confirm(Saved before) {
+        if (before == null || before.decision() != BackupRules.Decision.STORE) {
+            return CompletableFuture.completedFuture(null);
+        }
+        provisional.remove(before.backup().id());
+        return prune(before.backup());
+    }
+
+    /**
+     * The restore did not happen, so nothing needs {@code before} - unless
+     * the player left with just that and it is their newest backup, see
+     * {@link #store}. Never fails.
+     */
+    CompletableFuture<Void> discard(Saved before) {
+        if (before == null || before.decision() != BackupRules.Decision.STORE) {
+            return CompletableFuture.completedFuture(null);
+        }
+        BackupSummary backup = before.backup();
+        return inOrder(backup.playerId(), () -> provisional.remove(backup.id())
+                ? repository.delete(backup.id()) : CompletableFuture.<Void>completedFuture(null)).exceptionally(error -> {
+                    logger.log(Level.WARNING, "Could not delete inventory backup #" + backup.id() + ", which is not needed any more", error);
+                    return null;
+                });
+    }
+
+    private CompletableFuture<Saved> save(InventoryCapture capture, boolean before) {
         int limit = keep.applyAsInt(capture.cause());
         if (limit <= 0) {
             return CompletableFuture.completedFuture(new Saved(BackupRules.Decision.OFF, null));
         }
         return inOrder(capture.playerId(), () -> scheduler.supplyAsync(() -> packer.pack(capture))
                 .thenCompose(packed -> repository.newest(capture.playerId())
-                        .thenCompose(newest -> store(capture, packed, newest.orElse(null), limit))))
-                .whenComplete((saved, error) -> {
-                    if (error != null) {
-                        logger.log(Level.SEVERE, "The inventory backup of " + capture.playerName() + " ("
-                                + capture.cause().key() + ") could not be stored", error);
-                    }
-                });
+                        .thenCompose(newest -> store(capture, packed, newest.orElse(null), limit, before))));
     }
 
-    private CompletableFuture<Saved> store(InventoryCapture capture, InventoryPacker.Packed packed, BackupRepository.Newest newest, int limit) {
+    private CompletableFuture<Saved> store(
+            InventoryCapture capture, InventoryPacker.Packed packed, BackupRepository.Newest newest, int limit, boolean before) {
         BackupRules.Decision decision = BackupRules.decide(capture.cause(), limit, packed, capture.vitals().level(), newest);
         if (decision != BackupRules.Decision.STORE) {
-            return CompletableFuture.completedFuture(
-                    new Saved(decision, decision == BackupRules.Decision.UNCHANGED ? newest.summary() : null));
+            boolean unchanged = decision == BackupRules.Decision.UNCHANGED;
+            if (unchanged && !before) {
+                // Somebody relies on it now, whatever becomes of the restore it was made for.
+                provisional.remove(newest.summary().id());
+            }
+            return CompletableFuture.completedFuture(new Saved(decision, unchanged ? newest.summary() : null));
         }
-        if (packed.stored().size() > MAX_BYTES) {
-            return CompletableFuture.failedFuture(new IllegalStateException("the items take " + packed.stored().size() / 1024 / 1024
-                    + " MB, more than a backup can hold (" + MAX_BYTES / 1024 / 1024 + " MB)"));
-        }
-        BackupSummary summary = new BackupSummary(0, capture.playerId(), capture.playerName(), capture.cause(), capture.takenAt(),
-                capture.place(), capture.vitals(), packed.counts(), capture.death(), capture.takenBy(), 0, null, null);
-        return repository.insert(summary, packed.fingerprint(), packed.stored()).thenCompose(stored ->
-                repository.prune(capture.playerId(), capture.cause(), limit).handle((removed, error) -> {
-                    if (error != null) {
-                        // The backup itself is safe; the next one cleans up.
-                        logger.log(Level.WARNING, "Could not clean up older inventory backups of " + capture.playerName(), error);
-                    }
-                    return new Saved(BackupRules.Decision.STORE, stored);
-                }));
+        return repository.largest().thenCompose(most -> {
+            if (packed.stored().size() > most) {
+                return CompletableFuture.failedFuture(new IllegalStateException("the items take " + megabytes(packed.stored().size())
+                        + " MB, more than this database takes at once (" + megabytes(most)
+                        + " MB; with MySQL its setting max_allowed_packet decides)"));
+            }
+            BackupSummary summary = new BackupSummary(0, capture.playerId(), capture.playerName(), capture.cause(), capture.takenAt(),
+                    capture.place(), capture.vitals(), packed.counts(), capture.death(), capture.takenBy(), 0, null, null, 0);
+            return repository.insert(summary, packed.fingerprint(), packed.stored());
+        }).thenCompose(stored -> {
+            Saved saved = new Saved(BackupRules.Decision.STORE, stored);
+            if (before) {
+                provisional.add(stored.id());
+                return CompletableFuture.completedFuture(saved);
+            }
+            return prune(stored).thenApply(ignored -> saved);
+        });
+    }
+
+    private static String megabytes(long bytes) {
+        return String.format(Locale.ROOT, "%.1f", bytes / 1024.0 / 1024.0);
+    }
+
+    /** Deletes what is too much now that {@code stored} exists. */
+    private CompletableFuture<Void> prune(BackupSummary stored) {
+        int limit = Math.max(1, keep.applyAsInt(stored.cause()));
+        return repository.prune(stored.playerId(), stored.cause(), limit, bytesPerPlayer.getAsLong()).handle((removed, error) -> {
+            if (error != null) {
+                // The backup itself is safe; the next one cleans up.
+                logger.log(Level.WARNING, "Could not clean up older inventory backups of " + stored.playerName(), error);
+            }
+            return null;
+        });
     }
 
     public CompletableFuture<List<BackupSummary>> of(UUID playerId, BackupCause cause, int limit) {
@@ -104,9 +181,12 @@ public final class BackupService {
         return repository.find(null, cause, limit);
     }
 
-    /** @param cause {@code null} for the newest of any cause */
-    public CompletableFuture<Optional<BackupSummary>> newest(UUID playerId, BackupCause cause) {
-        return repository.find(playerId, cause, 1).thenApply(found -> found.stream().findFirst());
+    /**
+     * @param cause {@code null} for the newest of any cause
+     * @param shown which ones may be named, see {@link HiddenPlayers}
+     */
+    public CompletableFuture<Optional<BackupSummary>> newest(UUID playerId, BackupCause cause, Predicate<BackupSummary> shown) {
+        return repository.find(playerId, cause, MOST_SHOWN).thenApply(found -> found.stream().filter(shown).findFirst());
     }
 
     public CompletableFuture<Optional<BackupSummary>> find(long id) {
@@ -121,6 +201,20 @@ public final class BackupService {
             return repository.loadItems(id).thenCompose(items -> scheduler.supplyAsync(
                     () -> items.map(stored -> new Loaded(summary.get(), packer.unpack(stored, id)))));
         });
+    }
+
+    /** The items given out of a backup on their own. */
+    public CompletableFuture<List<Handout>> handouts(long id) {
+        return repository.handouts(id);
+    }
+
+    /** See {@link BackupRepository#markHandedOut}. */
+    public CompletableFuture<Boolean> markHandedOut(BackupSummary backup, Handout next, Handout before) {
+        return repository.markHandedOut(backup, next, before);
+    }
+
+    public CompletableFuture<Void> unmarkHandedOut(BackupSummary backup, Handout next, Handout before) {
+        return repository.unmarkHandedOut(backup, next, before);
     }
 
     CompletableFuture<Boolean> markRestored(BackupSummary backup, String by) {
