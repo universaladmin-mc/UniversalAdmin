@@ -881,6 +881,7 @@ server:
       others-read: "<gray>Die anderen lesen:"
       switch-on: "Einschalten"
       switch-off: "Ausschalten"
+      network-switch: "<white>Wartung im ganzen Netzwerk"
       allowed-count: "<aqua>Erlaubte Spieler: <white>{0}"
     stop:
       countdown: "Alle sehen einen Countdown (außer bei \"Sofort\"). Abbrechen kannst du auf der Seite \"Server\"."

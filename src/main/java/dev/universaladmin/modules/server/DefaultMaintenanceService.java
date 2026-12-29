@@ -14,16 +14,16 @@ import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.stream.Collectors;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -62,6 +62,8 @@ public final class DefaultMaintenanceService implements MaintenanceService, Netw
     private final NetworkService network;
     /** Bumped before and after every save, so a refresh that overlapped one does not overwrite the saved state with an older read. */
     private final AtomicLong writes = new AtomicLong();
+    /** The change before the next one; guarded by {@code this}. */
+    private CompletableFuture<?> changing = CompletableFuture.completedFuture(null);
 
     private volatile MaintenanceState server;
     private volatile MaintenanceState networkWide = MaintenanceState.disabled();
@@ -147,18 +149,26 @@ public final class DefaultMaintenanceService implements MaintenanceService, Netw
     }
 
     @Override
-    public CompletableFuture<MaintenanceState> enable(
-            MaintenanceScope scope, String reason, String message, boolean kickNonBypass, Actor actor) {
-        MaintenanceState previous = current(scope);
-        MaintenanceState state = new MaintenanceState(
-                true, shortened(givenOr(reason, previous.reason())), givenOr(message, previous.message()),
-                previous.allowedPlayers(), Instant.now(), actor.displayName());
-        return persist(scope, state, kickNonBypass).thenApply(saved -> {
-            if (kickNonBypass) {
-                kickBlocked();
-            }
-            return saved;
-        });
+    public CompletableFuture<Optional<MaintenanceState>> enable(
+            MaintenanceScope scope, MaintenanceState shown, String reason, String message, boolean kickNonBypass, Actor actor) {
+        return change(scope, kickNonBypass, before -> isOutdated(shown, before) ? null : new MaintenanceState(
+                true, shortened(givenOr(reason, before.reason())), givenOr(message, before.message()),
+                before.allowedPlayers(), after(before), actor.displayName())).thenApply(saved -> {
+                    if (kickNonBypass && saved.isPresent()) {
+                        kickBlocked();
+                    }
+                    return saved;
+                });
+    }
+
+    private static boolean isOutdated(MaintenanceState shown, MaintenanceState now) {
+        return shown != null && !now.isStillAsIn(shown);
+    }
+
+    /** Never the same moment twice: it is how a change by somebody else is noticed. */
+    private static Instant after(MaintenanceState before) {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        return now.isAfter(before.updatedAt()) ? now : before.updatedAt().plusMillis(1);
     }
 
     /** {@code null} is "not said" and keeps what was stored, blank clears it. */
@@ -176,20 +186,16 @@ public final class DefaultMaintenanceService implements MaintenanceService, Netw
     }
 
     @Override
-    public CompletableFuture<MaintenanceState> disable(MaintenanceScope scope, Actor actor) {
-        MaintenanceState previous = current(scope);
-        MaintenanceState state = new MaintenanceState(
-                false, previous.reason(), previous.message(), previous.allowedPlayers(), Instant.now(), actor.displayName());
-        return persist(scope, state, false);
+    public CompletableFuture<Optional<MaintenanceState>> disable(MaintenanceScope scope, MaintenanceState shown, Actor actor) {
+        return change(scope, false, before -> isOutdated(shown, before) ? null : new MaintenanceState(
+                false, before.reason(), before.message(), before.allowedPlayers(), after(before), actor.displayName()));
     }
 
     @Override
-    public CompletableFuture<MaintenanceState> setAllowedPlayers(MaintenanceScope scope, Set<String> playerNames, Actor actor) {
-        Set<String> normalized = playerNames.stream().map(name -> name.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
-        MaintenanceState previous = current(scope);
-        MaintenanceState state = new MaintenanceState(
-                previous.enabled(), previous.reason(), previous.message(), normalized, Instant.now(), actor.displayName());
-        return persist(scope, state, false);
+    public CompletableFuture<MaintenanceState> setAllowedPlayers(
+            MaintenanceScope scope, Set<String> shown, Set<String> wanted, Actor actor) {
+        return change(scope, false, before -> new MaintenanceState(before.enabled(), before.reason(), before.message(),
+                before.allowedAfterEdit(shown, wanted), after(before), actor.displayName())).thenApply(Optional::orElseThrow);
     }
 
     @Override
@@ -222,21 +228,38 @@ public final class DefaultMaintenanceService implements MaintenanceService, Netw
                 ? messages.get(AT_THE_DOOR) : configured;
     }
 
-    private CompletableFuture<MaintenanceState> persist(MaintenanceScope scope, MaintenanceState state, boolean kick) {
+    /**
+     * One after the other, and each to what is stored by then: two at the same moment, here or on two servers, would
+     * otherwise both start from the same old state, and the later one would take back what the first one did.
+     *
+     * @param change see {@link MaintenanceStateRepository#change}
+     */
+    private synchronized CompletableFuture<Optional<MaintenanceState>> change(
+            MaintenanceScope scope, boolean kick, UnaryOperator<MaintenanceState> change) {
         if (scope == MaintenanceScope.NETWORK && !network.enabled()) {
             return CompletableFuture.failedFuture(new IllegalStateException("Network maintenance needs network mode"));
         }
-        writes.incrementAndGet();
-        return repository.save(key(scope), state).thenApply(ignored -> {
+        CompletableFuture<Optional<MaintenanceState>> result = changing.handle((done, error) -> null).thenCompose(ignored -> {
+            writes.incrementAndGet();
+            // A server without a row of its own yet goes on with what it has read elsewhere.
+            MaintenanceState known = current(scope);
+            return repository.change(key(scope), stored -> change.apply(stored == null ? known : stored));
+        }).thenCompose(saved -> {
+            if (saved.isEmpty()) {
+                // Somebody else was faster, and what they did may not be known here yet.
+                return refresh().thenApply(ignored -> saved);
+            }
             if (scope == MaintenanceScope.NETWORK) {
-                networkWide = state;
+                networkWide = saved.get();
                 network.publish(NETWORK_TOPIC, Map.of("kick", Boolean.toString(kick)));
             } else {
-                server = state;
+                server = saved.get();
             }
             writes.incrementAndGet();
-            return state;
+            return CompletableFuture.completedFuture(saved);
         });
+        changing = result;
+        return result;
     }
 
     private String serverKey() {

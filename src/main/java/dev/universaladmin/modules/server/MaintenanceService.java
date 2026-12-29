@@ -48,13 +48,19 @@ public interface MaintenanceService {
      * server for this server's maintenance, from the whole network for the
      * network's (on every server). A {@code null} reason or message keeps the
      * one of the last time, a blank one removes it.
+     *
+     * @param shown the state whoever switches it on had in front of them, or {@code null} if they do not care, as with a
+     *              command. If somebody else has switched it since, it stays that way
+     * @return the new state, or empty if it stays as it is - see {@link #current(MaintenanceScope)}
      */
-    CompletableFuture<MaintenanceState> enable(
-            MaintenanceScope scope, String reason, String message, boolean kickNonBypass, Actor actor);
+    CompletableFuture<Optional<MaintenanceState>> enable(
+            MaintenanceScope scope, MaintenanceState shown, String reason, String message, boolean kickNonBypass, Actor actor);
 
-    CompletableFuture<MaintenanceState> disable(MaintenanceScope scope, Actor actor);
+    /** @see #enable */
+    CompletableFuture<Optional<MaintenanceState>> disable(MaintenanceScope scope, MaintenanceState shown, Actor actor);
 
-    CompletableFuture<MaintenanceState> setAllowedPlayers(MaintenanceScope scope, Set<String> playerNames, Actor actor);
+    /** Adds who is in {@code wanted} but not in {@code shown}, and takes off who is only in {@code shown}. The others stay as they are. */
+    CompletableFuture<MaintenanceState> setAllowedPlayers(MaintenanceScope scope, Set<String> shown, Set<String> wanted, Actor actor);
 
     /** The scope whose maintenance refuses {@code player} (no bypass permission, not allow-listed), if any. */
     Optional<MaintenanceScope> blockedBy(Player player);

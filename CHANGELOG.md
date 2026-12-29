@@ -38,9 +38,14 @@ dated, versioned section below it (see
 - Two who change the same scheduled task: whoever saves second is told and sees how
   it is now, instead of taking back what the first one changed. That goes for two
   servers of a network, too. [Schedule](docs/user/modules/schedule.md#the-page-of-a-task)
+- The same goes for the maintenance page: whoever still sees "off" while a colleague
+  has switched it on is told, and the reason and message of the colleague stay.
 
 ### Fixed
 
+- Two changes to maintenance at the same moment, or on two servers of a network:
+  the later one could take back the first one, for example switch maintenance off
+  again by adding somebody to the list of allowed players. Now both count.
 - A database outage is really only two lines in the log now: the connection pool
   no longer adds stack traces and the misleading advice to shorten
   `maxLifetime`. What it says outside an outage is still there, see

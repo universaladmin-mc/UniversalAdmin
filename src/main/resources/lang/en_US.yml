@@ -884,6 +884,7 @@ server:
       others-read: "<gray>The others read:"
       switch-on: "Switch on"
       switch-off: "Switch off"
+      network-switch: "<white>Maintenance in the whole network"
       allowed-count: "<aqua>Allowed players: <white>{0}"
     stop:
       countdown: "Everyone sees a countdown (except with \"At once\"). You can call it off on the Server page."

@@ -32,10 +32,19 @@ public final class EnableMaintenanceAction implements Action<EnableMaintenanceIn
     @Override
     public CompletableFuture<ActionResult<MaintenanceState>> execute(ActionContext context, EnableMaintenanceInput input) {
         String prefix = scope == MaintenanceScope.NETWORK ? "server.result.network-maintenance" : "server.result.maintenance";
-        return maintenanceService.enable(scope, input.reason(), input.message(), input.kickNonBypassPlayers(), context.actor())
-                .thenApply(state -> ActionResult.success(state,
+        return maintenanceService.enable(
+                scope, input.shown(), input.reason(), input.message(), input.kickNonBypassPlayers(), context.actor())
+                .thenApply(saved -> saved.map(state -> ActionResult.success(state,
                         MessageKey.of(prefix + (input.kickNonBypassPlayers() ? "-on-kick" : "-on")),
                         state.reason() == null || state.reason().isBlank() ? MessageKey.of("common.none") : state.reason(),
-                        Integer.toString(state.allowedPlayers().size())));
+                        Integer.toString(state.allowedPlayers().size())))
+                        .orElseGet(() -> switchedMeanwhile(maintenanceService, scope)));
+    }
+
+    /** Somebody else was faster, and it stays the way they left it. */
+    static ActionResult<MaintenanceState> switchedMeanwhile(MaintenanceService maintenance, MaintenanceScope scope) {
+        return ActionResult.failure(ActionResult.FailureReason.CONFLICT, MessageKey.of("gui.changed-meanwhile"),
+                MessageKey.of("server.gui.maintenance." + (scope == MaintenanceScope.NETWORK ? "network-switch" : "switch")),
+                MessageKey.of(maintenance.current(scope).enabled() ? "gui.on" : "gui.off"));
     }
 }
