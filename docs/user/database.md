@@ -69,6 +69,17 @@ Set a real `password` in `config.yml` before switching `type` to `mysql` -
 the shipped default is an empty string, which won't authenticate against
 most MySQL setups (and shouldn't be used even if it did).
 
+### SSL
+
+`ssl: true` encrypts the connection **and** checks the server's certificate:
+it must be issued for the configured `host` by an authority Java knows.
+Most database servers in a home network or on the same machine have no
+certificate, or one they made themselves - the plugin then does not start
+and says so in the log. For a database on the same machine or in a private
+network, set `ssl: false`. For one that is reached over the internet, give
+the database server a real certificate instead - without `ssl: true` the
+password and everything else can be read on the way.
+
 ### Every character
 
 UniversalAdmin's tables store every character - emojis, Cyrillic, Polish,
@@ -111,17 +122,6 @@ know is saved as `?`. The next start tries again. What to do:
   example a running backup. The next start does it.
 
 Extensions create their own tables and take care of them themselves.
-
-### SSL
-
-`ssl: true` encrypts the connection **and** checks the server's certificate:
-it must be issued for the configured `host` by an authority Java knows.
-Most database servers in a home network or on the same machine have no
-certificate, or one they made themselves - the plugin then does not start
-and says so in the log. For a database on the same machine or in a private
-network, set `ssl: false`. For one that is reached over the internet, give
-the database server a real certificate instead - without `ssl: true` the
-password and everything else can be read on the way.
 
 ## Changing the type
 

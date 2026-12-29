@@ -302,15 +302,15 @@ behavior for built-ins that an extension couldn't also take - see
   modules and can stop before them.
 - Commands are frontends like GUI click handlers: parse, then
   `CommandInvocation#run(actionId, input, ...)`. No logic in commands.
+- A new table of UniversalAdmin is listed in `Utf8mb4Tables.OWN`, and texts of
+  two tables are never compared in one SQL statement - see
+  [storage.md](../architecture/storage.md#character-set).
 - New database tables carry a prefix (`ua_` for UniversalAdmin, the
   extension's own for extensions) so they never collide in a shared MySQL
   database. A new module numbers its migrations from 1 in a namespace of its
   own (`Migration#namespace()`: the module id); only the modules from before
   2.0 go on in the shared numbering. See
-  [storage.md](../architecture/storage.md#migrations). A new table of
-  UniversalAdmin is listed in `Utf8mb4Tables.OWN`, and texts of two tables are
-  never compared in one SQL statement
-  ([storage.md](../architecture/storage.md#character-set)).
+  [storage.md](../architecture/storage.md#migrations).
 
 ## Tests
 

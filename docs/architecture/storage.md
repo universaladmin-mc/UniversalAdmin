@@ -251,9 +251,7 @@ names; renaming them would risk data for no benefit.
    module: with the module's id as `namespace()`, from version 1. In one of
    the older modules: in the shared numbering, after the highest version used
    so far.
-2. Register it in `Module#onLoad`: `context.registerMigration(...)`. A new
-   table also belongs in `Utf8mb4Tables.OWN`, see
-   [Character set](#character-set).
+2. Register it in `Module#onLoad`: `context.registerMigration(...)`.
 3. A migration is forward-only - never modify an already-released
    migration after the fact; add a new one with a higher version instead.
 
