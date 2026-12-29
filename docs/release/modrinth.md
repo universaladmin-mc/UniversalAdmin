@@ -232,7 +232,7 @@ Developers: see the
 
 1. Put the jar into `plugins/`, restart.
 2. Type `/admin`.
-3. Set up your team, one permission per person:
+3. Set up your team, one permission per person, `uarank.owner` for yourself first:
    [helper, moderator, admin, owner](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/user/team.md).
 
 All commands: [command reference](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/user/commands.md) ·

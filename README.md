@@ -85,7 +85,8 @@ to be the one admin plugin your server needs.
    `plugins/`, restart.
 2. Join as an operator and type **`/admin`**.
 3. Set up your team - one permission makes somebody a helper, moderator or
-   admin: [docs/user/team.md](docs/user/team.md).
+   admin. Start with `uarank.owner` for yourself:
+   [docs/user/team.md](docs/user/team.md).
 4. Optional: tweak settings in-game (`/admin` → Settings) or in
    `plugins/UniversalAdmin/config.yml`.
 
