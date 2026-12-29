@@ -174,7 +174,7 @@ suite('staff-mode', ({ server, scenario }) => {
   })
 
   async function enter (staff) {
-    await staff.run('/staff', ENTERED)
+    await staff.enterStaffMode()
     await until(() => tools(staff).length === 9, { message: 'the nine tools' })
   }
 

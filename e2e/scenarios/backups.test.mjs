@@ -141,7 +141,7 @@ suite('backups', ({ server, scenario }) => {
     await server.query('give ToolStaff minecraft:cobblestone 7')
     const carried = await server.belongings('ToolStaff')
 
-    await staff.run('/staff', t('moderation.result.staffmode-enter'))
+    await staff.enterStaffMode()
     const own = await newest('ToolStaff', 'before-staff-mode')
     await boss.run('/admin backup ToolStaff', t('backups.action.staff-mode', 'ToolStaff'))
     await boss.run(`/admin restore ToolStaff ${id}`, t('backups.result.waiting-staff-mode', id, 'ToolStaff', ANY))
@@ -158,7 +158,7 @@ suite('backups', ({ server, scenario }) => {
   scenario('leaving the server in staff mode backs up the own inventory, not the tools', async () => {
     const staff = await server.join('LeaveStaff', { op: true })
     const before = await equip('LeaveStaff')
-    await staff.run('/staff', t('moderation.result.staffmode-enter'))
+    await staff.enterStaffMode()
     await staff.quit()
     const [{ id }] = await backupsOf('LeaveStaff')
     await loseEverything('LeaveStaff')
@@ -284,7 +284,7 @@ suite('backups', ({ server, scenario }) => {
     const before = await equip('WaitTarget')
     await server.command('admin backup WaitTarget', t('backups.result.created', ANY, 'WaitTarget'))
     const { id } = await newest('WaitTarget', 'manual')
-    await other.run('/staff', t('moderation.result.staffmode-enter'))
+    await other.enterStaffMode()
     await staff.run(`/admin restore WaitTarget ${id}`, t('backups.result.waiting-staff-mode', id, 'WaitTarget', ANY))
     const menu = await openBackup(staff, 'WaitTarget', id)
     const since = staff.now()

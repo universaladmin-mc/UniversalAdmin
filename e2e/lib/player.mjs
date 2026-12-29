@@ -4,8 +4,8 @@ import mineflayer from 'mineflayer'
 import nbt from 'prismarine-nbt'
 import { clickIn, plainText } from './component.mjs'
 import { clickAction, Form, Menu, windowClick } from './menu.mjs'
-import { appearsIn } from './texts.mjs'
-import { until } from './wait.mjs'
+import { appearsIn, t } from './texts.mjs'
+import { sleep, until } from './wait.mjs'
 
 export class Player {
   constructor (server, name, { language = 'en_us' } = {}) {
@@ -107,6 +107,22 @@ export class Player {
     // Paper knows the click by a UUID: four numbers in the packet, which the client library hands out as hex digits.
     const uuid = click.payload.id.replaceAll('-', '').match(/.{8}/g).map(part => Number.parseInt(part, 16) | 0)
     client.writeRaw(clickAction(client.version, click.id, nbt.comp({ id: nbt.intArray(uuid) })))
+  }
+
+  /**
+   * Switches staff mode on. After joining the plugin first looks for an inventory a crash left behind; if the
+   * database takes its time, /staff answers "try again in a moment" - and so does this.
+   */
+  async enterStaffMode () {
+    const entered = t('moderation.result.staffmode-enter')
+    const busy = t('moderation.action.staffmode-busy')
+    const start = this.now()
+    await until(async () => {
+      const since = this.now()
+      this.say('/staff')
+      await until(() => this.saw(entered, since) || this.saw(busy, since), { message: 'an answer to /staff' })
+      return this.saw(entered, since) || sleep(500)
+    }, { message: () => `${this.name} to be in staff mode. Since then:\n${this.transcript(start)}` })
   }
 
   /** Waits like sees(), and returns the commands behind the buttons of that message. */
