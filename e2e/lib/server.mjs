@@ -143,6 +143,8 @@ export class Server {
       '-Duser.language=en', '-Duser.country=US', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8',
       // Nothing leaves the machine, whatever the configuration says: this proxy does not exist.
       '-Dhttp.proxyHost=127.0.0.1', '-Dhttp.proxyPort=9', '-Dhttps.proxyHost=127.0.0.1', '-Dhttps.proxyPort=9',
+      // Mojang's library does not care about the proxy. The last one is for 26.x, the others for 1.21.x.
+      ...['session', 'services', 'profiles', 'discovery'].map(service => `-Dminecraft.api.${service}.host=http://127.0.0.1:9`),
       // SQLite unpacks its library there and complains about one that another server still uses.
       `-Djava.io.tmpdir=${join(this.folder, 'tmp')}`,
       `-De2e.runner=${process.pid}`, `-DbundlerRepoDir=${process.env.E2E_PAPER_REPOSITORY}`,
@@ -333,7 +335,11 @@ export class Server {
   }
 }
 
+/** Written by Paper with whoever asked in its stack trace: there is no Mojang here to look anybody up, see start(). */
+const NO_MOJANG = /^Couldn't look up profile properties/
+
 function isProblem ({ level, text }) {
+  if (NO_MOJANG.test(text)) return false
   if (text.includes('[missing: ') || text.includes('Missing localization key')) return true
   const ours = /UniversalAdmin|dev\.universaladmin/.test(text)
   const trace = /\n\s+at |Exception|NoSuchMethodError|NoClassDefFoundError/.test(text)
