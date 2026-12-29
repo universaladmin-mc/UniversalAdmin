@@ -108,5 +108,9 @@ API like any third-party extension
   ([repository](https://github.com/universaladmin-mc/universaladmin-minimotd)) -
   maintenance in the server list, no vanished players in it. User docs:
   [docs/extensions/minimotd.md](../extensions/minimotd.md).
+- **UniversalAdmin CoreProtect**
+  ([repository](https://github.com/universaladmin-mc/universaladmin-coreprotect)) -
+  block lookups from the profile and from reports, rollbacks with a preview.
+  User docs: [docs/extensions/coreprotect.md](../extensions/coreprotect.md).
 - **Example extension** (`examples/example-extension`) - not for production;
   a complete, commented template that uses every extension point above.

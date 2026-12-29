@@ -29,8 +29,9 @@ from the [GitHub releases](https://github.com/universaladmin-mc/UniversalAdmin/r
   [PlaceholderAPI](extensions/placeholderapi.md),
   [Simple Voice Chat](extensions/voicechat.md),
   [TAB](extensions/tab.md),
-  [Vault](extensions/vault.md) and
-  [MiniMOTD](extensions/minimotd.md) - or
+  [Vault](extensions/vault.md),
+  [MiniMOTD](extensions/minimotd.md) and
+  [CoreProtect](extensions/coreprotect.md) - or
   [write your own](extensions/getting-started.md).
 - **Contributing?** [Development setup](development/setup.md) and the
   [rules every change follows](development/architecture-rules.md).

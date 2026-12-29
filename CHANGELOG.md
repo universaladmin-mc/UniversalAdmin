@@ -57,8 +57,9 @@ There is a doctor in the house.
   `maintenance.show-in-server-list: false`. See
   [Maintenance mode](docs/user/modules/server.md#maintenance-mode).
 - **New official extensions**, to download from GitHub:
-  [Vault](docs/extensions/vault.md) (a player's money and group on the profile, and changing it) and
-  [MiniMOTD](docs/extensions/minimotd.md) (your own maintenance text in the server list).
+  [Vault](docs/extensions/vault.md) (a player's money and group on the profile, and changing it),
+  [MiniMOTD](docs/extensions/minimotd.md) (your own maintenance text in the server list) and
+  [CoreProtect](docs/extensions/coreprotect.md) (who broke or took what, and rollbacks with a preview).
 
 ### Changed
 

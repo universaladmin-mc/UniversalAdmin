@@ -1,0 +1,113 @@
+# UniversalAdmin CoreProtect
+
+Source and releases: [universaladmin-mc/universaladmin-coreprotect](https://github.com/universaladmin-mc/universaladmin-coreprotect).
+
+The official extension for [CoreProtect](https://www.coreprotect.net/): who
+broke, placed, opened or took what, from a player's profile or from the place
+of a report - and rollbacks that always show a preview first and can be taken
+back with a click.
+
+## Setup
+
+1. Install CoreProtect 25.0 or newer. `api-enabled` in its `config.yml` must
+   be `true`, which is the default.
+2. Put `universaladmin-coreprotect-<version>.jar` from the
+   [GitHub releases](https://github.com/universaladmin-mc/universaladmin-coreprotect/releases) into
+   `plugins/` (it needs UniversalAdmin 2.4 or newer).
+3. Restart. `/admin modules` lists **CoreProtect**.
+
+A new Minecraft version usually needs a new CoreProtect: 25.0 starts on
+Minecraft up to 26.3, but not on 26.4 yet. If CoreProtect is missing, too old
+or busy deleting old entries, the menus stay and say what is the matter.
+
+## Looking things up
+
+- **What did they do?** on a player's profile: blocks broken and placed,
+  creatures killed, containers opened, items taken out and put in - newest
+  first. The same thing done several times within a minute is one line ("64x
+  Stone broken"). There are filters for the kind, the time and the place.
+- **What happened there?** on the page of a [report](../user/modules/reports.md):
+  who did what around the place where the report was made, reaching back at
+  least a day before it. Not only the reported player - often it was somebody
+  else.
+- **`/admin blocks here`:** the same for where you stand.
+
+A click on an entry teleports you there, a right click shows what else
+happened around it. Lookups run in the background and never hold up the
+server.
+
+## Rollbacks
+
+**Block log** in `/admin` has forms to roll back and to restore, with player,
+time and radius.
+
+1. **The preview** says how many blocks come back and vanish, of which kinds
+   and in which area - and how many of them somebody else has changed since.
+   Nobody can start a rollback without having seen one, and a preview is good
+   for ten minutes.
+2. **The confirmation** repeats these numbers.
+3. **Afterwards** a button takes the rollback back. The menu keeps the last
+   27, also after a restart.
+
+Only one runs at a time on the whole server. It changes the world on the main
+thread, as with CoreProtect's own command, so a very large one can be felt
+for a moment; `coreprotect.rollback.max-entries` is the limit for that.
+
+**After a ban for griefing** whoever banned gets a line in the chat, to look up
+what the player did or to fill in a rollback. Nothing happens on its own.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/admin blocks` | The menu: look up, roll back, and take back earlier rollbacks |
+| `/admin blocks <player> [time]` | What a player did, e.g. `/admin blocks Nick 3d`; also `#tnt`, `#fire`, ... |
+| `/admin blocks here [radius] [time]` | What happened around you |
+| `/admin blocks rollback [player]` | The form for a rollback |
+| `/admin blocks restore [player]` | The form for a restore |
+| `/admin blocks undo [number]` | The preview of taking back a rollback, by default the last one |
+
+They work in the game, not on the console. `/co` stays CoreProtect's own command.
+
+## Permissions
+
+| Node | Default | Meaning |
+|---|---|---|
+| `universaladmin.coreprotect.lookup` | op | See broken and placed blocks and kills |
+| `universaladmin.coreprotect.containers` | op | In these lookups, also see opened containers and items taken out or put in |
+| `universaladmin.coreprotect.teleport` | op | Teleport to an entry |
+| `universaladmin.coreprotect.rollback` | op | Roll back and restore what one player did |
+| `universaladmin.coreprotect.rollback.everybody` | op | With the one above: the same without naming a player, for causes such as `#tnt`, and for players only CoreProtect remembers |
+
+[Staff ranks](../user/team.md) count here, too: whoever may not act against
+somebody cannot roll back their blocks either.
+
+## Settings
+
+In-game under `/admin` → Settings → coreprotect, or in `config.yml`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `coreprotect.lookup.radius` | `10` | How far a lookup around a place reaches at first, in blocks to each side (at most 250) |
+| `coreprotect.lookup.time-limit` | `20s` | A lookup that takes longer is given up |
+| `coreprotect.lookup.entries` | `1000` | How many entries are read at once; older ones follow with a click |
+| `coreprotect.rollback.max-time` | `7d` | How far back a rollback or restore may go |
+| `coreprotect.rollback.max-radius` | `50` | How far it may reach, in blocks to each side (at most 250) |
+| `coreprotect.rollback.max-entries` | `20000` | How many entries of the log it may be about |
+| `coreprotect.after-ban.offer` | `true` | Offer a lookup after a ban for griefing |
+| `coreprotect.after-ban.words` | `grief`, `vandal`, `destroy`, `zerstör` | A ban is for griefing if its reason contains one of these |
+
+## Limits
+
+- Rollbacks are about blocks only: CoreProtect does not offer the contents of
+  containers to other plugins. A rolled back chest comes back empty. The
+  preview has a button that puts CoreProtect's own command for the items into
+  your chat.
+- Chat messages, commands and the texts of signs are in CoreProtect's log,
+  too, but are never shown here.
+- If CoreProtect's database is busy, the menu says that it did not answer -
+  never that nothing happened.
+
+The audit log has every rollback and restore: who did it, about whom, where,
+and the numbers. CoreProtect is a separate plugin with a license of its own;
+nothing of it is in this jar.

@@ -240,6 +240,9 @@ Also official, to download from GitHub:
 - [**UniversalAdmin MiniMOTD**](https://github.com/universaladmin-mc/universaladmin-minimotd) -
   shows a maintenance text of your own in the server list, with the expected
   end and an icon, and keeps vanished staff out of it.
+- [**UniversalAdmin CoreProtect**](https://github.com/universaladmin-mc/universaladmin-coreprotect) -
+  answers who broke, placed, opened or took what, from the profile or the place
+  of a report, and rolls back after a preview.
 
 Developers: see the
 [extension guide](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/extensions/getting-started.md).

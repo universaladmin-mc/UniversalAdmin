@@ -188,13 +188,14 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
 - [x] **MiniMOTD** as an official extension: a maintenance text with the
       expected end in the server list, and a player count without vanished
       players ([docs](docs/extensions/minimotd.md))
+- [x] **CoreProtect** as an official extension: block lookups from the player
+      profile and from reports, and rollbacks with a preview, also after a ban
+      for griefing ([docs](docs/extensions/coreprotect.md))
 
 ## Next - 2.x
 
 New features release by release, no breaking changes.
 
-- [ ] **CoreProtect** as an official extension: block lookups and rollbacks
-      from the player profile, e.g. together with a griefing ban
 - [ ] **WorldGuard** as an official extension: the regions at a player's
       position on the profile, regions and their flags in the menu
 - [ ] Forms for whole settings sections (checkboxes, sliders, option lists)

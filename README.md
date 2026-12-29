@@ -70,7 +70,7 @@ to be the one admin plugin your server needs.
 | **Switching** | `/admin import` brings bans, mutes, warnings and kicks over from LiteBans, AdvancedBan, the vanilla ban lists and EssentialsX - preview first, repeatable. |
 | **Network** | Velocity/BungeeCord: every server and its players in one menu, `/admin find`, cross-server teleports and `/admin send`, network-wide bans, staff chat, alerts and audit log. Optional Velocity plugin that keeps banned players out at the proxy. |
 | **Settings** | Edit every setting in-game - validated, saved with comments intact. |
-| **Extensions** | A public API for other plugins - see below. Official: **Discord** (log, two-way staff chat, moderation from Discord, report buttons), **PlaceholderAPI placeholders**, **Simple Voice Chat**, **TAB**, **Vault**, **MiniMOTD**. |
+| **Extensions** | A public API for other plugins - see below. Official: **Discord** (log, two-way staff chat, moderation from Discord, report buttons), **PlaceholderAPI placeholders**, **Simple Voice Chat**, **TAB**, **Vault**, **MiniMOTD**, **CoreProtect**. |
 
 ## Requirements
 
@@ -210,6 +210,10 @@ Also official, to download from GitHub:
   server list, with the expected end and an icon, and keeps vanished staff out
   of it: [docs/extensions/minimotd.md](docs/extensions/minimotd.md) ·
   [source](https://github.com/universaladmin-mc/universaladmin-minimotd).
+- **UniversalAdmin CoreProtect** answers who broke, placed, opened or took
+  what, from the profile or the place of a report, and rolls back after a
+  preview: [docs/extensions/coreprotect.md](docs/extensions/coreprotect.md) ·
+  [source](https://github.com/universaladmin-mc/universaladmin-coreprotect).
 
 ## Anonymous statistics
 
