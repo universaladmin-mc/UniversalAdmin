@@ -221,6 +221,8 @@ public final class TicketsModule implements Module {
 - Staff ranks (2.4): `StaffRanks` says who has which [rank](../user/team.md)
   and what it is called, for tab lists, name tags and lists of the staff. It
   answers from memory, also for players who are offline or on another server.
+  Ask `Nicks#nick(uuid)` first and show no rank for a nicked player, or the
+  rank gives them away - the Placeholders extension does the same.
 - `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
   in a later version. From 2.0 on the API has the version of UniversalAdmin.
   Do not compare the constant `API_VERSION` yourself: the compiler copies it

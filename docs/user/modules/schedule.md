@@ -135,8 +135,9 @@ restart of that night - it is not done a second time.
 
 There is one countdown at a time. If somebody started another one, the task
 waits: once that one is called off, the task begins with the time that is
-left, and players are told. If it is still running at the planned time, the
-task is left out.
+left, and players are told. If it is still running at the planned time, there
+is no second restart: the task counts as [failed](#when-a-task-fails), and
+staff are told.
 
 **Does your server start again by itself?** Paper starts a new server only
 with a restart script (`settings.restart-script` in `spigot.yml`). Without
@@ -261,6 +262,17 @@ Every server runs its tasks itself:
 - Tasks can be changed from any server; the others take it over within
   seconds.
 - Set the same `schedule.time-zone` on every server.
+
+### One database, but no network mode
+
+Servers that share a MySQL or MariaDB database without `network.enabled` do
+not know of each other. **Each of them runs every task**, the nightly restart
+too, and nobody can choose one server - the form, the page of the task and the
+answer when you save it say so. A change reaches the others within a minute.
+They also share the notes about the last run: a run you skip on one server may
+be left out on another one that is restarted before it. For tasks of a single
+server, switch on [network mode](../network.md) on all of them, or give each
+server a database of its own.
 
 ## Audit log
 

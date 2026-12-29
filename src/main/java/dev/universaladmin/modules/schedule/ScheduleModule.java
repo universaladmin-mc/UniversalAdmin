@@ -27,6 +27,7 @@ import dev.universaladmin.schedule.TaskOutcome;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
+import dev.universaladmin.storage.DatabaseType;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.List;
@@ -46,7 +47,10 @@ public final class ScheduleModule implements Module {
     public static final ModuleId ID = ModuleId.core("schedule");
 
     private static final long SECOND = 20L;
-    /** How often the tasks are read again: in network mode for changes whose message got lost, otherwise until it worked once. */
+    /**
+     * How often the tasks are read again: in network mode for changes whose message got lost, on a shared database
+     * without it because there are no messages, otherwise until it worked once.
+     */
     private static final long RELOAD_TICKS = 60 * SECOND;
 
     private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Schedule")
@@ -81,7 +85,7 @@ public final class ScheduleModule implements Module {
         Supplier<ZoneId> zone = () -> ScheduleSettings.zone(settings);
         Kinds kinds = new Kinds(platform.taskKinds(), context.logger());
         ScheduleTexts texts = new ScheduleTexts(platform.messages(), kinds, () -> settings.get(CoreSettings.LANGUAGE));
-        TaskRules rules = new TaskRules(kinds, texts, platform.network());
+        TaskRules rules = new TaskRules(kinds, texts, platform.network(), platform.storage().type() == DatabaseType.MYSQL);
         ServerTaskHost host = new ServerTaskHost(platform.actionExecutor(), platform.notifications(), platform.messages(),
                 platform.network(), rules, texts);
         ScheduleService service = new ScheduleService(
@@ -110,7 +114,7 @@ public final class ScheduleModule implements Module {
         // A tick later: a module switched on later in the start than its migration runs still finds its tables.
         var timers = platform.plugin().getServer().getScheduler();
         context.resources().task(timers.runTaskTimer(platform.plugin(), () -> {
-            if (!service.loaded() || platform.network().enabled()) {
+            if (!service.loaded() || platform.network().enabled() || rules.sharedWithoutNetwork()) {
                 service.reload().exceptionally(error -> {
                     context.logger().log(Level.WARNING, "Could not read the scheduled tasks - trying again in a minute", error);
                     return null;
