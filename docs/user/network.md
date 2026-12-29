@@ -217,7 +217,9 @@ themselves: replace the jar and restart the proxy. Switch the notice off with
 - **Heartbeat.** Every 5 seconds each server writes its row (players, TPS,
   version) into `ua_network_servers` and its players into
   `ua_network_players`; joins and quits are written immediately. A server
-  without a heartbeat for 20 seconds shows as offline.
+  without a heartbeat for 20 seconds shows as offline. The times are the
+  database server's, so a game server with a wrong clock is not a problem
+  here (the log mentions it - bans and the audit log use its own clock).
 - **Messages.** A small table, `ua_network_messages`, is the channel between
   the servers: each server fetches what is new every `poll-interval`
   (usually within a second). Old messages are deleted after five minutes.

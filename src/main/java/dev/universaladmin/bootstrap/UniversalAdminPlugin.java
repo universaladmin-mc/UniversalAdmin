@@ -410,7 +410,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         }
         return new DefaultNetworkService(this, new JdbcNetworkRepository(storage.dataSource(), scheduler), scheduler, getLogger(),
                 getPluginMeta().getVersion(), requested && shared, settings.get(CoreSettings.NETWORK_SERVER_NAME),
-                settings.get(CoreSettings.NETWORK_POLL_INTERVAL), settings.get(CoreSettings.NETWORK_PROXY_SERVER_LIST),
+                settings.get(CoreSettings.NETWORK_POLL_INTERVAL), () -> settings.get(CoreSettings.NETWORK_PROXY_SERVER_LIST),
                 // Vanish belongs to the Moderation module; its PlayerStatus answers from memory.
                 playerId -> services.get(PlayerStatus.class).map(status -> status.vanished(playerId)).orElse(false));
     }
