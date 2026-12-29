@@ -75,7 +75,7 @@ public final class WorldsHomePage extends AbstractGuiPage {
         for (int i = 0; i < shown.size(); i++) {
             World world = shown.get(i);
             view.place(GuiLayout.contentSlot(i),
-                    GuiButton.of(worldTile(world), clickCtx -> clickCtx.open(new WorldProfilePage(ctx, world.getName()))),
+                    GuiButton.of(worldTile(world, viewer), clickCtx -> clickCtx.open(new WorldProfilePage(ctx, world.getName()))),
                     viewer);
         }
         if (pagination.maxPage() > 0) {
@@ -101,8 +101,8 @@ public final class WorldsHomePage extends AbstractGuiPage {
         this.open(clickCtx.viewer());
     }
 
-    private GuiItem worldTile(World world) {
-        WorldSummary summary = ctx.infoService().summary(world);
+    private GuiItem worldTile(World world, Player viewer) {
+        WorldSummary summary = ctx.infoService().summary(world, viewer);
         List<Component> lore = List.of(
                 text("worlds.gui.home.environment", MessageService.markup(messages.get(
                         MessageKey.of("worlds.gui.environment." + summary.environment().name().toLowerCase(Locale.ROOT))))),

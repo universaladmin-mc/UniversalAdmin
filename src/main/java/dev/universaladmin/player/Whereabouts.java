@@ -5,8 +5,10 @@ import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.network.NetworkVisibility;
+import java.util.Collection;
 import java.util.Optional;
 import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /**
@@ -25,6 +27,15 @@ public final class Whereabouts {
     public static Optional<Player> here(Player viewer, PlayerRef player) {
         return Optional.ofNullable(Bukkit.getPlayer(player.id()))
                 .filter(online -> online.equals(viewer) || viewer.canSee(online) && !PlayerNames.isBehindNick(viewer, player));
+    }
+
+    /**
+     * How many of {@code players} there are for {@code viewer}: without vanished staff, unless they may see them. A
+     * number that is higher than the list tells that somebody is there. The console counts everybody.
+     */
+    public static int seen(CommandSender viewer, Collection<? extends Player> players) {
+        return viewer instanceof Player player
+                ? (int) players.stream().filter(online -> online.equals(player) || player.canSee(online)).count() : players.size();
     }
 
     /** {@code player} on another server of the network. */

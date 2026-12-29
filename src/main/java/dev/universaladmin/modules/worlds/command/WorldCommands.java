@@ -68,7 +68,7 @@ public final class WorldCommands {
             List<World> worlds = org.bukkit.Bukkit.getWorlds();
             invocation.line("commands.worlds.header", worlds.size());
             for (World world : worlds) {
-                WorldSummary summary = info.summary(world);
+                WorldSummary summary = info.summary(world, invocation.sender());
                 invocation.line("commands.worlds.entry", summary.name(), environment(invocation, summary),
                         Integer.toString(summary.players()), Integer.toString(summary.loadedChunks()), Integer.toString(summary.entities()));
             }
@@ -136,7 +136,7 @@ public final class WorldCommands {
         }
 
         private void info(CommandInvocation invocation, World world) {
-            WorldSummary summary = info.summary(world);
+            WorldSummary summary = info.summary(world, invocation.sender());
             invocation.line("commands.world.info.header", summary.name());
             invocation.line("commands.world.info.environment", environment(invocation, summary));
             invocation.line("commands.world.info.players", Integer.toString(summary.players()));

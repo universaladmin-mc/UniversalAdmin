@@ -11,10 +11,13 @@ import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.Pagination;
 import dev.universaladmin.modules.performance.PerformancePermissions;
 import dev.universaladmin.modules.performance.WorldPerformanceSnapshot;
+import dev.universaladmin.player.Whereabouts;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 
 /**
@@ -68,7 +71,7 @@ public final class PerformanceWorldsPage extends AbstractGuiPage {
         for (int i = 0; i < shown.size(); i++) {
             WorldPerformanceSnapshot world = shown.get(i);
             List<Component> lore = List.of(
-                    text("performance.gui.worlds.players", world.players()),
+                    text("performance.gui.worlds.players", players(world, context.viewer())),
                     text("performance.gui.worlds.chunks", world.loadedChunks()),
                     text("performance.gui.worlds.entities", world.entities()),
                     text("performance.gui.worlds.click"));
@@ -79,6 +82,12 @@ public final class PerformanceWorldsPage extends AbstractGuiPage {
         if (pagination.maxPage() > 0) {
             renderPaging(view, context.viewer(), pagination);
         }
+    }
+
+    /** The measured number has vanished staff in it. */
+    private static int players(WorldPerformanceSnapshot measured, Player viewer) {
+        World world = Bukkit.getWorld(measured.worldName());
+        return world == null ? 0 : Whereabouts.seen(viewer, world.getPlayers());
     }
 
     private void renderPaging(GuiView view, Player viewer, Pagination<WorldPerformanceSnapshot> pagination) {

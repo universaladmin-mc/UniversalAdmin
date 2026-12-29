@@ -90,7 +90,7 @@ public final class WorldProfilePage extends AbstractGuiPage {
         }
 
         boolean includeSeed = viewer.hasPermission(WorldsPermissions.VIEW_SEED.value());
-        WorldProfileSnapshot snapshot = ctx.infoService().profile(world, includeSeed);
+        WorldProfileSnapshot snapshot = ctx.infoService().profile(world, includeSeed, viewer);
         GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("worlds.gui.row.world"), infoTiles(snapshot));
         GuiRows.place(view, viewer, 1, 0, GuiGlass.LIME, text("worlds.gui.row.settings"), settingButtons(viewer, snapshot));
         GuiRows.place(view, viewer, 2, 0, GuiGlass.BLUE, text("worlds.gui.row.go"), List.of(

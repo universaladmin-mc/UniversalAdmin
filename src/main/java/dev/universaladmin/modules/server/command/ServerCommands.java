@@ -19,6 +19,7 @@ import dev.universaladmin.modules.server.action.BroadcastTitleInput;
 import dev.universaladmin.modules.server.action.EnableMaintenanceInput;
 import dev.universaladmin.modules.server.action.ServerActionIds;
 import dev.universaladmin.modules.server.action.StopRequest;
+import dev.universaladmin.player.Whereabouts;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -27,6 +28,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import org.bukkit.Bukkit;
 
 /** Every {@code /admin} subcommand of the Server module. */
 public final class ServerCommands {
@@ -114,7 +116,7 @@ public final class ServerCommands {
             invocation.line("commands.server.status.version", snapshot.pluginVersion(), snapshot.paperVersion(),
                     snapshot.minecraftVersion(), snapshot.javaVersion());
             invocation.line("commands.server.status.uptime", DurationParser.format(snapshot.uptime()));
-            invocation.line("commands.server.status.players", Integer.toString(snapshot.onlinePlayers()),
+            invocation.line("commands.server.status.players", Integer.toString(Whereabouts.seen(invocation.sender(), Bukkit.getOnlinePlayers())),
                     Integer.toString(snapshot.maxPlayers()));
             invocation.line("commands.server.status.memory", Long.toString(snapshot.usedMemoryBytes() / MEGABYTE),
                     Long.toString(snapshot.maxMemoryBytes() / MEGABYTE));
