@@ -343,7 +343,22 @@ settings, issue some bans, then upgrade):
 ## 20. Update check
 
 - [ ] On 1.1.0 with no newer release: no update notice.
-- [ ] `/admin update` → "already the latest version".
+- [ ] `/admin update` → every installed plugin with "up to date", nothing is
+      downloaded.
+- [ ] With an older version installed: `/admin update` shows both versions, and
+      [What is new] opens the release on GitHub. [Only this one] and [Install
+      all] download; after a restart the new version runs.
+- [ ] `/admin` → Server → Updates shows the same, and the notice after joining
+      leads to the list.
+- [ ] An official extension that switched itself off (e.g. UniversalAdmin TAB
+      with a TAB that is too old) is in the list, marked "switched off".
+- [ ] A second jar of an extension in `plugins/update/`, under another name →
+      its update is refused, the answer names the file, and it is still there.
+- [ ] `settings.update-folder: ''` in `bukkit.yml` → the update is refused with
+      that reason, and the jar in `plugins/` is still the old one.
+- [ ] Left on its own for three minutes with an older version and
+      `update.auto-download: true` → the audit log has an entry by
+      UniversalAdmin.
 
 ## 21. Import
 

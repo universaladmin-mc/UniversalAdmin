@@ -1,103 +1,262 @@
 package dev.universaladmin.update;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.universaladmin.action.ActionContext;
+import dev.universaladmin.action.ActionResult.FailureReason;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
-import dev.universaladmin.action.Source;
-import java.io.IOException;
-import java.nio.file.Path;
-import java.util.ArrayList;
+import dev.universaladmin.action.AuditDetails;
+import dev.universaladmin.permission.PermissionEvaluator;
+import dev.universaladmin.update.UpdateEntry.Status;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Logger;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.Test;
 
-/** {@code /admin update} stages every plugin with a newer release - a new major version too, since a staff member asked. */
+/** {@code /admin update confirm} installs what was shown, or nothing. */
 class ApplyUpdateActionTest {
 
     @Test
-    void stagesEveryOutdatedPluginAndReportsTheRest() {
-        UpdateTargets targets = new UpdateTargets();
-        targets.add(new UpdateTarget("UniversalAdmin", UpdateTargets.CORE_REPOSITORY, UpdateTargets.CORE_ASSET_PREFIX, "1.6.0",
-                Path.of("UniversalAdmin.jar")));
-        targets.add(new UpdateTarget("UniversalAdminDiscord", "universaladmin-mc/universaladmin-discord", "universaladmin-discord-",
-                "1.6.0", Path.of("discord.jar")));
-        Map<String, String> latest = Map.of(UpdateTargets.CORE_REPOSITORY, "v2.0.0",
-                "universaladmin-mc/universaladmin-discord", "v1.6.0");
-        List<String> staged = new ArrayList<>();
-        List<String> told = new ArrayList<>();
-        ApplyUpdateAction action = new ApplyUpdateAction(new InlineTaskScheduler(), targets,
-                repository -> () -> new GitHubRelease(latest.get(repository), "https://example.com", false, List.of()),
-                (target, release) -> staged.add(target.name() + " " + release.version()),
-                (name, version) -> told.add(name + " " + version), Logger.getLogger("ApplyUpdateActionTest"));
+    void installsEverythingThatWasShownANewMajorVersionToo() {
+        UpdateBench bench = new UpdateBench("3.0.0").extension("Discord", "2.0.0", "2.0.0").extension("Tab", "2.0.0", "2.1.0");
+        bench.look();
 
-        ActionResult<List<UpdateApplyResult>> result = action.execute(new ActionContext(Actor.console(), Source.COMMAND), null).join();
+        List<UpdateApplyResult> results = success(bench.confirm(null));
 
-        List<UpdateApplyResult> results = ((ActionResult.Success<List<UpdateApplyResult>>) result).value();
-        assertEquals(List.of(new UpdateApplyResult("UniversalAdmin", true, "2.0.0"),
-                new UpdateApplyResult("UniversalAdminDiscord", false, "1.6.0")), results);
-        assertEquals(List.of("UniversalAdmin 2.0.0"), staged);
-        assertEquals(List.of("UniversalAdmin 2.0.0"), told);
+        assertEquals(List.of(new UpdateApplyResult("UniversalAdmin", "3.0.0", null), new UpdateApplyResult("Tab", "2.1.0", null)), results);
+        assertEquals(List.of("UniversalAdmin 3.0.0", "Tab 2.1.0"), bench.downloaded);
+        assertEquals(Map.of("UniversalAdmin", "3.0.0", "Tab", "2.1.0"), bench.state.waitingForRestart());
+        assertEquals(Status.WAITING, bench.look().find("Tab").orElseThrow().status());
+    }
+
+    @Test
+    void installsOnlyThePluginThatWasNamed() {
+        UpdateBench bench = new UpdateBench("2.6.0").extension("Tab", "2.0.0", "2.1.0");
+        bench.look();
+
+        success(bench.confirm("tab"));
+
+        assertEquals(List.of("Tab 2.1.0"), bench.downloaded);
+        // The same list still offers the other one.
+        success(bench.confirm("UniversalAdmin"));
+        assertEquals(List.of("Tab 2.1.0", "UniversalAdmin 2.6.0"), bench.downloaded);
+    }
+
+    @Test
+    void whoHasNotLookedInstallsNothing() {
+        UpdateBench bench = new UpdateBench("2.6.0");
+        Actor other = Actor.player(UUID.randomUUID(), "Other", PermissionEvaluator.allowAll());
+        bench.look(other);
+
+        assertEquals(FailureReason.CONFLICT, failure(bench.confirm(null)));
+        success(bench.confirm(other, null));
+    }
+
+    @Test
+    void aListOlderThanTenMinutesInstallsNothing() {
+        UpdateBench bench = new UpdateBench("2.6.0");
+        bench.look();
+        bench.later(Duration.ofMinutes(11));
+
+        assertEquals(FailureReason.CONFLICT, failure(bench.confirm(null)));
+        assertTrue(bench.downloaded.isEmpty());
+
+        bench.look();
+        bench.later(Duration.ofMinutes(9));
+        success(bench.confirm(null));
+    }
+
+    @Test
+    void anotherReleaseByNowInstallsNothingAndIsInTheNextList() {
+        UpdateBench bench = new UpdateBench("2.6.0").extension("Tab", "2.0.0", "2.1.0");
+        bench.look();
+        bench.release("Tab", "2.1.1");
+
+        assertEquals(FailureReason.CONFLICT, failure(bench.confirm(null)));
+
+        assertTrue(bench.downloaded.isEmpty(), "not even the one that has not changed");
+        assertEquals("2.1.1", bench.look().find("Tab").orElseThrow().newest());
+        success(bench.confirm(null));
+        assertEquals(List.of("UniversalAdmin 2.6.0", "Tab 2.1.1"), bench.downloaded);
+    }
+
+    @Test
+    void namesThatOfferNothingAreAnswered() {
+        UpdateBench bench = new UpdateBench("2.5.0").extension("Tab", "2.0.0", "2.1.0", "needs-universaladmin-9.0.0.txt");
+        bench.look();
+
+        for (String plugin : new String[] {null, "UniversalAdmin", "Tab", "Vault"}) {
+            assertEquals(FailureReason.NOT_FOUND, failure(bench.confirm(plugin)), String.valueOf(plugin));
+        }
+        assertTrue(bench.downloaded.isEmpty());
+    }
+
+    @Test
+    void confirmingTwiceDownloadsOnce() {
+        UpdateBench bench = new UpdateBench("2.6.0");
+        bench.look();
+
+        success(bench.confirm(null));
+
+        assertEquals(FailureReason.NOT_FOUND, failure(bench.confirm(null)));
+        assertEquals(List.of("UniversalAdmin 2.6.0"), bench.downloaded);
+    }
+
+    @Test
+    void whatNeedsTheNewUniversalAdminBringsItAlong() {
+        UpdateBench bench = new UpdateBench("2.6.0").extension("Tab", "2.0.0", "2.1.0", "needs-universaladmin-2.6.0.txt")
+                .extension("Discord", "2.0.0", "2.2.0");
+        bench.look();
+
+        success(bench.confirm("Tab"));
+
+        assertEquals(List.of("UniversalAdmin 2.6.0", "Tab 2.1.0"), bench.downloaded);
+    }
+
+    /** Otherwise the server would start with an extension that switches itself off. */
+    @Test
+    void withoutTheNewUniversalAdminWhatNeedsItIsNotInstalledEither() {
+        UpdateBench bench = new UpdateBench("2.6.0").extension("Tab", "2.0.0", "2.1.0", "needs-universaladmin-2.6.0.txt")
+                .extension("Discord", "2.0.0", "2.2.0");
+        bench.brokenDownloads.add(UpdateBench.CORE);
+        bench.look();
+
+        List<UpdateApplyResult> results = success(bench.confirm(null));
+
+        assertEquals(List.of("Discord 2.2.0"), bench.downloaded);
+        assertEquals(List.of("UniversalAdmin", "Discord", "Tab"), results.stream().map(UpdateApplyResult::name).toList());
+        assertEquals(UpdateProblem.Reason.WRONG_CHECKSUM, results.get(0).problem().reason());
+        assertEquals(UpdateProblem.of(UpdateProblem.Reason.NEEDS_UNIVERSALADMIN, "2.6.0"), results.get(2).problem());
+        assertEquals(Map.of("Discord", "2.2.0"), bench.state.waitingForRestart());
+    }
+
+    @Test
+    void aPluginThatCannotBeAskedAgainDoesNotHoldBackTheOthers() {
+        UpdateBench bench = new UpdateBench("2.6.0").extension("Tab", "2.0.0", "2.1.0");
+        bench.look();
+        bench.fails("Tab", HttpGitHubReleaseClient.failureFor(403));
+
+        List<UpdateApplyResult> results = success(bench.confirm(null));
+
+        assertEquals(List.of("UniversalAdmin 2.6.0"), bench.downloaded);
+        assertEquals(1, results.stream().filter(result -> !result.applied()).count());
     }
 
     /** An extension's repository name with a space made the request's address invalid - and UniversalAdmin's update fail. */
     @Test
     void aPluginWithABrokenRepositoryNameDoesNotHoldBackTheOthers() {
-        UpdateTargets targets = new UpdateTargets();
-        targets.add(new UpdateTarget("UniversalAdmin", UpdateTargets.CORE_REPOSITORY, UpdateTargets.CORE_ASSET_PREFIX, "1.6.0",
-                Path.of("UniversalAdmin.jar")));
-        targets.add(new UpdateTarget("Broken", "some one/broken", "broken-", "1.0.0", Path.of("broken.jar")));
-        List<String> staged = new ArrayList<>();
-        ApplyUpdateAction action = new ApplyUpdateAction(new InlineTaskScheduler(), targets,
-                repository -> repository.contains(" ") ? new HttpGitHubReleaseClient(repository, "1.6.0")
-                        : () -> new GitHubRelease("v1.6.1", "https://example.com", false, List.of()),
-                (target, release) -> staged.add(target.name()), (name, version) -> { },
-                Logger.getLogger("ApplyUpdateActionTest"));
+        UpdateBench bench = new UpdateBench("2.6.0").extension("Bro ken", "2.0.0", "2.1.0");
+        UpdateFinder finder = new UpdateFinder(bench.scheduler, bench.targets,
+                repository -> repository.contains(" ") ? new HttpGitHubReleaseClient(repository, "2.5.0")
+                        : () -> new GitHubRelease("v2.6.0", "", false, List.of()),
+                bench.state, bench.clock, UpdateBench.LOGGER);
 
-        ActionResult<List<UpdateApplyResult>> result = action.execute(new ActionContext(Actor.console(), Source.COMMAND), null).join();
+        UpdateList list = finder.look().join();
 
-        List<UpdateApplyResult> results = ((ActionResult.Success<List<UpdateApplyResult>>) result).value();
-        assertEquals(List.of("UniversalAdmin"), staged);
-        assertTrue(results.get(1).failed());
+        assertEquals(List.of(Status.AVAILABLE, Status.UNKNOWN), list.entries().stream().map(UpdateEntry::status).toList());
     }
 
     @Test
     void theAuditLogNamesWhatWasInstalled() {
-        UpdateApplyResult installed = new UpdateApplyResult("UniversalAdmin", true, "2.1.0");
-        UpdateApplyResult current = new UpdateApplyResult("UniversalAdminTab", false, "2.0.0");
+        UpdateApplyResult installed = new UpdateApplyResult("UniversalAdmin", "2.6.0", null);
+        UpdateApplyResult failed = new UpdateApplyResult("Tab", "2.1.0", UpdateProblem.of(UpdateProblem.Reason.NO_JAR, "x"));
 
-        assertEquals("UniversalAdmin 2.1.0", ApplyUpdateAction.auditDetails(ActionResult.success(List.of(installed, current))).newValue());
-        assertNull(ApplyUpdateAction.auditDetails(ActionResult.success(List.of(current))).newValue());
+        AuditDetails both = ApplyUpdateAction.auditDetails(ActionResult.success(List.of(installed, failed)), problem -> "no jar");
+        assertEquals("UniversalAdmin 2.6.0", both.newValue());
+        assertEquals("Tab 2.1.0: no jar", both.reason());
+
+        AuditDetails none = ApplyUpdateAction.auditDetails(ActionResult.success(List.of(failed)), problem -> "no jar");
+        assertNull(none.newValue());
+        assertEquals("Tab 2.1.0: no jar", none.reason(), "it used to look like an update that worked");
     }
 
+    /** The version was all that was compared. */
     @Test
-    void aPluginWithoutAReleaseDoesNotHoldBackTheOthers() {
-        UpdateTargets targets = new UpdateTargets();
-        targets.add(new UpdateTarget("UniversalAdmin", UpdateTargets.CORE_REPOSITORY, UpdateTargets.CORE_ASSET_PREFIX, "1.6.0",
-                Path.of("UniversalAdmin.jar")));
-        targets.add(new UpdateTarget("UniversalAdminDiscord", "universaladmin-mc/universaladmin-discord", "universaladmin-discord-",
-                "1.6.0", Path.of("discord.jar")));
-        List<String> staged = new ArrayList<>();
-        ApplyUpdateAction action = new ApplyUpdateAction(new InlineTaskScheduler(), targets,
-                repository -> () -> {
-                    if (!repository.equals(UpdateTargets.CORE_REPOSITORY)) {
-                        throw new IOException("no release published yet (HTTP 404)");
-                    }
-                    return new GitHubRelease("v1.6.1", "https://example.com", false, List.of());
-                },
-                (target, release) -> staged.add(target.name() + " " + release.version()),
-                (name, version) -> { }, Logger.getLogger("ApplyUpdateActionTest"));
+    void anotherFileUnderTheSameVersionInstallsNothing() {
+        UpdateBench bench = new UpdateBench("2.6.0");
+        bench.uploadsAgain(UpdateBench.CORE, "2.6.0");
+        bench.look();
+        bench.uploadsAgain(UpdateBench.CORE, "2.6.0");
 
-        ActionResult<List<UpdateApplyResult>> result = action.execute(new ActionContext(Actor.console(), Source.COMMAND), null).join();
+        assertEquals(FailureReason.CONFLICT, failure(bench.confirm(null)));
+        assertTrue(bench.downloaded.isEmpty());
 
-        List<UpdateApplyResult> results = ((ActionResult.Success<List<UpdateApplyResult>>) result).value();
-        assertEquals(new UpdateApplyResult("UniversalAdmin", true, "1.6.1"), results.get(0));
-        assertTrue(results.get(1).failed());
-        assertEquals("no release published yet (HTTP 404)", results.get(1).failure());
-        assertEquals(List.of("UniversalAdmin 1.6.1"), staged);
+        bench.look();
+        success(bench.confirm(null));
+        assertEquals(List.of("UniversalAdmin 2.6.0"), bench.downloaded);
+    }
+
+    /** They used to wait, behind a stalled download until the restart. */
+    @Test
+    void whoConfirmsWhileADownloadIsRunningIsToldAtOnce() throws Exception {
+        UpdateBench bench = new UpdateBench("2.6.0");
+        bench.look();
+        CountDownLatch running = new CountDownLatch(1);
+        CountDownLatch finished = new CountDownLatch(1);
+        Thread somebodyElse = Thread.ofVirtual().start(() -> {
+            bench.installer.begin();
+            running.countDown();
+            try {
+                finished.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            bench.installer.finish();
+        });
+        running.await();
+
+        assertEquals(FailureReason.VALIDATION, failure(bench.confirm(null)));
+        assertTrue(bench.downloaded.isEmpty());
+
+        finished.countDown();
+        somebodyElse.join();
+        success(bench.confirm(null));
+    }
+
+    /** 2.7.0 waits together with an extension that needs it, and disappears from GitHub. */
+    @Test
+    void theUniversalAdminAnExtensionNeedsIsNotReplacedByAnOlderOne() {
+        UpdateBench bench = new UpdateBench("2.7.0").extension("Tab", "2.0.0", "2.1.0", "needs-universaladmin-2.7.0.txt");
+        bench.look();
+        success(bench.confirm(null));
+        bench.release(UpdateBench.CORE, "2.6.1");
+        bench.later(UpdateFinder.REMEMBERED.plusSeconds(1));
+
+        assertEquals(Status.WAITING, bench.look().find(UpdateBench.CORE).orElseThrow().status());
+        assertEquals(FailureReason.NOT_FOUND, failure(bench.confirm(null)));
+        assertEquals(List.of("UniversalAdmin 2.7.0", "Tab 2.1.0"), bench.downloaded);
+    }
+
+    /** The same, but the extension was installed by somebody else after the list was made. */
+    @Test
+    void norIfTheExtensionWasDownloadedMeanwhile() {
+        UpdateBench bench = new UpdateBench("2.7.0").extension("Tab", "2.0.0", "2.1.0", "needs-universaladmin-2.7.0.txt");
+        Actor other = Actor.player(UUID.randomUUID(), "Other", PermissionEvaluator.allowAll());
+        bench.look();
+        success(bench.confirm(UpdateBench.CORE));
+        bench.release(UpdateBench.CORE, "2.6.1");
+        bench.later(UpdateFinder.REMEMBERED.plusSeconds(1));
+        assertEquals(Status.AVAILABLE, bench.look().find(UpdateBench.CORE).orElseThrow().status());
+        bench.look(other);
+        success(bench.confirm(other, "Tab"));
+
+        List<UpdateApplyResult> results = success(bench.confirm(UpdateBench.CORE));
+
+        assertEquals(UpdateProblem.of(UpdateProblem.Reason.NEEDED_NEWER, "Tab"), results.getFirst().problem());
+        assertEquals(List.of("UniversalAdmin 2.7.0", "Tab 2.1.0"), bench.downloaded);
+    }
+
+    private static List<UpdateApplyResult> success(ActionResult<List<UpdateApplyResult>> result) {
+        return assertInstanceOf(ActionResult.Success.class, result, result::toString) instanceof ActionResult.Success<?> success
+                ? ((List<?>) success.value()).stream().map(UpdateApplyResult.class::cast).toList() : List.of();
+    }
+
+    private static FailureReason failure(ActionResult<List<UpdateApplyResult>> result) {
+        return assertInstanceOf(ActionResult.Failure.class, result, result::toString).reason();
     }
 }

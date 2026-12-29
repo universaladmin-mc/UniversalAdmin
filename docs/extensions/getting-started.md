@@ -186,10 +186,15 @@ public final class TicketsModule implements Module {
   staff hear about a new release, it is downloaded on its own within the
   same major version, and `/admin update` includes it. Publish your jar as a
   release asset named `myextension-<version>.jar` (tag `v<version>`), with
-  a `.sha256` next to it if you can. A new major version waits for
+  a `.sha256` next to it - without one it is not installed, and neither (since
+  2.6) if your `plugin.yml` names another version. A new major version waits for
   `/admin update`, unless the release has an asset named
   `auto-update-from-1.0.0.txt`: then every version from 1.0.0 on may be
-  replaced by it automatically (core 2.0 and newer).
+  replaced by it automatically (core 2.0 and newer). If the release needs a
+  newer UniversalAdmin than the one before, add an asset named
+  `needs-universaladmin-2.6.0.txt`: core 2.6 and newer then installs it only
+  together with, or after, that version. Only the names of these two count,
+  the files can be empty.
 - Forms (1.4): `GuiForm` asks for several values in one Paper dialog -
   text fields, sliders, checkboxes, option lists; see
   [gui-framework.md](../development/gui-framework.md#forms).

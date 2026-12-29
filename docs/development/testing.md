@@ -127,13 +127,15 @@ npm --prefix e2e test -- "temporary ban"
 | `E2E_PART` | - | `2/4` runs the second of four parts, for four machines that share the work; `database` runs the ones with a MySQL or MariaDB database, which are in none of the four |
 | `E2E_DATABASE` | an installed MariaDB, started for the run | Database for the scenarios that need one: `mysql://user:password@host:port`, see [A database](../../e2e/README.md#a-database) |
 | `E2E_MARIADB_HOME` | found on its own | Folder of a MariaDB to start for the run |
+| `E2E_TELEMETRY` | - | Folder of a built `nicki41-telemetry`, the server for the [usage statistics](../user/telemetry.md), which is a project of its own: `statistics` starts it with an empty database and needs about 20 minutes, because nothing is sped up. Without it `statistics` is skipped, in the CI as well |
 | `E2E_VERBOSE` | - | `1` prints every menu page the crawl opens |
 
 Everything a run writes is in `e2e/.server/` (git-ignored): `cache/` with the
 downloads, each checked against its published checksum, and `run/<file>/`
 with the folder of each test server, kept until the next run - `console.log`
 in there is the whole console. The servers listen on 127.0.0.1 only, run in
-offline mode and send no usage statistics. One run at a time.
+offline mode and send no usage statistics (`statistics` sends them to this
+machine). One run at a time.
 
 The [CI](../../.github/workflows/e2e.yml) runs them for every pull request on
 Minecraft 1.21.11, every week also on 1.21.7, the oldest supported version,
@@ -190,6 +192,15 @@ gives it back.
   `menu.find(...)` - never for a fixed time.
 - **Clicking** goes by the text: `menu.click(...)` in a menu,
   `player.clickText(...)` in the chat.
+- **Releases on GitHub** are made up by the scenario: `new GitHub()` from
+  [`lib/github.mjs`](../../e2e/lib/github.mjs) answers in its place for a server
+  with `server.flags = github.flags`. Nothing else is reachable from a test server.
+  Another site is a `new Sites(...)` ([`lib/sites.mjs`](../../e2e/lib/sites.mjs)).
+- **An extension** that does nothing comes from `extensionJar(...)`
+  ([`lib/extension.mjs`](../../e2e/lib/extension.mjs)), also as one of the
+  official ones or switched off.
+- **More than three minutes** for one scenario have to be asked for:
+  `scenario(title, run, { times: 3 })` is up to nine.
 - **Names of their own**: players leave after each scenario, but what is in
   the database stays.
 - **The chat protection is on**, as on every new server: a sixth message

@@ -73,7 +73,7 @@ public final class ServerModule implements Module {
             .description("Server dashboard, broadcasts, maintenance mode, and confirmed shutdown/restart.")
             .icon(new GuiIcon("command_block", "Server"))
             .menuForAnyOf(ServerHomePage.ID, ServerPermissions.VIEW, ServerPermissions.BROADCAST, ServerPermissions.MAINTENANCE,
-                    ServerPermissions.RESTART, ServerPermissions.SHUTDOWN, CorePermissions.DOCTOR)
+                    ServerPermissions.RESTART, ServerPermissions.SHUTDOWN, CorePermissions.DOCTOR, CorePermissions.UPDATE_APPLY)
             .menuOrder(30)
             .menuGroup(MenuGroup.SERVER)
             .color(GuiGlass.CYAN)

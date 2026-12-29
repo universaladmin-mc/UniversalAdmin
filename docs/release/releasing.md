@@ -100,6 +100,48 @@ version from the asset's **name** (the file is never downloaded): a server on
   see the notice about 2.x and need `/admin update` once.
 - The official extensions follow the same rule: attach
   `auto-update-from-<version>.txt` to their GitHub release.
+- One such file per release. If there are two, the stricter one counts. The same
+  goes for the two kinds below.
+
+### Extensions that need a newer UniversalAdmin
+
+An extension whose new version does not start on an older UniversalAdmin
+attaches `needs-universaladmin-<version>.txt` to its GitHub release, with the
+oldest version it runs on (the one its `UniversalAdminProvider.supports` check
+asks for). UniversalAdmin 2.6 and newer reads the asset's **name**: it installs
+the extension together with that UniversalAdmin, or not at all, and says so in
+`/admin update`. Attach it to every release from then on, not only the first
+one. Older versions of UniversalAdmin do not know the file and install the
+extension as before.
+
+### Extensions a new UniversalAdmin leaves behind
+
+The other way round, a new UniversalAdmin can be too new for an official
+extension that is installed. Name the oldest version that still runs with it in
+`gradle.properties`:
+
+```properties
+oldestExtension.tab=3.0.0
+```
+
+`release.yml` then attaches `needs-universaladmin-tab-3.0.0.txt` to the release.
+UniversalAdmin 2.6 and newer reads the asset's **name**: `/admin update` warns
+whoever runs an older version of that extension, and `update.auto-download`
+leaves this UniversalAdmin to a staff member.
+
+- Only what was tried and does not run belongs there. Without a line the update
+  list says nothing, which is not a promise that everything runs.
+- Keep the line for the whole life of the major version, a server may skip
+  releases.
+- It is for the official extensions only. Nobody can know this about the
+  extensions of others.
+
+### Extensions that are switched off
+
+An official extension that switches itself off when it starts is updated as
+well: UniversalAdmin recognizes it by its plugin name and the package of its
+main class (`OfficialExtensions`). A new official extension has to be added to
+that list, and neither of the two may ever change.
 
 ## Releasing a stable version
 

@@ -19,7 +19,6 @@ import dev.universaladmin.command.builtin.MenuCommand;
 import dev.universaladmin.command.builtin.ModulesCommand;
 import dev.universaladmin.command.builtin.ReloadCommand;
 import dev.universaladmin.command.builtin.StatusCommand;
-import dev.universaladmin.command.builtin.UpdateCommand;
 import dev.universaladmin.command.paper.ShortcutCommands;
 import dev.universaladmin.config.ConfigCompletion;
 import dev.universaladmin.config.ConfigFile;
@@ -100,15 +99,11 @@ import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.DatabaseType;
 import dev.universaladmin.storage.backup.DataBackup;
 import dev.universaladmin.storage.jdbc.JdbcStorageService;
+import dev.universaladmin.telemetry.CountedExtension;
 import dev.universaladmin.telemetry.PlayerCounts;
 import dev.universaladmin.telemetry.TelemetryBootstrap;
 import dev.universaladmin.telemetry.TelemetryEnvironment;
-import dev.universaladmin.update.ApplyUpdateAction;
-import dev.universaladmin.update.UpdateCheckBootstrap;
-import dev.universaladmin.update.UpdateDownloader;
-import dev.universaladmin.update.UpdateJoinListener;
-import dev.universaladmin.update.UpdateTarget;
-import dev.universaladmin.update.UpdateTargets;
+import dev.universaladmin.update.Updates;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -117,6 +112,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.function.Supplier;
 import java.util.logging.Filter;
@@ -189,11 +185,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
     private DefaultExtensionManager extensions;
     private BukkitPermissionSync permissionSync;
     private TelemetryBootstrap telemetry;
-    private UpdateCheckBootstrap updateChecks;
-    /** What the update check and /admin update cover - UniversalAdmin, then extensions as they register. */
-    private UpdateTargets updateTargets;
-    private UpdateCheckBootstrap.ReleaseClients releaseClients;
-    private UpdateDownloader updateDownloader;
+    private Updates updates;
     private DefaultNetworkService network;
     private GuiListener guiListener;
 
@@ -287,10 +279,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
             UniversalAdminProvider.unregister(platform);
             getServer().getServicesManager().unregisterAll(this);
         }
-        if (updateChecks != null) {
-            updateChecks.close();
-        } else if (releaseClients != null) {
-            releaseClients.close();
+        if (updates != null) {
+            updates.close();
         }
         if (telemetry != null) {
             telemetry.close();
@@ -373,12 +363,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(guiListener, this);
         PermissionRegistry permissions = new PermissionRegistry();
         permissionSync = new BukkitPermissionSync(getServer().getPluginManager(), permissions);
-        updateTargets = new UpdateTargets();
-        updateTargets.add(new UpdateTarget("UniversalAdmin", UpdateTargets.CORE_REPOSITORY, UpdateTargets.CORE_ASSET_PREFIX,
-                getPluginMeta().getVersion(), getFile().toPath()));
-        releaseClients = new UpdateCheckBootstrap.ReleaseClients(getPluginMeta().getVersion());
-        updateDownloader = new UpdateDownloader(() -> getServer().getUpdateFolderFile().toPath());
-        extensions = new DefaultExtensionManager(moduleRegistry, storage.migrations(), permissionSync, updateTargets, getLogger());
+        updates = new Updates(this, getFile().toPath(), scheduler);
+        extensions = new DefaultExtensionManager(moduleRegistry, storage.migrations(), permissionSync, updates.targets(), getLogger());
         network = createNetwork(settingsService, services);
         DefaultNetworkService networkService = network;
         DefaultAuditService auditService = new DefaultAuditService(new JdbcAuditEventRepository(storage.dataSource(), scheduler),
@@ -433,26 +419,17 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                 UPDATE_NOTIFY_PERMISSION, "Receive a notice when a new UniversalAdmin version is available",
                 dev.universaladmin.permission.PermissionDefault.OP));
         platform.permissions().register(new PermissionDefinition(
-                PermissionNode.core("update.apply"), "Download the latest UniversalAdmin and extension releases via /admin update",
+                CorePermissions.UPDATE_APPLY, "See the newest releases of UniversalAdmin and its extensions and install them via /admin update",
                 dev.universaladmin.permission.PermissionDefault.OP));
-        actions.register(ActionDefinition.builder(new ApplyUpdateAction(scheduler, updateTargets, releaseClients, updateDownloader,
-                        (name, version) -> {
-                            if (updateChecks != null) {
-                                updateChecks.service().markStaged(name, version);
-                            }
-                        }, getLogger()))
-                .permission(PermissionNode.core("update.apply"))
-                .auditDetails((input, result) -> ApplyUpdateAction.auditDetails(result))
-                .build());
         guiPages.register(new TeamHelpPage(guiFramework, messages, guiPages));
         guiPages.register(new MainMenuPage(guiFramework, messages, moduleRegistry, guiPages, platform.statusToggles(),
                 services, platform.network(), new FindPlayer(guiFramework, messages, scheduler, services)));
         registerCoreCommands(platform);
+        updates.register(platform);
         doctor = DoctorBootstrap.install(platform, new DoctorBootstrap.Sources(configFile, settingsService::unusableValues,
                 auditService::failedSave, network, new JdbcNetworkRepository(storage.dataSource(), scheduler),
                 () -> moduleManager == null ? Map.of() : moduleManager.failures(), () -> List.copyOf(switchedOffModules),
-                () -> updateChecks == null ? Map.of() : updateChecks.service().waitingForRestart(),
-                () -> updateChecks == null ? Map.of() : updateChecks.service().notDownloaded(), storage::silent));
+                updates.state()::waitingForRestart, updates.state()::notDownloaded, storage::silent));
 
         return platform;
     }
@@ -485,7 +462,6 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         commands.register(new StatusCommand(platform));
         commands.register(new ModulesCommand(platform.moduleRegistry()));
         commands.register(new ReloadCommand());
-        commands.register(new UpdateCommand());
     }
 
     private void registerBuiltInModules(ModuleManager moduleManager, SettingsService settings) {
@@ -574,6 +550,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                     // Read on the main thread by TelemetryService - counts only,
                     // never player identities.
                     () -> new PlayerCounts(getServer().getOnlinePlayers().size(), getServer().getMaxPlayers()),
+                    () -> updates.targets().all().stream().map(CountedExtension::of).flatMap(Optional::stream).toList(),
                     randomGenerator(),
                     getLogger());
         } catch (RuntimeException e) {
@@ -594,22 +571,14 @@ public final class UniversalAdminPlugin extends JavaPlugin {
 
     /**
      * Starts the background "is a newer UniversalAdmin release out" check -
-     * see {@link UpdateCheckBootstrap} for the background timer and {@code
-     * ApplyUpdateAction} (registered in {@link #bootstrapCore}) for what
-     * {@code /admin update} itself does. Wrapped the same way {@link
-     * #startTelemetry} is: this must never be able to affect a server that
-     * has otherwise started fine.
+     * see {@link Updates}. Wrapped the same way {@link #startTelemetry} is:
+     * this must never be able to affect a server that has otherwise started
+     * fine.
      */
     private void startUpdateChecks(UniversalAdmin platform) {
         platform.alerts().register(UPDATE_ALERT);
         try {
-            updateChecks = UpdateCheckBootstrap.start(
-                    platform.settings(), platform.scheduler(), updateTargets, releaseClients, updateDownloader,
-                    platform.notifications(), platform.messages(), UPDATE_ALERT, randomGenerator(),
-                    getLogger());
-            getServer().getPluginManager().registerEvents(new UpdateJoinListener(this,
-                    () -> updateChecks == null ? null : updateChecks.service(), platform.alerts(), UPDATE_ALERT,
-                    platform.messages()), this);
+            updates.start(platform, UPDATE_ALERT, randomGenerator());
         } catch (RuntimeException e) {
             getLogger().log(Level.WARNING,
                     "Update checks could not be started. The server is unaffected; "

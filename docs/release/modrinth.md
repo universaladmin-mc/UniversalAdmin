@@ -163,7 +163,7 @@ You can write your own: [Writing an extension](https://universaladmin-mc.github.
 
 ## Usage statistics
 
-UniversalAdmin reports anonymous usage statistics every 30 to 45 minutes: a random installation id, the versions of the plugin, Minecraft and Java, and the number of online and maximum players. No names, no chat, no addresses, no list of plugins. `telemetry.enabled: false` in the `config.yml` switches it off completely. [Exactly what is sent](https://universaladmin-mc.github.io/UniversalAdmin/user/telemetry/)
+UniversalAdmin reports anonymous usage statistics every 30 to 45 minutes: a random installation id, the versions of the plugin, Minecraft and Java, and the number of online and maximum players. Since 2.6 it reports the same for each of its extensions listed above, one by one and with another random id. No names, no chat, no addresses, no list of plugins. `telemetry.enabled: false` in the `config.yml` switches all of it off. [Exactly what is sent](https://universaladmin-mc.github.io/UniversalAdmin/user/telemetry/)
 
 ## Links
 

@@ -1,12 +1,5 @@
 package dev.universaladmin.update;
 
-import dev.universaladmin.localization.ComponentMessages;
-import dev.universaladmin.localization.LocaleScope;
-import dev.universaladmin.localization.MessageService;
-import dev.universaladmin.notification.AlertKind;
-import dev.universaladmin.notification.StaffAlerts;
-import java.util.List;
-import java.util.function.Supplier;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -24,34 +17,23 @@ public final class UpdateJoinListener implements Listener {
     private static final long DELAY_TICKS = 60;
 
     private final Plugin plugin;
-    private final Supplier<UpdateCheckService> service;
-    private final StaffAlerts alerts;
-    private final AlertKind alert;
-    private final MessageService messages;
+    private final UpdateNotices notices;
 
-    /** @param service the running update check, {@code null} while there is none */
-    public UpdateJoinListener(Plugin plugin, Supplier<UpdateCheckService> service, StaffAlerts alerts, AlertKind alert,
-            MessageService messages) {
+    public UpdateJoinListener(Plugin plugin, UpdateNotices notices) {
         this.plugin = plugin;
-        this.service = service;
-        this.alerts = alerts;
-        this.alert = alert;
-        this.messages = messages;
+        this.notices = notices;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        if (!alerts.wants(player, alert)) {
+        if (!notices.wants(player)) {
             return;
         }
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-            UpdateCheckService checks = service.get();
-            if (checks == null || !player.isOnline()) {
-                return;
+            if (player.isOnline()) {
+                notices.tell(player);
             }
-            List<String> notices = LocaleScope.call(messages.localeOf(player), checks::pendingNotices);
-            notices.forEach(notice -> player.sendMessage(ComponentMessages.render(notice)));
         }, DELAY_TICKS);
     }
 }
