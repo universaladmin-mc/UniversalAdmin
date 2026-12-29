@@ -35,6 +35,11 @@ class RankRightsTest {
      */
     private static final Set<String> IN_NO_RANK = Set.of(
             "universaladmin.reports.create", // everybody has it
+            // Staff write like everybody else, unless the owner decides otherwise.
+            "universaladmin.chat.protection.bypass", "universaladmin.chat.protection.bypass.advertising",
+            "universaladmin.chat.protection.bypass.words", "universaladmin.chat.protection.bypass.flood",
+            "universaladmin.chat.protection.bypass.repeat", "universaladmin.chat.protection.bypass.stretched-letters",
+            "universaladmin.chat.protection.bypass.caps",
             "uarank.helper", "uarank.moderator", "uarank.admin", "uarank.owner", "uarank.every-permission");
 
     @Test

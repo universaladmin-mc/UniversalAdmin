@@ -2,6 +2,8 @@ helper universaladmin.menu.open
 helper universaladmin.reports.view
 helper universaladmin.reports.manage
 helper universaladmin.chat.staff
+helper universaladmin.chat.protection.notify
+helper universaladmin.chat.protection.violations
 helper universaladmin.moderation.use
 helper universaladmin.moderation.view
 helper universaladmin.moderation.notify
@@ -23,6 +25,8 @@ moderator universaladmin.menu.open
 moderator universaladmin.reports.view
 moderator universaladmin.reports.manage
 moderator universaladmin.chat.staff
+moderator universaladmin.chat.protection.notify
+moderator universaladmin.chat.protection.violations
 moderator universaladmin.moderation.use
 moderator universaladmin.moderation.view
 moderator universaladmin.moderation.notify
@@ -54,6 +58,7 @@ moderator universaladmin.moderation.collision
 moderator universaladmin.reports.bypass-limits
 moderator universaladmin.chat.manage
 moderator universaladmin.chat.bypass
+moderator universaladmin.chat.protection.view
 moderator universaladmin.nick.see
 moderator universaladmin.players.inventory.view
 moderator universaladmin.players.enderchest.view
@@ -68,6 +73,8 @@ admin universaladmin.menu.open
 admin universaladmin.reports.view
 admin universaladmin.reports.manage
 admin universaladmin.chat.staff
+admin universaladmin.chat.protection.notify
+admin universaladmin.chat.protection.violations
 admin universaladmin.moderation.use
 admin universaladmin.moderation.view
 admin universaladmin.moderation.notify
@@ -99,6 +106,7 @@ admin universaladmin.moderation.collision
 admin universaladmin.reports.bypass-limits
 admin universaladmin.chat.manage
 admin universaladmin.chat.bypass
+admin universaladmin.chat.protection.view
 admin universaladmin.nick.see
 admin universaladmin.players.inventory.view
 admin universaladmin.players.enderchest.view
@@ -115,6 +123,7 @@ admin universaladmin.ranks.view
 admin universaladmin.ranks.forget
 admin universaladmin.moderation.alts.forget
 admin universaladmin.bypass.alt-check
+admin universaladmin.chat.protection.manage
 admin universaladmin.nick.use
 admin universaladmin.nick.others
 admin universaladmin.players.ip
@@ -165,6 +174,8 @@ owner universaladmin.menu.open
 owner universaladmin.reports.view
 owner universaladmin.reports.manage
 owner universaladmin.chat.staff
+owner universaladmin.chat.protection.notify
+owner universaladmin.chat.protection.violations
 owner universaladmin.moderation.use
 owner universaladmin.moderation.view
 owner universaladmin.moderation.notify
@@ -196,6 +207,7 @@ owner universaladmin.moderation.collision
 owner universaladmin.reports.bypass-limits
 owner universaladmin.chat.manage
 owner universaladmin.chat.bypass
+owner universaladmin.chat.protection.view
 owner universaladmin.nick.see
 owner universaladmin.players.inventory.view
 owner universaladmin.players.enderchest.view
@@ -212,6 +224,7 @@ owner universaladmin.ranks.view
 owner universaladmin.ranks.forget
 owner universaladmin.moderation.alts.forget
 owner universaladmin.bypass.alt-check
+owner universaladmin.chat.protection.manage
 owner universaladmin.nick.use
 owner universaladmin.nick.others
 owner universaladmin.players.ip

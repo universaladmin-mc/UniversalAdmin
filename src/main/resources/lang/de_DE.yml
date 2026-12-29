@@ -2841,6 +2841,7 @@ chat:
       words: "<yellow>Verbotene Wörter"
       words-count: "<gray>Einträge: <white>{0}"
       words-hint: "<dark_gray>Klick: ansehen und ändern"
+      words-look: "<dark_gray>Klick: ansehen"
       words-title: "<gold>Verbotene Wörter"
       words-add: "<green>Wort hinzufügen"
       words-add-hint: "<gray>Gilt sofort."

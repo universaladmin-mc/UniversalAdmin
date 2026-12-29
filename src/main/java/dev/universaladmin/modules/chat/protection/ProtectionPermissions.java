@@ -12,7 +12,11 @@ import org.bukkit.permissions.Permissible;
 /** Permission nodes of the chat protection. */
 public final class ProtectionPermissions {
 
-    /** Change rules and the word list, see the violations. */
+    /** See what the rules found. */
+    public static final PermissionNode VIOLATIONS = PermissionNode.core("chat.protection.violations");
+    /** Look at the rules and the word list, and test what they do to a text. */
+    public static final PermissionNode VIEW = PermissionNode.core("chat.protection.view");
+    /** Change rules and the word list; comes with the two above. */
     public static final PermissionNode MANAGE = PermissionNode.core("chat.protection.manage");
     /** Be told when a rule that tells staff found something. */
     public static final PermissionNode NOTIFY = PermissionNode.core("chat.protection.notify");
@@ -24,7 +28,9 @@ public final class ProtectionPermissions {
 
     public static List<PermissionDefinition> all() {
         List<PermissionDefinition> all = new ArrayList<>(List.of(
-                new PermissionDefinition(MANAGE, "Change the chat protection and see its violations", PermissionDefault.OP),
+                new PermissionDefinition(VIOLATIONS, "See violations of the chat rules", PermissionDefault.OP),
+                new PermissionDefinition(VIEW, "Look at the chat rules and test them", PermissionDefault.OP),
+                new PermissionDefinition(MANAGE, "Change the chat protection and see its violations", PermissionDefault.OP, Set.of(VIOLATIONS, VIEW)),
                 new PermissionDefinition(NOTIFY, "Be told about violations of the chat rules", PermissionDefault.OP),
                 new PermissionDefinition(BYPASS, "Write without being checked by the chat protection", PermissionDefault.OP)));
         for (ProtectionRule rule : ProtectionRule.values()) {

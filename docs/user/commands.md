@@ -108,10 +108,10 @@ played on another server.
 | `/admin chat clear` | - | `chat.manage` | Clear the chat for everyone without `chat.bypass` |
 | `/admin chat status` | - | `chat.manage` | Lock and slow-mode state |
 | `/admin filter on\|off` | - | `chat.protection.manage` | Switch the [chat protection](modules/chat.md#chat-protection) on or off |
-| `/admin filter [status]` | - | `chat.protection.manage` | The rules of the [chat protection](modules/chat.md#chat-protection) |
-| `/admin filter test <text>` | - | `chat.protection.manage` | Which rules would react to a text, and why |
+| `/admin filter [status]` | - | `chat.protection.view` | The rules of the [chat protection](modules/chat.md#chat-protection) |
+| `/admin filter test <text>` | - | `chat.protection.view` | Which rules would react to a text, and why |
 | `/admin filter add\|remove <word>` | - | `chat.protection.manage` | Change the list of blocked words |
-| `/admin filter list` | - | `chat.protection.manage` | Show the list of blocked words |
+| `/admin filter list` | - | `chat.protection.view` | Show the list of blocked words |
 
 Staff can also start a chat message with `#` to send it to staff chat
 (`chat.staff-chat.prefix`).

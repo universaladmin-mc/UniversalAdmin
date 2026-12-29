@@ -2844,6 +2844,7 @@ chat:
       words: "<yellow>Blocked words"
       words-count: "<gray>Entries: <white>{0}"
       words-hint: "<dark_gray>Click: show and change"
+      words-look: "<dark_gray>Click: show"
       words-title: "<gold>Blocked words"
       words-add: "<green>Add a word"
       words-add-hint: "<gray>Applies at once."

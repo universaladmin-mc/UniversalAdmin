@@ -196,6 +196,8 @@ universaladmin.menu.open
 universaladmin.reports.view
 universaladmin.reports.manage
 universaladmin.chat.staff
+universaladmin.chat.protection.notify
+universaladmin.chat.protection.violations
 universaladmin.moderation.use
 universaladmin.moderation.view
 universaladmin.moderation.notify
@@ -232,6 +234,7 @@ universaladmin.moderation.collision
 universaladmin.reports.bypass-limits
 universaladmin.chat.manage
 universaladmin.chat.bypass
+universaladmin.chat.protection.view
 universaladmin.nick.see
 universaladmin.players.inventory.view
 universaladmin.players.enderchest.view
@@ -253,6 +256,7 @@ universaladmin.ranks.view
 universaladmin.ranks.forget
 universaladmin.moderation.alts.forget
 universaladmin.bypass.alt-check
+universaladmin.chat.protection.manage
 universaladmin.nick.use
 universaladmin.nick.others
 universaladmin.players.ip
