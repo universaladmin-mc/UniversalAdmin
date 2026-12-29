@@ -202,6 +202,9 @@ public final class TicketsModule implements Module {
   player carries, `services().get(InventoryBackups.class)` stores it, so
   staff can give it back; `PlayerStatus#ownInventory` says whether what a
   player carries is theirs, or the tools of staff mode.
+- What a mute stops besides the chat (2.2): `PlayerStatus#muteBlocksCommand`
+  and `#muteBlocksWriting` - for a plugin that looks at commands, signs or
+  books before the mute does.
 - `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
   in a later version. From 2.0 on the API has the version of UniversalAdmin.
   Do not compare the constant `API_VERSION` yourself: the compiler copies it

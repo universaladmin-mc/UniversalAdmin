@@ -219,7 +219,8 @@ Full detail: [docs/development/settings.md](../development/settings.md).
   install themselves. A new option that would do so goes on the list
   `ConfigCompletion.UPDATE_VALUES`: an existing `config.yml` then gets it
   switched off, and the console says once how to switch it on
-  ([ADR 0036](../architecture/decisions/0036-staff-ranks.md)).
+  ([ADR 0031](../architecture/decisions/0031-chat-protection.md),
+  [ADR 0036](../architecture/decisions/0036-staff-ranks.md)).
 
 ## Module Lifecycle
 

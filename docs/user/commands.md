@@ -55,7 +55,7 @@ permission listed is checked by the action itself, not just by the command.
 | `/admin history <player> [page]` | `/history` | `moderation.view` | Full punishment history with ids |
 | `/admin alts <player> [forget]` | - | `moderation.alts` (`forget`: `moderation.alts.forget`) | Possible alts - accounts from the same address (opt-in, see [moderation.md](modules/moderation.md#alt-detection)) |
 | `/admin check <player>` | `/checkban` | `moderation.view` | Banned / muted / frozen right now? |
-| `/admin moderate <player>` | - | `moderation.use` | Opens the punishment wizard GUI (also `/punish <player>`) |
+| `/admin moderate <player> [mute]` | - | `moderation.use` | Opens the punishment wizard GUI (also `/punish <player>`); with `mute` straight the mute form |
 | `/admin notes <player> [add <text>]` · `/admin notes remove <id>` | - | `moderation.notes` | Staff notes about a player |
 | `/admin vanish` | `/vanish`, `/v` | `moderation.vanish` | Toggle your vanish |
 | `/admin godmode` | `/god` | `moderation.godmode` | Toggle your godmode |
@@ -107,6 +107,11 @@ played on another server.
 | `/admin chat slow <duration\|off>` | - | `chat.manage` | One message per player per interval |
 | `/admin chat clear` | - | `chat.manage` | Clear the chat for everyone without `chat.bypass` |
 | `/admin chat status` | - | `chat.manage` | Lock and slow-mode state |
+| `/admin filter on\|off` | - | `chat.protection.manage` | Switch the [chat protection](modules/chat.md#chat-protection) on or off |
+| `/admin filter [status]` | - | `chat.protection.manage` | The rules of the [chat protection](modules/chat.md#chat-protection) |
+| `/admin filter test <text>` | - | `chat.protection.manage` | Which rules would react to a text, and why |
+| `/admin filter add\|remove <word>` | - | `chat.protection.manage` | Change the list of blocked words |
+| `/admin filter list` | - | `chat.protection.manage` | Show the list of blocked words |
 
 Staff can also start a chat message with `#` to send it to staff chat
 (`chat.staff-chat.prefix`).
@@ -129,7 +134,7 @@ Details: [Nick](modules/nick.md).
 |---|---|---|---|
 | `/admin backups [player]` | `/invbackups` | `backups.view` | The backups of a player, or the newest of everybody (console: a list) |
 | `/admin backup <player>` | - | `backups.create` | Back up what a player carries right now |
-| `/admin restore <player> [id\|last\|death] [all\|inventory\|enderchest\|xp]` | - | `backups.restore` | Give a backup back - at once, or when they join; without an id: show which there are |
+| `/admin restore <player> [id\|last\|death] [all\|inventory\|enderchest\|xp]` | - | `backups.restore` | Give a backup back - at once, or when they join; without an id: show which there are (needs `backups.view`) |
 
 A backup that was restored before needs `confirm` at the end. Details:
 [Inventory backups](modules/backups.md).

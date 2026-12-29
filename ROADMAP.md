@@ -149,12 +149,16 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
 - [x] For extensions: a say in who may act against whom
       ([ADR 0035](docs/architecture/decisions/0035-guards-in-the-action-pipeline.md))
 
+## Done - 2.2.0
+
+- [x] **Chat protection**: spam, advertising, word list and capitals, with
+      steps from a warning to a mute
+      ([ADR 0031](docs/architecture/decisions/0031-chat-protection.md))
+
 ## Next - 2.x
 
 New features release by release, no breaking changes.
 
-- [ ] **Chat protection**: spam, advertising, word list and capitals, with
-      steps from a warning to a mute
 - [ ] **Staff ranks**: a helper cannot punish an admin, and one permission
       sets up a whole role
 - [ ] **Schedule**: announcements, restarts and commands at set times

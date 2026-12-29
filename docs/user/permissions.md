@@ -78,6 +78,12 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.chat.staff` | op | Read and write staff chat |
 | `universaladmin.chat.manage` | op | Lock, slow mode, clear chat |
 | `universaladmin.chat.bypass` | op | Chat while locked/slowed; history survives a clear |
+| `universaladmin.chat.protection.notify` | op | Be told when a rule found something |
+| `universaladmin.chat.protection.violations` | op | See who broke a rule, with the text (profile, list) |
+| `universaladmin.chat.protection.view` | op | Look at the rules and the blocked words, `/admin filter status`, `list` and `test` |
+| `universaladmin.chat.protection.manage` | op | Change the chat protection and the blocked words; comes with the two above |
+| `universaladmin.chat.protection.bypass` | op | Write without being checked by the chat protection |
+| `universaladmin.chat.protection.bypass.<rule>` | op | The same for one rule: `advertising`, `words`, `flood`, `repeat`, `stretched-letters`, `caps` |
 | **Nick** | | |
 | `universaladmin.nick.use` | op | Nick yourself |
 | `universaladmin.nick.others` | op | End other players' nicks |
@@ -85,7 +91,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | **Inventory backups** | | |
 | `universaladmin.backups.view` | op | See inventory backups and what is in them |
 | `universaladmin.backups.create` | op | Take a backup by hand |
-| `universaladmin.backups.restore` | op | Restore a backup or a part of it, cancel a waiting restore |
+| `universaladmin.backups.restore` | op | Restore a backup or a part of it, cancel a waiting restore, hear when one did not work out |
 | `universaladmin.backups.take` | op | Give a player single items out of a backup |
 | `universaladmin.backups.teleport` | op | Teleport to where a backup was taken |
 | **Server** | | |

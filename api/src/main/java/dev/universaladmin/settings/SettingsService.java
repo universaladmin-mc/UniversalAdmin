@@ -41,7 +41,7 @@ public interface SettingsService {
         throw new UnsupportedOperationException("These settings are read-only");
     }
 
-    /** Removes the setting from {@code config.yml}, so its default applies again - same rules as {@link #set}. */
+    /** Puts the setting back to its default - same rules as {@link #set}. */
     default SettingChange reset(String configPath) {
         throw new UnsupportedOperationException("These settings are read-only");
     }

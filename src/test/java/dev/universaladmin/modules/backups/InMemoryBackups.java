@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -18,8 +19,15 @@ final class InMemoryBackups implements BackupRepository, RestoreOrderRepository 
 
     private final Map<Long, Row> rows = new HashMap<>();
     final Map<UUID, RestoreOrder> orders = new HashMap<>();
+    private final Map<Long, Map<String, Handout>> handouts = new HashMap<>();
+    /** Who is giving an order out right now. */
+    private final Map<UUID, String> runningOn = new HashMap<>();
     private long nextId = 1;
+    long largest = Long.MAX_VALUE;
+    /** Nothing can be stored any more. */
     boolean broken;
+    /** The server stops - or the database is gone - right after the player received a waiting restore. */
+    boolean cannotFinish;
 
     List<BackupSummary> all() {
         return newestFirst(null, null);
@@ -30,7 +38,14 @@ final class InMemoryBackups implements BackupRepository, RestoreOrderRepository 
                 .filter(summary -> playerId == null || summary.playerId().equals(playerId))
                 .filter(summary -> cause == null || summary.cause() == cause).toList());
         found.sort(Comparator.comparingLong(BackupSummary::id).reversed());
+        found.replaceAll(this::withHandouts);
         return found;
+    }
+
+    private BackupSummary withHandouts(BackupSummary of) {
+        int times = handouts.getOrDefault(of.id(), Map.of()).values().stream().mapToInt(Handout::times).sum();
+        return new BackupSummary(of.id(), of.playerId(), of.playerName(), of.cause(), of.createdAt(), of.place(), of.vitals(),
+                of.counts(), of.death(), of.takenBy(), of.restores(), of.restoredAt(), of.restoredBy(), times);
     }
 
     @Override
@@ -50,7 +65,7 @@ final class InMemoryBackups implements BackupRepository, RestoreOrderRepository 
 
     @Override
     public CompletableFuture<Optional<BackupSummary>> findById(long id) {
-        return CompletableFuture.completedFuture(Optional.ofNullable(rows.get(id)).map(Row::summary));
+        return CompletableFuture.completedFuture(Optional.ofNullable(rows.get(id)).map(Row::summary).map(this::withHandouts));
     }
 
     @Override
@@ -67,7 +82,8 @@ final class InMemoryBackups implements BackupRepository, RestoreOrderRepository 
     @Override
     public CompletableFuture<Boolean> markRestored(BackupSummary backup, String by, Instant at) {
         Row row = rows.get(backup.id());
-        if (row == null || row.summary().restores() != backup.restores()) {
+        if (row == null || row.summary().restores() != backup.restores()
+                || withHandouts(row.summary()).handedOut() != backup.handedOut()) {
             return CompletableFuture.completedFuture(false);
         }
         put(row, backup.restores() + 1, at, by);
@@ -90,18 +106,64 @@ final class InMemoryBackups implements BackupRepository, RestoreOrderRepository 
 
     private static BackupSummary copy(BackupSummary of, long id, int restores, Instant at, String by) {
         return new BackupSummary(id, of.playerId(), of.playerName(), of.cause(), of.createdAt(), of.place(), of.vitals(),
-                of.counts(), of.death(), of.takenBy(), restores, at, by);
-    }
-
-    void delete(long id) {
-        rows.remove(id);
+                of.counts(), of.death(), of.takenBy(), restores, at, by, 0);
     }
 
     @Override
-    public CompletableFuture<Integer> prune(UUID playerId, BackupCause cause, int keep) {
-        List<BackupSummary> surplus = newestFirst(playerId, cause).stream().skip(keep).toList();
-        surplus.forEach(summary -> rows.remove(summary.id()));
-        return CompletableFuture.completedFuture(surplus.size());
+    public CompletableFuture<Long> largest() {
+        return CompletableFuture.completedFuture(largest);
+    }
+
+    @Override
+    public CompletableFuture<List<Handout>> handouts(long id) {
+        return CompletableFuture.completedFuture(List.copyOf(handouts.getOrDefault(id, Map.of()).values()));
+    }
+
+    @Override
+    public CompletableFuture<Boolean> markHandedOut(BackupSummary backup, Handout next, Handout before) {
+        Row row = rows.get(backup.id());
+        Handout now = handouts.getOrDefault(backup.id(), Map.of()).get(slot(next));
+        boolean asSeen = before == null ? now == null : now != null && now.times() == before.times();
+        if (row == null || row.summary().restores() != backup.restores() || !asSeen) {
+            return CompletableFuture.completedFuture(false);
+        }
+        handouts.computeIfAbsent(backup.id(), ignored -> new HashMap<>()).put(slot(next), next);
+        return CompletableFuture.completedFuture(true);
+    }
+
+    @Override
+    public CompletableFuture<Void> unmarkHandedOut(BackupSummary backup, Handout next, Handout before) {
+        if (before == null) {
+            handouts.get(backup.id()).remove(slot(next), next);
+        } else {
+            handouts.get(backup.id()).replace(slot(next), next, before);
+        }
+        return CompletableFuture.completedFuture(null);
+    }
+
+    private static String slot(Handout handout) {
+        return (handout.enderChest() ? "e" : "i") + handout.slot();
+    }
+
+    @Override
+    public CompletableFuture<Void> delete(long id) {
+        rows.remove(id);
+        return CompletableFuture.completedFuture(null);
+    }
+
+    @Override
+    public CompletableFuture<Integer> prune(UUID playerId, BackupCause cause, int keep, long mostBytes) {
+        int before = rows.size();
+        newestFirst(playerId, cause).stream().skip(keep).forEach(summary -> rows.remove(summary.id()));
+        long bytes = 0;
+        for (BackupSummary summary : newestFirst(playerId, null)) {
+            boolean newest = bytes == 0;
+            bytes += rows.get(summary.id()).stored().size();
+            if (mostBytes > 0 && bytes > mostBytes && !newest) {
+                rows.remove(summary.id());
+            }
+        }
+        return CompletableFuture.completedFuture(before - rows.size());
     }
 
     @Override
@@ -122,7 +184,46 @@ final class InMemoryBackups implements BackupRepository, RestoreOrderRepository 
     }
 
     @Override
-    public CompletableFuture<Boolean> remove(RestoreOrder order) {
+    public CompletableFuture<Boolean> claim(RestoreOrder order, String server) {
+        boolean mine = order.equals(orders.get(order.playerId())) && runningOn.getOrDefault(order.playerId(), server).equals(server);
+        if (mine) {
+            runningOn.put(order.playerId(), server);
+        }
+        return CompletableFuture.completedFuture(mine);
+    }
+
+    @Override
+    public CompletableFuture<Void> release(RestoreOrder order, String server) {
+        runningOn.remove(order.playerId(), server);
+        return CompletableFuture.completedFuture(null);
+    }
+
+    @Override
+    public CompletableFuture<Void> releaseAll(String server) {
+        runningOn.values().removeIf(server::equals);
+        return CompletableFuture.completedFuture(null);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> remove(RestoreOrder order, Set<String> others) {
+        if (others.contains(runningOn.getOrDefault(order.playerId(), ""))) {
+            return CompletableFuture.completedFuture(false);
+        }
+        runningOn.remove(order.playerId());
         return CompletableFuture.completedFuture(orders.remove(order.playerId(), order));
+    }
+
+    @Override
+    public CompletableFuture<Boolean> finish(RestoreOrder order, Instant at) {
+        if (cannotFinish) {
+            return CompletableFuture.failedFuture(new IllegalStateException("database is gone"));
+        }
+        runningOn.remove(order.playerId());
+        boolean mine = orders.remove(order.playerId(), order);
+        Row row = rows.get(order.backupId());
+        if (mine && row != null) {
+            put(row, row.summary().restores() + 1, at, order.requestedBy());
+        }
+        return CompletableFuture.completedFuture(mine);
     }
 }

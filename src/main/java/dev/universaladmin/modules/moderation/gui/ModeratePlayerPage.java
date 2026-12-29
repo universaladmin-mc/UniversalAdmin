@@ -105,6 +105,30 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
         new ModeratePlayerPage(ctx, targetId, targetName, clickCtx.page()).onTypeSelected(clickCtx, type);
     }
 
+    /**
+     * The mute form on its own - for {@code /admin moderate <player> mute},
+     * behind the buttons of a chat message. Back to the game when it is done.
+     */
+    public static void openMuteForm(ModerationGuiContext ctx, Player viewer, UUID targetId, String targetName) {
+        WizardType type = viewer.hasPermission(ModerationPermissions.TEMPMUTE.value()) ? WizardType.TEMP_MUTE : WizardType.MUTE;
+        if (!viewer.hasPermission(type.permission.value())) {
+            new ModeratePlayerPage(ctx, targetId, targetName).open(viewer);
+            return;
+        }
+        GuiPage game = new GuiPage() {
+            @Override
+            public GuiPageId id() {
+                return ID;
+            }
+
+            @Override
+            public void open(Player player) {
+                player.closeInventory();
+            }
+        };
+        new ModeratePlayerPage(ctx, targetId, targetName, game).promptDetails(viewer, type);
+    }
+
     private void back(Player viewer) {
         (returnTo != null ? returnTo : this).open(viewer);
     }

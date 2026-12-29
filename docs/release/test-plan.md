@@ -157,13 +157,33 @@ settings, issue some bans, then upgrade):
 - [ ] `#hello` → staff chat; `/sc` toggles mode (everything goes to staff
       chat) and back.
 - [ ] `/admin chat lock` → Player can't chat (message), Admin can; unlock.
-- [ ] `/admin chat slow 10s` → Player can send one message per 10s; `slow off`.
+- [ ] `/admin chat slow 10s` → Player can send one message per 10s, and right
+      after one the chat protection stopped; `slow off`.
 - [ ] `/admin chat clear` → Player's chat is cleared, Admin's not; everyone
       sees who cleared it.
 - [ ] Chat GUI buttons do the same.
 - [ ] Muted player: muted message; muted staff can still use staff chat.
 - [ ] With a chat-format plugin (e.g. LPC/ChatControl) installed: staff chat
       and lock still work, nothing is double-sent.
+- [ ] Update from a version without chat protection, `config.yml` kept → the
+      console names it once, `chat.protection.enabled: false`, players write
+      as before; `/admin` → Chat shows it as off, one click switches it on. A
+      new installation has it on and says nothing.
+- [ ] Chat protection, [Player] without operator rights: `join example . com`
+      → not sent, reason with [Edit]; [A] reads the text with [Mute] (opens
+      the mute form) and [Profile]. The same with `/msg`, `/minecraft:msg` and
+      `/me`, on a sign, in a book and as a name on an anvil.
+- [ ] `/admin filter add badword`, then `b4dw0rd` in the chat → everyone else
+      reads stars, and hovering the message does not show the original.
+- [ ] A message in capital letters → lower case; the same message a fourth
+      time → not sent; seven messages at once → five arrive.
+- [ ] Chat protection, muted [Player]: `/msg <name> example.com`, a sign and a
+      book with it → only the mute answers, `/admin filter` and the list of
+      violations know nothing of it.
+- [ ] Chat protection menu: left-click switches a rule, right-click opens its
+      form, the last violations open the profile.
+- [ ] `punish.after: 3` with the template `spam` → the third violation
+      punishes, `/history` says by Chat protection.
 
 ## 9. Players
 
@@ -481,9 +501,20 @@ survival.
       asks for `confirm`.
 - [ ] Click a single item → Player gets a copy, Admin does not. With a full
       inventory → refused.
+- [ ] The item now says who gave it out; a second click asks first, also with
+      `gui.confirmations` off. **Restore everything** warns about it, the
+      command asks for `confirm`. Two admins clicking the same item → once.
 - [ ] Player offline: restore → "when they join"; the page shows it waiting,
       a click cancels it. Restore again, Player joins → the items arrive
       after about two seconds, once.
+- [ ] A plugin item that changes every tick in the inventory, a restore
+      waiting → three rounds, then one message to staff; windows stay open, no
+      "Before a restore" is left behind, the restore still waits.
+- [ ] Kill the server process while a restore is waiting and right after it
+      arrived → after the restart Player has everything exactly once.
+- [ ] Player vanished, Helper without `bypass.vanish` → no **Back up now**, no
+      backup newer than the join, a restore says "when they join" and does not
+      happen before that.
 - [ ] `/admin clearinv Player confirm` → "Before the inventory was cleared"
       is there and brings everything back.
 - [ ] Admin enters staff mode → "Before staff mode" shows the real

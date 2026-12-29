@@ -7,6 +7,39 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-29
+
+The chat keeps itself clean.
+
+### Added
+
+- **Chat protection** against advertising, blocked words, too many and
+  repeated messages, stretched letters and shouting - in the chat, `/msg` and
+  `/me`, on signs, in books and item names. Each rule can be switched, tuned
+  and tested (`/admin filter test <text>`) in `/admin` → **Chat** → **Chat
+  protection**.
+- Whoever keeps breaking a rule can be punished with a punishment template, step
+  by step (off by default). The violations of a player are on their profile.
+- Your own words and regular expressions go into `blocked-words.txt`. A slow
+  expression cannot hold up the server, and staff are told when one is
+  switched off.
+- **On a server that is updated it is switched off** until you turn it on with
+  `/admin filter on` or in the menu; a new server starts with it. See
+  [Chat protection](docs/user/modules/chat.md#chat-protection).
+
+### Fixed
+
+- A menu you have already closed no longer opens again when the action behind
+  its button finishes later, e.g. because the database is slow. It also no
+  longer replaces another menu or a chest opened in the meantime.
+
+### For extension developers
+
+- `PlayerStatus#muteBlocksCommand` and `#muteBlocksWriting` tell what a mute
+  already stops.
+- `GuiActions#ifStillThere` runs something only if the player is still on the
+  page they were on; `GuiActions#runAndReport` does that on its own now.
+
 ## [2.1.0] - 2026-12-29
 
 What a player lost can be given back.
@@ -22,11 +55,15 @@ What a player lost can be given back.
   experience, or single items. What the player carried until then is backed up
   first, so a wrong restore can be undone.
 - Works for offline players: the restore waits until they join and can be
-  cancelled until then.
+  cancelled until then. It survives a crash and arrives once; if it cannot be
+  done, staff are told and it is tried again at the next join.
+- What was already given back is marked, and giving it a second time asks
+  first.
 - `/admin backup <player>` takes a backup by hand, `/admin backups <player>`
   (`/invbackups`) lists them. New permissions `universaladmin.backups.view`,
   `.create`, `.restore`, `.take` and `.teleport`; new settings under `backups`
-  in `config.yml`, including how many are kept and for how long. See
+  in `config.yml`, including how many are kept, for how long and up to which
+  size (50 MB per player). See
   [Inventory backups](docs/user/modules/backups.md).
 
 ### Fixed

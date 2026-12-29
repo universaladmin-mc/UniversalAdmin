@@ -36,6 +36,10 @@ public final class ConfigCompletion {
 
     /** What an update leaves switched off until somebody wants it. */
     static final List<UpdateValue> UPDATE_VALUES = List.of(
+            new UpdateValue("chat.protection.enabled", false, "modules.chat",
+                    "New: chat protection against advertising, blocked words, spam and shouting. It is switched OFF, so your chat works "
+                            + "as before.",
+                    "To switch it on: /admin filter on, or /admin -> Chat -> Chat protection."),
             // The ranks have no switch under "modules", so theirs always counts as on.
             new UpdateValue("ranks.protect-operators", false, "modules.ranks",
                     "New: operators can be protected from staff who are not operators. It is switched OFF, so everybody can act against "

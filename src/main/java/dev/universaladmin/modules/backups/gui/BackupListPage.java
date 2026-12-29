@@ -15,12 +15,12 @@ import dev.universaladmin.gui.GuiSession;
 import dev.universaladmin.modules.backups.BackupCause;
 import dev.universaladmin.modules.backups.BackupSummary;
 import dev.universaladmin.modules.backups.BackupsPermissions;
+import dev.universaladmin.modules.backups.HiddenPlayers;
 import dev.universaladmin.modules.backups.action.BackupActionIds;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -72,7 +72,7 @@ public final class BackupListPage extends AbstractListGuiPage<BackupSummary> {
         if (target == null) {
             return;
         }
-        if (Bukkit.getPlayer(target.id()) != null) {
+        if (HiddenPlayers.visible(viewer, target.id()).isPresent()) {
             context.view().place(CREATE_SLOT, new GuiButton(GuiItem.of(Material.WRITABLE_BOOK, text("backups.gui.list.create"),
                     List.of(text("backups.gui.list.create-hint", target.name()))), BackupsPermissions.CREATE,
                     click -> GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, click.viewer(),
@@ -112,7 +112,9 @@ public final class BackupListPage extends AbstractListGuiPage<BackupSummary> {
     @Override
     protected CompletableFuture<List<BackupSummary>> loadItems(Player viewer) {
         BackupCause shown = filter(ctx.framework().sessions().sessionFor(viewer.getUniqueId()));
-        return target == null ? ctx.backups().recent(shown, LIMIT_EVERYBODY) : ctx.backups().of(target.id(), shown, LIMIT);
+        HiddenPlayers hidden = HiddenPlayers.from(viewer, ctx.network());
+        return (target == null ? ctx.backups().recent(shown, LIMIT_EVERYBODY) : ctx.backups().of(target.id(), shown, LIMIT))
+                .thenApply(hidden::without);
     }
 
     @Override

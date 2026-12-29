@@ -4,6 +4,7 @@ import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.AbstractGuiPage;
+import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
@@ -151,6 +152,7 @@ public final class PlayerEffectsPage extends AbstractGuiPage {
     }
 
     private <I> void runAction(Player viewer, ActionId id, I input) {
+        Runnable next = GuiActions.ifStillThere(viewer, () -> this.open(viewer));
         ctx.actionExecutor().<I, Object>execute(id, PlayerGuiActions.contextFor(viewer), input)
                 .whenComplete((result, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!viewer.isOnline()) {
@@ -161,7 +163,7 @@ public final class PlayerEffectsPage extends AbstractGuiPage {
                     } else {
                         PlayerGuiActions.notifyResult(viewer, messages, result);
                     }
-                    this.open(viewer);
+                    next.run();
                 }));
     }
 }

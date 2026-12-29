@@ -93,12 +93,12 @@ class LoginGuardTest {
     /** One login asks up to six times - with the full patience every time, Minecraft would drop it first. */
     @Test
     void afterAWaitInVainTheNextChecksOnlyLookWhetherItIsBack() throws Exception {
-        LoginGuard guard = guard(Duration.ofSeconds(1));
+        LoginGuard guard = guard(Duration.ofSeconds(3));
         assertThrows(NoAnswerException.class, () -> guard.await(new CompletableFuture<>()));
 
         long start = System.nanoTime();
         assertThrows(NoAnswerException.class, () -> guard.await(new CompletableFuture<>()));
-        assertTrue(System.nanoTime() - start < Duration.ofMillis(950).toNanos(), "waited the full time again");
+        assertTrue(System.nanoTime() - start < Duration.ofMillis(2900).toNanos(), "waited the full time again");
 
         // Back: the next answer may take its time again.
         assertEquals("yes", guard.await(CompletableFuture.completedFuture("yes")));

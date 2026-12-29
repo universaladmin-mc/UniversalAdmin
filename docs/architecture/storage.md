@@ -195,8 +195,9 @@ In the namespace `core:ranks`: 1 `ua_staff_ranks` (see
 [ADR 0036](decisions/0036-staff-ranks.md)).
 
 Modules with a numbering of their own: `core:backups` 1
-`ua_inventory_backups` and `ua_inventory_restores` (see
-[ADR 0030](decisions/0030-inventory-backups.md)).
+`ua_inventory_backups`, `ua_inventory_restores` and `ua_inventory_handouts` (see
+[ADR 0030](decisions/0030-inventory-backups.md)), `core:chat` 1
+`ua_chat_violations` (see [ADR 0031](decisions/0031-chat-protection.md)).
 
 A migration registered after the start-up run - from a module's
 `onEnable` rather than its `onLoad` - runs right away when it is

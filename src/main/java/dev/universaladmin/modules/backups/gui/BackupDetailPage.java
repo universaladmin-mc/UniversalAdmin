@@ -2,9 +2,11 @@ package dev.universaladmin.modules.backups.gui;
 
 import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.gui.AbstractGuiPage;
+import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.EmptySlotPlaceholder;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
+import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
@@ -13,7 +15,9 @@ import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.modules.backups.BackupContents;
 import dev.universaladmin.modules.backups.BackupService;
 import dev.universaladmin.modules.backups.BackupSummary;
+import dev.universaladmin.modules.backups.BackupTimes;
 import dev.universaladmin.modules.backups.BackupsPermissions;
+import dev.universaladmin.modules.backups.Handout;
 import dev.universaladmin.modules.backups.RestoreOrder;
 import dev.universaladmin.modules.backups.RestoreScope;
 import dev.universaladmin.modules.backups.action.BackupActionIds;
@@ -21,7 +25,10 @@ import dev.universaladmin.modules.backups.action.TakeBackupItemAction;
 import dev.universaladmin.modules.backups.action.TeleportToBackupAction;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
@@ -33,7 +40,8 @@ import org.bukkit.inventory.ItemStack;
  * screen: storage in the top three rows, the hotbar below, then helmet,
  * chestplate, leggings, boots and offhand - the same places as in the live
  * inventory of a player. The second tab is the ender chest. Read-only; a
- * click on an item gives the player (not the viewer) a copy.
+ * click on an item gives the player (not the viewer) a copy, and asks first
+ * if they got it before.
  */
 final class BackupDetailPage extends AbstractGuiPage {
 
@@ -99,6 +107,7 @@ final class BackupDetailPage extends AbstractGuiPage {
         Player viewer = context.viewer();
         view.place(GuiLayout.contentSlot(GuiLayout.contentSize() / 2), GuiItem.of(framework.icons().loading(), text("gui.loading")));
         ctx.backups().load(backup.id()).thenCombine(ctx.restores().waitingFor(backup.playerId()), Shown::new)
+                .thenCombine(ctx.backups().handouts(backup.id()), Shown::with)
                 .whenComplete((shown, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!view.isOpenFor(viewer)) {
                         return;
@@ -109,33 +118,43 @@ final class BackupDetailPage extends AbstractGuiPage {
                                 error != null ? text("gui.error") : text("backups.action.not-found", String.valueOf(backup.id()))));
                         return;
                     }
-                    draw(view, viewer, shown.backup().get(), shown.waiting().orElse(null));
+                    draw(view, viewer, shown.backup().get(), shown.waiting().orElse(null), shown.handouts());
                 }));
     }
 
-    private record Shown(Optional<BackupService.Loaded> backup, Optional<RestoreOrder> waiting) {
+    private record Shown(Optional<BackupService.Loaded> backup, Optional<RestoreOrder> waiting, List<Handout> handouts) {
+
+        private Shown(Optional<BackupService.Loaded> backup, Optional<RestoreOrder> waiting) {
+            this(backup, waiting, List.of());
+        }
+
+        private Shown with(List<Handout> given) {
+            return new Shown(backup, waiting, given);
+        }
     }
 
-    private void draw(GuiView view, Player viewer, BackupService.Loaded loaded, RestoreOrder waiting) {
+    private void draw(GuiView view, Player viewer, BackupService.Loaded loaded, RestoreOrder waiting, List<Handout> handouts) {
         BackupSummary summary = loaded.summary();
         view.place(GuiLayout.HEADER_SLOT, header(summary));
         BackupContents.Part part = enderChest ? loaded.contents().enderChest() : loaded.contents().inventory();
+        Items items = new Items(summary, part, handouts.stream().filter(handout -> handout.enderChest() == enderChest)
+                .collect(Collectors.toMap(Handout::slot, Function.identity())));
         if (part == null) {
             view.place(GuiLayout.contentSlot(GuiLayout.contentSize() / 2), GuiItem.of(framework.icons().error(),
                     text("backups.gui.detail.unreadable"), List.of(text("backups.gui.detail.unreadable-hint"))));
         } else if (enderChest) {
             for (int slot = 0; slot < part.items().length && slot < 27; slot++) {
-                item(view, viewer, GuiLayout.contentSlot(slot), part, slot);
+                item(view, viewer, GuiLayout.contentSlot(slot), items, slot);
             }
         } else {
             for (int slot = 9; slot <= 35; slot++) {
-                item(view, viewer, slot, part, slot);
+                item(view, viewer, slot, items, slot);
             }
             for (int slot = 0; slot <= 8; slot++) {
-                item(view, viewer, HOTBAR_ROW + slot, part, slot);
+                item(view, viewer, HOTBAR_ROW + slot, items, slot);
             }
             for (Worn worn : Worn.values()) {
-                worn(view, viewer, part, worn);
+                worn(view, viewer, items, worn);
             }
         }
         view.place(TAB_SLOT, tab(), viewer);
@@ -174,20 +193,24 @@ final class BackupDetailPage extends AbstractGuiPage {
         return GuiButton.of(item, click -> new BackupDetailPage(ctx, backup, !enderChest).open(click.viewer()));
     }
 
-    private void worn(GuiView view, Player viewer, BackupContents.Part part, Worn worn) {
+    /** The side of the backup that is shown. {@code given} are the items given out before, by slot. */
+    private record Items(BackupSummary backup, BackupContents.Part part, Map<Integer, Handout> given) {
+    }
+
+    private void worn(GuiView view, Player viewer, Items items, Worn worn) {
         int slot = HELMET_SLOT + worn.ordinal();
-        if (part.item(worn.index) != null || part.unreadable().contains(worn.index)) {
-            item(view, viewer, slot, part, worn.index);
+        if (items.part().item(worn.index) != null || items.part().unreadable().contains(worn.index)) {
+            item(view, viewer, slot, items, worn.index);
             return;
         }
         Component label = text("backups.gui.detail.empty." + worn.key);
         view.place(slot, worn.shape == null ? EmptySlotPlaceholder.offhand(label) : EmptySlotPlaceholder.armor(worn.shape, label));
     }
 
-    private void item(GuiView view, Player viewer, int slot, BackupContents.Part part, int index) {
-        ItemStack stored = part.item(index);
+    private void item(GuiView view, Player viewer, int slot, Items items, int index) {
+        ItemStack stored = items.part().item(index);
         if (stored == null) {
-            if (part.unreadable().contains(index)) {
+            if (items.part().unreadable().contains(index)) {
                 view.place(slot, GuiItem.of(Material.BARRIER, text("backups.gui.detail.item-unreadable"),
                         List.of(text("backups.gui.detail.item-unreadable-hint"))));
             } else {
@@ -196,21 +219,54 @@ final class BackupDetailPage extends AbstractGuiPage {
             }
             return;
         }
-        // Not greyed out like a button: the page is there to show the item.
-        if (!viewer.hasPermission(BackupsPermissions.TAKE.value())
-                || ctx.actionExecutor().objection(GuiActions.contextFor(viewer), BackupActionIds.TAKE_ITEM, player()).isPresent()) {
-            view.place(slot, new GuiItem(stored));
+        Handout given = items.given().get(index);
+        // Not greyed out like a button if a guard objects: the page is there to show the item.
+        boolean mayTake = viewer.hasPermission(BackupsPermissions.TAKE.value())
+                && ctx.actionExecutor().objection(GuiActions.contextFor(viewer), BackupActionIds.TAKE_ITEM, player()).isEmpty();
+        List<Component> hints = new ArrayList<>();
+        if (given != null) {
+            hints.add(given(given));
+        }
+        if (mayTake) {
+            hints.add(text("backups.gui.detail.take-hint", backup.playerName()));
+        }
+        ItemStack shown = stored.clone();
+        if (!hints.isEmpty()) {
+            shown.editMeta(meta -> {
+                List<Component> lore = meta.lore() == null ? new ArrayList<>() : new ArrayList<>(meta.lore());
+                hints.forEach(hint -> lore.add(hint.decoration(TextDecoration.ITALIC, false)));
+                meta.lore(lore);
+            });
+        }
+        view.place(slot, mayTake ? new GuiButton(new GuiItem(shown), BackupsPermissions.TAKE,
+                click -> take(click.viewer(), items.backup(), index, stored, given)) : GuiButton.display(new GuiItem(shown)), viewer);
+    }
+
+    private Component given(Handout given) {
+        String age = BackupTimes.age(given.at());
+        return given.times() == 1 ? text("backups.gui.detail.given", given.by(), age)
+                : text("backups.gui.detail.given-times", given.by(), age, String.valueOf(given.times()));
+    }
+
+    /** Gives the player a copy - after a question if they got it before, whatever {@code gui.confirmations} says. */
+    private void take(Player viewer, BackupSummary from, int index, ItemStack stored, Handout given) {
+        TakeBackupItemAction.Input input = new TakeBackupItemAction.Input(from.playerId(), from.playerName(), from.id(), enderChest, index,
+                stored.translationKey(), stored.getAmount(), given, from.restores());
+        if (given == null && from.restores() == 0) {
+            take(viewer, input);
             return;
         }
-        TakeBackupItemAction.Input input = new TakeBackupItemAction.Input(backup.playerId(), backup.playerName(), backup.id(), enderChest, index,
-                stored.translationKey(), stored.getAmount());
-        ItemStack shown = stored.clone();
-        shown.editMeta(meta -> {
-            List<Component> lore = meta.lore() == null ? new ArrayList<>() : new ArrayList<>(meta.lore());
-            lore.add(text("backups.gui.detail.take-hint", backup.playerName()).decoration(TextDecoration.ITALIC, false));
-            meta.lore(lore);
-        });
-        view.place(slot, new GuiButton(new GuiItem(shown), BackupsPermissions.TAKE, click -> GuiActions.runAndReport(
-                ctx.actionExecutor(), ctx.scheduler(), messages, click.viewer(), BackupActionIds.TAKE_ITEM, input, null, () -> { })), viewer);
+        List<Component> body = new ArrayList<>();
+        body.add(given != null ? given(given) : text("backups.gui.warning.restored", from.restoredBy() == null ? "?" : from.restoredBy(),
+                from.restoredAt() == null ? "?" : BackupTimes.age(from.restoredAt())));
+        body.add(text("backups.gui.take-again.twice", from.playerName()));
+        ConfirmationDialog.open(viewer, framework, messages, text("backups.gui.take-again.title", from.playerName()), body,
+                ConfirmationDialog.DangerLevel.DANGEROUS, confirmed -> take(confirmed.viewer(), input), GuiClickContext::back);
+    }
+
+    private void take(Player viewer, TakeBackupItemAction.Input input) {
+        // Drawn again either way: the item is marked now, or somebody else was faster.
+        GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, viewer, BackupActionIds.TAKE_ITEM, input, null,
+                () -> this.open(viewer));
     }
 }

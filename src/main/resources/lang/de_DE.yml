@@ -895,13 +895,13 @@ audit:
         title: "Wiederherstellung abgebrochen"
         text: "{0} hat die Wiederherstellung von Sicherung #{2} für {1} abgebrochen"
       backups-restore-waiting:
-        title: "Wiederherstellung angekommen"
+        title: "Wartende Wiederherstellung ausgeführt"
         text: "{1} hat Sicherung #{2} ({3}) bekommen, wiederhergestellt von {4}"
       backups-take-item:
         title: "Gegenstand aus Sicherung"
         text: "{0} hat {1} {3}x {4} aus Sicherung #{2} gegeben"
       backups-teleport:
-        title: "Zu einer Sicherung"
+        title: "Zum Ort einer Sicherung teleportiert"
         text: "{0} hat sich zum Ort von Sicherung #{2} von {1} teleportiert"
       chat-clear:
         title: "Chat geleert"
@@ -909,6 +909,15 @@ audit:
       chat-lock:
         title: "Chat gesperrt"
         text: "{0} hat den Chat gesperrt"
+      chat-protection-change:
+        title: "Chatschutz"
+        text: "{0} hat den Chatschutz geändert: {2}"
+      chat-protection-word-add:
+        title: "Verbotenes Wort ergänzt"
+        text: "{0} hat das verbotene Wort {2} ergänzt"
+      chat-protection-word-remove:
+        title: "Verbotenes Wort gestrichen"
+        text: "{0} hat das verbotene Wort {2} gestrichen"
       chat-slowmode:
         title: "Langsamer Modus"
         text: "{0} hat den langsamen Modus auf {2} gestellt (0s ist aus)"
@@ -1410,6 +1419,23 @@ commands:
   chat:
     usage: "<lock|unlock|slow <dauer|off>|clear|status>"
     description: "Chat sperren, Slowmode setzen oder Chat leeren."
+  filter:
+    usage: "<on|off|status|test <text>|add <wort>|remove <wort>|list>"
+    description: "Schaltet und zeigt den Chatschutz, testet einen Text und verwaltet verbotene Wörter."
+    status-on: "<gray>Chatschutz: <green>an"
+    status-off: "<gray>Chatschutz: <red>aus</red> - mit <white>/admin filter on</white> gelten diese Regeln:"
+    rule-on: "<green>●</green> <white>{0}</white> <gray>- {1}: {2}"
+    rule-off: "<red>●</red> <white>{0}</white> <dark_gray>- aus"
+    list: "<gray>Verbotene Wörter (<white>{0}</white>): <white>{1}"
+    list-more: "<gray>... und <white>{0}</white> weitere in {1}"
+    list-empty: "<gray>Noch keine verbotenen Wörter. Füge welche mit <white>/admin filter add [wort]</white> oder in {0} hinzu."
+    test: "<gray>Test: <white>{0}"
+    test-nothing: "<green>Keine Regel greift bei diesem Text."
+    test-hit: "<gold>{0}</gold> <gray>- {1}: <white>{2}"
+    test-hit-off: "<gold>{0}</gold> <gray>- {1}: <dark_gray>die Regel ist aus"
+    test-result: "<gray>Würde gesendet als: <white>{0}"
+    test-off: "<red>Der Chatschutz ist aber aus: Im Moment passiert nichts davon."
+    test-history: "<dark_gray>Nicht getestet, weil sie davon abhängen, was vorher geschrieben wurde: {0}, {1}"
   report:
     usage: "<spieler> <grund>"
     description: "Meldet einen Spieler an das Team."
@@ -1513,8 +1539,8 @@ commands:
     usage: "[recover [spieler]]"
     description: "Betritt oder verlässt den Staff-Modus."
   moderate:
-    usage: "<spieler>"
-    description: "Öffnet den Moderations-Assistenten für einen Spieler."
+    usage: "<spieler> [mute]"
+    description: "Öffnet den Moderations-Assistenten für einen Spieler oder gleich das Formular zum Stummschalten."
   player:
     usage: "<spieler>"
     description: "Öffnet das Profil eines Spielers."
@@ -1683,6 +1709,7 @@ commands:
     description: "Gibt einem Spieler eine Inventar-Sicherung zurück; ohne ID zeigt es, welche es gibt."
     none: "<red>So eine Sicherung gibt es von <white>{0}</white> nicht <gray>({1})</gray>."
     again: "<yellow>Sicherung <white>#{0}</white> hat <white>{1}</white> schon vor {2} wiederhergestellt. Mit <white>confirm</white> am Ende gibst du sie noch einmal aus."
+    again-items: "<yellow>Aus Sicherung <white>#{0}</white> wurde schon einzeln etwas herausgegeben: <white>{1}</white>. Mit <white>confirm</white> am Ende stellst du trotzdem alles wieder her."
 
 # Hauptmenü-Beschriftungen der Module. Erweiterungen können eigene unter
 # menu.<namespace>.<modul>.name/description ergänzen.
@@ -1696,7 +1723,7 @@ menu:
       description: "<gray>Spielern zurückgeben, was sie verloren haben."
     chat:
       name: "<aqua>Chat"
-      description: "<gray>Team-Chat, Chat sperren, Slowmode, Chat leeren."
+      description: "<gray>Team-Chat, Chat sperren, Slowmode, Chat leeren, Chatschutz."
     nick:
       name: "<light_purple>Nick"
       description: "<gray>Unter einem anderen Namen und Skin spielen."
@@ -1747,6 +1774,13 @@ settings:
       keep-days:
         name: "Aufbewahrung in Tagen"
         description: "Ältere Sicherungen werden gelöscht (0: nur die Obergrenzen pro Spieler zählen)."
+      keep-megabytes:
+        name: "Platz pro Spieler"
+        description: "MB, die alle Sicherungen eines Spielers zusammen belegen dürfen; die ältesten gehen zuerst (0: keine Grenze)."
+      restore:
+        join-delay:
+          name: "Warten nach dem Beitritt"
+          description: "So lange wartet eine Wiederherstellung nach dem Beitritt. Mehr, falls ein Plugin Inventare zwischen Servern teilt und sie langsam lädt."
       keep:
         death:
           name: "Sicherungen: Tod"
@@ -1779,6 +1813,179 @@ settings:
       clear-lines:
         name: "Zeilen beim Chat leeren"
         description: "Wie viele Leerzeilen das Leeren des Chats schickt."
+      protection:
+        advertising:
+          allowed:
+            name: "Werbung: erlaubte Adressen"
+            description: "Adressen, die Spieler schreiben dürfen, z. B. deine Domain oder discord.gg/deinserver."
+          enabled:
+            name: "Werbung"
+            description: "Auf Webadressen, Einladungslinks und IP-Adressen prüfen."
+          notify-staff:
+            name: "Werbung: Team benachrichtigen"
+            description: "Das Team benachrichtigen, wenn die Regel etwas findet."
+          punish:
+            after:
+              name: "Werbung: bestrafen nach"
+              description: "Einen Spieler nach so vielen Verstößen automatisch bestrafen. 0: nie."
+            template:
+              name: "Werbung: bestrafen mit"
+              description: "Die Vorlage für die Strafe, mit ihrer ID aus punishment-templates.yml."
+            within:
+              name: "Werbung: Zeitraum für Strafen"
+              description: "Die Zeit, in der die Verstöße passieren müssen."
+          reaction:
+            name: "Werbung: Reaktion"
+            description: "Was mit der Nachricht passiert: block (nicht senden), replace (ersetzen) oder allow (senden)."
+        applies-to:
+          anvils:
+            name: "Chatschutz: Gegenstandsnamen"
+            description: "Auch Namen prüfen, die am Amboss vergeben werden."
+          books:
+            name: "Chatschutz: Bücher"
+            description: "Auch Bücher prüfen."
+          commands:
+            name: "Chatschutz: private Nachrichten"
+            description: "Auch /msg, /me und die anderen Befehle der Liste prüfen."
+          signs:
+            name: "Chatschutz: Schilder"
+            description: "Auch Schilder prüfen."
+        caps:
+          enabled:
+            name: "Großbuchstaben"
+            description: "Auf Nachrichten in Großbuchstaben prüfen."
+          min-letters:
+            name: "Großbuchstaben: Mindestlänge"
+            description: "Nachrichten mit weniger Buchstaben dürfen groß geschrieben sein."
+          notify-staff:
+            name: "Großbuchstaben: Team benachrichtigen"
+            description: "Das Team benachrichtigen, wenn die Regel etwas findet."
+          percent:
+            name: "Großbuchstaben: Anteil"
+            description: "Ab diesem Anteil an Großbuchstaben, in Prozent."
+          punish:
+            after:
+              name: "Großbuchstaben: bestrafen nach"
+              description: "Einen Spieler nach so vielen Verstößen automatisch bestrafen. 0: nie."
+            template:
+              name: "Großbuchstaben: bestrafen mit"
+              description: "Die Vorlage für die Strafe, mit ihrer ID aus punishment-templates.yml."
+            within:
+              name: "Großbuchstaben: Zeitraum für Strafen"
+              description: "Die Zeit, in der die Verstöße passieren müssen."
+          reaction:
+            name: "Großbuchstaben: Reaktion"
+            description: "Was mit der Nachricht passiert: block (nicht senden), replace (ersetzen) oder allow (senden)."
+        commands:
+          name: "Chatschutz: Befehle"
+          description: "Befehle, die eine Nachricht senden, z. B. msg <player> <text>. Aliase werden erkannt."
+        enabled:
+          name: "Chatschutz"
+          description: "Prüfen, was Spieler schreiben. Aus: Keine Regel gilt."
+        flood:
+          enabled:
+            name: "Zu viele Nachrichten"
+            description: "Auf viele Nachrichten in wenigen Sekunden prüfen."
+          messages:
+            name: "Zu viele Nachrichten: Anzahl"
+            description: "Wie viele Nachrichten ein Spieler in der Zeit darunter senden kann."
+          notify-staff:
+            name: "Zu viele Nachrichten: Team benachrichtigen"
+            description: "Das Team benachrichtigen, wenn die Regel etwas findet."
+          punish:
+            after:
+              name: "Zu viele Nachrichten: bestrafen nach"
+              description: "Einen Spieler nach so vielen Verstößen automatisch bestrafen. 0: nie."
+            template:
+              name: "Zu viele Nachrichten: bestrafen mit"
+              description: "Die Vorlage für die Strafe, mit ihrer ID aus punishment-templates.yml."
+            within:
+              name: "Zu viele Nachrichten: Zeitraum für Strafen"
+              description: "Die Zeit, in der die Verstöße passieren müssen."
+          reaction:
+            name: "Zu viele Nachrichten: Reaktion"
+            description: "Was mit der Nachricht passiert: block (nicht senden) oder allow (senden)."
+          within:
+            name: "Zu viele Nachrichten: Zeit"
+            description: "Die Zeit, für die die Anzahl gilt."
+        keep-violations:
+          name: "Chatschutz: Verstöße aufbewahren"
+          description: "Wie lange Verstöße in der Liste bleiben. 0s: Es werden keine gespeichert."
+        repeat:
+          enabled:
+            name: "Wiederholte Nachrichten"
+            description: "Darauf prüfen, ob dieselbe Nachricht immer wieder kommt."
+          min-letters:
+            name: "Wiederholte Nachrichten: Mindestlänge"
+            description: "Nachrichten mit weniger Buchstaben, wie gg, dürfen wiederholt werden."
+          notify-staff:
+            name: "Wiederholte Nachrichten: Team benachrichtigen"
+            description: "Das Team benachrichtigen, wenn die Regel etwas findet."
+          punish:
+            after:
+              name: "Wiederholte Nachrichten: bestrafen nach"
+              description: "Einen Spieler nach so vielen Verstößen automatisch bestrafen. 0: nie."
+            template:
+              name: "Wiederholte Nachrichten: bestrafen mit"
+              description: "Die Vorlage für die Strafe, mit ihrer ID aus punishment-templates.yml."
+            within:
+              name: "Wiederholte Nachrichten: Zeitraum für Strafen"
+              description: "Die Zeit, in der die Verstöße passieren müssen."
+          reaction:
+            name: "Wiederholte Nachrichten: Reaktion"
+            description: "Was mit der Nachricht passiert: block (nicht senden) oder allow (senden)."
+          similarity:
+            name: "Wiederholte Nachrichten: Ähnlichkeit"
+            description: "Ab wie viel gleichem Text zwei Nachrichten als dieselbe gelten, in Prozent."
+          times:
+            name: "Wiederholte Nachrichten: Anzahl"
+            description: "Wie oft dieselbe Nachricht in der Zeit darunter gesendet werden kann."
+          within:
+            name: "Wiederholte Nachrichten: Zeit"
+            description: "Die Zeit, für die die Anzahl der Wiederholungen gilt."
+        stretched-letters:
+          enabled:
+            name: "Gedehnte Buchstaben"
+            description: "Darauf prüfen, ob ein Buchstabe viele Male hintereinander steht."
+          max:
+            name: "Gedehnte Buchstaben: Grenze"
+            description: "Wie viele gleiche Buchstaben hintereinander in Ordnung sind."
+          notify-staff:
+            name: "Gedehnte Buchstaben: Team benachrichtigen"
+            description: "Das Team benachrichtigen, wenn die Regel etwas findet."
+          punish:
+            after:
+              name: "Gedehnte Buchstaben: bestrafen nach"
+              description: "Einen Spieler nach so vielen Verstößen automatisch bestrafen. 0: nie."
+            template:
+              name: "Gedehnte Buchstaben: bestrafen mit"
+              description: "Die Vorlage für die Strafe, mit ihrer ID aus punishment-templates.yml."
+            within:
+              name: "Gedehnte Buchstaben: Zeitraum für Strafen"
+              description: "Die Zeit, in der die Verstöße passieren müssen."
+          reaction:
+            name: "Gedehnte Buchstaben: Reaktion"
+            description: "Was mit der Nachricht passiert: block (nicht senden), replace (ersetzen) oder allow (senden)."
+        words:
+          enabled:
+            name: "Verbotene Wörter"
+            description: "Auf die Wörter in blocked-words.txt prüfen."
+          notify-staff:
+            name: "Verbotene Wörter: Team benachrichtigen"
+            description: "Das Team benachrichtigen, wenn die Regel etwas findet."
+          punish:
+            after:
+              name: "Verbotene Wörter: bestrafen nach"
+              description: "Einen Spieler nach so vielen Verstößen automatisch bestrafen. 0: nie."
+            template:
+              name: "Verbotene Wörter: bestrafen mit"
+              description: "Die Vorlage für die Strafe, mit ihrer ID aus punishment-templates.yml."
+            within:
+              name: "Verbotene Wörter: Zeitraum für Strafen"
+              description: "Die Zeit, in der die Verstöße passieren müssen."
+          reaction:
+            name: "Verbotene Wörter: Reaktion"
+            description: "Was mit der Nachricht passiert: block (nicht senden), replace (ersetzen) oder allow (senden)."
       staff-chat:
         log-to-console:
           name: "Staff-Chat in der Konsole"
@@ -2199,11 +2406,11 @@ backups:
     created: "<green>Inventar von <white>{1}</white> als <white>#{0}</white> gesichert."
     restored: "<green>Sicherung <white>#{0}</white> <gray>({2})</gray> für <white>{1}</white> wiederhergestellt."
     restored-undo: "<green>Sicherung <white>#{0}</white> <gray>({2})</gray> für <white>{1}</white> wiederhergestellt. <gray>Der Stand davor ist Sicherung <white>#{3}</white>."
-    restored-partly: "<yellow>Sicherung <white>#{0}</white> <gray>({2})</gray> für <white>{1}</white> wiederhergestellt, aber <white>{3}</white> Gegenstand/Gegenstände kann dieser Server nicht lesen - sie fehlen."
+    restored-partly: "<yellow>Sicherung <white>#{0}</white> <gray>({2})</gray> für <white>{1}</white> wiederhergestellt. Für diesen Server nicht lesbar und deshalb nicht dabei: <white>{3}</white>."
     waiting-join: "<yellow><white>{1}</white> ist nicht online und bekommt Sicherung <white>#{0}</white> <gray>({2})</gray> beim nächsten Beitritt."
     waiting-server: "<yellow><white>{1}</white> bekommt Sicherung <white>#{0}</white> <gray>({2})</gray> auf <aqua>{3}</aqua> - sofort, falls dort online, sonst beim nächsten Beitritt."
     waiting-respawn: "<yellow><white>{1}</white> ist gerade tot und bekommt Sicherung <white>#{0}</white> <gray>({2})</gray> nach dem Wiederbeleben."
-    waiting-staff-mode: "<yellow><white>{1}</white> ist im Staff-Modus und bekommt Sicherung <white>#{0}</white> <gray>({2})</gray> nach dem Verlassen."
+    waiting-staff-mode: "<yellow><white>{1}</white> ist im Staff-Modus und bekommt Sicherung <white>#{0}</white> <gray>({2})</gray>, sobald der Staff-Modus beendet ist."
     cancelled: "<gray>Sicherung <white>#{0}</white> wird für <white>{1}</white> nicht mehr wiederhergestellt."
     item-given: "<green><white>{0}</white> hat <white>{1}x {2}</white> bekommen."
     teleported: "<gray>Zum Ort von Sicherung <white>#{0}</white> teleportiert <dark_gray>({1})</dark_gray>."
@@ -2215,10 +2422,13 @@ backups:
     offline: "<red><white>{0}</white> ist auf diesem Server nicht online."
     dead: "<red><white>{0}</white> ist gerade tot."
     staff-mode: "<red><white>{0}</white> ist im Staff-Modus - das eigene Inventar wurde beim Betreten gesichert."
+    staff-mode-no-backup: "<red><white>{0}</white> ist im Staff-Modus. Versuche es noch einmal, sobald er beendet ist."
     unreadable: "<red>Dieser Server kann die Gegenstände von Sicherung <white>#{0}</white> nicht lesen."
     already-waiting: "<red>Für <white>{0}</white> wartet schon Sicherung <white>#{1}</white> <gray>(von {2})</gray>. Brich diese Wiederherstellung zuerst ab."
     not-waiting: "<yellow>Für <white>{0}</white> wartet keine Wiederherstellung mehr."
     restored-meanwhile: "<red><white>{1}</white> hat Sicherung <white>#{0}</white> gerade wiederhergestellt. Sieh sie dir noch einmal an, bevor es alles doppelt gibt."
+    items-given-meanwhile: "<red>Aus Sicherung <white>#{0}</white> wurde gerade etwas herausgegeben. Sieh sie dir noch einmal an, bevor es das doppelt gibt."
+    item-given-meanwhile: "<red>Jemand war schneller: <white>{0}</white> hat gerade etwas aus dieser Sicherung bekommen. Sieh sie dir noch einmal an."
     busy: "<red>Für <white>{0}</white> läuft gerade schon eine Wiederherstellung."
     unsteady: "<red>Das Inventar von <white>{0}</white> ändert sich ständig, deshalb wurde nichts wiederhergestellt. Bitte versuche es noch einmal."
     other-server: "<red>Sicherung <white>#{0}</white> stammt von <aqua>{1}</aqua>. Einzelne Gegenstände kannst du nur dort vergeben."
@@ -2232,6 +2442,10 @@ backups:
       ender-chest: "<green>Das Team hat dir deine Endertruhe von vor <white>{0}</white> zurückgegeben."
       experience: "<green>Das Team hat dir deine Erfahrung von vor <white>{0}</white> zurückgegeben."
     staff-applied: "<green>Sicherung <white>#{0}</white> ist bei <white>{1}</white> angekommen."
+    staff-applied-partly: "<yellow>Sicherung <white>#{0}</white> ist bei <white>{1}</white> angekommen. Für diesen Server nicht lesbar und deshalb nicht dabei: <white>{2}</white>."
+    given-up-unsteady: "<yellow>Sicherung <white>#{0}</white> wartet weiter auf <white>{1}</white>: Im Inventar ändert sich ständig etwas, deshalb ließ sie sich nicht sicher wiederherstellen. Beim nächsten Beitritt wird es noch einmal versucht."
+    given-up-unreadable: "<yellow>Sicherung <white>#{0}</white> lässt sich für <white>{1}</white> nicht wiederherstellen: Es gibt sie nicht mehr, oder dieser Server kann sie nicht lesen. Die Wiederherstellung bleibt bei den Sicherungen des Spielers stehen, bis sie jemand abbricht."
+    given-up-error: "<red>Sicherung <white>#{0}</white> für <white>{1}</white> wiederherzustellen ist mehrmals fehlgeschlagen, der Grund steht im Log. Beim nächsten Beitritt wird es noch einmal versucht."
   gui:
     profile-button: "<blue>Inventar-Sicherungen"
     profile-button-hint: "<gray>Ansehen und zurückgeben, was verloren ging"
@@ -2253,6 +2467,7 @@ backups:
       taken: "<yellow>⚠ Nichts fiel zu Boden: ein anderes Plugin hat die Gegenstände (ein Grab?)."
       creative: "<yellow>⚠ Das war im Kreativmodus."
       restored: "<yellow>⚠ Schon wiederhergestellt von <white>{0}</white>, vor {1}."
+      items-given: "<yellow>⚠ Schon einzeln herausgegeben: <white>{0}"
     list:
       title: "<blue><bold>Inventar-Sicherungen"
       title-of: "<blue>Sicherungen von {0}"
@@ -2277,6 +2492,8 @@ backups:
       parts-hint: "<gray>Nur Inventar, Endertruhe oder Erfahrung"
       restore: "<green><bold>Alles wiederherstellen"
       take-hint: "<yellow>Klick: {0} eine Kopie geben"
+      given: "<yellow>⚠ Schon zurückgegeben von <white>{0}</white>, vor {1}"
+      given-times: "<yellow>⚠ Schon {2}-mal zurückgegeben, zuletzt von <white>{0}</white>, vor {1}"
       unreadable: "<red>Dieser Server kann diese Gegenstände nicht lesen"
       unreadable-hint: "<gray>Der Grund steht im Log. Andere Sicherungen sind nicht betroffen."
       item-unreadable: "<red>Nicht lesbarer Gegenstand"
@@ -2294,17 +2511,21 @@ backups:
       experience: "<yellow>Nur die Erfahrung"
       here: "<yellow>Alles, aber auf diesem Server"
       here-hint: "<gray>Falls sich die Server ein Inventar teilen"
+    take-again:
+      title: "<red>{0} das noch einmal geben?"
+      twice: "<gray>Danach hat {0} es vielleicht doppelt"
     restore:
       title: "<red>#{1} für {0} wiederherstellen?"
       replaces:
-        everything: "<gray>Ersetzt Inventar, Rüstung, Endertruhe und Erfahrung"
+        everything: "<gray>Ersetzt Inventar, Rüstung, Zweithand, Endertruhe und Erfahrung"
         inventory: "<gray>Ersetzt Inventar, Rüstung und Zweithand"
         ender-chest: "<gray>Ersetzt die Endertruhe"
         experience: "<gray>Ersetzt Level und Erfahrung"
-      unreadable: "<red>{0} Gegenstand/Gegenstände sind nicht lesbar und fehlen dann"
+      unreadable: "<red>Nicht lesbar und danach nicht dabei: {0}"
       when-now: "<gray>Sofort"
       when-join: "<gray>Nicht online: beim nächsten Beitritt"
       when-server: "<gray>Auf <aqua>{0}</aqua>, sobald der Spieler dort ist"
+      other-world: "<yellow>⚠ Gesichert in <white>{0}</white>, der Spieler ist jetzt in <white>{1}</white> - wichtig, wenn Welten eigene Inventare haben"
       undo: "<gray>Der jetzige Stand wird vorher gesichert"
       no-undo: "<red>Der jetzige Stand geht verloren (backups.keep.before-restore ist 0)"
     waiting:
@@ -2471,6 +2692,180 @@ chat:
     staffchat: "<aqua>Mein Team-Chat-Modus"
     staffchat-on: "<green>An - was du schreibst, geht in den Team-Chat"
     staffchat-off: "<gray>Aus - schreibe # davor oder nutze /sc [nachricht]"
+    protection: "<green>Chatschutz"
+    protection-hint: "<green>An</green> <gray>- Werbung, verbotene Wörter, Wiederholungen, Großbuchstaben"
+    protection-click: "<dark_gray>Klick: Regeln und letzte Verstöße"
+    protection-off: "<red>Chatschutz"
+    protection-off-status: "<red>Aus - nichts wird geprüft"
+    protection-off-does: "<gray>Stoppt Werbung und Spam, verdeckt verbotene Wörter."
+    protection-off-mild: "<gray>Bestraft niemanden, solange du das nicht einrichtest."
+    protection-off-click: "<green>Klick: einschalten"
+    protection-off-look: "<dark_gray>Rechtsklick: erst die Regeln ansehen"
+  protection:
+    issuer: "Chatschutz"
+    punish-note: "{0} Verstöße in {1}"
+    edit: "<aqua>[Bearbeiten]"
+    changed: "<green>Chatschutz geändert: <white>{0}"
+    unchanged: "<yellow>Es wurde nichts geändert."
+    switched-on: "<green>Der Chatschutz ist an."
+    switched-off: "<yellow>Der Chatschutz ist aus - was Spieler schreiben, wird nicht geprüft."
+    notice:
+      line: "<dark_gray>[<gold>Chat</gold>]</dark_gray> {0}{1} <gray>- {2}, {3}{4}:</gray> <white>{5}"
+      player: "<white>{0}</white>"
+      nicked: "<white>{0}</white> <gray>({1})</gray>"
+      server: "<dark_gray>[{0}]</dark_gray> "
+      surface: " ({0})"
+      switched-off: "<dark_gray>[<gold>Chat</gold>]</dark_gray> <yellow>Die Prüfung von <white>{0}</white> dauert zu lange. Dieser Eintrag der Wortliste ist bis zum nächsten /admin reload aus."
+      mute: "<click:run_command:''/admin moderate {0} mute''><hover:show_text:''<gray>Formular zum Stummschalten von {0} öffnen''><red>[Stummschalten]</red></hover></click>"
+      profile: "<click:run_command:''/admin player {0}''><hover:show_text:''<gray>Profil von {0} öffnen''><aqua>[Profil]</aqua></hover></click>"
+    rule:
+      advertising:
+        name: "Werbung"
+        explained: "Webadressen, Einladungslinks und IP-Adressen,\nauch geschrieben wie beispiel (punkt) de."
+        limit: "alles außer {0} erlaubten Adressen"
+        replace: "Sternchen statt der Adresse"
+        found: "Adresse {0}"
+        blocked: "<red>Deine Nachricht wurde nicht gesendet: Bitte keine Adressen oder Einladungen. <gray>(<white>{0}</white>)"
+      words:
+        name: "Verbotene Wörter"
+        explained: "Die Wörter deiner Liste, auch einfach getarnt\nwie b4dw0rd oder b a d w o r d."
+        limit: "die Wörter auf deiner Liste (Einträge: {0})"
+        replace: "Sternchen statt des Wortes"
+        found: "Eintrag {0}"
+        blocked: "<red>Deine Nachricht wurde nicht gesendet: Sie enthält ein Wort, das hier nicht erlaubt ist."
+      flood:
+        name: "Zu viele Nachrichten"
+        explained: "Viele Nachrichten in wenigen Sekunden."
+        limit: "mehr als {0} Nachrichten in {1}"
+        found: "{0}"
+        blocked: "<red>Deine Nachricht wurde nicht gesendet: Du schreibst zu schnell. Warte einen Moment."
+      repeat:
+        name: "Wiederholte Nachrichten"
+        explained: "Dieselbe Nachricht oder fast dieselbe\nimmer wieder."
+        limit: "mehr als {0}-mal in {1}, ab {2} % gleich"
+        found: "{0}"
+        blocked: "<red>Deine Nachricht wurde nicht gesendet: Das hast du gerade schon geschrieben."
+      stretched-letters:
+        name: "Gedehnte Buchstaben"
+        explained: "Ein Buchstabe oder Zeichen viele Male\nhintereinander, wie neeeeeeein oder !!!!!!!!!!"
+        limit: "mehr als {0} hintereinander"
+        replace: "Überzählige abschneiden"
+        found: "{0} viele Male hintereinander"
+        blocked: "<red>Deine Nachricht wurde nicht gesendet: Zu oft derselbe Buchstabe hintereinander."
+      caps:
+        name: "Großbuchstaben"
+        explained: "Nachrichten in Großbuchstaben.\nNamen von Spielern, die online sind, zählen nicht."
+        limit: "ab {0} % Großbuchstaben bei mindestens {1} Buchstaben"
+        replace: "in Kleinbuchstaben senden"
+        found: "{0} Großbuchstaben"
+        blocked: "<red>Deine Nachricht wurde nicht gesendet: Bitte schreib nicht in Großbuchstaben."
+    reaction:
+      block:
+        does: "nicht senden"
+        done: "<red>nicht gesendet</red>"
+      replace:
+        done: "<yellow>geändert</yellow>"
+      allow:
+        does: "trotzdem senden, nur vermerken"
+        done: "<green>gesendet</green>"
+    punish:
+      never: "nie"
+      after: "nach {0} Verstößen in {1}: {2}"
+    surface:
+      chat: "Chat"
+      command: "Private Nachrichten"
+      sign: "Schilder"
+      book: "Bücher"
+      anvil: "Gegenstandsnamen"
+    words:
+      added: "<green>Auf der Wortliste: <white>{0}"
+      removed: "<yellow>Von der Wortliste gestrichen: <white>{0}"
+      known: "<yellow>Steht schon auf der Wortliste: <white>{0}"
+      unknown: "<red>Steht nicht auf der Wortliste: <white>{0}"
+      problem:
+        empty: "<red>Der Eintrag ist leer."
+        comment: "<red>Ein Eintrag darf nicht mit # beginnen."
+        too-long: "<red>Ein Eintrag darf höchstens {0} Zeichen haben."
+        no-letters: "<red>Der Eintrag hat keine Buchstaben oder Ziffern. Für Zeichen nimm einen Ausdruck: <white>regex:..."
+        too-general: "<red>Mit * braucht der Eintrag mindestens zwei Buchstaben, sonst passt er auf fast alles."
+        long-exception: "<red>Eine Ausnahme (!wort) ist ein einzelnes Wort."
+        broken-expression: "<red>Der reguläre Ausdruck ist ungültig: <white>{0}"
+        endless-expression: "<red>Der reguläre Ausdruck wiederholt etwas zu oft."
+        matches-everything: "<red>Der reguläre Ausdruck würde auf jede Nachricht passen."
+    form:
+      title: "<gold>{0}"
+      reaction: "Was mit der Nachricht passiert"
+      notify: "Team benachrichtigen"
+      allowed: "Erlaubte Adressen, eine pro Zeile (deine Domain, discord.gg/deinserver)"
+      words: "<gray>Einträge auf der Wortliste: <white>{0}</white>. Du änderst sie im Menü des Chatschutzes."
+      messages: "Nachrichten hintereinander"
+      within: "innerhalb von (z. B. 5s, 1m)"
+      times: "Wie oft dieselbe Nachricht erlaubt ist"
+      similarity: "Gilt als dieselbe ab (Prozent)"
+      stretched: "Wie viele gleiche Buchstaben hintereinander in Ordnung sind"
+      percent: "Großbuchstaben ab (Prozent)"
+      letters: "Nur Nachrichten mit mindestens so vielen Buchstaben"
+      no-templates: "<gray>Für automatische Strafen brauchst du eine Vorlage in punishment-templates.yml."
+      punish_after: "Automatisch bestrafen nach so vielen Verstößen (0 = nie)"
+      punish_within: "Verstöße innerhalb von (z. B. 10m)"
+      punish_template: "Bestrafen mit"
+      word: "Wort"
+      word-help: "<gray>wort: nur für sich <dark_gray>-</dark_gray> wort*: auch mit Endung <dark_gray>-</dark_gray> *wort*: auch in anderen Wörtern\n!wort: nie verboten <dark_gray>-</dark_gray> regex:...: regulärer Ausdruck"
+    gui:
+      title: "<gold><bold>Chatschutz"
+      rules: "<aqua>Regeln"
+      rules-off: "<red>Regeln - der Chatschutz ist aus"
+      surfaces: "<dark_aqua>Auch geprüft"
+      more: "<yellow>Mehr"
+      "on": "<green>An"
+      "off": "<red>Aus"
+      all-off: "<red>An, aber der Chatschutz ist ausgeschaltet"
+      rule-on: "<green>{0}"
+      rule-off: "<red>{0}"
+      line: "<gray>{0}"
+      limit: "<gray>Greift bei: <white>{0}"
+      reaction: "<gray>Dann: <white>{0}"
+      notifies: "<gray>Team: <white>wird benachrichtigt"
+      silent: "<gray>Team: <white>wird nicht benachrichtigt"
+      punishment: "<gray>Bestraft: <white>{0}"
+      click-toggle: "<dark_gray>Klick: an oder aus"
+      click-form: "<dark_gray>Rechtsklick: Einstellungen"
+      surface-hint:
+        command: "<gray>/msg, /me und andere Befehle, die andere lesen"
+        sign: "<gray>Werbung und verbotene Wörter auf Schildern"
+        book: "<gray>Werbung und verbotene Wörter in Büchern"
+        anvil: "<gray>Werbung und verbotene Wörter in Gegenstandsnamen"
+      main: "Chatschutz"
+      main-hint: "<gray>Schaltet alle Regeln auf einmal."
+      main-off-hint: "<gray>Nichts wird geprüft. Eingeschaltet gelten die grünen Regeln oben."
+      words: "<yellow>Verbotene Wörter"
+      words-count: "<gray>Einträge: <white>{0}"
+      words-hint: "<dark_gray>Klick: ansehen und ändern"
+      words-title: "<gold>Verbotene Wörter"
+      words-add: "<green>Wort hinzufügen"
+      words-add-hint: "<gray>Gilt sofort."
+      words-file: "<gray>Lange Listen bearbeitest du in <white>{0}"
+      words-remove: "<dark_gray>Klick: streichen"
+      words-switched-off: "<red>Die Prüfung dauert zu lange - aus bis zum nächsten /admin reload"
+      words-kind:
+        word: "<gray>Wort"
+        phrase: "<gray>Mehrere Wörter hintereinander"
+        regex: "<gray>Regulärer Ausdruck"
+        exception: "<gray>Nie verboten"
+      violations: "<gold>Letzte Verstöße"
+      violations-hint: "<gray>Wer was geschrieben hat und was damit passiert ist."
+      violations-title: "<gold>Letzte Verstöße"
+      violations-title-of: "<gold>Verstöße - {0}"
+      filter-all: "<yellow>Alle Regeln"
+      filter-rule: "<yellow>Nur: {0}"
+      filter-hint: "<dark_gray>Klick: nächste Regel - Rechtsklick: vorige"
+      violation-rule: "<gray>{0}: <white>{1}"
+      violation-reaction: "<gray>Nachricht: {0}"
+      violation-surface: "<gray>Wo: <white>{0}"
+      violation-time: "<gray>Vor <white>{0}"
+      violation-server: "<gray>Server: <white>{0}"
+      violation-open: "<dark_gray>Klick: Profil"
+      profile-button: "<gold>Chat-Verstöße"
 
 update:
   available: "<yellow>Eine neue Version von {2} ist verfügbar: {0} (aktuell läuft {1}). Führe /admin update aus, um sie herunterzuladen, und starte den Server neu, um sie anzuwenden."

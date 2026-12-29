@@ -4,6 +4,7 @@ import dev.universaladmin.command.AdminCommand;
 import dev.universaladmin.command.Arguments;
 import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
+import dev.universaladmin.command.CommandMessages;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -12,15 +13,18 @@ import dev.universaladmin.modules.backups.BackupService;
 import dev.universaladmin.modules.backups.BackupSummary;
 import dev.universaladmin.modules.backups.BackupTimes;
 import dev.universaladmin.modules.backups.BackupsPermissions;
+import dev.universaladmin.modules.backups.HiddenPlayers;
 import dev.universaladmin.modules.backups.RestoreScope;
 import dev.universaladmin.modules.backups.RestoreService;
 import dev.universaladmin.modules.backups.action.BackupActionIds;
 import dev.universaladmin.modules.backups.action.RestoreBackupAction;
 import dev.universaladmin.modules.backups.gui.BackupsGui;
+import dev.universaladmin.network.NetworkService;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 import org.bukkit.entity.Player;
 
 /** {@code /admin backup}, {@code /admin backups} and {@code /admin restore}. */
@@ -31,9 +35,9 @@ public final class BackupCommands {
     private BackupCommands() {
     }
 
-    public static List<AdminCommand> all(BackupService backups, RestoreService restores, BackupsGui gui) {
+    public static List<AdminCommand> all(BackupService backups, RestoreService restores, BackupsGui gui, NetworkService network) {
         Backups list = new Backups(backups, restores, gui);
-        return List.of(new Backup(), list, new Restore(backups, restores, list));
+        return List.of(new Backup(), list, new Restore(backups, list, network));
     }
 
     /** {@code /admin backup <player>} - takes one now. */
@@ -136,14 +140,14 @@ public final class BackupCommands {
         private static final String CONFIRM = "confirm";
 
         private final BackupService backups;
-        private final RestoreService restores;
         private final Backups list;
+        private final NetworkService network;
 
-        Restore(BackupService backups, RestoreService restores, Backups list) {
+        Restore(BackupService backups, Backups list, NetworkService network) {
             super("restore", BackupsPermissions.RESTORE, MessageKey.of("commands.restore.usage"), MessageKey.of("commands.restore.description"));
             this.backups = backups;
-            this.restores = restores;
             this.list = list;
+            this.network = network;
         }
 
         @Override
@@ -162,7 +166,11 @@ public final class BackupCommands {
             invocation.withPlayer(0, player -> {
                 if (invocation.argCount() < 2) {
                     // Which one? Never guess what to replace somebody's inventory with.
-                    list.show(invocation, player);
+                    if (invocation.sender().hasPermission(BackupsPermissions.VIEW.value())) {
+                        list.show(invocation, player);
+                    } else {
+                        invocation.reply(CommandMessages.NO_PERMISSION);
+                    }
                     return;
                 }
                 select(invocation, player, invocation.args().get(1)).ifPresent(selected -> selected.whenComplete((backup, error) ->
@@ -177,14 +185,17 @@ public final class BackupCommands {
         }
 
         private Optional<CompletableFuture<Optional<BackupSummary>>> select(CommandInvocation invocation, PlayerRef player, String which) {
+            // As in the menu: no backup that tells them a vanished player is online.
+            Optional<HiddenPlayers> hidden = invocation.player().map(viewer -> HiddenPlayers.from(viewer, network));
+            Predicate<BackupSummary> shown = backup -> hidden.isEmpty() || !hidden.get().hides(backup);
             if (which.equalsIgnoreCase(LAST)) {
-                return Optional.of(backups.newest(player.id(), null));
+                return Optional.of(backups.newest(player.id(), null, shown));
             }
             if (which.equalsIgnoreCase(DEATH)) {
-                return Optional.of(backups.newest(player.id(), BackupCause.DEATH));
+                return Optional.of(backups.newest(player.id(), BackupCause.DEATH, shown));
             }
             try {
-                return Optional.of(backups.find(Long.parseLong(which.replace("#", ""))));
+                return Optional.of(backups.find(Long.parseLong(which.replace("#", ""))).thenApply(found -> found.filter(shown)));
             } catch (NumberFormatException e) {
                 invocation.reply("command.error.invalid-number", which);
                 return Optional.empty();
@@ -201,8 +212,11 @@ public final class BackupCommands {
                         backup.restoredAt() == null ? "?" : BackupTimes.age(backup.restoredAt()));
                 return;
             }
-            invocation.run(BackupActionIds.RESTORE,
-                    new RestoreBackupAction.Input(player.id(), player.name(), backup.id(), scope, false, backup.restores()));
+            if (backup.handedOut() > 0 && !confirmed) {
+                invocation.reply("commands.restore.again-items", String.valueOf(backup.id()), String.valueOf(backup.handedOut()));
+                return;
+            }
+            invocation.run(BackupActionIds.RESTORE, RestoreBackupAction.Input.of(backup, scope, false));
         }
 
         @Override

@@ -135,10 +135,14 @@ public final class GuiListener implements Listener {
             plugin.getServer().getScheduler().runTask(plugin, () -> {
                 Player player = plugin.getServer().getPlayer(view.viewerId());
                 if (player == null || GuiView.of(player.getOpenInventory().getTopInventory()).isEmpty()) {
+                    view.leave();
                     sessions.remove(view.viewerId());
                 }
             });
             return;
+        }
+        if (event.getReason() == InventoryCloseEvent.Reason.PLAYER) {
+            view.leave();
         }
         sessions.remove(view.viewerId());
     }

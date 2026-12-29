@@ -10,6 +10,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -17,6 +20,9 @@ import javax.sql.DataSource;
 
 /** JDBC {@link RestoreOrderRepository} over {@code ua_inventory_restores}; every call runs off the main thread. */
 public final class JdbcRestoreOrderRepository implements RestoreOrderRepository {
+
+    /** Exactly this one, not a later one for the same player. */
+    private static final String THIS_ORDER = "player_id = ? AND backup_id = ? AND requested_at = ?";
 
     private final DataSource dataSource;
     private final TaskScheduler scheduler;
@@ -94,18 +100,109 @@ public final class JdbcRestoreOrderRepository implements RestoreOrderRepository 
     }
 
     @Override
-    public CompletableFuture<Boolean> remove(RestoreOrder order) {
-        return scheduler.supplyAsync(() -> {
-            try (Connection connection = dataSource.getConnection();
-                    PreparedStatement statement = connection.prepareStatement(
-                            "DELETE FROM ua_inventory_restores WHERE player_id = ? AND backup_id = ? AND requested_at = ?")) {
-                statement.setString(1, order.playerId().toString());
-                statement.setLong(2, order.backupId());
-                statement.setLong(3, order.requestedAt().toEpochMilli());
-                return statement.executeUpdate() == 1;
-            } catch (SQLException e) {
-                throw new StorageException("Failed to remove the waiting restore of " + order.playerName(), e);
+    public CompletableFuture<Boolean> claim(RestoreOrder order, String server) {
+        return run("claim the waiting restore of " + order.playerName(), connection -> update(connection,
+                "UPDATE ua_inventory_restores SET running_on = ? WHERE " + THIS_ORDER + " AND (running_on IS NULL OR running_on = ?)",
+                statement -> {
+                    statement.setString(1, server);
+                    bind(statement, 2, order);
+                    statement.setString(5, server);
+                }));
+    }
+
+    @Override
+    public CompletableFuture<Void> release(RestoreOrder order, String server) {
+        return run("release the waiting restore of " + order.playerName(), connection -> {
+            update(connection, "UPDATE ua_inventory_restores SET running_on = NULL WHERE " + THIS_ORDER + " AND running_on = ?", statement -> {
+                bind(statement, 1, order);
+                statement.setString(4, server);
+            });
+            return null;
+        });
+    }
+
+    @Override
+    public CompletableFuture<Void> releaseAll(String server) {
+        return run("release the waiting restores of " + server, connection -> {
+            update(connection, "UPDATE ua_inventory_restores SET running_on = NULL WHERE running_on = ?",
+                    statement -> statement.setString(1, server));
+            return null;
+        });
+    }
+
+    @Override
+    public CompletableFuture<Boolean> remove(RestoreOrder order, Set<String> others) {
+        List<String> busy = List.copyOf(others);
+        String free = busy.isEmpty() ? ""
+                : " AND (running_on IS NULL OR running_on NOT IN (" + String.join(", ", Collections.nCopies(busy.size(), "?")) + "))";
+        return run("remove the waiting restore of " + order.playerName(), connection -> update(connection,
+                "DELETE FROM ua_inventory_restores WHERE " + THIS_ORDER + free, statement -> {
+                    bind(statement, 1, order);
+                    for (int i = 0; i < busy.size(); i++) {
+                        statement.setString(4 + i, busy.get(i));
+                    }
+                }));
+    }
+
+    @Override
+    public CompletableFuture<Boolean> finish(RestoreOrder order, Instant at) {
+        return run("finish the waiting restore of " + order.playerName(), connection -> {
+            boolean autoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try {
+                boolean mine = update(connection, "DELETE FROM ua_inventory_restores WHERE " + THIS_ORDER,
+                        statement -> bind(statement, 1, order));
+                if (mine) {
+                    update(connection, """
+                            UPDATE ua_inventory_backups SET restore_count = restore_count + 1, restored_at = ?, restored_by = ?
+                            WHERE id = ?
+                            """, statement -> {
+                                statement.setLong(1, at.toEpochMilli());
+                                statement.setString(2, order.requestedBy());
+                                statement.setLong(3, order.backupId());
+                            });
+                }
+                connection.commit();
+                return mine;
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(autoCommit);
             }
         });
+    }
+
+    private static void bind(PreparedStatement statement, int first, RestoreOrder order) throws SQLException {
+        statement.setString(first, order.playerId().toString());
+        statement.setLong(first + 1, order.backupId());
+        statement.setLong(first + 2, order.requestedAt().toEpochMilli());
+    }
+
+    private static boolean update(Connection connection, String sql, Binder binder) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            binder.bind(statement);
+            return statement.executeUpdate() == 1;
+        }
+    }
+
+    private <T> CompletableFuture<T> run(String what, Work<T> work) {
+        return scheduler.supplyAsync(() -> {
+            try (Connection connection = dataSource.getConnection()) {
+                return work.execute(connection);
+            } catch (SQLException e) {
+                throw new StorageException("Failed to " + what, e);
+            }
+        });
+    }
+
+    @FunctionalInterface
+    private interface Work<T> {
+        T execute(Connection connection) throws SQLException;
+    }
+
+    @FunctionalInterface
+    private interface Binder {
+        void bind(PreparedStatement statement) throws SQLException;
     }
 }
