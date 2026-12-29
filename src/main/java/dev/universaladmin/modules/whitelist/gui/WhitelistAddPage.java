@@ -2,6 +2,7 @@ package dev.universaladmin.modules.whitelist.gui;
 
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.ConfirmationDialog;
+import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiForm;
 import dev.universaladmin.gui.GuiItem;
@@ -27,6 +28,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -94,6 +96,7 @@ public final class WhitelistAddPage extends AbstractGuiPage {
         // GuiTextInput's submit callback), so the snapshot is captured here
         // and only the CPU-only filter/sort/limit below runs off-thread.
         OfflinePlayer[] snapshot = Bukkit.getOfflinePlayers();
+        Consumer<List<OfflinePlayer>> next = GuiActions.ifStillThere(viewer, matches -> selectPlayer(viewer, matches));
         ctx.scheduler().supplyAsync(() -> {
             int max = ctx.settings().get(WhitelistSettings.SEARCH_MAX_RESULTS);
             String needle = query.toLowerCase(Locale.ROOT);
@@ -102,19 +105,18 @@ public final class WhitelistAddPage extends AbstractGuiPage {
                     .sorted(Comparator.comparing(OfflinePlayer::getName, String.CASE_INSENSITIVE_ORDER))
                     .limit(max)
                     .toList();
-        }).thenAccept(matches -> ctx.scheduler().runOnMainThread(() -> {
-            if (!viewer.isOnline()) {
-                return;
-            }
-            if (matches.isEmpty()) {
-                viewer.sendMessage(ComponentMessages.render(messages.get(viewer, MessageKey.of("whitelist.gui.add.no-matches"))));
-                this.open(viewer);
-                return;
-            }
-            SelectionDialog.open(viewer, framework, messages, ctx.scheduler(), text("whitelist.gui.add.select-player"), matches,
-                    op -> GuiItem.playerHead(op, Component.text(op.getName()), List.of()),
-                    (selectCtx, op) -> promptDetails(viewer, op.getUniqueId(), op.getName()));
-        }));
+        }).thenAccept(matches -> ctx.scheduler().runOnMainThread(() -> next.accept(matches)));
+    }
+
+    private void selectPlayer(Player viewer, List<OfflinePlayer> matches) {
+        if (matches.isEmpty()) {
+            viewer.sendMessage(ComponentMessages.render(messages.get(viewer, MessageKey.of("whitelist.gui.add.no-matches"))));
+            this.open(viewer);
+            return;
+        }
+        SelectionDialog.open(viewer, framework, messages, ctx.scheduler(), text("whitelist.gui.add.select-player"), matches,
+                op -> GuiItem.playerHead(op, Component.text(op.getName()), List.of()),
+                (selectCtx, op) -> promptDetails(viewer, op.getUniqueId(), op.getName()));
     }
 
     /** Reason, notes and - with the permission for it - an expiry in one form (ADR 0023). */

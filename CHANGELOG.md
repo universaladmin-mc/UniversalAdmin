@@ -29,9 +29,9 @@ The chat keeps itself clean.
 
 ### Fixed
 
-- A menu you have already closed no longer opens again when the action behind
-  its button finishes later, e.g. because the database is slow. It also no
-  longer replaces another menu or a chest opened in the meantime.
+- A menu you have already closed no longer opens again when its action or a
+  search finishes later, e.g. because the database is slow. It also no longer
+  replaces another menu or a chest opened in the meantime.
 
 ### For extension developers
 
