@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -100,6 +101,35 @@ class TaskRulesTest {
                 .orElseThrow().messageKey().value());
         assertEquals("schedule.error.time-past", plan(new SchedulePlan.Once(LocalDateTime.parse("2026-06-10T11:00")), restart)
                 .orElseThrow().messageKey().value());
+    }
+
+    /** Every 61 minutes is not too often - but 23:23 and 00:00 are. */
+    @Test
+    void anIntervalThatLeavesAShortGapBeforeMidnightSaysSo() {
+        TaskKind restart = mock(TaskKind.class);
+        when(restart.shortestInterval()).thenReturn(Duration.ofHours(1));
+        when(restart.lead(TaskOptions.NONE)).thenReturn(Duration.ofMinutes(15));
+
+        ValidationError uneven = plan(new SchedulePlan.Every(61), restart).orElseThrow();
+        assertEquals("schedule.error.uneven-interval", uneven.messageKey().value());
+        assertEquals(List.of("37 min"), uneven.messageArgs());
+        assertEquals("schedule.error.too-often", plan(new SchedulePlan.Every(31), restart).orElseThrow().messageKey().value());
+        assertEquals(Optional.empty(), plan(new SchedulePlan.Every(300), restart), "20:00 and 00:00 are far enough apart");
+
+        when(restart.shortestInterval()).thenReturn(Duration.ZERO);
+        when(restart.lead(TaskOptions.NONE)).thenReturn(Duration.ofMinutes(45));
+        assertEquals("schedule.error.uneven-interval", plan(new SchedulePlan.Every(70), restart).orElseThrow().messageKey().value(),
+                "the warnings would begin before the previous run");
+    }
+
+    /** A kind that cannot say what it takes: not even somebody with every permission may use it. */
+    @Test
+    void permissionsNobodyKnowsAreRefused() {
+        TaskKind odd = mock(TaskKind.class);
+        when(odd.permissions(any())).thenReturn(null);
+
+        assertEquals("schedule.kind-broken", rules.checkPermissions(odd, TaskOptions.NONE, node -> true).orElseThrow().messageKey().value());
+        assertFalse(rules.mayUse(odd, node -> true));
     }
 
     @Test

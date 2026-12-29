@@ -130,7 +130,8 @@ abstract class ScheduleBench {
         }
     }
 
-    final class Kind implements TaskKind {
+    /** Tests of kinds with mistakes overwrite what they need. */
+    class Kind implements TaskKind {
 
         final Key id;
         final Operations operations;

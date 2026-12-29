@@ -11,6 +11,7 @@ import java.util.EnumSet;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class SchedulePlanTest {
@@ -50,5 +51,20 @@ class SchedulePlanTest {
         assertEquals(Duration.ofDays(1), new SchedulePlan.Daily(List.of(LocalTime.of(4, 0))).shortestGap());
         assertEquals(Duration.ofMinutes(40),
                 new SchedulePlan.Daily(List.of(LocalTime.of(0, 10), LocalTime.of(12, 0), LocalTime.of(23, 30))).shortestGap());
+    }
+
+    /** Every day starts over at midnight, so an interval that does not divide it leaves a short gap before that. */
+    @ParameterizedTest
+    @CsvSource({"1,1", "60,60", "1440,1440", "61,37", "1000,440", "1380,60", "1439,1", "719,2"})
+    void anUnevenIntervalIsShorterBeforeMidnight(int minutes, int shortest) {
+        assertEquals(Duration.ofMinutes(shortest), new SchedulePlan.Every(minutes).shortestGap());
+    }
+
+    @Test
+    void theShortestGapOfAWeekIsBetweenItsDays() {
+        EnumSet<DayOfWeek> days = EnumSet.of(DayOfWeek.MONDAY, DayOfWeek.THURSDAY);
+        assertEquals(Duration.ofDays(3), new SchedulePlan.Weekly(days, List.of(LocalTime.NOON)).shortestGap());
+        assertEquals(Duration.ofHours(1), new SchedulePlan.Weekly(EnumSet.of(DayOfWeek.SUNDAY, DayOfWeek.MONDAY),
+                List.of(LocalTime.of(0, 30), LocalTime.of(23, 30))).shortestGap());
     }
 }

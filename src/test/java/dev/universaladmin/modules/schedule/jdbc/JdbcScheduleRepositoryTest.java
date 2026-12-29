@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.schedule.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.core.id.Key;
@@ -86,10 +87,13 @@ class JdbcScheduleRepositoryTest {
 
         ScheduledTask changed = new ScheduledTask(created.id(), "Wartung", "survival", false, new SchedulePlan.Every(90),
                 Key.core("maintenance"), TaskOptions.NONE.with("reason", "Grüße \"x\"\nzwei").with("kick", false), "Admin", created.createdAt(), created.updatedAt().plusSeconds(5));
-        repository.save(changed).join();
+        assertTrue(repository.update(changed).join());
         assertEquals(List.of(changed), repository.findAll().join());
+        assertTrue(repository.update(changed).join(), "nothing new is not nothing there");
 
         repository.deleteById(created.id()).join();
+        assertTrue(repository.findAll().join().isEmpty());
+        assertFalse(repository.update(changed).join(), "deleted on another server");
         assertTrue(repository.findAll().join().isEmpty());
     }
 

@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
@@ -145,6 +146,81 @@ class ScheduleServiceTest extends ScheduleBench {
     }
 
     // --- The clock ------------------------------------------------------------------
+
+    /** Slept over while the server was running: a frozen machine, or a laptop that was closed. */
+    @Test
+    void aOneTimeRunThatWasSleptThroughSaysSo() {
+        clock.set("2026-06-10T19:00");
+        Server server = new Server("local");
+        server.create("Event", new SchedulePlan.Once(LocalDateTime.parse("2026-06-10T20:00")), MESSAGE);
+
+        clock.set("2026-06-10T21:00");
+        server.service.tick();
+
+        assertTrue(server.only().over());
+        assertEquals("schedule.result.missed", server.only().state().outcome().key().value());
+    }
+
+    @Test
+    void aPostponedOneTimeRunThatWasMissedSaysSo() {
+        clock.set("2026-06-10T19:00");
+        Server server = new Server("local");
+        long id = server.create("Event", new SchedulePlan.Once(LocalDateTime.parse("2026-06-10T20:00")), MESSAGE);
+        server.service.postpone(id, Duration.ofHours(1), "A");
+
+        clock.set("2026-06-11T09:00");
+        Server later = new Server("local");
+
+        assertTrue(later.only().over());
+        assertEquals("schedule.result.missed", later.only().state().outcome().key().value());
+    }
+
+    /** Nobody restarts or stops a server that has just come back. */
+    @Test
+    void whatStopsTheServerIsNeverMadeUpFor() {
+        clock.set("2026-06-10T18:00");
+        new Server("local").create("Restart", new SchedulePlan.Once(LocalDateTime.parse("2026-06-10T20:00")), RESTART);
+
+        clock.set("2026-06-10T20:04");
+        Server server = new Server("local");
+        server.pass(Duration.ofMinutes(10));
+
+        assertEquals(0, server.operations.starts.size());
+        assertEquals("schedule.result.missed", server.only().state().outcome().key().value());
+    }
+
+    @Test
+    void aServerThatHasJustStartedIsNotRestarted() {
+        clock.set("2026-06-10T03:00");
+        new Server("local").create("Restart", daily("04:00"), RESTART);
+
+        clock.set("2026-06-11T03:59:55");
+        Server server = new Server("local");
+        assertEquals(berlin("2026-06-12T04:00"), server.only().next());
+        server.pass(Duration.ofMinutes(10));
+        assertEquals(0, server.operations.starts.size());
+
+        clock.set("2026-06-12T03:50");
+        Server early = new Server("local");
+        early.pass(Duration.ofSeconds(1));
+        assertEquals(berlin("2026-06-12T04:00"), early.only().dueAt(), "ten minutes are enough to be told about it");
+    }
+
+    @Test
+    void aFinishedOneTimeRunStaysFinishedInAnotherTimeZone() {
+        clock.set("2026-06-10T19:59:59");
+        Server server = new Server("local");
+        server.create("Event", new SchedulePlan.Once(LocalDateTime.parse("2026-06-10T20:00")), MESSAGE);
+        server.pass(Duration.ofSeconds(5));
+        assertEquals(1, server.operations.starts.size());
+
+        server.zone = ZoneId.of("America/New_York");
+        server.pass(Duration.ofSeconds(1));
+        assertTrue(server.only().over());
+        server.pass(Duration.ofHours(7));
+
+        assertEquals(1, server.operations.starts.size());
+    }
 
     @Test
     void aClockSetForwardSkipsWhatLiesBetween() {
@@ -479,5 +555,37 @@ class ScheduleServiceTest extends ScheduleBench {
         lobby.service.delete(id).join();
         survival.service.onNetworkChange();
         assertTrue(survival.service.tasks().isEmpty());
+    }
+
+    /** A server of a network learns its name from the first player who joins; what it did before was this server, too. */
+    @Test
+    void whatHappenedBeforeTheNameWasKnownStillCounts() {
+        clock.set("2026-06-10T19:00");
+        Server server = new Server("server-25565", true);
+        long id = server.create("Restart", daily("20:00"), RESTART);
+        repository.states.clear();
+        server.service.skip(id, "A");
+
+        when(server.network.serverName()).thenReturn("lobby");
+        server.pass(Duration.ofSeconds(1));
+
+        assertEquals(berlin("2026-06-11T20:00"), server.only().next());
+        assertEquals(berlin("2026-06-11T20:00"), new Server("lobby", true).only().next(), "stored under its name");
+    }
+
+    /** The other way round: what the server did under its name yesterday is newer than what it knows since the start. */
+    @Test
+    void theStateUnderTheNameIsUsedOnceItIsKnown() {
+        clock.set("2026-06-10T19:00");
+        Server lobby = new Server("lobby", true);
+        long id = lobby.create("Restart", daily("20:00"), RESTART);
+        lobby.service.skip(id, "A");
+
+        Server again = new Server("server-25565", true);
+        assertEquals(berlin("2026-06-10T20:00"), again.only().next());
+        when(again.network.serverName()).thenReturn("lobby");
+        again.pass(Duration.ofSeconds(1));
+
+        assertEquals(berlin("2026-06-11T20:00"), again.only().next());
     }
 }
