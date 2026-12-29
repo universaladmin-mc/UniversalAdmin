@@ -75,12 +75,14 @@ There is a doctor in the house.
   once; in a network the other servers can keep running. If your log says that a
   table could not be converted, see
   [Every character](docs/user/database.md#every-character).
-- UniversalAdmin could not log in to MySQL 8 with its default login method
-  (`caching_sha2_password`) and switched itself off, with and without SSL. It
-  has been like that since the first version: the database driver in the
-  plugin did not find its own login methods. The same went for MariaDB users
-  with `ed25519`. Both work now. A user you changed to
-  `mysql_native_password` because of this can stay as it is.
+- UniversalAdmin could not log in to a MySQL 8 server with its usual settings
+  at all, and switched itself off: neither with the login method of MySQL 8
+  (`caching_sha2_password`) nor with the one from before
+  (`mysql_native_password`), with and without SSL. It has been like that since
+  the first version: the database driver in the plugin did not find its own
+  login methods. The same went for MariaDB users with `ed25519`. All of them
+  work now. A user you changed to `mysql_native_password` because of this can
+  stay as it is.
 - MySQL 8 with `ssl: false`: a database on the same machine works on its own.
   For one on another machine the log says what to do: `ssl: true`, or the new
   option `database.trust-server-key`. The same goes for the proxy plugins, and
