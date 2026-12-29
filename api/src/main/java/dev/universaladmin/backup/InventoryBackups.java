@@ -11,7 +11,7 @@ import org.bukkit.entity.Player;
  *
  * <pre>{@code
  * platform.services().get(InventoryBackups.class)
- *         .ifPresent(backups -> backups.beforeChange(player, InventoryBackups.Reason.CLEAR, "Nick"));
+ *         .ifPresent(backups -> backups.beforeChange(player, InventoryBackups.Reason.CLEAR, "MyPlugin"));
  * player.getInventory().clear();
  * }</pre>
  *

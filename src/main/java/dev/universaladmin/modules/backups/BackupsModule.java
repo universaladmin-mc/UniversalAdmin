@@ -95,7 +95,7 @@ public final class BackupsModule implements Module {
         RestoreService restores = new RestoreService(backups,
                 new JdbcRestoreOrderRepository(platform.storage().dataSource(), platform.scheduler()),
                 players, platform.network(), platform.scheduler(), context.logger());
-        taker = new BackupTaker(backups, players, () -> settings.get(BackupsSettings.INTERVAL));
+        taker = new BackupTaker(backups, players, () -> settings.get(BackupsSettings.INTERVAL), context.logger());
 
         registerActions(context, players, restores);
 

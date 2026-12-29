@@ -60,7 +60,7 @@ shown blank - see "Offline limitations".
 | Row | Buttons |
 |---|---|
 | **Moderate** (red) | the Moderate page, warn, temp mute, kick, temp ban, freeze (unfreeze while frozen) |
-| **View** (blue) | inventory, ender chest, effects, punishment history, reports, staff notes, alts |
+| **View** (blue) | inventory, ender chest, effects, punishment history, [inventory backups](backups.md), reports, staff notes, alts |
 | **Help & teleport** (green) | teleport to them, bring them, heal, feed, flight, all actions |
 | **More** (purple) | the nick, voice chat and other extensions - and what did not fit into its row |
 
