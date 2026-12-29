@@ -126,10 +126,10 @@ public final class ProtectionPage extends AbstractGuiPage {
     }
 
     private void toggle(Player viewer, MessageKey subject, SettingKey<Boolean> key) {
-        change(ctx, viewer, subject, Map.of(key.configPath(), Boolean.toString(!ctx.settings().get(key))), () -> this.open(viewer));
+        change(ctx, viewer, subject, Map.of(key, Boolean.toString(!ctx.settings().get(key))), () -> this.open(viewer));
     }
 
-    static void change(ProtectionGuiContext ctx, Player viewer, MessageKey subject, Map<String, String> values, Runnable afterwards) {
+    static void change(ProtectionGuiContext ctx, Player viewer, MessageKey subject, Map<SettingKey<?>, String> values, Runnable afterwards) {
         GuiActions.runAndReport(ctx.actions(), ctx.scheduler(), ctx.messages(), viewer, ProtectionActions.CHANGE,
                 new ProtectionActions.Change(subject, values), null, afterwards);
     }

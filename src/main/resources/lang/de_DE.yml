@@ -2383,6 +2383,7 @@ chat:
     punish-note: "{0} Verstöße in {1}"
     edit: "<aqua>[Bearbeiten]"
     changed: "<green>Chatschutz geändert: <white>{0}"
+    unchanged: "<yellow>Es wurde nichts geändert."
     notice:
       line: "<dark_gray>[<gold>Chat</gold>]</dark_gray> {0}{1} <gray>- {2}, {3}{4}:</gray> <white>{5}"
       player: "<white>{0}</white>"
@@ -2402,7 +2403,7 @@ chat:
       words:
         name: "Verbotene Wörter"
         explained: "Die Wörter deiner Liste, auch einfach getarnt\nwie b4dw0rd oder b a d w o r d."
-        limit: "{0} Einträge auf der Liste"
+        limit: "die Wörter auf deiner Liste (Einträge: {0})"
         replace: "Sternchen statt des Wortes"
         found: "Eintrag {0}"
         blocked: "<red>Deine Nachricht wurde nicht gesendet: Sie enthält ein Wort, das hier nicht erlaubt ist."

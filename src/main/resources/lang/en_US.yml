@@ -2386,6 +2386,7 @@ chat:
     punish-note: "{0} violations in {1}"
     edit: "<aqua>[Edit]"
     changed: "<green>Chat protection changed: <white>{0}"
+    unchanged: "<yellow>Nothing was changed."
     notice:
       line: "<dark_gray>[<gold>Chat</gold>]</dark_gray> {0}{1} <gray>- {2}, {3}{4}:</gray> <white>{5}"
       player: "<white>{0}</white>"
@@ -2405,7 +2406,7 @@ chat:
       words:
         name: "Blocked words"
         explained: "The words of your list, also in simple\ndisguises such as b4dw0rd or b a d w o r d."
-        limit: "{0} entries on the list"
+        limit: "the words on your list (entries: {0})"
         replace: "stars instead of the word"
         found: "entry {0}"
         blocked: "<red>Your message was not sent: it contains a word that is not allowed here."

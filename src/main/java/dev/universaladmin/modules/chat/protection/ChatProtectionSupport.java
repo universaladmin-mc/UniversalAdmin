@@ -13,6 +13,7 @@ import dev.universaladmin.modules.chat.protection.gui.ViolationsPlayerMenuEntry;
 import dev.universaladmin.modules.chat.protection.jdbc.JdbcViolationRepository;
 import dev.universaladmin.settings.ReloadConfigAction;
 import dev.universaladmin.settings.SettingChange;
+import dev.universaladmin.settings.SettingKey;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -77,9 +78,9 @@ public final class ChatProtectionSupport {
         context.registerAction(ActionDefinition.builder(new ProtectionActions.ChangeSettings(platform.settings(), platform.scheduler()))
                 .permission(ProtectionPermissions.MANAGE)
                 .module(module)
-                .auditArgs(change -> List.of("lang:" + change.subject().value()))
-                .auditSummary(change -> "Changed the chat protection: " + String.join(", ", change.values().keySet()))
-                .auditFailures()
+                .auditArgs(change -> List.of("text:" + change.subject().value()))
+                .auditSummary(change -> "Changed the chat protection: " + change.values().keySet().stream()
+                        .map(SettingKey::configPath).collect(Collectors.joining(", ")))
                 .auditDetails((change, result) -> result instanceof ActionResult.Success<List<SettingChange>> success
                         ? AuditDetails.builder().oldValue(describe(success.value(), SettingChange::oldValue))
                                 .newValue(describe(success.value(), SettingChange::newValue)).build()
@@ -99,9 +100,9 @@ public final class ChatProtectionSupport {
                 .build());
     }
 
-    /** "caps.percent: 70, caps.reaction: replace" - or nothing if a form was confirmed without a change. */
+    /** "caps.percent: 70, caps.reaction: replace". */
     private static String describe(List<SettingChange> changes, Function<SettingChange, String> value) {
-        return changes.isEmpty() ? null : changes.stream()
+        return changes.stream()
                 .map(change -> change.definition().key().configPath().substring("chat.protection.".length()) + ": " + value.apply(change))
                 .collect(Collectors.joining(", "));
     }

@@ -53,11 +53,11 @@ final class RuleForm {
         answers.put(keys.notifyStaff(), response -> Boolean.toString(response.toggle("notify")));
         punishment();
         form.open(viewer, text("gui.confirm"), text("gui.cancel"), response -> {
-            Map<String, String> values = new LinkedHashMap<>();
+            Map<SettingKey<?>, String> values = new LinkedHashMap<>();
             answers.forEach((key, answer) -> {
                 String value = answer.apply(response);
                 if (value != null) {
-                    values.put(key.configPath(), value);
+                    values.put(key, value);
                 }
             });
             ProtectionPage.change(ctx, viewer, ProtectionTexts.nameKey(rule), values, afterwards);

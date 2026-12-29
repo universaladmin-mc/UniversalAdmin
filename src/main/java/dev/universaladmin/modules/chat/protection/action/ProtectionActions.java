@@ -10,11 +10,15 @@ import dev.universaladmin.modules.chat.protection.BlockedWordsFile;
 import dev.universaladmin.modules.chat.protection.detect.InvalidEntryException;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingChange;
+import dev.universaladmin.settings.SettingDefinition;
+import dev.universaladmin.settings.SettingKey;
 import dev.universaladmin.settings.SettingParseException;
+import dev.universaladmin.settings.SettingValue;
 import dev.universaladmin.settings.SettingsService;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -37,16 +41,16 @@ public final class ProtectionActions {
      * New values for one part of the chat protection.
      *
      * @param subject the text key of what is changed, e.g. a rule's name - for the audit log
-     * @param values  setting path to value, as it would be typed into {@code config.yml}
+     * @param values  each setting's new value, as it would be typed into {@code config.yml}
      */
-    public record Change(MessageKey subject, Map<String, String> values) {
+    public record Change(MessageKey subject, Map<SettingKey<?>, String> values) {
     }
 
     /**
-     * Writes several settings at once. Not {@code settings.set}, because a
-     * moderator who looks after the chat is not necessarily allowed to change
-     * every setting of the server. Stops at the first value that is not
-     * valid; the result lists what was changed.
+     * Writes several settings at once - all of them, or none if one is not
+     * valid; the result lists what was changed. Not {@code settings.set},
+     * because a moderator who looks after the chat is not necessarily allowed
+     * to change every setting of the server.
      */
     public static final class ChangeSettings implements Action<Change, List<SettingChange>> {
 
@@ -67,27 +71,50 @@ public final class ProtectionActions {
 
         @Override
         public CompletableFuture<ActionResult<List<SettingChange>>> execute(ActionContext context, Change change) {
-            for (String path : change.values().keySet()) {
+            Map<String, String> values = new LinkedHashMap<>();
+            for (Map.Entry<SettingKey<?>, String> value : change.values().entrySet()) {
+                String path = value.getKey().configPath();
                 if (!path.startsWith(SECTION)) {
                     return CompletableFuture.completedFuture(ActionResult.failure(FailureReason.NOT_PERMITTED,
                             MessageKey.of("settings.action.unknown"), path));
                 }
+                try {
+                    if (differs(settings.getValue(value.getKey()), value.getValue())) {
+                        values.put(path, value.getValue());
+                    }
+                } catch (SettingParseException e) {
+                    return CompletableFuture.completedFuture(invalid(path, e));
+                }
+            }
+            if (values.isEmpty()) {
+                return CompletableFuture.completedFuture(
+                        ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("chat.protection.unchanged")));
             }
             return scheduler.supplyAsync(() -> {
                 List<SettingChange> changes = new ArrayList<>();
-                for (Map.Entry<String, String> value : change.values().entrySet()) {
+                for (Map.Entry<String, String> value : values.entrySet()) {
                     try {
-                        SettingChange done = settings.set(value.getKey(), value.getValue());
-                        if (!done.oldValue().equals(done.newValue())) {
-                            changes.add(done);
-                        }
+                        changes.add(settings.set(value.getKey(), value.getValue()));
                     } catch (SettingParseException e) {
-                        return ActionResult.<List<SettingChange>>failure(FailureReason.VALIDATION,
-                                MessageKey.of("settings.action.invalid"), value.getKey(), e.getMessage());
+                        return invalid(value.getKey(), e);
                     }
                 }
                 return ActionResult.success(List.copyOf(changes), MessageKey.of("chat.protection.changed"), change.subject());
             });
+        }
+
+        private static <T> boolean differs(SettingValue<T> current, String raw) throws SettingParseException {
+            SettingDefinition<T> setting = current.definition();
+            T wanted = setting.type().parseText(raw);
+            Optional<String> problem = setting.validator().validate(wanted);
+            if (problem.isPresent()) {
+                throw new SettingParseException(problem.get());
+            }
+            return !wanted.equals(current.value());
+        }
+
+        private static ActionResult<List<SettingChange>> invalid(String path, SettingParseException problem) {
+            return ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("settings.action.invalid"), path, problem.getMessage());
         }
     }
 
