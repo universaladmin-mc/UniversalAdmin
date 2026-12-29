@@ -40,6 +40,10 @@ happen twice, and a network of servers sharing one database.
   countdown, a crash or a clock set back by a minute never repeats a run. A
   planned time that lies further ahead than a countdown is long - a clock
   that was wrong - is ignored.
+- **Planning again forgets nothing.** The next run is counted from the last
+  tick, not from now: tasks are read again every minute in a network, and a
+  run whose time came in the half second before would be lost - on a server
+  with steady ticks at the same point every minute, and so every time.
 - **What staff is told is what happens.** After skipping or postponing, no
   run is earlier than the answer said, however often and in which order it is
   done; a test tries random sequences. Skipped times therefore have one
@@ -109,7 +113,10 @@ happen twice, and a network of servers sharing one database.
   leave out what it would refuse.
 - **Kinds come from extensions, so the schedule asks them through `Kinds`.**
   Every answer that is missing or an exception is replaced by one that does
-  no harm and logged once, not every second.
+  no harm and logged once, not every second, with the name of the plugin it
+  comes from. "Exception" is every `Throwable`: Kotlin throws checked ones
+  nobody declared, and a single one while the tasks were being read would
+  leave the server without any.
 - **Staff gets the buttons they may use.** The message at the start of a
   countdown goes to everyone with `schedule.manage`, "postpone" only to those
   who could plan such a task.

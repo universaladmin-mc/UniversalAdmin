@@ -24,12 +24,15 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
+import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * The registered {@link TaskKind}s as the schedule asks them: whatever one of
  * an extension throws or leaves {@code null} is logged once and answered for
  * it, as the API promises, so that it cannot take the list of all tasks, a
- * menu or the clock with it.
+ * menu or the clock with it. That means every {@code Throwable}: Kotlin code
+ * throws checked exceptions nobody declared, and its {@code TODO()} is an
+ * {@code Error}.
  */
 public final class Kinds {
 
@@ -58,10 +61,24 @@ public final class Kinds {
         return registry.kinds().stream().map(this::guard).filter(Objects::nonNull).toList();
     }
 
+    /** The kind and whose it is, for the log: whoever reads it has to know which extension to update. */
+    static String describe(Key id, TaskKind kind) {
+        return kind instanceof Guarded guarded ? id + " of " + guarded.plugin : id.toString();
+    }
+
+    /** The plugin the class comes from; without one - in a test - what stands in front of the id. */
+    private static String plugin(Key id, TaskKind kind) {
+        try {
+            return JavaPlugin.getProvidingPlugin(kind.getClass()).getName();
+        } catch (Throwable e) {
+            return id.namespace();
+        }
+    }
+
     private TaskKind guard(TaskKind kind) {
         try {
             return guard(kind.id(), kind);
-        } catch (RuntimeException | LinkageError e) {
+        } catch (Throwable e) {
             // It had an id when it was registered.
             logger.log(Level.FINE, "A kind of scheduled task does not know its id any more", e);
             return null;
@@ -76,12 +93,14 @@ public final class Kinds {
 
         private final Key id;
         private final TaskKind kind;
+        private final String plugin;
         /** The questions it failed to answer: the list asks some of them every second. */
         private final Set<String> reported = ConcurrentHashMap.newKeySet();
 
         private Guarded(Key id, TaskKind kind) {
             this.id = id;
             this.kind = kind;
+            this.plugin = plugin(id, kind);
         }
 
         private <T> T ask(String question, Supplier<T> answer, T otherwise) {
@@ -91,7 +110,7 @@ public final class Kinds {
                     return given;
                 }
                 report(question, null);
-            } catch (RuntimeException | LinkageError e) {
+            } catch (Throwable e) {
                 report(question, e);
             }
             return otherwise;
@@ -99,7 +118,7 @@ public final class Kinds {
 
         private void report(String question, Throwable error) {
             if (reported.add(question)) {
-                logger.log(Level.WARNING, error, () -> "The kind of scheduled task " + id
+                logger.log(Level.WARNING, error, () -> "The kind of scheduled task " + describe(id, this)
                         + (error == null ? " returned null for " : " failed at ") + question);
             }
         }
@@ -129,7 +148,7 @@ public final class Kinds {
             boolean item;
             try {
                 item = material == null || material.isItem();
-            } catch (RuntimeException | LinkageError e) {
+            } catch (Throwable e) {
                 item = true; // no server to ask
             }
             if (!item) {
@@ -148,7 +167,7 @@ public final class Kinds {
         public void form(GuiForm.Builder form, TaskOptions values) {
             try {
                 kind.form(form, values);
-            } catch (RuntimeException | LinkageError e) {
+            } catch (Throwable e) {
                 report("form", e);
                 throw e;
             }
@@ -159,7 +178,7 @@ public final class Kinds {
         public TaskOptions read(GuiForm.Response response) {
             try {
                 return Objects.requireNonNull(kind.read(response), "read() returned null");
-            } catch (RuntimeException | LinkageError e) {
+            } catch (Throwable e) {
                 report("read", e);
                 throw e;
             }

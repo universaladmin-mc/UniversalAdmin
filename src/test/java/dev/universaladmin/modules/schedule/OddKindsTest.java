@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
 import dev.universaladmin.action.ValidationError;
 import dev.universaladmin.core.id.Key;
@@ -16,6 +19,7 @@ import dev.universaladmin.schedule.TaskOptions;
 import dev.universaladmin.schedule.TaskOutcome;
 import dev.universaladmin.schedule.TaskRun;
 import dev.universaladmin.schedule.TaskStart;
+import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +30,11 @@ import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
+import org.bukkit.plugin.java.JavaPlugin;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.MockedStatic;
 
 /** Kinds of tasks come from extensions, and extensions have mistakes: those cost the task, not the schedule. */
 class OddKindsTest extends ScheduleBench {
@@ -224,6 +232,75 @@ class OddKindsTest extends ScheduleBench {
         server.operations.last.remember(42);
 
         assertEquals(42, new Server("local").only().state().memory());
+    }
+
+    /** Kotlin throws checked exceptions without saying so, and its {@code TODO()} is an {@code Error}. */
+    @ParameterizedTest
+    @MethodSource("failures")
+    void aKindThatFailsInAnyWayCostsOnlyItsOwnRun(Throwable failure) {
+        List<LogRecord> logged = new ArrayList<>();
+        Operations operations = new Operations();
+        boolean[] repaired = {false};
+        operations.kinds.register(new Kind("odd", operations) {
+            @Override
+            public Duration lead(TaskOptions options) {
+                return OddKindsTest.fail(failure);
+            }
+
+            @Override
+            public TaskRun start(TaskStart start) {
+                return repaired[0] ? super.start(start) : OddKindsTest.fail(failure);
+            }
+        });
+        for (What what : List.of(ODD, MESSAGE)) {
+            repository.save(new ScheduledTask(0, what.kind(), null, true, new SchedulePlan.Every(1), Key.of("test", what.kind()),
+                    TaskOptions.NONE, "Admin", clock.instant(), clock.instant()));
+        }
+        ScheduleService service = new ScheduleService(repository, new Kinds(operations.kinds, logger(logged)), operations.host,
+                network("local", false), INLINE, clock, () -> BERLIN, logger(logged));
+
+        assertTrue(service.reload().isDone());
+        assertTrue(service.loaded());
+        pass(service, 60);
+        assertEquals("schedule.result.error", service.find("odd").orElseThrow().state().outcome().key().value());
+        assertEquals(List.of("The kind of scheduled task test:odd of test failed at lead", "The scheduled task \"odd\" (test:odd of test) failed"),
+                logged.stream().map(LogRecord::getMessage).toList());
+
+        repaired[0] = true;
+        pass(service, 60);
+        assertEquals(1, operations.count("odd"));
+        assertEquals(2, operations.count("message"));
+    }
+
+    private void pass(ScheduleService service, int seconds) {
+        for (int second = 0; second < seconds; second++) {
+            clock.advance(Duration.ofSeconds(1));
+            service.tick();
+        }
+    }
+
+    static List<Throwable> failures() {
+        return List.of(new IllegalStateException("x"), new IOException("x"), new AssertionError("x"), new StackOverflowError("x"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T, E extends Throwable> T fail(Throwable failure) throws E {
+        throw (E) failure;
+    }
+
+    /** Whoever reads the log has to know what to update. */
+    @Test
+    void theLogNamesThePluginAKindComesFrom() {
+        Kind kind = new Kind("odd", server.operations);
+        JavaPlugin plugin = mock(JavaPlugin.class);
+        when(plugin.getName()).thenReturn("Broadcaster");
+        TaskKindRegistry registry = new TaskKindRegistry();
+        registry.register(kind);
+        try (MockedStatic<JavaPlugin> plugins = mockStatic(JavaPlugin.class)) {
+            plugins.when(() -> JavaPlugin.getProvidingPlugin(kind.getClass())).thenReturn(plugin);
+
+            assertEquals("test:odd of Broadcaster", Kinds.describe(kind.id(), new Kinds(registry, LOGGER).get(kind.id()).orElseThrow()));
+        }
     }
 
     /** Every question at once, as the menu and the command ask them. */

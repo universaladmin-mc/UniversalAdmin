@@ -173,7 +173,7 @@ final class TaskForms {
         try {
             question.run();
             return true;
-        } catch (RuntimeException | LinkageError e) {
+        } catch (Throwable e) {
             viewer.sendMessage(text("schedule.kind-broken"));
             cancel();
             return false;

@@ -23,6 +23,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,49 @@ class ScheduleServiceTest extends ScheduleBench {
         assertEquals(60, server.operations.starts.size());
         assertEquals(60, server.operations.starts.stream().map(start -> start.at().getEpochSecond() / 60).distinct().count());
         assertTrue(server.operations.starts.stream().allMatch(start -> start.at().getEpochSecond() % 60 == 0));
+    }
+
+    /** In a network the tasks are read again every minute - at 04:00:00.1, too, when the tick that starts it comes at 04:00:00.8. */
+    @Test
+    void aRunWhoseTimeHasJustComeIsNotForgottenWhenTheTasksAreReadAgain() {
+        clock.set("2026-06-10T03:50");
+        Server server = new Server("lobby", true);
+        clock.set("2026-06-10T03:59:58");
+        long id = server.create("Nightly", daily("04:00"), RESTART_AT_ONCE);
+        server.create("Tips", new SchedulePlan.Every(5), MESSAGE);
+        clock.advance(Duration.ofMillis(800));
+        server.pass(Duration.ofSeconds(1));
+
+        clock.advance(Duration.ofMillis(300));
+        server.service.reload().join();
+        assertEquals(berlin("2026-06-10T04:00"), server.task("Nightly").next());
+        server.service.edit(id, RESTART_AT_ONCE.draft("Restart", null, daily("04:00"))).join();
+        clock.advance(Duration.ofMillis(700));
+        server.service.tick();
+        server.service.reload().join();
+        server.pass(Duration.ofMinutes(1));
+
+        assertEquals(List.of("Tips", "Restart"), server.operations.starts.stream().map(Start::task).sorted(Comparator.reverseOrder()).toList());
+        assertEquals(berlin("2026-06-11T04:00"), server.task("Restart").next());
+    }
+
+    /** The same moment for whoever skips it, and for somebody who has only just planned it. */
+    @Test
+    void aRunWhoseTimeHasJustComeCanBeSkippedAndIsNotDueForANewTask() {
+        clock.set("2026-06-10T03:50");
+        Server server = new Server("local");
+        clock.set("2026-06-10T03:59:59");
+        long id = server.create("Nightly", daily("04:00"), RESTART_AT_ONCE);
+        server.service.tick();
+        clock.advance(Duration.ofMillis(1500));
+        assertEquals(Optional.of(berlin("2026-06-10T04:00")), server.service.skip(id, "Anna"));
+        server.create("New", daily("04:00"), MESSAGE);
+
+        server.pass(Duration.ofMinutes(2));
+
+        assertEquals(List.of(), server.operations.starts);
+        assertEquals(berlin("2026-06-11T04:00"), server.task("Nightly").next());
+        assertEquals(berlin("2026-06-11T04:00"), server.task("New").next());
     }
 
     @Test

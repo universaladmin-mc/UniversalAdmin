@@ -424,9 +424,9 @@ public final class ScheduleService {
         LocalTime time = movedTo == null || movedTo.isAfter(clock.instant().plus(SAME_DAY)) ? null : time(movedTo);
         try {
             LocaleScope.run(null, () -> countdown.cancel(time));
-        } catch (RuntimeException | LinkageError e) {
+        } catch (Throwable e) {
             // It may belong to an extension that is gone already.
-            logger.log(Level.WARNING, e, () -> "Could not call off the countdown of the scheduled task \"" + entry.task.name() + "\"");
+            logger.log(Level.WARNING, e, () -> described(entry) + " failed to call off its countdown");
         }
     }
 
@@ -455,9 +455,9 @@ public final class ScheduleService {
         for (Entry entry : List.copyOf(entries.values())) {
             try {
                 tick(entry, now);
-            } catch (RuntimeException | LinkageError e) {
+            } catch (Throwable e) {
                 // One broken task must not stop the others.
-                logger.log(Level.SEVERE, e, () -> "The scheduled task \"" + entry.task.name() + "\" failed");
+                logger.log(Level.SEVERE, e, () -> described(entry) + " failed");
                 TaskOutcome failed = TaskOutcome.failed(MessageKey.of("schedule.result.error"));
                 entry.state = entry.state.withOutcome(failed, now);
                 store(entry);
@@ -503,7 +503,7 @@ public final class ScheduleService {
         Duration left = Duration.between(now, planned);
         Duration shortest = entry.lead.compareTo(SHORTEST_COUNTDOWN) < 0 ? entry.lead : SHORTEST_COUNTDOWN;
         plannedRun.begin(entry.task, left.compareTo(shortest) < 0 ? shortest : left).exceptionally(error -> {
-            logger.log(Level.SEVERE, error, () -> "The scheduled task \"" + entry.task.name() + "\" failed");
+            logger.log(Level.SEVERE, error, () -> described(entry) + " failed");
             return null;
         });
     }
@@ -515,6 +515,11 @@ public final class ScheduleService {
         if (news) {
             store(entry);
         }
+    }
+
+    /** For the log: with the extension that has to be repaired or updated. */
+    private static String described(Entry entry) {
+        return "The scheduled task \"" + entry.task.name() + "\" (" + Kinds.describe(entry.task.kind(), entry.kind) + ")";
     }
 
     /** What does it was switched off or on, or an extension was reloaded: the old one is not asked any more. */
@@ -534,7 +539,7 @@ public final class ScheduleService {
 
     /** It never said how it went - and nothing else runs until it does. */
     private void giveUp(Entry entry, Instant now) {
-        logger.warning(() -> "The scheduled task \"" + entry.task.name() + "\" (" + entry.task.kind() + ") never said how its last run went.");
+        logger.warning(() -> described(entry) + " never said how its last run went.");
         ended(entry, TaskOutcome.failed(MessageKey.of("schedule.result.no-answer")), now);
     }
 
@@ -576,8 +581,8 @@ public final class ScheduleService {
         try {
             // What everyone reads is in the server's language, not in that of the staff member who clicked "Run now".
             started = LocaleScope.call(null, () -> entry.kind.start(run));
-        } catch (RuntimeException | LinkageError e) {
-            logger.log(Level.SEVERE, e, () -> "The scheduled task \"" + entry.task.name() + "\" failed");
+        } catch (Throwable e) {
+            logger.log(Level.SEVERE, e, () -> described(entry) + " failed");
             return notStarted(entry, TaskOutcome.failed(MessageKey.of("schedule.result.error")), byHand);
         }
         run.started(started.countdown());
@@ -585,7 +590,7 @@ public final class ScheduleService {
             if (answer != null) {
                 return answer;
             }
-            logger.log(Level.SEVERE, error, () -> "The scheduled task \"" + entry.task.name() + "\" failed"
+            logger.log(Level.SEVERE, error, () -> described(entry) + " failed"
                     + (error == null ? ": it has no outcome" : ""));
             return TaskOutcome.failed(MessageKey.of("schedule.result.error"));
         }), outcome -> {
@@ -792,8 +797,20 @@ public final class ScheduleService {
             Instant at = PlanCalculator.at(once, zone.get());
             return settled || at.isBefore(earliest) ? null : at;
         }
-        Instant after = PlanCalculator.baseline(plan, now, state.lastPlanned(), state.skipUntil());
+        Instant after = PlanCalculator.baseline(plan, seenUntil(entry, now), state.lastPlanned(), state.skipUntil());
         return PlanCalculator.next(plan, after.isBefore(earliest) ? earliest : after, zone.get()).orElse(null);
+    }
+
+    /**
+     * Whatever was due by then has begun. Counted from now instead, a run
+     * whose time has just come would be forgotten if the task is planned
+     * again before the next tick - and it is every minute in a network.
+     */
+    private Instant seenUntil(Entry entry, Instant now) {
+        Instant seen = lastTick == null || lastTick.isAfter(now) ? now : lastTick;
+        Instant created = entry.task.createdAt();
+        // 04:00, planned at 04:00:20 on a server that hangs, is tomorrow.
+        return !seen.isBefore(created) ? seen : created.isAfter(now) ? now : created;
     }
 
     /** How late a run may begin because the server was busy, or - only once, only what does not stop it - was not running. */
@@ -920,7 +937,7 @@ public final class ScheduleService {
             }
             try {
                 result.complete(then.apply(value));
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
                 result.completeExceptionally(e);
             }
         }));
