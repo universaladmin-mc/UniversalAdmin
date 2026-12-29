@@ -66,7 +66,7 @@ final class SettingsSectionPage extends AbstractListGuiPage<SettingDefinition<?>
 
     @Override
     protected Component title(Player viewer) {
-        return topic == null ? text("settings.gui.section.title", section) : text("settings.topic." + topic.id() + ".name");
+        return topic == null ? text("settings.gui.section.title", ctx.nameOf(section)) : text("settings.topic." + topic.id() + ".name");
     }
 
     @Override

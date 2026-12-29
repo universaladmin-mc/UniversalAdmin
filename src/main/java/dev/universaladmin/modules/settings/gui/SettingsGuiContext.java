@@ -4,6 +4,9 @@ import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiRegistry;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.module.Module;
+import dev.universaladmin.module.ModuleDescriptor;
+import dev.universaladmin.module.ModuleRegistry;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingDefinition;
@@ -23,7 +26,8 @@ public record SettingsGuiContext(
         ActionExecutor actionExecutor,
         SettingsService settings,
         SettingRegistry registry,
-        GuiRegistry pages) {
+        GuiRegistry pages,
+        ModuleRegistry modules) {
 
     /**
      * Not offered in the menu and the command's list, because changing them
@@ -47,6 +51,12 @@ public record SettingsGuiContext(
         }
         sections.values().forEach(list -> list.sort(java.util.Comparator.comparing(d -> d.key().configPath())));
         return sections;
+    }
+
+    /** The settings of an extension have the name of the extension. */
+    String nameOf(String section) {
+        return modules.all().stream().map(Module::descriptor).filter(module -> section.equals(module.settingsNamespace()))
+                .map(ModuleDescriptor::displayName).findFirst().orElse(section);
     }
 
     public static String sectionOf(SettingDefinition<?> definition) {

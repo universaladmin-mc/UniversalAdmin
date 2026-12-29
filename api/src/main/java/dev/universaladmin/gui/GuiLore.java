@@ -19,6 +19,9 @@ public final class GuiLore {
     /** Characters per line - about as wide as a readable tooltip gets on a small screen. */
     public static final int WIDTH = 42;
 
+    /** What {@link GuiItem} leaves as one line. Anything wider is wrapped, also if its page did not think of it. */
+    static final int WIDEST = 50;
+
     /** A name only the client knows (an entity type, a game mode) counts as a word of this length. */
     private static final int UNKNOWN_LENGTH = 10;
 
@@ -34,6 +37,24 @@ public final class GuiLore {
         Lines lines = new Lines(width);
         read(text, Style.empty(), lines);
         return lines.finish();
+    }
+
+    /** {@code lore} without a line that is wider than a tooltip should be. */
+    static List<Component> fit(List<Component> lore) {
+        List<Component> fitting = new ArrayList<>(lore.size());
+        for (Component line : lore) {
+            if (length(line) > WIDEST) {
+                fitting.addAll(wrap(line));
+            } else {
+                fitting.add(line);
+            }
+        }
+        return fitting;
+    }
+
+    static int length(Component line) {
+        int own = line instanceof TextComponent plain ? plain.content().length() : UNKNOWN_LENGTH;
+        return own + line.children().stream().mapToInt(GuiLore::length).sum();
     }
 
     private static void read(Component component, Style inherited, Lines lines) {

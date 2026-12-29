@@ -111,7 +111,7 @@ public final class SettingsHomePage extends AbstractGuiPage {
             if (++slot >= EXTENSIONS_SLOT + GuiLayout.COLUMNS) {
                 return;
             }
-            view.place(slot, GuiButton.of(GuiItem.of(Material.COMMAND_BLOCK, Component.text(section.getKey(), NamedTextColor.WHITE),
+            view.place(slot, GuiButton.of(GuiItem.of(Material.COMMAND_BLOCK, Component.text(ctx.nameOf(section.getKey()), NamedTextColor.WHITE),
                     List.of(text("gui.hint.open"))), click -> click.open(new SettingsSectionPage(ctx, section.getKey()))), viewer);
         }
     }

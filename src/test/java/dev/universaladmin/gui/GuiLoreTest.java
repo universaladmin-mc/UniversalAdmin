@@ -4,10 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.localization.ComponentMessages;
+import java.nio.file.Path;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 class GuiLoreTest {
@@ -52,6 +54,36 @@ class GuiLoreTest {
 
         assertEquals(2, lines.size());
         assertTrue(lines.get(1).toString().contains("entity.minecraft.cow"));
+    }
+
+    /** The game never wraps a tooltip, so no text may get to one in a line that is too long - whichever page shows it. */
+    @Test
+    void noTextOfTheLanguageFilesMakesAWideTooltip() {
+        for (String language : List.of("en_US", "de_DE")) {
+            YamlConfiguration texts = YamlConfiguration.loadConfiguration(Path.of("src/main/resources/lang", language + ".yml").toFile());
+            for (String key : texts.getKeys(true)) {
+                if (texts.isString(key)) {
+                    for (Component line : GuiLore.fit(List.of(ComponentMessages.render(texts.getString(key))))) {
+                        String plain = PlainTextComponentSerializer.plainText().serialize(line);
+                        assertTrue(plain.length() <= GuiLore.WIDEST || !plain.contains(" "), language + " " + key + ": " + plain);
+                    }
+                }
+            }
+        }
+    }
+
+    /** What is put into a text only while the server runs is no exception: a list of all modules, of all protected types. */
+    @Test
+    void aLineThatOnlyGetsLongWithItsValuesIsWrappedToo() {
+        Component modules = ComponentMessages.render("<gray>players, moderation, server, worlds, whitelist, performance, audit-log, settings, reports, chat");
+        Component kinds = Component.text("Value: ").append(Component.translatable("entity.minecraft.cow")).append(Component.text(", ".repeat(3)))
+                .append(Component.text("VILLAGER, WANDERING_TRADER, ARMOR_STAND, ITEM_FRAME"));
+
+        for (Component line : GuiLore.fit(List.of(modules, kinds))) {
+            assertTrue(GuiLore.length(line) <= GuiLore.WIDTH, line.toString());
+        }
+        List<Component> narrow = List.of(Component.text("Click to open"), Component.empty());
+        assertEquals(narrow, GuiLore.fit(narrow));
     }
 
     private static List<String> plain(List<Component> lines) {

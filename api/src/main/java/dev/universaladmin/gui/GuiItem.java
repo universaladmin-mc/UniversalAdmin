@@ -30,7 +30,7 @@ public record GuiItem(ItemStack itemStack) {
         stack.editMeta(meta -> {
             meta.displayName(name(name));
             if (!lore.isEmpty()) {
-                meta.lore(lore.stream().map(GuiItem::loreLine).toList());
+                meta.lore(GuiLore.fit(lore).stream().map(GuiItem::loreLine).toList());
             }
         });
         return new GuiItem(stack);
@@ -93,7 +93,7 @@ public record GuiItem(ItemStack itemStack) {
             meta.setOwningPlayer(player);
             meta.displayName(name(name));
             if (!lore.isEmpty()) {
-                meta.lore(lore.stream().map(GuiItem::loreLine).toList());
+                meta.lore(GuiLore.fit(lore).stream().map(GuiItem::loreLine).toList());
             }
         });
         return new GuiItem(stack);
