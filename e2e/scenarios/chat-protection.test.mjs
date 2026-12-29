@@ -189,7 +189,7 @@ suite('chat-protection', ({ server, scenario }) => {
   })
 
   scenario('with "keep-violations: 0s" nothing is stored, and the log names the player and the rule only', async () => {
-    await server.command('admin settings set chat.protection.keep-violations 0s', t('settings.changed', 'chat.protection.keep-violations', ANY, ANY))
+    await server.command('admin settings set chat.protection.keep-violations 0s', t('settings.changed', t('settings.entry.chat.protection.keep-violations.name'), ANY, ANY))
     const admin = await server.join('ForgetAdmin', { op: true })
     const writer = await server.join('ForgetWriter')
     const since = server.log.length
@@ -198,7 +198,7 @@ suite('chat-protection', ({ server, scenario }) => {
     assert.ok(!server.log.slice(since).some(({ text }) => text.includes('secret.example.fun')), `the text is in the log: ${line}`)
     await openViolations(admin)
     assert.equal(admin.menu.item('ForgetWriter'), undefined)
-    await server.command('admin settings reset chat.protection.keep-violations', t('settings.changed', 'chat.protection.keep-violations', ANY, ANY))
+    await server.command('admin settings reset chat.protection.keep-violations', t('settings.changed', t('settings.entry.chat.protection.keep-violations.name'), ANY, ANY))
   })
 
   async function openProtection (player) {
