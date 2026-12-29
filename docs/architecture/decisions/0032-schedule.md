@@ -82,8 +82,12 @@ happen twice, and a network of servers sharing one database.
   schedule knows none of them, and an extension adds "back up the world" the
   same way (`ModuleContext#registerTaskKind`).
 - **Kinds do their work with actions.** `TaskStart#run` goes through
-  `ActionExecutor` with the plugin itself as actor (`Source.SYSTEM`), so the
-  action's own checks and audit entry apply. Restart and stop are countdowns
+  `ActionExecutor` with the plugin itself as actor, so the action's own checks
+  and audit entry apply. It is `ActorType.AUTOMATIC` and not `SYSTEM`:
+  somebody planned the task, and the [staff ranks](0036-staff-ranks.md) have a
+  say in what an extension's kind does to a player - or an admin could plan
+  against the owner what they may not do. No built-in kind acts against a
+  single player. Restart and stop are countdowns
   of the Server module. Announcements go to `NotificationService` directly:
   the entry "ran the scheduled task" says everything a second one would.
 - **The options of a task are a map of texts** (`TaskOptions`), stored as

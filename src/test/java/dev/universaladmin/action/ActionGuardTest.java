@@ -109,7 +109,7 @@ class ActionGuardTest {
         executor.addGuard(this::protectOwner);
 
         assertDone(run(Actor.console(), owner));
-        assertDone(run(Actor.system("schedule"), owner));
+        assertDone(run(Actor.system("clean-up"), owner));
         assertDone(run(Actor.player(owner, "Owner", PermissionEvaluator.allowAll()), owner));
 
         assertEquals(List.of(), asked);
@@ -124,7 +124,7 @@ class ActionGuardTest {
         assertRefused(run(Actor.remote("Discord:Helper", PermissionEvaluator.allowAll()), owner));
     }
 
-    /** A rule that punishes by itself decides about people, unlike a scheduled task. */
+    /** A rule that punishes by itself decides about people, unlike the plugin tidying up. */
     @Test
     void aRuleThatActsByItselfIsAsked() {
         register(definition -> definition.permission(PermissionNode.core("test")));

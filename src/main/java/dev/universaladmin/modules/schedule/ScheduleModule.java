@@ -90,7 +90,7 @@ public final class ScheduleModule implements Module {
         // Runs are actions of the plugin itself, so they are in the audit log like everything staff does.
         service.plannedRun((task, remaining) ->
                 !kinds.get(task.kind()).map(TaskKind::routine).orElse(false) || settings.get(ScheduleSettings.AUDIT_ANNOUNCEMENTS)
-                        ? platform.actionExecutor().execute(ScheduleActions.RUN, ServerTaskHost.systemContext(),
+                        ? platform.actionExecutor().execute(ScheduleActions.RUN, ServerTaskHost.automaticContext(),
                                 new ScheduleActions.RunInput(task.id(), task.name(), remaining))
                         : service.run(task.id(), remaining));
 

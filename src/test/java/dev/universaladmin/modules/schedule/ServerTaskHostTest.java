@@ -11,7 +11,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionExecutor;
+import dev.universaladmin.action.ActionId;
+import dev.universaladmin.action.ActorType;
 import dev.universaladmin.core.id.Key;
 import dev.universaladmin.gui.StatusToggleRegistry;
 import dev.universaladmin.localization.MessageKey;
@@ -54,6 +57,7 @@ class ServerTaskHostTest {
     private static final String FAILED = "[Schedule] Nightly restart failed: command failed: <red>say hi";
 
     private final MessageService messages = RealMessages.load("en_US");
+    private final ActionExecutor actions = mock(ActionExecutor.class);
     private final NetworkService network = mock(NetworkService.class);
     private final Map<String, List<Component>> received = new HashMap<>();
     private final Player admin = player("Admin", MANAGE, RESTART);
@@ -82,13 +86,25 @@ class ServerTaskHostTest {
         registry.register(kind);
         Kinds kinds = new Kinds(registry, Logger.getLogger("server-task-host-test"));
         ScheduleTexts texts = new ScheduleTexts(messages, kinds, () -> "en_US");
-        host = new ServerTaskHost(mock(ActionExecutor.class), new InGameNotificationService(mock(StatusToggleRegistry.class), messages),
+        host = new ServerTaskHost(actions, new InGameNotificationService(mock(StatusToggleRegistry.class), messages),
                 messages, network, new TaskRules(kinds, texts, network), texts);
     }
 
     @AfterEach
     void tearDown() {
         bukkit.close();
+    }
+
+    /** Otherwise an admin could plan against the owner what the ranks do not let them do. */
+    @Test
+    void whatATaskDoesToSomebodyAsksWhoProtectsThem() {
+        ActionId kick = ActionId.core("test.kick");
+        host.run(kick, "Olivia");
+
+        ArgumentCaptor<ActionContext> context = ArgumentCaptor.forClass(ActionContext.class);
+        verify(actions).execute(eq(kick), context.capture(), eq("Olivia"));
+        assertEquals(ActorType.AUTOMATIC, context.getValue().actor().type());
+        assertEquals("UniversalAdmin", context.getValue().actor().displayName());
     }
 
     @Test

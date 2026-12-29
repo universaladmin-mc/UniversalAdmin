@@ -30,7 +30,7 @@ public record Actor(ActorType type, UUID playerId, String displayName, Permissio
         return new Actor(ActorType.CONSOLE, null, "CONSOLE", PermissionEvaluator.allowAll());
     }
 
-    /** Scheduled tasks, migrations, startup routines - always trusted, like the console. */
+    /** Migrations, startup routines, clean-ups - always trusted, like the console. */
     public static Actor system(String displayName) {
         return new Actor(ActorType.SYSTEM, null, displayName, PermissionEvaluator.allowAll());
     }

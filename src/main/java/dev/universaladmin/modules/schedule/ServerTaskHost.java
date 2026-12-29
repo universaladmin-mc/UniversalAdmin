@@ -49,14 +49,19 @@ final class ServerTaskHost implements TaskHost, NetworkListener {
         this.texts = texts;
     }
 
-    /** The name is what the audit log and the maintenance menu show as "by". */
-    static ActionContext systemContext() {
-        return new ActionContext(Actor.system("UniversalAdmin"), Source.SYSTEM);
+    /**
+     * The name is what the audit log and the maintenance menu show as "by".
+     * Not {@link Actor#system}: somebody planned it, and what they may not do
+     * to a colleague of a higher rank, the task of an extension must not do
+     * for them.
+     */
+    static ActionContext automaticContext() {
+        return new ActionContext(Actor.automatic("UniversalAdmin"), Source.SYSTEM);
     }
 
     @Override
     public <I, R> CompletableFuture<ActionResult<R>> run(ActionId action, I input) {
-        return actions.execute(action, systemContext(), input);
+        return actions.execute(action, automaticContext(), input);
     }
 
     /**

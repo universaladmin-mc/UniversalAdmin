@@ -35,7 +35,9 @@ public interface TaskStart {
     /**
      * Runs an action as UniversalAdmin itself: with its checks and its
      * audit entry, but without a permission - who may plan it was checked
-     * ({@link TaskKind#permissions}).
+     * ({@link TaskKind#permissions}). An action against a player is refused
+     * if an {@link dev.universaladmin.action.ActionGuard} protects them, as
+     * it does for staff with a rank ({@link dev.universaladmin.action.ActorType#AUTOMATIC}).
      */
     <I, R> CompletableFuture<ActionResult<R>> run(ActionId action, I input);
 
