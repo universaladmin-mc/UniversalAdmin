@@ -56,6 +56,7 @@ to be the one admin plugin your server needs.
 | **Nick** | `/nick Notch` - play under another name and skin, in the chat, the tab list and above your head; a random nick in one click. Staff with the permission see the real name, punishments and the audit log keep it, and a nick survives rejoining and follows you through a network. |
 | **Players** | Online/offline browser with search - in a network every player on every server, with server filter, send and bring - profile pages, heal/feed/fly/gamemode/speed/effects with sliders, teleports, and a **live** inventory and ender chest editor. |
 | **Server** | Dashboard, broadcasts (chat, title, action bar), maintenance mode with allow-list, shutdown/restart with countdown. |
+| **Schedule** | Automatic messages, the nightly restart with countdown, clean-ups and more at fixed times - set up in the menu, in words instead of cron syntax. Staff can skip or postpone tonight's restart with a click. |
 | **Worlds** | Time, weather, difficulty, spawn, world border and a full gamerule editor - per world. |
 | **Whitelist** | With reasons, notes and **temporary** access that expires on its own - per server or for the whole network. |
 | **Performance** | TPS/MSPT/memory dashboard, per-world stats, entity overview, staff alerts, and a careful entity clear that never touches players or protected mobs. |

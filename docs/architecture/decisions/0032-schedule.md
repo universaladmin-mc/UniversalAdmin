@@ -1,0 +1,108 @@
+# 0032 - Schedule: Every Server Runs Its Own Tasks at Wall-Clock Times
+
+## Status
+
+Accepted (2.0.0). Builds on [ADR 0002](0002-action-system.md),
+[ADR 0013](0013-network-mode.md), [ADR 0023](0023-dialog-forms.md) and
+[ADR 0028](0028-audit-log-in-the-servers-language.md).
+
+## Context
+
+Most servers run two or three small plugins for things that happen at fixed
+times: automatic messages, the nightly restart, clearing dropped items. They
+are set up in YAML with cron expressions or tick counts, know nothing about
+each other, and leave no trace of what ran and why it did not.
+
+UniversalAdmin can already do nearly all of these things - on a click. What
+is missing is a clock.
+
+The difficult parts are not the actions but the times: daylight saving time,
+a system clock that jumps, a server that was off, a restart that must not
+happen twice, and a network of servers sharing one database.
+
+## Decision
+
+- **A task is a name, a plan and an action.** The plan is one of four:
+  every N minutes or hours, daily, on weekdays, once. No cron expression
+  anywhere: what the four cannot say is rare, and an owner who reads "every
+  Monday and Friday at 04:00" knows it is right.
+- **The time calculation is a pure class** (`PlanCalculator`): a plan, an
+  instant and a zone in, the next instant out. Plans are wall-clock times:
+  - a time skipped in spring runs as much later as the clock was moved, and
+    two times that become the same run once;
+  - a time that exists twice in autumn runs the first time only;
+  - intervals count from midnight, so they do not depend on when the server
+    started and all servers of a network agree on them. Those that divide an
+    hour go on through the repeated hour, longer ones do not run twice.
+- **The planned time is stored before the run begins** (`last_planned`). The
+  next run is always later than that, so a restart in the middle of a
+  countdown, a crash or a clock set back by a minute never repeats a run. A
+  planned time that lies further ahead than the plan can explain - a clock
+  that was wrong - is ignored.
+- **No catching up.** A run more than a minute late is left out; "once" is
+  allowed five minutes, also across a downtime, and is marked as missed
+  after that. Restarting at noon because the server was off at 04:00 is
+  never what anyone wanted.
+- **A restart happens at the planned time**; the countdown begins as much
+  earlier as its first warning. Restart and stop use the Server module's
+  countdown (`ServerLifecycleService`), which now takes its own warnings and
+  measures real time instead of ticks - on a lagging server 15 minutes were
+  longer than 15 minutes.
+- **The work is done by the actions that exist.** Maintenance, chat clear,
+  entity clear, world settings, restart and stop run through
+  `ActionExecutor` with the plugin itself as actor (`Source.SYSTEM`), with
+  their own checks and audit entries. Only one class (`PaperTaskOperations`)
+  knows the other modules; a module that is switched off makes its kind of
+  task unavailable. Announcements go to `NotificationService` directly: the
+  entry "ran the scheduled task" says everything a second one would.
+- **No detour around permissions.** Creating, changing, switching on and
+  running a task needs `schedule.manage` and the permission of the action it
+  runs. Stopping things - switching off, deleting, skipping, postponing -
+  needs only `schedule.manage`.
+- **Console commands are off** until `schedule.console-commands` is set in
+  config.yml. The setting is sensitive: the menu shows it but cannot change
+  it, so nobody can go from "may edit settings" to "has the console". It is
+  checked again at every run.
+- **In a network every server runs its tasks itself.** A task belongs to one
+  server or to all; the definition is shared, the state (last run, skipped,
+  postponed, which text is next) is one row per task and server. Nothing is
+  elected, locked or handed over: a restart has to happen on each server
+  anyway, and an announcement is sent to the players of that server only, so
+  no player sees it twice. A change is announced on the topic
+  `core.schedule`; servers also read the tasks again every minute in case
+  the message is lost.
+- **Skip and postpone are per server**, because the countdown they belong to
+  is. Editing or switching off a task is for all.
+
+## Consequences
+
+- One list shows what the server does on its own, when it does it next, and
+  how it went the last time.
+- The `ua_schedule_state` row is written once per run - for a message every
+  minute one small write per minute. A run that was left out because nobody
+  was online is written only when that is news.
+- Servers of a network with different time zones or clocks run a
+  network-wide task at different moments. The documentation says to set the
+  same zone.
+- Intervals that do not divide a day (every 5 hours) start over at midnight.
+- `ServerLifecycleService#schedule` has a second form with a duration, own
+  warnings and a listener; a cancelled countdown is reported to whoever
+  started it.
+- A task written by a newer version is skipped with a line in the log, not
+  deleted.
+
+## Alternatives
+
+- **Cron expressions.** Powerful and unreadable; the people this is for look
+  them up on a web page and still get the weekday wrong. Another plan type
+  can be added later.
+- **Fixed delays** ("20 minutes after the last run"). Drift with every
+  restart, and no two servers agree.
+- **One server of the network runs network-wide tasks** and tells the others.
+  Needs a leader, an answer to the leader being off, and still every server
+  has to do the work.
+- **Catching up missed runs.** Right for a backup, wrong for messages,
+  clean-ups and restarts, which are all there is.
+- **A task that runs any registered action.** Extensions could take part
+  without a line of code, but inputs of actions are Java objects without a
+  form or a stored shape. Tasks from extensions need an API of their own.

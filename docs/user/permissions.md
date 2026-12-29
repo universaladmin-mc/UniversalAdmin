@@ -125,6 +125,10 @@ universaladmin.*
 | `universaladmin.nick.use` | op | Nick yourself |
 | `universaladmin.nick.others` | op | End other players' nicks |
 | `universaladmin.nick.see` | op | See the real name behind a nick (player list, profile, `/nick list`) |
+| **Schedule** | | |
+| `universaladmin.schedule.view` | op | See the scheduled tasks |
+| `universaladmin.schedule.manage` | op | Manage tasks - creating and running one also needs the permission of what it does; the message about a coming restart |
+| `universaladmin.schedule.commands` | op | Tasks that run console commands (also needs `schedule.console-commands`) |
 | **Server** | | |
 | `universaladmin.server.view` | op | Server dashboard, `/admin server status` |
 | `universaladmin.server.broadcast` | op | Broadcasts, titles, action bars |

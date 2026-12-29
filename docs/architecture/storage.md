@@ -161,7 +161,8 @@ maintenance state, 1007 whitelist, 1008 `ua_player_notes`, 1009
 `ua_whitelist_state` (see [ADR 0019](decisions/0019-network-whitelist-and-vanish.md)), 1015
 `ua_player_addresses` and `ua_alt_key` (see [ADR 0020](decisions/0020-alt-detection.md)), 1016
 `punishments.mute_kind` (see [ADR 0022](decisions/0022-mute-kinds-and-voice-chat.md)), 1017
-`ua_nicks` (see [ADR 0025](decisions/0025-nick-system.md)).
+`ua_nicks` (see [ADR 0025](decisions/0025-nick-system.md)), 1032
+`ua_schedule_tasks` and `ua_schedule_state` (see [ADR 0032](decisions/0032-schedule.md)).
 
 A migration registered after the start-up run - from a module's
 `onEnable` rather than its `onLoad` - runs right away when it is

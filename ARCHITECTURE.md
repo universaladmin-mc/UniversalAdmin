@@ -43,8 +43,8 @@ from a single module failing. See
 A [`Module`](src/main/java/dev/universaladmin/module/Module.java) is a
 self-contained unit of functionality that registers actions, GUI pages,
 permissions, and migrations into shared registries, then gets out of the
-way. UniversalAdmin ships eleven built-in modules (Players, Moderation,
-Reports, Chat, Nick, Server, Worlds, Whitelist, Performance, Audit Log, Settings)
+way. UniversalAdmin ships twelve built-in modules (Players, Moderation,
+Reports, Chat, Nick, Schedule, Server, Worlds, Whitelist, Performance, Audit Log, Settings)
 that all implement this exact interface - the same one extensions
 implement.
 

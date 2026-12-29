@@ -121,6 +121,20 @@ Staff can also start a chat message with `#` to send it to staff chat
 
 Details: [Nick](modules/nick.md).
 
+## Schedule
+
+| Command | Shortcut | Permission | What it does |
+|---|---|---|---|
+| `/admin schedule [list]` | - | `schedule.view` | The scheduled tasks and their next runs (menu for players) |
+| `/admin schedule info <task>` | - | `schedule.view` | What it does, when, and how the last run went |
+| `/admin schedule run <task>` | - | `schedule.manage` + the permission of what it does | Run it now |
+| `/admin schedule enable\|disable <task>` | - | `schedule.manage`; `enable` also the permission of what it does | Switch a task on or off |
+| `/admin schedule skip <task>` | - | `schedule.manage` | Leave out the next run, or stop its countdown |
+| `/admin schedule postpone <task> <time>` | - | `schedule.manage` | Move the next run, e.g. `30m` |
+| `/admin schedule delete <task> confirm` | - | `schedule.manage` | Delete a task |
+
+Tasks are created in the menu. Details: [Schedule](modules/schedule.md).
+
 ## Server
 
 | Command | Shortcut | Permission | What it does |

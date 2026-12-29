@@ -1,0 +1,176 @@
+# Schedule
+
+Things the server does on its own at fixed times: messages in the chat, a
+nightly restart, clearing dropped items, maintenance on Sunday night. All of
+it is set up in the menu - no cron syntax, no file to edit. Why it works the
+way it does: [ADR 0032](../../architecture/decisions/0032-schedule.md).
+
+Open it with `/admin` → **Schedule** or `/admin schedule`
+(`universaladmin.schedule.view`).
+
+## A first task
+
+An empty page offers three ready-made tasks - a click shows them filled in,
+you change what you like and create them:
+
+- **Nightly restart** - every day at 04:00, with warnings from 15 minutes on.
+- **Tips for players** - every 20 minutes one of three tips in the chat.
+- **Remove dropped items** - every hour, players are warned 30 seconds before.
+
+For anything else click **New task** and answer two questions: *What should
+happen?* and *When?*
+
+## What a task can do
+
+| Task | Options |
+|---|---|
+| **Announcement** | In the chat, as a title or in the action bar. One text per line, with MiniMessage colours; several texts take turns or come at random. Only from a number of players on, with a sound if you like. In a title, `\|` separates title and subtitle. |
+| **Restart**, **Stop** | At the planned time, after a countdown with your own warnings, such as `15m, 5m, 1m, 10s` |
+| **Maintenance** | On (and kick players without access) or off - usually two tasks |
+| **Clear chat** | As with `/admin chat clear`: staff keep their history |
+| **Clean up** | Dropped items; items, experience orbs and arrows; monsters; or all entities - in one world or all. Players, pets, leashed and named entities and `performance.entity-clear.protected-types` always stay. Players can be warned before. |
+| **World settings** | Time, weather, difficulty - in one world or all |
+| **Console commands** | Up to 20 commands. Off until you allow them, see [below](#console-commands). |
+
+A task needs the module that does the work: with `modules.performance: false`
+there is no clean-up. An announcement nobody would see - nobody online, or
+fewer players than you asked for - is left out, and the next one says the
+text that was due. Vanished staff do not count.
+
+## When
+
+- **Again and again** - every so many minutes or hours, up to 24 hours,
+  counted from midnight: every 30 minutes is 00:00, 00:30, 01:00 ...
+- **Every day** at one or more times
+- **On certain weekdays** at one or more times
+- **Once** on a date at a time
+
+Times are typed the way people write them: `4:00`, `16.30`, `4 pm`, `16 Uhr`,
+several with a comma.
+
+The times are those of your server's clock. If that is not the time you live
+in - many hosts run on UTC - set `schedule.time-zone`, for example to
+`Europe/Berlin`. The form shows what time it is now, so a wrong zone is
+easy to see.
+
+**Daylight saving time** needs no attention: 04:00 stays 04:00. A time that
+does not exist on the night the clocks go forward (02:30) runs an hour later,
+one that exists twice in autumn runs once.
+
+**Runs are not made up for.** If the server was off at 04:00, the restart of
+that night is simply left out. A task planned **once** still runs when the
+server comes back within five minutes; after that it is marked as missed.
+
+## The page of a task
+
+A click on a task shows what it does, when it runs next, when it ran last and
+how that went - with the reason if it failed. From there:
+
+- **On / Off** - pause a task without losing it (also with a right click in
+  the list)
+- **Run now** - once, right away; the plan stays as it is. A restart starts
+  its countdown.
+- **Skip the next run** - for example tonight's restart, only this time
+- **Postpone** - by 10 minutes, 30 minutes or an hour, only the next run
+- **What happens**, **When it happens** - the two forms again
+- **Delete** - after a confirmation
+
+A task that fails never stops the others.
+
+## Restarts
+
+The restart happens **at** the planned time, and the warnings come before it:
+with `15m, 5m, 1m, 10s` and 04:00, players read the first one at 03:45. The
+longest warning is the length of the countdown.
+
+When a countdown of a minute or more begins, staff with
+`universaladmin.schedule.manage` get a message with buttons: **[Skip]**,
+**[+30 min]** and **[+1 h]**. Postponed, the countdown stops and starts again
+before the new time. `/admin server cancel` works as well.
+
+If the server is restarted by hand during the countdown, that was the
+restart of that night - it is not done a second time.
+
+**Does your server start again by itself?** Paper starts a new server only
+with a restart script (`settings.restart-script` in `spigot.yml`). Without
+one, a restart is a stop, and your host or your start script has to start the
+server again - most hosts do. The form and the task's page say so when there
+is no script.
+
+## Console commands
+
+A task that runs console commands can do everything the console can, so it is
+off until whoever runs the server allows it - in `config.yml`, not in the
+menu:
+
+```yaml
+schedule:
+  console-commands: true
+```
+
+Creating, changing, switching on or running such a task needs
+`universaladmin.schedule.commands` as well. One command per line, without
+`/`. When the setting is switched off again, the tasks stay but fail with
+that reason.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/admin schedule` | The menu; the list from the console |
+| `/admin schedule list` | Every task with its plan and its next run |
+| `/admin schedule info <task>` | What, when, last run |
+| `/admin schedule run <task>` | Run it now |
+| `/admin schedule enable\|disable <task>` | Switch it on or off |
+| `/admin schedule skip <task>` | Leave out the next run, or stop its countdown |
+| `/admin schedule postpone <task> <time>` | Move the next run, e.g. `30m`, `1h` (1 minute to 1 day) |
+| `/admin schedule delete <task> confirm` | Delete it |
+
+`<task>` is the number (`#3`) or the name with dashes for spaces
+(`nightly-restart`); tab completion offers the names. Tasks are created and
+changed in the menu only.
+
+## Permissions
+
+| Node | Default | Meaning |
+|---|---|---|
+| `universaladmin.schedule.view` | op | See the tasks |
+| `universaladmin.schedule.manage` | op | Switch off, delete, skip and postpone tasks; the message about a coming restart |
+| `universaladmin.schedule.commands` | op | Tasks that run console commands (also needs the setting) |
+
+Creating, changing, switching on and running a task also needs the
+permission for what it does - for a restart `universaladmin.server.restart`,
+for a clean-up `universaladmin.performance.entity-clear` and so on. The
+schedule is no way around a permission somebody does not have.
+
+## Settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `schedule.time-zone` | `""` | The zone all times are in, e.g. `Europe/Berlin`. Empty: the server's own |
+| `schedule.console-commands` | `false` | Allow tasks that run console commands. Only in `config.yml` |
+| `schedule.audit-announcements` | `true` | Record scheduled announcements in the audit log. Everything else is always recorded |
+
+All of them apply without a restart, after `/admin reload` if you edit the
+file.
+
+## In a network
+
+With [network mode](../network.md) a task belongs to **one server** or to
+**every server** - the form asks. Every server runs its tasks itself:
+
+- A task for every server runs once on each of them. An announcement reaches
+  the players of that server, so nobody reads it twice.
+- Skipping and postponing count for the server you are on - the lobby can
+  restart while the event server waits. To change it everywhere, edit the
+  task or switch it off.
+- Tasks can be changed from any server; the others take it over within
+  seconds.
+- Set the same `schedule.time-zone` on every server.
+
+## Audit log
+
+What staff do - create, change, delete, switch, run, skip, postpone - is
+recorded under their name. What the schedule does is recorded as
+**UniversalAdmin**: the task that ran, and what it did (the restart, the
+clean-up ...) like the same action by hand.
