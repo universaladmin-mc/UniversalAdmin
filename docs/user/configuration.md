@@ -22,6 +22,16 @@ UniversalAdmin writes it into your existing `config.yml` on the next start,
 with its default value and its explanation, so you find it next to the
 others - the console lists what was added. Nothing you set is changed; the
 file is formatted anew when that happens (your values and comments stay).
+
+**A mistake in the file never costs you the file.** If `config.yml` cannot
+be read - a tab instead of spaces, a missing quote - the console names the
+line, and UniversalAdmin leaves the file exactly as it is: at the start it
+runs with the default values until you fixed it (that includes the
+database: a server on MySQL uses the local SQLite file meanwhile), with
+`/admin reload` it keeps the values in use. In-game changes are refused
+until then, and so are they while the file is read-only. Edits you made in
+the file but did not reload yet survive an in-game change.
+
 ## `general`
 
 | Key | Type | Default | Notes |
@@ -186,6 +196,8 @@ setting:
 - A value that fails to parse or validate falls back to its default and is
   reported, same as at startup - reload never leaves the plugin in a
   broken state.
+- A file that cannot be read at all changes nothing: the values in use stay,
+  and the command says what is wrong in which line.
 
 It also re-reads the language files in `lang/` and `punishment-templates.yml`.
 
@@ -256,3 +268,5 @@ examples. This does **not** apply to a future web client, which would
 render the same underlying message key differently (plain text/HTML
 instead of an Adventure `Component`) - see
 [docs/architecture/web-future.md](../architecture/web-future.md).
+The old codes with a section sign (`§c`) are understood too; `&c` is plain
+text.

@@ -148,9 +148,11 @@ fallback chain and how to add a new locale.
 
 `SettingsService#set(path, text)` / `#reset(path)` parse the text with
 `SettingType#parseText` (lists are comma-separated), validate it, write
-`config.yml` through `JavaPlugin#saveConfig` (comments are preserved) and
+`config.yml` through `ConfigFile` (comments are preserved, edits the owner
+made in the file since it was read are taken over first) and
 apply the value live - unless `requiresRestart` is set, then it is saved but
-reported as pending. The in-game editor and `/admin settings` call these
+reported as pending. If the file cannot be written, the change is taken back
+and the caller gets an `UncheckedIOException`. The in-game editor and `/admin settings` call these
 only through the audited `core:settings.set` action (`SetSettingAction`).
 
 - `SettingType#format`/`#toYaml`/`#suggestions` define how a value is
