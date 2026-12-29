@@ -62,7 +62,7 @@ public final class ComponentMessages {
      * need a running game ({@code <selector:...>}, {@code <score:...>},
      * {@code <nbt:...>}) are left out; what is between them stays.
      *
-     * @since 2.4
+     * @since 2.5
      */
     public static Component renderScreen(String resolvedText) {
         return deserialize(resolvedText, NOT_ON_SCREENS);

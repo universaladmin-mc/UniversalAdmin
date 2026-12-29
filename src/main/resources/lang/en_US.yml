@@ -1185,12 +1185,15 @@ audit:
       moderation-unban:
         title: "Unban"
         text: "{0} unbanned {2}"
+        text-number: "{0} lifted ban #{3} of {2}"
       moderation-unfreeze:
         title: "Unfrozen"
         text: "{0} unfroze {2}"
+        text-number: "{0} lifted freeze #{3} of {2}"
       moderation-unmute:
         title: "Unmute"
         text: "{0} unmuted {2}"
+        text-number: "{0} lifted mute #{3} of {2}"
       moderation-vanish:
         title: "Vanish"
         text: "{0} switched vanish"

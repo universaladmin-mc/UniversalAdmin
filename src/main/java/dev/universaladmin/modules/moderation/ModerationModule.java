@@ -450,7 +450,7 @@ public final class ModerationModule implements Module {
                 .permission(ModerationPermissions.UNBAN)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
-                .auditArgs(in -> List.of(PlayerNames.of(in.targetId())))
+                .auditArgs(in -> liftedArgs(in.targetId(), in.number()))
                 .auditSummary(in -> (in.number() == 0 ? "Unbanned " : "Lifted ban #" + in.number() + " of ") + PlayerNames.of(in.targetId()))
                 .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
@@ -458,7 +458,7 @@ public final class ModerationModule implements Module {
                 .permission(ModerationPermissions.UNMUTE)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
-                .auditArgs(in -> List.of(PlayerNames.of(in.targetId())))
+                .auditArgs(in -> liftedArgs(in.targetId(), in.number()))
                 .auditSummary(in -> (in.number() == 0 ? "Unmuted " : "Lifted mute #" + in.number() + " of ") + PlayerNames.of(in.targetId()))
                 .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
@@ -474,7 +474,7 @@ public final class ModerationModule implements Module {
                 .permission(ModerationPermissions.UNFREEZE)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
-                .auditArgs(in -> List.of(PlayerNames.of(in.targetId())))
+                .auditArgs(in -> liftedArgs(in.targetId(), in.number()))
                 .auditSummary(in -> (in.number() == 0 ? "Unfroze " : "Lifted freeze #" + in.number() + " of ") + PlayerNames.of(in.targetId()))
                 .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
@@ -545,6 +545,11 @@ public final class ModerationModule implements Module {
             case VOICE -> " (voice chat only)";
             case FULL -> "";
         };
+    }
+
+    /** The number only if just this one was lifted: the player may still be banned because of another, see {@code AuditTexts}. */
+    private static List<Object> liftedArgs(UUID targetId, long number) {
+        return number == 0 ? List.of(PlayerNames.of(targetId)) : List.of(PlayerNames.of(targetId), Long.toString(number));
     }
 
     /** {@code " (template spam)"} for a punishment issued through a template, else empty. */

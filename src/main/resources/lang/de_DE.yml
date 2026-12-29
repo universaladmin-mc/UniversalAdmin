@@ -1182,12 +1182,15 @@ audit:
       moderation-unban:
         title: "Entbannt"
         text: "{0} hat {2} entbannt"
+        text-number: "{0} hat Bann #{3} von {2} aufgehoben"
       moderation-unfreeze:
         title: "Aufgetaut"
         text: "{0} hat {2} aufgetaut"
+        text-number: "{0} hat Freeze #{3} von {2} aufgehoben"
       moderation-unmute:
         title: "Mute aufgehoben"
         text: "{0} hat den Mute von {2} aufgehoben"
+        text-number: "{0} hat Mute #{3} von {2} aufgehoben"
       moderation-vanish:
         title: "Vanish"
         text: "{0} hat Vanish umgeschaltet"

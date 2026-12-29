@@ -85,7 +85,7 @@ Both listeners are pure event-to-service-call translation - the actual
 
 ## Punishment numbers
 
-Every punishment has a number, also those from before 2.4 and imported ones.
+Every punishment has a number, also those from before 2.5 and imported ones.
 In a network it is the same on every server.
 
 - **Players** see it below the reason: "Ban #1234" on the ban screen, and the

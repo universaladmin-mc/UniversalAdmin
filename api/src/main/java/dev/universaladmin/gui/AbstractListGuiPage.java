@@ -45,7 +45,7 @@ public abstract class AbstractListGuiPage<T> extends AbstractGuiPage {
      * everybody, such as one with a value that needs a permission. Calls that
      * one by default.
      *
-     * @since 2.4
+     * @since 2.5
      */
     protected GuiItem render(T item, Player viewer) {
         return render(item);

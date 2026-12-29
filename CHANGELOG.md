@@ -32,14 +32,22 @@ There is a doctor in the house.
   have it on a new server. **After an update they do not** until you set
   `ranks.rights-version: "2.5"` in `config.yml` and restart; `/admin ranks`
   reminds you. See [Give more, or less](docs/user/team.md#give-more-or-less).
+- **Every punishment has a number** that players see on the ban screen, for
+  example for an appeal. `/admin punishment <number>` shows everything about it,
+  and staff can add notes and links to it. See
+  [Punishment numbers](docs/user/modules/moderation.md#punishment-numbers).
+- `/admin punishment <number> lift` and the button in the menu lift exactly this
+  punishment. If another ban or mute stays in force, the answer names it.
+- Your own line at the end of the ban screen, for example where to appeal:
+  `moderation.ban-screen.extra-line`, on the proxies `messages.extra-line`.
 - **Warnings wait for players who are offline**: they read them a moment after
   they are back and play, once, on whichever server of the network they join.
   This applies to warnings given after the update. `notices.wait-for` (90 days)
   sets how long they wait, `0s` switches it off. See
   [Warnings for somebody who is offline](docs/user/modules/moderation.md#warnings-for-somebody-who-is-offline).
 - What came of a report waits for a reporter who was offline, too.
-- Staff see on the page of a warning and in `/history` whether the player has
-  seen or confirmed it.
+- Staff see on the page of a warning, in `/history` and with
+  `/admin punishment <number>` whether the player has seen or confirmed it.
 - **Everybody on the staff chooses which alerts they get**: `/admin alerts`, for
   example reports, punishments, performance, updates or scheduled tasks.
   Everything stays on until you switch it off. See
@@ -58,6 +66,10 @@ There is a doctor in the house.
   once; in a network the other servers can keep running. If your log says that a
   table could not be converted, see
   [Every character](docs/user/database.md#every-character).
+- A wrong link or a broken tag in a text could replace a whole ban, kick,
+  maintenance or whitelist screen with an error.
+- The punishment list showed the address of imported IP bans to staff without
+  `universaladmin.players.ip`.
 
 ### For extension developers
 

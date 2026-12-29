@@ -82,6 +82,26 @@ class AuditTextsTest {
         assertTrue(AuditTexts.isArg("number"), "not among the details once more");
     }
 
+    /** Steve may have a second ban: then "unbanned" would be wrong. */
+    @Test
+    void onePunishmentLiftedByItsNumberIsNotAPardon() {
+        for (var texts : Map.of(
+                "en_US", List.of("Admin lifted ban #12 of Steve", "Admin lifted mute #12 of Steve", "Admin lifted freeze #12 of Steve",
+                        "Admin unbanned Steve #12"),
+                "de_DE", List.of("Admin hat Bann #12 von Steve aufgehoben", "Admin hat Mute #12 von Steve aufgehoben",
+                        "Admin hat Freeze #12 von Steve aufgehoben", "Admin hat Steve entbannt #12")).entrySet()) {
+            MessageService real = RealMessages.load(texts.getKey());
+            List<String> read = new ArrayList<>();
+            for (String name : List.of("moderation.unban", "moderation.unmute", "moderation.unfreeze")) {
+                read.add(plain(AuditTexts.sentence(real,
+                        event(name, null, Map.of("arg.0", "Steve", "arg.1", "12", "number", "12"), "Lifted #12 of Steve"))));
+            }
+            read.add(plain(AuditTexts.sentence(real,
+                    event("moderation.unban", null, Map.of("arg.0", "Steve", "number", "12"), "Unbanned Steve"))));
+            assertEquals(texts.getValue(), read);
+        }
+    }
+
     @Test
     void anOldEntryWithoutItsValuesKeepsItsStoredSummary() {
         AuditEvent kick = event("moderation.kick", null, Map.of(), "Kicked Notch: Spam");

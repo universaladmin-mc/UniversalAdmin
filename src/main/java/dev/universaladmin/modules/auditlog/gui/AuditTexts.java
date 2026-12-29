@@ -25,7 +25,9 @@ import net.kyori.adventure.text.Component;
  * value was stored, or by an action without a sentence - shows who did it and
  * the English summary it was saved with, an action without a title its type.
  * The number of a punishment ({@link AuditDetails#NUMBER}) comes behind the
- * sentence.
+ * sentence. An entry about exactly one of them has a sentence of its own that
+ * names it ({@code .text-number}): lifting one ban is not unbanning somebody
+ * who has two.
  */
 public final class AuditTexts {
 
@@ -46,6 +48,10 @@ public final class AuditTexts {
     }
 
     public static Component sentence(MessageService messages, AuditEvent event) {
+        Component about = filled(messages, event, ".text-number");
+        if (about != null) {
+            return about;
+        }
         Component sentence = withoutNumber(messages, event);
         Object number = event.metadata().get(AuditDetails.NUMBER);
         if (number == null) {
@@ -56,19 +62,23 @@ public final class AuditTexts {
     }
 
     private static Component withoutNumber(MessageService messages, AuditEvent event) {
-        MessageKey key = MessageKey.of(base(event) + ".text");
-        if (messages.has(key)) {
-            List<Object> args = new ArrayList<>();
-            args.add(event.actor().displayName());
-            args.add(event.target() == null ? null : event.target().displayName());
-            for (int i = 0; event.metadata().containsKey(ActionExecutor.AUDIT_ARG_PREFIX + i); i++) {
-                args.add(arg(messages, String.valueOf(event.metadata().get(ActionExecutor.AUDIT_ARG_PREFIX + i))));
-            }
-            if (fits(messages.get(key), args)) {
-                return ComponentMessages.render(messages.get(key, args.toArray()));
-            }
+        Component sentence = filled(messages, event, ".text");
+        return sentence != null ? sentence : Component.text(event.actor().displayName() + ": " + event.summary());
+    }
+
+    /** The sentence below {@code suffix} with the entry's values, {@code null} if there is none or it needs one the entry does not have. */
+    private static Component filled(MessageService messages, AuditEvent event, String suffix) {
+        MessageKey key = MessageKey.of(base(event) + suffix);
+        if (!messages.has(key)) {
+            return null;
         }
-        return Component.text(event.actor().displayName() + ": " + event.summary());
+        List<Object> args = new ArrayList<>();
+        args.add(event.actor().displayName());
+        args.add(event.target() == null ? null : event.target().displayName());
+        for (int i = 0; event.metadata().containsKey(ActionExecutor.AUDIT_ARG_PREFIX + i); i++) {
+            args.add(arg(messages, String.valueOf(event.metadata().get(ActionExecutor.AUDIT_ARG_PREFIX + i))));
+        }
+        return fits(messages.get(key), args) ? ComponentMessages.render(messages.get(key, args.toArray())) : null;
     }
 
     /**
