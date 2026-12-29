@@ -54,8 +54,8 @@ class ProxyChecksTest {
     }
 
     private static ProxyChecks checks(boolean allowOnError) {
-        ProxySettings settings = new ProxySettings("localhost", 3306, "universaladmin", "universaladmin", "", false, 1,
-                true, allowOnError, "Banned: <reason>", "Banned: <reason> until <expires>", "no reason", "yyyy-MM-dd HH:mm",
+        ProxySettings settings = new ProxySettings("localhost", 3306, "universaladmin", "universaladmin", "", false, false, 1,
+                true, allowOnError, "Banned: <reason>", "Banned: <reason> until <expires>", "no reason", "", "", "yyyy-MM-dd HH:mm",
                 true, "<red>Maintenance", "Maintenance", "Network maintenance", true, "Not whitelisted",
                 "<yellow>Try again in a moment", true);
         return new ProxyChecks(settings, new ProxyLog() {

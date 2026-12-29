@@ -1,8 +1,14 @@
 package dev.universaladmin.modules.moderation;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
 /**
@@ -12,19 +18,24 @@ import org.bukkit.util.Vector;
  * player the actionbar names, at any distance up to
  * {@link ModerationSettings#STAFFMODE_TARGET_RANGE_BLOCKS}.
  *
- * <p>A "look cone" search instead of {@link Player#getTargetEntity(int)}:
- * that ray trace stops at the first wall and only reaches as far as the
- * client's own interaction range, neither of which staff want - this
- * ignores blocks entirely and picks the online player (same world, within
- * range) whose direction from the staff member's eye is closest to their
- * look direction, inside a narrow angle so it still means "who I'm looking
- * at" rather than "who is roughly in front of me".
+ * <p>The player whose body the crosshair is on, the nearest one if several
+ * stand behind each other - as the game itself decides whom a click hits,
+ * but at any distance and through walls, which {@link Player#getTargetEntity(int)}
+ * does not do. Far away a body is thinner than the crosshair: only if the
+ * crosshair is on nobody, the player closest to it counts, as long as that
+ * is within {@link #TOLERANCE_DEGREES}.
  */
 final class StaffModeTargeting {
 
-    /** About the forgiveness of a vanilla crosshair, as an angle. */
-    private static final double ANGLE_TOLERANCE_DEGREES = 10.0;
-    private static final double COS_THRESHOLD = Math.cos(Math.toRadians(ANGLE_TOLERANCE_DEGREES));
+    /**
+     * How far beside a body the crosshair may be: about its own size on the
+     * screen. A hand's width next to somebody a few blocks away, three and a
+     * half blocks at a hundred.
+     */
+    static final double TOLERANCE_DEGREES = 2.0;
+
+    /** Enough for the two points in {@link #angleBeside} to stop moving. */
+    private static final int ROUNDS = 10;
 
     private StaffModeTargeting() {
     }
@@ -32,30 +43,74 @@ final class StaffModeTargeting {
     static Player targetedPlayer(Player staff, double range) {
         double rangeSquared = range * range;
         Location eye = staff.getEyeLocation();
-        Vector direction = eye.getDirection().normalize();
+        // Nobody the staff member may not see: a vanished player must not be named by the actionbar.
+        List<? extends Player> candidates = Bukkit.getOnlinePlayers().stream()
+                .filter(player -> !player.getUniqueId().equals(staff.getUniqueId())
+                        && player.getWorld().equals(staff.getWorld())
+                        && staff.canSee(player)
+                        && eye.distanceSquared(player.getEyeLocation()) <= rangeSquared)
+                .toList();
+        return StaffModeTargeting.<Player>inCrosshair(eye.toVector(), eye.getDirection(), candidates, Player::getBoundingBox)
+                .orElse(null);
+    }
 
-        Player best = null;
-        double bestDot = COS_THRESHOLD;
-        for (Player candidate : Bukkit.getOnlinePlayers()) {
-            // Nobody the staff member may not see: a vanished player must not be named by the actionbar.
-            if (candidate.getUniqueId().equals(staff.getUniqueId()) || !candidate.getWorld().equals(staff.getWorld())
-                    || !staff.canSee(candidate)) {
-                continue;
-            }
-            Location candidateEye = candidate.getEyeLocation();
-            if (eye.distanceSquared(candidateEye) > rangeSquared) {
-                continue;
-            }
-            Vector toCandidate = candidateEye.toVector().subtract(eye.toVector());
-            if (toCandidate.lengthSquared() < 1.0e-6) {
-                continue;
-            }
-            double dot = direction.dot(toCandidate.normalize());
-            if (dot > bestDot) {
-                bestDot = dot;
-                best = candidate;
+    /**
+     * Whichever of {@code candidates} the line from {@code eye} in
+     * {@code direction} hits first; if it hits nobody, the one it passes
+     * closest to.
+     */
+    static <T> Optional<T> inCrosshair(
+            Vector eye, Vector direction, Collection<? extends T> candidates, Function<? super T, BoundingBox> bodyOf) {
+        Vector line = direction.clone().normalize();
+        T hit = null;
+        double hitDistance = Double.POSITIVE_INFINITY;
+        T beside = null;
+        double besideAngle = Math.toRadians(TOLERANCE_DEGREES);
+        for (T candidate : candidates) {
+            BoundingBox body = bodyOf.apply(candidate);
+            double distance = distanceTo(body, eye, line);
+            if (distance < hitDistance) {
+                hit = candidate;
+                hitDistance = distance;
+            } else if (hit == null) {
+                double angle = angleBeside(body, eye, line);
+                if (angle < besideAngle) {
+                    beside = candidate;
+                    besideAngle = angle;
+                }
             }
         }
-        return best;
+        return Optional.ofNullable(hit != null ? hit : beside);
+    }
+
+    /** How far away the line meets {@code body}; infinite if it does not. */
+    private static double distanceTo(BoundingBox body, Vector eye, Vector line) {
+        if (body.contains(eye)) {
+            // Somebody in the same place, for example after teleporting to them: a click hits them, too.
+            return 0;
+        }
+        RayTraceResult result = body.rayTrace(eye, line, Double.MAX_VALUE);
+        return result == null ? Double.POSITIVE_INFINITY : result.getHitPosition().distance(eye);
+    }
+
+    /** The angle between the line and the part of {@code body} closest to it; infinite if that is behind the eye. */
+    private static double angleBeside(BoundingBox body, Vector eye, Vector line) {
+        // The point of the line closest to the body, then the point of the body closest to that one, and so on.
+        Vector onBody = body.getCenter();
+        double along = 0;
+        double gap = 0;
+        for (int round = 0; round < ROUNDS; round++) {
+            along = onBody.clone().subtract(eye).dot(line);
+            if (along <= 0) {
+                return Double.POSITIVE_INFINITY;
+            }
+            Vector onLine = eye.clone().add(line.clone().multiply(along));
+            onBody = new Vector(
+                    Math.clamp(onLine.getX(), body.getMinX(), body.getMaxX()),
+                    Math.clamp(onLine.getY(), body.getMinY(), body.getMaxY()),
+                    Math.clamp(onLine.getZ(), body.getMinZ(), body.getMaxZ()));
+            gap = onLine.distance(onBody);
+        }
+        return Math.atan2(gap, along);
     }
 }

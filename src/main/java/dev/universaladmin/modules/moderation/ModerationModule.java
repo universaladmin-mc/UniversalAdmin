@@ -20,6 +20,7 @@ import dev.universaladmin.core.UniversalAdmin;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.ActionStatusToggle;
 import dev.universaladmin.gui.GuiGlass;
+import dev.universaladmin.gui.PlayerRecord;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -62,10 +63,13 @@ import dev.universaladmin.modules.moderation.alts.AltService;
 import dev.universaladmin.modules.moderation.alts.AltSupport;
 import dev.universaladmin.modules.moderation.alts.AltsMigration;
 import dev.universaladmin.modules.moderation.command.ModerationCommands;
+import dev.universaladmin.modules.moderation.command.PunishmentCommand;
 import dev.universaladmin.modules.moderation.gui.ModeratePlayerMenuEntry;
 import dev.universaladmin.modules.moderation.gui.ModerationGuiContext;
 import dev.universaladmin.modules.moderation.gui.ModerationHomePage;
 import dev.universaladmin.modules.moderation.gui.ModerationQuickEntry;
+import dev.universaladmin.modules.moderation.gui.PunishmentRecord;
+import dev.universaladmin.modules.moderation.gui.WatchUnseenEntry;
 import dev.universaladmin.modules.moderation.importing.AdvancedBanImporter;
 import dev.universaladmin.modules.moderation.importing.EssentialsImporter;
 import dev.universaladmin.modules.moderation.importing.ImportAction;
@@ -81,6 +85,7 @@ import dev.universaladmin.modules.moderation.importing.VanillaImporter;
 import dev.universaladmin.modules.moderation.jdbc.JdbcAltRepository;
 import dev.universaladmin.modules.moderation.jdbc.JdbcImportRepository;
 import dev.universaladmin.modules.moderation.jdbc.JdbcPlayerNoteRepository;
+import dev.universaladmin.modules.moderation.jdbc.JdbcPunishmentNoteRepository;
 import dev.universaladmin.modules.moderation.jdbc.JdbcPunishmentRepository;
 import dev.universaladmin.modules.moderation.jdbc.JdbcStaffModeSnapshotRepository;
 import dev.universaladmin.modules.moderation.jdbc.JdbcVanishRepository;
@@ -89,9 +94,13 @@ import dev.universaladmin.modules.moderation.notes.NotesSupport;
 import dev.universaladmin.modules.moderation.notes.PlayerNote;
 import dev.universaladmin.modules.moderation.notes.PlayerNoteRepository;
 import dev.universaladmin.modules.moderation.notes.PlayerNotesMigration;
+import dev.universaladmin.modules.moderation.punishmentnotes.AddPunishmentNoteAction;
+import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNoteRepository;
+import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNotesMigration;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplateService;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.network.ScopeKeys;
+import dev.universaladmin.notice.PlayerNotices;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.punishment.TemplatePunisher;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -185,6 +194,7 @@ public final class ModerationModule implements Module {
         context.registerMigration(new StaffModeSnapshotScopeMigration());
         context.registerMigration(new PlayerNotesMigration());
         context.registerMigration(new ImportRecordsMigration());
+        // Not the one of the notes on punishments, see punishmentNotes().
     }
 
     @Override
@@ -195,7 +205,9 @@ public final class ModerationModule implements Module {
         ServiceRegistry services = context.platform().services();
 
         PunishmentRepository repository = new JdbcPunishmentRepository(context.platform().storage().dataSource(), scheduler);
-        PunishmentService punishmentService = new PunishmentService(repository);
+        NetworkService network = context.platform().network();
+        PunishmentService punishmentService = new PunishmentService(repository,
+                () -> network.enabled() ? network.serverName() : null);
         services.register(PunishmentService.class, punishmentService);
 
         Optional<VanishVisibilityPolicy> existingVisibilityPolicy = services.get(VanishVisibilityPolicy.class);
@@ -219,7 +231,6 @@ public final class ModerationModule implements Module {
         context.resources().task(plugin.getServer().getScheduler().runTaskTimer(
                 plugin, vanishService::refreshViewers, VANISH_REFRESH_TICKS, VANISH_REFRESH_TICKS));
 
-        NetworkService network = context.platform().network();
         StaffModeSnapshotRepository staffModeSnapshotRepository = new JdbcStaffModeSnapshotRepository(
                 context.platform().storage().dataSource(), scheduler, () -> ScopeKeys.server(network));
         StaffToolItems toolItems = new StaffToolItems(plugin, messages);
@@ -234,7 +245,14 @@ public final class ModerationModule implements Module {
                 new StaffPermissionGuard(staffModeService, vanishService, godmodeState, messages),
                 PERMISSION_GUARD_TICKS, PERMISSION_GUARD_TICKS));
 
-        PunishmentEnforcer enforcer = new PunishmentEnforcer(messages, context.platform().settings(), network, freezeRuntimeState);
+        WarningNotices warnings = new WarningNotices(services, punishmentService, messages);
+        context.subscribe(warnings);
+        services.get(PlayerNotices.class).ifPresent(notices -> {
+            notices.register(warnings);
+            context.resources().closeable(() -> notices.unregister(warnings));
+        });
+        PunishmentEnforcer enforcer = new PunishmentEnforcer(
+                messages, context.platform().settings(), network, freezeRuntimeState, warnings::told);
         LoginGuard loginGuard = services.require(LoginGuard.class);
         // Read-only status for scoreboards, tab lists, placeholders and the
         // voice chat extension - and what the mute checks ask.
@@ -247,6 +265,7 @@ public final class ModerationModule implements Module {
         context.resources().listener(new ModerationChatListener(
                 punishmentService, status, enforcer, loginGuard, messages, context.logger()));
         context.resources().listener(new VanishReconnectListener(vanishService, vanishRuntimeState, network, loginGuard));
+        context.resources().listener(new VanishServerListListener(plugin.getServer(), vanishRuntimeState));
         context.resources().listener(new VanishEnforcementListener(vanishRuntimeState, context.platform().settings()));
         context.resources().listener(new FreezeGuardListener(freezeRuntimeState, context.platform().settings()));
         context.resources().listener(new FreezeDisconnectListener(freezeRuntimeState, context.platform().actionExecutor()));
@@ -264,10 +283,13 @@ public final class ModerationModule implements Module {
                 new TargetNames(network, context.platform().services()), context.platform().actionExecutor(), alts);
         registerStatusToggles(context, vanishService, staffModeState, godmodeState);
         PunishmentTemplateService templates = registerTemplates(context, punishmentService);
+        Optional<PunishmentNoteRepository> punishmentNotes = punishmentNotes(context);
         ModerationGuiContext guiContext = registerGui(
-                context, punishmentService, vanishService, godmodeState, collisionState, staffModeState, templates);
+                context, punishmentService, vanishService, godmodeState, collisionState, staffModeState, templates, alts, punishmentNotes);
         ModerationQuickEntry.all(guiContext, freezeRuntimeState::isFrozen).forEach(context::registerPlayerMenuEntry);
         context.registerPlayerMenuEntry(ModerationQuickEntry.history(guiContext));
+        context.registerPlayerMenuEntry(new WatchUnseenEntry(guiContext));
+        context.registerService(PlayerRecord.class, new PunishmentRecord(guiContext));
 
         // StaffModeGuardListener needs the GUI context (Player Inspector/
         // Inventory Inspector open GUI pages) - registered after the context exists.
@@ -275,20 +297,26 @@ public final class ModerationModule implements Module {
                 staffModeState, toolItems, freezeRuntimeState, context.platform().actionExecutor(), guiContext,
                 context.platform().settings(), context.platform().services()));
 
-        ModerationCommands.all(new ModerationCommands.Dependencies(
-                punishmentService, staffModeService, guiContext, context.platform().settings(), messages, templates, services))
-                .forEach(context::registerCommand);
+        ModerationCommands.Dependencies commandDependencies = new ModerationCommands.Dependencies(
+                punishmentService, staffModeService, guiContext, context.platform().settings(), messages, templates, services);
+        ModerationCommands.all(commandDependencies).forEach(context::registerCommand);
 
+        RecentNumbers recentNumbers = registerPunishmentNotes(context, commandDependencies, punishmentNotes);
         registerNotes(context);
         registerAlts(context, alts);
         registerImport(context);
-        StaffPunishmentNotifier notifier = new StaffPunishmentNotifier(messages, context.platform().settings(), scheduler);
+        StaffPunishmentNotifier notifier = new StaffPunishmentNotifier(
+                messages, context.platform().settings(), scheduler, context.platform().alerts());
+        ModerationAlerts.all().forEach(context::registerAlert);
         context.subscribe(notifier);
         // Network mode: punishments issued on another server take effect
         // here too (kick, ban screen, mute notice, freeze, the player's
         // status) and are announced to the staff on this server.
         NetworkModerationBridge bridge = new NetworkModerationBridge(
-                network, punishmentService, enforcer, notifier, scheduler, status::changed);
+                network, punishmentService, enforcer, notifier, scheduler, punishment -> {
+                    status.changed(punishment);
+                    recentNumbers.add(punishment.id());
+                });
         context.subscribe(bridge);
         network.subscribe(NetworkModerationBridge.TOPIC, bridge);
         context.resources().closeable(() -> network.unsubscribe(NetworkModerationBridge.TOPIC, bridge));
@@ -346,6 +374,7 @@ public final class ModerationModule implements Module {
                 .validator(reasonRequired(KickInput::reason))
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId()), in.reason()))
                 .auditSummary(in -> "Kicked " + PlayerNames.of(in.targetId()) + ": " + in.reason() + templateSuffix(in.template()))
+                .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
 
         actions.register(ActionDefinition.builder(new BanAction(ModerationActionIds.BAN, scheduler, punishmentService, enforcer, names))
@@ -356,6 +385,7 @@ public final class ModerationModule implements Module {
                 .validator(reasonRequired(BanInput::reason))
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId()), in.reason()))
                 .auditSummary(in -> "Banned " + PlayerNames.of(in.targetId()) + ": " + in.reason() + templateSuffix(in.template()))
+                .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
         actions.register(ActionDefinition.builder(new BanAction(ModerationActionIds.TEMP_BAN, scheduler, punishmentService, enforcer, names))
                 .permission(ModerationPermissions.TEMPBAN)
@@ -365,6 +395,7 @@ public final class ModerationModule implements Module {
                 .validator(and(reasonRequired(BanInput::reason), durationRequired(BanInput::expiresAt)))
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId()), in.reason(), until(in.expiresAt())))
                 .auditSummary(in -> "Temp-banned " + PlayerNames.of(in.targetId()) + ": " + in.reason() + templateSuffix(in.template()))
+                .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
         actions.register(ActionDefinition.builder(new IpBanAction(scheduler, punishmentService, enforcer, network, executor, alts))
                 .permission(ModerationPermissions.IPBAN)
@@ -374,6 +405,7 @@ public final class ModerationModule implements Module {
                 .validator(reasonRequired(IpBanInput::reason))
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId()), in.reason()))
                 .auditSummary(in -> "IP-banned " + PlayerNames.of(in.targetId()) + ": " + in.reason())
+                .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
 
         actions.register(ActionDefinition.builder(new MuteAction(ModerationActionIds.MUTE, scheduler, punishmentService, enforcer, names))
@@ -385,6 +417,7 @@ public final class ModerationModule implements Module {
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId()), in.reason()))
                 .auditSummary(in -> "Muted " + PlayerNames.of(in.targetId()) + kindSuffix(in.kind()) + ": " + in.reason()
                         + templateSuffix(in.template()))
+                .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
         actions.register(ActionDefinition.builder(new MuteAction(ModerationActionIds.TEMP_MUTE, scheduler, punishmentService, enforcer, names))
                 .permission(ModerationPermissions.TEMPMUTE)
@@ -395,6 +428,7 @@ public final class ModerationModule implements Module {
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId()), in.reason(), until(in.expiresAt())))
                 .auditSummary(in -> "Temp-muted " + PlayerNames.of(in.targetId()) + kindSuffix(in.kind()) + ": " + in.reason()
                         + templateSuffix(in.template()))
+                .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
 
         actions.register(ActionDefinition.builder(new WarnAction(scheduler, punishmentService, enforcer, names))
@@ -405,6 +439,7 @@ public final class ModerationModule implements Module {
                 .validator(reasonRequired(WarnInput::reason))
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId()), in.reason()))
                 .auditSummary(in -> "Warned " + PlayerNames.of(in.targetId()) + ": " + in.reason() + templateSuffix(in.template()))
+                .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
 
         actions.register(ActionDefinition.builder(new FreezeAction(scheduler, punishmentService, enforcer, names))
@@ -415,21 +450,24 @@ public final class ModerationModule implements Module {
                 .validator(reasonRequired(FreezeInput::reason))
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId()), in.reason()))
                 .auditSummary(in -> "Froze " + PlayerNames.of(in.targetId()) + ": " + in.reason())
+                .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
 
-        actions.register(ActionDefinition.builder(new UnbanAction(punishmentService, lifting))
+        actions.register(ActionDefinition.builder(new UnbanAction(lifting))
                 .permission(ModerationPermissions.UNBAN)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
-                .auditArgs(in -> List.of(PlayerNames.of(in.targetId())))
-                .auditSummary(in -> "Unbanned " + PlayerNames.of(in.targetId()))
+                .auditArgs(in -> liftedArgs(in.targetId(), in.number()))
+                .auditSummary(in -> (in.number() == 0 ? "Unbanned " : "Lifted ban #" + in.number() + " of ") + PlayerNames.of(in.targetId()))
+                .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
-        actions.register(ActionDefinition.builder(new UnmuteAction(punishmentService, lifting))
+        actions.register(ActionDefinition.builder(new UnmuteAction(lifting))
                 .permission(ModerationPermissions.UNMUTE)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
-                .auditArgs(in -> List.of(PlayerNames.of(in.targetId())))
-                .auditSummary(in -> "Unmuted " + PlayerNames.of(in.targetId()))
+                .auditArgs(in -> liftedArgs(in.targetId(), in.number()))
+                .auditSummary(in -> (in.number() == 0 ? "Unmuted " : "Lifted mute #" + in.number() + " of ") + PlayerNames.of(in.targetId()))
+                .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
         actions.register(ActionDefinition.builder(new RemoveWarnAction(punishmentService, lifting))
                 .permission(ModerationPermissions.REMOVE_WARN)
@@ -439,12 +477,13 @@ public final class ModerationModule implements Module {
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId()), in.warnId()))
                 .auditSummary(in -> "Removed warning #" + in.warnId() + " from " + PlayerNames.of(in.targetId()))
                 .build());
-        actions.register(ActionDefinition.builder(new UnfreezeAction(punishmentService, freezeRuntimeState, lifting))
+        actions.register(ActionDefinition.builder(new UnfreezeAction(freezeRuntimeState, lifting))
                 .permission(ModerationPermissions.UNFREEZE)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
-                .auditArgs(in -> List.of(PlayerNames.of(in.targetId())))
-                .auditSummary(in -> "Unfroze " + PlayerNames.of(in.targetId()))
+                .auditArgs(in -> liftedArgs(in.targetId(), in.number()))
+                .auditSummary(in -> (in.number() == 0 ? "Unfroze " : "Lifted freeze #" + in.number() + " of ") + PlayerNames.of(in.targetId()))
+                .auditDetails((in, result) -> PunishmentNumbers.audited(result))
                 .build());
 
         // Self-directed: no target beyond the actor (see the Void-input
@@ -515,12 +554,17 @@ public final class ModerationModule implements Module {
         };
     }
 
-    /** {@code " (template spam)"} for a punishment issued through a template, else empty. */
+    /** The number only if just this one was lifted: the player may still be banned because of another, see {@code AuditTexts}. */
+    private static List<Object> liftedArgs(UUID targetId, long number) {
+        return number == 0 ? List.of(PlayerNames.of(targetId)) : List.of(PlayerNames.of(targetId), Long.toString(number));
+    }
+
     /** How long a temporary punishment runs, for the audit sentence - "-" without an end. */
     private static String until(Instant expiresAt) {
         return expiresAt == null ? "-" : DurationParser.formatRemaining(expiresAt);
     }
 
+    /** {@code " (template spam)"} for a punishment issued through a template, else empty. */
     private static String templateSuffix(String template) {
         return template == null ? "" : " (template " + template + ")";
     }
@@ -550,13 +594,14 @@ public final class ModerationModule implements Module {
     private ModerationGuiContext registerGui(
             ModuleContext context, PunishmentService punishmentService, VanishService vanishService,
             GodmodeState godmodeState, CollisionState collisionState, StaffModeState staffModeState,
-            PunishmentTemplateService templates) {
+            PunishmentTemplateService templates, AltService alts, Optional<PunishmentNoteRepository> punishmentNotes) {
         ModerationGuiContext guiContext = new ModerationGuiContext(
                 context.platform().guiFramework(), context.platform().messages(), context.platform().scheduler(),
                 punishmentService, context.platform().actionExecutor(), context.platform().settings(),
-                vanishService, godmodeState, collisionState, staffModeState, templates, context.platform().services());
+                vanishService, godmodeState, collisionState, staffModeState, templates, context.platform().services(),
+                context.platform().playerMenu(), context.platform().network(), new IpBanReach(alts), punishmentNotes);
 
-        ModerationHomePage homePage = new ModerationHomePage(guiContext);
+        ModerationHomePage homePage = new ModerationHomePage(guiContext, context.platform().guiPages());
         context.platform().guiPages().register(homePage);
         context.resources().closeable(() -> context.platform().guiPages().unregister(ModerationHomePage.ID));
 
@@ -652,7 +697,7 @@ public final class ModerationModule implements Module {
 
         AltSupport.Context ctx = new AltSupport.Context(platform.guiFramework(), platform.messages(), platform.scheduler(),
                 platform.actionExecutor(), alts, platform.settings(), platform.notifications(), platform.network(),
-                platform.services().require(LoginGuard.class));
+                platform.services().require(LoginGuard.class), platform.services());
         context.registerPlayerMenuEntry(AltSupport.menuEntry(ctx));
         context.registerCommand(new AltSupport.AltsCommand(ctx));
         AltSupport.JoinListener listener = new AltSupport.JoinListener(ctx);
@@ -664,6 +709,43 @@ public final class ModerationModule implements Module {
                     context.logger().log(Level.WARNING, "Could not forget old addresses", error);
                     return 0;
                 }), ALT_SWEEP_TICKS, ALT_SWEEP_TICKS));
+    }
+
+    /**
+     * The notes on punishments, empty if their table cannot be created. A
+     * migration registered in {@link #onLoad} that fails stops its module, and
+     * a server where nobody is banned any more is a high price for a missing
+     * note. Registered here it runs right away, and only the notes are off.
+     */
+    static Optional<PunishmentNoteRepository> punishmentNotes(ModuleContext context) {
+        var platform = context.platform();
+        try {
+            context.registerMigration(new PunishmentNotesMigration());
+            return Optional.of(new JdbcPunishmentNoteRepository(platform.storage().dataSource(), platform.scheduler()));
+        } catch (RuntimeException e) {
+            Throwable cause = e;
+            while (cause.getCause() != null) {
+                cause = cause.getCause();
+            }
+            context.logger().severe("Notes on punishments are off, because their database table could not be created: " + cause.getMessage()
+                    + " - bans, mutes and everything else work as always. The next start tries again.");
+            return Optional.empty();
+        }
+    }
+
+    /** {@code /admin punishment}, the notes on punishments and the numbers it completes. */
+    private static RecentNumbers registerPunishmentNotes(
+            ModuleContext context, ModerationCommands.Dependencies dependencies, Optional<PunishmentNoteRepository> notes) {
+        notes.ifPresent(table -> context.registerAction(
+                new AddPunishmentNoteAction(dependencies.punishments(), table).definition(ID.key().name())));
+        RecentNumbers numbers = new RecentNumbers();
+        context.subscribe(numbers);
+        dependencies.punishments().newestNumbers(RecentNumbers.SIZE).thenAccept(numbers::addAll).exceptionally(error -> {
+            context.logger().log(Level.WARNING, "Could not read the newest punishments - /admin punishment completes only new ones", error);
+            return null;
+        });
+        context.registerCommand(new PunishmentCommand(dependencies, notes, numbers));
+        return numbers;
     }
 
     /** Staff notes: table, add/remove actions, the profile button, {@code /admin notes} and the join alert. */
@@ -782,7 +864,7 @@ public final class ModerationModule implements Module {
         Plugin plugin = context.platform().plugin();
         BukkitTask task = plugin.getServer().getScheduler().runTaskTimer(plugin,
                 () -> punishmentService.expireOverdue().exceptionally(error -> {
-                    context.logger().warning("Punishment expiry sweep failed: " + error.getMessage());
+                    context.logger().log(Level.WARNING, "Punishment expiry sweep failed", error);
                     return 0;
                 }),
                 CLEANUP_PERIOD_TICKS, CLEANUP_PERIOD_TICKS);

@@ -1,16 +1,20 @@
 package dev.universaladmin.modules.whitelist.gui;
 
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
+import dev.universaladmin.gui.GuiLore;
 import dev.universaladmin.gui.GuiPageId;
+import dev.universaladmin.localization.Dates;
 import dev.universaladmin.modules.whitelist.WhitelistMemberView;
+import dev.universaladmin.modules.whitelist.WhitelistPermissions;
 import dev.universaladmin.modules.whitelist.WhitelistScope;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -36,6 +40,11 @@ public final class WhitelistMembersListPage extends AbstractListGuiPage<Whitelis
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, WhitelistPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text(scope == WhitelistScope.NETWORK ? "whitelist.gui.members.network-title" : "whitelist.gui.members.title");
     }
@@ -47,12 +56,27 @@ public final class WhitelistMembersListPage extends AbstractListGuiPage<Whitelis
 
     @Override
     protected GuiItem render(WhitelistMemberView member) {
-        Component managedLine = text(member.managedByUniversalAdmin() ? "whitelist.gui.members.managed" : "whitelist.gui.members.external");
+        List<Component> lore = new ArrayList<>();
+        member.managedEntry().ifPresentOrElse(entry -> {
+            lore.add(text("whitelist.gui.members.managed", entry.addedByName(), Dates.date(messages, entry.addedAt())));
+            if (entry.expiresAt() != null) {
+                lore.add(text("whitelist.gui.members.until", Dates.dateTime(messages, entry.expiresAt())));
+            }
+            if (entry.reason() != null) {
+                lore.addAll(GuiLore.wrap(Component.text(entry.reason(), NamedTextColor.WHITE)));
+            }
+        }, () -> lore.addAll(wrapped("whitelist.gui.members.external")));
+        lore.add(text("gui.hint.open"));
         Component name = Component.text(member.playerName(), NamedTextColor.GOLD);
         if (member.online()) {
-            return GuiItem.playerHead(Bukkit.getOfflinePlayer(member.playerId()), name, List.of(managedLine));
+            return GuiItem.playerHead(new PlayerRef(member.playerId(), member.playerName()), name, lore);
         }
-        return GuiItem.of(Material.SKELETON_SKULL, name, List.of(managedLine));
+        return GuiItem.of(Material.SKELETON_SKULL, name, lore);
+    }
+
+    @Override
+    protected GuiItem emptyItem(Player viewer) {
+        return nothingHere(text("whitelist.gui.members.empty"), text("whitelist.gui.members.empty-hint"));
     }
 
     @Override

@@ -1,33 +1,40 @@
 package dev.universaladmin.modules.players.gui;
 
-import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
+import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
+import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.gui.MorePlayerButtonsPage;
+import dev.universaladmin.gui.PlayerHead;
+import dev.universaladmin.gui.PlayerMenuButtons;
 import dev.universaladmin.gui.PlayerMenuEntry;
-import dev.universaladmin.gui.PlayerMenuGroup;
+import dev.universaladmin.localization.Dates;
+import dev.universaladmin.localization.Durations;
 import dev.universaladmin.localization.GameNames;
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.modules.players.PlayerPermissions;
 import dev.universaladmin.modules.players.PlayerSnapshot;
 import dev.universaladmin.modules.players.action.GetPlayerIpAddressAction;
 import dev.universaladmin.modules.players.action.PlayerTargetInput;
 import dev.universaladmin.network.NetworkPlayer;
-import dev.universaladmin.network.NetworkVisibility;
+import dev.universaladmin.player.Whereabouts;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -39,35 +46,41 @@ import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 
 /**
- * A player's profile, the hub for everything about them: on the left what
- * is known about them (who, where, how long, how they are - an offline
- * target simply omits whatever needs live entity state, see
- * {@link PlayerSnapshot}), behind a light grey divider one row per
- * {@link PlayerMenuGroup} with its buttons, at the bottom the previous and
- * next online player. Ephemeral like {@code AuditLogDetailPage} - built
- * fresh per click with the target baked in via the constructor, never
- * registered in {@code GuiRegistry}.
+ * A player's profile, the hub for everything about them. On the left what
+ * is known: who and whether something is in force against them, where, for
+ * how long, how they are. Beside it four rows - what is on record, going
+ * there and looking, punishing, helping - in which every button has its own
+ * place ({@link ProfilePlaces}): what cannot work right now is grey and says
+ * why, what the viewer may not do is not there. Below the previous and next
+ * online player.
+ *
+ * <p>Ephemeral like {@code AuditLogDetailPage} - built fresh per click with
+ * the target baked in via the constructor, never registered in
+ * {@code GuiRegistry}. What has to be looked up in the database (numbers,
+ * punishments in force) comes in after the page is drawn.
  */
 public final class PlayerProfilePage extends AbstractGuiPage {
 
     public static final GuiPageId ID = GuiPageId.core("players.profile");
 
-    private static final int CONTENT_ROWS = 4;
-    private static final int INFO_COLUMN = 0;
-    private static final int DIVIDER_COLUMN = 1;
-    private static final int LABEL_COLUMN = 2;
-    private static final int FIRST_BUTTON_COLUMN = 3;
-    private static final int BUTTONS_PER_ROW = GuiLayout.COLUMNS - FIRST_BUTTON_COLUMN;
-
     private final PlayerGuiContext ctx;
     private final UUID targetId;
     private final String targetName;
+    private final PlayerRef target;
+    private final PlayerMenuButtons buttons;
 
     public PlayerProfilePage(PlayerGuiContext ctx, UUID targetId, String targetName) {
         super(ID, ctx.framework(), ctx.messages());
         this.ctx = ctx;
         this.targetId = targetId;
         this.targetName = targetName;
+        this.target = new PlayerRef(targetId, targetName);
+        this.buttons = new PlayerMenuButtons(ctx.messages(), ctx.scheduler());
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.VIEW);
     }
 
     @Override
@@ -80,9 +93,8 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         renderPlaceholder(context.view(), framework.icons().loading(), text("gui.loading"));
         Player viewer = context.viewer();
 
-        ctx.playerService().snapshot(targetId, viewer)
-                .thenCompose(snapshot -> fetchIpIfPermitted(viewer, snapshot))
-                .whenComplete((result, error) -> ctx.scheduler().runOnMainThread(() -> {
+        ctx.playerService().snapshot(target, viewer)
+                .whenComplete((snapshot, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!stillOpen(context)) {
                         return;
                     }
@@ -90,113 +102,109 @@ public final class PlayerProfilePage extends AbstractGuiPage {
                         renderPlaceholder(context.view(), framework.icons().error(), text("gui.error"));
                         return;
                     }
-                    if (result.snapshot().isEmpty()) {
+                    if (snapshot.isEmpty()) {
                         renderPlaceholder(context.view(), framework.icons().empty(), text("players.gui.not-found"));
                         return;
                     }
-                    renderProfile(context, result.snapshot().get(), result.ip());
+                    renderProfile(context.view(), viewer, snapshot.get());
                 }));
     }
 
-    private CompletableFuture<Result> fetchIpIfPermitted(Player viewer, Optional<PlayerSnapshot> snapshot) {
-        boolean eligible = snapshot.isPresent() && snapshot.get().online() && viewer.hasPermission(PlayerPermissions.IP.value());
-        if (!eligible) {
-            return CompletableFuture.completedFuture(new Result(snapshot, null));
-        }
-        return ctx.actionExecutor()
-                .<PlayerTargetInput, String>execute(GetPlayerIpAddressAction.ID, PlayerGuiActions.contextFor(viewer), new PlayerTargetInput(targetId))
-                .thenApply(ipResult -> new Result(snapshot, ipResult instanceof ActionResult.Success<String> success ? success.value() : null));
-    }
-
-    private void renderProfile(GuiRenderContext context, PlayerSnapshot snapshot, String ip) {
-        GuiView view = context.view();
-        Player viewer = context.viewer();
+    private void renderProfile(GuiView view, Player viewer, PlayerSnapshot snapshot) {
         view.clearContentArea();
+        Optional<NetworkPlayer> elsewhere = snapshot.online() ? Optional.empty() : elsewhere(viewer);
+        placeHead(view, viewer, snapshot, elsewhere);
+        view.place(ProfilePlaces.WHERE, location(snapshot, elsewhere));
+        view.place(ProfilePlaces.TIMES, times(snapshot));
+        view.place(ProfilePlaces.BODY, condition(snapshot));
 
-        List<GuiItem> info = List.of(header(snapshot, viewer), location(snapshot, viewer), playtime(snapshot), condition(snapshot, ip));
-        GuiItem divider = GuiItem.pane(GuiGlass.LIGHT_GRAY);
-        for (int row = 0; row < CONTENT_ROWS; row++) {
-            view.place(slot(row, INFO_COLUMN), info.get(row));
-            view.place(slot(row, DIVIDER_COLUMN), divider);
-        }
-        placeGroups(view, viewer, snapshot);
-        placeToolbar(view, viewer);
+        placeOwnButtons(view, viewer, snapshot, elsewhere);
+        placeEntries(view, viewer, snapshot);
+        placeLabels(view);
+        placeToolbar(view, viewer, snapshot);
     }
 
-    private static int slot(int row, int column) {
-        return GuiLayout.CONTENT_START_SLOT + row * GuiLayout.COLUMNS + column;
+    private void placeHead(GuiView view, Player viewer, PlayerSnapshot snapshot, Optional<NetworkPlayer> elsewhere) {
+        Component presence = elsewhere.map(player -> text("players.gui.field.status-elsewhere", player.server()))
+                .orElseGet(() -> text(snapshot.online() ? "players.gui.field.status-online" : "players.gui.field.status-offline"));
+        new PlayerHead(ctx.services(), ctx.scheduler()).place(view, ProfilePlaces.STATE, viewer, target,
+                snapshot.online() || elsewhere.isPresent(), List.of(presence), List.of(), null);
+    }
+
+    /** What this module does itself. Everything here needs the player on this server. */
+    private void placeOwnButtons(GuiView view, Player viewer, PlayerSnapshot snapshot, Optional<NetworkPlayer> elsewhere) {
+        PlayerActionsPage actions = new PlayerActionsPage(ctx, targetId, targetName, this);
+        Component missing = elsewhere.map(player -> text("players.gui.unavailable.elsewhere", player.server()))
+                .orElseGet(() -> text("players.gui.unavailable.offline"));
+        Map<Integer, GuiButton> own = new LinkedHashMap<>();
+        own.put(ProfilePlaces.TELEPORT, actions.goThere(viewer));
+        own.put(ProfilePlaces.INVENTORY, new GuiButton(described(Material.CHEST, "players.gui.profile.inventory"),
+                PlayerPermissions.INVENTORY_VIEW, click -> click.open(new PlayerInventoryPage(ctx, targetId, targetName))));
+        own.put(ProfilePlaces.ENDER_CHEST, new GuiButton(described(Material.ENDER_CHEST, "players.gui.profile.enderchest"),
+                PlayerPermissions.ENDERCHEST_VIEW, click -> click.open(new PlayerEnderChestPage(ctx, targetId, targetName))));
+        own.put(ProfilePlaces.EFFECTS, GuiButton.of(described(Material.BREWING_STAND, "players.gui.profile.effects"),
+                click -> click.open(new PlayerEffectsPage(ctx, targetId, targetName))));
+        own.put(ProfilePlaces.BRING, actions.bring());
+        own.put(ProfilePlaces.HEAL, actions.heal());
+        own.put(ProfilePlaces.FEED, actions.feed());
+        own.put(ProfilePlaces.FLY, actions.fly(Bukkit.getPlayer(targetId)));
+        own.put(ProfilePlaces.ACTIONS, GuiButton.of(described(Material.COMMAND_BLOCK, "players.gui.profile.actions"),
+                click -> click.open(new PlayerActionsPage(ctx, targetId, targetName))));
+        own.forEach((slot, button) -> view.place(slot, snapshot.online() ? button : button.unavailable(missing), viewer));
+    }
+
+    /** What a click opens is said in one line below the name. */
+    private GuiItem described(Material material, String key) {
+        return GuiItem.of(material, text(key), List.of(text(key + "-lore")));
     }
 
     /**
-     * One row per {@link PlayerMenuGroup}, behind a pane in its colour: this
-     * module's own buttons, then every {@link PlayerMenuEntry} other modules
-     * and extensions contributed, in their declared order. A row holds six
-     * buttons; the rest move on to the last row.
+     * The buttons other modules and extensions contribute
+     * ({@link PlayerMenuEntry}). One of an extension that needs the player
+     * online is left out while they are not - it was never asked to draw
+     * itself without them.
      */
-    private void placeGroups(GuiView view, Player viewer, PlayerSnapshot snapshot) {
-        Map<PlayerMenuGroup, List<GuiButton>> groups = new EnumMap<>(PlayerMenuGroup.class);
-        for (PlayerMenuGroup group : PlayerMenuGroup.values()) {
-            groups.put(group, new ArrayList<>());
-        }
-        // Inventory/Ender Chest and the quick actions need the live player -
-        // hidden (not disabled) while the target is offline, per "hide (don't
-        // disable) a GUI button whose action needs an online player".
-        if (snapshot.online()) {
-            groups.get(PlayerMenuGroup.VIEW).add(new GuiButton(GuiItem.of(Material.CHEST, text("players.gui.profile.inventory")),
-                    PlayerPermissions.INVENTORY_VIEW,
-                    clickCtx -> clickCtx.open(new PlayerInventoryPage(ctx, targetId, targetName))));
-            groups.get(PlayerMenuGroup.VIEW).add(new GuiButton(GuiItem.of(Material.ENDER_CHEST, text("players.gui.profile.enderchest")),
-                    PlayerPermissions.ENDERCHEST_VIEW,
-                    clickCtx -> clickCtx.open(new PlayerEnderChestPage(ctx, targetId, targetName))));
-        }
-        groups.get(PlayerMenuGroup.VIEW).add(GuiButton.of(GuiItem.of(Material.BREWING_STAND, text("players.gui.profile.effects")),
-                clickCtx -> clickCtx.open(new PlayerEffectsPage(ctx, targetId, targetName))));
-        if (snapshot.online()) {
-            groups.get(PlayerMenuGroup.HELP).addAll(
-                    new PlayerActionsPage(ctx, targetId, targetName).quickButtons(Bukkit.getPlayer(targetId), this));
-        }
-        groups.get(PlayerMenuGroup.HELP).add(GuiButton.of(GuiItem.of(Material.COMMAND_BLOCK, text("players.gui.profile.actions")),
-                clickCtx -> clickCtx.open(new PlayerActionsPage(ctx, targetId, targetName))));
-
-        PlayerRef target = new PlayerRef(targetId, targetName);
+    private void placeEntries(GuiView view, Player viewer, PlayerSnapshot snapshot) {
+        List<PlayerMenuEntry> others = new ArrayList<>();
         for (PlayerMenuEntry entry : ctx.playerMenu().entries()) {
             if (entry.requiresOnline() && !snapshot.online() || !entry.visible(viewer, target)) {
                 continue;
             }
-            PlayerMenuGroup group = entry.group() == null ? PlayerMenuGroup.MORE : entry.group();
-            groups.get(group).add(entry.button(viewer, target));
+            OptionalInt place = ProfilePlaces.of(entry);
+            if (place.isPresent()) {
+                buttons.place(view, place.getAsInt(), entry, viewer, target);
+            } else if (entry.permission() == null || viewer.hasPermission(entry.permission().value())) {
+                others.add(entry);
+            }
         }
-
-        List<GuiButton> overflow = new ArrayList<>();
-        int row = 0;
-        for (PlayerMenuGroup group : PlayerMenuGroup.values()) {
-            List<GuiButton> buttons = new ArrayList<>(group == PlayerMenuGroup.MORE ? overflow : List.of());
-            groups.get(group).stream().filter(button -> button.isVisibleTo(viewer)).forEach(buttons::add);
-            if (group != PlayerMenuGroup.MORE && buttons.size() > BUTTONS_PER_ROW) {
-                overflow.addAll(buttons.subList(BUTTONS_PER_ROW, buttons.size()));
-                buttons = buttons.subList(0, BUTTONS_PER_ROW);
-            }
-            if (!buttons.isEmpty()) {
-                view.place(slot(row, LABEL_COLUMN), GuiItem.glass(group.glass(),
-                        text("players.gui.profile.group." + group.name().toLowerCase(Locale.ROOT)), List.of()));
-                for (int i = 0; i < buttons.size() && i < BUTTONS_PER_ROW; i++) {
-                    view.place(slot(row, FIRST_BUTTON_COLUMN + i), buttons.get(i), viewer);
-                }
-            }
-            row++;
+        int shown = ProfilePlaces.shown(others);
+        for (int i = 0; i < shown; i++) {
+            buttons.place(view, ProfilePlaces.FIRST_OTHER + i, others.get(i), viewer, target);
+        }
+        if (shown < others.size()) {
+            view.place(ProfilePlaces.LAST_OTHER,
+                    MorePlayerButtonsPage.button(framework, messages, ctx.scheduler(), target, others.subList(shown, others.size())), viewer);
         }
     }
 
-    /** The previous and next online player (by name) either side, the UUID to copy in the middle. */
-    private void placeToolbar(GuiView view, Player viewer) {
-        view.place(GuiLayout.PAGE_INDICATOR_SLOT, GuiButton.of(
-                GuiItem.of(Material.NAME_TAG, text("players.gui.profile.uuid"),
-                        List.of(Component.text(targetId.toString(), NamedTextColor.GRAY), text("players.gui.profile.uuid-hint"))),
-                clickCtx -> clickCtx.viewer().sendMessage(text("players.gui.profile.uuid-chat").append(
-                        Component.text(targetId.toString(), NamedTextColor.WHITE)
-                                .clickEvent(ClickEvent.copyToClipboard(targetId.toString()))
-                                .hoverEvent(HoverEvent.showText(text("players.gui.profile.uuid-hint")))))),
-                viewer);
+    private void placeLabels(GuiView view) {
+        GuiRows.label(view, ProfilePlaces.RECORD_LABEL, GuiGlass.BLUE, text("players.gui.profile.group.record"));
+        GuiRows.label(view, ProfilePlaces.GO_LABEL, GuiGlass.CYAN, text("players.gui.profile.group.go"));
+        GuiRows.label(view, ProfilePlaces.PUNISH_LABEL, GuiGlass.RED, text("players.gui.profile.group.punish"));
+        GuiRows.label(view, ProfilePlaces.HELP_LABEL, GuiGlass.LIME, text("players.gui.profile.group.help"));
+    }
+
+    /** The previous and next online player (by name) either side, UUID and address in the middle. */
+    private void placeToolbar(GuiView view, Player viewer, PlayerSnapshot snapshot) {
+        view.place(ProfilePlaces.UUID, GuiButton.of(
+                GuiItem.of(Material.PAPER, text("players.gui.profile.uuid"),
+                        List.of(Component.text(targetId.toString(), NamedTextColor.GRAY), text("players.gui.profile.copy-hint"))),
+                click -> toCopy(click.viewer(), "players.gui.profile.uuid-chat", targetId.toString())), viewer);
+        placeAddress(view, viewer, snapshot.online());
+        if (!snapshot.online()) {
+            return; // with neighbours, somebody behind a nick would be told from somebody who has left
+        }
+
         List<Player> online = new ArrayList<>();
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (player.equals(viewer) || viewer.canSee(player)) {
@@ -215,76 +223,86 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         }
         Player previous = online.get((index - 1 + online.size()) % online.size());
         Player next = online.get((index + 1) % online.size());
-        view.place(GuiLayout.TOOL_LEFT_1, neighbour(previous, "players.gui.profile.previous"), viewer);
-        view.place(GuiLayout.TOOL_RIGHT_3, neighbour(next, "players.gui.profile.next"), viewer);
+        view.place(ProfilePlaces.PREVIOUS, neighbour(previous, "players.gui.profile.previous"), viewer);
+        view.place(ProfilePlaces.NEXT, neighbour(next, "players.gui.profile.next"), viewer);
+    }
+
+    /** Looking the address up is logged, so it takes a click - opening a profile does not mean wanting to know it. */
+    private void placeAddress(GuiView view, Player viewer, boolean online) {
+        GuiButton button = new GuiButton(GuiItem.of(Material.TRIPWIRE_HOOK, text("players.gui.profile.ip"), List.of(text("players.gui.profile.ip-hint"))),
+                PlayerPermissions.IP, click -> GuiActions.<PlayerTargetInput, String>run(ctx.actionExecutor(), ctx.scheduler(), messages,
+                        click.viewer(), GetPlayerIpAddressAction.ID, new PlayerTargetInput(targetId), address -> showAddress(view, click.viewer(), address)));
+        view.place(ProfilePlaces.IP_ADDRESS, online ? button : button.unavailable(text("players.gui.unavailable.not-here")), viewer);
+    }
+
+    private void showAddress(GuiView view, Player viewer, String address) {
+        LocaleScope.run(messages.localeOf(viewer), () -> {
+            if (view.isOpenFor(viewer)) {
+                view.place(ProfilePlaces.IP_ADDRESS, new GuiButton(GuiItem.of(Material.TRIPWIRE_HOOK, text("players.gui.profile.ip-shown", address),
+                        List.of(text("players.gui.profile.copy-hint"))), PlayerPermissions.IP,
+                        click -> toCopy(click.viewer(), "players.gui.profile.ip-chat", address)), viewer);
+            }
+        });
+    }
+
+    /** Into the chat, where a click copies it - a menu cannot. */
+    private void toCopy(Player viewer, String labelKey, String value) {
+        viewer.sendMessage(text(labelKey, targetName).append(Component.text(value, NamedTextColor.WHITE)
+                .clickEvent(ClickEvent.copyToClipboard(value))
+                .hoverEvent(HoverEvent.showText(text("players.gui.profile.copy-hint")))));
     }
 
     /** In place of this profile - "back" still leads to where the first one was opened from. */
     private GuiButton neighbour(Player player, String labelKey) {
-        return GuiButton.of(GuiItem.playerHead(player, text(labelKey), List.of(Component.text(player.getName(), NamedTextColor.WHITE))),
-                clickCtx -> new PlayerProfilePage(ctx, player.getUniqueId(), player.getName()).open(clickCtx.viewer()));
+        return GuiButton.of(GuiItem.playerHead(player, text(labelKey, player.getName()), List.of(text("gui.hint.open"))),
+                click -> new PlayerProfilePage(ctx, player.getUniqueId(), player.getName()).open(click.viewer()));
     }
 
     /** Where the player is, if they are online on another server of the network - and the viewer may see them there. */
     private Optional<NetworkPlayer> elsewhere(Player viewer) {
-        if (!ctx.network().enabled()) {
-            return Optional.empty();
-        }
-        return ctx.network().player(targetId)
-                .filter(player -> !player.server().equalsIgnoreCase(ctx.network().serverName()))
-                .filter(player -> NetworkVisibility.canSee(viewer, ctx.network(), player));
+        return Whereabouts.elsewhere(viewer, ctx.network(), target);
     }
 
-    private GuiItem header(PlayerSnapshot snapshot, Player viewer) {
-        Optional<NetworkPlayer> elsewhere = snapshot.online() ? Optional.empty() : elsewhere(viewer);
-        if (elsewhere.isPresent()) {
-            List<Component> lore = List.of(text("players.gui.field.status-elsewhere", elsewhere.get().server()),
-                    Component.text(snapshot.id().toString(), NamedTextColor.DARK_GRAY));
-            return GuiItem.playerHead(Bukkit.getOfflinePlayer(snapshot.id()), Component.text(targetName, NamedTextColor.GOLD), lore);
-        }
-        Component statusKey = text(snapshot.online() ? "players.gui.field.status-online" : "players.gui.field.status-offline");
-        List<Component> lore = List.of(statusKey, Component.text(snapshot.id().toString(), NamedTextColor.DARK_GRAY));
-        if (snapshot.online()) {
-            return GuiItem.playerHead(Bukkit.getOfflinePlayer(snapshot.id()), Component.text(targetName, NamedTextColor.GOLD), lore);
-        }
-        return GuiItem.of(Material.SKELETON_SKULL, Component.text(targetName, NamedTextColor.GOLD), lore);
-    }
-
-    private GuiItem location(PlayerSnapshot snapshot, Player viewer) {
+    private GuiItem location(PlayerSnapshot snapshot, Optional<NetworkPlayer> elsewhere) {
         List<Component> lines = new ArrayList<>();
-        Optional<NetworkPlayer> elsewhere = elsewhere(viewer);
-        if (ctx.network().enabled() && (snapshot.online() || elsewhere.isPresent())) {
-            lines.add(line("players.gui.field.server", elsewhere.map(NetworkPlayer::server).orElse(ctx.network().serverName())));
+        // The name says where: on which other server, or in which world of this one. That is not said again.
+        boolean here = snapshot.online() && elsewhere.isEmpty();
+        if (ctx.network().enabled() && here) {
+            lines.add(line("players.gui.field.server", ctx.network().serverName()));
         }
         if (snapshot.world() != null) {
-            lines.add(line("players.gui.field.world", snapshot.world()));
+            if (!here) {
+                lines.add(line("players.gui.field.world", snapshot.world()));
+            }
             lines.add(line("players.gui.field.coordinates", PlayerGuiFormat.coordinates(snapshot.x(), snapshot.y(), snapshot.z())));
         }
         if (snapshot.respawnLocation() != null) {
             lines.add(line("players.gui.field.respawn-location", snapshot.respawnLocation()));
         }
-        return info(Material.COMPASS, "players.gui.profile.info.location", lines);
+        String where = elsewhere.map(NetworkPlayer::server).orElse(here ? snapshot.world() : null);
+        return GuiItem.of(Material.COMPASS, where == null ? text("players.gui.profile.info.nowhere") : text("players.gui.profile.info.where", where), lines);
     }
 
-    private GuiItem playtime(PlayerSnapshot snapshot) {
+    /** The first join counts for the whole network, the playtime only for this server - so it says so. */
+    private GuiItem times(PlayerSnapshot snapshot) {
         List<Component> lines = new ArrayList<>();
-        lines.add(line("players.gui.field.first-join", PlayerGuiFormat.instant(snapshot.firstJoin())));
-        lines.add(line("players.gui.field.last-join", PlayerGuiFormat.instant(snapshot.lastSeen())));
+        lines.add(line("players.gui.field.first-join", date(snapshot.firstJoin())));
+        lines.add(line("players.gui.field.last-join", date(snapshot.lastSeen())));
         if (snapshot.sessionDuration() != null) {
-            lines.add(line("players.gui.field.session-duration", PlayerGuiFormat.duration(snapshot.sessionDuration())));
+            lines.add(line("players.gui.field.session-duration", Durations.left(messages, snapshot.sessionDuration())));
         }
-        lines.add(line("players.gui.field.total-playtime", PlayerGuiFormat.duration(snapshot.totalPlaytime())));
-        return info(Material.CLOCK, "players.gui.profile.info.playtime", lines);
+        String played = snapshot.totalPlaytime() == null ? "-" : Durations.left(messages, snapshot.totalPlaytime());
+        return GuiItem.of(Material.CANDLE, text(ctx.network().enabled() ? "players.gui.profile.info.played-here" : "players.gui.profile.info.played", played), lines);
     }
 
-    private GuiItem condition(PlayerSnapshot snapshot, String ip) {
+    private String date(Instant instant) {
+        return instant == null ? "-" : Dates.dateTime(messages, instant);
+    }
+
+    private GuiItem condition(PlayerSnapshot snapshot) {
         List<Component> lines = new ArrayList<>();
         if (snapshot.gamemode() != null) {
             lines.add(line("players.gui.field.gamemode", GameNames.gameMode(snapshot.gamemode())));
-        }
-        if (snapshot.health() != null) {
-            lines.add(line("players.gui.field.health", String.format(Locale.ROOT, "%.1f / %.1f",
-                    snapshot.health(), snapshot.maxHealth() == null ? 20.0 : snapshot.maxHealth())));
         }
         if (snapshot.food() != null) {
             String saturation = snapshot.saturation() == null ? "" : String.format(Locale.ROOT, " (%.1f)", snapshot.saturation());
@@ -295,21 +313,19 @@ public final class PlayerProfilePage extends AbstractGuiPage {
             lines.add(line("players.gui.field.level", snapshot.level() + progress));
         }
         if (snapshot.ping() != null) {
-            lines.add(line("players.gui.field.ping", snapshot.ping() + "ms"));
+            lines.add(line("players.gui.field.ping", snapshot.ping() + " ms"));
         }
         if (snapshot.locale() != null) {
             lines.add(line("players.gui.field.locale", snapshot.locale()));
         }
-        lines.add(line("players.gui.field.effects", snapshot.activeEffects().isEmpty() ? Component.text("-")
-                : Component.join(JoinConfiguration.commas(true), snapshot.activeEffects().stream().map(PlayerProfilePage::effect).toList())));
-        if (ip != null) {
-            lines.add(line("players.gui.field.ip", ip));
+        if (!snapshot.activeEffects().isEmpty()) {
+            lines.add(line("players.gui.field.effects", Component.join(JoinConfiguration.commas(true),
+                    snapshot.activeEffects().stream().map(PlayerProfilePage::effect).toList())));
         }
-        return info(Material.GOLDEN_APPLE, "players.gui.profile.info.condition", lines);
-    }
-
-    private GuiItem info(Material material, String titleKey, List<Component> lines) {
-        return GuiItem.of(material, text(titleKey), lines.isEmpty() ? List.of(Component.text("-", NamedTextColor.DARK_GRAY)) : lines);
+        Component name = snapshot.health() == null ? text("players.gui.profile.info.condition-unknown")
+                : text("players.gui.profile.info.condition", "%.0f / %.0f".formatted(Math.ceil(snapshot.health()),
+                        snapshot.maxHealth() == null ? 20.0 : snapshot.maxHealth()));
+        return GuiItem.of(Material.GLISTERING_MELON_SLICE, name, lines);
     }
 
     /** "Speed 2 (1:30)" with the effect's name in the reader's language. */
@@ -338,8 +354,5 @@ public final class PlayerProfilePage extends AbstractGuiPage {
     private boolean stillOpen(GuiRenderContext context) {
         Player viewer = context.viewer();
         return context.view().isOpenFor(viewer);
-    }
-
-    private record Result(Optional<PlayerSnapshot> snapshot, String ip) {
     }
 }

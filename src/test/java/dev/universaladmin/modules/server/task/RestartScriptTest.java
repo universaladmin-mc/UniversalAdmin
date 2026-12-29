@@ -44,6 +44,20 @@ class RestartScriptTest {
         assertEquals("./start.sh", new RestartScript(folder).script());
     }
 
+    /** Paper 26.4 moves everything from spigot.yml there, and ignores one that somebody puts back. */
+    @Test
+    void sincePaper264ItIsInPaperGlobalYml() throws IOException {
+        Files.createDirectories(folder.resolve("config"));
+        Files.writeString(folder.resolve("config/paper-global.yml"), "watchdog:\n  restart-on-crash: true\n  restart-script: ./again.sh\n");
+        Files.createFile(folder.resolve("again.sh"));
+
+        assertEquals("./again.sh", new RestartScript(folder).script());
+        assertTrue(new RestartScript(folder).exists());
+
+        configure("./put-back.sh");
+        assertEquals("./again.sh", new RestartScript(folder).script());
+    }
+
     private void configure(String script) throws IOException {
         Files.writeString(folder.resolve("spigot.yml"), "settings:\n  restart-script: '" + script + "'\n");
     }

@@ -6,7 +6,6 @@ import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.EmptySlotPlaceholder;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
-import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
@@ -23,6 +22,8 @@ import dev.universaladmin.modules.backups.RestoreScope;
 import dev.universaladmin.modules.backups.action.BackupActionIds;
 import dev.universaladmin.modules.backups.action.TakeBackupItemAction;
 import dev.universaladmin.modules.backups.action.TeleportToBackupAction;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.ItemLore;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -85,6 +86,11 @@ final class BackupDetailPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, BackupsPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text(enderChest ? "backups.gui.detail.title-ender-chest" : "backups.gui.detail.title", backup.playerName(), String.valueOf(backup.id()));
     }
@@ -118,7 +124,7 @@ final class BackupDetailPage extends AbstractGuiPage {
                                 error != null ? text("gui.error") : text("backups.action.not-found", String.valueOf(backup.id()))));
                         return;
                     }
-                    draw(view, viewer, shown.backup().get(), shown.waiting().orElse(null), shown.handouts());
+                    draw(view, viewer, shown.backup().get().calling(backup.playerName()), shown.waiting().orElse(null), shown.handouts());
                 }));
     }
 
@@ -232,11 +238,11 @@ final class BackupDetailPage extends AbstractGuiPage {
         }
         ItemStack shown = stored.clone();
         if (!hints.isEmpty()) {
-            shown.editMeta(meta -> {
-                List<Component> lore = meta.lore() == null ? new ArrayList<>() : new ArrayList<>(meta.lore());
-                hints.forEach(hint -> lore.add(hint.decoration(TextDecoration.ITALIC, false)));
-                meta.lore(lore);
-            });
+            ItemLore own = shown.getData(DataComponentTypes.LORE);
+            List<Component> lore = own == null ? new ArrayList<>() : new ArrayList<>(own.lines());
+            hints.forEach(hint -> lore.add(hint.decoration(TextDecoration.ITALIC, false)));
+            // Not through the meta: a player's head among the items would be looked up at Mojang, see GuiItem#playerHead.
+            shown.setData(DataComponentTypes.LORE, ItemLore.lore(lore));
         }
         view.place(slot, mayTake ? new GuiButton(new GuiItem(shown), BackupsPermissions.TAKE,
                 click -> take(click.viewer(), items.backup(), index, stored, given)) : GuiButton.display(new GuiItem(shown)), viewer);
@@ -256,12 +262,13 @@ final class BackupDetailPage extends AbstractGuiPage {
             take(viewer, input);
             return;
         }
-        List<Component> body = new ArrayList<>();
-        body.add(given != null ? given(given) : text("backups.gui.warning.restored", from.restoredBy() == null ? "?" : from.restoredBy(),
+        ConfirmationDialog.Builder question = ConfirmationDialog.ask(text("backups.gui.take-again.title", from.playerName()));
+        question.line(given != null ? given(given) : text("backups.gui.warning.restored", from.restoredBy() == null ? "?" : from.restoredBy(),
                 from.restoredAt() == null ? "?" : BackupTimes.age(from.restoredAt())));
-        body.add(text("backups.gui.take-again.twice", from.playerName()));
-        ConfirmationDialog.open(viewer, framework, messages, text("backups.gui.take-again.title", from.playerName()), body,
-                ConfirmationDialog.DangerLevel.DANGEROUS, confirmed -> take(confirmed.viewer(), input), GuiClickContext::back);
+        question.line(text("backups.gui.take-again.twice", from.playerName()))
+                .danger(ConfirmationDialog.DangerLevel.DANGEROUS)
+                .confirmLabel(text("backups.gui.take-again.confirm"))
+                .open(viewer, framework, messages, confirmed -> take(confirmed.viewer(), input));
     }
 
     private void take(Player viewer, TakeBackupItemAction.Input input) {

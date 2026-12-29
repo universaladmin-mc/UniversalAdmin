@@ -4,6 +4,8 @@ import com.destroystokyo.paper.event.player.PlayerPickupExperienceEvent;
 import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiView;
@@ -15,11 +17,9 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.moderation.action.FreezeInput;
 import dev.universaladmin.modules.moderation.action.ModerationActionIds;
 import dev.universaladmin.modules.moderation.action.UnfreezeInput;
-import dev.universaladmin.modules.moderation.gui.ModerationGuiContext;
 import dev.universaladmin.modules.moderation.gui.ModeratePlayerPage;
+import dev.universaladmin.modules.moderation.gui.ModerationGuiContext;
 import dev.universaladmin.modules.moderation.gui.PunishmentListPage;
-import dev.universaladmin.core.PlayerRef;
-import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.settings.SettingsService;
 import java.util.HashMap;
@@ -180,15 +180,18 @@ public final class StaffModeGuardListener implements Listener {
             return;
         }
         lastToolUse.put(staff.getUniqueId(), now);
-        PlayerRef ref = new PlayerRef(target.getUniqueId(), PlayerNames.real(target));
+        // The actionbar can be half a second old: from now on it names whoever this click is about.
+        staff.sendActionBar(text("moderation.gui.staffmode.actionbar.target", target.getName()));
+        // Named as the staff member knows them: a page would show the name behind a nick in its title.
+        PlayerRef ref = new PlayerRef(target.getUniqueId(), PlayerNames.shownTo(staff, target));
         switch (tool) {
             case PLAYER_INSPECTOR -> open(staff, ModerationPermissions.VIEW,
-                    () -> PunishmentListPage.forTarget(guiContext, target.getUniqueId()).open(staff));
+                    () -> PunishmentListPage.forTarget(guiContext, ref).open(staff));
             case INVENTORY_INSPECTOR -> playerTools(staff).ifPresent(tools -> tools.openInventory(staff, ref));
             case ENDERCHEST_INSPECTOR -> playerTools(staff).ifPresent(tools -> tools.openEnderChest(staff, ref));
             case FREEZE_TOOL -> toggleFreeze(staff, target);
             case MODERATE_TOOL -> open(staff, ModerationPermissions.USE,
-                    () -> new ModeratePlayerPage(guiContext, target.getUniqueId(), PlayerNames.real(target)).open(staff));
+                    () -> new ModeratePlayerPage(guiContext, ref.id(), ref.name()).open(staff));
             case TELEPORT_TOOL -> playerTools(staff).ifPresent(tools -> tools.goTo(staff, ref));
             default -> {
                 // TELEPORT_PICKER/VANISH_TOGGLE/EXIT_STAFF_MODE don't need a target - handled in onInteract.
@@ -326,7 +329,7 @@ public final class StaffModeGuardListener implements Listener {
                 List.of(TeleportChoice.TO_TARGET, TeleportChoice.BRING_TARGET),
                 choice -> GuiItem.of(choice.material, text(choice.labelKey)),
                 (clickCtx, choice) -> playerTools(staff).ifPresent(tools -> {
-                    PlayerRef ref = new PlayerRef(target.getUniqueId(), PlayerNames.real(target));
+                    PlayerRef ref = new PlayerRef(target.getUniqueId(), PlayerNames.shownTo(staff, target));
                     switch (choice) {
                         case TO_TARGET -> tools.goTo(staff, ref);
                         case BRING_TARGET -> tools.bring(staff, ref);

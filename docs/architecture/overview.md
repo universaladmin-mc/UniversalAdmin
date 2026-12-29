@@ -113,6 +113,10 @@ One focused cross-cutting service each:
   Discord/web channel only has to implement it.
 - `scheduler` - `TaskScheduler`/`PaperTaskScheduler`, see
   [threading.md](threading.md).
+- `health` and `doctor` - what `/admin doctor` shows: `HealthCheck`/
+  `HealthResult`/`HealthCheckRegistry` in the API, the core's own checks, the
+  page, the command and the report file in `doctor`. See
+  [ADR 0039](decisions/0039-doctor.md).
 
 ## `modules.*` - the Built-in Modules
 

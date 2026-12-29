@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -20,7 +21,9 @@ import org.junit.jupiter.api.Test;
  */
 class ModerationCommandsTest {
 
-    private final List<AdminCommand> commands = ModerationCommands.all(new ModerationCommands.Dependencies(null, null, null, null, null, null));
+    private final ModerationCommands.Dependencies dependencies = new ModerationCommands.Dependencies(null, null, null, null, null, null);
+    private final List<AdminCommand> commands = Stream.concat(ModerationCommands.all(dependencies).stream(),
+            Stream.of(new PunishmentCommand(dependencies, null, null))).toList();
 
     @Test
     void namesAndAliasesAreUnique() {

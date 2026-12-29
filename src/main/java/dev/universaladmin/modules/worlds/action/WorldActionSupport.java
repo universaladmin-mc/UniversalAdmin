@@ -2,6 +2,7 @@ package dev.universaladmin.modules.worlds.action;
 
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.modules.worlds.WorldFormat;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -29,9 +30,9 @@ final class WorldActionSupport {
      * result - an exception lost in the scheduler would leave the caller
      * waiting for an answer that never comes, and the audit log without an entry.
      */
-    static CompletableFuture<ActionResult<Void>> change(
-            TaskScheduler scheduler, String worldName, Function<World, ActionResult<Void>> change) {
-        CompletableFuture<ActionResult<Void>> future = new CompletableFuture<>();
+    static <R> CompletableFuture<ActionResult<R>> change(
+            TaskScheduler scheduler, String worldName, Function<World, ActionResult<R>> change) {
+        CompletableFuture<ActionResult<R>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
             try {
                 World world = Bukkit.getWorld(worldName);
@@ -49,7 +50,7 @@ final class WorldActionSupport {
 
     /** Block coordinates, "120 64 -30". */
     static String blockCoordinates(Location location) {
-        return location.getBlockX() + " " + location.getBlockY() + " " + location.getBlockZ();
+        return WorldFormat.block(location);
     }
 
     /** In-game clock time for a day time in ticks - tick 0 is 06:00, 6000 is noon, 18000 midnight. */

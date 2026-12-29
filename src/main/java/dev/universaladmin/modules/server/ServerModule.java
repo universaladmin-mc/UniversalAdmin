@@ -6,6 +6,8 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionValidator;
 import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.action.ValidationError;
+import dev.universaladmin.command.builtin.CorePermissions;
+import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -26,6 +28,8 @@ import dev.universaladmin.modules.server.action.EnableMaintenanceAction;
 import dev.universaladmin.modules.server.action.RestartAction;
 import dev.universaladmin.modules.server.action.SetMaintenanceAllowedPlayersAction;
 import dev.universaladmin.modules.server.action.ShutdownAction;
+import dev.universaladmin.modules.server.action.StopInAction;
+import dev.universaladmin.modules.server.action.StopRequest;
 import dev.universaladmin.modules.server.command.ServerCommands;
 import dev.universaladmin.modules.server.gui.ServerGuiContext;
 import dev.universaladmin.modules.server.gui.ServerHomePage;
@@ -68,7 +72,8 @@ public final class ServerModule implements Module {
     private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Server")
             .description("Server dashboard, broadcasts, maintenance mode, and confirmed shutdown/restart.")
             .icon(new GuiIcon("command_block", "Server"))
-            .menu(ServerHomePage.ID, ServerPermissions.VIEW)
+            .menuForAnyOf(ServerHomePage.ID, ServerPermissions.VIEW, ServerPermissions.BROADCAST, ServerPermissions.MAINTENANCE,
+                    ServerPermissions.RESTART, ServerPermissions.SHUTDOWN, CorePermissions.DOCTOR)
             .menuOrder(30)
             .menuGroup(MenuGroup.SERVER)
             .color(GuiGlass.CYAN)
@@ -103,10 +108,16 @@ public final class ServerModule implements Module {
         MaintenanceStateRepository maintenanceRepository =
                 new JdbcMaintenanceStateRepository(context.platform().storage().dataSource(), scheduler);
         DefaultMaintenanceService maintenanceService =
-                new DefaultMaintenanceService(maintenanceRepository, settings, scheduler, context.logger(), network);
+                new DefaultMaintenanceService(maintenanceRepository, settings, context.platform().messages(), scheduler, context.logger(), network);
         context.platform().services().register(MaintenanceService.class, maintenanceService);
         context.registerService(MaintenanceStatus.class, maintenanceService::active);
         context.resources().listener(new MaintenanceJoinListener(maintenanceService));
+        // Behind a proxy players see the proxy's entry. Some proxies pass a
+        // server's own on: one server's maintenance is not the network's.
+        if (!network.enabled() && !plugin.getServer().getServerConfig().isProxyEnabled()) {
+            context.resources().listener(new MaintenanceServerListListener(
+                    new MaintenanceServerListEntry(maintenanceService, settings, context.platform().messages())));
+        }
         if (network.enabled()) {
             // The network's maintenance, switched on another server: at once by
             // message, and re-read every few seconds in case one was missed.
@@ -123,10 +134,13 @@ public final class ServerModule implements Module {
                 new ServerLifecycleService(plugin, context.resources(), notifications, context.platform().messages(), settings);
         ServerDashboardService dashboardService = new ServerDashboardService(context.platform()::status);
 
-        registerActions(context.platform().actions(), scheduler, notifications, maintenanceService, lifecycleService, network);
+        registerActions(context.platform().actions(), scheduler, notifications, maintenanceService, lifecycleService, network, settings,
+                context.platform().messages());
 
+        RestartScript script = new RestartScript();
         ServerGuiContext guiContext = new ServerGuiContext(context.platform().guiFramework(), context.platform().messages(),
-                scheduler, context.platform().actionExecutor(), settings, dashboardService, maintenanceService, lifecycleService);
+                scheduler, context.platform().actionExecutor(), settings, dashboardService, maintenanceService, lifecycleService,
+                context.platform().moduleRegistry(), script, context.platform().guiPages());
         ServerHomePage homePage = new ServerHomePage(guiContext);
         context.platform().guiPages().register(homePage);
         context.resources().closeable(() -> context.platform().guiPages().unregister(ServerHomePage.ID));
@@ -134,13 +148,12 @@ public final class ServerModule implements Module {
         context.resources().closeable(() -> context.platform().guiPages().unregister(ServerMaintenancePage.ID));
 
         ServerCommands.all(dashboardService, maintenanceService).forEach(context::registerCommand);
-        registerTaskKinds(context, lifecycleService);
+        registerTaskKinds(context, lifecycleService, script);
     }
 
     /** What the schedule can do with this module, in the order of its menu. */
-    private static void registerTaskKinds(ModuleContext context, ServerLifecycleService lifecycleService) {
+    private static void registerTaskKinds(ModuleContext context, ServerLifecycleService lifecycleService, RestartScript script) {
         MessageService messages = context.platform().messages();
-        RestartScript script = new RestartScript();
         context.registerTaskKind(new AnnouncementTask(messages, context.platform().notifications(), context.platform().services()));
         context.registerTaskKind(ShutdownTask.restart(messages, lifecycleService, script));
         context.registerTaskKind(ShutdownTask.stop(messages, lifecycleService, script));
@@ -149,7 +162,8 @@ public final class ServerModule implements Module {
 
     private static void registerActions(
             ActionRegistry actions, TaskScheduler scheduler, NotificationService notifications,
-            MaintenanceService maintenanceService, ServerLifecycleService lifecycleService, NetworkService network) {
+            MaintenanceService maintenanceService, ServerLifecycleService lifecycleService, NetworkService network, SettingsService settings,
+            MessageService messages) {
         String module = ID.key().name();
 
         actions.register(ActionDefinition.builder(new BroadcastMessageAction(scheduler, notifications))
@@ -234,6 +248,20 @@ public final class ServerModule implements Module {
                 .auditArgs(in -> List.of(orDash(in)))
                 .auditSummary(in -> "Restarted the server" + reasonSuffix(in))
                 .build());
+        actions.register(ActionDefinition.builder(StopInAction.shutdown(scheduler, lifecycleService, settings, messages))
+                .permission(ServerPermissions.SHUTDOWN)
+                .module(module)
+                .validator(notTooFarAhead())
+                .auditArgs(in -> List.of(DurationParser.format(in.in()), orDash(in.reason())))
+                .auditSummary(in -> "Shut down the server in " + DurationParser.format(in.in()) + reasonSuffix(in.reason()))
+                .build());
+        actions.register(ActionDefinition.builder(StopInAction.restart(scheduler, lifecycleService, settings, messages))
+                .permission(ServerPermissions.RESTART)
+                .module(module)
+                .validator(notTooFarAhead())
+                .auditArgs(in -> List.of(DurationParser.format(in.in()), orDash(in.reason())))
+                .auditSummary(in -> "Restarted the server in " + DurationParser.format(in.in()) + reasonSuffix(in.reason()))
+                .build());
         actions.register(ActionDefinition.builder(new CancelRestartAction(scheduler, lifecycleService))
                 .permission(ServerPermissions.RESTART)
                 .module(module)
@@ -262,6 +290,13 @@ public final class ServerModule implements Module {
         return (context, input) -> network.enabled()
                 ? Optional.empty()
                 : Optional.of(ValidationError.of(ActionResult.FailureReason.VALIDATION, MessageKey.of("server.action.network-required")));
+    }
+
+    private static ActionValidator<StopRequest> notTooFarAhead() {
+        return (context, input) -> input.possible()
+                ? Optional.empty()
+                : Optional.of(ValidationError.of(ActionResult.FailureReason.VALIDATION, MessageKey.of("server.action.too-far-ahead"),
+                        DurationParser.format(StopRequest.LONGEST)));
     }
 
     private static ActionValidator<String> nonBlank(String messageKey) {

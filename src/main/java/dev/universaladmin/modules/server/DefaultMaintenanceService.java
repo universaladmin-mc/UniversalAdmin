@@ -3,6 +3,9 @@ package dev.universaladmin.modules.server;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.LocaleScope;
+import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.network.NetworkListener;
 import dev.universaladmin.network.NetworkMessage;
 import dev.universaladmin.network.NetworkService;
@@ -46,11 +49,14 @@ public final class DefaultMaintenanceService implements MaintenanceService, Netw
     static final String LOCAL_SCOPE = ScopeKeys.LOCAL;
     static final String NETWORK_SCOPE = ScopeKeys.NETWORK;
 
+    /** What refused players read while nobody has set a message. */
+    static final MessageKey AT_THE_DOOR = MessageKey.of("server.maintenance.at-the-door");
     /** The length of the database column. */
     private static final int MAX_REASON = 255;
 
     private final MaintenanceStateRepository repository;
     private final SettingsService settings;
+    private final MessageService messages;
     private final TaskScheduler scheduler;
     private final Logger logger;
     private final NetworkService network;
@@ -62,10 +68,11 @@ public final class DefaultMaintenanceService implements MaintenanceService, Netw
     private volatile String loadedServerKey;
 
     public DefaultMaintenanceService(
-            MaintenanceStateRepository repository, SettingsService settings, TaskScheduler scheduler, Logger logger,
-            NetworkService network) {
+            MaintenanceStateRepository repository, SettingsService settings, MessageService messages, TaskScheduler scheduler,
+            Logger logger, NetworkService network) {
         this.repository = repository;
         this.settings = settings;
+        this.messages = messages;
         this.scheduler = scheduler;
         this.logger = logger;
         this.network = network;
@@ -207,7 +214,12 @@ public final class DefaultMaintenanceService implements MaintenanceService, Netw
     @Override
     public String kickMessage(MaintenanceScope scope) {
         String message = current(scope).message();
-        return message != null && !message.isBlank() ? message : settings.get(CoreSettings.MAINTENANCE_KICK_MESSAGE);
+        if (message != null && !message.isBlank()) {
+            return message;
+        }
+        String configured = settings.get(CoreSettings.MAINTENANCE_KICK_MESSAGE);
+        return configured.isBlank() || configured.equals(CoreSettings.MAINTENANCE_KICK_MESSAGE_AS_SHIPPED)
+                ? messages.get(AT_THE_DOOR) : configured;
     }
 
     private CompletableFuture<MaintenanceState> persist(MaintenanceScope scope, MaintenanceState state, boolean kick) {
@@ -240,7 +252,7 @@ public final class DefaultMaintenanceService implements MaintenanceService, Netw
         scheduler.runOnMainThread(() -> {
             for (Player player : List.copyOf(Bukkit.getOnlinePlayers())) {
                 blockedBy(player).ifPresent(scope -> {
-                    Component reason = ComponentMessages.render(kickMessage(scope));
+                    Component reason = ComponentMessages.renderScreen(LocaleScope.call(messages.localeOf(player), () -> kickMessage(scope)));
                     if (scope == MaintenanceScope.NETWORK) {
                         network.disconnect(player, reason);
                     } else {

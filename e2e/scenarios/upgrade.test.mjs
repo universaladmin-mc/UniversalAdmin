@@ -2,7 +2,7 @@ import { cpSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { release } from '../lib/downloads.mjs'
-import { ANY, assert, suite, t, until } from '../lib/harness.mjs'
+import { ANY, assert, sleep, suite, t, until } from '../lib/harness.mjs'
 
 /** What the server ran before; its replies are looked at by the parts that never changed. */
 const OLD = '1.6.0'
@@ -49,7 +49,7 @@ suite('upgrade', { start: false, existing: true }, ({ server, scenario }) => {
     server.install(process.env.E2E_PLUGIN_JAR)
     const comments = server.read('plugins/UniversalAdmin/config.yml').match(/#.*$/gm).length
     await server.start()
-    await server.command('admin modules', t('command.modules.header', 14))
+    await server.command('admin modules', t('command.modules.header', 16))
     assert.equal(server.config('reports.min-reason-length'), 7)
     assert.equal(server.config('telemetry.enabled'), false)
     assert.ok(server.read('plugins/UniversalAdmin/config.yml').match(/#.*$/gm).length >= comments, 'comments were lost')
@@ -79,6 +79,11 @@ suite('upgrade', { start: false, existing: true }, ({ server, scenario }) => {
     await mod.run('/unmute OldGuest', t('moderation.result.unmute', 'OldGuest', 1))
     await mod.run('/unban OldBanned', t('moderation.result.unban', 'OldBanned', 1))
     await server.join('OldBanned')
+    // Warnings wait for whoever was offline - those of the new version, not all there ever were.
+    await sleep(3_500)
+    await guest.walk()
+    await sleep(1_000)
+    assert.ok(!guest.saw(t('moderation.notice.warned', ANY, 'old warning')), 'a warning from before the update was told')
   })
 
   scenario('notes, reports and the whitelist are still there', async () => {
@@ -88,7 +93,7 @@ suite('upgrade', { start: false, existing: true }, ({ server, scenario }) => {
     await mod.run('/admin whitelist list', /OldFriend/)
     const menu = await mod.open('/admin', t('gui.main-menu.title'))
     await menu.open(t('menu.core.moderation.name'), t('moderation.gui.home.title'))
-    await menu.open(t('moderation.gui.home.recent'), t('moderation.gui.list.recent-title'))
+    await menu.open(t('moderation.gui.home.recent-count', ANY), t('moderation.gui.list.title.all'))
     assert.ok(menu.texts.some(text => text.includes('OldGuest')), String(menu))
   })
 

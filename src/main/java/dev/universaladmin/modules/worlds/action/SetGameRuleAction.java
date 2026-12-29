@@ -27,7 +27,7 @@ import org.bukkit.World;
  * chased.
  */
 @SuppressWarnings({"deprecation", "removal"})
-public final class SetGameRuleAction implements Action<SetGameRuleInput, Void> {
+public final class SetGameRuleAction implements Action<SetGameRuleInput, WorldChange> {
 
     public static final ActionId ID = WorldActionIds.SET_GAME_RULE;
 
@@ -43,7 +43,7 @@ public final class SetGameRuleAction implements Action<SetGameRuleInput, Void> {
     }
 
     @Override
-    public CompletableFuture<ActionResult<Void>> execute(ActionContext context, SetGameRuleInput input) {
+    public CompletableFuture<ActionResult<WorldChange>> execute(ActionContext context, SetGameRuleInput input) {
         return WorldActionSupport.change(scheduler, input.worldName(), world -> {
             Optional<GameRuleChange> change = GameRuleChange.of(input.ruleName(), input.value());
             if (change.isEmpty() || world.getGameRuleValue(change.get().rule()) == null) {
@@ -52,12 +52,15 @@ public final class SetGameRuleAction implements Action<SetGameRuleInput, Void> {
             }
             String rule = change.get().rule();
             String value = change.get().value();
+            String before = world.getGameRuleValue(rule);
             if (value == null || !accepted(world, rule, value)) {
                 return ActionResult.failure(ActionResult.FailureReason.VALIDATION, MessageKey.of("worlds.action.invalid-gamerule-value"),
                         input.value(), rule);
             }
-            return ActionResult.success(null, MessageKey.of("worlds.result.gamerule-set"),
-                    world.getName(), rule, String.valueOf(world.getGameRuleValue(rule)));
+            String after = world.getGameRuleValue(rule);
+            return ActionResult.success(new WorldChange(world.getName(), rule, before, after),
+                    MessageKey.of("worlds.result.gamerule-set"), world.getName(), GameRuleTexts.name(rule),
+                    GameRuleTexts.readable(after), GameRuleTexts.readable(before));
         });
     }
 

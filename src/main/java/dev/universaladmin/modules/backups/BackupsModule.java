@@ -160,7 +160,8 @@ public final class BackupsModule implements Module {
 
     private void registerActions(ModuleContext context, PlayerInventories players, RestoreService restores) {
         UniversalAdmin platform = context.platform();
-        RestoreNotices notices = new RestoreNotices(platform.messages());
+        RestoreNotices notices = new RestoreNotices(platform.messages(), platform.alerts());
+        context.registerAlert(RestoreNotices.ALERT);
         String module = ID.key().name();
         context.registerAction(ActionDefinition.builder(new CreateBackupAction(backups, players, platform.scheduler()))
                 .permission(BackupsPermissions.CREATE)

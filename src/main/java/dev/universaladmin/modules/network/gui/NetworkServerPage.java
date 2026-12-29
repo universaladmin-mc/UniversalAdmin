@@ -37,6 +37,11 @@ public final class NetworkServerPage extends AbstractListGuiPage<NetworkPlayer> 
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, NetworkPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("network.gui.server-title", server);
     }
@@ -53,12 +58,23 @@ public final class NetworkServerPage extends AbstractListGuiPage<NetworkPlayer> 
         if (server.equalsIgnoreCase(ctx.network().serverName())) {
             return;
         }
-        context.view().place(CONNECT_SLOT, new GuiButton(GuiItem.of(Material.ENDER_PEARL, text("network.gui.connect", server),
+        GuiButton connect = new GuiButton(GuiItem.of(Material.ENDER_PEARL, text("network.gui.connect", server),
                 List.of(text("network.gui.connect-lore", server))), NetworkPermissions.GOTO, click -> {
                     Player viewer = click.viewer();
                     GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, viewer,
                             NetworkActions.CONNECT, server, null, viewer::closeInventory);
-                }), context.viewer());
+                });
+        context.view().place(CONNECT_SLOT, online() ? connect : connect.unavailable(text("network.gui.server-off")), context.viewer());
+    }
+
+    private boolean online() {
+        return ctx.network().servers().stream().anyMatch(known -> known.name().equalsIgnoreCase(server) && known.online());
+    }
+
+    @Override
+    protected GuiItem emptyItem(Player viewer) {
+        return online() ? nothingHere(text("network.gui.nobody"), text("network.gui.nobody-hint"))
+                : nothingHere(text("network.gui.server-off"), text("network.gui.server-off-hint"));
     }
 
     @Override

@@ -1,10 +1,6 @@
 import { ANY, appearsIn, assert, suite, t, until } from '../lib/harness.mjs'
+import { ANNOUNCEMENT, AT_FOUR, COMMANDS, EVERY_MINUTE, RESTART, fillInTask, planTask } from '../lib/tasks.mjs'
 
-const ANNOUNCEMENT = 'server.task.announcement'
-const RESTART = 'server.task.restart'
-const COMMANDS = 'schedule.commands'
-const EVERY_MINUTE = ['every', { amount: '1', unit: 'minutes' }]
-const AT_FOUR = ['daily', { times: '04:00' }]
 const STAFF = ['menu.open', 'schedule.view', 'schedule.manage']
 
 // The harness writes a config.yml, which makes this an updated server: there the ranks have what they had in 2.3.
@@ -13,8 +9,8 @@ suite('schedule', { config: { 'schedule.console-commands': true, 'ranks.rights-v
     const admin = await server.join('NewsAdmin', { op: true })
     const guest = await server.join('NewsGuest')
     const since = { admin: admin.now(), guest: guest.now() }
-    await plan(admin, COMMANDS, { task_name: 'Broken', commands: 'nosuchcommand abc' }, EVERY_MINUTE)
-    await plan(admin, ANNOUNCEMENT, { task_name: 'Hourly news', texts: 'the first news\n<red>the second news' }, EVERY_MINUTE)
+    await planTask(admin, COMMANDS, { task_name: 'Broken', commands: 'nosuchcommand abc' }, EVERY_MINUTE)
+    await planTask(admin, ANNOUNCEMENT, { task_name: 'Hourly news', texts: 'the first news\n<red>the second news' }, EVERY_MINUTE)
 
     await guest.sees('the first news', { since: since.guest, timeout: 70_000 })
     assert.ok(new Date().getSeconds() < 10, `on the minute, not at ${new Date().toISOString()}`)
@@ -33,7 +29,7 @@ suite('schedule', { config: { 'schedule.console-commands': true, 'ranks.rights-v
     const other = await server.join('NightOther', { op: true })
     const builder = await server.join('NightBuilder', { permissions: STAFF })
     const guest = await server.join('NightGuest')
-    await plan(admin, RESTART, { task_name: 'Night', warnings: '15m, 5m, 1m, 10s' }, AT_FOUR)
+    await planTask(admin, RESTART, { task_name: 'Night', warnings: '15m, 5m, 1m, 10s' }, AT_FOUR)
 
     const since = guest.now()
     const notice = t('schedule.notify', 'Night', ANY, ANY, ANY)
@@ -57,7 +53,7 @@ suite('schedule', { config: { 'schedule.console-commands': true, 'ranks.rights-v
   scenario('a restart counts down and takes the server down; it does not come again after the start', async () => {
     const admin = await server.join('DownAdmin', { op: true })
     const guest = await server.join('DownGuest')
-    await plan(admin, RESTART, { task_name: 'Down', warnings: '3s' }, AT_FOUR)
+    await planTask(admin, RESTART, { task_name: 'Down', warnings: '3s' }, AT_FOUR)
     const since = guest.now()
     admin.say('/admin schedule run down')
     await guest.sees(t('server.action.countdown-warning', ANY, 3), { since })
@@ -76,12 +72,12 @@ suite('schedule', { config: { 'schedule.console-commands': true, 'ranks.rights-v
   scenario('a time that has passed is refused for once and means tomorrow for daily; no restart right after a start', async () => {
     const admin = await server.join('ClockAdmin', { op: true })
     const passed = new Date(Date.now() - 60_000)
-    await fillIn(admin, ANNOUNCEMENT, { task_name: 'Early', texts: 'too late' }, ['once', { date: day(passed), time: time(passed) }])
+    await fillInTask(admin, ANNOUNCEMENT, { task_name: 'Early', texts: 'too late' }, ['once', { date: day(passed), time: time(passed) }])
     const again = await until(() => admin.form?.body.some(line => appearsIn(t('schedule.error.time-past'), line)) && admin.form,
       { message: () => `the form to say that the time has passed. ${admin.form} ${admin.form?.body}` })
     again.cancel()
 
-    await plan(admin, ANNOUNCEMENT, { task_name: 'Tomorrow', texts: 'good morning' }, ['daily', { times: time(passed) }])
+    await planTask(admin, ANNOUNCEMENT, { task_name: 'Tomorrow', texts: 'good morning' }, ['daily', { times: time(passed) }])
     const info = await server.query('admin schedule info tomorrow')
     assert.match(info, /\b23 h/)
 
@@ -89,7 +85,7 @@ suite('schedule', { config: { 'schedule.console-commands': true, 'ranks.rights-v
     await server.restart()
     const back = await server.join('ClockAdmin')
     const soon = new Date(Date.now() + 120_000)
-    await fillIn(back, RESTART, { task_name: 'Soon', warnings: '10s' }, ['once', { date: day(soon), time: time(soon) }])
+    await fillInTask(back, RESTART, { task_name: 'Soon', warnings: '10s' }, ['once', { date: day(soon), time: time(soon) }])
     const refused = await until(() => back.form?.body.some(line => appearsIn(t('schedule.error.just-started', ANY), line)) && back.form,
       { message: () => `the form to name the first possible time. ${back.form} ${back.form?.body}` })
     refused.cancel()
@@ -100,7 +96,7 @@ suite('schedule', { config: { 'schedule.console-commands': true, 'ranks.rights-v
     const admin = await server.join('RightsAdmin', { op: true })
     const builder = await server.join('RightsBuilder', { permissions: [...STAFF, 'server.broadcast'] })
     const viewer = await server.join('RightsViewer', { permissions: ['menu.open', 'schedule.view'] })
-    await plan(admin, RESTART, { task_name: 'Not yours', warnings: '10m' }, AT_FOUR)
+    await planTask(admin, RESTART, { task_name: 'Not yours', warnings: '10m' }, AT_FOUR)
 
     await builder.open('/admin schedule', t('schedule.gui.title'))
     await builder.menu.open(t('schedule.gui.new'), t('schedule.gui.new-title'))
@@ -117,12 +113,40 @@ suite('schedule', { config: { 'schedule.console-commands': true, 'ranks.rights-v
     await server.command('admin server cancel', t('server.action.nothing-pending'))
   })
 
+  scenario('the page of a task keeps its buttons: what cannot be done says why, and switching off is taken back from the chat', async () => {
+    const admin = await server.join('PageAdmin', { op: true })
+    await planTask(admin, ANNOUNCEMENT, { task_name: 'Page news', texts: 'hello' }, AT_FOUR)
+    await admin.open('/admin schedule', t('schedule.gui.title'))
+    await admin.menu.open(t('schedule.gui.entry-on', 'Page news'), t('schedule.gui.task-title', 'Page news'))
+    const works = await admin.menu.find(t('schedule.gui.skip'))
+
+    const switchedOff = admin.now()
+    await admin.menu.click(switched('on'))
+    await admin.menu.find(switched('off'))
+    const useless = await admin.menu.find(t('schedule.gui.skip'))
+    assert.equal(useless.slot, works.slot)
+    assert.notEqual(useless.type, works.type)
+    assert.ok(useless.lore.some(line => appearsIn(t('schedule.gui.state-off'), line)), useless.lore.join(' | '))
+
+    await admin.press(t('schedule.done.disabled', 'Page news'), { since: switchedOff })
+    await admin.sees(t('schedule.done.enabled', 'Page news'), { since: switchedOff })
+    await admin.open('/admin schedule', t('schedule.gui.title'))
+    await admin.menu.open(t('schedule.gui.entry-on', 'Page news'), t('schedule.gui.task-title', 'Page news'))
+
+    // A run that is left out does not come back: that is asked first.
+    await admin.menu.open(t('schedule.gui.skip'), t('schedule.gui.skip-title', 'Page news'))
+    const since = admin.now()
+    await admin.menu.click(t('schedule.gui.skip'))
+    await admin.sees(t('schedule.done.skipped', 'Page news', ANY, ANY), { since })
+    await admin.menu.shown(t('schedule.gui.task-title', 'Page news'))
+  })
+
   scenario('a moderator sees the tasks, an admin plans them - but no console commands', async () => {
     await server.query('e2e permission RankMod uarank.moderator true')
     await server.query('e2e permission RankAdmin uarank.admin true')
     const admin = await server.join('RankAdmin')
     const moderator = await server.join('RankMod')
-    await plan(admin, ANNOUNCEMENT, { task_name: 'By an admin', texts: 'hello' }, AT_FOUR)
+    await planTask(admin, ANNOUNCEMENT, { task_name: 'By an admin', texts: 'hello' }, AT_FOUR)
     await admin.open('/admin schedule', t('schedule.gui.title'))
     await admin.menu.open(t('schedule.gui.new'), t('schedule.gui.new-title'))
     assert.ok(admin.menu.item(t(`${RESTART}.name`)))
@@ -135,34 +159,21 @@ suite('schedule', { config: { 'schedule.console-commands': true, 'ranks.rights-v
 
   scenario('the audit log says what was planned, down to the last command', async () => {
     const admin = await server.join('LogAdmin', { op: true })
-    await plan(admin, COMMANDS, { task_name: 'Harmless', commands: 'say hello\ntime set day' }, AT_FOUR)
+    await planTask(admin, COMMANDS, { task_name: 'Harmless', commands: 'say hello\ntime set day' }, AT_FOUR)
     await admin.open('/admin', t('gui.main-menu.title'))
     await admin.menu.open(t('menu.core.audit-log.name'), t('audit.gui.title'))
     const entry = await admin.menu.find(/./, item => item.lore.concat(item.name).some(line => line.includes('Harmless')))
     await admin.menu.clickSlot(entry.slot)
     await admin.menu.shown(t('audit.gui.detail-title'))
-    const change = await admin.menu.find(t('audit.gui.field.old-new'))
+    const change = await admin.menu.find(t('audit.gui.field.after'))
     for (const line of ['say hello', 'time set day']) assert.ok(change.lore.includes(line), `${line}: ${change.lore}`)
   })
-
-  /** Goes through the menu to the last form of a new task and sends it. */
-  async function fillIn (player, kind, answers, [when, plan]) {
-    await player.open('/admin schedule', t('schedule.gui.title'))
-    await player.menu.open(t('schedule.gui.new'), t('schedule.gui.new-title'))
-    await player.menu.click(t(`${kind}.name`))
-    ;(await player.asked(t('schedule.form.title.new', ANY))).submit(answers)
-    await player.menu.shown(t('schedule.gui.when-title', answers.task_name))
-    await player.menu.click(t(`schedule.gui.plan.${when}`))
-    ;(await player.asked(t('schedule.form.title.when', answers.task_name))).submit(plan)
-  }
-
-  /** The same, and waits until the task is there. */
-  async function plan (player, kind, answers, when) {
-    const since = player.now()
-    await fillIn(player, kind, answers, when)
-    await player.sees(t('schedule.done.created', answers.task_name, ANY), { since })
-  }
 })
+
+/** The switch on the page of a task: "This task: on". */
+function switched (state) {
+  return new RegExp(`^${t('schedule.gui.switch').pattern}: ${t(`gui.${state}`).pattern}$`)
+}
 
 /** The day and the minute of a moment on the clock of this machine, which is also the server's. */
 function day (moment) {

@@ -49,6 +49,8 @@ name is theirs.
   inventory edits, the player profiles and the audit log name the real
   player. The audit log keeps the nick in the entry's metadata
   (`actor-nick`, `target-nick`).
+- **Staff without it** find the player by the nick. Under the real name - in
+  the search of the menu or in a filter - they get somebody who is offline.
 - **Actions run under the real name.** A nicked staff member who bans,
   kicks or locks the chat does so as themselves - the announcement names
   them. A nick hides who you are while you play, not who punished someone.

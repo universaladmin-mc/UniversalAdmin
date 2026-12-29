@@ -70,7 +70,7 @@ public final class EmptySlotPlaceholder {
             meta.displayName(label.decoration(TextDecoration.ITALIC, false));
             meta.getPersistentDataContainer().set(KEY, PersistentDataType.BYTE, (byte) 1);
         });
-        return new GuiItem(stack);
+        return new GuiItem(IconTooltip.clean(stack));
     }
 
     /** Whether {@code item} is one of these placeholders, wherever it currently sits. */

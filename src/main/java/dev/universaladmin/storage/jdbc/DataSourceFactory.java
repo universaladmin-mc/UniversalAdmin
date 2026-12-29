@@ -4,6 +4,7 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import dev.universaladmin.storage.DatabaseConfig;
 import java.nio.file.Path;
+import java.time.Duration;
 import javax.sql.DataSource;
 
 /**
@@ -14,10 +15,19 @@ import javax.sql.DataSource;
  */
 public final class DataSourceFactory {
 
+    /** How long somebody waits to hear that the database server gives no connection - staff who just typed {@code /warn}. */
+    private static final Duration CONNECTION_TIMEOUT = Duration.ofSeconds(10);
+    /** How long one attempt to connect may take. The start of the plugin has only one. */
+    private static final Duration CONNECT_ATTEMPT = Duration.ofSeconds(30);
+
     private DataSourceFactory() {
     }
 
     public static DataSource create(DatabaseConfig config, Path dataFolder) {
+        return new HikariDataSource(pool(config, dataFolder));
+    }
+
+    static HikariConfig pool(DatabaseConfig config, Path dataFolder) {
         HikariConfig hikariConfig = new HikariConfig();
         hikariConfig.setPoolName("universaladmin-pool");
 
@@ -38,21 +48,28 @@ public final class DataSourceFactory {
                 hikariConfig.setDriverClassName("org.sqlite.JDBC");
                 // SQLite has no real concept of concurrent writers; keep the pool
                 // to a single connection to avoid "database is locked" errors.
+                // Everybody waits for this one, also while it writes for long:
+                // the 30 seconds HikariCP waits by default stay.
                 hikariConfig.setMaximumPoolSize(1);
             }
             case MYSQL -> {
-                // verify-full: encrypted, and the certificate must be valid for
-                // this host - see docs/user/database.md#ssl.
-                String jdbcUrl = "jdbc:mariadb://%s:%d/%s?sslMode=%s".formatted(
-                        config.host(), config.port(), config.database(), config.ssl() ? "verify-full" : "disable");
-                hikariConfig.setJdbcUrl(jdbcUrl);
+                hikariConfig.setJdbcUrl(MySqlLogin.url(config));
                 hikariConfig.setDriverClassName("org.mariadb.jdbc.Driver");
                 hikariConfig.setUsername(config.username());
                 hikariConfig.setPassword(config.password());
                 hikariConfig.setMaximumPoolSize(Math.max(1, config.poolSize()));
+                hikariConfig.setConnectionTimeout(CONNECTION_TIMEOUT.toMillis());
+                // Said here, or the driver takes the pool's time-out for it.
+                hikariConfig.addDataSourceProperty("connectTimeout", Long.toString(CONNECT_ATTEMPT.toMillis()));
             }
         }
 
-        return new HikariDataSource(hikariConfig);
+        return hikariConfig;
+    }
+
+    /** Whether every connection {@code pool} may have is in use right now - then it has none to give, but the database is there. */
+    static boolean exhausted(DataSource pool) {
+        return pool instanceof HikariDataSource hikari
+                && hikari.getHikariPoolMXBean().getActiveConnections() >= hikari.getMaximumPoolSize();
     }
 }

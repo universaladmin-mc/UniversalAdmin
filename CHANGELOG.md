@@ -7,6 +7,211 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-30
+
+There is a doctor in the house, and every menu says what it does.
+
+### Added
+
+- **Doctor.** `/admin doctor`, also a button on the Server page, says what is
+  wrong with your server and what to do about it: database, modules,
+  `config.yml`, login, disk space, plugins, network, updates, audit log and
+  permissions. The worst comes first. It only looks, nothing is changed. See
+  [Doctor](docs/user/doctor.md).
+- It warns if anybody can join under any name, for example behind BungeeCord
+  with an open port, and if nobody can join through your proxy.
+- It finds typing mistakes in `config.yml`, such as a wrong `database.type`
+  that silently starts an empty database.
+- It notices a database that answers but cannot save anything.
+- Whoever may use the doctor is told after joining if something is seriously
+  wrong, once per start of the server.
+- `/admin doctor report` writes a text file for an issue on GitHub, without
+  passwords, addresses or the names of servers and players. Nothing is
+  uploaded.
+- New permission `universaladmin.doctor`. **The staff ranks** admin and owner
+  have it on a new server. **After an update they do not** until you set
+  `ranks.rights-version: "2.5"` in `config.yml` and restart; `/admin ranks`
+  reminds you. See [Give more, or less](docs/user/team.md#give-more-or-less).
+- **Every punishment has a number** that players see on the ban screen, for
+  example for an appeal. `/admin punishment <number>` shows everything about it,
+  and staff can add notes and links to it. See
+  [Punishment numbers](docs/user/modules/moderation.md#punishment-numbers).
+- `/admin punishment <number> lift` and the button in the menu lift exactly this
+  punishment. If another ban or mute stays in force, the answer names it.
+- Your own line at the end of the ban screen, for example where to appeal:
+  `moderation.ban-screen.extra-line`, on the proxies `messages.extra-line`.
+- **Warnings wait for players who are offline**: they read them a moment after
+  they are back and play, once, on whichever server of the network they join.
+  This applies to warnings given after the update. `notices.wait-for` (90 days)
+  sets how long they wait, `0s` switches it off. See
+  [Warnings for somebody who is offline](docs/user/modules/moderation.md#warnings-for-somebody-who-is-offline).
+- What came of a report waits for a reporter who was offline, too.
+- Staff see on the page of a warning, in `/history` and with
+  `/admin punishment <number>` whether the player has seen or confirmed it.
+- **Everybody on the staff chooses which alerts they get**: `/admin alerts`, for
+  example reports, punishments, performance, updates or scheduled tasks.
+  Everything stays on until you switch it off. See
+  [Alerts for staff](docs/user/alerts.md).
+- A server without a proxy shows maintenance in the server list: the message
+  you have set for it, and "Maintenance" instead of the player count. Off with
+  `maintenance.show-in-server-list: false`. See
+  [Maintenance mode](docs/user/modules/server.md#maintenance-mode).
+- **Punishments are found again**: one list with a filter and a search for a
+  player, a reason or a number, back to the very first one. See
+  [The punishment list](docs/user/modules/moderation.md#the-punishment-list).
+- The audit log goes back to its first entry, too, with one filter for who, whom,
+  what and when.
+- **Reports**: write comments for each other, give a report to somebody or put it
+  back. The page of a report shows what is in force against the player, and
+  after closing one the next open report comes. See
+  [For staff](docs/user/modules/reports.md#for-staff).
+- **Entities**: where the most of them are, a click takes you there, and items,
+  monsters, animals and empty minecarts can be cleared separately. The staff
+  ranks admin and owner may teleport there from `ranks.rights-version: "2.5"`
+  on. See [Entities](docs/user/modules/performance.md#entities).
+- **Try a text** on the chat protection page says what would happen to it,
+  without anybody being punished.
+- Restart now or in 1, 5 or 10 minutes, with a reason players can read below the
+  countdown. The form says when your server has no restart script and would
+  stay off.
+- The audit log can record commands of the game that hand out power or things,
+  such as `/op`, `/give` or `/gamemode`, when staff type them:
+  `audit.staff-commands`, on for a new server, off after an update.
+- The main menu searches for a player, and **Staff & rights** there says what each
+  rank may do and how to give it.
+- **New official extensions**, to download from GitHub:
+  [Vault](docs/extensions/vault.md) (a player's money and group on the profile, and changing it),
+  [MiniMOTD](docs/extensions/minimotd.md) (your own maintenance text in the server list),
+  [CoreProtect](docs/extensions/coreprotect.md) (who broke or took what, and rollbacks with a preview) and
+  [WorldGuard](docs/extensions/worldguard.md) (regions in the menu, and why somebody cannot build there).
+
+### Changed
+
+- **Every menu was reworked.** A button keeps its place, and if it does not work
+  right now it is grey and says why. What is on says so and glints. Numbers and
+  states are in the name of a button, what a click does is below it, and an
+  empty page says what would be there.
+- **One form punishes**: kind, reason and duration together, nothing chosen
+  beforehand. What does not fit is said in the form, and what you typed stays.
+- The profile and the page of a report have what you need first: what is in
+  force, punish, help, go there.
+- Clicks with a big effect ask first and say what will happen. Many others can
+  be taken back with **[Undo]** in the chat.
+- Settings are sorted by topic and have names instead of paths. What waits for a
+  restart is listed.
+- A report about yourself has to be handled by somebody else. Owners and
+  operators are excepted.
+- The IP address of a player is one click further, no longer on the profile for
+  everybody who looks over your shoulder.
+- One permission of a module is enough for its page in the main menu, which then
+  shows that part only.
+- A performance alert that nobody receives is written to the console.
+
+### Fixed
+
+- MySQL/MariaDB: a ban, mute, note or report with an emoji - or, on many
+  servers, any Cyrillic or Polish letter - in its text was refused by the
+  database and not saved. UniversalAdmin's tables now store every character,
+  whatever the database is set to. The first start converts existing tables
+  once; in a network the other servers can keep running. If your log says that a
+  table could not be converted, see
+  [Every character](docs/user/database.md#every-character).
+- UniversalAdmin could not log in to a MySQL 8 server with its usual settings
+  at all, and switched itself off: neither with the login method of MySQL 8
+  (`caching_sha2_password`) nor with the one from before
+  (`mysql_native_password`), with and without SSL. It has been like that since
+  the first version: the database driver in the plugin did not find its own
+  login methods. The same went for MariaDB users with `ed25519`. All of them
+  work now. A user you changed to `mysql_native_password` because of this can
+  stay as it is.
+- MySQL 8 with `ssl: false`: a database on the same machine works on its own.
+  For one on another machine the log says what to do: `ssl: true`, or the new
+  option `database.trust-server-key`. The same goes for the proxy plugins, and
+  the import from LiteBans and AdvancedBan has its own message. See
+  [MySQL 8 without SSL](docs/user/database.md#mysql-8-without-ssl).
+- Paper 26.4 behind BungeeCord: UniversalAdmin took the server for one without a
+  proxy and moved nobody any more - no `/admin send`, `tp` or `tphere` to another
+  server. That Paper version moves the settings of `spigot.yml` into
+  `config/paper-global.yml`, where nobody looked. Servers behind Velocity were
+  not affected.
+- Paper 26.4: a restart script with a name of its own was not found, for the same
+  reason, so the menu and the schedule said that a restart only stops the server.
+- A database outage is one warning with the reason and one line when it is
+  over, instead of a stack trace from every module.
+- MySQL/MariaDB: during an outage a command says after about 10 seconds that it
+  did not work, not after 30.
+- Network: `/kick`, `/admin tp`, `tphere`, `send` and `find` work right after a
+  player changed servers, and nobody is reported as kicked who had already
+  left.
+- A wrong link or a broken tag in a text could replace a whole ban, kick,
+  maintenance or whitelist screen with an error.
+- Staff mode: the action bar and the tools mean the player your crosshair is
+  on. With somebody standing further behind, they could name, and freeze, the
+  wrong one.
+- Staff mode: whoever left the server while flying, a moment after a teleport,
+  could fall to their death when they came back.
+- Vanished players are no longer counted or named in the server list, not even
+  in the seconds after they leave.
+- The Server, Performance and Worlds pages and their commands counted vanished
+  staff for everybody, and so did the answers to an announcement and to clearing
+  the chat. Whoever may not see them gets the number without them.
+- A staff member without `universaladmin.nick.see` who opened a player by the
+  real name could see in the menu that this player is online under a nick.
+- The text for network maintenance stays when MiniMOTD runs on the Velocity or
+  BungeeCord proxy.
+- Player heads in menus and in staff mode no longer ask Mojang for a skin with
+  every refresh, which also filled the log on servers in offline mode.
+- `/staff` right after joining on a slow database said staff mode was "still
+  switching"; now it says that your inventory is still being checked. The same
+  goes for `/admin staff recover`.
+- A button of an extension that fails no longer takes the whole profile or main
+  menu away. It is grey, and the reason is in the log once.
+- Icons no longer show the game's own lines, such as "6 Attack Damage", and
+  titles can be read on the chest.
+- Forms had two **Cancel** buttons.
+- Removing a kind of entity keeps minecarts and boats with anybody in them, for
+  example a villager, not only those with a monster. It also keeps whatever
+  wears a saddle or a harness, such as pigs, striders and happy ghasts.
+- With many extensions the last buttons of the main menu, Settings among them,
+  were missing. Every group has its row now, and the rest is behind "More".
+- A page on which somebody may do nothing was empty from top to bottom. It says
+  so now.
+- Whoever lost a permission could go on with the page or the inventory they had
+  open. It closes now, and says why.
+- Two staff on the same page: a click on "off" switched a setting, a game rule or
+  a player's flying on again if somebody else had been faster. Now nothing
+  happens, and the page shows how it is.
+- Two staff who edited the list of players allowed during maintenance at the
+  same time: the later save dropped the names of the earlier one.
+- The punishment list showed the address of imported IP bans to staff without
+  `universaladmin.players.ip`.
+
+### For extension developers
+
+- `ModuleContext#registerHealthCheck`: your extension adds its own line to
+  `/admin doctor`, see
+  [Writing an extension](docs/extensions/getting-started.md#8-example-a-line-in-admin-doctor).
+- `ModuleContext#registerAlert`: what your extension tells staff gets a switch in
+  `/admin alerts`, see
+  [the example](docs/extensions/getting-started.md#9-example-an-alert-with-a-switch).
+  `UniversalAdmin#alerts` (`StaffAlerts`) answers who gets which alert.
+- Menus of extensions get the new look without a change: wrapped lines, readable
+  titles, icons without the game's lines. New for them: `GuiButton#unavailable`
+  (grey, with the reason), `GuiSwitch` (on and off), `ConfirmationDialog.ask`,
+  `AbstractGuiPage#nothingHere` and `AbstractListGuiPage#emptyItem`,
+  `GuiRows#label`, `GuiLore`, `PlayerMenuEntry#detailedIcon` for a number that is
+  looked up, `GuiClickContext#canGoBack`, a `GuiItem#playerHead` for a
+  `PlayerRef`, and `ModuleDescriptor.Builder#menuForAnyOf`. The rules behind it
+  are in
+  [ADR 0037](docs/architecture/decisions/0037-menus-that-answer.md).
+- `SettingsService#waitingForRestart`: the settings that were changed but only
+  apply after a restart.
+- `ComponentMessages#renderScreen` for texts on a disconnect screen,
+  `AbstractListGuiPage#render(item, viewer)` for a list that does not show
+  everybody the same, `AuditDetails.NUMBER` for a number behind the sentence of
+  an audit entry, and `NetworkService#locate` for where a player of the network
+  is right now.
+
 ## [2.4.0] - 2026-12-29
 
 The server looks after itself at four in the morning.

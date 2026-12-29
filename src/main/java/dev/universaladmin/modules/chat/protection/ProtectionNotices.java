@@ -9,6 +9,9 @@ import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.network.NetworkListener;
 import dev.universaladmin.network.NetworkMessage;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.notification.AlertKind;
+import dev.universaladmin.notification.CoreAlert;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingTypes;
 import dev.universaladmin.settings.SettingsService;
@@ -18,13 +21,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /**
- * Tells staff ({@link ProtectionPermissions#NOTIFY}) what somebody wrote, with
+ * Tells staff ({@link #ALERT}) what somebody wrote, with
  * buttons for what they may do about it - here and on the other servers of
  * the network, each in their own language. Who may see the name behind a
  * nick is shown it; everybody else gets the name other players see.
@@ -32,6 +37,8 @@ import org.bukkit.entity.Player;
 public final class ProtectionNotices implements NetworkListener, ViolationService.Staff {
 
     static final String NETWORK_TOPIC = "chat.protection";
+
+    static final AlertKind ALERT = CoreAlert.of("chat-protection", ProtectionPermissions.NOTIFY, Material.SHIELD);
 
     /** Books are long; the list of violations has the whole text. */
     private static final int MAX_TEXT = 200;
@@ -42,20 +49,27 @@ public final class ProtectionNotices implements NetworkListener, ViolationServic
     private final NetworkService network;
     private final SettingsService settings;
     private final Logger logger;
+    private final StaffAlerts alerts;
 
     public ProtectionNotices(MessageService messages, CommandRegistry commands, TaskScheduler scheduler, NetworkService network,
-            SettingsService settings, Logger logger) {
+            SettingsService settings, Logger logger, StaffAlerts alerts) {
         this.messages = messages;
         this.commands = commands;
         this.scheduler = scheduler;
         this.network = network;
         this.settings = settings;
         this.logger = logger;
+        this.alerts = alerts;
     }
 
-    /** An expression of the word list that takes too long to check. The log has it from {@link BlockedWordsFile}. */
+    /**
+     * An expression of the word list that takes too long to check. The log has
+     * it from {@link BlockedWordsFile}. The list protects less from now on, so
+     * nobody can switch this off.
+     */
     void switchedOff(String expression) {
-        toStaff(viewer -> ComponentMessages.render(text("chat.protection.notice.switched-off", expression)));
+        toStaff(viewer -> viewer.hasPermission(ProtectionPermissions.NOTIFY.value()),
+                viewer -> ComponentMessages.render(text("chat.protection.notice.switched-off", expression)));
     }
 
     /** Somebody who is not punished although a rule would. Only here: it is the settings of this server that say so. */
@@ -64,7 +78,7 @@ public final class ProtectionNotices implements NetworkListener, ViolationServic
         String time = SettingTypes.DURATION.format(within);
         logger.info("[Chat protection] " + offender.realName() + " would have been punished for " + violations + " violations of "
                 + rule.id() + " in " + time + ", but is protected.");
-        toStaff(viewer -> viewer.getUniqueId().equals(offender.id()) ? null : ComponentMessages.render(text("chat.protection.notice.protected",
+        toStaff(this::wants, viewer -> viewer.getUniqueId().equals(offender.id()) ? null : ComponentMessages.render(text("chat.protection.notice.protected",
                 MessageService.markup(name(viewer, offender)), MessageService.markup(text("chat.protection.rule." + rule.id() + ".name")),
                 violations, time)));
     }
@@ -109,14 +123,18 @@ public final class ProtectionNotices implements NetworkListener, ViolationServic
     }
 
     private void deliver(ViolationService.Notice notice, String server) {
-        toStaff(viewer -> viewer.getUniqueId().equals(notice.offender().id()) ? null : render(viewer, notice, server));
+        toStaff(this::wants, viewer -> viewer.getUniqueId().equals(notice.offender().id()) ? null : render(viewer, notice, server));
+    }
+
+    private boolean wants(Player viewer) {
+        return alerts.wants(viewer, ALERT);
     }
 
     /** @param notice what to tell a player, in their language, or {@code null} */
-    private void toStaff(Function<Player, Component> notice) {
+    private void toStaff(Predicate<Player> staff, Function<Player, Component> notice) {
         scheduler.runOnMainThread(() -> {
             for (Player viewer : Bukkit.getOnlinePlayers()) {
-                if (!viewer.hasPermission(ProtectionPermissions.NOTIFY.value())) {
+                if (!staff.test(viewer)) {
                     continue;
                 }
                 Component text = LocaleScope.call(messages.localeOf(viewer), () -> notice.apply(viewer));

@@ -26,8 +26,9 @@ Muted staff can still use staff chat.
 | `/admin chat clear` | Pushes the chat out of view for everyone without bypass (`chat.clear-lines`) |
 | `/admin chat status` | Current lock and slow-mode state |
 
-The same is available in `/admin` → **Chat** (left-click cycles slow-mode
-presets, right-click sets a custom value). Everyone is told in their own
+The same is available in `/admin` → **Chat**: the name of each button says how
+it is right now, and **Slow mode** asks for one of the usual times or one of
+your own. Everyone is told in their own
 language when the chat is locked, unlocked, slowed or cleared - and by whom.
 All of it is audited.
 
@@ -42,13 +43,13 @@ Checks what players write, so that staff do not have to watch the chat.
 **A new server** has it switched on, with careful rules. **A server that was
 updated** has it switched off, so that an update never changes what your
 players may write: the console says so once, and `/admin` → **Chat** shows
-it. Switch it on with one click there or with `/admin filter on` (`off`
-switches it off again); a right click shows the rules first, and
-`/admin filter test <text>` what they would do.
+it. A click there shows the main switch and the rules; `/admin filter on` and
+`off` do the same. **Try a text** on that page, or `/admin filter test <text>`,
+says what the rules would do with it - nobody else sees the text.
 
 Every rule can be changed or switched off in `/admin` → **Chat** → **Chat
-protection** (left-click: on or off, right-click: all its settings in one
-form), with `/admin settings` or in `config.yml`.
+protection** (a click on the rule opens all its settings in one form, the dye
+below it switches it on or off), with `/admin settings` or in `config.yml`.
 
 | Rule | Reacts to | What happens |
 |---|---|---|
@@ -79,7 +80,8 @@ Names at hosts where every address is somebody's server
 **Staff** with `universaladmin.chat.protection.notify` are told about rules
 with `notify-staff: true`, with the original text and buttons for the mute
 form and the profile - at most every 10 seconds per player and rule. Who may
-not see real names reads a nicked player's nick.
+not see real names reads a nicked player's nick. Everybody can switch the
+notices off for themselves: `/admin alerts chat-protection off`.
 
 The console and the log file get the same notices, **with what the player
 wrote - private messages included**. They stay there for as long as you keep

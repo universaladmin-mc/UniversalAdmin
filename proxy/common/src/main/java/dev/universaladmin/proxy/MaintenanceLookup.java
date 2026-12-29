@@ -63,7 +63,7 @@ public final class MaintenanceLookup {
             validUntil = nowMillis + maxAgeMillis;
         } catch (SQLException | RuntimeException e) {
             loaded = Maintenance.OFF;
-            lastError = e.getMessage();
+            lastError = MySqlLogin.reason(e);
             validUntil = nowMillis + Math.max(maxAgeMillis, RETRY_AFTER_FAILURE_MILLIS);
         }
         cached = loaded;

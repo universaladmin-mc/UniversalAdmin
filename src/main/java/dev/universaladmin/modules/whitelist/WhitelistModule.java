@@ -63,7 +63,7 @@ public final class WhitelistModule implements Module {
     private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Whitelist")
             .description("Native whitelist plus UniversalAdmin metadata: added-by/at, reason, notes, and optional expiry.")
             .icon(new GuiIcon("name_tag", "Whitelist"))
-            .menu(WhitelistHomePage.ID, WhitelistPermissions.VIEW)
+            .menuForAnyOf(WhitelistHomePage.ID, WhitelistPermissions.VIEW, WhitelistPermissions.TOGGLE, WhitelistPermissions.ADD)
             .menuOrder(50)
             .menuGroup(MenuGroup.SERVER)
             .color(GuiGlass.WHITE)
@@ -158,7 +158,7 @@ public final class WhitelistModule implements Module {
                 .auditSummary(in -> "Disabled the whitelist")
                 .build());
 
-        actions.register(ActionDefinition.builder(new AddWhitelistEntryAction(whitelistService, WhitelistScope.SERVER))
+        actions.register(ActionDefinition.builder(new AddWhitelistEntryAction(whitelistService, WhitelistScope.SERVER, Bukkit::hasWhitelist))
                 .permission(WhitelistPermissions.ADD)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.playerId(), in.playerName())))
@@ -191,7 +191,7 @@ public final class WhitelistModule implements Module {
                 .validator(networkAllowed(network))
                 .auditSummary(in -> "Disabled the network whitelist")
                 .build());
-        actions.register(ActionDefinition.builder(new AddWhitelistEntryAction(networkWhitelist, WhitelistScope.NETWORK))
+        actions.register(ActionDefinition.builder(new AddWhitelistEntryAction(networkWhitelist, WhitelistScope.NETWORK, networkWhitelist::enabled))
                 .permission(WhitelistPermissions.ADD)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.playerId(), in.playerName())))
@@ -245,7 +245,7 @@ public final class WhitelistModule implements Module {
         BukkitTask task = plugin.getServer().getScheduler().runTaskTimer(plugin,
                 () -> {
                     sweeper.sweep().exceptionally(error -> {
-                        context.logger().warning("Whitelist expiry sweep failed: " + error.getMessage());
+                        context.logger().log(Level.WARNING, "Whitelist expiry sweep failed", error);
                         return 0;
                     });
                     networkWhitelist.removeExpired().exceptionally(error -> 0);

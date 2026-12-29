@@ -40,6 +40,17 @@ public abstract class AbstractListGuiPage<T> extends AbstractGuiPage {
     /** Renders one item as it appears in the content area. */
     protected abstract GuiItem render(T item);
 
+    /**
+     * {@link #render(Object)} for a list whose rows are not the same for
+     * everybody, such as one with a value that needs a permission. Calls that
+     * one by default.
+     *
+     * @since 2.5
+     */
+    protected GuiItem render(T item, Player viewer) {
+        return render(item);
+    }
+
     /** Called when an item is clicked. No-op by default - override for a selection/detail flow. */
     protected void onSelect(GuiClickContext context, T item) {
     }
@@ -51,6 +62,16 @@ public abstract class AbstractListGuiPage<T> extends AbstractGuiPage {
      * per {@link #open}, before the items load. No-op by default.
      */
     protected void renderControls(GuiRenderContext context) {
+    }
+
+    /**
+     * What an empty list shows: say what would be here and how it gets there
+     * ({@link #nothingHere}). By default only that there is nothing.
+     *
+     * @since 2.5
+     */
+    protected GuiItem emptyItem(Player viewer) {
+        return GuiItem.of(framework.icons().empty(), text("gui.empty"));
     }
 
     @Override
@@ -81,7 +102,7 @@ public abstract class AbstractListGuiPage<T> extends AbstractGuiPage {
         view.clearContentArea();
 
         if (items.isEmpty()) {
-            renderPlaceholder(view, framework.icons().empty(), text("gui.empty"));
+            view.place(GuiLayout.CENTER_SLOT, emptyItem(viewer));
             return;
         }
 
@@ -93,7 +114,7 @@ public abstract class AbstractListGuiPage<T> extends AbstractGuiPage {
         List<T> pageItems = pagination.currentPageItems();
         for (int i = 0; i < pageItems.size(); i++) {
             T item = pageItems.get(i);
-            view.place(GuiLayout.contentSlot(i), GuiButton.of(render(item), ctx -> onSelect(ctx, item)), viewer);
+            view.place(GuiLayout.contentSlot(i), GuiButton.of(render(item, viewer), ctx -> onSelect(ctx, item)), viewer);
         }
         renderPaginationControls(view, viewer, pagination, pageAttribute);
     }
@@ -127,7 +148,7 @@ public abstract class AbstractListGuiPage<T> extends AbstractGuiPage {
 
     private void renderPlaceholder(GuiView view, Material material, Component label) {
         view.clearContentArea();
-        view.place(GuiLayout.contentSlot(GuiLayout.contentSize() / 2), GuiItem.of(material, label));
+        view.place(GuiLayout.CENTER_SLOT, GuiItem.of(material, label));
     }
 
     private String pageAttributeKey() {

@@ -10,6 +10,7 @@ import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.Source;
+import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SetSettingAction;
@@ -106,6 +107,35 @@ class ConfigFileTest {
         assertEquals("sqlite", restarted.config().getString("database.type"), "a fixed file counts again");
     }
 
+    /** What /admin doctor asks: is something in the file that the server does not know yet? */
+    @Test
+    void anEditThatWasNotReadYetIsNoticed() throws IOException {
+        file.load();
+        assertFalse(file.hasUnreadEdit());
+        assertTrue(file.problem().isEmpty());
+
+        String own = Files.readString(path);
+        Files.writeString(path, own + "\n# a note\n");
+        assertTrue(file.hasUnreadEdit());
+
+        file.reload();
+        assertFalse(file.hasUnreadEdit());
+
+        file.config().set(PROTECTION, true);
+        file.save();
+        assertFalse(file.hasUnreadEdit(), "what the plugin wrote itself is no edit");
+
+        Files.writeString(path, BROKEN);
+        assertThrows(ConfigFileException.class, file::reload);
+        assertEquals(ConfigFile.Problem.Kind.MISTAKE, file.problem().orElseThrow().kind());
+        assertEquals(4, file.problem().orElseThrow().line());
+        assertTrue(file.problem().orElseThrow().message().contains("line 4"));
+
+        Files.writeString(path, own);
+        file.reload();
+        assertTrue(file.problem().isEmpty());
+    }
+
     /** What a crash while saving or a full disk leaves behind. */
     @Test
     void anEmptiedFileIsNotFilledWithDefaults() throws IOException {
@@ -178,7 +208,7 @@ class ConfigFileTest {
         YamlSettingsService settings = new YamlSettingsService(registry, file, LOGGER);
         assertTrue(path.toFile().setWritable(false));
         try {
-            ActionResult<SettingChange> result = new SetSettingAction(settings, registry, inline())
+            ActionResult<SettingChange> result = new SetSettingAction(settings, registry, inline(), RealMessages.load("en_US"))
                     .execute(new ActionContext(Actor.console(), Source.COMMAND), new SetSettingAction.Input("audit.retention-days", "18")).join();
 
             ActionResult.Failure<SettingChange> failure = assertInstanceOf(ActionResult.Failure.class, result);

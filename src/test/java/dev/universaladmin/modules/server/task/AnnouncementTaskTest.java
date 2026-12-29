@@ -18,6 +18,7 @@ import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.notification.InGameNotificationService;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.schedule.RecordedStart;
 import dev.universaladmin.schedule.TaskOptions;
 import dev.universaladmin.status.PlayerStatus;
@@ -98,7 +99,7 @@ class AnnouncementTaskTest {
         Player player = mock(Player.class);
         bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(player));
         AnnouncementTask real = new AnnouncementTask(messages,
-                new InGameNotificationService(mock(StatusToggleRegistry.class), messages), services);
+                new InGameNotificationService(mock(StatusToggleRegistry.class), messages, mock(StaffAlerts.class)), services);
         String advertising = "JOIN discord.gg/ourserver NOW!!!!!!!!!!";
 
         for (String channel : List.of("chat", "actionbar", "title")) {
@@ -130,7 +131,7 @@ class AnnouncementTaskTest {
         TaskOptions options = task.read(GuiForm.Response.of(Map.of("channel", "actionbar", "texts", "one\n\ntwo", "order", "in-turn",
                 "min_players", 4f, "sound", "keep")));
 
-        assertEquals("Message in the action bar (2 text(s))", task.summary(options));
+        assertEquals("Message in the action bar (texts: 2)", task.summary(options));
         assertEquals(4, options.number("min_players", 0));
         assertEquals("", options.text("sound"));
         assertTrue(task.check(options).isEmpty());

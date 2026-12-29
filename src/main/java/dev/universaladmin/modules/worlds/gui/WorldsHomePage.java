@@ -13,6 +13,7 @@ import dev.universaladmin.localization.GameNames;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.worlds.WorldSummary;
+import dev.universaladmin.modules.worlds.WorldsPermissions;
 import java.util.List;
 import java.util.Locale;
 import net.kyori.adventure.text.Component;
@@ -42,6 +43,11 @@ public final class WorldsHomePage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, WorldsPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("worlds.gui.home.title");
     }
@@ -59,7 +65,7 @@ public final class WorldsHomePage extends AbstractGuiPage {
         List<World> worlds = Bukkit.getWorlds();
 
         if (worlds.isEmpty()) {
-            view.place(GuiLayout.contentSlot(GuiLayout.contentSize() / 2), GuiItem.of(framework.icons().empty(), text("gui.empty")));
+            view.place(GuiLayout.CENTER_SLOT, GuiItem.of(framework.icons().empty(), text("gui.empty")));
             return;
         }
 
@@ -69,7 +75,7 @@ public final class WorldsHomePage extends AbstractGuiPage {
         for (int i = 0; i < shown.size(); i++) {
             World world = shown.get(i);
             view.place(GuiLayout.contentSlot(i),
-                    GuiButton.of(worldTile(world), clickCtx -> clickCtx.open(new WorldProfilePage(ctx, world.getName()))),
+                    GuiButton.of(worldTile(world, viewer), clickCtx -> clickCtx.open(new WorldProfilePage(ctx, world.getName()))),
                     viewer);
         }
         if (pagination.maxPage() > 0) {
@@ -95,8 +101,8 @@ public final class WorldsHomePage extends AbstractGuiPage {
         this.open(clickCtx.viewer());
     }
 
-    private GuiItem worldTile(World world) {
-        WorldSummary summary = ctx.infoService().summary(world);
+    private GuiItem worldTile(World world, Player viewer) {
+        WorldSummary summary = ctx.infoService().summary(world, viewer);
         List<Component> lore = List.of(
                 text("worlds.gui.home.environment", MessageService.markup(messages.get(
                         MessageKey.of("worlds.gui.environment." + summary.environment().name().toLowerCase(Locale.ROOT))))),

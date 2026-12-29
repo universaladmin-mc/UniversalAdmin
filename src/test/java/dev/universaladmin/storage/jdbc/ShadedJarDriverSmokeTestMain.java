@@ -1,6 +1,7 @@
 package dev.universaladmin.storage.jdbc;
 
 import dev.universaladmin.storage.DatabaseConfig;
+import dev.universaladmin.storage.DatabaseType;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -21,11 +22,13 @@ import javax.sql.DataSource;
  * a real SQLite connection through {@link DataSourceFactory}, using only
  * classes present in the shaded jar.
  *
- * <p>Only SQLite is opened end-to-end here (no MySQL/MariaDB server is
- * available in CI); the MariaDB driver class is still confirmed loadable
- * via {@code Class.forName}, which is enough to catch the two failure
- * modes above (missing class, broken relocation) even without a live
- * server to connect to.
+ * <p>There is no MySQL server here, so the MariaDB driver logs in to
+ * {@link MySql8Server}, which only plays the login and then refuses
+ * everybody. That the class loads is not enough: it did when the driver
+ * could not find its own login methods any more, because the files in
+ * {@code META-INF/services} still had the names from before the
+ * relocation. The Gradle task {@code verifyServiceFiles} looks at these
+ * files themselves.
  */
 public final class ShadedJarDriverSmokeTestMain {
 
@@ -49,6 +52,17 @@ public final class ShadedJarDriverSmokeTestMain {
         } finally {
             ((AutoCloseable) dataSource).close();
         }
-        System.out.println("Shaded jar driver smoke test passed: SQLite connects, MariaDB driver class loads.");
+
+        try (MySql8Server server = new MySql8Server()) {
+            DatabaseConfig config = new DatabaseConfig(DatabaseType.MYSQL, null, "127.0.0.1", server.port(), "ua", "ua", "a-password", false, false, 1);
+            try {
+                DataSourceFactory.create(config, tempDir);
+            } catch (RuntimeException refused) {
+                if (!"a-password".equals(server.password())) {
+                    throw new IllegalStateException("The MariaDB driver in the shaded jar cannot log in to MySQL 8.", refused);
+                }
+            }
+        }
+        System.out.println("Shaded jar driver smoke test passed: SQLite connects, the MariaDB driver logs in to MySQL 8.");
     }
 }

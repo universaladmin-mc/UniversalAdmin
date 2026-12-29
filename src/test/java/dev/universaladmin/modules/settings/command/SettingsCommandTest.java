@@ -16,6 +16,7 @@ import dev.universaladmin.gui.GuiRegistry;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.RealMessages;
+import dev.universaladmin.module.ModuleRegistry;
 import dev.universaladmin.modules.settings.gui.SettingsGuiContext;
 import dev.universaladmin.scheduler.ImmediateScheduler;
 import dev.universaladmin.settings.CoreSettings;
@@ -69,7 +70,8 @@ class SettingsCommandTest {
         ActionExecutor executor = mock(ActionExecutor.class);
         ImmediateScheduler scheduler = new ImmediateScheduler();
         SettingsCommand command = new SettingsCommand(
-                new SettingsGuiContext(mock(GuiFramework.class), messages, scheduler, executor, settings, registry), mock(GuiRegistry.class));
+                new SettingsGuiContext(mock(GuiFramework.class), messages, scheduler, executor, settings, registry, mock(GuiRegistry.class),
+                        new ModuleRegistry()), mock(GuiRegistry.class));
         ConsoleCommandSender console = mock(ConsoleCommandSender.class);
 
         try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {

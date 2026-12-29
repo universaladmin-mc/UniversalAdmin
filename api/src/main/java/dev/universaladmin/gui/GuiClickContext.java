@@ -58,6 +58,16 @@ public final class GuiClickContext {
         next.open(viewer);
     }
 
+    /**
+     * Whether {@link #back()} leads to a page. It does not where the page was
+     * opened by a command, or once somebody used every step back.
+     *
+     * @since 2.5
+     */
+    public boolean canGoBack() {
+        return session.hasHistory();
+    }
+
     /** Replays the previous page's reopen callback, or closes the inventory if there is no history. */
     public void back() {
         session.popHistory().ifPresentOrElse(Runnable::run, this::close);

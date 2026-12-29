@@ -48,7 +48,7 @@ suite('second-login', ({ server, scenario }) => {
     await server.query('item replace entity Moderator weapon.offhand with minecraft:shield')
     await server.query('xp set Moderator 7 levels')
     const before = await server.belongings('Moderator')
-    await first.run('/staff', t('moderation.result.staffmode-enter'))
+    await first.enterStaffMode()
     await until(() => !guest.lists('Moderator'), { message: 'staff mode to vanish the player' })
 
     const second = await takeOver(first)
@@ -57,7 +57,7 @@ suite('second-login', ({ server, scenario }) => {
     await until(() => guest.lists('Moderator'), { message: 'the player to be visible again' })
     assert.equal(await server.nbt('Moderator', 'Invulnerable'), '0b')
 
-    await second.run('/staff', t('moderation.result.staffmode-enter'))
+    await second.enterStaffMode()
     await second.run('/staff', t('moderation.result.staffmode-exit'))
     assert.deepEqual(await server.belongings('Moderator'), before)
     assert.equal(await server.countItems('minecraft:emerald'), 21)

@@ -48,6 +48,12 @@ database:
   # Never shown or editable in-game.
   password: ""
   ssl: true
+  # Only matters with ssl: false. MySQL 8 then wants the password encrypted with
+  # a key it sends itself, and nobody checks whether that key is really from the
+  # database. On this machine that is safe and works on its own. For a database
+  # on another machine true allows it there, too: whoever is on the network
+  # between the two could read the password. See docs/user/database.md.
+  trust-server-key: false
   pool-size: 10
 
 gui:
@@ -92,6 +98,11 @@ audit:
   # Record every admin action in the audit log. Extensions that forward them,
   # like Discord, work either way.
   enabled: true
+  # Also record commands of the game and other plugins that hand out power or
+  # things or stop the server, when somebody of the team types them: /op, /give,
+  # /item, /gamemode, /effect, /kill, /lp, /stop and a few more. Never what may
+  # contain a password (/login, /register, ...).
+  staff-commands: true
   # Days of audit history to keep. 0 = keep forever. Cleanup runs hourly.
   retention-days: 0
 
@@ -121,6 +132,13 @@ moderation:
   # Tell other online staff (universaladmin.moderation.notify) whenever
   # someone is punished or pardoned.
   notify-staff: true
+  ban-screen:
+    # A line of your own at the end of the ban screen, for example where to
+    # appeal: "<gray>Appeal: <white>https://example.com/appeal". The player
+    # can tell you the number above it (/admin punishment <number>).
+    # MiniMessage, \n starts another line, empty = none. Behind a proxy with
+    # UniversalAdmin the same goes into messages.extra-line of its config.yml.
+    extra-line: ""
   notes:
     # Tell staff when a player with staff notes joins.
     join-alert: true
@@ -138,13 +156,15 @@ moderation:
     # Shared homes, schools and mobile networks share addresses too.
     refuse-banned-alts: false
   reasons:
-    # Reasons offered in the moderation GUI (plus a custom option).
-    presets: [Cheating, Griefing, Spam, Advertising, Harassment, Bug Abuse, Other]
+    # Your own list of reasons offered for a punishment, e.g. [Spam, X-Ray].
+    # Empty: the ones of the language file (moderation.reasons).
+    presets: []
   durations:
     # Durations offered for temporary punishments (plus a custom option).
     presets: [10m, 30m, 1h, 6h, 1d, 3d, 7d, 30d, permanent]
   expiry:
-    # Date format for punishment times (Java DateTimeFormatter pattern).
+    # Date format for punishment times in chat and on the ban screen (Java
+    # DateTimeFormatter pattern). Menus write dates the way the language does.
     date-pattern: "yyyy-MM-dd HH:mm"
     show-timezone: true
   vanish:
@@ -193,8 +213,17 @@ reports:
   notify-sound: true
   # Tell staff how many reports are open when they join.
   remind-staff-on-join: true
-  # Tell the reporter when their report was handled.
+  # Tell the reporter when their report was handled - at their next join, if
+  # they are offline then (see notices.wait-for).
   notify-reporter: true
+
+# What players are told later because they were offline when it happened:
+# warnings and what came of their reports. Shown once, a moment after joining.
+notices:
+  # Not told any more after this long (at most 365d). 0s: this server never
+  # tells anything later; in a network the others still do.
+  # Nothing from before the update that brought this is told.
+  wait-for: 90d
 
 chat:
   staff-chat:
@@ -366,7 +395,9 @@ ranks:
   # enter that version here and restart. docs/user/team.md lists them.
   # "2.4": moderators see the schedule, admins plan tasks, owners also plan
   # console commands and tasks for other servers of a network.
-  rights-version: "2.4"
+  # "2.5": admins and owners can use /admin doctor and teleport to the places
+  # with the most entities.
+  rights-version: "2.5"
 
 backups:
   # When the inventory of a player is backed up, and how many backups of each
@@ -449,8 +480,13 @@ maintenance:
   # in the database across restarts.
   enabled: false
   # Shown to players who cannot join during maintenance (MiniMessage),
-  # unless a custom message was given when maintenance was switched on.
-  kick-message: "<red>Server is currently under maintenance."
+  # unless a message was given when maintenance was switched on. Empty: the
+  # text of the language file (server.maintenance.at-the-door).
+  kick-message: ""
+  # Show maintenance in the server list: the first two lines of that message
+  # once you have set one, and "Maintenance" instead of the player count. Not
+  # behind a proxy, which answers the server list itself.
+  show-in-server-list: true
 
 # Anonymous usage statistics. Exactly what is sent (and what never is):
 # docs/user/telemetry.md

@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.audit.AuditEvent;
-import dev.universaladmin.audit.AuditEventType;
 import dev.universaladmin.audit.AuditService;
 import dev.universaladmin.permission.PermissionEvaluator;
 import dev.universaladmin.permission.PermissionNode;
@@ -68,6 +67,28 @@ class ActionExecutorTest {
         assertEquals(targetId.toString(), recorded.target().id());
         assertEquals(Source.GUI, recorded.source());
         assertTrue(recorded.success());
+    }
+
+    /** "Switched vanish" is no answer to "was she vanished?" - the entry keeps the new state. */
+    @Test
+    void whatASwitchIsNowIsPartOfTheEntry() {
+        for (boolean on : new boolean[] {true, false}) {
+            ActionId id = ActionId.of("test", "switch-" + on);
+            registry.register(ActionDefinition.builder(new Action<String, Boolean>() {
+                @Override
+                public ActionId id() {
+                    return id;
+                }
+
+                @Override
+                public CompletableFuture<ActionResult<Boolean>> execute(ActionContext context, String input) {
+                    return CompletableFuture.completedFuture(ActionResult.success(on));
+                }
+            }).build());
+            executor.<String, Boolean>execute(id, new ActionContext(trustedPlayer(), Source.GUI), "x").join();
+        }
+
+        assertEquals(List.of("on", "off"), audit.recorded.stream().map(entry -> entry.metadata().get(ActionExecutor.AUDIT_STATE)).toList());
     }
 
     @Test

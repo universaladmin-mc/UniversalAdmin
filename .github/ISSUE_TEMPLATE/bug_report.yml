@@ -49,6 +49,19 @@ body:
     validations:
       required: true
 
+  - type: textarea
+    id: doctor-report
+    attributes:
+      label: Doctor report
+      description: |
+        Run `/admin doctor report` (UniversalAdmin 2.5 or newer) and drag the file
+        `plugins/UniversalAdmin/doctor-report.txt` in here. It has the versions,
+        plugins and settings that usually explain a bug, and leaves out passwords,
+        addresses and the names of servers and players. Please look through it
+        before you attach it.
+    validations:
+      required: false
+
   - type: input
     id: universaladmin-version
     attributes:
@@ -71,7 +84,7 @@ body:
     id: minecraft-version
     attributes:
       label: Minecraft version
-      placeholder: "1.21.4"
+      placeholder: "1.21.11"
     validations:
       required: true
 
@@ -100,9 +113,8 @@ body:
     attributes:
       label: Extensions and other plugins
       description: >
-        UniversalAdmin has no public extension API yet, so there are no
-        third-party extensions - list any other plugins that might be involved
-        instead. Leave empty if none are relevant.
+        Extensions of UniversalAdmin and other plugins that might be involved,
+        with their versions. Not needed if you attached the doctor report.
     validations:
       required: false
 

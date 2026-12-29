@@ -9,6 +9,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * Application service for the Moderation module - the layer between
@@ -26,9 +28,16 @@ public final class PunishmentService {
     private static final int ALL_IN_FORCE = 1000;
 
     private final PunishmentRepository repository;
+    private final Supplier<String> server;
 
     public PunishmentService(PunishmentRepository repository) {
+        this(repository, () -> null);
+    }
+
+    /** @param server the name of this server in a network, to be written down with every punishment, or {@code null} */
+    public PunishmentService(PunishmentRepository repository, Supplier<String> server) {
         this.repository = repository;
+        this.server = server;
     }
 
     /** Persists a new punishment. {@code expiresAt == null} means permanent. */
@@ -50,7 +59,7 @@ public final class PunishmentService {
             PunishmentType type, UUID targetId, String targetLastKnownName, String targetIp,
             UUID actorId, String actorName, String reason, Instant expiresAt, String template, MuteKind muteKind) {
         return repository.save(Punishment.issue(type, targetId, targetLastKnownName, targetIp, actorId, actorName, reason, expiresAt,
-                template, muteKind));
+                template, muteKind).issuedOn(server.get()));
     }
 
     /** Records a kick for history - see {@link Punishment#kick}. Kicking the live player is the action's own responsibility. */
@@ -62,7 +71,7 @@ public final class PunishmentService {
     /** Like {@link #recordKick(UUID, String, UUID, String, String)}, tagged with a punishment template ({@code null} = none). */
     public CompletableFuture<Punishment> recordKick(
             UUID targetId, String targetLastKnownName, UUID actorId, String actorName, String reason, String template) {
-        return repository.save(Punishment.kick(targetId, targetLastKnownName, actorId, actorName, reason, template));
+        return repository.save(Punishment.kick(targetId, targetLastKnownName, actorId, actorName, reason, template).issuedOn(server.get()));
     }
 
     /**
@@ -72,6 +81,11 @@ public final class PunishmentService {
      */
     public CompletableFuture<List<Punishment>> templateHistory(UUID targetId) {
         return repository.findWithTemplate(targetId);
+    }
+
+    /** The {@code limit} newest punishment numbers, newest first. */
+    public CompletableFuture<List<Long>> newestNumbers(int limit) {
+        return repository.newestIds(limit);
     }
 
     /** The currently-in-force ban (permanent or temp) for {@code targetId}, if any - the join-check query. */
@@ -126,31 +140,55 @@ public final class PunishmentService {
         return repository.findByQuery(new PunishmentQuery(targetId, types, true, ALL_IN_FORCE));
     }
 
+    /**
+     * What keeps the player of {@code lifted} banned, muted or frozen now
+     * that this one is lifted: the others of {@code types}, and for an IP
+     * ban whatever else bans that address. Newest first.
+     */
+    public CompletableFuture<List<Punishment>> stillInForce(Punishment lifted, Set<PunishmentType> types) {
+        CompletableFuture<List<Punishment>> others = inForce(lifted.targetId(), types);
+        return lifted.type() != PunishmentType.IP_BAN || lifted.targetIp() == null ? others
+                : others.thenCombine(activeIpBan(lifted.targetIp()), (own, onAddress) -> onAddress
+                        .filter(ban -> own.stream().noneMatch(one -> one.id() == ban.id()))
+                        .map(ban -> Stream.concat(own.stream(), Stream.of(ban)).toList()).orElse(own));
+    }
+
+    /** Lifts everything of {@code types} that is in force for {@code targetId}. */
+    public CompletableFuture<List<Punishment>> lift(UUID targetId, Set<PunishmentType> types, String revokedBy) {
+        return repository.revokeActiveByTarget(targetId, types, Instant.now(), revokedBy);
+    }
+
+    /** Lifts exactly the punishment with this number - empty if it was already lifted or never existed. */
+    public CompletableFuture<Optional<Punishment>> liftOne(long number, String revokedBy) {
+        return repository.revokeById(number, Instant.now(), revokedBy);
+    }
+
     /** Revokes every currently-active BAN/TEMP_BAN/IP_BAN row for {@code targetId}. */
     public CompletableFuture<List<Punishment>> unban(UUID targetId, String revokedBy) {
-        return repository.revokeActiveByTarget(targetId, BANS, Instant.now(), revokedBy);
+        return lift(targetId, BANS, revokedBy);
     }
 
     /** Revokes every currently-active MUTE/TEMP_MUTE row for {@code targetId}. */
     public CompletableFuture<List<Punishment>> unmute(UUID targetId, String revokedBy) {
-        return repository.revokeActiveByTarget(targetId, MUTES, Instant.now(), revokedBy);
+        return lift(targetId, MUTES, revokedBy);
     }
 
     /** Revokes the currently-active FREEZE for {@code targetId}, if any. */
     public CompletableFuture<List<Punishment>> unfreeze(UUID targetId, String revokedBy) {
-        return repository.revokeActiveByTarget(targetId, Set.of(PunishmentType.FREEZE), Instant.now(), revokedBy);
+        return lift(targetId, Set.of(PunishmentType.FREEZE), revokedBy);
     }
 
     /** Revokes exactly one warning by id - empty if it was already removed or never existed. */
     public CompletableFuture<Optional<Punishment>> removeWarn(long warnId, String revokedBy) {
-        return repository.revokeById(warnId, Instant.now(), revokedBy);
+        return liftOne(warnId, revokedBy);
     }
 
-    /** Backs every GUI list (Active/Recent/Warnings/Bans/Mutes, one target's history). */
+    /** How many there are, whatever {@link PunishmentQuery#limit} says. */
     public CompletableFuture<Integer> count(PunishmentQuery query) {
         return repository.count(query);
     }
 
+    /** Backs the punishment list: one page of it. */
     public CompletableFuture<List<Punishment>> history(PunishmentQuery query) {
         return repository.findByQuery(query);
     }

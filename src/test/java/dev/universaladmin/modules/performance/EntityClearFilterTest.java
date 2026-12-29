@@ -15,13 +15,16 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Boat;
 import org.bukkit.entity.Chicken;
 import org.bukkit.entity.Cow;
+import org.bukkit.entity.Donkey;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Hoglin;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Minecart;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
+import org.bukkit.entity.Villager;
 import org.bukkit.entity.Zombie;
 import org.bukkit.entity.ZombieVillager;
 import org.bukkit.entity.minecart.StorageMinecart;
@@ -82,6 +85,18 @@ class EntityClearFilterTest {
         assertFalse(EntityClearFilter.isClearable(tamedWolf, Set.of(EntityType.WOLF)));
     }
 
+    /** Villagers are kept and moved in minecarts and boats - without it they run off. */
+    @Test
+    void aMinecartWithAVillagerInItStays() {
+        Minecart cart = mock(Minecart.class);
+        when(cart.getType()).thenReturn(EntityType.MINECART);
+        when(cart.getPassengers()).thenReturn(List.of());
+        assertTrue(EntityClearFilter.isClearable(cart, Set.of(EntityType.MINECART)));
+
+        when(cart.getPassengers()).thenReturn(List.of(mock(Villager.class)));
+        assertFalse(EntityClearFilter.isClearable(cart, Set.of(EntityType.MINECART)));
+    }
+
     @Test
     void neverClearsALeashedEntity() {
         LivingEntity leashedCow = mock(LivingEntity.class);
@@ -114,6 +129,32 @@ class EntityClearFilterTest {
         when(boat.isLeashed()).thenReturn(true);
 
         assertFalse(EntityClearFilter.isClearable(boat, Set.of(EntityType.OAK_BOAT)));
+    }
+
+    /** Neither named nor tame: somebody rides them all the same. */
+    @Test
+    void neverClearsAnAnimalWithASaddleOrAHarness() {
+        for (EquipmentSlot slot : List.of(EquipmentSlot.SADDLE, EquipmentSlot.BODY)) {
+            ItemStack worn = mock(ItemStack.class);
+            EntityEquipment equipment = mock(EntityEquipment.class);
+            LivingEntity animal = mock(LivingEntity.class);
+            when(animal.getType()).thenReturn(EntityType.STRIDER);
+            when(animal.getEquipment()).thenReturn(equipment);
+            assertTrue(EntityClearFilter.isClearable(animal, Set.of(EntityType.STRIDER)));
+
+            when(equipment.getItem(slot)).thenReturn(worn);
+            assertFalse(EntityClearFilter.isClearable(animal, Set.of(EntityType.STRIDER)), slot.toString());
+        }
+    }
+
+    @Test
+    void neverClearsADonkeyWithAChest() {
+        Donkey donkey = mock(Donkey.class);
+        when(donkey.getType()).thenReturn(EntityType.DONKEY);
+        assertTrue(EntityClearFilter.isClearable(donkey, Set.of(EntityType.DONKEY)));
+
+        when(donkey.isCarryingChest()).thenReturn(true);
+        assertFalse(EntityClearFilter.isClearable(donkey, Set.of(EntityType.DONKEY)));
     }
 
     @Test
@@ -209,6 +250,8 @@ class EntityClearFilterTest {
         when(boat.getPassengers()).thenReturn(List.of(zombie));
         assertFalse(EntityClearFilter.isClearable(boat, Set.of(EntityType.OAK_BOAT)));
         when(boat.getPassengers()).thenReturn(List.of(chicken));
+        assertFalse(EntityClearFilter.isClearable(boat, Set.of(EntityType.OAK_BOAT)), "somebody is moving a chicken");
+        when(boat.getPassengers()).thenReturn(List.of());
         assertTrue(EntityClearFilter.isClearable(boat, Set.of(EntityType.OAK_BOAT)));
     }
 

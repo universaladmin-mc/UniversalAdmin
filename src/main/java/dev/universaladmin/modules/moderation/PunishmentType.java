@@ -4,7 +4,7 @@ package dev.universaladmin.modules.moderation;
  * Every kind of punishment row stored in the {@code punishments} table.
  * {@code KICK} is included even though it has no lasting effect - it is
  * persisted (immediately inactive, no expiry) purely so it shows up in
- * "Recent Punishments" history. {@code UNBAN}/{@code UNMUTE}/{@code
+ * the history of a player. {@code UNBAN}/{@code UNMUTE}/{@code
  * REMOVE_WARN}/{@code UNFREEZE} are not types of their own - they are
  * actions that revoke an existing {@code BAN}/{@code TEMP_BAN}/{@code
  * IP_BAN}, {@code MUTE}/{@code TEMP_MUTE}, {@code WARN}, or {@code FREEZE}

@@ -42,7 +42,7 @@ public final class MaintenanceJoinListener implements Listener {
             return;
         }
         maintenanceService.blockedBy(event.getPlayer()).ifPresent(scope -> {
-            Component kickMessage = ComponentMessages.render(maintenanceService.kickMessage(scope));
+            Component kickMessage = ComponentMessages.renderScreen(maintenanceService.kickMessage(scope));
             event.disallow(PlayerLoginEvent.Result.KICK_OTHER, kickMessage);
         });
     }

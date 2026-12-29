@@ -29,7 +29,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -60,6 +59,11 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
 
     /** @param removable whether a click strikes them off: the viewer may, and nothing says they still have the rank */
     record Row(StaffDirectory.Member member, boolean removable) {
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, RanksPermissions.VIEW);
     }
 
     @Override
@@ -138,7 +142,7 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
             lore.add(Component.empty());
             lore.add(text("ranks.gui.forget-hint"));
         }
-        return GuiItem.playerHead(Bukkit.getOfflinePlayer(member.playerId()), text("ranks.gui.entry", member.name()), lore);
+        return GuiItem.playerHead(new PlayerRef(member.playerId(), member.name()), text("ranks.gui.entry", member.name()), lore);
     }
 
     @Override
@@ -147,10 +151,12 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
             return;
         }
         PlayerRef player = new PlayerRef(row.member().playerId(), row.member().name());
-        ConfirmationDialog.open(context.viewer(), framework, messages, text("ranks.gui.forget", player.name()),
-                List.of(text("ranks.gui.forget-confirm-1"), text("ranks.gui.forget-confirm-2")), ConfirmationDialog.DangerLevel.WARNING,
-                confirm -> GuiActions.runAndReport(actions, scheduler, messages, confirm.viewer(), RankActions.FORGET, player, null,
-                        () -> this.open(confirm.viewer())),
-                GuiClickContext::back);
+        ConfirmationDialog.ask(text("ranks.gui.forget", player.name()))
+                .line(text("ranks.gui.forget-confirm-1"))
+                .line(text("ranks.gui.forget-confirm-2"))
+                .danger(ConfirmationDialog.DangerLevel.WARNING)
+                .confirmLabel(text("ranks.gui.forget-yes"))
+                .open(context.viewer(), framework, messages, confirm -> GuiActions.runAndReport(actions, scheduler, messages,
+                        confirm.viewer(), RankActions.FORGET, player, null, () -> this.open(confirm.viewer())));
     }
 }

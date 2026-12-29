@@ -8,7 +8,6 @@ import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiClickContext;
-import dev.universaladmin.gui.GuiClickType;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
@@ -16,10 +15,10 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.TextLines;
+import dev.universaladmin.localization.Dates;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.scheduler.TaskScheduler;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -32,7 +31,6 @@ import org.bukkit.entity.Player;
 public final class NotesPage extends AbstractListGuiPage<PlayerNote> {
 
     private static final GuiPageId ID = GuiPageId.core("moderation.notes");
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
     private static final int ADD_SLOT = GuiLayout.TOOL_RIGHT_3;
 
     private final PlayerNoteRepository notes;
@@ -47,6 +45,11 @@ public final class NotesPage extends AbstractListGuiPage<PlayerNote> {
         this.actions = actions;
         this.scheduler = scheduler;
         this.target = target;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ModerationPermissions.NOTES);
     }
 
     @Override
@@ -66,28 +69,34 @@ public final class NotesPage extends AbstractListGuiPage<PlayerNote> {
     }
 
     @Override
+    protected GuiItem emptyItem(Player viewer) {
+        return nothingHere(text("moderation.notes.gui.empty", target.name()), text("moderation.notes.gui.empty-hint"));
+    }
+
+    @Override
     protected GuiItem render(PlayerNote note) {
-        List<Component> lore = new ArrayList<>();
-        for (String line : TextLines.wrap(note.text())) {
-            lore.add(Component.text(line, NamedTextColor.WHITE));
-        }
+        List<Component> lore = new ArrayList<>(lines(note));
         lore.add(Component.empty());
-        lore.add(text("moderation.notes.gui.by", note.authorName(), TIME.format(note.createdAt())));
+        lore.add(text("moderation.notes.gui.by", note.authorName(), Dates.dateTime(messages, note.createdAt())));
         lore.add(text("moderation.notes.gui.delete-hint"));
         return GuiItem.of(Material.PAPER, Component.text("#" + note.id(), NamedTextColor.GOLD), lore);
     }
 
     @Override
     protected void onSelect(GuiClickContext context, PlayerNote note) {
-        if (context.clickType() != GuiClickType.RIGHT && context.clickType() != GuiClickType.SHIFT_RIGHT) {
-            return;
-        }
         Player viewer = context.viewer();
-        ConfirmationDialog.open(viewer, framework, messages, text("moderation.notes.gui.delete-title"),
-                List.of(Component.text(note.text(), NamedTextColor.GRAY)), ConfirmationDialog.DangerLevel.WARNING,
-                confirm -> GuiActions.runAndReport(actions, scheduler, messages, viewer, NoteActions.REMOVE, note.id(),
-                        null, () -> this.open(viewer)),
-                GuiClickContext::back);
+        ConfirmationDialog.Builder question = ConfirmationDialog.ask(text("moderation.notes.gui.delete-title"))
+                .icon(Material.PAPER).danger(ConfirmationDialog.DangerLevel.WARNING);
+        lines(note).forEach(question::line);
+        // Gone for good, so it asks even where the owner has switched questions off.
+        question.line(text("moderation.notes.gui.by", note.authorName(), Dates.dateTime(messages, note.createdAt())))
+                .confirmLabel(text("moderation.notes.gui.delete"))
+                .open(viewer, framework, messages, confirm -> GuiActions.runAndReport(actions, scheduler, messages, viewer, NoteActions.REMOVE,
+                        note.id(), null, () -> this.open(viewer)));
+    }
+
+    private static List<Component> lines(PlayerNote note) {
+        return TextLines.wrap(note.text()).stream().map(line -> (Component) Component.text(line, NamedTextColor.WHITE)).toList();
     }
 
     private void promptAdd(Player viewer) {

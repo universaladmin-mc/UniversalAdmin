@@ -9,17 +9,21 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.Pagination;
+import dev.universaladmin.modules.performance.PerformancePermissions;
 import dev.universaladmin.modules.performance.WorldPerformanceSnapshot;
+import dev.universaladmin.player.Whereabouts;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 
 /**
- * {@code performance.worlds} - one read-only tile per loaded world from the
+ * {@code performance.worlds} - one tile per loaded world from the
  * cached {@link dev.universaladmin.modules.performance.PerformanceSamplingService#worldSnapshots()}
- * (players/loaded chunks/entities) - an already-in-memory list with pages
+ * (players/loaded chunks/entities); a click shows where its entities are - an already-in-memory list with pages
  * once there are more worlds than slots, the same shape as {@code
  * WorldsHomePage}.
  */
@@ -33,6 +37,11 @@ public final class PerformanceWorldsPage extends AbstractGuiPage {
     public PerformanceWorldsPage(PerformanceGuiContext ctx) {
         super(ID, ctx.framework(), ctx.messages());
         this.ctx = ctx;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PerformancePermissions.VIEW);
     }
 
     @Override
@@ -52,7 +61,7 @@ public final class PerformanceWorldsPage extends AbstractGuiPage {
         List<WorldPerformanceSnapshot> worlds = ctx.samplingService().worldSnapshots();
 
         if (worlds.isEmpty()) {
-            view.place(GuiLayout.contentSlot(GuiLayout.contentSize() / 2), GuiItem.of(framework.icons().empty(), text("gui.empty")));
+            view.place(GuiLayout.CENTER_SLOT, GuiItem.of(framework.icons().empty(), text("gui.empty")));
             return;
         }
 
@@ -62,14 +71,23 @@ public final class PerformanceWorldsPage extends AbstractGuiPage {
         for (int i = 0; i < shown.size(); i++) {
             WorldPerformanceSnapshot world = shown.get(i);
             List<Component> lore = List.of(
-                    text("performance.gui.worlds.players", world.players()),
+                    text("performance.gui.worlds.players", players(world, context.viewer())),
                     text("performance.gui.worlds.chunks", world.loadedChunks()),
-                    text("performance.gui.worlds.entities", world.entities()));
-            view.place(GuiLayout.contentSlot(i), GuiItem.of(Material.GRASS_BLOCK, Component.text(world.worldName(), NamedTextColor.GOLD), lore));
+                    text("performance.gui.worlds.entities", world.entities()),
+                    text("performance.gui.worlds.click"));
+            view.place(GuiLayout.contentSlot(i), GuiButton.of(
+                    GuiItem.of(Material.GRASS_BLOCK, Component.text(world.worldName(), NamedTextColor.GOLD), lore),
+                    click -> click.open(new PerformanceEntityPlacesPage(ctx, click.viewer(), null, world.worldName()))), context.viewer());
         }
         if (pagination.maxPage() > 0) {
             renderPaging(view, context.viewer(), pagination);
         }
+    }
+
+    /** The measured number has vanished staff in it. */
+    private static int players(WorldPerformanceSnapshot measured, Player viewer) {
+        World world = Bukkit.getWorld(measured.worldName());
+        return world == null ? 0 : Whereabouts.seen(viewer, world.getPlayers());
     }
 
     private void renderPaging(GuiView view, Player viewer, Pagination<WorldPerformanceSnapshot> pagination) {

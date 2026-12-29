@@ -2,6 +2,7 @@ package dev.universaladmin.modules.moderation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.status.MuteKind;
@@ -162,6 +163,17 @@ class PunishmentServiceTest {
     }
 
     @Test
+    void inANetworkEveryPunishmentRemembersItsServer() {
+        PunishmentService network = new PunishmentService(new InMemoryPunishmentRepository(store), () -> "survival");
+        UUID target = UUID.randomUUID();
+
+        assertEquals("survival", network.recordKick(target, "Notch", null, "CONSOLE", "Test").join().server());
+        assertEquals("survival", network.issue(PunishmentType.WARN, target, "Notch", null, null, "CONSOLE", "Test", null).join()
+                .revoke(Instant.now(), "Mod").server());
+        assertNull(service.recordKick(target, "Notch", null, "CONSOLE", "Test").join().server());
+    }
+
+    @Test
     void issuesAFreezeAndUnfreezeRevokesIt() {
         UUID target = UUID.randomUUID();
         Punishment freeze = service.issue(PunishmentType.FREEZE, target, "Notch", null,
@@ -296,6 +308,11 @@ class PunishmentServiceTest {
                     .filter(p -> query.types() == null || query.types().contains(p.type()))
                     .filter(p -> query.active() == null || query.active() == p.isActiveAt(Instant.now()))
                     .count());
+        }
+
+        @Override
+        public CompletableFuture<List<Long>> newestIds(int limit) {
+            return CompletableFuture.completedFuture(store.keySet().stream().sorted(Comparator.reverseOrder()).limit(limit).toList());
         }
 
         @Override

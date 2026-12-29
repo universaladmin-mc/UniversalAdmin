@@ -18,6 +18,22 @@ public interface AuditService {
     /** Filtered, paginated audit history - see {@link AuditQuery}. */
     CompletableFuture<AuditPage> query(AuditQuery query);
 
+    /**
+     * The audit log page by page from the newest entry on, however long it
+     * is: the first {@link AuditQuery#pageSize()} entries that match, older
+     * than the one with the id {@code beforeId} - {@code null} for the first
+     * page, then {@link AuditSlice#oldestId()} of the page before. Entries
+     * that are written in between do not move the pages.
+     * {@link AuditQuery#page()} means nothing here. Only players have an
+     * {@link AuditQuery#actorId()}, and a {@link AuditQuery#targetId()} that
+     * is a UUID is taken for a player's.
+     *
+     * @since 2.5
+     */
+    default CompletableFuture<AuditSlice> newest(AuditQuery query, Long beforeId) {
+        return CompletableFuture.failedFuture(new UnsupportedOperationException("This audit log cannot be read page by page"));
+    }
+
     /** Most recent events first, capped at {@code limit}, no filters - shorthand for a common {@link #query} shape. */
     CompletableFuture<List<AuditEvent>> recent(int limit);
 

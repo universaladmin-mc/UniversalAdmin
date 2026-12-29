@@ -57,6 +57,11 @@ public final class PlayerInventoryPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.INVENTORY_VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text(mayEdit(viewer) && objection(viewer).isEmpty()
                 ? "players.gui.inventory.title" : "players.gui.inventory.title-view-only", targetName);
@@ -98,12 +103,11 @@ public final class PlayerInventoryPage extends AbstractGuiPage {
             clear(viewer);
             return;
         }
-        ConfirmationDialog.open(viewer, framework, messages,
-                text("players.gui.inventory.clear-confirm-title"),
-                List.of(text("players.gui.inventory.clear-confirm-body", targetName)),
-                ConfirmationDialog.DangerLevel.DANGEROUS,
-                confirmCtx -> clear(confirmCtx.viewer()),
-                GuiClickContext::back);
+        ConfirmationDialog.ask(text("players.gui.inventory.clear-confirm-title"))
+                .line(text("players.gui.inventory.clear-confirm-body", targetName))
+                .danger(ConfirmationDialog.DangerLevel.DANGEROUS)
+                .confirmLabel(text("players.gui.inventory.clear"))
+                .open(viewer, framework, messages, confirmCtx -> clear(confirmCtx.viewer()));
     }
 
     private void clear(Player viewer) {

@@ -33,6 +33,11 @@ public final class BackupService {
 
     /** A backup with its items. */
     public record Loaded(BackupSummary summary, BackupContents contents) {
+
+        /** For somebody who knows the player by another name than the recorded one. */
+        public Loaded calling(String name) {
+            return new Loaded(summary.calling(name), contents);
+        }
     }
 
     /** How many backups of one player are looked at to find the newest one. */

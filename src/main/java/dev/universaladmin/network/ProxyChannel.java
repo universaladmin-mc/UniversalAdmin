@@ -18,7 +18,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.messaging.PluginMessageListener;
@@ -41,19 +40,23 @@ final class ProxyChannel implements PluginMessageListener {
 
     private final Plugin plugin;
     private final Logger logger;
-    private final boolean behindProxy;
+    private final ProxySetup setup;
     private final Map<String, Deque<CompletableFuture<String[]>>> pending = new HashMap<>();
 
     ProxyChannel(Plugin plugin, Logger logger) {
         this.plugin = plugin;
         this.logger = logger;
         // Where the server was started - not Bukkit.getWorldContainer(), the worlds may be kept elsewhere.
-        this.behindProxy = detectProxy(Path.of("").toAbsolutePath());
+        this.setup = ProxySetup.read(plugin.getServer().getServerConfig().isProxyEnabled(), Path.of("").toAbsolutePath());
     }
 
     /** Whether this server is configured for a proxy (BungeeCord mode or Velocity forwarding). */
     boolean behindProxy() {
-        return behindProxy;
+        return setup.behindProxy();
+    }
+
+    ProxySetup setup() {
+        return setup;
     }
 
     void register() {
@@ -165,15 +168,5 @@ final class ProxyChannel implements PluginMessageListener {
 
     private static List<String> split(String csv) {
         return csv == null || csv.isBlank() ? List.of() : Arrays.stream(csv.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
-    }
-
-    /**
-     * BungeeCord mode ({@code spigot.yml} settings.bungeecord) or Velocity
-     * forwarding ({@code config/paper-global.yml} proxies.velocity.enabled).
-     */
-    static boolean detectProxy(Path serverDirectory) {
-        YamlConfiguration spigot = YamlConfiguration.loadConfiguration(serverDirectory.resolve("spigot.yml").toFile());
-        YamlConfiguration paper = YamlConfiguration.loadConfiguration(serverDirectory.resolve("config/paper-global.yml").toFile());
-        return spigot.getBoolean("settings.bungeecord", false) || paper.getBoolean("proxies.velocity.enabled", false);
     }
 }

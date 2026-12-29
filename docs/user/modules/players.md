@@ -12,6 +12,11 @@ Open via `/admin` → **Players** (needs `universaladmin.players.view`).
 
 ## Player Browser
 
+**Find a player...** in the main menu asks for a name or a part of it: one hit
+opens the profile, several are a list. It finds everybody who was ever on the
+server - in a network, on any server of it. Somebody in vanish whom you may
+not see is listed like a player who is offline.
+
 The **Players** button of the main menu opens the online players. The
 three lists are tabs in the header - **Online**, **Offline** and
 **Recently seen**; the open one is white:
@@ -25,7 +30,7 @@ three lists are tabs in the header - **Online**, **Offline** and
   sorting by name or by server. Players on another server open the same
   profile: it says where they are and offers **Teleport to player**,
   **Bring to me** and **Send to server...**; what needs them on this server
-  (live inventory, ender chest, effects) is left out. Vanished players stay
+  (live inventory, ender chest, effects) is grey. Vanished players stay
   hidden from staff without `universaladmin.bypass.vanish`; players on
   servers without UniversalAdmin have no profile and are only in the
   Network menu.
@@ -45,40 +50,40 @@ rows one unfiltered browse shows at once.
 ## Player Profile
 
 Clicking a player opens their profile - the place for everything about
-them.
+them. Every button has its own place: what cannot work right now is grey and
+says why, what you may not do is not there.
 
-**On the left**, what is known about them, in four items (hover for the
-details): the player (online status, UUID), **where** (server, world,
-coordinates, respawn location), **playtime** (first and last join, session,
-total - the first join is the earliest one known, in a network the one on any
-server; the total counts for this server) and **condition** (gamemode, health, food and saturation, level and
-XP, ping, locale, active effects, and the IP address if the viewer holds
-`universaladmin.players.ip`). A field that genuinely isn't available
-(everything live-state-only, for an offline target) is **omitted**, not
-shown blank - see "Offline limitations".
+**On the left**, what is known about them, with the important part in the name:
 
-**On the right**, one row per purpose, each behind a coloured label:
+- **Who** - name and state: `Alina_B - muted, 2d 6h left`, `Alina_B - clean`.
+  The head glints while a mute, ban or freeze is in force; below the name is
+  what for and by whom (needs `universaladmin.moderation.view`).
+- **Where** - world or server, coordinates, respawn location.
+- **Playtime** - on this server; below it first and last seen and how long they
+  have been online. The first time is the earliest one known, in a network
+  the one on any server.
+- **Health** - below it gamemode, food, level, ping, language and effects.
+
+**On the right**, one row per purpose:
 
 | Row | Buttons |
 |---|---|
-| **Moderate** (red) | the Moderate page, warn, temp mute, kick, temp ban, freeze (unfreeze while frozen) |
-| **View** (blue) | inventory, ender chest, effects, punishment history, [inventory backups](backups.md), reports, staff notes, alts |
-| **Help & teleport** (green) | teleport to them, bring them, heal, feed, flight, all actions |
-| **More** (purple) | the nick, voice chat and other extensions - and what did not fit into its row |
+| **On record** (blue) | punishment history, staff notes, second accounts, reports, chat violations - each with its number, e.g. `Reports (1 open)` -, what staff did (the audit log about this player), the nick |
+| **Go and look** (cyan) | watch unseen (switches vanish on, then teleports you there), teleport to them, inventory, ender chest, effects, bring them, send them to another server |
+| **Punish** (red) | template, warn, mute, kick, ban, freeze - and everything about punishing, with lifting |
+| **Help** (green) | heal, feed, flight, all actions, [inventory backups](backups.md); then the buttons of extensions. More than two of them are behind **More** |
 
-Buttons appear only with their permission, and only while the player is
-online when they need the live player. A punishment started here asks the
-same questions as on the Moderate page and comes back to the profile.
+The numbers come a moment after the page. A punishment started here asks the
+same questions as on the punish page and comes back to the profile.
 
 **At the bottom**, the previous and next online player (by name) open
-their profile in place of this one - "back" still leads to the list - and
-the UUID can be copied into the chat.
+their profile in place of this one - "back" still leads to the list -, the
+UUID can be copied into the chat, and **Show the IP address** does just that
+(needs `universaladmin.players.ip`).
 
-IP address is never attached to the profile data at all (not just hidden in
-the GUI) unless the viewer holds the permission - see
-`GetPlayerIpAddressAction`'s javadoc. Viewing a profile is not audited;
-seeing somebody's IP address is, and so is everything below the profile that
-changes something.
+Viewing a profile is not audited, seeing somebody's IP address is - that is why
+it takes a click of its own. So is everything below the profile that changes
+something.
 
 ## Actions
 
@@ -128,9 +133,8 @@ Health to a low value if that's the intent.
 
 ## Inventory & Ender Chest
 
-Reachable from the profile page **only when the target is online** (hidden,
-not shown disabled, per the "hide what can't work right now" rule the whole
-GUI framework follows) - editing an offline player's inventory would need
+Reachable from the profile page **only when the target is online** (grey
+otherwise) - editing an offline player's inventory would need
 NMS-level player-data-file access, which this project doesn't use (see
 docs/development/architecture-rules.md's "Security" section on packet/NMS hacks).
 
@@ -173,8 +177,8 @@ the inventory is locked, so an item can never end up stranded in the menu.
 **Audit.** One entry per editing session, not one per click: when the
 editor closes, `players.inventory.edit` / `players.enderchest.edit` runs
 through `ActionExecutor` (permission check, audit, action event) and the
-staff member gets a summary ("Inventory of Steve edited: 3 slot(s)
-changed"). The entry records how many slots changed and a coarse
+staff member gets a summary ("Inventory of Steve edited. Slots changed:
+3"). The entry records how many slots changed and a coarse
 before/after occupancy ("12/41 slots occupied"), **never** the items
 themselves - see `InventoryChangeSummary`; item contents are exactly the
 kind of sensitive detail the audit log keeps out. Opening an editor
@@ -202,10 +206,8 @@ with name, first join and last seen from the database.
 
 Not available offline: World, Coordinates, Gamemode, Health, Food,
 Saturation, XP, Level, Ping, Locale, Active Effects, IP address, Inventory,
-Ender Chest. The profile page omits these fields entirely for an offline
-target rather than showing them blank; every action that needs live state
-fails with a "player is no longer online" message instead of silently doing
-nothing.
+Ender Chest. The profile page leaves these fields out for an offline player
+rather than showing them blank, and greys out the buttons that need them.
 
 ## Permissions
 

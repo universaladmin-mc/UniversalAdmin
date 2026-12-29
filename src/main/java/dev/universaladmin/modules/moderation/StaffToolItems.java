@@ -3,6 +3,8 @@ package dev.universaladmin.modules.moderation;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -12,11 +14,9 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
-import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
@@ -164,18 +164,19 @@ public final class StaffToolItems {
         }
     }
 
-    private ItemStack targetedItem(Tool tool, ToolSpec spec, OfflinePlayer target, boolean frozen, boolean vanished) {
+    private ItemStack targetedItem(Tool tool, ToolSpec spec, Player target, boolean frozen, boolean vanished) {
         ItemStack item = new ItemStack(spec.material());
         item.editMeta(meta -> {
-            meta.displayName(Component.text(target.getName() == null ? "?" : target.getName()).decoration(TextDecoration.ITALIC, false));
+            meta.displayName(Component.text(target.getName()).decoration(TextDecoration.ITALIC, false));
             meta.lore(List.of(
                     statusLine("moderation.gui.staffmode.tool.status-frozen", frozen),
                     statusLine("moderation.gui.staffmode.tool.status-vanished", vanished)));
             meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, tool.name());
-            if (meta instanceof SkullMeta skullMeta) {
-                skullMeta.setOwningPlayer(target);
-            }
         });
+        if (item.getType() == Material.PLAYER_HEAD) {
+            // Last, and not through the meta: that would look the skin up again with every refresh, see GuiItem#playerHead.
+            item.setData(DataComponentTypes.PROFILE, ResolvableProfile.resolvableProfile(target.getPlayerProfile()));
+        }
         return item;
     }
 

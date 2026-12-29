@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.notification.CoreAlert;
 import dev.universaladmin.notification.Notification;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.settings.CoreSettings;
@@ -21,6 +22,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
 import java.util.random.RandomGenerator;
+import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -65,7 +67,7 @@ class UpdateCheckSchedulerTest {
                 "0.1.0-alpha", java.nio.file.Path.of("UniversalAdmin.jar")));
         return new UpdateCheckService(
                 settings, new InlineTaskScheduler(), targets, repository -> counting, (target, release) -> { },
-                NO_OP_NOTIFICATIONS, (key, args) -> key.value(), PermissionNode.core("update.notify"), LOGGER);
+                NO_OP_NOTIFICATIONS, (key, args) -> key.value(), CoreAlert.of("updates", PermissionNode.core("update.notify"), Material.NETHER_STAR), LOGGER);
     }
 
     @Test

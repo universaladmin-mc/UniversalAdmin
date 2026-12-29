@@ -30,6 +30,8 @@ public final class CoreSettings {
     public static final SettingKey<String> DATABASE_USERNAME = SettingKey.of("core", "database.username");
     public static final SettingKey<String> DATABASE_PASSWORD = SettingKey.of("core", "database.password");
     public static final SettingKey<Boolean> DATABASE_SSL = SettingKey.of("core", "database.ssl");
+    /** Applied by {@code storage.jdbc.MySqlLogin}. */
+    public static final SettingKey<Boolean> DATABASE_TRUST_SERVER_KEY = SettingKey.of("core", "database.trust-server-key");
     public static final SettingKey<Integer> DATABASE_POOL_SIZE = SettingKey.of("core", "database.pool-size");
     /** Applied by {@code login.LoginGuard} - see ADR 0033. */
     public static final SettingKey<UncheckedLogin> DATABASE_WHEN_LOGIN_CHECK_FAILS =
@@ -39,6 +41,7 @@ public final class CoreSettings {
     public static final SettingKey<Boolean> GUI_STATUS_LINE = SettingKey.of("core", "gui.status-line");
 
     public static final SettingKey<Boolean> AUDIT_ENABLED = SettingKey.of("core", "audit.enabled");
+    public static final SettingKey<Boolean> AUDIT_STAFF_COMMANDS = SettingKey.of("core", "audit.staff-commands");
     public static final SettingKey<Integer> AUDIT_RETENTION_DAYS = SettingKey.of("core", "audit.retention-days");
 
     public static final SettingKey<Boolean> MODULE_PLAYERS_ENABLED = SettingKey.of("core", "modules.players");
@@ -60,6 +63,12 @@ public final class CoreSettings {
 
     public static final SettingKey<Boolean> MAINTENANCE_ENABLED = SettingKey.of("core", "maintenance.enabled");
     public static final SettingKey<String> MAINTENANCE_KICK_MESSAGE = SettingKey.of("core", "maintenance.kick-message");
+    /**
+     * What {@link #MAINTENANCE_KICK_MESSAGE} was until 2.4, in the config.yml of
+     * every updated server: English everywhere. It counts as not set.
+     */
+    public static final String MAINTENANCE_KICK_MESSAGE_AS_SHIPPED = "<red>Server is currently under maintenance.";
+    public static final SettingKey<Boolean> MAINTENANCE_SERVER_LIST = SettingKey.of("core", "maintenance.show-in-server-list");
 
     public static final SettingKey<Boolean> TELEMETRY_ENABLED = SettingKey.of("core", "telemetry.enabled");
     public static final SettingKey<Duration> TELEMETRY_INTERVAL = SettingKey.of("core", "telemetry.interval");
@@ -104,6 +113,9 @@ public final class CoreSettings {
         registry.register(SettingDefinition.builder(AUDIT_ENABLED, SettingTypes.BOOLEAN, true)
                 .description("Whether AuditService actually records events.")
                 .build());
+        registry.register(SettingDefinition.builder(AUDIT_STAFF_COMMANDS, SettingTypes.BOOLEAN, true)
+                .description("Also record commands like /op, /give, /gamemode, /lp and /stop when staff types them.")
+                .build());
         registry.register(SettingDefinition.builder(AUDIT_RETENTION_DAYS, SettingTypes.INTEGER, 0)
                 .description("How many days of audit history to keep; 0 = unlimited (never deleted).")
                 .validator(SettingValidators.intRange(0, 3650))
@@ -133,8 +145,11 @@ public final class CoreSettings {
                 .description("Reject new joins with maintenance-kick-message while true.")
                 .build());
         registry.register(SettingDefinition.builder(
-                        MAINTENANCE_KICK_MESSAGE, SettingTypes.STRING, "<red>Server is currently under maintenance.")
-                .description("MiniMessage-formatted kick message used while maintenance.enabled is true.")
+                        MAINTENANCE_KICK_MESSAGE, SettingTypes.STRING, "")
+                .description("What players read who cannot join during maintenance (MiniMessage). Empty: the text of the language file.")
+                .build());
+        registry.register(SettingDefinition.builder(MAINTENANCE_SERVER_LIST, SettingTypes.BOOLEAN, true)
+                .description("Show this server's maintenance in the server list; behind a proxy the proxy answers it.")
                 .build());
 
         registerTelemetrySettings(registry);
@@ -257,6 +272,11 @@ public final class CoreSettings {
         registry.register(SettingDefinition.builder(DATABASE_SSL, SettingTypes.BOOLEAN, true)
                 .requiresRestart(true)
                 .build());
+        registry.register(SettingDefinition.builder(DATABASE_TRUST_SERVER_KEY, SettingTypes.BOOLEAN, false)
+                .description("Without SSL: log in to a MySQL 8 database on another machine with a key nobody vouches for. "
+                        + "Whoever is on the network in between could read the password.")
+                .requiresRestart(true)
+                .build());
         registry.register(SettingDefinition.builder(DATABASE_POOL_SIZE, SettingTypes.INTEGER, 10)
                 .validator(SettingValidators.intRange(1, 100))
                 .requiresRestart(true)
@@ -285,6 +305,7 @@ public final class CoreSettings {
                 settings.get(DATABASE_USERNAME),
                 settings.get(DATABASE_PASSWORD),
                 settings.get(DATABASE_SSL),
+                settings.get(DATABASE_TRUST_SERVER_KEY),
                 settings.get(DATABASE_POOL_SIZE));
     }
 }

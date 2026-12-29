@@ -13,6 +13,7 @@ import dev.universaladmin.network.NetworkMessage;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.schedule.TaskKind;
 import dev.universaladmin.schedule.TaskOutcome;
@@ -23,7 +24,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 /** Actions of a task run as UniversalAdmin itself, so their checks and audit entries are the same as when staff does it. */
@@ -34,15 +34,17 @@ final class ServerTaskHost implements TaskHost, NetworkListener {
 
     private final ActionExecutor actions;
     private final NotificationService notifications;
+    private final StaffAlerts alerts;
     private final MessageService messages;
     private final NetworkService network;
     private final TaskRules rules;
     private final ScheduleTexts texts;
 
-    ServerTaskHost(ActionExecutor actions, NotificationService notifications, MessageService messages, NetworkService network,
-            TaskRules rules, ScheduleTexts texts) {
+    ServerTaskHost(ActionExecutor actions, NotificationService notifications, StaffAlerts alerts, MessageService messages,
+            NetworkService network, TaskRules rules, ScheduleTexts texts) {
         this.actions = actions;
         this.notifications = notifications;
+        this.alerts = alerts;
         this.messages = messages;
         this.network = network;
         this.rules = rules;
@@ -72,10 +74,7 @@ final class ServerTaskHost implements TaskHost, NetworkListener {
     @Override
     public void tellStaff(ScheduledTask task, Instant run, LocalTime at, Duration remaining) {
         Optional<TaskKind> kind = rules.kind(task.kind());
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (!player.hasPermission(SchedulePermissions.MANAGE.value())) {
-                continue;
-            }
+        for (Player player : alerts.receivers(ScheduleAlerts.TASKS)) {
             Predicate<PermissionNode> permissions = node -> player.hasPermission(node.value());
             boolean maySkip = rules.checkServer(task.server(), permissions).isEmpty();
             boolean mayPostpone = kind.isPresent()
@@ -93,7 +92,7 @@ final class ServerTaskHost implements TaskHost, NetworkListener {
 
     @Override
     public void tellFailure(ScheduledTask task, TaskOutcome outcome) {
-        notifications.notifyStaff(SchedulePermissions.MANAGE, Notification.localized(() -> failed(task.name(), outcome)
+        notifications.notifyStaff(ScheduleAlerts.TASKS, Notification.localized(() -> failed(task.name(), outcome)
                 + messages.get(MessageKey.of("schedule.failed-show"), String.valueOf(task.id()))));
         if (network.enabled()) {
             network.publish(FAILED_TOPIC, Map.of("task", task.name(), "outcome", Outcomes.encode(outcome)));
@@ -104,7 +103,7 @@ final class ServerTaskHost implements TaskHost, NetworkListener {
     @Override
     public void onMessage(NetworkMessage message) {
         Outcomes.decode(TaskOutcome.Status.FAILED.id(), message.get("outcome", "")).ifPresent(outcome ->
-                notifications.notifyStaff(SchedulePermissions.MANAGE, Notification.localized(() ->
+                notifications.notifyStaff(ScheduleAlerts.TASKS, Notification.localized(() ->
                         messages.get(MessageKey.of("schedule.from-server"), message.source()) + failed(message.get("task", "?"), outcome))));
     }
 

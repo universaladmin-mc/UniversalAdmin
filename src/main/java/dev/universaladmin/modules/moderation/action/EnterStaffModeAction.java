@@ -45,6 +45,8 @@ public final class EnterStaffModeAction implements Action<Void, Void> {
                                 ActionResult.FailureReason.CONFLICT, MessageKey.of("moderation.action.staffmode-already-active"));
                         case BUSY -> ActionResult.failure(
                                 ActionResult.FailureReason.CONFLICT, MessageKey.of("moderation.action.staffmode-busy"));
+                        case RECOVERING -> ActionResult.failure(
+                                ActionResult.FailureReason.CONFLICT, MessageKey.of("moderation.action.staffmode-recovering"));
                         case LEFT -> ActionResult.failure(
                                 ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.offline"));
                     }));

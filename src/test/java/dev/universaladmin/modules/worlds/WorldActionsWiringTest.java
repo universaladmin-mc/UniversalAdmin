@@ -13,23 +13,29 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.universaladmin.action.ActionContext;
+import dev.universaladmin.action.ActionDefinition;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionRegistry;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
+import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.action.Source;
 import dev.universaladmin.modules.worlds.action.SetWorldBorderCenterInput;
 import dev.universaladmin.modules.worlds.action.SetWorldBorderDamageInput;
 import dev.universaladmin.modules.worlds.action.SetWorldBorderSizeInput;
 import dev.universaladmin.modules.worlds.action.SetWorldBorderWarningInput;
+import dev.universaladmin.modules.worlds.action.SetWorldDifficultyInput;
 import dev.universaladmin.modules.worlds.action.SetWorldSpawnInput;
+import dev.universaladmin.modules.worlds.action.SpawnMove;
 import dev.universaladmin.modules.worlds.action.WorldActionIds;
+import dev.universaladmin.modules.worlds.action.WorldChange;
 import dev.universaladmin.permission.PermissionEvaluator;
 import dev.universaladmin.scheduler.ImmediateScheduler;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.Bukkit;
+import org.bukkit.Difficulty;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
@@ -115,6 +121,35 @@ class WorldActionsWiringTest {
         when(admin.getLocation()).thenReturn(new Location(world, 1, 2, 3));
         when(world.setSpawnLocation(any(Location.class))).thenReturn(true);
         assertInstanceOf(ActionResult.Success.class, start(WorldActionIds.SET_SPAWN, SetWorldSpawnInput.atActorLocation("world")).join());
+    }
+
+    @Test
+    void theOldSpawnIsToldAndCanBePutBack() {
+        Location old = new Location(world, 8, 70, -8);
+        when(admin.getLocation()).thenReturn(new Location(world, 1, 2, 3));
+        when(world.getSpawnLocation()).thenReturn(old, new Location(world, 1, 2, 3));
+        when(world.setSpawnLocation(any(Location.class))).thenReturn(true);
+
+        ActionResult.Success<SpawnMove> result = assertInstanceOf(ActionResult.Success.class,
+                registry.<SetWorldSpawnInput, SpawnMove>get(WorldActionIds.SET_SPAWN).orElseThrow()
+                        .action().execute(context, SetWorldSpawnInput.atActorLocation("world")).join());
+
+        assertEquals(old, result.value().before());
+        assertEquals(List.of("world", "1 2 3", "8 70 -8"), result.messageArgs());
+        assertEquals(new SetWorldSpawnInput("world", 8.0, 70.0, -8.0, 0f), SetWorldSpawnInput.at("world", result.value().before()));
+    }
+
+    @Test
+    void theAuditLogGetsTheOldAndTheNewDifficulty() {
+        when(world.getDifficulty()).thenReturn(Difficulty.PEACEFUL);
+        SetWorldDifficultyInput input = new SetWorldDifficultyInput("world", Difficulty.HARD);
+        ActionDefinition<SetWorldDifficultyInput, WorldChange> definition =
+                registry.<SetWorldDifficultyInput, WorldChange>get(WorldActionIds.SET_DIFFICULTY).orElseThrow();
+
+        AuditDetails details = definition.auditDetails().apply(input, definition.action().execute(context, input).join());
+
+        assertEquals("PEACEFUL", details.oldValue());
+        assertEquals("HARD", details.newValue());
     }
 
     @Test

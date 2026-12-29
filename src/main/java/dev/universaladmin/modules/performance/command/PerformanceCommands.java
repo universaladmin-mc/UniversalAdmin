@@ -7,21 +7,25 @@ import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.performance.EntityClearFilter;
+import dev.universaladmin.modules.performance.EntityGroup;
 import dev.universaladmin.modules.performance.EntityOverviewSnapshot;
 import dev.universaladmin.modules.performance.EntityTypeCount;
 import dev.universaladmin.modules.performance.PerformancePermissions;
-import dev.universaladmin.modules.performance.PerformanceSamplingService.ClearPreview;
 import dev.universaladmin.modules.performance.PerformanceSamplingService;
+import dev.universaladmin.modules.performance.PerformanceSamplingService.ClearPreview;
 import dev.universaladmin.modules.performance.PerformanceSnapshot;
 import dev.universaladmin.modules.performance.WorldPerformanceSnapshot;
 import dev.universaladmin.modules.performance.action.ClearEntitiesAction;
 import dev.universaladmin.modules.performance.action.ClearEntitiesInput;
+import dev.universaladmin.player.Whereabouts;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.EntityType;
 
 /**
@@ -62,7 +66,7 @@ public final class PerformanceCommands {
             invocation.line("commands.perf.memory", Long.toString(snapshot.usedMemoryBytes() / MEGABYTE),
                     Long.toString(snapshot.maxMemoryBytes() / MEGABYTE),
                     String.format(Locale.ROOT, "%.0f", snapshot.usedMemoryPercent()));
-            invocation.line("commands.perf.load", Integer.toString(snapshot.onlinePlayers()),
+            invocation.line("commands.perf.load", Integer.toString(Whereabouts.seen(invocation.sender(), Bukkit.getOnlinePlayers())),
                     Integer.toString(snapshot.worldCount()), Integer.toString(snapshot.loadedChunks()), Integer.toString(snapshot.entityCount()));
             invocation.line("commands.perf.uptime", DurationParser.format(snapshot.uptime()));
         }
@@ -112,6 +116,8 @@ public final class PerformanceCommands {
             Set<EntityType> types;
             if (typeArg.equalsIgnoreCase("all")) {
                 types = EntityClearFilter.everything();
+            } else if (group(typeArg).isPresent()) {
+                types = group(typeArg).get().types();
             } else {
                 Optional<EntityType> type = Arguments.enumValue(EntityType.class, typeArg);
                 if (type.isEmpty()) {
@@ -143,6 +149,11 @@ public final class PerformanceCommands {
             invocation.run(ClearEntitiesAction.ID, new ClearEntitiesInput(types, world));
         }
 
+        /** The groups of the menu; {@code all} is everything the command can remove, which is more than the menu offers. */
+        private static Optional<EntityGroup> group(String name) {
+            return Arrays.stream(EntityGroup.values()).filter(group -> group != EntityGroup.ALL && group.id().equalsIgnoreCase(name)).findFirst();
+        }
+
         @Override
         public List<String> complete(CommandInvocation invocation) {
             int count = invocation.argCount();
@@ -156,6 +167,7 @@ public final class PerformanceCommands {
                 case 2 -> {
                     List<String> types = new ArrayList<>();
                     types.add("all");
+                    Arrays.stream(EntityGroup.values()).filter(group -> group != EntityGroup.ALL).map(EntityGroup::id).forEach(types::add);
                     sampling.entityOverview().byType().stream()
                             .map(EntityTypeCount::type)
                             .filter(type -> !sampling.isProtected(type))

@@ -4,6 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import dev.universaladmin.modules.moderation.StaffModeSnapshot;
 import dev.universaladmin.modules.moderation.StaffModeSnapshotMigration;
@@ -172,6 +177,51 @@ class JdbcStaffModeSnapshotRepositoryTest {
         } finally {
             ((AutoCloseable) dataSource).close();
         }
+    }
+
+    /** MySQL answers a UNION of two tables whose collations differ with error 1271, and staff would not get their inventory back. */
+    @Test
+    void readsTheTwoTablesOneAfterTheOther(@TempDir Path dir) throws Exception {
+        DataSource sqlite = DataSourceFactory.create(DatabaseConfig.sqlite("staff-mode-collations.db"), dir);
+        try {
+            MigrationRunner migrations = new MigrationRunner(sqlite, Logger.getLogger("test"));
+            migrations.register(new StaffModeSnapshotMigration());
+            migrations.register(new StaffModeSnapshotScopeMigration());
+            migrations.runPending();
+            DataSource mysql = mock(DataSource.class);
+            when(mysql.getConnection()).thenAnswer(call -> withDifferentCollations(sqlite.getConnection()));
+            JdbcStaffModeSnapshotRepository repository = new JdbcStaffModeSnapshotRepository(mysql, IMMEDIATE, () -> "server:lobby");
+            UUID both = UUID.randomUUID();
+            UUID onlyOld = UUID.randomUUID();
+            saveAs110(sqlite, both, "old");
+            saveAs110(sqlite, onlyOld, "armor");
+            new JdbcStaffModeSnapshotRepository(sqlite, IMMEDIATE, () -> "local").save(snapshot(both, "before", Instant.ofEpochMilli(1_000))).join();
+            assertEquals("before", inventory(repository.findById(both).join()), "from before network mode, but newer than the old table");
+            new JdbcStaffModeSnapshotRepository(sqlite, IMMEDIATE, () -> "server:lobby").save(snapshot(both, "own", Instant.ofEpochMilli(2_000))).join();
+
+            assertEquals("own", inventory(repository.findById(both).join()));
+            assertEquals("armor", inventory(repository.findById(onlyOld).join()));
+            assertTrue(repository.findById(UUID.randomUUID()).join().isEmpty());
+            assertEquals(4, repository.findAll().join().size());
+        } finally {
+            ((AutoCloseable) sqlite).close();
+        }
+    }
+
+    private static String inventory(Optional<StaffModeSnapshot> snapshot) {
+        return new String(snapshot.orElseThrow().inventoryData(), StandardCharsets.UTF_8);
+    }
+
+    private static Connection withDifferentCollations(Connection real) throws SQLException {
+        Connection connection = mock(Connection.class, delegatesTo(real));
+        doAnswer(call -> {
+            String sql = call.getArgument(0);
+            if (sql.contains("ua_staff_snapshots") && sql.contains(" staff_mode_snapshots")) {
+                throw new SQLException("Illegal mix of collations for operation 'UNION'", "HY000", 1271);
+            }
+            return real.prepareStatement(sql);
+        }).when(connection).prepareStatement(anyString());
+        return connection;
     }
 
     /**

@@ -88,11 +88,13 @@ class BanLookupTest {
 
     @Test
     void aPermanentBanIsFound() throws SQLException {
+        insert("BAN", UUID.randomUUID(), null, "somebody else", null, true);
         insert("BAN", STEVE, null, "griefing", null, true);
 
         BanLookup.Ban ban = lookup.activeBan(STEVE, "10.0.0.1", NOW).orElseThrow();
         assertEquals("griefing", ban.reason());
         assertNull(ban.expiresAt());
+        assertEquals(2, ban.number());
     }
 
     @Test

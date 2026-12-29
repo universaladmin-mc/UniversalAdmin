@@ -55,7 +55,7 @@ public final class ScheduleModule implements Module {
 
     private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Schedule")
             .description("Announcements, restarts and clean-ups at fixed times.")
-            .icon(new GuiIcon("clock", "Schedule"))
+            .icon(new GuiIcon("daylight_detector", "Schedule"))
             .menu(ScheduleHomePage.ID, SchedulePermissions.VIEW)
             .menuOrder(35)
             .menuGroup(MenuGroup.SERVER)
@@ -80,14 +80,15 @@ public final class ScheduleModule implements Module {
         TaskScheduler scheduler = platform.scheduler();
         ScheduleSettings.all().forEach(context::registerSetting);
         SchedulePermissions.all().forEach(context::registerPermission);
+        context.registerAlert(ScheduleAlerts.TASKS);
 
         Clock clock = Clock.systemUTC();
         Supplier<ZoneId> zone = () -> ScheduleSettings.zone(settings);
         Kinds kinds = new Kinds(platform.taskKinds(), context.logger());
         ScheduleTexts texts = new ScheduleTexts(platform.messages(), kinds, () -> settings.get(CoreSettings.LANGUAGE));
         TaskRules rules = new TaskRules(kinds, texts, platform.network(), platform.storage().type() == DatabaseType.MYSQL);
-        ServerTaskHost host = new ServerTaskHost(platform.actionExecutor(), platform.notifications(), platform.messages(),
-                platform.network(), rules, texts);
+        ServerTaskHost host = new ServerTaskHost(platform.actionExecutor(), platform.notifications(), platform.alerts(),
+                platform.messages(), platform.network(), rules, texts);
         ScheduleService service = new ScheduleService(
                 new JdbcScheduleRepository(platform.storage().dataSource(), scheduler, context.logger()),
                 kinds, host, platform.network(), scheduler, clock, zone, context.logger());

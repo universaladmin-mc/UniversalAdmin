@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
-import { assert, stays, suite, t, until } from '../lib/harness.mjs'
+import { assert, sleep, stays, suite, t, until } from '../lib/harness.mjs'
 
 const ENTERED = t('moderation.result.staffmode-enter')
 const LEFT = t('moderation.result.staffmode-exit')
@@ -159,6 +159,57 @@ suite('staff-mode', ({ server, scenario }) => {
     await assertHurts('CrashStaff')
   })
 
+  scenario('the action bar and the tools mean whoever the crosshair is on, not somebody behind them', async () => {
+    const staff = await server.join('AimStaff', { op: true })
+    const near = await server.join('AimNear')
+    await server.join('AimFar')
+    await enter(staff)
+    // Out of reach of an ordinary click, and exactly in line with the shoulder of the near one.
+    await server.query('tp AimNear 40.5 -60 46.5')
+    await server.query('tp AimFar 41.25 -60 58.5')
+    await aim(-2.39, 3)
+    await names('AimNear')
+    await clicks(t('moderation.result.freeze', 'AimNear'))
+    await clicks(t('moderation.result.unfreeze', 'AimNear'))
+
+    await aim(-2.39, 0)
+    await names('AimNear')
+    near.bot.setControlState('sneak', true)
+    // Over their head now.
+    await names('AimFar')
+    near.bot.setControlState('sneak', false)
+    await names('AimNear')
+
+    await server.query('fill 36 -60 43 45 -55 43 minecraft:stone')
+    await names('AimNear')
+    await clicks(t('moderation.result.freeze', 'AimNear'))
+    await clicks(t('moderation.result.unfreeze', 'AimNear'))
+    await server.query('fill 36 -60 43 45 -55 43 minecraft:air')
+
+    await server.query('tp AimNear 46.5 -60 46.5')
+    await names('AimFar')
+    await clicks(t('moderation.result.freeze', 'AimFar'))
+    await clicks(t('moderation.result.unfreeze', 'AimFar'))
+    await aim(180, 0)
+    await staff.sees(t('moderation.gui.staffmode.actionbar.no-target'), { position: 'actionbar' })
+    await staff.run('/staff', LEFT)
+
+    async function aim (yaw, pitch) { await server.query(`tp AimStaff 40.5 -60 40.5 ${yaw} ${pitch}`) }
+
+    async function names (name) {
+      await staff.sees(t('moderation.gui.staffmode.actionbar.target', name), { position: 'actionbar' })
+    }
+
+    async function clicks (expected) {
+      // Two clicks within a quarter of a second are one.
+      await sleep(300)
+      const since = staff.now()
+      staff.bot.setQuickBarSlot(1)
+      staff.bot.activateItem()
+      await staff.sees(expected, { since })
+    }
+  })
+
   scenario('vanish and godmode from before staff mode are still on afterwards', async () => {
     const guest = await server.join('BeforeGuest')
     const staff = await server.join('BeforeStaff', { op: true })
@@ -174,7 +225,7 @@ suite('staff-mode', ({ server, scenario }) => {
   })
 
   async function enter (staff) {
-    await staff.run('/staff', ENTERED)
+    await staff.enterStaffMode()
     await until(() => tools(staff).length === 9, { message: 'the nine tools' })
   }
 

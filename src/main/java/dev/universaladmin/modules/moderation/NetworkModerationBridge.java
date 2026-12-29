@@ -4,6 +4,7 @@ import dev.universaladmin.action.ActionEvent;
 import dev.universaladmin.action.ActionEventListener;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.modules.moderation.action.ModerationActionIds;
+import dev.universaladmin.modules.moderation.action.ModerationResults;
 import dev.universaladmin.network.NetworkListener;
 import dev.universaladmin.network.NetworkMessage;
 import dev.universaladmin.network.NetworkService;
@@ -90,6 +91,7 @@ final class NetworkModerationBridge implements ActionEventListener, NetworkListe
         network.publish(TOPIC, Map.of(
                 "action", id.toString(),
                 "punishments", affected.stream().map(punishment -> Long.toString(punishment.id())).collect(Collectors.joining(",")),
+                "others-in-force", Boolean.toString(ModerationResults.othersInForce(executed.result())),
                 "actor", executed.context().actor().displayName(),
                 "actor-id", executed.context().actor().playerId() == null ? "" : executed.context().actor().playerId().toString()));
     }
@@ -106,6 +108,7 @@ final class NetworkModerationBridge implements ActionEventListener, NetworkListe
         if (!issuing && !LIFTING.contains(id)) {
             return;
         }
+        boolean othersInForce = Boolean.parseBoolean(message.get("others-in-force", "false"));
         String actor = message.get("actor", "?");
         String actorIdText = message.get("actor-id", "");
         UUID actorId = actorIdText.isEmpty() ? null : UUID.fromString(actorIdText);
@@ -124,11 +127,11 @@ final class NetworkModerationBridge implements ActionEventListener, NetworkListe
                 changed.accept(punishment);
                 if (issuing) {
                     enforcer.enforce(punishment);
-                } else {
+                } else if (!othersInForce) {
                     enforcer.lift(punishment);
                 }
                 if (!announced) {
-                    notifier.announce(id, punishment, actor, actorId, message.source());
+                    notifier.announce(id, punishment, othersInForce, actor, actorId, message.source());
                     announced = true;
                 }
             }

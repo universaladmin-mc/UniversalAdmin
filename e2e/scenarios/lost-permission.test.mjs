@@ -34,7 +34,7 @@ suite('lost-permission', ({ server, scenario }) => {
     await server.query('item replace entity FormerStaff hotbar.2 with minecraft:emerald 9')
     await server.query('xp set FormerStaff 4 levels')
     const before = await server.belongings('FormerStaff')
-    await former.run('/staff', t('moderation.result.staffmode-enter'))
+    await former.enterStaffMode()
     await until(() => !guest.lists('FormerStaff'), { message: 'staff mode to vanish the player' })
 
     const since = former.now()
@@ -43,6 +43,38 @@ suite('lost-permission', ({ server, scenario }) => {
     assert.deepEqual(await server.belongings('FormerStaff'), before)
     await until(() => guest.lists('FormerStaff'), { message: 'the player to be visible again' })
     assert.equal(await server.nbt('FormerStaff', 'Invulnerable'), '0b')
+  })
+
+  scenario('a page that is open ends with the permission for it, and says so', async () => {
+    const former = await server.join('PageFormer', { permissions: ['menu.open', 'players.view', 'moderation.use', 'moderation.view', 'moderation.warn', 'settings.manage'] })
+    for (const reason of ['one', 'two']) await server.command(`warn PageFormer ${reason}`, t('moderation.result.warn', 'PageFormer', reason))
+    const { menu } = former
+
+    // A list: the next page and "refresh" ask again.
+    await former.open('/admin player PageFormer', 'PageFormer')
+    await menu.open(t('moderation.gui.moderate.history-count', 2), t('moderation.gui.list.title.all'))
+    await server.permission('PageFormer', 'moderation.view', false)
+    let since = former.now()
+    await menu.click(t('gui.refresh'))
+    await former.sees(t('gui.not-allowed'), { since })
+    await until(() => !menu.isOpen, { message: () => `the list to close. ${menu}` })
+
+    // A button only: the page stays, without it.
+    await former.open('/admin moderate PageFormer', t('moderation.gui.moderate.title', 'PageFormer'))
+    await menu.find(t('moderation.gui.moderate.warn'))
+    await server.permission('PageFormer', 'moderation.warn', false)
+    since = former.now()
+    await menu.click(t('moderation.gui.moderate.warn'))
+    await former.sees(t('error.no-permission'), { since })
+    await menu.gone(t('moderation.gui.moderate.warn'))
+
+    // The settings: a click changes nothing and is not silent about it.
+    await former.open('/admin settings', t('settings.gui.home.title'))
+    await menu.open(t('settings.topic.reports.name'), t('settings.topic.reports.name'))
+    await server.permission('PageFormer', 'settings.manage', false)
+    since = former.now()
+    await menu.click(new RegExp(`^${t('settings.entry.reports.notify-sound.name').pattern}: `))
+    await former.sees(t('gui.not-allowed'), { since })
   })
 
   scenario('who loses the permission while offline comes back as a normal player', async () => {

@@ -82,12 +82,12 @@ public final class NickProfileEntry implements PlayerMenuEntry {
         if (!viewer.hasPermission(NickPermissions.OTHERS.value())) {
             return;
         }
-        nicks.nick(target.id()).ifPresent(nick -> ConfirmationDialog.open(viewer, framework, messages,
-                text("nick.gui.remove-other", nick.name()),
-                List.of(text("nick.gui.remove-other-confirm", nick.name(), nick.realName())), ConfirmationDialog.DangerLevel.WARNING,
-                confirm -> GuiActions.runAndReport(actions, scheduler, messages, confirm.viewer(), NickActions.CLEAR,
-                        new PlayerRef(nick.playerId(), nick.realName()), null, () -> { }),
-                GuiClickContext::back));
+        nicks.nick(target.id()).ifPresent(nick -> ConfirmationDialog.ask(text("nick.gui.remove-other", nick.name()))
+                .line(text("nick.gui.remove-other-confirm", nick.name(), nick.realName()))
+                .danger(ConfirmationDialog.DangerLevel.WARNING)
+                .confirmLabel(text("nick.gui.remove-other-yes"))
+                .open(viewer, framework, messages, confirm -> GuiActions.runAndReport(actions, scheduler, messages, confirm.viewer(),
+                        NickActions.CLEAR, new PlayerRef(nick.playerId(), nick.realName()), null, () -> { })));
     }
 
     private Component text(String key, Object... args) {

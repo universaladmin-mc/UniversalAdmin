@@ -39,7 +39,7 @@ public final class NetworkModule implements Module {
     private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Network")
             .description("All servers of the proxy network, where players are, and moving players between servers.")
             .icon(new GuiIcon("ender_eye", "Network"))
-            .menu(NetworkHomePage.ID, NetworkPermissions.VIEW)
+            .menuForAnyOf(NetworkHomePage.ID, NetworkPermissions.VIEW, NetworkPermissions.ALERT)
             .menuOrder(15)
             .menuGroup(MenuGroup.SERVER)
             .color(GuiGlass.BLUE)
@@ -63,7 +63,8 @@ public final class NetworkModule implements Module {
                 .auditSummary(name -> "Went to " + name + " (network)")
                 .auditDetails((name, result) -> serverOf(result))
                 .build());
-        context.registerAction(ActionDefinition.builder(new NetworkActions.Bring(network, platform.scheduler(), platform.services()))
+        context.registerAction(ActionDefinition.builder(new NetworkActions.Bring(
+                        network, platform.scheduler(), platform.services(), platform.actionExecutor()))
                 .permission(NetworkPermissions.SEND).module(module)
                 .target(name -> targetOf(network, name))
                 .affects(name -> movedPlayer(network, name))
@@ -71,7 +72,8 @@ public final class NetworkModule implements Module {
                 .auditSummary(name -> "Brought " + name + " to " + network.serverName())
                 .auditDetails((name, result) -> serverOf(result))
                 .build());
-        context.registerAction(ActionDefinition.builder(new NetworkActions.Send(network, platform.scheduler(), platform.services()))
+        context.registerAction(ActionDefinition.builder(new NetworkActions.Send(
+                        network, platform.scheduler(), platform.services(), platform.actionExecutor()))
                 .permission(NetworkPermissions.SEND).module(module)
                 .target(input -> targetOf(network, input.playerName()))
                 .affects(input -> movedPlayer(network, input.playerName()))

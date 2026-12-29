@@ -1,52 +1,30 @@
 package dev.universaladmin.modules.auditlog.gui;
 
-import dev.universaladmin.command.Arguments;
-import dev.universaladmin.core.PlayerDirectory;
-import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
-import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.gui.AbstractGuiPage;
-import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiClickContext;
-import dev.universaladmin.gui.GuiFramework;
+import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.gui.GuiItem;
-import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
-import dev.universaladmin.gui.GuiSession;
-import dev.universaladmin.gui.GuiTextInput;
+import dev.universaladmin.gui.GuiRows;
+import dev.universaladmin.gui.GuiSwitch;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.gui.PlayerChoice;
 import dev.universaladmin.gui.SelectionDialog;
-import dev.universaladmin.localization.ComponentMessages;
-import dev.universaladmin.localization.MessageKey;
-import dev.universaladmin.localization.MessageService;
-import dev.universaladmin.scheduler.TaskScheduler;
-import java.time.Duration;
-import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Consumer;
+import java.util.Locale;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
 /**
- * The actor/module/time-range filter menu for {@link AuditLogListPage} - its
- * own success/failure toggle stays a one-click hopper in the list's chrome
- * row (see {@code AuditLogListPage.Filter}); the dimensions here need more
- * than one click to pick, so they get a page of their own instead of
- * crowding the list's chrome. Every choice here is stored into the same
- * {@link GuiSession} {@link AuditLogListPage} reads from (see its
- * {@code ATTR_*} constants) and then hands control straight back to the list
- * via {@link dev.universaladmin.gui.GuiClickContext#back()} - see
- * docs/user/audit-log.md. Ephemeral, never registered in {@code GuiRegistry}.
+ * What the audit log shows: a row each for who did it, whom it was done to,
+ * what it was about and when. A click leads back to the list, which then
+ * shows it; the parts add up. Never registered in {@code GuiRegistry}, only
+ * {@link AuditLogListPage} opens it.
  */
 public final class AuditLogFilterPage extends AbstractGuiPage {
 
@@ -65,6 +43,11 @@ public final class AuditLogFilterPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ctx.viewPermission());
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("audit.gui.filter.page-title");
     }
@@ -73,162 +56,50 @@ public final class AuditLogFilterPage extends AbstractGuiPage {
     protected void renderContent(GuiRenderContext context) {
         GuiView view = context.view();
         Player viewer = context.viewer();
-        GuiSession session = context.session();
+        AuditLogFilter filter = AuditLogFilter.of(context.session());
 
-        placeActorButtons(view, viewer, session);
-        placeModuleButtons(view, viewer, session);
-        placeTimeRangeButtons(view, viewer, session);
-    }
+        PlayerChoice players = new PlayerChoice(framework, messages, ctx.scheduler(), ctx.services());
 
-    private void placeActorButtons(GuiView view, Player viewer, GuiSession session) {
-        UUID currentActor = session.attribute(AuditLogListPage.ATTR_ACTOR_ID)
-                .filter(UUID.class::isInstance).map(UUID.class::cast).orElse(null);
-        String currentName = currentActor == null ? messages.get(MessageKey.of("audit.gui.filter.any")) : PlayerNames.of(currentActor);
+        List<GuiButton> who = players.buttons(filter.who(), "audit.gui.filter.who", this::open, (click, player) -> show(click, filter.by(player)));
+        who.add(2, GuiButton.of(GuiItem.playerHead(viewer, text("audit.gui.filter.myself"), List.of()),
+                click -> show(click, filter.by(new PlayerRef(viewer.getUniqueId(), viewer.getName())))));
+        GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("audit.gui.filter.row.who"), who);
+        GuiRows.place(view, viewer, 1, 0, GuiGlass.LIGHT_BLUE, text("audit.gui.filter.row.whom"),
+                players.buttons(filter.whom(), "audit.gui.filter.whom", this::open, (click, player) -> show(click, filter.about(player))));
 
-        view.place(GuiLayout.contentSlot(0), GuiButton.of(
-                GuiItem.of(Material.PLAYER_HEAD, text("audit.gui.filter.pick-actor"), List.of(currentLine(currentName))),
-                clickCtx -> pickOnlineActor(clickCtx.viewer())), viewer);
-        view.place(GuiLayout.contentSlot(1), GuiButton.of(
-                GuiItem.of(Material.NAME_TAG, text("audit.gui.filter.enter-actor")),
-                clickCtx -> promptActorName(clickCtx.viewer())), viewer);
-        if (currentActor != null) {
-            view.place(GuiLayout.contentSlot(2), GuiButton.of(
-                    GuiItem.of(Material.BARRIER, text("audit.gui.filter.clear-actor")),
-                    clickCtx -> {
-                        clickCtx.session().removeAttribute(AuditLogListPage.ATTR_ACTOR_ID);
-                        showResult(clickCtx);
-                    }), viewer);
+        GuiRows.place(view, viewer, 2, 0, GuiGlass.PURPLE, text("audit.gui.filter.row.what"), List.of(
+                GuiButton.of(GuiItem.of(filter.module() == null ? Material.CHEST : AuditIcons.module(filter.module()),
+                        filter.module() == null ? text("audit.gui.filter.area-all")
+                                : AuditModules.name(messages, ctx.modules(), filter.module()),
+                        List.of(text("gui.hint.choose"))).glint(filter.module() != null), click -> pickModule(click, filter)),
+                all(filter.module() != null, filter.in(null)),
+                GuiButton.of(GuiSwitch.item(messages, filter.failuresOnly(), text("audit.gui.filter.only-failures"),
+                        wrapped("audit.gui.filter.only-failures-hint")), click -> show(click, filter.onlyFailures(!filter.failuresOnly())))));
+
+        List<GuiButton> when = new ArrayList<>();
+        for (AuditLogFilter.Period period : new AuditLogFilter.Period[] {AuditLogFilter.Period.TODAY, AuditLogFilter.Period.YESTERDAY,
+                AuditLogFilter.Period.WEEK, AuditLogFilter.Period.ALL}) {
+            when.add(GuiButton.of(GuiItem.of(Material.CLOCK, text("audit.gui.filter.time." + period.name().toLowerCase(Locale.ROOT)))
+                    .glint(filter.period() == period), click -> show(click, filter.during(period))));
         }
+        GuiRows.place(view, viewer, 3, 0, GuiGlass.YELLOW, text("audit.gui.filter.row.when"), when);
     }
 
-    private void placeModuleButtons(GuiView view, Player viewer, GuiSession session) {
-        String currentModule = session.attribute(AuditLogListPage.ATTR_MODULE)
-                .filter(String.class::isInstance).map(String.class::cast).orElse(null);
-        String currentName = currentModule == null ? messages.get(MessageKey.of("audit.gui.filter.any"))
-                : PlainTextComponentSerializer.plainText().serialize(AuditModules.name(messages, ctx.modules(), currentModule));
-
-        view.place(GuiLayout.contentSlot(9), GuiButton.of(
-                GuiItem.of(Material.CHEST, text("audit.gui.filter.pick-module"), List.of(currentLine(currentName))),
-                this::pickModule), viewer);
-        if (currentModule != null) {
-            view.place(GuiLayout.contentSlot(10), GuiButton.of(
-                    GuiItem.of(Material.BARRIER, text("audit.gui.filter.clear-module")),
-                    clickCtx -> {
-                        clickCtx.session().removeAttribute(AuditLogListPage.ATTR_MODULE);
-                        showResult(clickCtx);
-                    }), viewer);
-        }
-    }
-
-    private void placeTimeRangeButtons(GuiView view, Player viewer, GuiSession session) {
-        view.place(GuiLayout.contentSlot(18), timeRangeButton("audit.gui.filter.time.last-hour", Duration.ofHours(1)), viewer);
-        view.place(GuiLayout.contentSlot(19), timeRangeButton("audit.gui.filter.time.last-24h", Duration.ofDays(1)), viewer);
-        view.place(GuiLayout.contentSlot(20), timeRangeButton("audit.gui.filter.time.last-7d", Duration.ofDays(7)), viewer);
-        view.place(GuiLayout.contentSlot(21), GuiButton.of(
-                GuiItem.of(Material.CLOCK, text("audit.gui.filter.time.all-time")),
-                clickCtx -> {
-                    clickCtx.session().removeAttribute(AuditLogListPage.ATTR_FROM);
-                    clickCtx.session().removeAttribute(AuditLogListPage.ATTR_TO);
-                    showResult(clickCtx);
-                }), viewer);
-
-        boolean timeRangeSet = session.attribute(AuditLogListPage.ATTR_FROM).isPresent() || session.attribute(AuditLogListPage.ATTR_TO).isPresent();
-        if (timeRangeSet) {
-            view.place(GuiLayout.contentSlot(22), GuiButton.of(
-                    GuiItem.of(Material.BARRIER, text("audit.gui.filter.clear-time")),
-                    clickCtx -> {
-                        clickCtx.session().removeAttribute(AuditLogListPage.ATTR_FROM);
-                        clickCtx.session().removeAttribute(AuditLogListPage.ATTR_TO);
-                        showResult(clickCtx);
-                    }), viewer);
-        }
-    }
-
-    private GuiButton timeRangeButton(String labelKey, Duration lookback) {
-        return GuiButton.of(GuiItem.of(Material.CLOCK, text(labelKey)), clickCtx -> {
-            clickCtx.session().setAttribute(AuditLogListPage.ATTR_FROM, Instant.now().minus(lookback));
-            clickCtx.session().removeAttribute(AuditLogListPage.ATTR_TO);
-            showResult(clickCtx);
-        });
+    private GuiButton all(boolean set, AuditLogFilter without) {
+        GuiButton button = GuiButton.of(GuiItem.of(Material.BARRIER, text("gui.filter.everything")), click -> show(click, without));
+        return set ? button : button.unavailable(text("gui.filter.not-set"));
     }
 
     /** Back to the list, at its beginning. */
-    private static void showResult(GuiClickContext clickCtx) {
-        AuditLogListPage.toFirstPage(clickCtx.session());
-        clickCtx.back();
+    private static void show(GuiClickContext click, AuditLogFilter filter) {
+        filter.use(click.session());
+        click.back();
     }
 
-    private void pickOnlineActor(Player viewer) {
-        SelectionDialog.open(viewer, framework, messages, ctx.scheduler(),
-                text("audit.gui.filter.pick-actor"), onlineActors(viewer),
-                p -> GuiItem.playerHead(p, Component.text(p.getName()), List.of()),
-                (clickCtx, chosen) -> {
-                    clickCtx.session().setAttribute(AuditLogListPage.ATTR_ACTOR_ID, chosen.getUniqueId());
-                    showResult(clickCtx);
-                });
-    }
-
-    /** Vanished staff stay hidden from a viewer who may not see them - as everywhere else. */
-    static List<Player> onlineActors(Player viewer) {
-        return Bukkit.getOnlinePlayers().stream().<Player>map(player -> player).filter(viewer::canSee).toList();
-    }
-
-    private void pickModule(GuiClickContext outerCtx) {
-        SelectionDialog.open(outerCtx.viewer(), framework, messages, ctx.scheduler(),
-                text("audit.gui.filter.pick-module"), AuditModules.all(ctx.actions()),
-                module -> GuiItem.of(Material.CHEST, AuditModules.name(messages, ctx.modules(), module)),
-                (clickCtx, chosenModule) -> {
-                    clickCtx.session().setAttribute(AuditLogListPage.ATTR_MODULE, chosenModule);
-                    showResult(clickCtx);
-                });
-    }
-
-    /**
-     * Resolves the typed name the way the commands do: online, in the
-     * server's cache, or in the player directory - never through the blocking
-     * network-lookup overload (see docs/architecture/threading.md). Reopens
-     * this page itself afterward (not "back"): {@link GuiTextInput} replaces
-     * the inventory view with a Paper dialog, so there is no
-     * {@link dev.universaladmin.gui.GuiClickContext} to navigate with in its
-     * callback - same shape as every other {@code GuiTextInput} caller in
-     * this codebase (e.g. {@code WorldProfilePage}).
-     */
-    private void promptActorName(Player viewer) {
-        GuiTextInput.request(viewer, text("audit.gui.filter.enter-actor"), text("audit.gui.filter.enter-actor-label"), "",
-                text("gui.confirm"), text("gui.cancel"),
-                name -> {
-                    Consumer<Optional<PlayerRef>> next = GuiActions.ifStillThere(viewer, found -> showActor(viewer, found));
-                    find(ctx.services(), name.trim()).whenComplete((found, error) -> ctx.scheduler().runOnMainThread(
-                            () -> next.accept(error == null ? found : Optional.empty())));
-                },
-                () -> this.open(viewer));
-    }
-
-    private void showActor(Player viewer, Optional<PlayerRef> found) {
-        if (found.isEmpty()) {
-            viewer.sendMessage(text("audit.gui.filter.actor-not-found"));
-        } else {
-            PlayerNames.remember(found.get().id(), found.get().name());
-            GuiSession session = framework.sessions().sessionFor(viewer.getUniqueId());
-            session.setAttribute(AuditLogListPage.ATTR_ACTOR_ID, found.get().id());
-            AuditLogListPage.toFirstPage(session);
-        }
-        this.open(viewer);
-    }
-
-    static CompletableFuture<Optional<PlayerRef>> find(ServiceRegistry services, String name) {
-        Optional<PlayerRef> known = name.isEmpty() ? Optional.empty() : Arguments.knownPlayer(name);
-        if (name.isEmpty() || known.isPresent()) {
-            return CompletableFuture.completedFuture(known);
-        }
-        return services.get(PlayerDirectory.class).map(directory -> directory.findByName(name))
-                .orElseGet(() -> CompletableFuture.completedFuture(Optional.empty()));
-    }
-
-    private Component currentLine(String value) {
-        // Rendered as MiniMessage (not Component.text) so the escaped filter
-        // value - possibly typed by the viewer - shows as plain text.
-        return ComponentMessages.render(messages.get(MessageKey.of("audit.gui.filter.current"), value))
-                .colorIfAbsent(NamedTextColor.GRAY);
+    private void pickModule(GuiClickContext click, AuditLogFilter filter) {
+        SelectionDialog.open(click.viewer(), framework, messages, ctx.scheduler(),
+                text("audit.gui.filter.area-title"), AuditModules.all(ctx.actions()),
+                module -> GuiItem.of(AuditIcons.module(module), AuditModules.name(messages, ctx.modules(), module)).glint(module.equals(filter.module())),
+                (choice, module) -> show(choice, filter.in(module)));
     }
 }

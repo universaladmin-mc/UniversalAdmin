@@ -19,6 +19,7 @@ import dev.universaladmin.module.ModuleRegistry;
 import dev.universaladmin.module.ModuleState;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.permission.PermissionRegistry;
 import dev.universaladmin.schedule.TaskKindRegistry;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -60,6 +61,7 @@ public record UniversalAdminPlatform(
         AuditService auditService,
         MessageService messages,
         NotificationService notifications,
+        StaffAlerts alerts,
         NetworkService network) implements UniversalAdmin {
 
     public UniversalAdminPlatform {
@@ -86,6 +88,7 @@ public record UniversalAdminPlatform(
         Objects.requireNonNull(auditService, "auditService");
         Objects.requireNonNull(messages, "messages");
         Objects.requireNonNull(notifications, "notifications");
+        Objects.requireNonNull(alerts, "alerts");
         Objects.requireNonNull(network, "network");
     }
 

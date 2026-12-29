@@ -30,34 +30,58 @@ suite('config', ({ server, scenario }) => {
   scenario('a setting changed by command or in the menu is in the file, next to its comments', async () => {
     const admin = await server.join('SettingAdmin', { op: true })
     const comments = server.read(CONFIG).match(/#.*$/gm)
-    await admin.run('/admin settings set reports.max-open-per-player 5', t('settings.changed', 'reports.max-open-per-player', '3', '5'))
+    await admin.run('/admin settings set reports.max-open-per-player 5', t('settings.changed', t('settings.entry.reports.max-open-per-player.name'), '3', '5'))
     assert.equal(server.config('reports.max-open-per-player'), 5)
 
     await admin.open('/admin settings', t('settings.gui.home.title'))
-    await admin.menu.open(/^Reports$/i, t('settings.gui.section.title', ANY))
+    await admin.menu.open(t('settings.topic.reports.name'), t('settings.topic.reports.name'))
     const name = t('settings.entry.reports.notify-sound.name')
     const before = server.config('reports.notify-sound')
     const since = admin.now()
-    await admin.menu.click(name)
-    await admin.sees(t('settings.changed', 'reports.notify-sound', ANY, ANY), { since })
+    // "Sound on new reports: on"
+    await admin.menu.click(new RegExp(`^${name.pattern}: `))
+    await admin.sees(t('settings.changed', t('settings.entry.reports.notify-sound.name'), ANY, ANY), { since })
     assert.equal(server.config('reports.notify-sound'), !before)
     assert.deepEqual(server.read(CONFIG).match(/#.*$/gm), comments)
-    await admin.run('/admin settings reset reports.max-open-per-player', t('settings.changed', 'reports.max-open-per-player', '5', '3'))
+    await admin.run('/admin settings reset reports.max-open-per-player', t('settings.changed', t('settings.entry.reports.max-open-per-player.name'), '5', '3'))
+  })
+
+  scenario('two on one page of the settings: a click does what its button said, or nothing', async () => {
+    const [first, second] = [await server.join('FirstAdmin', { op: true }), await server.join('SecondAdmin', { op: true })]
+    const title = t('settings.entry.reports.notify-sound.name')
+    const name = new RegExp(`^${title.pattern}: `)
+    for (const admin of [first, second]) {
+      await admin.open('/admin settings', t('settings.gui.home.title'))
+      await admin.menu.open(t('settings.topic.reports.name'), t('settings.topic.reports.name'))
+    }
+    const before = server.config('reports.notify-sound')
+    const since = first.now()
+    await first.menu.click(name)
+    await first.sees(t('settings.changed', title, ANY, ANY), { since })
+    // It still offers what the first one just did.
+    const seen = second.now()
+    await second.menu.click(name)
+    await second.sees(t('gui.changed-meanwhile', title, t(before ? 'gui.off' : 'gui.on')), { since: seen })
+    assert.equal(server.config('reports.notify-sound'), !before)
+    // The page shows it as it is by now, and the next click changes it.
+    await second.menu.click(name)
+    await second.sees(t('settings.changed', title, ANY, ANY), { since: seen })
+    assert.equal(server.config('reports.notify-sound'), before)
   })
 
   scenario('an edit nobody reloaded yet survives a change in the game', async () => {
     server.configure({ 'reports.min-reason-length': 9 })
-    await server.command('admin settings set reports.max-open-per-player 4', t('settings.changed', 'reports.max-open-per-player', '3', '4'))
+    await server.command('admin settings set reports.max-open-per-player 4', t('settings.changed', t('settings.entry.reports.max-open-per-player.name'), '3', '4'))
     assert.equal(server.config('reports.min-reason-length'), 9)
     assert.equal(server.config('reports.max-open-per-player'), 4)
     await server.command('admin reload', t('command.reload.success', ANY))
     await server.command('admin settings get reports.min-reason-length', /reports\.min-reason-length = 9/)
-    await server.command('admin settings reset reports.max-open-per-player', t('settings.changed', 'reports.max-open-per-player', '4', '3'))
-    await server.command('admin settings reset reports.min-reason-length', t('settings.changed', 'reports.min-reason-length', '9', '3'))
+    await server.command('admin settings reset reports.max-open-per-player', t('settings.changed', t('settings.entry.reports.max-open-per-player.name'), '4', '3'))
+    await server.command('admin settings reset reports.min-reason-length', t('settings.changed', t('settings.entry.reports.min-reason-length.name'), '9', '3'))
   })
 
   scenario('a tab in the file: the console names the line, nothing is lost, and reloading works once it is fixed', async () => {
-    await server.command('admin settings set reports.max-open-per-player 8', t('settings.changed', 'reports.max-open-per-player', '3', '8'))
+    await server.command('admin settings set reports.max-open-per-player 8', t('settings.changed', t('settings.entry.reports.max-open-per-player.name'), '3', '8'))
     const good = server.read(CONFIG)
     const lines = good.split('\n')
     const line = lines.findIndex(text => text.startsWith('  max-open-per-player:'))
@@ -71,7 +95,7 @@ suite('config', ({ server, scenario }) => {
     server.allowError(named)
     await server.command('admin reload', named)
     await server.command('admin settings get reports.max-open-per-player', /reports\.max-open-per-player = 8/)
-    const refused = await server.command('admin settings set reports.max-open-per-player 1', t('settings.action.not-saved', 'reports.max-open-per-player', ANY))
+    const refused = await server.command('admin settings set reports.max-open-per-player 1', t('settings.action.not-saved', t('settings.entry.reports.max-open-per-player.name'), ANY))
     assert.match(refused, named)
     assert.equal(server.read(CONFIG), broken, 'config.yml was changed')
 
@@ -82,13 +106,13 @@ suite('config', ({ server, scenario }) => {
     assert.match(report, /config-last-good\.yml/)
     assert.equal(server.read(CONFIG), broken, 'config.yml was changed')
     await server.command('admin settings get reports.max-open-per-player', /reports\.max-open-per-player = 8/)
-    await server.command('admin modules', t('command.modules.header', 14))
+    await server.command('admin modules', t('command.modules.header', 16))
     const admin = await server.join('BrokenAdmin', { op: true })
     await admin.open('/admin', t('gui.main-menu.title'))
 
     server.write(CONFIG, good.replace('max-open-per-player: 8', 'max-open-per-player: 6'))
     await admin.run('/admin reload', t('command.reload.success', ANY))
     await server.command('admin settings get reports.max-open-per-player', /reports\.max-open-per-player = 6/)
-    await server.command('admin settings reset reports.max-open-per-player', t('settings.changed', 'reports.max-open-per-player', '6', '3'))
+    await server.command('admin settings reset reports.max-open-per-player', t('settings.changed', t('settings.entry.reports.max-open-per-player.name'), '6', '3'))
   })
 })
