@@ -82,7 +82,8 @@ because 1.10 reads like a step back from 1.9.
 - Logging in twice with the same account no longer clears freeze, vanish or
   nick.
 - Vanished players are no longer revealed by death or advancement messages,
-  by network commands or in the player list of staff who may not see them.
+  by network commands, or in the player list and profile of staff who may
+  not see them.
   They no longer pick up arrows, and mobs already chasing them give up.
 - Imported IPv6 bans now match at login, including ones imported earlier.
 - Unban and unmute no longer report success for punishments that had already
@@ -138,6 +139,8 @@ because 1.10 reads like a step back from 1.9.
 - `update.check-for-updates` and `network.list-other-servers` take effect
   without a restart.
 - A clear message when the database refuses an encrypted connection.
+- The jar no longer contains a second copy of the SLF4J logging library,
+  which an extension could pick up instead of the server's.
 
 ### Removed
 

@@ -80,7 +80,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         renderPlaceholder(context.view(), framework.icons().loading(), text("gui.loading"));
         Player viewer = context.viewer();
 
-        ctx.playerService().snapshot(targetId)
+        ctx.playerService().snapshot(targetId, viewer)
                 .thenCompose(snapshot -> fetchIpIfPermitted(viewer, snapshot))
                 .whenComplete((result, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!stillOpen(context)) {

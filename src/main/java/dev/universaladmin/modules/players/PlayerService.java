@@ -88,16 +88,25 @@ public final class PlayerService {
      * those produce a snapshot). A player this server does not know, but the
      * database does - from another server of the network or an import - gets
      * one with the few things a {@link PlayerProfile} holds.
+     *
+     * @param viewer who gets to see it: somebody vanished they may not see is
+     *               offline to them, last seen when they joined; {@code null}
+     *               for the console, which sees everyone
      */
-    public CompletableFuture<Optional<PlayerSnapshot>> snapshot(UUID playerId) {
+    public CompletableFuture<Optional<PlayerSnapshot>> snapshot(UUID playerId, Player viewer) {
         CompletableFuture<Optional<PlayerSnapshot>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
             Player online = Bukkit.getPlayer(playerId);
-            if (online != null) {
+            boolean hidden = online != null && viewer != null && !viewer.equals(online) && !viewer.canSee(online);
+            if (online != null && !hidden) {
                 future.complete(Optional.of(buildOnlineSnapshot(online)));
                 return;
             }
-            scheduler.supplyAsync(() -> buildOfflineSnapshot(playerId)).thenCompose(snapshot -> snapshot.isPresent()
+            // Of somebody hidden the server itself would say "last seen now".
+            CompletableFuture<Optional<PlayerSnapshot>> known = hidden
+                    ? CompletableFuture.completedFuture(Optional.empty())
+                    : scheduler.supplyAsync(() -> buildOfflineSnapshot(playerId));
+            known.thenCompose(snapshot -> snapshot.isPresent()
                     ? CompletableFuture.completedFuture(snapshot)
                     : repository.findById(playerId).thenApply(profile -> profile.map(PlayerService::storedSnapshot)))
                     .whenComplete((snapshot, error) -> {

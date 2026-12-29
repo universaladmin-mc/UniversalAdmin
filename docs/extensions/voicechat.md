@@ -71,7 +71,7 @@ In-game under `/admin` → Settings → voicechat, or in `config.yml`:
 |---|---|---|
 | `voicechat.silence-vanished` | true | Vanished staff cannot be heard (except in the staff voice group) |
 | `voicechat.notices` | true | Action bar notice for muted and vanished players who talk |
-| `voicechat.staff-group-name` | Staff | Name of the staff voice group, used when it is created |
+| `voicechat.staff-group-name` | Staff | Name of the staff voice group; a new name counts as soon as the group is empty |
 
 ## Audit log
 
