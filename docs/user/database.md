@@ -236,8 +236,8 @@ The database answers again, after 93 seconds. What failed meanwhile (12): Could 
 ```
 
 If the log says `Failed to validate connection` without such an outage, the
-database server or a firewall in between closes connections that nobody has used
-for less than two minutes. Nothing is lost, a new connection is made each time.
+database server or a firewall in between closes unused connections after less
+than two minutes. Nothing is lost, a new connection is made each time.
 To get rid of the message, set `wait_timeout` on the database server to more
 than 120 seconds, or the same in the firewall. There is no option for the
 `maxLifetime` the message mentions.

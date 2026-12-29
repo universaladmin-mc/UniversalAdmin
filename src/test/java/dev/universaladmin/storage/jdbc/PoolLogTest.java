@@ -1,6 +1,7 @@
 package dev.universaladmin.storage.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -20,6 +21,7 @@ import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
 import org.apache.logging.log4j.core.config.Configurator;
+import org.apache.logging.log4j.core.config.LoggerConfig;
 import org.apache.logging.log4j.core.config.Property;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +45,8 @@ class PoolLogTest {
             log.add(event.getLevel() + " " + event.getLoggerName() + ": " + event.getMessage().getFormattedMessage());
         }
     };
+    private final LoggerConfig root = context.getConfiguration().getRootLogger();
+    private final boolean additiveBefore = root.isAdditive();
     private Level levelBefore;
     private PoolLog pool;
 
@@ -51,7 +55,9 @@ class PoolLogTest {
         server.start();
         context.getRootLogger().addAppender(server);
         levelBefore = context.getRootLogger().getLevel();
-        Configurator.setRootLevel(Level.INFO); // as on a server
+        // As on a server, whose root logger comes from a file.
+        Configurator.setRootLevel(Level.INFO);
+        root.setAdditive(false);
         pool = PoolLog.install(outage, Logger.getAnonymousLogger());
     }
 
@@ -60,6 +66,9 @@ class PoolLogTest {
         pool.close();
         context.getRootLogger().removeAppender(server);
         Configurator.setRootLevel(levelBefore);
+        root.setAdditive(additiveBefore);
+        context.getConfiguration().removeLogger("com.zaxxer.hikari");
+        context.updateLoggers();
     }
 
     @Test
@@ -96,6 +105,20 @@ class PoolLogTest {
         assertEquals(3, log.size(), log::toString);
         verify(outage, never()).lost(any());
         verify(outage, never()).sayUnlessLost(any());
+    }
+
+    @Test
+    void whoeverConfiguredThisLoggerOnTheServerKeepsTheirSetting() {
+        pool.close();
+        LoggerConfig own = new LoggerConfig("com.zaxxer.hikari", Level.ERROR, false);
+        context.getConfiguration().removeLogger("com.zaxxer.hikari");
+        context.getConfiguration().addLogger("com.zaxxer.hikari", own);
+        context.updateLoggers();
+
+        pool = PoolLog.install(outage, Logger.getAnonymousLogger());
+
+        assertFalse(own.isAdditive());
+        assertEquals(Level.ERROR, POOL.getLevel());
     }
 
     @Test

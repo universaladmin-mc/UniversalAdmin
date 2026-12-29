@@ -45,6 +45,11 @@ final class PoolLog extends AbstractFilter {
     static PoolLog install(DatabaseOutage outage, Logger logger) {
         var pool = (org.apache.logging.log4j.core.Logger) LogManager.getLogger(HikariConfig.class.getPackageName());
         PoolLog filter = new PoolLog(outage, logger, pool);
+        if (!pool.get().getName().equals(pool.getName())) {
+            // The filter needs a setting of its own for this logger. Made by Log4j, that one passes nothing on to the
+            // server's log, as it copies this from the root logger, for which it means nothing.
+            pool.setAdditive(true);
+        }
         pool.addFilter(filter);
         return filter;
     }
