@@ -58,7 +58,7 @@ vanish and so on switched on, and on a server without a network.
 ## How it works
 
 - `content.mjs` fills the server: players, punishments, reports, notes,
-  whitelists, worlds, a network that is only pretended.
+  whitelists, inventory backups, worlds, a network that is only pretended.
 - `plugin/` is a plugin for this server only. It says which page is open,
   and while the crawler looks it refuses every action a click would run and
   notes its name - so nothing is banned, cleared or stopped. It uses internal

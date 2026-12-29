@@ -162,16 +162,33 @@ export async function populate (server) {
     ...[['bread', 32], ['torch', 64], ['oak_log', 64], ['oak_log', 23], ['cobblestone', 64], ['wheat_seeds', 48], ['emerald', 17], ['ender_pearl', 5], ['cooked_beef', 12], ['written_book', 1]]
       .map(([item, count], index) => `item replace entity ${alina} ${index < 3 ? `hotbar.${index + 3}` : `inventory.${index * 2}`} with ${item} ${count}`),
     ...[['diamond', 32], ['netherite_ingot', 3], ['golden_apple', 9], ['shulker_box', 1], ['experience_bottle', 64]].map(([item, count], index) => `item replace entity ${alina} enderchest.${index * 2} with ${item} ${count}`),
-    `effect give ${alina} speed 600 1`, `effect give ${alina} night_vision infinite`, `effect give ${alina} haste 90`,
     `experience set ${alina} 27 levels`,
+    // Inventory backups: carried something while dying, changing worlds, being cleared and entering staff mode.
+    'item replace entity Paula_R hotbar.0 with elytra', 'item replace entity Paula_R inventory.3 with firework_rocket 48',
+    'item replace entity Ben_K hotbar.0 with tnt 64', 'item replace entity Ben_K inventory.0 with flint_and_steel',
+    'item replace entity Jonas_Mod hotbar.0 with iron_sword', 'item replace entity Jonas_Mod inventory.0 with bread 16',
     'execute in minecraft:the_nether run tp Paula_R 0 90 0', 'gamemode creative Paula_R', 'effect give Paula_R glowing 9999',
     ...[['cow', 14], ['sheep', 9], ['chicken', 7], ['villager', 4], ['armor_stand', 6], ['horse', 2], ['minecart', 3], ['item', 0]]
       .flatMap(([type, count]) => Array.from({ length: count }, (_, index) => `summon ${type} ${index % 7 * 3 - 9} -60 ${12 + Math.floor(index / 7) * 3}`)),
     'execute in minecraft:the_nether run summon strider 5 90 5'
   )
+  // The effects come after that: they end with a death.
+  await run(`admin backup ${alina}`, `damage ${alina} 1000 minecraft:lava`)
+  await sleep(1_500)
+  await run(`effect give ${alina} speed 600 1`, `effect give ${alina} night_vision infinite`, `effect give ${alina} haste 90`,
+    'clearinv Ben_K confirm', `admin restore ${alina} death enderchest`)
+  await sleep(500)
   await run('admin world event time night', 'admin world event weather thunder', 'admin world event border 800')
   players.Jonas_Mod.say('/staff')
   await sleep(500)
+  // Waits until he leaves staff mode.
+  players.Sarah_K.say('/admin restore Jonas_Mod last')
+  await sleep(500)
+  await sql(server, 'backups.sql', [
+    `UPDATE ua_inventory_backups SET created_at = created_at - ((SELECT MAX(id) FROM ua_inventory_backups) - id) * ${5 * HOUR}`,
+    `INSERT INTO ua_inventory_handouts (backup_id, ender_chest, slot, times, given_by, given_at) SELECT id, 0, 0, 1, 'Sarah_K', ${Date.now() - HOUR} ` +
+      `FROM ua_inventory_backups WHERE player_name = '${alina}' AND cause = 'DEATH' ORDER BY id DESC LIMIT 1`
+  ])
   await ensure(players.Sarah_K, 'vanish')
   // Two samples of the performance history, so that its page has averages.
   await sleep(11_000)

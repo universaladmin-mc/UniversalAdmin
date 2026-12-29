@@ -88,7 +88,7 @@ function exported (page, { pages }) {
 
 // --- HTML ---------------------------------------------------------------------
 
-const GROUP_NAMES = { 'main-menu': 'Main menu', 'audit-log': 'Audit log', extra: 'The same pages in other states' }
+const GROUP_NAMES = { 'main-menu': 'Main menu', 'audit-log': 'Audit log', backups: 'Inventory backups', extra: 'The same pages in other states' }
 
 function html (content, language) {
   const sections = content.groups.map(group => `<section id="${group.name}"><h2 >${escape(GROUP_NAMES[group.name] ?? group.name[0].toUpperCase() + group.name.slice(1))}</h2>

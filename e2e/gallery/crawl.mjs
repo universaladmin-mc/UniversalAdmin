@@ -21,6 +21,8 @@ const EVERY_VARIANT = new Set(['core:settings.section'])
 const EVERY_ENTRY = new Set(['core:settings.home', 'core:worlds.home'])
 /** How many entries of a list are opened: one of each kind, but no more than this. */
 const ENTRIES = 8
+/** Pages that show somebody's items as buttons: one item of each kind is enough here, too. */
+const ITEMS = new Set(['core:backups.detail'])
 /** On a confirmation only "cancel" is clicked. */
 const CONFIRMATION = 'core:internal.confirmation'
 const CANCEL = 15
@@ -295,8 +297,8 @@ export class Crawler {
       if (CHROME.has(slot) || (node.list && slot === PREVIOUS)) continue
       const item = node.items.find(candidate => candidate.slot === slot)
       if (!item || !plain(item.name).trim()) continue
-      if (node.list && slot >= 9 && slot < 45) {
-        const kind = `${item.item}|${item.name[0]?.color}${node.id === 'core:settings.section' ? '' : `|${item.lore.length}`}`
+      if ((node.list || ITEMS.has(node.id)) && slot >= 9 && slot < 45) {
+        const kind = ITEMS.has(node.id) ? item.lore.length : `${item.item}|${item.name[0]?.color}${node.id === 'core:settings.section' ? '' : `|${item.lore.length}`}`
         if (!EVERY_ENTRY.has(node.id) && (kinds.has(kind) || kinds.size >= ENTRIES)) continue
         kinds.set(kind, slot)
       }
@@ -361,5 +363,7 @@ function contents (page) {
 
 /** Dialogs share one class and one id; there it is the title that tells them apart. */
 export function kindOf (page) {
-  return page.id.startsWith('core:internal.') ? `${page.id}|${plain(page.title)}` : page.id
+  if (page.id.startsWith('core:internal.')) return `${page.id}|${plain(page.title)}`
+  // The inventory and the ender chest of a backup are two sides of one page.
+  return ITEMS.has(page.id) ? `${page.id}|${plain(page.title).replaceAll(new RegExp(NAMES.join('|'), 'g'), '@').replace(/\d+/g, '#')}` : page.id
 }
