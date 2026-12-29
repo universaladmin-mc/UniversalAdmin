@@ -6,6 +6,7 @@ import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.gui.AbstractGuiPage;
+import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiFramework;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -194,21 +196,24 @@ public final class AuditLogFilterPage extends AbstractGuiPage {
     private void promptActorName(Player viewer) {
         GuiTextInput.request(viewer, text("audit.gui.filter.enter-actor"), text("audit.gui.filter.enter-actor-label"), "",
                 text("gui.confirm"), text("gui.cancel"),
-                name -> find(ctx.services(), name.trim()).whenComplete((found, error) -> ctx.scheduler().runOnMainThread(() -> {
-                    if (!viewer.isOnline()) {
-                        return;
-                    }
-                    if (error != null || found.isEmpty()) {
-                        viewer.sendMessage(text("audit.gui.filter.actor-not-found"));
-                    } else {
-                        PlayerNames.remember(found.get().id(), found.get().name());
-                        GuiSession session = framework.sessions().sessionFor(viewer.getUniqueId());
-                        session.setAttribute(AuditLogListPage.ATTR_ACTOR_ID, found.get().id());
-                        AuditLogListPage.toFirstPage(session);
-                    }
-                    this.open(viewer);
-                })),
+                name -> {
+                    Consumer<Optional<PlayerRef>> next = GuiActions.ifStillThere(viewer, found -> showActor(viewer, found));
+                    find(ctx.services(), name.trim()).whenComplete((found, error) -> ctx.scheduler().runOnMainThread(
+                            () -> next.accept(error == null ? found : Optional.empty())));
+                },
                 () -> this.open(viewer));
+    }
+
+    private void showActor(Player viewer, Optional<PlayerRef> found) {
+        if (found.isEmpty()) {
+            viewer.sendMessage(text("audit.gui.filter.actor-not-found"));
+        } else {
+            PlayerNames.remember(found.get().id(), found.get().name());
+            GuiSession session = framework.sessions().sessionFor(viewer.getUniqueId());
+            session.setAttribute(AuditLogListPage.ATTR_ACTOR_ID, found.get().id());
+            AuditLogListPage.toFirstPage(session);
+        }
+        this.open(viewer);
     }
 
     static CompletableFuture<Optional<PlayerRef>> find(ServiceRegistry services, String name) {

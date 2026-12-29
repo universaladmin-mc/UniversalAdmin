@@ -104,42 +104,41 @@ suite('menus', ({ server, scenario }) => {
       assert.deepEqual(back, [], 'the page opened again by itself')
     }, { fixedIn: '2.2.0' })
 
-  scenario.knownBug('a page left while it still asks the database does not come back',
-    'some pages open when the database has answered, without checking whether somebody still waits for them', async () => {
-      const admin = await server.join('LeftTheQuestion', { op: true })
-      await server.join('AskedAbout')
-      const ways = {
-        'choosing a template': async () => {
-          await admin.open('/punish AskedAbout', t('moderation.gui.moderate.title', 'AskedAbout'))
-          return () => admin.menu.click(t('moderation.gui.moderate.template'))
-        },
-        'looking for a player in the audit log': async () => {
-          await admin.open('/admin', t('gui.main-menu.title'))
-          await admin.menu.open(t('menu.core.audit-log.name'), t('audit.gui.title'))
-          await admin.menu.open(t('audit.gui.filter.open'), t('audit.gui.filter.page-title'))
-          return async () => {
-            await admin.menu.click(t('audit.gui.filter.enter-actor'))
-            ;(await admin.asked(t('audit.gui.filter.enter-actor'))).submit({ value: 'NobodyKnowsMe' })
-          }
+  scenario('a page left while it still asks the database does not come back', async () => {
+    const admin = await server.join('LeftTheQuestion', { op: true })
+    await server.join('AskedAbout')
+    const ways = {
+      'choosing a template': async () => {
+        await admin.open('/punish AskedAbout', t('moderation.gui.moderate.title', 'AskedAbout'))
+        return () => admin.menu.click(t('moderation.gui.moderate.template'))
+      },
+      'looking for a player in the audit log': async () => {
+        await admin.open('/admin', t('gui.main-menu.title'))
+        await admin.menu.open(t('menu.core.audit-log.name'), t('audit.gui.title'))
+        await admin.menu.open(t('audit.gui.filter.open'), t('audit.gui.filter.page-title'))
+        return async () => {
+          await admin.menu.click(t('audit.gui.filter.enter-actor'))
+          ;(await admin.asked(t('audit.gui.filter.enter-actor'))).submit({ value: 'NobodyKnowsMe' })
         }
       }
-      const back = []
-      for (const [way, prepare] of Object.entries(ways)) {
-        const ask = await prepare()
-        await withSlowDatabase(async () => {
-          // Reading waits behind something that wants to write.
-          server.console('warn AskedAbout keeps the database busy')
-          await server.tick()
-          await ask()
-          await server.tick()
-          if (admin.menu.isOpen) await admin.menu.close()
-          assert.ok(!admin.menu.isOpen, way)
-        })
-        await sleep(3_000)
-        if (admin.menu.isOpen) back.push(`${way}: "${admin.menu.title}"`)
-      }
-      assert.deepEqual(back, [], 'a page opened by itself')
-    }, { fixedIn: '2.2.0' })
+    }
+    const back = []
+    for (const [way, prepare] of Object.entries(ways)) {
+      const ask = await prepare()
+      await withSlowDatabase(async () => {
+        // Reading waits behind something that wants to write.
+        server.console('warn AskedAbout keeps the database busy')
+        await server.tick()
+        await ask()
+        await server.tick()
+        if (admin.menu.isOpen) await admin.menu.close()
+        assert.ok(!admin.menu.isOpen, way)
+      })
+      await sleep(3_000)
+      if (admin.menu.isOpen) back.push(`${way}: "${admin.menu.title}"`)
+    }
+    assert.deepEqual(back, [], 'a page opened by itself')
+  })
 
   scenario('after a form, a choice, a confirmation or a teleport the page is there again', async () => {
     const admin = await server.join('BackOnPage', { op: true })
@@ -264,8 +263,13 @@ class Crawler {
   get menu () { return this.player.menu }
 
   async run () {
-    await this.#home()
-    await this.#visit([])
+    try {
+      await this.#home()
+      await this.#visit([])
+    } catch (error) {
+      error.message = `${error.message}\n  The last click was on ${this.last ?? 'nothing yet'}.`
+      throw error
+    }
   }
 
   report () {
@@ -325,11 +329,14 @@ class Crawler {
     const since = this.player.now()
     const title = this.menu.title
     this.clicks++
+    this.last = `"${name}" on ${[...path, title].join(' > ')}`
     this.player.form = null
     await this.menu.clickSlot(item.slot)
     const where = `after clicking "${name}" on ${[...path, title].join(' > ')}`
     await until(() => this.player.form || !this.menu.isOpen || this.menu.title !== title, { timeout: 400 }).catch(() => {})
     if (this.menu.isOpen) await until(() => this.menu.filled && !this.menu.item(this.t('gui.loading')), { message: `the page to load ${where}` })
+    // A button that closes the menu goes on, e.g. with a teleport - which would close the next menu, too. It says when it is done.
+    else if (!this.player.form) await until(() => this.player.saw(/./, since, 'system'), { timeout: 3_000 }).catch(() => {})
     for (const error of ['command.error.internal', 'gui.error', 'players.gui.action.error', 'moderation.gui.action.error', 'server.gui.action.error']) {
       assert.ok(!this.player.saw(this.t(error), since), `"${this.t(error)}" ${where}`)
       assert.ok(!this.menu.item(this.t(error)), `the page shows "${this.t(error)}" ${where}`)

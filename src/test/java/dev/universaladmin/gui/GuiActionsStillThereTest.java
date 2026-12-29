@@ -4,10 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.CraftingInventory;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** A slow database made a page the player had already left open again, over whatever they did since. */
@@ -16,6 +20,35 @@ class GuiActionsStillThereTest {
     private final Player viewer = mock(Player.class);
     private final GuiPage page = mock(GuiPage.class);
     private int opened;
+
+    @BeforeEach
+    void online() {
+        when(viewer.isOnline()).thenReturn(true);
+    }
+
+    @Test
+    void whatWasLoadedIsShownOnlyToWhoStillWaitsForIt() {
+        showing(window(page));
+        List<String> shown = new ArrayList<>();
+        Consumer<String> next = GuiActions.ifStillThere(viewer, (Consumer<String>) shown::add);
+
+        next.accept("a list");
+        showing(mock(Inventory.class));
+        next.accept("too late");
+
+        assertEquals(List.of("a list"), shown);
+    }
+
+    @Test
+    void nothingHappensForWhoLeftTheServer() {
+        showing(window(page));
+        Runnable next = next();
+        when(viewer.isOnline()).thenReturn(false);
+
+        next.run();
+
+        assertEquals(0, opened);
+    }
 
     @Test
     void whoWaitsOnThePageSeesItAgain() {
@@ -97,6 +130,21 @@ class GuiActionsStillThereTest {
         next.run();
 
         assertEquals(1, opened);
+    }
+
+    /** The next page is drawn into the same window, and the teleport closes that one. */
+    @Test
+    void aTeleportThatClosesAnotherPageDoesNotBringBackTheEarlierOne() {
+        GuiWindow window = window(page);
+        showing(window);
+        Runnable next = next();
+        GuiView mainMenu = new GuiView(mock(GuiPage.class), window);
+        when(window.current()).thenReturn(mainMenu);
+        nothingOpen();
+
+        next.run();
+
+        assertEquals(0, opened);
     }
 
     @Test

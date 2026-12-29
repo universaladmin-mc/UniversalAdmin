@@ -116,12 +116,27 @@ public final class GuiActions {
         };
     }
 
+    /** {@link #ifStillThere(Player, Runnable)} with what was loaded in the meantime. @since 2.2 */
+    public static <T> Consumer<T> ifStillThere(Player viewer, Consumer<T> afterwards) {
+        GuiView before = shown(viewer).orElse(null);
+        return loaded -> {
+            if (isStillThere(viewer, before)) {
+                afterwards.accept(loaded);
+            }
+        };
+    }
+
     private static boolean isStillThere(Player viewer, GuiView before) {
+        if (!viewer.isOnline()) {
+            return false;
+        }
         Optional<GuiView> now = shown(viewer);
         if (now.isPresent()) {
             return before != null && now.get().page() == before.page();
         }
-        return !hasContainerOpen(viewer) && (before == null || !before.wasLeft());
+        // Closed by a teleport: nothing says where they were by then but the window, which every page is drawn into.
+        return !hasContainerOpen(viewer)
+                && (before == null || !before.wasLeft() && before.window().current().page() == before.page());
     }
 
     private static Optional<GuiView> shown(Player viewer) {
