@@ -33,7 +33,7 @@ node e2e/gallery/run.mjs
 
 About half an hour for both languages: 16 minutes to find every page in the
 first one, 5 to go the same ways in the second, the rest for filling the
-server, the pages in other states and drawing. `--render` takes less than a
+server, the pages in other states and drawing. `--render` takes about a
 minute. Not part of the CI. Not at the same time as the end-to-end tests:
 they clear the folder of its server.
 
