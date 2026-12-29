@@ -53,7 +53,8 @@ suite('punishments', ({ server, scenario }) => {
 
   scenario('a muted player cannot reach others through commands either, until unmuted', async () => {
     const mod = await server.join('WhisperMod', { op: true })
-    const guest = await server.join('WhisperGuest')
+    // This is about the mute: six messages at once would be stopped as a flood.
+    const guest = await server.join('WhisperGuest', { permissions: ['chat.protection.bypass'] })
     const commands = ['me', 'msg WhisperMod', 'tell WhisperMod', 'w WhisperMod', 'minecraft:msg WhisperMod', 'minecraft:me']
     await mod.run('/mute WhisperGuest insults', t('moderation.result.mute', 'WhisperGuest', 'insults'))
     for (const command of commands) {
