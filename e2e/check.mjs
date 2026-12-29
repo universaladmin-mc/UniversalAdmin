@@ -25,5 +25,5 @@ for (const file of files) {
     if (process.env.GITHUB_ACTIONS) console.log(`::error file=${place},line=${line}::${text}`)
   }
 }
-console.log(found ? `${found} mistakes in ${files.length} files.` : `Checked ${files.length} files.`)
+console.log(found ? `${found} ${found === 1 ? 'mistake' : 'mistakes'} in ${files.length} files.` : `Checked ${files.length} files.`)
 process.exitCode = found ? 1 : 0
