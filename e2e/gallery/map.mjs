@@ -72,6 +72,12 @@ ${list(pages.filter(page => page.path.length && !page.items.some(item => item.sl
 
 ${list(pages.filter(page => page.back && !page.back.expected).map(page => `${page.number} ${plain(page.title)}, opened by ${way(page.path)}: ${page.back.closes ? 'closes the menu' : `to "${page.back.title}"`}`))}
 
+## Pages that could not be opened a second time
+
+What they are about was gone by then (cleared, moved up in its list), so their buttons were not tried.
+
+${list(pages.filter(page => page.unreachable).map(page => `${page.number} ${plain(page.title)} (${page.class})`))}
+
 ## Pages that lead nowhere else
 
 ${list(all.filter(found => found.to.size === 0).map(name))}

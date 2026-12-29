@@ -83,7 +83,7 @@ function exported (page, { pages }) {
   const { key, edges, items, title, path, ...rest } = page
   return { ...rest, title: plain(title), titleRich: title, reachedBy: ['/admin', ...path.map(step => step.label + (step.right ? ' (right-click)' : '') + (step.answers ? ' (form filled in)' : ''))],
     items: items.map(({ name, lore, ...item }) => ({ ...item, name: plain(name), lore: lore.map(plain), nameRich: name, loreRich: lore })),
-    leadsTo: edges?.map(edge => ({ ...edge, ...(typeof edge.to === 'number' && { page: plain(pages.find(other => other.number === edge.to).title) }) })) }
+    leadsTo: edges?.map(edge => ({ ...edge, ...(typeof edge.to === 'number' && { page: plain(pages.find(other => other.number === edge.to)?.title ?? []) }) })) }
 }
 
 // --- HTML ---------------------------------------------------------------------

@@ -27,7 +27,7 @@ const CANCEL = 15
 
 /** What is typed into the fields of a form before it is sent off, by the page it was opened from. */
 const ANSWERS = {
-  'core:players.online': { value: 'Mia' },
+  'core:players.online': { value: 'Tom' },
   'core:players.offline': { value: 'Ma' },
   'core:whitelist.add': { value: 'an', reason: 'Friend of the team', notes: 'Knows the rules', expiration: '30d' }
 }
@@ -347,7 +347,7 @@ export class Crawler {
     }
     for (const original of other.forms) {
       const seen = await this.walk(original.path).catch(() => null)
-      if (seen?.form) this.forms.push({ ...original, ...seen.form, path: seen.path })
+      if (seen?.form) this.forms.push({ ...original, ...seen.form, path: seen.path, submitted: { ...original.submitted, ...(original.submitted?.says && { says: ['an error (see the English page)'] }) } })
       else this.missing.push(`form "${plain(original.title)}"`)
     }
     return this
