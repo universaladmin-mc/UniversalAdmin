@@ -72,6 +72,8 @@ dated, versioned section below it (see
   absurd size are not read into the memory.
 - A version such as "3" is understood as 3.0.0. Before, any other version was taken for
   a newer one.
+- Some labels in the forms for the chat protection and the planned clean-up were
+  wider than their button, and the game moved them back and forth.
 
 ### For extension developers
 
