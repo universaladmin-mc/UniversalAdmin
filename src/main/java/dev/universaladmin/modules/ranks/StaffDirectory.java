@@ -147,6 +147,14 @@ public final class StaffDirectory {
         return counts;
     }
 
+    /**
+     * What is written down about {@code player}, without asking the server -
+     * a few seconds behind what they have right now, but for any thread.
+     */
+    Standing recorded(UUID player) {
+        return records(player).stream().map(StaffRecord::standing).reduce(Standing.NONE, Standing::counting);
+    }
+
     private Collection<StaffRecord> records(UUID player) {
         return known.getOrDefault(player, Map.of()).values();
     }

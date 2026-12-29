@@ -161,11 +161,17 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
       sets up a whole role
       ([ADR 0036](docs/architecture/decisions/0036-staff-ranks.md))
 
+## Done - 2.4.0
+
+- [x] **Schedule**: announcements, restarts, clean-ups, maintenance and
+      commands at set times, planned in the menu; staff can skip or postpone
+      the next run, and extensions can add kinds of tasks
+      ([ADR 0032](docs/architecture/decisions/0032-schedule.md))
+
 ## Next - 2.x
 
 New features release by release, no breaking changes.
 
-- [ ] **Schedule**: announcements, restarts and commands at set times
 - [ ] **Vault** as an official extension: balance and rank on the player
       profile
 - [ ] **CoreProtect** as an official extension: block lookups and rollbacks

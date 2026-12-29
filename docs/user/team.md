@@ -43,9 +43,9 @@ rank away, that takes up to ten seconds.
 | Rank | Permission | May, on top of what the lower ranks may |
 |---|---|---|
 | Helper | `uarank.helper` | Answer reports, warn, mute, kick, freeze, vanish, staff chat and notes, teleport to players, bring them and send them to somebody |
-| Moderator | `uarank.moderator` | Ban (also by address) and unban, punishment templates, staff mode, look into inventories and their backups, lock and clear the chat, read the audit log, add to the whitelist, move players in a network |
-| Admin | `uarank.admin` | Heal, gamemode, effects and everything else on the player page, edit inventories, restore backups, broadcasts, maintenance, restart, worlds, whole whitelist, performance, nicks, see IP addresses and `/admin ranks` |
-| Owner | `uarank.owner` | Settings, `/admin reload` and `/admin update`, shut the server down, maintenance and whitelist of the whole network, import punishments |
+| Moderator | `uarank.moderator` | Ban (also by address) and unban, punishment templates, staff mode, look into inventories and their backups, lock and clear the chat, read the audit log, add to the whitelist, move players in a network, see the schedule |
+| Admin | `uarank.admin` | Heal, gamemode, effects and everything else on the player page, edit inventories, restore backups, broadcasts, maintenance, restart, worlds, whole whitelist, performance, nicks, see IP addresses and `/admin ranks`, plan tasks in the [schedule](modules/schedule.md) |
+| Owner | `uarank.owner` | Settings, `/admin reload` and `/admin update`, shut the server down, maintenance and whitelist of the whole network, import punishments, planned console commands and tasks on other servers |
 
 Every permission of each rank is listed [below](#every-permission-of-each-rank).
 
@@ -133,8 +133,22 @@ A rank is a starting point. Everything else is up to the
 /lp group moderator permission set universaladmin.moderation.ipban false
 ```
 
-The rights of a rank stay as they are. When an update brings something new, it
-comes with its own permission and no rank gets it by itself - you decide.
+**An update never gives a rank more rights by itself.** When a new version
+brings something new, your ranks keep the permissions they had, and
+`/admin ranks` says so. If you want them to have the new ones as well, enter
+the version in `plugins/UniversalAdmin/config.yml` and restart the server:
+
+```yaml
+ranks:
+  rights-version: "2.4"
+```
+
+A server that starts with version 2.4 has it like that already. What came later
+than 2.3, and who gets it:
+
+| Since | Moderator | Admin | Owner |
+|---|---|---|---|
+| 2.4: [schedule](modules/schedule.md) | sees the tasks | creates, changes, runs, skips and postpones them - only what they may do by hand as well, so a restart, but no shutdown | also console commands (they stay off until `schedule.console-commands` is on), and tasks on other servers of a network |
 
 **`universaladmin.*`** gives every permission, but no rank. Whoever has only
 that is not protected, and cannot act against anybody with a rank - not even a
@@ -182,6 +196,13 @@ bot:
 On Discord a rank does not bring its rights along, so list both - and use
 `universaladmin.*` for everything: next to `*` a rank is not recognised.
 
+## Show the rank in the tab list or the chat
+
+With PlaceholderAPI and the [Placeholders extension](../extensions/placeholderapi.md)
+(UniversalAdmin 2.4, Placeholders 2.1): `%universaladmin_rank%` is `Moderator`,
+`%universaladmin_rank_id%` is `moderator`. Both are empty for staff who play
+under a nick, so the rank does not give them away.
+
 ## If you update from an older version
 
 - **Nothing changes by itself.** Nobody has a rank until you give one, nobody
@@ -189,6 +210,8 @@ On Discord a rank does not bring its rights along, so list both - and use
   same players as before.
 - **Operators are not protected yet**, unless they have a rank. We recommend
   that you [switch it on](#protect-operators).
+- **The ranks have the permissions of 2.3** until you
+  [raise that](#give-more-or-less), so nobody but operators sees the schedule.
 - The long permission lists from earlier versions of these docs still work.
   Give the group its rank, and you can remove them.
 
@@ -237,7 +260,9 @@ nobody switches it off in a menu. For the same reason
 
 ## Every permission of each rank
 
-Each rank has the permissions of the ranks above it in this list, too.
+Each rank has the permissions of the ranks above it in this list, too. The ones
+of the schedule are there since 2.4 - [after an update](#give-more-or-less) once
+you say so.
 
 **Helper**
 
@@ -295,6 +320,7 @@ universaladmin.audit.view
 universaladmin.whitelist.view
 universaladmin.whitelist.add
 universaladmin.network.send
+universaladmin.schedule.view
 ```
 
 **Admin**
@@ -353,6 +379,7 @@ universaladmin.performance.view
 universaladmin.performance.entity-clear
 universaladmin.audit.details
 universaladmin.network.alert
+universaladmin.schedule.manage
 ```
 
 **Owner**
@@ -365,6 +392,8 @@ universaladmin.server.shutdown
 universaladmin.server.maintenance.network
 universaladmin.whitelist.network
 universaladmin.moderation.import
+universaladmin.schedule.commands
+universaladmin.schedule.network
 ```
 
 Not in any rank: `universaladmin.reports.create`, because everybody has it, the

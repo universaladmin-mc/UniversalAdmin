@@ -33,6 +33,15 @@ class GuiLoreTest {
                 plain(GuiLore.wrap(Component.text("see https://example.org/a/long/address for more"), 12)));
     }
 
+    /** A console command can be one word of several hundred characters. */
+    @Test
+    void aWordThatWouldRunOffTheScreenIsBroken() {
+        assertEquals(List.of("give Steve", "x".repeat(42), "x".repeat(42), "x".repeat(16) + " 1"),
+                plain(GuiLore.wrap(Component.text("give Steve " + "x".repeat(100) + " 1"))));
+        assertEquals(List.of("x".repeat(42), "x".repeat(18) + "!"), plain(GuiLore.wrap(
+                Component.textOfChildren(Component.text("x".repeat(60), NamedTextColor.WHITE), Component.text("!")))));
+    }
+
     @Test
     void aLineBreakInTheTextStaysOne() {
         assertEquals(List.of("one", "", "two"), plain(GuiLore.wrap(Component.text("one\n\ntwo"))));

@@ -40,4 +40,9 @@ public enum StaffRank {
     public List<PermissionNode> rights() {
         return rights;
     }
+
+    /** The same on a server that has them as they were in {@code version}. */
+    List<PermissionNode> rights(RightsVersion version) {
+        return rights.stream().filter(right -> RankRights.SINCE.getOrDefault(right, RankRights.FIRST).compareTo(version) <= 0).toList();
+    }
 }

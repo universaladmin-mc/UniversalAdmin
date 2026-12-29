@@ -50,7 +50,11 @@ public final class ConfigCompletion {
                     "New: operators can be protected from staff who are not operators. It is switched OFF, so everybody can act against "
                             + "the same players as before.",
                     "Recommended. To switch it on: ranks.protect-operators: true in config.yml, then /admin reload. If you are not an "
-                            + "operator yourself, give yourself the permission uarank.owner first."));
+                            + "operator yourself, give yourself the permission uarank.owner first."),
+            new UpdateValue("ranks.rights-version", "2.3", "modules.ranks",
+                    "New: the schedule, for restarts, announcements and more at fixed times. An update gives nobody new permissions, so staff "
+                            + "who have theirs from a staff rank cannot use it yet; operators can.",
+                    "To add the permissions to the ranks: ranks.rights-version: \"2.4\" in config.yml, then restart the server."));
 
     private ConfigCompletion() {
     }

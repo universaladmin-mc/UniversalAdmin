@@ -19,6 +19,7 @@ import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.modules.performance.EntityGroup;
 import dev.universaladmin.modules.performance.EntityOverviewSnapshot;
 import dev.universaladmin.modules.performance.PerformanceSamplingService;
+import dev.universaladmin.modules.performance.PerformanceSamplingService.ClearPreview;
 import dev.universaladmin.modules.performance.action.ClearEntitiesAction;
 import dev.universaladmin.modules.performance.action.ClearEntitiesInput;
 import dev.universaladmin.scheduler.ImmediateScheduler;
@@ -27,6 +28,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.command.ConsoleCommandSender;
@@ -34,6 +36,7 @@ import org.bukkit.entity.EntityType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
@@ -53,7 +56,7 @@ class PerformanceCommandsTest {
         bukkit = Mockito.mockStatic(Bukkit.class);
         bukkit.when(Bukkit::getWorlds).thenReturn(List.of(spaced));
         bukkit.when(() -> Bukkit.getWorld("My World")).thenReturn(spaced);
-        when(sampling.previewClearCount(any(), any())).thenReturn(1234);
+        when(sampling.previewClear(any(), any())).thenReturn(new ClearPreview(1234, 0));
         when(sampling.entityOverview()).thenReturn(EntityOverviewSnapshot.EMPTY);
         when(executor.execute(any(), any(), any())).thenReturn(CompletableFuture.completedFuture(ActionResult.success(1)));
     }
@@ -82,7 +85,7 @@ class PerformanceCommandsTest {
         command.execute(invocation("clear", "zombie", "My", "World"));
 
         verify(executor, never()).execute(any(), any(), any());
-        verify(sampling).previewClearCount(Set.of(EntityType.ZOMBIE), "My World");
+        verify(sampling).previewClear(Set.of(EntityType.ZOMBIE), "My World");
         // the count, and how to go on
         verify(console, times(2)).sendMessage(any(Component.class));
     }
@@ -93,6 +96,17 @@ class PerformanceCommandsTest {
 
         verify(executor).execute(eq(ClearEntitiesAction.ID), any(), eq(new ClearEntitiesInput(EntityGroup.MONSTERS.types(), null)));
         assertTrue(command.complete(invocation("clear", "")).containsAll(List.of("all", "items", "monsters", "animals", "minecarts")));
+    }
+
+    @Test
+    void thePreviewSaysHowManyMonstersWouldNeverDespawn() {
+        when(sampling.previewClear(any(), any())).thenReturn(new ClearPreview(1234, 56));
+        command.execute(invocation("clear", "zombie", "My", "World"));
+
+        ArgumentCaptor<Component> lines = ArgumentCaptor.forClass(Component.class);
+        verify(console, times(3)).sendMessage(lines.capture());
+        assertTrue(lines.getAllValues().stream().map(PlainTextComponentSerializer.plainText()::serialize)
+                .anyMatch(line -> line.contains("would never despawn: 56")), lines.getAllValues()::toString);
     }
 
     @Test

@@ -11,6 +11,7 @@ import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.modules.performance.EntityGroup;
 import dev.universaladmin.modules.performance.PerformancePermissions;
+import dev.universaladmin.modules.performance.PerformanceSamplingService.ClearPreview;
 import dev.universaladmin.modules.performance.action.ClearEntitiesAction;
 import dev.universaladmin.modules.performance.action.ClearEntitiesInput;
 import java.util.ArrayList;
@@ -74,14 +75,19 @@ public final class PerformanceEntityOverviewPage extends AbstractGuiPage {
         String key = "performance.gui.entities.group." + group.id();
         List<Component> lore = new ArrayList<>(wrapped(key + ".lore"));
         lore.addAll(wrapped(key + ".stays"));
-        GuiButton button = GuiButton.of(GuiItem.of(icon(group), text(key + ".name", count), lore), click -> ask(click.viewer(), group, count));
+        GuiButton button = GuiButton.of(GuiItem.of(icon(group), text(key + ".name", count), lore), click -> ask(click.viewer(), group));
         return count > 0 ? button : button.unavailable(text("performance.gui.entities.nothing-to-clear"));
     }
 
-    private void ask(Player viewer, EntityGroup group, int count) {
+    /** Counted again: the page may have been open for a while. */
+    private void ask(Player viewer, EntityGroup group) {
+        ClearPreview preview = ctx.samplingService().previewClear(group.types(), null);
+        int count = preview.count();
         String key = "performance.gui.entities.group." + group.id();
         ConfirmationDialog.Builder question = ConfirmationDialog.ask(text(key + ".ask", count));
-        question.line(text(key + ".lore")).line(text(key + ".stays")).line(text("performance.gui.entities.forever"))
+        question.line(text(key + ".lore")).line(text(key + ".stays"));
+        PerformanceGuiActions.warnOfLasting(question, preview, messages);
+        question.line(text("performance.gui.entities.forever"))
                 .danger(ConfirmationDialog.DangerLevel.DANGEROUS).icon(icon(group))
                 .confirmLabel(text("performance.gui.entities.clear-confirm", count))
                 .open(viewer, framework, messages, confirmed -> PerformanceGuiActions.<ClearEntitiesInput>runAction(ctx, viewer, ClearEntitiesAction.ID,

@@ -39,6 +39,9 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
     /** Under what an entry stores the server it happened on, in a network. */
     static final String SERVER = "server";
 
+    /** Of a long value; about as much as fits below an item on a small screen. */
+    private static final int MOST_LINES = 14;
+
     private final AuditLogGuiContext ctx;
     private final AuditEvent event;
 
@@ -173,7 +176,17 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
                 : GuiItem.playerHead(Bukkit.getOfflinePlayer(player), label, List.of(Component.text(player.toString(), NamedTextColor.DARK_GRAY)));
     }
 
+    /** A value may be a whole text, such as the one of a deleted note: in the chat if it does not fit on the screen. */
     private GuiButton fact(Material material, String key, String value) {
-        return GuiButton.display(GuiItem.of(material, text(key), GuiLore.wrap(Component.text(value, NamedTextColor.WHITE))));
+        List<Component> lines = GuiLore.wrap(Component.text(value.replaceAll("\\R", "\n"), NamedTextColor.WHITE));
+        if (lines.size() <= MOST_LINES) {
+            return GuiButton.display(GuiItem.of(material, text(key), lines));
+        }
+        List<Component> shown = new ArrayList<>(lines.subList(0, MOST_LINES));
+        shown.add(text("audit.gui.show-all", lines.size() - MOST_LINES));
+        return GuiButton.of(GuiItem.of(material, text(key), shown), click -> {
+            click.close();
+            click.viewer().sendMessage(Component.text(value));
+        });
     }
 }

@@ -60,6 +60,7 @@ public final class RanksCommand extends BaseAdminCommand {
         }
         RankTexts.operators(messages, settings.get(RanksSettings.PROTECT_OPERATORS))
                 .forEach(line -> invocation.send(ComponentMessages.render(line)));
+        RankTexts.olderRights(messages, RanksSettings.rightsVersion(settings)).forEach(line -> invocation.send(ComponentMessages.render(line)));
         RankTexts.advice(messages, staff).forEach(line -> invocation.send(ComponentMessages.render(line)));
         invocation.line("ranks.list.how-owner", StaffRank.OWNER.node().value());
         invocation.line("ranks.list.how-why");

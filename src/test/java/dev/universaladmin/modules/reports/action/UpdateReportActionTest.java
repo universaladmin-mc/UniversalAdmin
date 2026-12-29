@@ -1,7 +1,9 @@
 package dev.universaladmin.modules.reports.action;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -61,6 +63,21 @@ class UpdateReportActionTest {
 
         verify(lobby).notifyPlayer(eq(reporter), any());
         verify(survival).notifyPlayer(eq(reporter), any());
+        // Whoever reported a nick must not learn who is behind it: neither here nor on a server that still runs an older version.
+        verify(network).publish(eq(UpdateReportAction.NETWORK_TOPIC), argThat(sent -> !sent.containsValue("Griefer")));
+    }
+
+    @Test
+    void theReporterRecognisesTheReportByWhatTheyWrote() {
+        assertEquals("griefing", UpdateReportAction.quoted(report("griefing")));
+        String sixty = "a".repeat(60);
+        assertEquals(sixty, UpdateReportAction.quoted(report(sixty)));
+        assertEquals("a".repeat(59) + "...", UpdateReportAction.quoted(report("a".repeat(59) + " and so on")));
+        assertEquals("\uD83D\uDE00".repeat(60) + "...", UpdateReportAction.quoted(report("\uD83D\uDE00".repeat(61))), "no half emoji");
+    }
+
+    private static Report report(String reason) {
+        return Report.open(UUID.randomUUID(), "Steve", UUID.randomUUID(), "Griefer", reason, null, null, null, null, null, Instant.now());
     }
 
     private static UpdateReportAction action(ReportService reports, SettingsService settings, NotificationService notifications,

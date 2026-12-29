@@ -12,6 +12,7 @@ import dev.universaladmin.localization.GameNames;
 import dev.universaladmin.modules.performance.EntityPlaces;
 import dev.universaladmin.modules.performance.EntityTypeCount;
 import dev.universaladmin.modules.performance.PerformancePermissions;
+import dev.universaladmin.modules.performance.PerformanceSamplingService.ClearPreview;
 import dev.universaladmin.modules.performance.action.ClearEntitiesAction;
 import dev.universaladmin.modules.performance.action.ClearEntitiesInput;
 import dev.universaladmin.modules.performance.action.TeleportToEntitiesAction;
@@ -109,21 +110,24 @@ public final class PerformanceEntityPlacesPage extends AbstractListGuiPage<Entit
             return;
         }
         Object name = GameNames.arg(GameNames.entity(type));
-        int count = ctx.samplingService().previewClearCount(EnumSet.of(type), null);
+        int count = ctx.samplingService().previewClear(EnumSet.of(type), null).count();
         GuiButton remove = GuiButton.of(GuiItem.of(Material.LAVA_BUCKET, text("performance.gui.places.remove", count, name),
-                wrapped("performance.gui.entities.stays")), click -> ask(click.viewer(), count));
+                wrapped("performance.gui.entities.stays")), click -> ask(click.viewer()));
         context.view().place(GuiLayout.TOOL_LEFT_1, ctx.samplingService().isProtected(type)
                 ? remove.unavailable(text("performance.gui.entities.protected"))
                 : count == 0 ? remove.unavailable(text("performance.gui.places.all-stay")) : remove, context.viewer());
     }
 
-    private void ask(Player viewer, int count) {
+    /** Counted again: the page may have been open for a while. */
+    private void ask(Player viewer) {
+        ClearPreview preview = ctx.samplingService().previewClear(EnumSet.of(type), null);
         Object name = GameNames.arg(GameNames.entity(type));
-        ConfirmationDialog.ask(text("performance.gui.entities.clear-type", name))
-                .line(text("performance.gui.entities.clear-type-confirm", count, name))
-                .line(text("performance.gui.entities.stays"))
+        ConfirmationDialog.Builder question = ConfirmationDialog.ask(text("performance.gui.entities.clear-type", name))
+                .line(text("performance.gui.entities.clear-type-confirm", preview.count(), name));
+        PerformanceGuiActions.warnOfLasting(question, preview, messages);
+        question.line(text("performance.gui.entities.stays"))
                 .danger(ConfirmationDialog.DangerLevel.DANGEROUS).icon(PerformanceIcons.of(type))
-                .confirmLabel(text("performance.gui.entities.clear-confirm", count))
+                .confirmLabel(text("performance.gui.entities.clear-confirm", preview.count()))
                 .open(viewer, framework, messages, confirmed -> PerformanceGuiActions.<ClearEntitiesInput>runAction(
                         ctx, viewer, ClearEntitiesAction.ID, new ClearEntitiesInput(EnumSet.of(type), null), () -> this.open(viewer)));
     }

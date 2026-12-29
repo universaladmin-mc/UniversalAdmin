@@ -34,16 +34,17 @@ class ModuleMenuTest {
     private static final PermissionNode OTHER = PermissionNode.of("tickets.other");
 
     /** Permissions on a main page that nobody can use on their own, and why. */
-    private static final Map<String, String> NEEDS_ANOTHER = Map.of(
-            "universaladmin.whitelist.network", "comes on top of the permission for the change",
-            "universaladmin.ranks.forget", "acts on the list that needs ranks.view",
-            "universaladmin.nick.others", "acts on the list that needs nick.see",
-            "universaladmin.moderation.view", "moderation.use is the permission for this page",
-            "universaladmin.moderation.vanish", "the main menu has the switch, too",
-            "universaladmin.moderation.godmode", "the main menu has the switch, too",
-            "universaladmin.moderation.collision", "the main menu has the switch, too",
-            "universaladmin.moderation.staffmode", "the main menu has the switch, too",
-            "universaladmin.backups.create", "acts on the player whose list is open");
+    private static final Map<String, String> NEEDS_ANOTHER = Map.ofEntries(
+            Map.entry("universaladmin.whitelist.network", "comes on top of the permission for the change"),
+            Map.entry("universaladmin.ranks.forget", "acts on the list that needs ranks.view"),
+            Map.entry("universaladmin.nick.others", "acts on the list that needs nick.see"),
+            Map.entry("universaladmin.schedule.manage", "acts on the list that needs schedule.view"),
+            Map.entry("universaladmin.moderation.view", "moderation.use is the permission for this page"),
+            Map.entry("universaladmin.moderation.vanish", "the main menu has the switch, too"),
+            Map.entry("universaladmin.moderation.godmode", "the main menu has the switch, too"),
+            Map.entry("universaladmin.moderation.collision", "the main menu has the switch, too"),
+            Map.entry("universaladmin.moderation.staffmode", "the main menu has the switch, too"),
+            Map.entry("universaladmin.backups.create", "acts on the player whose list is open"));
 
     @Test
     void onePermissionOpensAsBefore() {

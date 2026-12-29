@@ -114,6 +114,9 @@ takes - the one the form starts with, and the one of `/admin server restart`
 without a time. With `server.countdown.enabled: false` both are "at once",
 with one final message.
 
+A restart every night, with warnings of its own, is a task of the
+[Schedule](schedule.md) module; it uses the same countdown.
+
 **Shutdown** calls `Bukkit.shutdown()` - always works, no platform caveats.
 
 **Restart limitations.** "Restart" calls `Server#restart()`, Paper/Spigot's

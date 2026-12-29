@@ -26,6 +26,12 @@ suite('nick', ({ server, scenario }) => {
     await guest.run('/nick list', /./)
     assert.ok(!guest.saw('RealStar', early))
 
+    // Whoever reports the nick is told what came of it, not who it was.
+    await guest.run('/report Moonlight sings too loud', t('reports.filed', 'Moonlight'))
+    await server.command('admin reports resolve 1', t('reports.resolved', 1, 'RealStar'))
+    await guest.sees(t('reports.notify.reporter-resolved', 'sings too loud'), { since: early })
+    assert.ok(!guest.saw('RealStar', early), 'the report gave the real name away')
+
     await star.run('/unnick', t('nick.cleared', 'Moonlight'))
     await until(() => guest.lists('RealStar') && !guest.lists('Moonlight'), { message: 'the real name to be back' })
   })

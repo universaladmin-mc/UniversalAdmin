@@ -26,10 +26,18 @@ who may act against whom. This is the first answer that comes with the plugin.
   nobody is ever given, `uarank.every-permission`, and counts as an operator.
   Whether a rank was given next to it shows in the list of permissions the
   player was given by name.
-- **The rights are closed.** Servers install updates on their own. If a rank got
-  the permission of every new feature, an update would hand out rights the owner
-  has not seen. A test fails when a permission is in no rank and not on the list
-  of those left out.
+- **An update gives no rank a right.** Servers install updates on their own. If
+  a rank got the permission of every new feature, an update would hand out rights
+  the owner has not seen. A test fails when a permission is in no rank and not on
+  the list of those left out.
+- **The owner says from which version the rights are** (2.4,
+  `ranks.rights-version`). Without that, every new feature would be missing in
+  the ranks for good, also on a server that starts today, and the ranks would be
+  worth less with each version. Every right added since 2.3 is listed with its
+  version; a new server begins with the newest, an existing `config.yml` gets
+  "2.3" and keeps what it has through later updates (`ConfigCompletion`, as for
+  the operators below). The console says it once, `/admin ranks` and the menu
+  page as long as something is missing. A value nobody can read counts as 2.3.
 - **The order** is helper, moderator, admin, operator, owner. The owner is above
   operators, or giving oneself the highest rank would mean to be below one's own
   operators.
