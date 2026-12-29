@@ -8,8 +8,8 @@ import dev.universaladmin.modules.settings.SettingsPermissions;
 import dev.universaladmin.modules.settings.gui.SettingsGuiContext;
 import dev.universaladmin.modules.settings.gui.SettingsHomePage;
 import dev.universaladmin.settings.SetSettingAction;
-import dev.universaladmin.settings.SettingChange;
 import dev.universaladmin.settings.SettingDefinition;
+import dev.universaladmin.settings.SettingTexts;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -51,7 +51,7 @@ public final class SettingsCommand extends BaseAdminCommand {
             case "list" -> list(invocation, invocation.arg(1).orElse(null));
             case "get" -> withDefinition(invocation, definition -> invocation.reply("commands.settings.value",
                     definition.key().configPath(), ctx.settings().display(definition), formatDefault(definition),
-                    SettingsGuiContext.description(invocation.messages(), definition)));
+                    SettingTexts.description(invocation.messages(), definition)));
             case "set" -> {
                 if (invocation.argCount() < 3) {
                     invocation.usage(this);

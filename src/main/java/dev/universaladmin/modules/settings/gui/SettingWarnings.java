@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.settings.gui;
 
+import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import java.util.Optional;
 
@@ -22,11 +23,15 @@ final class SettingWarnings {
         String entry = "settings.entry." + path;
         if ("false".equalsIgnoreCase(newValue)) {
             // Switching a whole feature off: its description says what is gone then.
-            String off = SettingsGuiContext.localizedOr(messages, entry + (path.startsWith(MODULES) ? ".description" : ".warning-off"), null);
-            if (off != null) {
-                return Optional.of(off);
+            Optional<String> off = text(messages, entry + (path.startsWith(MODULES) ? ".description" : ".warning-off"));
+            if (off.isPresent()) {
+                return off;
             }
         }
-        return Optional.ofNullable(SettingsGuiContext.localizedOr(messages, entry + ".warning", null));
+        return text(messages, entry + ".warning");
+    }
+
+    private static Optional<String> text(MessageService messages, String key) {
+        return Optional.of(MessageKey.of(key)).filter(messages::has).map(messages::get);
     }
 }

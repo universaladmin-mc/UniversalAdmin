@@ -59,7 +59,7 @@ class SettingsCommandTest {
         ActionExecutor executor = mock(ActionExecutor.class);
         ImmediateScheduler scheduler = new ImmediateScheduler();
         SettingsCommand command = new SettingsCommand(
-                new SettingsGuiContext(mock(GuiFramework.class), messages, scheduler, executor, settings, registry), mock(GuiRegistry.class));
+                new SettingsGuiContext(mock(GuiFramework.class), messages, scheduler, executor, settings, registry, mock(GuiRegistry.class)), mock(GuiRegistry.class));
         ConsoleCommandSender console = mock(ConsoleCommandSender.class);
 
         try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {

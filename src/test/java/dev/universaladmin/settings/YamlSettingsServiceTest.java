@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -162,6 +163,30 @@ class YamlSettingsServiceTest {
         org.junit.jupiter.api.Assertions.assertTrue(change.pendingRestart());
         assertEquals(3306, service.get(port));
         assertEquals(3307, config.getInt("port"));
+    }
+
+    /** The menu lists it, and a second click on the switch turns the choice around, not the value in use. */
+    @Test
+    void whatWaitsForARestartIsKnownUntilItIsTakenBack() throws SettingParseException {
+        YamlConfiguration config = configOf("database:\n  host: localhost\n");
+        SettingRegistry registry = registryWithDefaults();
+        SettingKey<String> password = SettingKey.of("core", "database.password");
+        registry.register(SettingDefinition.builder(password, SettingTypes.STRING, "").requiresRestart(true).sensitive(true).build());
+        YamlSettingsService service = new YamlSettingsService(registry, () -> config, Logger.getLogger("test"));
+        assertEquals(List.of(), service.waitingForRestart());
+
+        service.set("database.host", "db.example");
+        service.set("gui.page-size", "27");
+        SettingChange waiting = service.waitingForRestart().getFirst();
+        assertEquals(1, service.waitingForRestart().size());
+        assertEquals(List.of("database.host", "localhost", "db.example"),
+                List.of(waiting.definition().key().configPath(), waiting.oldValue(), waiting.newValue()));
+
+        service.set("database.host", "localhost");
+        assertEquals(List.of(), service.waitingForRestart());
+
+        config.set("database.password", "secret");
+        assertEquals("******", service.waitingForRestart().getFirst().newValue());
     }
 
     @Test

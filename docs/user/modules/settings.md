@@ -5,15 +5,33 @@ can be changed in-game. No more hunting through `config.yml`.
 
 ## In-game
 
-`/admin` → **Settings** (`universaladmin.settings.manage`) shows one button
-per section (`moderation`, `reports`, `chat`, `telemetry`, ...). Inside a
-section every setting shows its current value, default and description:
+`/admin` → **Settings** (`universaladmin.settings.manage`) is sorted by what
+you want to do, not by the sections of `config.yml`:
 
-- **Booleans** toggle on click.
-- **Choices** (e.g. the database type) open a list of valid values.
-- **Everything else** opens a text prompt pre-filled with the current value
-  (lists are comma-separated: `30m, 1h, 1d`).
-- **Right-click** resets a setting to its default.
+| Row | What is there |
+|---|---|
+| Important | Language, features on/off, updates, short commands |
+| Players & team | Punishments, freezing, vanish & staff mode, alt accounts, reports, chat, chat protection, nick |
+| Server | Restart, maintenance, performance warnings, menus, lists, inventory backups |
+| For experts | Database, network, audit log, statistics |
+| Extensions | One button per extension that has settings |
+
+A button that belongs to a feature you switched off stays where it is, grey,
+and says so. **Waiting for a restart** in the top right lists what was
+changed but does not apply yet, with the value now and the one after the
+restart; a click takes the change back.
+
+Every setting has a name in your language, its value next to it, and below
+it what it is for, the default if it is another one, and the path in
+`config.yml`:
+
+- **On/off** switches on click: a lime dye is on, a grey one off.
+- **Choices** (the language, the type of database) open a list.
+- **Everything else** opens a form with the current value. Lists are
+  separated by commas or lines: `30m, 1h, 1d`. If something does not fit,
+  the form comes back with what you typed and says why. The box **Back to
+  the default** is there, too.
+- **Right-click** also puts a setting back to its default.
 
 Three changes ask first and say what they mean: **another database** (it
 starts empty, nothing is taken along), **switching the audit log off** and
@@ -27,8 +45,8 @@ would do nothing: `maintenance.enabled` is only what a fresh installation
 starts with (maintenance is switched on the Server page), and `web.enabled`
 is reserved.
 
-Invalid input is rejected with the reason ("must be between 1 and 100") -
-nothing is written then.
+Input that does not fit is rejected with the reason - nothing is written
+then.
 
 ## Chat and console
 
@@ -47,9 +65,9 @@ every valid value.
 
 - The new value is written to `config.yml` - **comments and every other
   key are kept** - and applied immediately.
-- Settings marked **"requires a restart"** (database connection, module
-  toggles, timers) are saved right away but only take effect after the next
-  restart; the GUI and the command say so.
+- Settings that **need a restart** (database connection, features on/off,
+  timers) are saved right away but only take effect after the next restart;
+  the menu and the command say so.
 - **Sensitive** settings (the database password) are never shown and can
   only be changed in the file.
 - Every change is recorded in the audit log with the old and new value.

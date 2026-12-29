@@ -2,7 +2,7 @@ package dev.universaladmin.modules.settings.gui;
 
 import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.gui.GuiFramework;
-import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.gui.GuiRegistry;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
@@ -22,7 +22,8 @@ public record SettingsGuiContext(
         TaskScheduler scheduler,
         ActionExecutor actionExecutor,
         SettingsService settings,
-        SettingRegistry registry) {
+        SettingRegistry registry,
+        GuiRegistry pages) {
 
     /**
      * Not offered in the menu and the command's list, because changing them
@@ -33,27 +34,19 @@ public record SettingsGuiContext(
     private static final Set<String> HIDDEN = Set.of("config-version",
             CoreSettings.MAINTENANCE_ENABLED.configPath(), CoreSettings.WEB_ENABLED.configPath());
 
+    /** What is offered in the menu, in the order it was registered. */
+    List<SettingDefinition<?>> offered() {
+        return registry.all().stream().filter(definition -> !HIDDEN.contains(definition.key().configPath())).toList();
+    }
+
     /** Every registered setting grouped by the first segment of its config path ({@code gui}, {@code moderation}, ...). */
     public Map<String, List<SettingDefinition<?>>> sections() {
         Map<String, List<SettingDefinition<?>>> sections = new TreeMap<>();
-        for (SettingDefinition<?> definition : registry.all()) {
-            if (HIDDEN.contains(definition.key().configPath())) {
-                continue;
-            }
+        for (SettingDefinition<?> definition : offered()) {
             sections.computeIfAbsent(sectionOf(definition), ignored -> new java.util.ArrayList<>()).add(definition);
         }
         sections.values().forEach(list -> list.sort(java.util.Comparator.comparing(d -> d.key().configPath())));
         return sections;
-    }
-
-    /** What the setting is for, in the language of {@code messages}; its own (English) description if that has no text for it. */
-    public static String description(MessageService messages, SettingDefinition<?> definition) {
-        return localizedOr(messages, "settings.entry." + definition.key().configPath() + ".description", definition.description());
-    }
-
-    static String localizedOr(MessageService messages, String key, String fallback) {
-        MessageKey messageKey = MessageKey.of(key);
-        return messages.has(messageKey) ? messages.get(messageKey) : fallback;
     }
 
     public static String sectionOf(SettingDefinition<?> definition) {

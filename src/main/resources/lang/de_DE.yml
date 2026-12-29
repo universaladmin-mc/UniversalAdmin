@@ -1818,12 +1818,12 @@ settings:
   entry:
     audit:
       enabled:
-        name: "Audit-Log"
+        name: "Protokoll"
         description: "Aufzeichnen, wer was gemacht hat."
         warning-off: "Ab dann kann niemand mehr nachsehen, wer was gemacht hat. Was schon aufgezeichnet ist, bleibt."
       retention-days:
-        name: "Audit-Log behalten"
-        description: "Tage, die das Audit-Log behält. 0: für immer."
+        name: "Tage im Protokoll"
+        description: "Ältere Einträge werden gelöscht. 0: Es wird nie etwas gelöscht."
     backups:
       interval:
         name: "Regelmäßige Sicherungen"
@@ -1840,31 +1840,31 @@ settings:
           description: "So lange wartet eine Wiederherstellung nach dem Beitritt. Mehr, falls ein Plugin Inventare zwischen Servern teilt und sie langsam lädt."
       keep:
         death:
-          name: "Sicherungen: Tod"
+          name: "Sicherungen beim Tod"
           description: "Wie viele pro Spieler bleiben (0: es werden keine gemacht)."
         quit:
-          name: "Sicherungen: Verlassen"
+          name: "Sicherungen beim Verlassen"
           description: "Wie viele pro Spieler bleiben (0: es werden keine gemacht)."
         join:
-          name: "Sicherungen: Beitritt"
+          name: "Sicherungen beim Beitreten"
           description: "Wie viele pro Spieler bleiben (0: es werden keine gemacht)."
         world-change:
-          name: "Sicherungen: Weltwechsel"
+          name: "Sicherungen beim Weltwechsel"
           description: "Wie viele pro Spieler bleiben (0: es werden keine gemacht)."
         interval:
-          name: "Sicherungen: regelmäßig"
+          name: "Regelmäßige Sicherungen behalten"
           description: "Wie viele pro Spieler bleiben (0: es werden keine gemacht)."
         before-clear:
-          name: "Sicherungen: vor dem Leeren"
+          name: "Sicherungen vor dem Leeren"
           description: "Bevor das Team ein Inventar leert: wie viele pro Spieler bleiben (0: es werden keine gemacht)."
         before-staff-mode:
-          name: "Sicherungen: vor dem Staff-Modus"
+          name: "Sicherungen vor dem Staff-Modus"
           description: "Wie viele pro Spieler bleiben (0: es werden keine gemacht)."
         before-restore:
-          name: "Sicherungen: vor einer Wiederherstellung"
+          name: "Sicherungen vor dem Zurückgeben"
           description: "Damit lässt sich eine falsche Wiederherstellung rückgängig machen: wie viele pro Spieler bleiben (0: es werden keine gemacht)."
         manual:
-          name: "Sicherungen: von Hand"
+          name: "Sicherungen von Hand"
           description: "Wie viele pro Spieler bleiben."
     chat:
       clear-lines:
@@ -2082,21 +2082,27 @@ settings:
         description: "Verschlüsselt mit der Datenbank verbinden."
       type:
         name: "Datenbank"
-        description: "sqlite (eine Datei, nichts einzurichten) oder mysql (auch MariaDB, nötig fürs Netzwerk)."
+        description: "SQLite ist eine Datei und braucht nichts. MySQL oder MariaDB brauchen einen Server und sind fürs Netzwerk nötig."
         warning: "Braucht einen eingerichteten MySQL- oder MariaDB-Server. Die andere Datenbank fängt leer an: Bans, Notizen, Meldungen und alles andere werden nicht mitgenommen."
+        value:
+          sqlite: "SQLite (eine Datei)"
+          mysql: "MySQL / MariaDB"
       username:
         name: "Datenbank-Benutzer"
         description: "Der Benutzer, mit dem sich UniversalAdmin anmeldet."
       when-login-check-fails:
         name: "Login ohne Datenbank"
-        description: "Die Datenbank antwortet nicht, niemand weiß also, wer gebannt ist: Login vorerst ablehnen (refuse) oder erlauben (allow)."
+        description: "Die Datenbank antwortet nicht, niemand weiß also, wer gebannt ist: vorerst alle ablehnen oder alle hereinlassen."
+        value:
+          refuse: "ablehnen"
+          allow: "hereinlassen"
     general:
       per-player-language:
         name: "Sprache pro Spieler"
         description: "Menüs und Nachrichten in der Sprache des Spiels jedes Spielers, wenn UniversalAdmin sie hat."
       language:
         name: "Sprache"
-        description: "Die Sprache aller Texte, z. B. de_DE oder en_US."
+        description: "Die Sprache aller Texte."
     gui:
       confirmations:
         name: "Vor riskanten Klicks fragen"
@@ -2109,8 +2115,8 @@ settings:
         name: "Wartung"
         description: "Nur Berechtigte können joinen."
       kick-message:
-        name: "Wartungs-Nachricht"
-        description: "Was andere sehen, wenn sie während der Wartung joinen wollen."
+        name: "Text bei Wartung"
+        description: "Was Spieler lesen, die während der Wartung nicht beitreten können."
     moderation:
       alts:
         enabled:
@@ -2118,7 +2124,7 @@ settings:
           description: "Findet Accounts mit derselben Adresse (gespeichert wird nur ein Hash)."
         notify-staff:
           name: "Zweitaccounts Gebannter melden"
-          description: "Das Team erfährt, wenn jemand mit der Adresse eines gebannten Accounts joint."
+          description: "Das Team erfährt, wenn jemand mit der Adresse eines gebannten Accounts beitritt."
         refuse-banned-alts:
           name: "Zweitaccounts Gebannter abweisen"
           description: "Wer die Adresse eines gebannten Accounts teilt, kommt nicht rein."
@@ -2127,7 +2133,7 @@ settings:
           description: "Wie lange eine Login-Adresse für die Erkennung gemerkt wird."
       durations:
         presets:
-          name: "Vorgegebene Dauern"
+          name: "Dauern zur Auswahl"
           description: "Dauern zur Auswahl bei zeitlichen Strafen, neben eigener Angabe."
       expiry:
         date-pattern:
@@ -2138,105 +2144,112 @@ settings:
           description: "Hinter jedem Datum die Zeitzone des Servers zeigen."
       freeze:
         block-commands:
-          name: "Eingefroren: keine Befehle"
+          name: "Keine Befehle für Eingefrorene"
           description: "Eingefrorene können keine Befehle benutzen."
         block-interaction:
-          name: "Eingefroren: nicht interagieren"
+          name: "Nichts benutzen als Eingefrorener"
           description: "Eingefrorene können keine Blöcke oder Items benutzen."
         block-inventory:
-          name: "Eingefroren: kein Inventar"
+          name: "Inventar gesperrt für Eingefrorene"
           description: "Eingefrorene können keine Items im Inventar verschieben."
         block-movement:
-          name: "Eingefroren: nicht bewegen"
+          name: "Kein Bewegen für Eingefrorene"
           description: "Eingefrorene können sich nicht bewegen (umsehen geht)."
         block-teleport:
-          name: "Eingefroren: keine Teleports"
+          name: "Kein Teleport für Eingefrorene"
           description: "Eingefrorene können nicht teleportiert werden."
         show-title:
-          name: "Eingefroren: Titel"
+          name: "Titel für Eingefrorene"
           description: "Eingefrorene sehen einen Titel, bis sie frei sind."
         staff-marker:
-          name: "Eingefroren: Marker fürs Team"
+          name: "Zeichen über Eingefrorenen"
           description: "Das Team sieht über dem Kopf, wer eingefroren hat und seit wann."
       notes:
         join-alert:
-          name: "Notizen beim Joinen"
-          description: "Das Team erfährt, wenn ein Spieler mit Notizen joint."
+          name: "Notizen beim Beitreten"
+          description: "Das Team erfährt, wenn ein Spieler mit Notizen beitritt."
       notify-staff:
         name: "Team über Strafen informieren"
         description: "Das Team erfährt, wenn jemand bestraft oder begnadigt wird."
       reasons:
         presets:
-          name: "Vorgegebene Gründe"
+          name: "Gründe zur Auswahl"
           description: "Gründe zur Auswahl beim Bestrafen, neben eigenem Text."
       staffmode:
         auto-fly:
-          name: "Staff-Modus: Fliegen"
+          name: "Fliegen im Staff-Modus"
           description: "Mit dem Staff-Modus wird Fliegen eingeschaltet."
         auto-nocollision:
-          name: "Staff-Modus: keine Kollision"
+          name: "Kein Schubsen im Staff-Modus"
           description: "Mit dem Staff-Modus wird die Kollision ausgeschaltet."
         auto-vanish:
-          name: "Staff-Modus: Vanish"
+          name: "Vanish im Staff-Modus"
           description: "Mit dem Staff-Modus wird Vanish eingeschaltet."
         target-range-blocks:
-          name: "Staff-Modus: Reichweite"
+          name: "Reichweite der Staff-Werkzeuge"
           description: "Wie weit (in Blöcken, durch Wände) die Werkzeuge reichen."
       vanish:
         block-item-pickup:
-          name: "Vanish: keine Items aufheben"
+          name: "Keine Items aufheben im Vanish"
           description: "Unsichtbare Spieler heben keine Items auf."
         fake-join-on-unvanish:
-          name: "Vanish: falsche Join-Nachricht"
-          description: "Anderen eine Join-Nachricht zeigen, wenn jemand sichtbar wird."
+          name: "Beitritt vortäuschen nach dem Vanish"
+          description: "Alle lesen eine Beitrittsnachricht, wenn jemand wieder sichtbar wird."
         fake-leave-on-vanish:
-          name: "Vanish: falsche Quit-Nachricht"
-          description: "Anderen eine Quit-Nachricht zeigen, wenn jemand unsichtbar wird."
+          name: "Verlassen vortäuschen im Vanish"
+          description: "Alle lesen, jemand habe den Server verlassen, wenn er unsichtbar wird."
         hide-join-message:
-          name: "Vanish: Join-Nachricht verbergen"
-          description: "Keine Join-Nachricht, wenn ein unsichtbarer Spieler zurückkommt."
+          name: "Unbemerkt beitreten im Vanish"
+          description: "Keine Beitrittsnachricht, wenn jemand unsichtbar zurückkommt."
         hide-quit-message:
-          name: "Vanish: Quit-Nachricht verbergen"
-          description: "Keine Quit-Nachricht, wenn ein unsichtbarer Spieler geht."
+          name: "Unbemerkt gehen im Vanish"
+          description: "Keine Nachricht, wenn jemand Unsichtbares den Server verlässt."
         restore-on-reconnect:
-          name: "Vanish nach Rejoin"
-          description: "Ein unsichtbarer Spieler bleibt nach dem Rejoin unsichtbar."
+          name: "Weiter im Vanish nach dem Wiederkommen"
+          description: "Wer unsichtbar geht, ist beim Wiederkommen unsichtbar."
+      mute:
+        block-writing:
+          name: "Stumme schreiben auch nirgends sonst"
+          description: "Stummgeschaltete können keine Schilder, Bücher und Amboss-Namen schreiben."
+        blocked-commands:
+          name: "Gesperrte Befehle für Stumme"
+          description: "Befehle, die andere lesen würden, ohne Schrägstrich. Leer: Nur der Chat ist gesperrt."
     modules:
       audit:
-        name: "Modul: Audit-Log"
+        name: "Protokoll"
         description: "Ohne sie kann niemand das Protokoll ansehen. Geschrieben wird es weiter."
       backups:
-        name: "Modul: Inventar-Sicherungen"
+        name: "Inventar-Sicherungen"
         description: "Ohne sie werden keine Inventare aufgehoben, und verlorene Items lassen sich nicht zurückgeben."
       chat:
-        name: "Modul: Chat"
+        name: "Chat"
         description: "Ohne sie gibt es keinen Team-Chat, keine Chatsperre, keinen Langsam-Modus und keinen Chatschutz."
       moderation:
-        name: "Modul: Moderation"
+        name: "Moderation"
         description: "Ohne sie kann niemand bestraft werden, und bestehende Bans und Mutes gelten nicht mehr. Auch Vanish, Staff-Modus und Godmode fehlen dann."
       nick:
-        name: "Modul: Nick"
+        name: "Nick"
         description: "Ohne sie kann niemand unter einem anderen Namen spielen."
       performance:
-        name: "Modul: Performance"
+        name: "Performance"
         description: "Ohne sie gibt es keine Werte zu TPS und Arbeitsspeicher, keine Warnungen fürs Team und kein Aufräumen von Entities."
       players:
-        name: "Modul: Spieler"
+        name: "Spieler"
         description: "Ohne sie gibt es keine Spielerlisten und keine Profile: kein Teleportieren, kein Heilen, kein Blick ins Inventar."
       reports:
-        name: "Modul: Meldungen"
+        name: "Meldungen"
         description: "Ohne sie können Spieler niemanden melden."
       server:
-        name: "Modul: Server"
+        name: "Server"
         description: "Ohne sie gibt es keine Wartung, keinen Neustart aus dem Menü und keine Nachricht an alle."
       settings:
-        name: "Modul: Einstellungen"
+        name: "Einstellungen"
         description: "Dieses Menü und /admin settings. Lässt sich nur in der config.yml ausschalten."
       whitelist:
-        name: "Modul: Whitelist"
+        name: "Whitelist"
         description: "Ohne sie hat das Menü keine Whitelist, und befristete Einträge laufen nicht mehr ab. Die Whitelist selbst gilt weiter."
       worlds:
-        name: "Modul: Welten"
+        name: "Welten"
         description: "Ohne sie gibt es keine Seiten für Welten, Spielregeln und die Weltgrenze."
     network:
       enabled:
@@ -2262,7 +2275,7 @@ settings:
         name: "Zufällige Skins"
         description: "Accounts, deren Skins /nick random nimmt. Leer: eigener Skin."
       restore-on-rejoin:
-        name: "Nick nach Rejoin behalten"
+        name: "Nick nach dem Verlassen behalten"
         description: "Ein Nick bleibt, wenn der Spieler geht und wiederkommt."
       skin-of-name:
         name: "Skin zum Namen"
@@ -2310,8 +2323,8 @@ settings:
         name: "Ton bei neuen Meldungen"
         description: "Das Team hört einen Ton, wenn eine Meldung kommt."
       remind-staff-on-join:
-        name: "Offene Meldungen beim Joinen"
-        description: "Das Team erfährt beim Joinen, wie viele Meldungen offen sind."
+        name: "Offene Meldungen beim Beitreten"
+        description: "Das Team liest beim Beitreten, wie viele Meldungen offen sind."
     server:
       countdown:
         broadcast-steps:
@@ -2349,43 +2362,146 @@ settings:
         search-max-results:
           name: "Spieler pro Whitelist-Suche"
           description: "Höchstens so viele Spieler pro Whitelist-Suche."
-  changed: "<gray>Einstellung <white>{0}</white> geändert: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua>"
+  changed: "<gray><white>{0}</white> geändert: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua>"
   action:
     unknown: "<red>Es gibt keine Einstellung namens <white>{0}</white>."
     sensitive: "<red><white>{0}</white> kann nur in der config.yml geändert werden."
     invalid: "<red>Ungültiger Wert für <white>{0}</white>: {1}"
-    not-saved: "<red><white>{0}</white> wurde nicht geändert: {1}"
+    not-saved: "<red><white>{0}</white> konnte nicht geändert werden: {1}"
     locks-out: "<red>Ohne die Einstellungen könntest du sie von hier aus nicht wieder einschalten. Wenn du es wirklich willst: <white>{0}</white> in der config.yml ändern."
   gui:
     home:
       title: "<gold><bold>Einstellungen"
-      section-count: "<gray>{0} Einstellung(en)"
-      section-restart: "<yellow>davon {0} erst nach Neustart aktiv"
-      section-open: "<dark_gray>Zum Öffnen klicken"
+      group:
+        important: "<green><bold>Wichtig"
+        team: "<aqua><bold>Spieler & Team"
+        server: "<gold><bold>Server"
+        experts: "<gray><bold>Für Experten"
+        extensions: "<light_purple><bold>Erweiterungen"
+      module-off: "<red>\"{0}\" ist ausgeschaltet - siehe oben \"Funktionen an/aus\"."
     section:
       title: "<gold>Einstellungen - {0}"
-      value: "<gray>Wert: <white>{0}"
+      value: "<gray>Jetzt: <white>{0}"
       default: "<gray>Standard: <white>{0}"
-      restart: "<yellow>⚠ Wird erst nach einem Neustart aktiv"
-      sensitive: "<red>Nur in der config.yml änderbar"
-      click-toggle: "<dark_gray>Klicken zum Umschalten"
-      click-edit: "<dark_gray>Klicken zum Bearbeiten"
-      click-choose: "<dark_gray>Klicken, um einen Wert zu wählen"
-      right-click-reset: "<dark_gray>Rechtsklick setzt auf den Standard zurück"
+      restart: "<yellow>Braucht einen Neustart"
+      sensitive: "<red>Nur in der config.yml zu ändern"
+      click-toggle: "<gray>Klicken zum Umschalten"
+      click-edit: "<gray>Klicken zum Ändern"
+      click-choose: "<gray>Klicken zum Auswählen"
+      name: "<gold>{0}"
+      name-value: "<gold>{0}: <white>{1}"
+      waiting: "<yellow>Gilt nach dem Neustart. Bis dahin: <white>{0}"
     edit:
-      title: "Einstellung bearbeiten"
-      label: "{0} - erwartet {1}"
+      name: "{0}"
+      expected: "Neuer Wert - {0}"
+      reset: "Zurück auf den Standard ({0})"
+      save: "<green>Speichern"
     choose:
       title: "<gold>{0}"
+      option: "<white>{0}"
+      default: "<gray>Der Standard"
     reset:
-      title: "<yellow>Auf Standard zurücksetzen?"
-      body: "<gray><white>{0}</white> auf <white>{1}</white> zurücksetzen?"
+      title: "<yellow>Zurück auf den Standard?"
+      body: "<gray><white>{0}</white> wieder auf <white>{1}</white>?"
     warning:
       "off": "<dark_red>Ausschalten: {0}?"
       change: "<dark_red>{0}: {1}?"
       confirm: "<gold>Ändern"
       confirm-off: "<gold>Ausschalten"
-  changed-restart: "<gray>Einstellung <white>{0}</white> gespeichert: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua> <yellow>- wirkt nach dem nächsten Neustart."
+    waiting:
+      title: "<gold>Wartet auf einen Neustart"
+      button: "<yellow>Wartet auf einen Neustart: {0}"
+      button-hint: "<gray>Geändert, gilt aber noch nicht."
+      none: "<gray>Alles, was geändert wurde, gilt schon."
+      none-hint: "<gray>Manche Einstellungen gelten erst nach einem Neustart. Bis dahin stehen sie hier."
+      now: "<gray>Jetzt: <white>{0}"
+      then: "<gray>Nach dem Neustart: <yellow>{0}"
+      take-back: "<gray>Klicken, um es zurückzunehmen"
+  changed-restart: "<gray><white>{0}</white> gespeichert: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua> <yellow>- gilt nach dem nächsten Neustart."
+  value:
+    "on": "an"
+    "off": "aus"
+    empty: "leer"
+  expected:
+    whole-number: "eine ganze Zahl, z. B. 30"
+    number: "eine Zahl, z. B. 18.5"
+    duration: "eine Dauer, z. B. 30s, 5m, 1h oder 2d"
+    list: "eine Liste, mit Kommas dazwischen"
+    text: "ein Text"
+  problem:
+    type: "\"{0}\" passt hier nicht. Erwartet wird {1}."
+    range: "Es muss zwischen {0} und {1} liegen."
+  unchanged: "<gray><white>{0}</white> bleibt, wie es ist: <aqua>{2}</aqua>"
+  topic:
+    language:
+      name: "<gold>Sprache"
+      description: "<gray>Deutsch oder Englisch, und ob jeder seine eigene bekommt."
+    features:
+      name: "<gold>Funktionen an/aus"
+      description: "<gray>Ausschalten, was du nicht brauchst, vom Chat bis zur Whitelist."
+    updates:
+      name: "<gold>Updates"
+      description: "<gray>Neue Versionen suchen, laden und Kopien aufheben."
+    shortcuts:
+      name: "<gold>Kurzbefehle"
+      description: "<gray>/ban und /kick statt /admin ban."
+    punishments:
+      name: "<gold>Strafen"
+      description: "<gray>Gründe und Dauern zur Auswahl, was Stummgeschaltete nicht dürfen, wer davon erfährt."
+    freeze:
+      name: "<gold>Einfrieren"
+      description: "<gray>Was Eingefrorene können und was nicht."
+    vanish:
+      name: "<gold>Vanish & Staff-Modus"
+      description: "<gray>Was passiert, wenn jemand vom Team unsichtbar wird."
+    alts:
+      name: "<gold>Zweitaccounts"
+      description: "<gray>Finden, wer mit mehreren Accounts spielt, und Gebannte abweisen."
+    reports:
+      name: "<gold>Meldungen"
+      description: "<gray>Wie oft Spieler melden dürfen und wer davon erfährt."
+    chat:
+      name: "<gold>Chat"
+      description: "<gray>Staff-Chat, Chat leeren, welche Befehle geprüft werden."
+    chat-protection:
+      name: "<gold>Chatschutz"
+      description: "<gray>Werbung, verbotene Wörter, Spam, Großbuchstaben."
+    nick:
+      name: "<gold>Nick"
+      description: "<gray>Unter einem anderen Namen spielen."
+    restart:
+      name: "<gold>Neustart"
+      description: "<gray>Der Countdown, bevor der Server stoppt oder neu startet."
+    schedule:
+      name: "<gold>Zeitplan"
+      description: "<gray>Was der Server zu einer bestimmten Zeit von selbst macht."
+    maintenance:
+      name: "<gold>Wartung"
+      description: "<gray>Was Spieler lesen, die nicht beitreten können. An und aus geht auf der Server-Seite."
+    performance:
+      name: "<gold>Performance-Warnungen"
+      description: "<gray>Ab wann das Team gewarnt wird und was nie aufgeräumt wird."
+    menus:
+      name: "<gold>Menüs"
+      description: "<gray>Fragen vor riskanten Klicks, die Zeile über der Hotbar."
+    lists:
+      name: "<gold>Listen"
+      description: "<gray>Wie viele Spieler eine Suche zeigt."
+    backups:
+      name: "<gold>Inventar-Sicherungen"
+      description: "<gray>Wann ein Inventar gesichert wird und wie lange."
+    database:
+      name: "<gold>Datenbank"
+      description: "<gray>Wo Bans, Notizen und Meldungen gespeichert werden."
+    network:
+      name: "<gold>Netzwerk"
+      description: "<gray>Mehrere Server hinter einem Proxy."
+    audit:
+      name: "<gold>Protokoll"
+      description: "<gray>Was aufgezeichnet wird und wie lange."
+    statistics:
+      name: "<gold>Statistik"
+      description: "<gray>Was UniversalAdmin seinen Entwicklern meldet, ohne Namen."
 
 reports:
   filed: "<green>Danke! Deine Meldung über <white>{0}</white> wurde an das Team geschickt."

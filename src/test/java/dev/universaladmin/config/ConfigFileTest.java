@@ -10,6 +10,7 @@ import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.Source;
+import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SetSettingAction;
@@ -178,7 +179,7 @@ class ConfigFileTest {
         YamlSettingsService settings = new YamlSettingsService(registry, file, LOGGER);
         assertTrue(path.toFile().setWritable(false));
         try {
-            ActionResult<SettingChange> result = new SetSettingAction(settings, registry, inline())
+            ActionResult<SettingChange> result = new SetSettingAction(settings, registry, inline(), RealMessages.load("en_US"))
                     .execute(new ActionContext(Actor.console(), Source.COMMAND), new SetSettingAction.Input("audit.retention-days", "18")).join();
 
             ActionResult.Failure<SettingChange> failure = assertInstanceOf(ActionResult.Failure.class, result);

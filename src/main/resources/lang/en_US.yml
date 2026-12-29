@@ -1825,8 +1825,8 @@ settings:
         description: "Record who did what."
         warning-off: "From then on nobody can look up who did what. What is recorded already stays."
       retention-days:
-        name: "Keep audit log for"
-        description: "Days of audit log to keep. 0: forever."
+        name: "Days in the audit log"
+        description: "Older entries are deleted. 0: nothing is ever deleted."
     backups:
       interval:
         name: "Regular backups"
@@ -1843,31 +1843,31 @@ settings:
           description: "How long a waiting restore leaves a player alone who just joined. More if a plugin shares inventories between servers and loads them slowly."
       keep:
         death:
-          name: "Backups: death"
+          name: "Backups at death"
           description: "How many are kept per player (0: none are taken)."
         quit:
-          name: "Backups: leaving"
+          name: "Backups when leaving"
           description: "How many are kept per player (0: none are taken)."
         join:
-          name: "Backups: joining"
+          name: "Backups when joining"
           description: "How many are kept per player (0: none are taken)."
         world-change:
-          name: "Backups: changing worlds"
+          name: "Backups when changing worlds"
           description: "How many are kept per player (0: none are taken)."
         interval:
-          name: "Backups: regular"
+          name: "Regular backups to keep"
           description: "How many are kept per player (0: none are taken)."
         before-clear:
-          name: "Backups: before clearing"
+          name: "Backups before clearing"
           description: "Before staff clear an inventory: how many are kept per player (0: none are taken)."
         before-staff-mode:
-          name: "Backups: before staff mode"
+          name: "Backups before staff mode"
           description: "How many are kept per player (0: none are taken)."
         before-restore:
-          name: "Backups: before a restore"
+          name: "Backups before a restore"
           description: "They undo a wrong restore: how many are kept per player (0: none are taken)."
         manual:
-          name: "Backups: taken by hand"
+          name: "Backups made by hand"
           description: "How many are kept per player."
     chat:
       clear-lines:
@@ -2085,21 +2085,27 @@ settings:
         description: "Connect to the database encrypted."
       type:
         name: "Database"
-        description: "sqlite (a file, nothing to set up) or mysql (also MariaDB, needed for networks)."
+        description: "SQLite is a file and needs nothing. MySQL or MariaDB need a server and are needed for a network."
         warning: "Needs a MySQL or MariaDB server that is set up. The other database starts empty: bans, notes, reports and everything else are not taken along."
+        value:
+          sqlite: "SQLite (a file)"
+          mysql: "MySQL / MariaDB"
       username:
         name: "Database user"
         description: "The user UniversalAdmin logs in with."
       when-login-check-fails:
         name: "Login without the database"
-        description: "The database does not answer, so nobody knows who is banned: refuse the login for now, or allow it."
+        description: "The database gives no answer, so nobody can tell who is banned: turn everybody away for now, or let everybody in."
+        value:
+          refuse: "refuse"
+          allow: "let in"
     general:
       per-player-language:
         name: "Language per player"
         description: "Menus and messages in the language of each player's game, if UniversalAdmin has it."
       language:
         name: "Language"
-        description: "The language of all texts, e.g. en_US or de_DE."
+        description: "The language of all texts."
     gui:
       confirmations:
         name: "Ask before risky clicks"
@@ -2112,8 +2118,8 @@ settings:
         name: "Maintenance"
         description: "Only players allowed to may join."
       kick-message:
-        name: "Maintenance message"
-        description: "What others see when they try to join during maintenance."
+        name: "Text during maintenance"
+        description: "What players read who cannot join during maintenance."
     moderation:
       alts:
         enabled:
@@ -2121,7 +2127,7 @@ settings:
           description: "Find accounts that log in from the same address (only a keyed hash is kept)."
         notify-staff:
           name: "Report alts of banned players"
-          description: "Tell staff when a player joins who shares an address with a banned account."
+          description: "The team is told when somebody joins with the address of a banned account."
         refuse-banned-alts:
           name: "Refuse alts of banned players"
           description: "Players who share an address with a banned account cannot join."
@@ -2130,7 +2136,7 @@ settings:
           description: "How long a login address is remembered for alt detection."
       durations:
         presets:
-          name: "Duration presets"
+          name: "Durations to choose from"
           description: "Durations offered for temporary punishments, next to your own."
       expiry:
         date-pattern:
@@ -2141,105 +2147,112 @@ settings:
           description: "Add the server's time zone after every date."
       freeze:
         block-commands:
-          name: "Frozen: no commands"
+          name: "No commands while frozen"
           description: "Frozen players cannot use commands."
         block-interaction:
-          name: "Frozen: no interaction"
+          name: "No using things while frozen"
           description: "Frozen players cannot use blocks or items."
         block-inventory:
-          name: "Frozen: no inventory"
+          name: "Inventory locked while frozen"
           description: "Frozen players cannot move items in their inventory."
         block-movement:
-          name: "Frozen: no moving"
+          name: "No moving while frozen"
           description: "Frozen players cannot move (looking around still works)."
         block-teleport:
-          name: "Frozen: no teleports"
+          name: "No teleporting while frozen"
           description: "Frozen players cannot be teleported."
         show-title:
-          name: "Frozen: title"
+          name: "Title for frozen players"
           description: "Frozen players see a title until they are free."
         staff-marker:
-          name: "Frozen: marker for staff"
+          name: "Marker above frozen players"
           description: "Staff see who froze a player and since when above their head."
       notes:
         join-alert:
-          name: "Notes on join"
-          description: "Tell staff when a player with staff notes joins."
+          name: "Notes when a player joins"
+          description: "The team is told when a player with notes joins."
       notify-staff:
         name: "Tell staff about punishments"
         description: "Online staff learn when someone is punished or pardoned."
       reasons:
         presets:
-          name: "Reason presets"
+          name: "Reasons to choose from"
           description: "Reasons offered when punishing, next to your own text."
       staffmode:
         auto-fly:
-          name: "Staff mode: flying"
+          name: "Flying in staff mode"
           description: "Flying is switched on with staff mode."
         auto-nocollision:
-          name: "Staff mode: no collision"
+          name: "No pushing in staff mode"
           description: "Collision is switched off with staff mode."
         auto-vanish:
-          name: "Staff mode: vanish"
+          name: "Vanish in staff mode"
           description: "Vanish is switched on with staff mode."
         target-range-blocks:
-          name: "Staff mode: tool range"
+          name: "Reach of the staff tools"
           description: "How far (in blocks, through walls) the staff mode tools reach."
       vanish:
         block-item-pickup:
-          name: "Vanish: no item pickup"
+          name: "No picking up items in vanish"
           description: "Vanished players do not pick up items."
         fake-join-on-unvanish:
-          name: "Vanish: fake join message"
-          description: "Show others a join message when someone becomes visible."
+          name: "Pretend to join after vanish"
+          description: "Everybody reads a join message when somebody becomes visible again."
         fake-leave-on-vanish:
-          name: "Vanish: fake quit message"
-          description: "Show others a quit message when someone vanishes."
+          name: "Pretend to leave for vanish"
+          description: "Everybody reads a leave message when somebody becomes invisible."
         hide-join-message:
-          name: "Vanish: hide join message"
-          description: "No join message when a vanished player comes back."
+          name: "Join unseen in vanish"
+          description: "No join message when somebody comes back invisible."
         hide-quit-message:
-          name: "Vanish: hide quit message"
-          description: "No quit message when a vanished player leaves."
+          name: "Leave unseen in vanish"
+          description: "No leave message when somebody invisible leaves."
         restore-on-reconnect:
-          name: "Vanish after rejoining"
-          description: "A vanished player stays vanished after leaving and coming back."
+          name: "Still in vanish after coming back"
+          description: "Who leaves invisible is invisible when they come back."
+      mute:
+        block-writing:
+          name: "Muted players write nowhere else"
+          description: "Muted players cannot write on signs, in books or on items."
+        blocked-commands:
+          name: "Commands muted players cannot use"
+          description: "Commands others would read, without the slash. Empty: only the chat is blocked."
     modules:
       audit:
-        name: "Module: Audit log"
+        name: "Audit log"
         description: "Without it the audit log cannot be looked at. It is still written."
       backups:
-        name: "Module: Inventory backups"
+        name: "Inventory backups"
         description: "Without it no inventories are kept, and lost items cannot be given back."
       chat:
-        name: "Module: Chat"
+        name: "Chat"
         description: "Without it there is no staff chat, no chat lock, no slow mode and no chat protection."
       moderation:
-        name: "Module: Moderation"
+        name: "Moderation"
         description: "Without it nobody can be punished, and existing bans and mutes no longer count. Vanish, staff mode and godmode are gone, too."
       nick:
-        name: "Module: Nick"
+        name: "Nick"
         description: "Without it nobody can play under another name."
       performance:
-        name: "Module: Performance"
+        name: "Performance"
         description: "Without it there are no values for TPS and memory, no warnings for staff and no clearing of entities."
       players:
-        name: "Module: Players"
+        name: "Players"
         description: "Without it there are no player lists and no profiles: no teleporting, no healing, no look into inventories."
       reports:
-        name: "Module: Reports"
+        name: "Reports"
         description: "Without it players cannot report anyone."
       server:
-        name: "Module: Server"
+        name: "Server"
         description: "Without it there is no maintenance, no restart from the menu and no message to everyone."
       settings:
-        name: "Module: Settings"
+        name: "Settings"
         description: "This menu and /admin settings. Can only be switched off in config.yml."
       whitelist:
-        name: "Module: Whitelist"
+        name: "Whitelist"
         description: "Without it the menu has no whitelist, and entries with an end no longer end. The whitelist itself goes on."
       worlds:
-        name: "Module: Worlds"
+        name: "Worlds"
         description: "Without it there are no pages for worlds, game rules and the world border."
     network:
       enabled:
@@ -2265,7 +2278,7 @@ settings:
         name: "Random skins"
         description: "Accounts whose skins /nick random picks from. Empty: own skin."
       restore-on-rejoin:
-        name: "Keep nick after rejoining"
+        name: "Keep the nick after leaving"
         description: "A nick stays when its player leaves and comes back."
       skin-of-name:
         name: "Skin of the name"
@@ -2313,8 +2326,8 @@ settings:
         name: "Sound on new reports"
         description: "Staff hear a sound when a report comes in."
       remind-staff-on-join:
-        name: "Open reports on join"
-        description: "Staff learn how many reports are open when they join."
+        name: "Open reports when joining"
+        description: "The team reads when joining how many reports are open."
     server:
       countdown:
         broadcast-steps:
@@ -2352,43 +2365,146 @@ settings:
         search-max-results:
           name: "Players per whitelist search"
           description: "At most this many players per whitelist search."
-  changed: "<gray>Setting <white>{0}</white> changed: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua>"
+  changed: "<gray><white>{0}</white> changed: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua>"
   action:
     unknown: "<red>There is no setting called <white>{0}</white>."
     sensitive: "<red><white>{0}</white> can only be changed in config.yml."
     invalid: "<red>Invalid value for <white>{0}</white>: {1}"
-    not-saved: "<red><white>{0}</white> was not changed: {1}"
+    not-saved: "<red><white>{0}</white> could not be changed: {1}"
     locks-out: "<red>Without the settings you could not switch them on again from here. Set <white>{0}</white> in config.yml if you really mean it."
   gui:
     home:
       title: "<gold><bold>Settings"
-      section-count: "<gray>{0} setting(s)"
-      section-restart: "<yellow>{0} of them need a restart"
-      section-open: "<dark_gray>Click to open"
+      group:
+        important: "<green><bold>Important"
+        team: "<aqua><bold>Players & team"
+        server: "<gold><bold>Server"
+        experts: "<gray><bold>For experts"
+        extensions: "<light_purple><bold>Extensions"
+      module-off: "<red>\"{0}\" is switched off - see \"Features on/off\" above."
     section:
       title: "<gold>Settings - {0}"
-      value: "<gray>Value: <white>{0}"
+      value: "<gray>Now: <white>{0}"
       default: "<gray>Default: <white>{0}"
-      restart: "<yellow>⚠ Takes effect after a restart"
-      sensitive: "<red>Only editable in config.yml"
-      click-toggle: "<dark_gray>Click to toggle"
-      click-edit: "<dark_gray>Click to edit"
-      click-choose: "<dark_gray>Click to choose a value"
-      right-click-reset: "<dark_gray>Right-click to reset to the default"
+      restart: "<yellow>Needs a restart"
+      sensitive: "<red>Can only be changed in config.yml"
+      click-toggle: "<gray>Click to switch"
+      click-edit: "<gray>Click to change"
+      click-choose: "<gray>Click to choose"
+      name: "<gold>{0}"
+      name-value: "<gold>{0}: <white>{1}"
+      waiting: "<yellow>Applies after the restart. Until then: <white>{0}"
     edit:
-      title: "Edit setting"
-      label: "{0} - expects {1}"
+      name: "{0}"
+      expected: "New value - {0}"
+      reset: "Back to the default ({0})"
+      save: "<green>Save"
     choose:
       title: "<gold>{0}"
+      option: "<white>{0}"
+      default: "<gray>The default"
     reset:
-      title: "<yellow>Reset to default?"
-      body: "<gray>Reset <white>{0}</white> to <white>{1}</white>?"
+      title: "<yellow>Back to the default?"
+      body: "<gray><white>{0}</white> back to <white>{1}</white>?"
     warning:
       "off": "<dark_red>Switch off: {0}?"
       change: "<dark_red>{0}: {1}?"
       confirm: "<gold>Change it"
       confirm-off: "<gold>Switch off"
-  changed-restart: "<gray>Setting <white>{0}</white> saved: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua> <yellow>- takes effect after the next restart."
+    waiting:
+      title: "<gold>Waiting for a restart"
+      button: "<yellow>Waiting for a restart: {0}"
+      button-hint: "<gray>Changed, but not in use yet."
+      none: "<gray>Everything that was changed is in use."
+      none-hint: "<gray>Some settings only apply after a restart. Until then they are listed here."
+      now: "<gray>Now: <white>{0}"
+      then: "<gray>After the restart: <yellow>{0}"
+      take-back: "<gray>Click to take it back"
+  changed-restart: "<gray><white>{0}</white> saved: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua> <yellow>- applies after the next restart."
+  value:
+    "on": "on"
+    "off": "off"
+    empty: "empty"
+  expected:
+    whole-number: "a whole number, e.g. 30"
+    number: "a number, e.g. 18.5"
+    duration: "a duration, e.g. 30s, 5m, 1h or 2d"
+    list: "a list, with commas in between"
+    text: "a text"
+  problem:
+    type: "\"{0}\" does not fit here. Expected is {1}."
+    range: "It has to be between {0} and {1}."
+  unchanged: "<gray><white>{0}</white> stays as it is: <aqua>{2}</aqua>"
+  topic:
+    language:
+      name: "<gold>Language"
+      description: "<gray>English or German, and whether everybody gets their own."
+    features:
+      name: "<gold>Features on/off"
+      description: "<gray>Switch off what you do not need, from the chat to the whitelist."
+    updates:
+      name: "<gold>Updates"
+      description: "<gray>Look for new versions, load them, keep copies."
+    shortcuts:
+      name: "<gold>Short commands"
+      description: "<gray>/ban and /kick instead of /admin ban."
+    punishments:
+      name: "<gold>Punishments"
+      description: "<gray>Reasons and durations to choose from, what muted players may not do, who is told."
+    freeze:
+      name: "<gold>Freezing"
+      description: "<gray>What frozen players can and cannot do."
+    vanish:
+      name: "<gold>Vanish & staff mode"
+      description: "<gray>What happens when somebody of the team becomes invisible."
+    alts:
+      name: "<gold>Alt accounts"
+      description: "<gray>Find who plays with several accounts, and turn away banned ones."
+    reports:
+      name: "<gold>Reports"
+      description: "<gray>How often players may report, and who is told."
+    chat:
+      name: "<gold>Chat"
+      description: "<gray>Staff chat, clearing the chat, which commands are checked."
+    chat-protection:
+      name: "<gold>Chat protection"
+      description: "<gray>Advertising, blocked words, spam, capital letters."
+    nick:
+      name: "<gold>Nick"
+      description: "<gray>Playing under another name."
+    restart:
+      name: "<gold>Restart"
+      description: "<gray>The countdown before the server stops or restarts."
+    schedule:
+      name: "<gold>Schedule"
+      description: "<gray>What the server does on its own at a certain time."
+    maintenance:
+      name: "<gold>Maintenance"
+      description: "<gray>What players read who cannot join. Switched on and off on the Server page."
+    performance:
+      name: "<gold>Performance warnings"
+      description: "<gray>From when on the team is warned, and what is never cleared away."
+    menus:
+      name: "<gold>Menus"
+      description: "<gray>Questions before risky clicks, the line above the hotbar."
+    lists:
+      name: "<gold>Lists"
+      description: "<gray>How many players a search shows."
+    backups:
+      name: "<gold>Inventory backups"
+      description: "<gray>When an inventory is saved, and for how long."
+    database:
+      name: "<gold>Database"
+      description: "<gray>Where bans, notes and reports are stored."
+    network:
+      name: "<gold>Network"
+      description: "<gray>Several servers behind a proxy."
+    audit:
+      name: "<gold>Audit log"
+      description: "<gray>What is recorded, and for how long."
+    statistics:
+      name: "<gold>Statistics"
+      description: "<gray>What UniversalAdmin tells its developers, without names."
 
 reports:
   filed: "<green>Thanks! Your report about <white>{0}</white> was sent to the staff team."
