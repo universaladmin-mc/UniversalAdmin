@@ -153,6 +153,31 @@ suite('kick', ({ server, scenario }) => {
   `scenario.knownBug(title, reason, run)`: it runs and is listed, but does
   not fail the run - and says so once it passes.
 
+### Pictures of Every Menu
+
+To judge the menus without playing - after a change to a page, or to review
+all of them - draw them from a running server:
+
+```bash
+node e2e/gallery/run.mjs              # English and German, about half an hour
+node e2e/gallery/run.mjs --lang en
+node e2e/gallery/run.mjs --render     # only draws again what was read last time
+```
+
+It fills a server with players, punishments, reports, worlds and a pretended
+network, clicks through everything that can be reached from `/admin` as an
+operator, and writes to `e2e/.server/gallery/` (or `--out <folder>`), per
+language: `index.html` (every page as a chest with all
+names and lores), `png/` (the same in pictures, if there is a Chrome, Chromium
+or Edge; `CHROME_PATH` names another one) and `json/`. `map.md` next to them
+says which page leads where, how many clicks away it is, where "Back" goes
+wrong, which buttons do nothing, and which `*Page` classes were not reached.
+Nothing a click would do happens: `E2EGallery`, a plugin in
+`e2e/gallery/plugin/`, refuses the actions and writes down their names.
+
+A new page shows up on its own once something leads to it. If it is empty,
+give it something to show in `e2e/gallery/content.mjs`.
+
 ## What's Still Missing
 
 - Tests for the eight module skeletons follow once they get real logic
