@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -26,10 +27,11 @@ public final class DefaultAuditService implements AuditService {
     private final AuditEventRepository repository;
     private final SettingsService settings;
     private final Supplier<String> serverName;
+    private final Executor background;
     private final List<AuditListener> listeners = new CopyOnWriteArrayList<>();
 
     public DefaultAuditService(AuditEventRepository repository, SettingsService settings) {
-        this(repository, settings, () -> null);
+        this(repository, settings, () -> null, Runnable::run);
     }
 
     /**
@@ -37,19 +39,33 @@ public final class DefaultAuditService implements AuditService {
      *                   every entry as {@code server} metadata (the database -
      *                   and with it the audit log - is shared by all servers);
      *                   {@code null} otherwise
+     * @param background where listeners are told about an event that is not
+     *                   stored - a stored one arrives on the database's thread
      */
-    public DefaultAuditService(AuditEventRepository repository, SettingsService settings, Supplier<String> serverName) {
+    public DefaultAuditService(AuditEventRepository repository, SettingsService settings, Supplier<String> serverName,
+            Executor background) {
         this.repository = repository;
         this.settings = settings;
         this.serverName = serverName;
+        this.background = background;
     }
 
     @Override
     public CompletableFuture<Void> record(AuditEvent entry) {
+        AuditEvent event = withServer(withRealNames(entry));
         if (!settings.get(CoreSettings.AUDIT_ENABLED)) {
+            // No log on this server - but the action happened, and whoever
+            // listens (a Discord channel) was set up for exactly that.
+            if (!listeners.isEmpty()) {
+                background.execute(() -> publish(event));
+            }
             return CompletableFuture.completedFuture(null);
         }
-        return repository.save(withServer(withRealNames(entry))).thenAccept(this::publish);
+        // Saved or not: the event is the same, only its id is missing. A
+        // failure still reaches the caller, which logs it.
+        return repository.save(event)
+                .whenComplete((stored, error) -> publish(error == null ? stored : event))
+                .thenAccept(stored -> { });
     }
 
     /**
@@ -113,10 +129,10 @@ public final class DefaultAuditService implements AuditService {
         listeners.remove(listener);
     }
 
-    private void publish(AuditEvent stored) {
+    private void publish(AuditEvent event) {
         for (AuditListener listener : listeners) {
             try {
-                listener.onAuditEvent(stored);
+                listener.onAuditEvent(event);
             } catch (RuntimeException e) {
                 LOGGER.log(Level.WARNING, "Audit listener " + listener.getClass().getName() + " threw", e);
             }

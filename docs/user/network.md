@@ -110,8 +110,13 @@ logins they refused. Both plugins do the same; the file and its options are
 identical. It only reads from the database. If the proxy starts
 before the database is ready, it keeps checking on every login instead of
 giving up. `ban-check.allow-on-error` decides what happens while the database
-is unreachable: let players in (default - the servers still check on join)
-or keep everyone out. The ban screen texts are in the same file.
+is unreachable: pass players on to the servers (`true`, default) or keep
+everyone out (`false`, message `messages.check-unavailable`). With `true`,
+each server decides by its own
+[`database.when-login-check-fails`](database.md#when-the-database-stops-answering),
+which turns players away until the database answers. A server without
+UniversalAdmin lets everyone in: if your network has some, `false` is the safe
+choice. The ban screen texts are in the same file.
 
 During [network maintenance](#maintenance) the proxy refuses every login
 except players with `universaladmin.bypass.maintenance` - on the proxy, so
@@ -230,9 +235,9 @@ themselves: replace the jar and restart the proxy. Switch the notice off with
   requests travel through a player's connection, so they work while at least
   one player is online on the server sending them.
 - **The database** is the truth for everything that lasts: punishments,
-  notes, reports, the audit log, player profiles. Bans and mutes are checked
-  against it on join and on every chat message, so they apply on every
-  server even without a message.
+  notes, reports, the audit log, player profiles. Bans and mutes are read
+  from it on every login, and the mutes of everyone online once a minute, so
+  they apply on every server even if a message gets lost.
 
 ## Limits
 

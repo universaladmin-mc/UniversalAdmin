@@ -112,8 +112,9 @@ module (see below) - the rest of the server keeps starting.
 ## Failure isolation: what's critical, what isn't
 
 A **module is never critical** - see [`ModuleManager`](../../src/main/java/dev/universaladmin/module/ModuleManager.java)'s
-class Javadoc. If `onLoad` or `onEnable` throws, or a declared dependency
-never reached `ENABLED`, that module (and only that module) is marked
+class Javadoc. If `onLoad` or `onEnable` throws, a migration in the module's
+own namespace fails (see [storage.md](storage.md#when-a-migration-fails)), or
+a declared dependency never reached `ENABLED`, that module (and only that module) is marked
 `FAILED`, the exception is logged in full at `SEVERE`, and every other
 module still gets its chance to load/enable.
 

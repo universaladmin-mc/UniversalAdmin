@@ -96,7 +96,7 @@ public final class FilterCommand extends BaseAdminCommand {
                 invocation.line("commands.filter.test-result", explanation.result());
             }
         }
-        if (!protection.enabled()) {
+        if (!protection.enabled() && !explanations.isEmpty()) {
             invocation.line("commands.filter.test-off");
         }
         invocation.line("commands.filter.test-history", texts.name(ProtectionRule.REPEAT), texts.name(ProtectionRule.FLOOD));

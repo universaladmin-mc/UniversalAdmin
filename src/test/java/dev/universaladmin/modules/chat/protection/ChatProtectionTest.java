@@ -218,6 +218,17 @@ class ChatProtectionTest {
         assertFalse(say("the same text again").blocked());
     }
 
+    /** How somebody finds out what it would do before switching it on. */
+    @Test
+    void explainsTheRulesWhileTheProtectionIsOff() {
+        fixture.with("enabled", false);
+
+        List<ChatProtection.Explanation> explanations = protection.explain("join example.com", NAMES);
+
+        assertEquals(List.of(true), explanations.stream().map(ChatProtection.Explanation::enabled).toList());
+        assertFalse(protection.enabled());
+    }
+
     /** What docs/user/modules/chat.md and blocked-words.txt promise. */
     @Test
     void theDocumentedExamplesAreTrue() {

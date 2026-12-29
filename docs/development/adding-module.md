@@ -27,10 +27,11 @@ public interface PlayerProfileRepository extends Repository<PlayerProfile, UUID>
 
 ## 3. Migration
 
-Creates the table. Version 1000 and up (see
-[storage.md](../architecture/storage.md) for the version ranges) - check
-the highest version already used in the target module before picking a new
-number. Handle dialect differences (SQLite vs. MySQL/MariaDB) via
+Creates the table. A new module returns its own id from `namespace()`
+(`ModuleId.core("schedule").toString()`) and counts from version 1, so it
+takes nobody's number, and a migration that fails only stops this module. The
+modules from before 2.0 go on in the shared numbering from 1000 - see
+[storage.md](../architecture/storage.md#migrations). Handle dialect differences (SQLite vs. MySQL/MariaDB) via
 `connection.getMetaData().getDatabaseProductName()`, see
 `PlayerProfileMigration`/`AuditSchemaMigration` as an example.
 
@@ -77,8 +78,8 @@ permissions.
 **Registering the migration belongs in `onLoad`, not `onEnable`.**
 `ModuleManager.loadAll()` calls `onLoad` for **every** module before
 `enableAll()` calls `onEnable` for any of them - and
-`UniversalAdminPlugin#onEnable` calls `storage.migrations().runPending()`
-exactly in between. If a module registers its migration in `onEnable`
+`UniversalAdminPlugin#onEnable` applies the migrations
+(`ModuleManager#applyMigrations`) exactly in between. If a module registers its migration in `onEnable`
 instead, the table doesn't exist yet at the point where that same
 `onEnable` already builds its repository/service - for a service that
 triggers a database read immediately when built (even asynchronously/

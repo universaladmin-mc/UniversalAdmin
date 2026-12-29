@@ -396,6 +396,7 @@ moderation:
     chat-muted-temp: "<red>You are temporarily muted in the chat.\n<gray>Reason: {0}\n<gray>Expires: {1}"
     voice-muted-permanent: "<red>You are permanently muted in the voice chat.\n<gray>Reason: {0}"
     voice-muted-temp: "<red>You are temporarily muted in the voice chat.\n<gray>Reason: {0}\n<gray>Expires: {1}"
+    chat-unchecked: "<yellow>Your message was not sent - the server cannot check right now whether you may write. Please try again in a moment."
     frozen: "<aqua>You have been frozen by a staff member.\n<gray>Reason: {0}"
     warned: "<yellow>You have been warned.\n<gray>Reason: {0}"
     fake-leave: "<yellow>{0} left the game"
@@ -1312,6 +1313,10 @@ error:
 common:
   none: "none"
 
+# The disconnect screen when the database gives no answer during a login.
+login:
+  unchecked: "<yellow>Please try again in a moment.\n\n<gray>The server cannot check your login right now.\n<gray>It has nothing to do with you and is usually over quickly."
+
 command:
   # Prepended to every command reply. Set to "" to remove it.
   prefix: "<dark_gray>[<gradient:#55ddff:#3399ff>UA</gradient>]</dark_gray> "
@@ -1411,7 +1416,7 @@ commands:
     test-hit: "<gold>{0}</gold> <gray>- {1}: <white>{2}"
     test-hit-off: "<gold>{0}</gold> <gray>- {1}: <dark_gray>the rule is off"
     test-result: "<gray>Would be sent as: <white>{0}"
-    test-off: "<red>The chat protection is off - right now nothing would happen."
+    test-off: "<red>But the chat protection is off: nothing of this happens right now."
     test-history: "<dark_gray>Not tested, because they depend on what was written before: {0}, {1}"
   report:
     usage: "<player> <reason>"
@@ -1939,6 +1944,9 @@ settings:
       username:
         name: "Database user"
         description: "The user UniversalAdmin logs in with."
+      when-login-check-fails:
+        name: "Login without the database"
+        description: "The database does not answer, so nobody knows who is banned: refuse the login for now, or allow it."
     general:
       per-player-language:
         name: "Language per player"
@@ -2177,6 +2185,9 @@ settings:
       auto-download:
         name: "Download updates"
         description: "Download new versions on their own; they are used after the next restart."
+      backups:
+        name: "Copies before updates"
+        description: "How many copies of settings and database are kept from before updates. 0: none are made."
       check-for-updates:
         name: "Look for updates"
         description: "Check for a new UniversalAdmin release and tell staff."

@@ -24,8 +24,12 @@ database:
 
 ban-check:
   enabled: true
-  # If the database cannot be reached during a login: let the player in
-  # (true - the servers still check on join) or keep everyone out (false).
+  # If the database cannot be reached during a login: let the player through
+  # to the servers (true) or keep everyone out (false). With true each server
+  # decides for itself - database.when-login-check-fails in UniversalAdmin's
+  # config.yml, by default it turns them away until the database answers. A
+  # server without UniversalAdmin lets everyone in: with such servers on your
+  # network, false is the safe choice.
   allow-on-error: true
 
 maintenance-check:
@@ -63,5 +67,7 @@ messages:
   maintenance: "<red><bold>The network is under maintenance.</bold></red>\n\n<gray>Please try again later."
   # Shown to players refused by the network whitelist.
   not-whitelisted: "<red><bold>This network is whitelisted.</bold></red>\n\n<gray>You are not on the list."
+  # Shown with ban-check.allow-on-error: false while the database gives no answer.
+  check-unavailable: "<yellow>Please try again in a moment.\n\n<gray>The network cannot check your login right now.\n<gray>It has nothing to do with you and is usually over quickly."
   # java.time pattern for <expires>.
   date-pattern: "yyyy-MM-dd HH:mm"

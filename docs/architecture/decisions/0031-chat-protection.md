@@ -55,8 +55,8 @@ another thread with a timeout would leave that thread burning.
 **The check runs at LOW**, after the Chat module's own listener (registered
 first): staff chat, lock and slow mode have cancelled their messages by then.
 Chat plugins that format or forward at NORMAL and later get the changed text.
-A message of a muted player is left to the mute check at HIGH, which reads
-the database; the check itself only knows memory.
+A message of a muted player is left to the mute check at HIGH, which may
+have to ask the database; the check itself only knows memory.
 
 **Only the content is changed**, component by component, so that colours and
 click events of a message survive. An unchanged message keeps its signature.

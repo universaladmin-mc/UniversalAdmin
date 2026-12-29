@@ -86,8 +86,9 @@ restoring `setAutoCommit(true)` itself.
 - `busy_timeout=5000` - avoids an immediate "database is locked" if
   something outside the pool (e.g. a backup tool) briefly locks the file.
 
-No automatic backup: see [docs/user/database.md](../user/database.md) for
-the deliberate decision not to build a dedicated feature for that.
+`storage.backup.DataBackup` copies the data folder with the SQLite database
+before the first start of another version - see
+[ADR 0034](decisions/0034-backup-before-an-update.md).
 
 ## Dialect Differences
 
@@ -120,6 +121,7 @@ overhead than benefit, see
 ```java
 public interface Migration {
     int version();
+    default String namespace() { return ""; }
     String description();
     void migrate(Connection connection) throws SQLException;
 }
@@ -132,13 +134,20 @@ applied one - so a migration added in a later release with a lower number
 (e.g. a core migration after module migrations already ran) still runs. On
 MySQL/MariaDB the whole run holds a named database lock
 (`GET_LOCK('universaladmin_migrations')`), so servers of a network that
-start at the same time against one database migrate one after another. Versions are globally unique
-across the whole database, not per module:
+start at the same time against one database migrate one after another.
+
+A version is unique within its namespace:
 
 - **1-999**: core migrations (e.g. `AuditSchemaMigration`, version 1),
   registered directly in `UniversalAdminPlugin`.
-- **1000+**: built-in module migrations, registered by the respective
-  module in `onLoad` (e.g. `PlayerProfileMigration`, version 1000).
+- **1000-1020**: the built-in modules from before 2.0, in the same shared
+  numbering (e.g. `PlayerProfileMigration`, version 1000). A module that has
+  numbers here goes on with them, after the highest one used so far.
+- **New built-in modules** (since 2.0) return their module id from
+  `Migration#namespace()` - `ModuleId.core("schedule").toString()`, so
+  `core:schedule` - and number their migrations from 1. Nobody has to know
+  which numbers other branches use, and a failure stays with the module (see
+  below).
 - **Extensions** (since API 1.8) return their own name from
   `Migration#namespace()` and number their migrations from 1. They are
   tracked in `ua_extension_migrations (namespace, version)`, apart from
@@ -150,12 +159,24 @@ across the whole database, not per module:
   at startup. Migrations of the shared numbering run first, so an
   extension's migrations can build on UniversalAdmin's tables.
 
-A failing migration of UniversalAdmin's own numbering ends the start. On
-SQLite they run in one transaction, so an interrupted first start leaves
-nothing half done; MySQL commits every `CREATE`/`ALTER` on its own, there a
-migration that was cut off has to be repaired by hand. A failing migration
-of an *extension* is reported to that extension only and not tried again
-until the next start (or until the extension is loaded anew).
+### When a migration fails
+
+- **In the shared numbering:** the start ends. Any module may use those
+  tables.
+- **In the namespace of a built-in module:** that module becomes `FAILED`,
+  with the reason in the log, and so does every module that depends on it.
+  Everything else runs. The next start tries again. `MigrationRunner` knows
+  whom to put it down to because `ModuleContext#registerMigration` registers
+  every migration for its module, so a namespace needs no further
+  declaration. Two modules sharing one would both fail.
+- **In the namespace of an extension:** the same for the extension's module.
+  It is not tried again until the next start, or until the extension is
+  loaded anew.
+
+On SQLite, UniversalAdmin's own migrations each run in one transaction,
+whichever numbering they use, so an interrupted first start leaves nothing
+half done. MySQL commits every `CREATE`/`ALTER` on its own; there a migration
+that was cut off has to be repaired by hand.
 
 Used versions: 1-2 audit, 3 network tables (`ua_network_servers`,
 `ua_network_players`, `ua_network_messages`), 4 `ua_network_players.vanished`, 1000-1001 players, 1002-1003
@@ -178,9 +199,8 @@ A migration registered after the start-up run - from a module's
 `onEnable` rather than its `onLoad` - runs right away when it is
 registered (since 1.9.1), so its tables exist before the module uses them.
 
-Migrations run at plugin start (`storage.migrations().runPending()` in
-`UniversalAdminPlugin#onEnable`, between every module's `onLoad` and
-`onEnable`), and once more for each extension module when its plugin
+Migrations run at plugin start (`ModuleManager#applyMigrations`, between
+every module's `onLoad` and `onEnable`), and once more for each extension module when its plugin
 registers it - see [threading.md](threading.md) for the exception to the
 "no blocking on the main thread" principle this represents.
 
@@ -194,9 +214,10 @@ names; renaming them would risk data for no benefit.
 
 ## Adding a New Migration
 
-1. Write a `Migration` implementation in the module's package, versioned
-   after the last value used by this module (see existing migrations for
-   the current highest version).
+1. Write a `Migration` implementation in the module's package. In a new
+   module: with the module's id as `namespace()`, from version 1. In one of
+   the older modules: in the shared numbering, after the highest version used
+   so far.
 2. Register it in `Module#onLoad`: `context.registerMigration(...)`.
 3. A migration is forward-only - never modify an already-released
    migration after the fact; add a new one with a higher version instead.
@@ -225,7 +246,8 @@ retroactively change this value. A periodic health check would be
 possible, but is deliberately deferred: it would need a recurring task
 (`TaskScheduler` doesn't offer one today, see [threading.md](threading.md))
 and the practical benefit without an auto-reconnect or auto-restart
-strategy behind it is limited.
+strategy behind it is limited. What a login does in the meantime is decided
+per login: [ADR 0033](decisions/0033-login-without-the-database.md).
 
 **Decision: a complete DB failure at startup disables the whole plugin, no
 degraded operation.** `StorageService` is a *critical* bootstrap component

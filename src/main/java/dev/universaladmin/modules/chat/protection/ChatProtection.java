@@ -66,7 +66,7 @@ public final class ChatProtection {
         }
     }
 
-    /** What a rule says about a text, whether it is switched on or not - for {@code /admin filter test}. */
+    /** What a rule says about a text, whether it ({@code enabled}) or the protection as a whole is on - for {@code /admin filter test}. */
     public record Explanation(ProtectionRule rule, boolean enabled, Reaction reaction, String detail, String result) {
     }
 
@@ -153,7 +153,7 @@ public final class ChatProtection {
             Finding finding = inText(rule, text, folded, playerNames, false);
             if (finding != null) {
                 ProtectionSettings.RuleKeys keys = ProtectionSettings.of(rule);
-                explanations.add(new Explanation(rule, enabled() && settings.get(keys.enabled()), settings.get(keys.reaction()),
+                explanations.add(new Explanation(rule, settings.get(keys.enabled()), settings.get(keys.reaction()),
                         finding.detail(), TextEdit.apply(text, finding.edits())));
             }
         }
