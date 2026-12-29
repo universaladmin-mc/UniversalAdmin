@@ -1679,8 +1679,6 @@ gui:
     toggle-on: "<green>{0}: on"
     toggle-off: "<gray>{0}: off"
     title: "<gold><bold>UniversalAdmin"
-  placeholder:
-    body: "<gray>{0} isn''t built yet - coming in a future update."
   search:
     title: "Search"
     label: "Type your search query"

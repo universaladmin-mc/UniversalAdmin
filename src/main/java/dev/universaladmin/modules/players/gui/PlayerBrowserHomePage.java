@@ -23,9 +23,7 @@ import org.bukkit.entity.Player;
 
 /**
  * {@code players.home} - the Player Browser landing page (Online / Offline /
- * Recently Seen / Search), registered by {@code PlayersModule} in place of
- * the {@code PlaceholderGuiPage} {@code UniversalAdminPlugin} used to
- * register for this id. The only page in this package built from raw
+ * Recently Seen / Search), registered by {@code PlayersModule}. The only page in this package built from raw
  * dependencies rather than an existing {@link PlayerGuiContext} - it's the
  * entry point {@code PlayersModule} (a different package - {@link
  * PlayerGuiContext} is package-private) constructs directly; every page it
