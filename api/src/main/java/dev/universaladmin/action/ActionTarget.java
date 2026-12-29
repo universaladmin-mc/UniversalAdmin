@@ -21,4 +21,21 @@ public record ActionTarget(String type, String id, String displayName) {
     public static ActionTarget of(String type, String id, String displayName) {
         return new ActionTarget(type, id, displayName);
     }
+
+    /**
+     * The id of the player this is, {@code null} if it is something else or
+     * only the player's name is known.
+     *
+     * @since 2.1
+     */
+    public UUID playerId() {
+        if (!PLAYER_TYPE.equals(type) || id == null) {
+            return null;
+        }
+        try {
+            return UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
 }

@@ -141,7 +141,7 @@ public final class WorldProfilePage extends AbstractGuiPage {
                 submitted -> {
                     Long ticks = parseLong(submitted);
                     if (ticks == null) {
-                        WorldsGuiActions.notifyError(viewer, messages);
+                        viewer.sendMessage(text("command.error.invalid-number", submitted == null ? "" : submitted));
                         this.open(viewer);
                         return;
                     }

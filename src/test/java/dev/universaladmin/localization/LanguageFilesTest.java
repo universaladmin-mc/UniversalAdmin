@@ -89,15 +89,16 @@ class LanguageFilesTest {
             int known = 0;
             int total = 0;
             for (String key : bundled.getKeys(true)) {
-                if (bundled.isString(key)) {
+                // Texts added since are not in it and never have to be (ADR 0026).
+                if (bundled.isString(key) && history.containsKey(key)) {
                     total++;
-                    if (history.getOrDefault(key, Set.of()).contains(LanguageFiles.digest(bundled.getString(key)))) {
+                    if (history.get(key).contains(LanguageFiles.digest(bundled.getString(key)))) {
                         known++;
                     }
                 }
             }
-            // Texts changed after the history was generated are not in it - most must be.
-            assertTrue(known > total * 0.9, locale + ": " + known + " of " + total + " texts found in the history");
+            // Texts changed after the history was generated are not in it either - most must be.
+            assertTrue(total > 1500 && known > total * 0.9, locale + ": " + known + " of " + total + " texts found in the history");
         }
     }
 }

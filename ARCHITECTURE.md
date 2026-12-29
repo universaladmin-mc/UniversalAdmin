@@ -31,7 +31,7 @@ There is no dependency-injection framework. `UniversalAdminPlugin#onEnable`
 (the [bootstrap](src/main/java/dev/universaladmin/bootstrap) layer) builds
 every *critical* service by hand in a dedicated `bootstrapCore` step and
 wires it into one `UniversalAdmin` instance (the composition root, see
-[src/main/java/dev/universaladmin/core/UniversalAdmin.java](src/main/java/dev/universaladmin/core/UniversalAdmin.java)),
+[src/main/java/dev/universaladmin/core/UniversalAdmin.java](api/src/main/java/dev/universaladmin/core/UniversalAdmin.java)),
 which is handed to modules via `ModuleContext`. Everything below that is
 plain constructor injection. If `bootstrapCore` itself throws, the whole
 plugin fails to start - see [Modules](#modules) for why that's different
@@ -40,11 +40,12 @@ from a single module failing. See
 
 ## Modules
 
-A [`Module`](src/main/java/dev/universaladmin/module/Module.java) is a
+A [`Module`](api/src/main/java/dev/universaladmin/module/Module.java) is a
 self-contained unit of functionality that registers actions, GUI pages,
 permissions, and migrations into shared registries, then gets out of the
-way. UniversalAdmin ships eleven built-in modules (Players, Moderation,
-Reports, Chat, Nick, Server, Worlds, Whitelist, Performance, Audit Log, Settings)
+way. UniversalAdmin ships twelve built-in modules (Players, Moderation,
+Reports, Chat, Nick, Inventory Backups, Server, Worlds, Whitelist, Performance,
+Audit Log, Settings)
 that all implement this exact interface - the same one extensions
 implement.
 

@@ -31,7 +31,8 @@ class ModerationPlayerStatusTest {
     private final UUID id = UUID.randomUUID();
     private final PunishmentService punishments = mock(PunishmentService.class);
     private final ModerationPlayerStatus status = new ModerationPlayerStatus(
-            punishments, new VanishRuntimeState(), mock(StaffModeState.class), new FreezeRuntimeState(), mock(GodmodeState.class));
+            punishments, new VanishRuntimeState(), mock(StaffModeState.class), new FreezeRuntimeState(), mock(GodmodeState.class),
+            mock(StaffToolItems.class), mock(StaffModeService.class));
     private final Punishment mute =
             Punishment.issue(PunishmentType.MUTE, id, "Steve", null, null, "Admin", "Spam", null).withId(7);
 

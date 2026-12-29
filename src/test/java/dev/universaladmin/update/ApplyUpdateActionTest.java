@@ -1,6 +1,7 @@
 package dev.universaladmin.update;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.action.ActionContext;
@@ -62,6 +63,15 @@ class ApplyUpdateActionTest {
         List<UpdateApplyResult> results = ((ActionResult.Success<List<UpdateApplyResult>>) result).value();
         assertEquals(List.of("UniversalAdmin"), staged);
         assertTrue(results.get(1).failed());
+    }
+
+    @Test
+    void theAuditLogNamesWhatWasInstalled() {
+        UpdateApplyResult installed = new UpdateApplyResult("UniversalAdmin", true, "2.1.0");
+        UpdateApplyResult current = new UpdateApplyResult("UniversalAdminTab", false, "2.0.0");
+
+        assertEquals("UniversalAdmin 2.1.0", ApplyUpdateAction.auditDetails(ActionResult.success(List.of(installed, current))).newValue());
+        assertNull(ApplyUpdateAction.auditDetails(ActionResult.success(List.of(current))).newValue());
     }
 
     @Test

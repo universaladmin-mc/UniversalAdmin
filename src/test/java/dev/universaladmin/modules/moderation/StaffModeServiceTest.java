@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -64,6 +65,8 @@ class StaffModeServiceTest {
     private VanishService vanish;
     private StaffModeService service;
     private MockedStatic<Bukkit> bukkit;
+    private Consumer<Player> beforeEntry = entering -> { };
+    private final List<String> seen = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -77,7 +80,8 @@ class StaffModeServiceTest {
                 collision, state, mock(MessageService.class), settings, mock(Plugin.class));
         Logger quiet = Logger.getAnonymousLogger();
         quiet.setLevel(Level.OFF);
-        service = new StaffModeService(repository, state, godmode, collision, vanish, inventories, settings, new Later(), quiet);
+        service = new StaffModeService(repository, state, godmode, collision, vanish, inventories, settings, new Later(), quiet,
+                entering -> beforeEntry.accept(entering));
     }
 
     @AfterEach
@@ -131,6 +135,34 @@ class StaffModeServiceTest {
         assertFalse(godmode.isEnabled(id));
         assertFalse(vanished.isVanished(id));
         assertTrue(repository.rows.isEmpty());
+    }
+
+    /** For the inventory backups: the player's own things, not the tools. */
+    @Test
+    void theInventoryCanBeStoredRightBeforeItIsTaken() {
+        beforeEntry = entering -> {
+            assertFalse(state.isActive(id));
+            assertFalse(service.isRecovering(id));
+            seen.add(inventories.carried);
+        };
+
+        finish(service.enter(player));
+
+        assertEquals(List.of("diamonds"), seen);
+        assertEquals(TOOLS, inventories.carried);
+    }
+
+    @Test
+    void untilACrashedSessionIsRecoveredTheInventoryIsNotComplete() {
+        repository.rows.put(id, snapshot("from before the crash", 1));
+        CompletableFuture<RecoveryOutcome> recovering = service.recover(id);
+        while (!service.isRecovering(id)) {
+            mainThread.remove().run();
+        }
+
+        finish(recovering);
+
+        assertFalse(service.isRecovering(id));
     }
 
     @Test

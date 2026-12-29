@@ -39,6 +39,7 @@ import dev.universaladmin.status.MuteKind;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
@@ -207,6 +208,11 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
      * chosen above it.
      */
     private void promptDetails(Player viewer, WizardType type) {
+        promptDetails(viewer, type, GuiForm.Response.of(Map.of()));
+    }
+
+    /** @param typed what the staff member entered before, if the form comes back because of a mistake in it */
+    private void promptDetails(Player viewer, WizardType type, GuiForm.Response typed) {
         List<String> reasons = ctx.settings().get(ModerationSettings.REASON_PRESETS);
         List<String> durations = type.needsDuration ? ctx.settings().get(ModerationSettings.DURATION_PRESETS) : List.of();
         if (type.temporary()) {
@@ -216,22 +222,23 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
         GuiForm.Builder form = GuiForm.builder(text("moderation.gui.moderate.title", targetName))
                 .message(text(type.labelKey));
         if (!reasons.isEmpty()) {
-            form.choice(REASON, text("moderation.gui.moderate.form-reason"), presetOptions(reasons), null);
+            form.choice(REASON, text("moderation.gui.moderate.form-reason"), presetOptions(reasons), previous(typed, REASON, reasons));
         }
         form.text(OWN_REASON, text(reasons.isEmpty() ? "moderation.gui.moderate.form-reason" : "moderation.gui.moderate.form-own-reason"),
-                "", MAX_REASON_LENGTH);
+                typed.text(OWN_REASON), MAX_REASON_LENGTH);
         if (type.needsDuration) {
             if (!durations.isEmpty()) {
-                form.choice(DURATION, text("moderation.gui.moderate.form-duration"), presetOptions(durations), null);
+                form.choice(DURATION, text("moderation.gui.moderate.form-duration"), presetOptions(durations), previous(typed, DURATION, durations));
             }
             form.text(OWN_DURATION, text(durations.isEmpty()
-                    ? "moderation.gui.moderate.prompt-duration" : "moderation.gui.moderate.form-own-duration"), "", 32);
+                    ? "moderation.gui.moderate.prompt-duration" : "moderation.gui.moderate.form-own-duration"), typed.text(OWN_DURATION), 32);
         }
         if (type.mutes() && ctx.voiceChat().isPresent()) {
             form.choice(KIND, text("moderation.gui.moderate.form-kind"), List.of(
                     new GuiForm.Option(MuteKind.FULL.name(), text("moderation.gui.moderate.kind-full")),
                     new GuiForm.Option(MuteKind.CHAT.name(), text("moderation.gui.moderate.kind-chat")),
-                    new GuiForm.Option(MuteKind.VOICE.name(), text("moderation.gui.moderate.kind-voice"))), MuteKind.FULL.name());
+                    new GuiForm.Option(MuteKind.VOICE.name(), text("moderation.gui.moderate.kind-voice"))),
+                    typed.choice(KIND).isEmpty() ? MuteKind.FULL.name() : typed.choice(KIND));
         }
         form.open(viewer, text("moderation.gui.moderate.form-continue"), text("gui.cancel"),
                 response -> onDetails(viewer, type, reasons, offered, response),
@@ -241,8 +248,8 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
     private void onDetails(Player viewer, WizardType type, List<String> reasons, List<String> durations, GuiForm.Response response) {
         String reason = Optional.ofNullable(response.textOrNull(OWN_REASON)).orElseGet(() -> preset(reasons, response.choice(REASON)));
         if (reason == null) {
-            ModerationGuiActions.notifyError(viewer, messages);
-            back(viewer);
+            viewer.sendMessage(text("moderation.action.reason-required"));
+            promptDetails(viewer, type, response);
             return;
         }
         Instant expiresAt = null;
@@ -251,14 +258,14 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
             try {
                 expiresAt = duration == null ? null : DurationParser.parse(duration).map(Instant.now()::plus).orElse(null);
             } catch (DurationParseException e) {
-                ModerationGuiActions.notifyError(viewer, messages);
-                back(viewer);
+                viewer.sendMessage(text("command.error.invalid-duration", duration));
+                promptDetails(viewer, type, response);
                 return;
             }
             if (expiresAt == null && type.temporary()) {
                 // Before asking to confirm a ban "until: permanent" that would only be refused afterwards.
                 viewer.sendMessage(text("moderation.action.duration-required"));
-                back(viewer);
+                promptDetails(viewer, type, response);
                 return;
             }
         }
@@ -276,6 +283,11 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
             options.add(new GuiForm.Option(Integer.toString(i), Component.text(presets.get(i))));
         }
         return options;
+    }
+
+    /** The option chosen before, {@code null} (the first one) if there is none any more. */
+    private static String previous(GuiForm.Response typed, String key, List<String> presets) {
+        return preset(presets, typed.choice(key)) == null ? null : typed.choice(key);
     }
 
     /** The preset a choice picked, {@code null} if none. */
