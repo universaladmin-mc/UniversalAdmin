@@ -7,6 +7,9 @@ name: End-to-end tests
 # version, and by hand on any other one, e.g. a 26.x that has just come out.
 
 on:
+  # Only on this branch, to measure it: a workflow cannot be started by hand before it is on main.
+  push:
+    branches: [feat/e2e-backups]
   pull_request:
     branches: [main]
   schedule:
