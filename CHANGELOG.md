@@ -66,6 +66,12 @@ There is a doctor in the house.
   once; in a network the other servers can keep running. If your log says that a
   table could not be converted, see
   [Every character](docs/user/database.md#every-character).
+- UniversalAdmin could not log in to MySQL 8 with `ssl: false` and switched
+  itself off. A database on the same machine now works on its own. For one on
+  another machine the log says what to do: `ssl: true`, or the new option
+  `database.trust-server-key`. The same goes for the proxy plugins, and the
+  import from LiteBans and AdvancedBan has its own message. See
+  [MySQL 8 without SSL](docs/user/database.md#mysql-8-without-ssl).
 - A wrong link or a broken tag in a text could replace a whole ban, kick,
   maintenance or whitelist screen with an error.
 - `/staff` right after joining on a slow database said staff mode was "still
