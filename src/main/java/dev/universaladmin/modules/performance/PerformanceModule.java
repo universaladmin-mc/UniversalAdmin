@@ -86,8 +86,7 @@ public final class PerformanceModule implements Module {
         registerActions(context.platform().actions(), scheduler, settings, context.logger(), samplingService::sample);
         registerGui(context, samplingService);
         PerformanceCommands.all(samplingService).forEach(context::registerCommand);
-        context.registerTaskKind(new ClearEntitiesTask(
-                context.platform().messages(), plugin, context.resources(), context.platform().notifications(), context.logger()));
+        context.registerTaskKind(new ClearEntitiesTask(context.platform().messages(), plugin, context.platform().notifications(), context.logger()));
     }
 
     private void scheduleSampling(

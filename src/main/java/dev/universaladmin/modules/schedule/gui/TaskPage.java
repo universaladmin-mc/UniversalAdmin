@@ -87,7 +87,7 @@ final class TaskPage extends AbstractGuiPage {
             lines.add(text("schedule.gui.unknown-1"));
             lines.add(text("schedule.gui.unknown-2"));
         } else {
-            lines.addAll(view.kind().details(view.task().options()));
+            lines.addAll(gui.texts().details(view.task()));
         }
         return lines;
     }

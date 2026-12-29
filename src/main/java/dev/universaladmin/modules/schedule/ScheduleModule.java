@@ -79,7 +79,7 @@ public final class ScheduleModule implements Module {
         Clock clock = Clock.systemUTC();
         Supplier<ZoneId> zone = () -> ScheduleSettings.zone(settings);
         TaskKindRegistry kinds = platform.taskKinds();
-        ScheduleTexts texts = new ScheduleTexts(platform.messages(), kinds, () -> settings.get(CoreSettings.LANGUAGE));
+        ScheduleTexts texts = new ScheduleTexts(platform.messages(), kinds, () -> settings.get(CoreSettings.LANGUAGE), context.logger());
         TaskRules rules = new TaskRules(kinds, texts);
         ScheduleService service = new ScheduleService(
                 new JdbcScheduleRepository(platform.storage().dataSource(), scheduler, context.logger()),

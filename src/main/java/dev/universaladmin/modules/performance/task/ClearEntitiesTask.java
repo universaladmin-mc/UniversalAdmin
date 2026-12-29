@@ -3,7 +3,6 @@ package dev.universaladmin.modules.performance.task;
 import dev.universaladmin.gui.GuiForm;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
-import dev.universaladmin.module.ModuleResources;
 import dev.universaladmin.modules.performance.PerformancePermissions;
 import dev.universaladmin.modules.performance.action.ClearEntitiesAction;
 import dev.universaladmin.modules.performance.action.ClearEntitiesInput;
@@ -94,14 +93,12 @@ public final class ClearEntitiesTask extends CoreTaskKind {
             EntityType.SHULKER, EntityType.PIGLIN_BRUTE, EntityType.EVOKER, EntityType.VINDICATOR);
 
     private final Plugin plugin;
-    private final ModuleResources resources;
     private final NotificationService notifications;
     private final Logger logger;
 
-    public ClearEntitiesTask(MessageService messages, Plugin plugin, ModuleResources resources, NotificationService notifications, Logger logger) {
+    public ClearEntitiesTask(MessageService messages, Plugin plugin, NotificationService notifications, Logger logger) {
         super("clear-entities", Material.LAVA_BUCKET, "performance.task", messages);
         this.plugin = plugin;
-        this.resources = resources;
         this.notifications = notifications;
         this.logger = logger;
     }
@@ -170,7 +167,6 @@ public final class ClearEntitiesTask extends CoreTaskKind {
             }
             start.finished(error == null ? outcome : TaskOutcome.failed(MessageKey.of("schedule.result.error")));
         }), Math.max(1, start.remaining().toMillis() / 50));
-        resources.task(removal);
         return TaskRun.countdown(TaskOutcome.done(MessageKey.of("performance.task.announced"), start.at()), movedTo -> {
             removal.cancel();
             broadcast(() -> plain("performance.task.cancelled"));

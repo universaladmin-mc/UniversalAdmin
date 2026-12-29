@@ -35,12 +35,13 @@ class TaskRulesTest {
     private static final TaskOptions SAVE = TaskOptions.NONE.with("commands", "/save-all\nsay saved");
     private static final Instant NOW = Instant.parse("2026-06-10T12:00:00Z");
     private static final ZoneId UTC = ZoneOffset.UTC;
+    private static final Logger LOGGER = Logger.getLogger("test");
 
     private final MessageService messages = RealMessages.load("en_US");
     private final SettingsService settings = mock(SettingsService.class);
     private final TaskKindRegistry kinds = new TaskKindRegistry();
-    private final TaskRules rules = new TaskRules(kinds, new ScheduleTexts(messages, kinds, () -> "en_US"));
-    private final TaskKind commands = new CommandsTask(messages, settings, Logger.getLogger("test"));
+    private final TaskRules rules = new TaskRules(kinds, new ScheduleTexts(messages, kinds, () -> "en_US", LOGGER));
+    private final TaskKind commands = new CommandsTask(messages, settings, LOGGER);
 
     @BeforeEach
     void setUp() {
@@ -102,7 +103,7 @@ class TaskRulesTest {
 
     @Test
     void twoKindsCannotShareAnId() {
-        assertThrows(IllegalStateException.class, () -> kinds.register(new CommandsTask(messages, settings, Logger.getLogger("test"))));
+        assertThrows(IllegalStateException.class, () -> kinds.register(new CommandsTask(messages, settings, LOGGER)));
         assertEquals(List.of(commands), rules.kinds());
     }
 

@@ -19,6 +19,8 @@ import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 
 /** The words people read, from the real language files. */
@@ -26,8 +28,15 @@ class ScheduleTextsTest {
 
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
 
+    private static final Logger LOGGER = Logger.getLogger("schedule-texts-test");
+
+    static {
+        // One test has a broken kind on purpose.
+        LOGGER.setLevel(Level.OFF);
+    }
+
     private final TaskKindRegistry kinds = new TaskKindRegistry();
-    private final ScheduleTexts texts = new ScheduleTexts(RealMessages.load("en_US"), kinds, () -> "en_US");
+    private final ScheduleTexts texts = new ScheduleTexts(RealMessages.load("en_US"), kinds, () -> "en_US", LOGGER);
 
     @Test
     void plansInWords() {
@@ -67,6 +76,22 @@ class ScheduleTextsTest {
 
         assertEquals("Neustart", LocaleScope.call("de_DE", () -> texts.kind(backup.kind())));
         assertEquals("Back up the world", texts.summary(backup));
+    }
+
+    /** One broken extension must not empty the list of tasks. */
+    @Test
+    void aKindThatFailsToDescribeATaskIsNamedInstead() {
+        TaskKind broken = mock(TaskKind.class);
+        when(broken.id()).thenReturn(Key.of("backup", "world"));
+        when(broken.name()).thenReturn(MessageKey.of("server.task.restart.name"));
+        when(broken.summary(TaskOptions.NONE)).thenThrow(new NoSuchMethodError("built for another version"));
+        when(broken.details(TaskOptions.NONE)).thenThrow(new IllegalStateException());
+        kinds.register(broken);
+        ScheduledTask task = new ScheduledTask(1, "Backup", null, true, new SchedulePlan.Every(60), broken.id(), TaskOptions.NONE,
+                "Admin", Instant.EPOCH, Instant.EPOCH);
+
+        assertEquals("Restart", texts.summary(task));
+        assertEquals(List.of(), texts.details(task));
     }
 
     private void assertPlan(String english, String german, SchedulePlan plan) {

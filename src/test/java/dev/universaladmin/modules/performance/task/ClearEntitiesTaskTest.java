@@ -8,7 +8,6 @@ import static org.mockito.Mockito.mock;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.RealMessages;
-import dev.universaladmin.module.ModuleResources;
 import dev.universaladmin.modules.performance.action.ClearEntitiesInput;
 import dev.universaladmin.modules.performance.task.ClearEntitiesTask.Group;
 import dev.universaladmin.notification.NotificationService;
@@ -27,7 +26,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 class ClearEntitiesTaskTest {
 
     private final MessageService messages = RealMessages.load("en_US");
-    private final ClearEntitiesTask task = new ClearEntitiesTask(messages, mock(Plugin.class), mock(ModuleResources.class),
+    private final ClearEntitiesTask task = new ClearEntitiesTask(messages, mock(Plugin.class),
             mock(NotificationService.class), Logger.getLogger("test"));
 
     /** Nobody looks before a scheduled clean-up: what does not come back by itself must not be in any group. */
