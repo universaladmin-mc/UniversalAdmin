@@ -86,6 +86,7 @@ import dev.universaladmin.modules.moderation.jdbc.JdbcStaffModeSnapshotRepositor
 import dev.universaladmin.modules.moderation.jdbc.JdbcVanishRepository;
 import dev.universaladmin.modules.moderation.notes.NoteActions;
 import dev.universaladmin.modules.moderation.notes.NotesSupport;
+import dev.universaladmin.modules.moderation.notes.PlayerNote;
 import dev.universaladmin.modules.moderation.notes.PlayerNoteRepository;
 import dev.universaladmin.modules.moderation.notes.PlayerNotesMigration;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplateService;
@@ -693,6 +694,11 @@ public final class ModerationModule implements Module {
                 .target(id -> Optional.of(ActionTarget.of("note", String.valueOf(id), "note #" + id)))
                 .auditArgs(id -> List.of(id))
                 .auditSummary(id -> "Removed note #" + id)
+                // The only place left where it can be read.
+                .auditDetails((id, result) -> result instanceof ActionResult.Success<PlayerNote> removed
+                        ? AuditDetails.builder().oldValue(removed.value().text())
+                                .metadata(Map.of("about", removed.value().targetName(), "author", removed.value().authorName())).build()
+                        : AuditDetails.EMPTY)
                 .build());
 
         NotesSupport.Context notesContext = new NotesSupport.Context(platform.guiFramework(), platform.messages(),

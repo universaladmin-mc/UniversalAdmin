@@ -15,6 +15,7 @@ import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiTextInput;
+import dev.universaladmin.gui.TextLines;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.ZoneId;
@@ -67,7 +68,7 @@ public final class NotesPage extends AbstractListGuiPage<PlayerNote> {
     @Override
     protected GuiItem render(PlayerNote note) {
         List<Component> lore = new ArrayList<>();
-        for (String line : wrap(note.text())) {
+        for (String line : TextLines.wrap(note.text())) {
             lore.add(Component.text(line, NamedTextColor.WHITE));
         }
         lore.add(Component.empty());
@@ -101,24 +102,5 @@ public final class NotesPage extends AbstractListGuiPage<PlayerNote> {
                             new NoteActions.AddInput(target.id(), target.name(), typed), null, () -> this.open(viewer));
                 },
                 () -> this.open(viewer));
-    }
-
-    private static List<String> wrap(String text) {
-        List<String> lines = new ArrayList<>();
-        StringBuilder line = new StringBuilder();
-        for (String word : text.split("\\s+")) {
-            if (!line.isEmpty() && line.length() + word.length() + 1 > 40) {
-                lines.add(line.toString());
-                line.setLength(0);
-            }
-            if (!line.isEmpty()) {
-                line.append(' ');
-            }
-            line.append(word);
-        }
-        if (!line.isEmpty()) {
-            lines.add(line.toString());
-        }
-        return lines;
     }
 }
