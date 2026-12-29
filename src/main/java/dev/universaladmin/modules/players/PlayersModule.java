@@ -10,6 +10,7 @@ import dev.universaladmin.core.PlayerDirectory;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.GuiGlass;
+import dev.universaladmin.gui.PlayerProfiles;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.module.GuiIcon;
 import dev.universaladmin.module.MenuGroup;
@@ -120,6 +121,7 @@ public final class PlayersModule implements Module {
         // Other modules (e.g. the Staff Mode inspectors) open the players'
         // inventory/ender chest editors through this.
         context.registerService(PlayersGui.class, homePage.gui());
+        context.registerService(PlayerProfiles.class, homePage.gui());
         PlayerCommands.all(playerService, homePage::gui, context.platform().messages(), context.platform().network())
                 .forEach(context::registerCommand);
     }

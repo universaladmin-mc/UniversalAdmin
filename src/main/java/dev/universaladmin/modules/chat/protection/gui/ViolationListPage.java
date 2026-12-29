@@ -12,11 +12,11 @@ import dev.universaladmin.gui.GuiPage;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiSession;
+import dev.universaladmin.gui.PlayerProfiles;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.chat.protection.ProtectionRule;
 import dev.universaladmin.modules.chat.protection.Violation;
-import dev.universaladmin.modules.players.gui.PlayersGui;
 import dev.universaladmin.status.Nicks;
 import java.time.Duration;
 import java.time.Instant;
@@ -124,7 +124,7 @@ final class ViolationListPage extends AbstractListGuiPage<Violation> {
             return;
         }
         // Opened as a page of its own, so that "back" leads here again.
-        ctx.services().get(PlayersGui.class).ifPresent(profiles -> context.open(new GuiPage() {
+        ctx.services().get(PlayerProfiles.class).ifPresent(profiles -> context.open(new GuiPage() {
             @Override
             public GuiPageId id() {
                 return PROFILE;

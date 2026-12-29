@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.players.gui;
 
 import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.gui.PlayerProfiles;
 import org.bukkit.entity.Player;
 
 /**
@@ -8,7 +9,7 @@ import org.bukkit.entity.Player;
  * e.g. {@code /admin player <name>} or {@code /admin invsee <name>} - without
  * exposing the package-private {@link PlayerGuiContext}.
  */
-public final class PlayersGui {
+public final class PlayersGui implements PlayerProfiles {
 
     private final PlayerGuiContext ctx;
 
@@ -16,6 +17,7 @@ public final class PlayersGui {
         this.ctx = ctx;
     }
 
+    @Override
     public void openProfile(Player viewer, PlayerRef target) {
         new PlayerProfilePage(ctx, target.id(), target.name()).open(viewer);
     }

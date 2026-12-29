@@ -108,6 +108,18 @@ class JdbcViolationRepositoryTest {
         assertEquals(1, repository.recent(null, 10).join().size());
     }
 
+    /** A server that was killed halfway through runs the migration again. */
+    @Test
+    void theMigrationCanRunAgain() throws Exception {
+        save(STEVE, ProtectionRule.CAPS, "kept", NOW);
+
+        try (var connection = dataSource.getConnection()) {
+            new ChatViolationsMigration().migrate(connection);
+        }
+
+        assertEquals(List.of("kept"), texts(repository.recent(null, 10).join()));
+    }
+
     @Test
     void deletesOnlyWhatIsOlder() {
         save(STEVE, ProtectionRule.CAPS, "old", NOW.minusSeconds(100));
