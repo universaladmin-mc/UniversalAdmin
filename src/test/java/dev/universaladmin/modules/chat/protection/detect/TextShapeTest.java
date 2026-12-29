@@ -40,6 +40,7 @@ class TextShapeTest {
         assertEquals(0, CapitalLetters.percent("12345 67890 !!!", 1, ONLINE));
         assertTrue(CapitalLetters.percent("Das Haus Im Wald Hat Fenster", 10, ONLINE) < 30);
         assertEquals(0, CapitalLetters.percent("これは日本語のメッセージです", 1, ONLINE));
+        assertEquals(0, CapitalLetters.percent("&#FFAABBhallo &#CCDDEEleute", 10, ONLINE), "colour codes");
     }
 
     @Test
@@ -47,6 +48,7 @@ class TextShapeTest {
         assertEquals("Hallo XX_KILLER_XX, wo bist du?", CapitalLetters.lowered("HALLO XX_KILLER_XX, WO BIST DU?", ONLINE));
         assertEquals("!! Über uns", CapitalLetters.lowered("!! ÜBER UNS", ONLINE));
         assertEquals("STEVE komm", CapitalLetters.lowered("STEVE KOMM", ONLINE));
+        assertEquals("&#FFAABBkomm her", CapitalLetters.lowered("&#FFAABBKOMM HER", ONLINE));
     }
 
     @Test
@@ -59,6 +61,11 @@ class TextShapeTest {
         assertEquals("😀😀😀", cut("😀😀😀😀😀😀", 3));
         assertEquals("Aaaaaaaaa hi", cut("Aaaaaaaaa hi", 5, Set.of("aaaaaaaaa")), "a player name");
         assertEquals("hahahahahahaha", cut("hahahahahahaha", 5));
+        for (String colour : List.of("Farbe #FFFFFF", "&#FFFFFFHallo", "<#AAAAAA>Name</#aaaaaa>", "&#000000&#FFFFFFhi")) {
+            assertEquals(colour, cut(colour, 5));
+        }
+        assertEquals("#FFFFFFfffff", cut("#FFFFFFffffffffffffffff", 5));
+        assertEquals("#gggggg".substring(0, 6), cut("#gggggg", 5));
     }
 
     @Test
@@ -83,6 +90,17 @@ class TextShapeTest {
                 assertEquals(distance(a, b) <= allowed, Similarity.atLeast(a, b, percent), a + " / " + b + " at " + percent);
             }
         }
+    }
+
+    @Test
+    void anotherNumberIsAnotherMessage() {
+        assertTrue(sameMessage("Verkaufe 5 Diamanten am Spawn", "verkaufe 5 diamanten am Spawn!"));
+        assertFalse(sameMessage("Verkaufe 5 Diamanten am Spawn", "Verkaufe 6 Diamanten am Spawn"));
+        assertFalse(sameMessage("Verkaufe Diamanten am Spawn", "Verkaufe Diamanten am Spawn 1"));
+    }
+
+    private static boolean sameMessage(String a, String b) {
+        return Similarity.sameMessage(Similarity.essence(FoldedText.of(a)), Similarity.essence(FoldedText.of(b)), 85);
     }
 
     private static boolean similar(String a, String b, int percent) {

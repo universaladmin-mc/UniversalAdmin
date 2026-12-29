@@ -123,9 +123,10 @@ class ChatProtectionTest {
         assertFalse(say("Selling diamonds at spawn!!").blocked());
         fixture.clock.pass(Duration.ofSeconds(6));
 
-        Verdict third = say("selling diamonds at spawn 1");
-        assertTrue(third.blocked());
-        assertEquals(ProtectionRule.REPEAT, third.blockedBy().rule());
+        assertFalse(say("selling diamonds at spawn").blocked());
+        Verdict fourth = say("selling diamonds at the spawn");
+        assertTrue(fourth.blocked());
+        assertEquals(ProtectionRule.REPEAT, fourth.blockedBy().rule());
         assertFalse(say("who wants to go mining").blocked());
         assertFalse(say(UUID.randomUUID(), "selling diamonds at spawn", Surface.CHAT, Set.of()).blocked());
 
@@ -151,10 +152,44 @@ class ChatProtectionTest {
 
     @Test
     void messagesInChatAndByCommandCountTogether() {
+        say("come to my base please");
         say(PLAYER, "come to my base please", Surface.COMMAND, Set.of());
         say(PLAYER, "come to my base please", Surface.COMMAND, Set.of());
 
         assertTrue(say("come to my base please").blocked());
+    }
+
+    @Test
+    void privateMessagesAreOnlyComparedWithThoseToTheSamePlayer() {
+        for (String friend : List.of("alex", "steve", "max", "kim", "")) {
+            for (int i = 0; i < 3; i++) {
+                assertFalse(to(friend, "happy new year").blocked(), friend + " " + i);
+                fixture.clock.pass(Duration.ofSeconds(2));
+            }
+        }
+        assertEquals(ProtectionRule.REPEAT, to("alex", "happy new year!").blockedBy().rule());
+        assertEquals(ProtectionRule.REPEAT, to("", "Happy new year").blockedBy().rule());
+    }
+
+    /** What people say several times in a row without annoying anybody. */
+    @Test
+    void anOrdinaryConversationMayRepeatItself() {
+        for (List<String> talk : List.of(List.of("willkommen", "willkommen", "willkommen"), List.of("hallo", "hallo", "hallo"),
+                List.of("danke", "danke", "danke"), List.of("lets go", "lets go", "lets go"), List.of("hahaha", "hahaha", "hahaha"),
+                List.of("bin bei 100 64 200", "bin bei 150 64 200", "bin bei 150 64 300", "bin bei 150 64 350", "bin bei 150 64 400"),
+                List.of("verkaufe 10 dias", "verkaufe 20 dias", "verkaufe 30 dias", "verkaufe 40 dias"),
+                List.of("Frage 1 richtig", "Frage 2 richtig", "Frage 3 richtig", "Frage 4 richtig", "Frage 5 richtig"),
+                List.of("stimmt", "stimmt", "ja stimmt", "stimmt"), List.of("haha", "haha", "haha", "haha", "haha", "haha"))) {
+            UUID player = UUID.randomUUID();
+            for (String text : talk) {
+                assertFalse(say(player, text, Surface.CHAT, Set.of()).blocked(), text + " of " + talk);
+                fixture.clock.pass(Duration.ofSeconds(4));
+            }
+        }
+    }
+
+    private Verdict to(String recipient, String text) {
+        return protection.check(new ChatProtection.Message(PLAYER, text, Surface.COMMAND, recipient, Set.of(), Set.of()));
     }
 
     @Test
@@ -250,6 +285,7 @@ class ChatProtectionTest {
 
     @Test
     void sweepingForgetsOldMessagesOnly() {
+        say("selling diamonds at spawn");
         say("selling diamonds at spawn");
         say("selling diamonds at spawn");
         protection.sweep();

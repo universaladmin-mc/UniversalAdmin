@@ -7,6 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Finds the words of the word list in a message, also in simple disguises:
@@ -19,9 +20,9 @@ import java.util.Set;
  * that, and the disguises are only undone where harmless text does not look
  * the same. Words are never joined across a space, or "push it" would be one.
  *
- * <p>Immutable and safe on any thread. Whole words are found with a hash
- * lookup, however long the list; only entries with {@code *}, phrases and
- * regular expressions are tried one by one.
+ * <p>Immutable and safe on any thread. Words are found through a {@link
+ * WordIndex}, however long the list; only regular expressions are tried one
+ * by one. What all of it may cost together is limited by an {@link Effort}.
  */
 public final class BlockedWords {
 
@@ -35,53 +36,44 @@ public final class BlockedWords {
     /** Words people shorten to one letter - what may stand next to a word typed with spaces ("u r a ..."). */
     private static final String SINGLE_LETTER_WORDS = "aiuryno";
     /** Harmless words that only lose their umlaut to become a common entry. */
-    private static final List<WordPattern> KNOWN_HARMLESS = List.of(WordPattern.of("schwül*"));
+    private static final List<WordEntry> KNOWN_HARMLESS = List.of(WordEntry.parse("!schwül*"));
 
-    public static final BlockedWords EMPTY = new BlockedWords(List.of());
+    public static final BlockedWords EMPTY = new BlockedWords(List.of(), entry -> { });
 
     private final List<WordEntry> entries;
-    /** Whole words by their squeezed form, so that stretched ones are found with one lookup. */
-    private final Map<String, List<Whole>> whole = new HashMap<>();
-    private final Map<Integer, List<Whole>> wholeByLength = new HashMap<>();
-    private final List<WordEntry> wildcards = new ArrayList<>();
-    private final List<WordEntry> phrases = new ArrayList<>();
-    private final List<WordEntry> regexes = new ArrayList<>();
-    private final List<WordPattern> exceptions = new ArrayList<>(KNOWN_HARMLESS);
-
-    private record Whole(String form, WordEntry entry) {
-    }
+    private final WordIndex words;
+    /** By their first word. */
+    private final WordIndex phrases;
+    private final WordIndex exceptions;
+    private final List<WordEntry> regexes;
+    private final Consumer<String> switchedOff;
 
     /** A run of letters and digits (or, for disguises, symbols) in the folded message. */
     private record Word(int start, int end, String text) {
     }
 
-    private BlockedWords(Collection<WordEntry> entries) {
+    private BlockedWords(Collection<WordEntry> entries, Consumer<String> switchedOff) {
         this.entries = List.copyOf(entries);
-        for (WordEntry entry : this.entries) {
-            switch (entry.kind()) {
-                case REGEX -> regexes.add(entry);
-                case PHRASE -> phrases.add(entry);
-                case EXCEPTION -> exceptions.addAll(entry.words());
-                case WORD -> addWord(entry);
-            }
-        }
+        this.words = new WordIndex(of(WordEntry.Kind.WORD));
+        this.phrases = new WordIndex(of(WordEntry.Kind.PHRASE));
+        List<WordEntry> harmless = new ArrayList<>(KNOWN_HARMLESS);
+        harmless.addAll(of(WordEntry.Kind.EXCEPTION));
+        this.exceptions = new WordIndex(harmless);
+        this.regexes = of(WordEntry.Kind.REGEX);
+        this.switchedOff = switchedOff;
     }
 
-    private void addWord(WordEntry entry) {
-        WordPattern word = entry.words().getFirst();
-        if (word.wildcard()) {
-            wildcards.add(entry);
-            return;
-        }
-        for (String form : word.forms()) {
-            Whole item = new Whole(form, entry);
-            whole.computeIfAbsent(WordPattern.squeezed(form), key -> new ArrayList<>()).add(item);
-            wholeByLength.computeIfAbsent(form.length(), key -> new ArrayList<>()).add(item);
-        }
+    private List<WordEntry> of(WordEntry.Kind kind) {
+        return entries.stream().filter(entry -> entry.kind() == kind).toList();
     }
 
     public static BlockedWords of(Collection<WordEntry> entries) {
-        return new BlockedWords(entries);
+        return of(entries, entry -> { });
+    }
+
+    /** @param switchedOff told about a regular expression that takes too long, once, on the thread that checks the message */
+    public static BlockedWords of(Collection<WordEntry> entries, Consumer<String> switchedOff) {
+        return new BlockedWords(entries, switchedOff);
     }
 
     public List<WordEntry> entries() {
@@ -99,19 +91,26 @@ public final class BlockedWords {
      * @param playerNames names of online players in lower case - a name is not a blocked word
      */
     public List<Match> find(String original, FoldedText message, Set<String> playerNames) {
+        return find(original, message, playerNames, new Effort());
+    }
+
+    /** @param effort what this may still cost; when it is used up, the rest of the message is not looked at */
+    public List<Match> find(String original, FoldedText message, Set<String> playerNames, Effort effort) {
         if (entries.isEmpty()) {
             return List.of();
         }
-        Search search = new Search(message, playerNames);
-        if (!whole.isEmpty() || !wildcards.isEmpty()) {
+        Search search = new Search(message, playerNames, effort);
+        if (!words.isEmpty()) {
             search.words();
         }
         if (!phrases.isEmpty()) {
             search.phrases();
         }
         for (WordEntry entry : regexes) {
-            for (Span span : entry.regex().find(original)) {
-                search.matches.add(new Match(span, entry.line()));
+            GuardedPattern.Result result = entry.regex().find(original, effort);
+            result.spans().forEach(span -> search.matches.add(new Match(span, entry.line())));
+            if (result.switchedOff()) {
+                switchedOff.accept(entry.line());
             }
         }
         return List.copyOf(search.matches);
@@ -122,17 +121,20 @@ public final class BlockedWords {
 
         private final FoldedText message;
         private final Set<String> playerNames;
+        private final Effort effort;
         private final Set<Match> matches = new LinkedHashSet<>();
 
-        Search(FoldedText message, Set<String> playerNames) {
+        Search(FoldedText message, Set<String> playerNames, Effort effort) {
             this.message = message;
             this.playerNames = playerNames;
+            this.effort = effort;
         }
 
         void words() {
             List<Word> letters = new ArrayList<>();
             int length = message.length();
-            for (int start = 0; start < length; ) {
+            effort.spend(length);
+            for (int start = 0; start < length && !effort.exhausted(); ) {
                 if (message.charAt(start) == ' ') {
                     start++;
                     continue;
@@ -155,8 +157,8 @@ public final class BlockedWords {
             }
             List<Word> plain = split(start, end, false);
             for (Word word : plain) {
-                String entry = entryFor(word.text(), true);
-                if (entry != null) {
+                String entry = entryFor(word.text());
+                if (!entry.isEmpty()) {
                     add(word.start(), word.end(), entry);
                 }
             }
@@ -175,10 +177,16 @@ public final class BlockedWords {
 
         /** Digits and symbols for letters, and masked letters. */
         private void disguised(Word word) {
-            String text = word.text();
-            if (text.length() > MAX_DISGUISED_WORD) {
+            if (word.text().length() > MAX_DISGUISED_WORD) {
                 return;
             }
+            String entry = effort.disguised(BlockedWords.this).computeIfAbsent(word.text(), this::entryForDisguised);
+            if (!entry.isEmpty()) {
+                add(word.start(), word.end(), entry);
+            }
+        }
+
+        private String entryForDisguised(String text) {
             int letters = 0;
             int standIns = 0;
             int masks = 0;
@@ -186,7 +194,7 @@ public final class BlockedWords {
                 char c = text.charAt(i);
                 if (Character.isLetter(c)) {
                     letters++;
-                } else if (isMask(c)) {
+                } else if (WordIndex.isMask(c)) {
                     masks++;
                 } else {
                     standIns++;
@@ -194,36 +202,21 @@ public final class BlockedWords {
             }
             // "a55" is a road or a phone, not a word: letters must not be outnumbered.
             if (letters < 2 || standIns + masks > letters) {
-                return;
+                return "";
             }
             if (masks > 0) {
-                if (standIns == 0 && text.length() >= 4) {
-                    masked(word);
-                }
-            } else if (standIns > 0) {
+                WordEntry entry = standIns == 0 && text.length() >= 4 ? words.masked(text, effort) : null;
+                return entry == null ? "" : entry.line();
+            }
+            if (standIns > 0) {
                 for (String reading : readings(text)) {
-                    String entry = entryFor(reading, true);
-                    if (entry != null) {
-                        add(word.start(), word.end(), entry);
-                        return;
+                    String entry = lookup(reading, true);
+                    if (!entry.isEmpty()) {
+                        return entry;
                     }
                 }
             }
-        }
-
-        private void masked(Word word) {
-            String text = word.text();
-            for (Whole candidate : wholeByLength.getOrDefault(text.length(), List.of())) {
-                boolean same = true;
-                for (int i = 0; i < text.length() && same; i++) {
-                    char c = text.charAt(i);
-                    same = isMask(c) || c == candidate.form().charAt(i);
-                }
-                if (same) {
-                    add(word.start(), word.end(), candidate.entry().line());
-                    return;
-                }
-            }
+            return "";
         }
 
         /** {@code f.u.c.k} and {@code fu-ck}: a chunk without the characters between its letters. */
@@ -240,8 +233,8 @@ public final class BlockedWords {
                 }
             }
             // Entries with * would find words that only meet here ("push.it").
-            String entry = entryFor(text.toString(), singles);
-            if (entry != null) {
+            String entry = lookup(text.toString(), singles);
+            if (!entry.isEmpty()) {
                 add(plain.getFirst().start(), plain.getLast().end(), entry);
             }
         }
@@ -270,8 +263,8 @@ public final class BlockedWords {
                         continue;
                     }
                     for (String reading : real == text.length() ? List.of(text) : readings(text)) {
-                        String entry = entryFor(reading, true);
-                        if (entry != null) {
+                        String entry = entryFor(reading);
+                        if (!entry.isEmpty()) {
                             return new Match(message.original(letters.get(from).start(), letters.get(to - 1).end()), entry);
                         }
                     }
@@ -282,18 +275,35 @@ public final class BlockedWords {
 
         void phrases() {
             List<Word> all = split(0, message.length(), false);
-            for (WordEntry phrase : phrases) {
-                List<WordPattern> wanted = phrase.words();
-                for (int i = 0; i + wanted.size() <= all.size(); i++) {
-                    boolean same = true;
-                    for (int j = 0; j < wanted.size() && same; j++) {
-                        same = matchesTyped(wanted.get(j), all.get(i + j).text());
-                    }
-                    if (same) {
-                        add(all.get(i).start(), all.get(i + wanted.size() - 1).end(), phrase.line());
+            Map<String, List<WordEntry>> known = new HashMap<>();
+            for (int i = 0; i < all.size() && !effort.exhausted(); i++) {
+                for (WordEntry phrase : known.computeIfAbsent(all.get(i).text(), this::phrasesFrom)) {
+                    int end = phraseEnd(all, i, phrase.words());
+                    if (end > 0) {
+                        add(all.get(i).start(), all.get(end).end(), phrase.line());
                     }
                 }
             }
+        }
+
+        private List<WordEntry> phrasesFrom(String word) {
+            List<WordEntry> found = phrases.all(word, effort);
+            String plain = FoldedText.withoutUmlauts(word);
+            return found.isEmpty() && !plain.equals(word) ? phrases.all(plain, effort) : found;
+        }
+
+        /** The last word of a phrase whose first word is at {@code start}, or -1 if the others are not there. */
+        private int phraseEnd(List<Word> all, int start, List<WordPattern> wanted) {
+            if (start + wanted.size() > all.size()) {
+                return -1;
+            }
+            for (int i = 1; i < wanted.size(); i++) {
+                effort.spend(all.get(start + i).text().length());
+                if (!matchesTyped(wanted.get(i), all.get(start + i).text())) {
+                    return -1;
+                }
+            }
+            return start + wanted.size() - 1;
         }
 
         private boolean isPlayerName(int start, int end) {
@@ -339,25 +349,42 @@ public final class BlockedWords {
                 return true;
             }
             // Only between letters: "shit!" ends with an exclamation mark, "sh!t" has one for an i.
-            return (c == '!' || c == '|' || c == '+' || isMask(c)) && index > start && index + 1 < end
+            return (c == '!' || c == '|' || c == '+' || WordIndex.isMask(c)) && index > start && index + 1 < end
                     && joins(message.charAt(index - 1)) && joins(message.charAt(index + 1));
         }
 
         private void add(int start, int end, String entry) {
             matches.add(new Match(message.original(start, end), entry));
         }
+
+        private String entryFor(String word) {
+            return effort.plain(BlockedWords.this).computeIfAbsent(word, unknown -> lookup(unknown, true));
+        }
+
+        /** The entry that blocks {@code word}, tried as typed, without umlauts and without look-alike letters; empty for none. */
+        private String lookup(String word, boolean withWildcards) {
+            if (effort.exhausted() || exceptions.first(word, true, effort) != null) {
+                return "";
+            }
+            WordEntry entry = words.first(word, withWildcards, effort);
+            String plain = FoldedText.withoutUmlauts(word);
+            if (entry == null && !plain.equals(word)) {
+                entry = words.first(plain, withWildcards, effort);
+            }
+            if (entry == null) {
+                String latin = FoldedText.withoutLookalikes(plain);
+                entry = latin == null ? null : words.first(latin, withWildcards, effort);
+            }
+            return entry == null ? "" : entry.line();
+        }
     }
 
     private static boolean joins(char neighbour) {
-        return Character.isLetterOrDigit(neighbour) || isMask(neighbour);
+        return Character.isLetterOrDigit(neighbour) || WordIndex.isMask(neighbour);
     }
 
     private static boolean isNameCharacter(char c) {
         return Character.isLetterOrDigit(c) || c == '_';
-    }
-
-    private static boolean isMask(char c) {
-        return c == '*' || c == '#' || c == '%';
     }
 
     /** Whether everything from {@code from} to {@code to} is a word of its own in chat shorthand. */
@@ -376,41 +403,6 @@ public final class BlockedWords {
         }
         String plain = FoldedText.withoutUmlauts(word);
         return !plain.equals(word) && pattern.matches(plain);
-    }
-
-    /** The entry that blocks {@code word}, tried as typed, without umlauts and without look-alike letters. */
-    private String entryFor(String word, boolean withWildcards) {
-        for (WordPattern exception : exceptions) {
-            if (exception.matches(word)) {
-                return null;
-            }
-        }
-        String entry = lookup(word, withWildcards);
-        String plain = FoldedText.withoutUmlauts(word);
-        if (entry == null && !plain.equals(word)) {
-            entry = lookup(plain, withWildcards);
-        }
-        if (entry == null) {
-            String latin = FoldedText.withoutLookalikes(plain);
-            entry = latin == null ? null : lookup(latin, withWildcards);
-        }
-        return entry;
-    }
-
-    private String lookup(String word, boolean withWildcards) {
-        for (Whole candidate : whole.getOrDefault(WordPattern.squeezed(word), List.of())) {
-            if (WordPattern.sameWord(candidate.form(), word)) {
-                return candidate.entry().line();
-            }
-        }
-        if (withWildcards) {
-            for (WordEntry entry : wildcards) {
-                if (entry.words().getFirst().matches(word)) {
-                    return entry.line();
-                }
-            }
-        }
-        return null;
     }
 
     /** What a word with digits and symbols can stand for. 1, ! and | are an i or an l. */

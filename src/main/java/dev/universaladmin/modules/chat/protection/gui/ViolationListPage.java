@@ -85,15 +85,20 @@ final class ViolationListPage extends AbstractListGuiPage<Violation> {
         CompletableFuture<List<Violation>> violations = player != null
                 ? ctx.violations().byPlayer(player.id(), LIMIT)
                 : ctx.violations().recent(filter(ctx.framework().sessions().sessionFor(viewer.getUniqueId())), LIMIT);
-        return viewer.hasPermission(Nicks.SEE_REAL_NAME.value()) ? violations : violations.thenApply(this::withNicks);
+        return viewer.hasPermission(Nicks.SEE_REAL_NAME.value()) ? violations
+                : violations.thenApply(all -> all.stream().map(violation -> withoutRealName(violation, player)).toList());
     }
 
-    /** Who may not see real names must not learn here who is behind a nick either. */
-    private List<Violation> withNicks(List<Violation> violations) {
-        return ctx.services().get(Nicks.class).map(nicks -> violations.stream().map(violation -> nicks.nick(violation.playerId())
-                .map(nick -> new Violation(violation.id(), violation.server(), violation.playerId(), nick.name(), violation.rule(),
-                        violation.surface(), violation.reaction(), violation.text(), violation.detail(), violation.createdAt()))
-                .orElse(violation)).toList()).orElse(violations);
+    /**
+     * Who may not see real names must not learn here who is behind a nick
+     * either: they see the name the player had then - or, in the list of one
+     * player, the one it was opened with, as the names in it would belong
+     * together.
+     */
+    static Violation withoutRealName(Violation violation, PlayerRef player) {
+        String name = player == null ? violation.shownName() : player.name();
+        return new Violation(violation.id(), violation.server(), violation.playerId(), name, name, violation.rule(), violation.surface(),
+                violation.reaction(), violation.text(), violation.detail(), violation.createdAt());
     }
 
     @Override

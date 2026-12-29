@@ -30,6 +30,24 @@ public final class Similarity {
     }
 
     /**
+     * Whether two essences are the same message: alike enough, and with the
+     * same numbers - "at 100 64 200" and "at 150 64 200" are two places.
+     */
+    public static boolean sameMessage(String a, String b, int percent) {
+        return a.equals(b) || digits(a).equals(digits(b)) && atLeast(a, b, percent);
+    }
+
+    private static String digits(String essence) {
+        StringBuilder digits = new StringBuilder();
+        for (int i = 0; i < essence.length(); i++) {
+            if (Character.isDigit(essence.charAt(i))) {
+                digits.append(essence.charAt(i));
+            }
+        }
+        return digits.toString();
+    }
+
+    /**
      * Whether at least {@code percent} of the longer essence is the same, by
      * the number of letters to change, add or remove. Stops as soon as too
      * many are different, so very different messages cost next to nothing.

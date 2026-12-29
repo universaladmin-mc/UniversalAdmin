@@ -23,16 +23,17 @@ final class MessageHistory {
 
     private static final int MAX_PER_PLAYER = 50;
 
-    private record Sent(Instant at, String essence) {
+    private record Sent(Instant at, String recipient, String essence) {
     }
 
     private final Map<UUID, Deque<Sent>> players = new ConcurrentHashMap<>();
 
-    void sent(UUID playerId, String essence, Instant now) {
+    /** @param recipient whom it was for; empty for everybody */
+    void sent(UUID playerId, String recipient, String essence, Instant now) {
         players.compute(playerId, (id, known) -> {
             Deque<Sent> messages = known == null ? new ArrayDeque<>() : known;
             synchronized (messages) {
-                messages.addLast(new Sent(now, essence));
+                messages.addLast(new Sent(now, recipient, essence));
                 if (messages.size() > MAX_PER_PLAYER) {
                     messages.removeFirst();
                 }
@@ -43,11 +44,11 @@ final class MessageHistory {
 
     /** How many messages the player sent in the last {@code within}. */
     int count(UUID playerId, Duration within, Instant now) {
-        return count(playerId, within, now, null, 100);
+        return count(playerId, within, now, null, null, 100);
     }
 
-    /** How many of them were {@code essence}, or at least {@code percent} the same. */
-    int count(UUID playerId, Duration within, Instant now, String essence, int percent) {
+    /** How many of them went to {@code recipient} and were {@code essence}, or at least {@code percent} the same. */
+    int count(UUID playerId, Duration within, Instant now, String recipient, String essence, int percent) {
         Deque<Sent> messages = players.get(playerId);
         if (messages == null) {
             return 0;
@@ -60,7 +61,7 @@ final class MessageHistory {
                 if (message.at().isBefore(since)) {
                     break;
                 }
-                if (essence == null || Similarity.atLeast(essence, message.essence(), percent)) {
+                if (essence == null || recipient.equals(message.recipient()) && Similarity.sameMessage(essence, message.essence(), percent)) {
                     count++;
                 }
             }

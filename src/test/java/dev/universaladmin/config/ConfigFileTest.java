@@ -248,6 +248,42 @@ class ConfigFileTest {
     }
 
     @Test
+    void theNoticeNamesNoCommandOfAModuleThatIsOff() throws InvalidConfigurationException {
+        YamlConfiguration config = new YamlConfiguration();
+        assertTrue(ConfigCompletion.notices(config, List.of(PROTECTION)).getFirst().contains("/admin filter on"));
+
+        config.set("modules.chat", false);
+        String notice = ConfigCompletion.notices(config, List.of(PROTECTION)).getFirst();
+        assertTrue(notice.contains("OFF") && notice.endsWith("(modules.chat)."), notice);
+        assertFalse(notice.contains("/admin"), notice);
+    }
+
+    /** "enabled: aus" is not a yes, whatever the default says. */
+    @Test
+    void theChatProtectionIsOffWithAValueNobodyUnderstands() throws InvalidConfigurationException {
+        SettingRegistry registry = registry();
+        SettingKey<Boolean> key = SettingKey.of("test", PROTECTION);
+        registry.register(SettingDefinition.builder(key, SettingTypes.BOOLEAN, true).build());
+        List<String> console = new ArrayList<>();
+        Logger logger = Logger.getAnonymousLogger();
+        logger.setUseParentHandlers(false);
+        logger.setFilter(record -> {
+            console.add(record.getMessage());
+            return false;
+        });
+        for (String value : List.of("aus", "nö", "[1, 2]", "5")) {
+            console.clear();
+            YamlConfiguration config = new YamlConfiguration();
+            config.loadFromString("chat:\n  protection:\n    enabled: " + value + "\n");
+
+            assertFalse(new YamlSettingsService(registry, () -> config, logger).get(key), value);
+            assertTrue(console.getFirst().contains(PROTECTION) && console.getFirst().endsWith("Using false until this is corrected."), console::toString);
+        }
+        YamlConfiguration missing = new YamlConfiguration();
+        assertTrue(new YamlSettingsService(registry, () -> missing, logger).get(key), "a setting that is not there has its default");
+    }
+
+    @Test
     void theChatProtectionStaysOffIfTheFileCannotBeWrittenOrRead() throws IOException {
         Files.writeString(path, "config-version: 3\n");
         assertTrue(path.toFile().setWritable(false));

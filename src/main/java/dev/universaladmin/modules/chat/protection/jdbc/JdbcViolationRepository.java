@@ -38,17 +38,18 @@ public final class JdbcViolationRepository implements ViolationRepository {
         return scheduler.runAsync(() -> {
             try (Connection connection = dataSource.getConnection();
                     PreparedStatement statement = connection.prepareStatement("INSERT INTO ua_chat_violations "
-                            + "(server, player_id, player_name, rule_id, surface, reaction, message, detail, created_at) "
-                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                            + "(server, player_id, player_name, shown_name, rule_id, surface, reaction, message, detail, created_at) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                 statement.setString(1, violation.server());
                 statement.setString(2, violation.playerId().toString());
                 statement.setString(3, violation.playerName());
-                statement.setString(4, violation.rule().id());
-                statement.setString(5, violation.surface().id());
-                statement.setString(6, violation.reaction().id());
-                statement.setString(7, cut(violation.text(), MAX_MESSAGE));
-                statement.setString(8, cut(violation.detail(), MAX_DETAIL));
-                statement.setLong(9, violation.createdAt().toEpochMilli());
+                statement.setString(4, violation.shownName());
+                statement.setString(5, violation.rule().id());
+                statement.setString(6, violation.surface().id());
+                statement.setString(7, violation.reaction().id());
+                statement.setString(8, cut(violation.text(), MAX_MESSAGE));
+                statement.setString(9, cut(violation.detail(), MAX_DETAIL));
+                statement.setLong(10, violation.createdAt().toEpochMilli());
                 statement.executeUpdate();
             } catch (SQLException e) {
                 throw new StorageException("Failed to save a chat violation", e);
@@ -113,7 +114,7 @@ public final class JdbcViolationRepository implements ViolationRepository {
             return Optional.empty();
         }
         return Optional.of(new Violation(row.getLong("id"), row.getString("server"), UUID.fromString(row.getString("player_id")),
-                row.getString("player_name"), rule.get(), Surface.byId(row.getString("surface")), Reaction.byId(row.getString("reaction")),
+                row.getString("player_name"), row.getString("shown_name"), rule.get(), Surface.byId(row.getString("surface")), Reaction.byId(row.getString("reaction")),
                 row.getString("message"), row.getString("detail"), Instant.ofEpochMilli(row.getLong("created_at"))));
     }
 

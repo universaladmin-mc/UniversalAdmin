@@ -4,7 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/** The same letter or sign many times in a row: "neeeeeeeein", "!!!!!!!!!!". Digits and spaces may repeat. */
+/**
+ * The same letter or sign many times in a row: "neeeeeeeein", "!!!!!!!!!!".
+ * Digits and spaces may repeat, and so may the letters of a colour code
+ * ("#FFFFFF") - it would stop being one.
+ */
 public final class StretchedLetters {
 
     private StretchedLetters() {
@@ -14,9 +18,9 @@ public final class StretchedLetters {
     public static List<Span> surplus(String text, int max, Set<String> playerNames) {
         List<Span> spans = new ArrayList<>();
         for (int i = 0; i < text.length(); ) {
-            int name = CapitalLetters.nameEnd(text, i, playerNames);
-            if (name > i) {
-                i = name;
+            int fixed = CapitalLetters.fixedEnd(text, i, playerNames);
+            if (fixed > i) {
+                i = fixed;
                 continue;
             }
             int codePoint = text.codePointAt(i);

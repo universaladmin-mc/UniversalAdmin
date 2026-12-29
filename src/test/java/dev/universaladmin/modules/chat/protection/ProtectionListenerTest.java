@@ -30,13 +30,17 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.chat.SignedMessage;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandMap;
 import org.bukkit.entity.Player;
+import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerEditBookEvent;
+import org.bukkit.inventory.meta.BookMeta;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -181,6 +185,76 @@ class ProtectionListenerTest {
 
         assertFalse(chat("join example.com").isCancelled());
         verify(violations, never()).report(any(), any(), any(), any());
+    }
+
+    /** What the mute stops anyway reaches nobody, so it is no violation - nor a reason for the next punishment. */
+    @Test
+    void whatAMuteStopsIsLeftToTheMute() {
+        PlayerStatus status = mock(PlayerStatus.class);
+        services.register(PlayerStatus.class, status);
+        when(status.muteBlocksCommand(writer.getUniqueId(), "/msg Reader join example.com")).thenReturn(true);
+
+        assertFalse(command("/msg Reader join example.com").isCancelled());
+        verify(violations, never()).report(any(), any(), any(), any());
+        // A command the owner took off the list of the mute does reach somebody.
+        assertTrue(command("/me likes example.com").isCancelled());
+        verify(violations).report(any(), any(), any(), any());
+
+        when(status.muteBlocksWriting(writer.getUniqueId())).thenReturn(true);
+        SignChangeEvent sign = sign("join", "example.com");
+        listener.onSign(sign);
+        verify(sign, never()).setCancelled(true);
+        PlayerEditBookEvent book = book("join example.com");
+        listener.onBook(book);
+        verify(book, never()).setCancelled(true);
+        verify(violations).report(any(), any(), any(), any());
+
+        when(status.muteBlocksWriting(writer.getUniqueId())).thenReturn(false);
+        listener.onSign(sign);
+        verify(sign).setCancelled(true);
+        listener.onBook(book);
+        verify(book).setCancelled(true);
+    }
+
+    private SignChangeEvent sign(String... lines) {
+        SignChangeEvent event = mock(SignChangeEvent.class);
+        when(event.getPlayer()).thenReturn(writer);
+        when(event.lines()).thenReturn(Stream.of(lines).<Component>map(Component::text).toList());
+        return event;
+    }
+
+    private PlayerEditBookEvent book(String... pages) {
+        BookMeta meta = mock(BookMeta.class);
+        when(meta.pages()).thenReturn(Stream.of(pages).<Component>map(Component::text).toList());
+        PlayerEditBookEvent event = mock(PlayerEditBookEvent.class);
+        when(event.getPlayer()).thenReturn(writer);
+        when(event.getNewBookMeta()).thenReturn(meta);
+        return event;
+    }
+
+    /** Floodgate puts a sign before the names of Bedrock players. */
+    @Test
+    void namesOfBedrockPlayersAreNamesWithAndWithoutTheirSign() {
+        Player killer = player();
+        when(killer.getName()).thenReturn(".Badword");
+        Player shadow = player();
+        when(shadow.getName()).thenReturn("*XXSHADOWXX");
+        bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(writer, killer, shadow));
+
+        for (String text : List.of("hi .Badword", "hi Badword!", "*XXSHADOWXX hi", "XXSHADOWXX hi", "hi @.Badword")) {
+            assertEquals(text, MessageComponents.plain(chat(text).message()));
+        }
+    }
+
+    @Test
+    void theSameToSeveralPlayersIsNoRepetition() {
+        for (String friend : List.of("Alex", "Kim", "Max", "Tom")) {
+            assertFalse(command("/msg " + friend + " happy new year").isCancelled(), friend);
+            assertFalse(command("/tell " + friend.toUpperCase(Locale.ROOT) + " happy new year").isCancelled(), friend);
+            fixture.clock.pass(Duration.ofSeconds(4));
+        }
+        assertFalse(command("/w alex happy new year").isCancelled());
+        assertTrue(command("/w alex happy new year").isCancelled());
     }
 
     @Test

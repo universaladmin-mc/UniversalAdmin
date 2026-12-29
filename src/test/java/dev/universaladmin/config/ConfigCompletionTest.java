@@ -54,7 +54,8 @@ class ConfigCompletionTest {
     /** An update must not switch on by itself what changes the game for players. */
     @Test
     void anOptionCanStartWithAnotherValueInAnExistingFile() throws InvalidConfigurationException {
-        List<ConfigCompletion.UpdateValue> off = List.of(new ConfigCompletion.UpdateValue("telemetry.enabled", false, "New: telemetry"));
+        List<ConfigCompletion.UpdateValue> off = List.of(new ConfigCompletion.UpdateValue(
+                "telemetry.enabled", false, "modules.settings", "New: telemetry", "Switch it on with ..."));
         YamlConfiguration without = yaml("config-version: 3\n");
         YamlConfiguration with = yaml("config-version: 3\ntelemetry:\n  enabled: true\n");
 

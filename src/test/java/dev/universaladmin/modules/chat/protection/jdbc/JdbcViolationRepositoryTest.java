@@ -2,6 +2,9 @@ package dev.universaladmin.modules.chat.protection.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import dev.universaladmin.modules.chat.protection.ChatViolationsMigration;
 import dev.universaladmin.modules.chat.protection.ProtectionRule;
@@ -13,6 +16,10 @@ import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.MigrationRunner;
 import dev.universaladmin.storage.jdbc.DataSourceFactory;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DatabaseMetaData;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -24,6 +31,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 
 /** A real SQLite file with the real migration. */
 class JdbcViolationRepositoryTest {
@@ -73,19 +81,19 @@ class JdbcViolationRepositoryTest {
     }
 
     private void save(UUID player, ProtectionRule rule, String text, Instant at) {
-        repository.save(new Violation(0, null, player, "Player", rule, Surface.CHAT, Reaction.BLOCK, text, "detail", at)).join();
+        repository.save(new Violation(0, null, player, "Player", "Player", rule, Surface.CHAT, Reaction.BLOCK, text, "detail", at)).join();
     }
 
     @Test
     void returnsWhatWasSaved() {
-        Violation violation = new Violation(0, "lobby", STEVE, "Steve", ProtectionRule.STRETCHED, Surface.BOOK, Reaction.REPLACE,
+        Violation violation = new Violation(0, "lobby", STEVE, "Steve", "Alex", ProtectionRule.STRETCHED, Surface.BOOK, Reaction.REPLACE,
                 "nööööööö \uD83D\uDE00\nzweite Zeile", "ö", NOW);
 
         repository.save(violation).join();
 
         Violation loaded = repository.recent(null, 10).join().getFirst();
         assertTrue(loaded.id() > 0);
-        assertEquals(new Violation(loaded.id(), "lobby", STEVE, "Steve", ProtectionRule.STRETCHED, Surface.BOOK, Reaction.REPLACE,
+        assertEquals(new Violation(loaded.id(), "lobby", STEVE, "Steve", "Alex", ProtectionRule.STRETCHED, Surface.BOOK, Reaction.REPLACE,
                 violation.text(), "ö", NOW), loaded);
     }
 
@@ -99,6 +107,23 @@ class JdbcViolationRepositoryTest {
         assertEquals(List.of("three", "two"), texts(repository.recent(null, 2).join()));
         assertEquals(List.of("two", "one"), texts(repository.recent(ProtectionRule.CAPS, 10).join()));
         assertEquals(List.of("three", "one"), texts(repository.byPlayer(STEVE, 10).join()));
+    }
+
+    /** With a database made for utf8mb3, an emoji would be an error otherwise. */
+    @Test
+    void theTableTakesEmojisOnMySqlWhateverTheDatabaseIsSetTo() throws SQLException {
+        Connection connection = mock(Connection.class);
+        DatabaseMetaData mysql = mock(DatabaseMetaData.class);
+        when(mysql.getDatabaseProductName()).thenReturn("MySQL");
+        when(connection.getMetaData()).thenReturn(mysql);
+        Statement statement = mock(Statement.class);
+        when(connection.createStatement()).thenReturn(statement);
+
+        new ChatViolationsMigration().migrate(connection);
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        verify(statement).execute(sql.capture());
+        assertTrue(sql.getValue().strip().endsWith(") CHARACTER SET utf8mb4"), sql.getValue());
     }
 
     @Test

@@ -74,7 +74,7 @@ class ProtectionActionsTest {
 
     @Test
     void wordsAreAddedOnceAndRemoved(@TempDir Path dir) {
-        BlockedWordsFile words = new BlockedWordsFile(dir.resolve(BlockedWordsFile.FILE_NAME), Logger.getAnonymousLogger());
+        BlockedWordsFile words = new BlockedWordsFile(dir.resolve(BlockedWordsFile.FILE_NAME), Logger.getAnonymousLogger(), entry -> { });
         var add = new ProtectionActions.AddWord(words, ProtectionFixture.IMMEDIATE);
         var remove = new ProtectionActions.RemoveWord(words, ProtectionFixture.IMMEDIATE);
 

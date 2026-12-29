@@ -36,6 +36,19 @@ class AddressDetectorTest {
         "i made a dot on the map", "a red dot in the sky", "connect the dot net", "microsoft dot net", "asp.net is old", "java.net.SocketException: Connection reset",
         "java.io.IOException", "org.bukkit.plugin.java.JavaPlugin", "net.minecraft.server", "com.example.plugin", "main.py", "readme.md", "world.zip", "node.js",
         "use the .net framework", "hmm.", "...", ".", "!!!.!!!", "lol.lol", "x.y", "a.b.c", "1.5.2", "50.50 chance", "gg/wp", "and/or", "w/o", "http is a protocol",
+        // A sentence that goes on without a space, although it says "join", "link" or "go to" somewhere.
+        "join bitte.team rot braucht leute", "link kommt gleich.game startet um 8", "kommt auf spawn.shop ist offen", "go to spawn.shop is on the left",
+        "wer kommt auf dc.live event startet", "check out my base.pink house at spawn", "kommt auf hubble.shop ist offen", "bin im discord, gg/gut gespielt",
+        // Endings that are words, in several languages.
+        "gracias.de nada", "merci.de rien", "ok.si vamos", "va bene.si va", "ciao.io sono marco", "salut.au revoir", "oui.il est la", "ist kaputt.li ist auch",
+        "bis gleich.gl hf", "ok.gd", "wohne in köln.berlin ist mir zu groß", "sorry.tk war keine absicht", "ok.de server lagt", "das ist alles.lt wiki geht das",
+        "привет.ее нет дома", "все.ее дом там", "был сом.сом уплыл",
+        // Versions of Bedrock.
+        "ich spiele auf der 1.21.93.1", "bedrock 1.21.132.3 ist da", "minecraft 26.10.132.3", "ip 1.21.60.10",
+        // Slashes, colons and numbers that prove nothing.
+        "Hallo. DE/EN?", "Sucht noch wer. ch/de/at egal", "deutsch,de/en geht", "sprachen? deutsch.de/en geht beides", "Runde 1.team/2.team", "die 1.top/2.top kisten",
+        "nice.gg/wp", "well played.gg/ez", "discord. gg/wp", "Meine base.at: 1200 64 300", "base.at:1200 64 300", "Kasse.in: 5000 coins",
+        "wir sind bei aternos. me too", "main.rs kompiliert nicht", "script.pl", "socket.io ist kaputt",
         "the.quick.brown.fox", "so.many.dots", "me.too", "we won.so good", "Ok. Com on guys", "I like it. net worth", "well. io is a moon",
     })
     void leavesNormalMessagesAlone(String message) {
@@ -91,6 +104,31 @@ class AddressDetectorTest {
         "ip 5.9.12.30|5.9.12.30",
         "5.9.12.30:25565|5.9.12.30:25565",
         "join example,com|example,com",
+        // Endings that are words, where the sentence ends or somebody says that it is an address.
+        "beispiel.tk|beispiel.tk",
+        "mein server: beispiel.li!|beispiel.li",
+        "join beispiel.tk now|beispiel.tk",
+        "beispielcraft.tk kommt alle|beispielcraft.tk",
+        "kommt alle auf beispiel.live|beispiel.live",
+        "ip vom server ist beispiel.fun|beispiel.fun",
+        "joint auf unseren neuen server beispiel.world|beispiel.world",
+        "beispiel.fun: 25565|beispiel.fun: 25565",
+        "beispiel.de/en|beispiel.de/en",
+        "play.shop.com|play.shop.com",
+        // Where every address is a server.
+        "beispiel.aternos.me|beispiel.aternos.me",
+        "beispiel.aternos.me ist offen|beispiel.aternos.me",
+        "beispiel . aternos . me|beispiel . aternos . me",
+        "beispiel.minehut.gg best smp|beispiel.minehut.gg",
+        "beispiel.exaroton.me|beispiel.exaroton.me",
+        "beispiel.falixsrv.me|beispiel.falixsrv.me",
+        "ab-cd.at.ply.gg:12345|ab-cd.at.ply.gg:12345",
+        // Invites with spaces.
+        "discord . gg / abcdef|discord . gg / abcdef",
+        "discord.gg / abcdef|discord.gg / abcdef",
+        "discord. gg/abcdef|discord. gg/abcdef",
+        "discord.gg/ abcdef|discord.gg/ abcdef",
+        "dc gg / abcdef|dc gg / abcdef",
     })
     void findsAddressesAndTheirDisguises(String message, String expected) {
         List<AddressDetector.Address> found = find(message);
@@ -102,6 +140,7 @@ class AddressDetectorTest {
     void namesWhatItFoundReadably() {
         assertEquals("example.com:25565", find("Example (dot) COM:25565").getFirst().text());
         assertEquals("discord.gg/abc", find("discord gg/abc").getFirst().text());
+        assertEquals("discord.gg/abc", find("discord . gg / abc").getFirst().text());
     }
 
     @Test
@@ -115,7 +154,7 @@ class AddressDetectorTest {
         AddressDetector mine = new AddressDetector(AllowedAddresses.of(
                 List.of("https://www.example.com/", "discord.gg/myserver", "93.184.216.34", "*.beispiel.de")));
         for (String message : List.of("example.com", "play.example.com:25565", "https://example.com/shop", "example . com", "EXAMPLE(dot)com",
-                "discord.gg/myserver", "discord.gg/MyServer!", "93.184.216.34:25565", "map.beispiel.de")) {
+                "discord.gg/myserver", "discord.gg/MyServer!", "discord . gg / myserver", "93.184.216.34:25565", "map.beispiel.de")) {
             assertEquals(List.of(), mine.find(FoldedText.of(message)), message);
         }
         for (String message : List.of("notexample.com", "example.com.evil.net", "discord.gg/other", "discord.gg/myserver2", "93.184.216.35")) {

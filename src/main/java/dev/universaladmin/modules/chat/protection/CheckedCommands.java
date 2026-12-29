@@ -21,8 +21,12 @@ public final class CheckedCommands {
 
     private static final String TEXT = "<text>";
 
-    /** Where the text of a command line begins. */
-    record Match(String prefix, String text) {
+    /**
+     * Where the text of a command line begins.
+     *
+     * @param recipient what stands for {@code <player>} and the like, in lower case; empty if the command has none
+     */
+    record Match(String prefix, String text, String recipient) {
     }
 
     private record Command(String label, List<String> arguments) {
@@ -88,16 +92,22 @@ public final class CheckedCommands {
 
     private static Optional<Match> textOf(String line, int labelEnd, Command command) {
         int position = labelEnd;
+        List<String> recipient = new ArrayList<>();
         for (String argument : command.arguments()) {
             int start = wordStart(line, position);
             int end = wordEnd(line, start);
-            if (start == end || !argument.startsWith("<") && !argument.equals(line.substring(start, end).toLowerCase(Locale.ROOT))) {
+            String typed = line.substring(start, end).toLowerCase(Locale.ROOT);
+            if (typed.isEmpty() || !argument.startsWith("<") && !argument.equals(typed)) {
                 return Optional.empty();
+            }
+            if (argument.startsWith("<")) {
+                recipient.add(typed);
             }
             position = end;
         }
         int start = wordStart(line, position);
-        return start == line.length() ? Optional.empty() : Optional.of(new Match(line.substring(0, start), line.substring(start)));
+        return start == line.length() ? Optional.empty() : Optional.of(
+                new Match(line.substring(0, start), line.substring(start), String.join(" ", recipient)));
     }
 
     private static int wordStart(String line, int from) {

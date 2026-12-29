@@ -159,7 +159,7 @@ public final class ConfigFile {
         config = read;
         if (!added.isEmpty()) {
             logger.info(() -> "Added " + added.size() + " new option(s) to config.yml: " + String.join(", ", added));
-            ConfigCompletion.notices(added).forEach(logger::info);
+            ConfigCompletion.notices(read, added).forEach(logger::info);
         }
         if (changed || missing || !added.isEmpty()) {
             try {

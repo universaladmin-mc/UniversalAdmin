@@ -11,8 +11,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 /**
@@ -30,11 +29,13 @@ public final class BlockedWordsFile {
     private final Path file;
     private final Logger logger;
     private volatile BlockedWords words = BlockedWords.EMPTY;
-    private final Set<String> reported = ConcurrentHashMap.newKeySet();
+    private final Consumer<String> switchedOff;
 
-    public BlockedWordsFile(Path file, Logger logger) {
+    /** @param switchedOff told at once about an expression that takes too long to check, on the thread that checks a message */
+    public BlockedWordsFile(Path file, Logger logger, Consumer<String> switchedOff) {
         this.file = file;
         this.logger = logger;
+        this.switchedOff = switchedOff;
     }
 
     public BlockedWords words() {
@@ -84,14 +85,10 @@ public final class BlockedWordsFile {
         return Optional.of(removed);
     }
 
-    /** Tells the owner once about each expression that took too long and was switched off. */
-    void reportDisabled() {
-        for (String expression : words.disabledExpressions()) {
-            if (reported.add(expression)) {
-                logger.warning(FILE_NAME + ": " + expression + " takes too long to check and was switched off until the next /admin reload. "
-                        + "Repetitions inside repetitions, such as (a+)+, are the usual reason.");
-            }
-        }
+    private void switchedOff(String expression) {
+        logger.warning(FILE_NAME + ": " + expression + " takes too long to check and was switched off until the next /admin reload. "
+                + "Several repetitions in a row or inside each other, such as .*.*.* or (a+)+, are the usual reason.");
+        switchedOff.accept(expression);
     }
 
     private List<String> lines() throws IOException {
@@ -140,7 +137,6 @@ public final class BlockedWordsFile {
                 }
             }
         }
-        words = BlockedWords.of(entries);
-        reported.clear();
+        words = BlockedWords.of(entries, this::switchedOff);
     }
 }

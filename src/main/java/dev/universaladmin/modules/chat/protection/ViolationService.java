@@ -91,8 +91,8 @@ public final class ViolationService {
         for (ChatProtection.Hit hit : hits) {
             PerRule key = new PerRule(offender.id(), hit.rule());
             if (!settings.get(ProtectionSettings.KEEP_VIOLATIONS).isZero() && passes(lastSaved, key, now, SAVE_INTERVAL)) {
-                save(new Violation(0, server.get(), offender.id(), offender.realName(), hit.rule(), surface, hit.reaction(), text,
-                        hit.detail(), now));
+                save(new Violation(0, server.get(), offender.id(), offender.realName(), offender.shownName(), hit.rule(), surface,
+                        hit.reaction(), text, hit.detail(), now));
             }
             if (settings.get(ProtectionSettings.of(hit.rule()).notifyStaff()) && passes(lastNotice, key, now, NOTICE_INTERVAL)) {
                 staff.accept(new Notice(offender, hit.rule(), surface, hit.reaction(), text));

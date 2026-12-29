@@ -10,10 +10,12 @@ import dev.universaladmin.network.NetworkListener;
 import dev.universaladmin.network.NetworkMessage;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.scheduler.TaskScheduler;
+import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.Nicks;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -36,14 +38,22 @@ public final class ProtectionNotices implements NetworkListener {
     private final CommandRegistry commands;
     private final TaskScheduler scheduler;
     private final NetworkService network;
+    private final SettingsService settings;
     private final Logger logger;
 
-    public ProtectionNotices(MessageService messages, CommandRegistry commands, TaskScheduler scheduler, NetworkService network, Logger logger) {
+    public ProtectionNotices(MessageService messages, CommandRegistry commands, TaskScheduler scheduler, NetworkService network,
+            SettingsService settings, Logger logger) {
         this.messages = messages;
         this.commands = commands;
         this.scheduler = scheduler;
         this.network = network;
+        this.settings = settings;
         this.logger = logger;
+    }
+
+    /** An expression of the word list that takes too long to check. The log has it from {@link BlockedWordsFile}. */
+    void switchedOff(String expression) {
+        toStaff(viewer -> ComponentMessages.render(text("chat.protection.notice.switched-off", expression)));
     }
 
     /** Something found on this server. */
@@ -51,8 +61,10 @@ public final class ProtectionNotices implements NetworkListener {
         String text = notice.text().length() <= MAX_TEXT ? notice.text() : notice.text().substring(0, MAX_TEXT) + "...";
         ViolationService.Notice shown = new ViolationService.Notice(notice.offender(), notice.rule(), notice.surface(), notice.reaction(),
                 text.replace('\n', ' '));
+        // Who keeps no violations does not want to find the messages in the log either.
+        boolean keep = !settings.get(ProtectionSettings.KEEP_VIOLATIONS).isZero();
         logger.info("[Chat protection] " + shown.offender().realName() + ", " + shown.rule().id() + " (" + shown.reaction().id() + ", "
-                + shown.surface().id() + "): " + shown.text());
+                + shown.surface().id() + ")" + (keep ? ": " + shown.text() : ""));
         deliver(shown, null);
         network.publish(NETWORK_TOPIC, Map.of(
                 "player", shown.offender().id().toString(),
@@ -82,10 +94,19 @@ public final class ProtectionNotices implements NetworkListener {
     }
 
     private void deliver(ViolationService.Notice notice, String server) {
+        toStaff(viewer -> viewer.getUniqueId().equals(notice.offender().id()) ? null : render(viewer, notice, server));
+    }
+
+    /** @param notice what to tell a player, in their language, or {@code null} */
+    private void toStaff(Function<Player, Component> notice) {
         scheduler.runOnMainThread(() -> {
             for (Player viewer : Bukkit.getOnlinePlayers()) {
-                if (viewer.hasPermission(ProtectionPermissions.NOTIFY.value()) && !viewer.getUniqueId().equals(notice.offender().id())) {
-                    viewer.sendMessage(LocaleScope.call(messages.localeOf(viewer), () -> render(viewer, notice, server)));
+                if (!viewer.hasPermission(ProtectionPermissions.NOTIFY.value())) {
+                    continue;
+                }
+                Component text = LocaleScope.call(messages.localeOf(viewer), () -> notice.apply(viewer));
+                if (text != null) {
+                    viewer.sendMessage(text);
                 }
             }
         });

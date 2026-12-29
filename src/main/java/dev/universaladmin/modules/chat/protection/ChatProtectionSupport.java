@@ -50,10 +50,10 @@ public final class ChatProtectionSupport {
         ProtectionSettings.all().forEach(context::registerSetting);
         ProtectionPermissions.all().forEach(context::registerPermission);
 
-        BlockedWordsFile words = words(context);
-        ChatProtection protection = new ChatProtection(platform.settings(), words::words, Clock.systemUTC());
         ProtectionNotices notices = new ProtectionNotices(
-                platform.messages(), platform.commands(), platform.scheduler(), platform.network(), context.logger());
+                platform.messages(), platform.commands(), platform.scheduler(), platform.network(), platform.settings(), context.logger());
+        BlockedWordsFile words = words(context, notices);
+        ChatProtection protection = new ChatProtection(platform.settings(), words::words, Clock.systemUTC());
         platform.network().subscribe(ProtectionNotices.NETWORK_TOPIC, notices);
         context.resources().closeable(() -> platform.network().unsubscribe(ProtectionNotices.NETWORK_TOPIC, notices));
         ViolationService violations = new ViolationService(platform.settings(),
@@ -71,7 +71,7 @@ public final class ChatProtectionSupport {
         context.registerPlayerMenuEntry(new ViolationsPlayerMenuEntry(gui));
         context.registerCommand(new FilterCommand(protection, words, texts, platform.settings()));
         context.resources().task(platform.plugin().getServer().getScheduler().runTaskTimer(
-                platform.plugin(), () -> sweep(protection, violations, words, context.logger()), SWEEP_TICKS, SWEEP_TICKS));
+                platform.plugin(), () -> sweep(protection, violations, context.logger()), SWEEP_TICKS, SWEEP_TICKS));
     }
 
     private static void registerActions(ModuleContext context, String module, BlockedWordsFile words) {
@@ -109,7 +109,7 @@ public final class ChatProtectionSupport {
     }
 
     /** The word list, written with its explanation on the first start and read again with every {@code /admin reload}. */
-    private static BlockedWordsFile words(ModuleContext context) {
+    private static BlockedWordsFile words(ModuleContext context, ProtectionNotices notices) {
         Plugin plugin = context.platform().plugin();
         Path file = plugin.getDataFolder().toPath().resolve(BlockedWordsFile.FILE_NAME);
         if (Files.notExists(file)) {
@@ -120,7 +120,7 @@ public final class ChatProtectionSupport {
                 context.logger().warning("Could not write " + BlockedWordsFile.FILE_NAME + ": " + e.getMessage());
             }
         }
-        BlockedWordsFile words = new BlockedWordsFile(file, context.logger());
+        BlockedWordsFile words = new BlockedWordsFile(file, context.logger(), notices::switchedOff);
         words.reload();
         context.subscribe(event -> {
             if (event instanceof ActionEvent.Executed<?, ?> executed && executed.id().equals(ReloadConfigAction.ID)) {
@@ -130,9 +130,8 @@ public final class ChatProtectionSupport {
         return words;
     }
 
-    private static void sweep(ChatProtection protection, ViolationService violations, BlockedWordsFile words, Logger logger) {
+    private static void sweep(ChatProtection protection, ViolationService violations, Logger logger) {
         protection.sweep();
-        words.reportDisabled();
         violations.sweep().exceptionally(error -> {
             logger.log(Level.WARNING, "Could not delete old chat violations", error);
             return 0;

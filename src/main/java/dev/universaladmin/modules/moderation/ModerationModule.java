@@ -236,7 +236,8 @@ public final class ModerationModule implements Module {
         // Read-only status for scoreboards, tab lists, placeholders and the
         // voice chat extension - and what the mute checks ask.
         ModerationPlayerStatus status = new ModerationPlayerStatus(
-                punishmentService, vanishRuntimeState, staffModeState, freezeRuntimeState, godmodeState, toolItems, staffModeService);
+                punishmentService, vanishRuntimeState, staffModeState, freezeRuntimeState, godmodeState, toolItems, staffModeService,
+                context.platform().settings());
 
         context.resources().listener(new ModerationJoinListener(punishmentService, freezeRuntimeState, enforcer, status, loginGuard));
         context.resources().listener(new GodmodeSyncListener(godmodeState, plugin));

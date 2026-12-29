@@ -1,10 +1,12 @@
 package dev.universaladmin.settings;
 
+import dev.universaladmin.config.ConfigCompletion;
 import dev.universaladmin.config.ConfigFile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
@@ -208,21 +210,32 @@ public final class YamlSettingsService implements SettingsService {
             T parsed = definition.type().parse(raw);
             var validationError = definition.validator().validate(parsed);
             if (validationError.isPresent()) {
-                String message = "Invalid value for '" + path + "': " + validationError.get() + ". Using default ("
-                        + definition.defaultValue() + ").";
-                errors.add(message);
-                logger.warning(message);
-                return definition.defaultValue();
+                return fallback(definition, "Invalid value for '" + path + "': " + validationError.get() + ".", errors);
             }
             return parsed;
         } catch (SettingParseException | RuntimeException e) {
             // RuntimeException too: a type (an extension may bring its own) that
             // stumbles over a value must not keep the server from starting.
-            String message = "Could not parse '" + path + "' as " + definition.type().describe() + ": "
-                    + e.getMessage() + ". Using default (" + definition.defaultValue() + ").";
-            errors.add(message);
-            logger.warning(message);
-            return definition.defaultValue();
+            return fallback(definition, "Could not parse '" + path + "' as " + definition.type().describe() + ": " + e.getMessage() + ".", errors);
         }
+    }
+
+    /** The value instead of one that cannot be used, after telling the owner. */
+    private <T> T fallback(SettingDefinition<T> definition, String problem, List<String> errors) {
+        T value = definition.defaultValue();
+        String used = "Using default (" + value + ").";
+        Optional<Object> other = ConfigCompletion.valueIfUnusable(definition.key().configPath());
+        if (other.isPresent()) {
+            try {
+                value = definition.type().parse(other.get());
+                used = "Using " + value + " until this is corrected.";
+            } catch (SettingParseException e) {
+                throw new IllegalStateException("The update value of " + definition.key() + " does not fit", e);
+            }
+        }
+        String message = problem + " " + used;
+        errors.add(message);
+        logger.warning(message);
+        return value;
     }
 }

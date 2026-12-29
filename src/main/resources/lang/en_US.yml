@@ -2624,6 +2624,7 @@ chat:
       nicked: "<white>{0}</white> <gray>({1})</gray>"
       server: "<dark_gray>[{0}]</dark_gray> "
       surface: " ({0})"
+      switched-off: "<dark_gray>[<gold>Chat</gold>]</dark_gray> <yellow><white>{0}</white> takes too long to check. This entry of the word list is off until the next /admin reload."
       mute: "<click:run_command:''/admin moderate {0} mute''><hover:show_text:''<gray>Open the mute form for {0}''><red>[Mute]</red></hover></click>"
       profile: "<click:run_command:''/admin player {0}''><hover:show_text:''<gray>Open the profile of {0}''><aqua>[Profile]</aqua></hover></click>"
     rule:

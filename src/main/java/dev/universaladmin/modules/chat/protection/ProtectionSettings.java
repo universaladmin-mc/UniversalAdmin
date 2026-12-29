@@ -92,7 +92,8 @@ public final class ProtectionSettings {
                 .build());
         all.add(number(FLOOD_MESSAGES, 5, 2, 50, "How many messages a player can send within chat.protection.flood.within."));
         all.add(within(FLOOD_WITHIN, Duration.ofSeconds(5), "The time chat.protection.flood.messages applies to."));
-        all.add(number(REPEAT_TIMES, 2, 1, 20, "How often the same message can be sent within chat.protection.repeat.within."));
+        all.add(number(REPEAT_TIMES, 3, 1, 20, "How often the same message can be sent within chat.protection.repeat.within. "
+                + "Private messages count per recipient, and a message with other numbers is another one."));
         all.add(within(REPEAT_WITHIN, Duration.ofSeconds(45), "The time chat.protection.repeat.times applies to."));
         all.add(number(REPEAT_SIMILARITY, 85, 50, 100, "How much of two messages has to be the same to count as a repetition, in percent."));
         all.add(number(REPEAT_MIN_LETTERS, 5, 1, 100, "Messages with fewer letters, such as \"gg\", can be repeated."));

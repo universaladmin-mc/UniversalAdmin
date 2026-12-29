@@ -285,11 +285,13 @@ chat:
         template: ""
 
     # The same message more often than so many times. Can only block or allow.
+    # Private messages count per recipient; with other numbers in it, it is
+    # another message.
     repeat:
       enabled: true
       reaction: block
       notify-staff: false
-      times: 2
+      times: 3
       within: 45s
       # How much has to be the same, in percent.
       similarity: 85

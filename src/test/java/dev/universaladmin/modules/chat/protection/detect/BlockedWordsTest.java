@@ -9,7 +9,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -102,16 +104,78 @@ class BlockedWordsTest {
     }
 
     @Test
-    void aPatternThatWouldHangTheServerIsSwitchedOff() {
-        BlockedWords list = words("regex:(a+)+b", "regex:(x|x)*y", "regex:(.*)*=(.*)*z", "bad");
+    void anExpressionThatExplodesIsSwitchedOffAfterAFewShortTexts() {
+        List<String> switchedOff = new ArrayList<>();
+        BlockedWords list = BlockedWords.of(Stream.of("regex:a*a*a*a*a*b", "regex:(.*)(.*)(.*)(.*)(.*)y", "bad").map(WordEntry::parse).toList(), switchedOff::add);
+
         assertTimeoutPreemptively(Duration.ofSeconds(2), () -> {
+            find(list, "a".repeat(40));
+            find(list, "a".repeat(40));
+            assertEquals(List.of(), switchedOff);
             for (int i = 0; i < 200; i++) {
-                find(list, "a".repeat(256));
-                find(list, "x".repeat(256));
+                find(list, "a".repeat(40));
+                find(list, "x".repeat(40));
             }
         });
-        assertTrue(list.disabledExpressions().contains("regex:(a+)+b"), list.disabledExpressions().toString());
+        assertEquals(List.of("regex:a*a*a*a*a*b", "regex:(.*)(.*)(.*)(.*)(.*)y"), switchedOff);
+        assertEquals(switchedOff, list.disabledExpressions());
         assertEquals(1, find(list, "bad").size(), "the rest of the list still works");
+    }
+
+    /** Otherwise one long message would be enough to switch off a rule for everybody. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "regex:.*free nitro.*|get your free nitro here", "regex:(?i)(.*)(nitro)(.*)|FREE NITRO", "regex:.+@.+\\..+|write to max@example.com",
+        "regex:(.*)*=(.*)*z|a=z", "regex:.*?free.*nitro.*?|free or not, nitro", "regex:(a+)+b|aab", "regex:.*\\bfree\\b.*\\bnitro\\b.*|free the nitro",
+    })
+    void longMessagesNeverSwitchAnExpressionOff(String line, String blocked) {
+        List<String> switchedOff = new ArrayList<>();
+        BlockedWords list = BlockedWords.of(List.of(WordEntry.parse(line)), switchedOff::add);
+
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            for (int i = 0; i < 50; i++) {
+                for (String text : List.of("a".repeat(256), "a@b.".repeat(64), "free nitr ".repeat(25), "=".repeat(1024), "wer baut mit mir? ".repeat(14))) {
+                    find(list, text);
+                }
+            }
+        });
+        assertEquals(List.of(), switchedOff);
+        assertEquals(1, find(list, blocked).size());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        ".*free nitro.*|free nitro", "(.*)free(.*)|free", "(?i).*free.*?|(?i)free", ".*a|a", "a.*|a", "a\\\\.*|a\\\\", ".*?a.*+|a",
+        // Something else than "anything before and after".
+        "a\\.*|a\\.*", "a.+|a.+", ".+a|.+a", "(.*)a\\1|(.*)a\\1", ".*+a|.*+a", "^(?=.*a)(?=.*b).*|^(?=.*a)(?=.*b).*", "\\Qa.*|\\Qa.*",
+        "(.*){2}a|(.*){2}a", "^.*a|^.*a",
+    })
+    void whatOnlySaysAnythingIsLeftOut(String regex, String shortened) {
+        assertEquals(shortened, GuardedPattern.shortened(regex));
+    }
+
+    @Test
+    void aMatchIsWhatTheExpressionNamesAndNotTheWholeMessage() {
+        String message = "hi, get your free nitro at my base";
+        assertEquals("free nitro", find(words("regex:.*free nitro.*"), message).getFirst().span().of(message));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "f*ck|f*ck|fuck*", "f**k|f**k|fuck*", "f*cking|f*cking|fuck*", "f#ck!|f#ck|fuck*", "motherf*cker|motherf*cker|*fuck*",
+    })
+    void maskedLettersAlsoHideEntriesWithAStar(String message, String part, String entry) {
+        List<BlockedWords.Match> found = find(words(entry), message);
+        assertEquals(entry, found.stream().map(BlockedWords.Match::entry).findFirst().orElse("nothing"), message);
+        assertEquals(part, found.getFirst().span().of(message));
+    }
+
+    @Test
+    void aMaskIsNoExcuseToFindAWordAnywhere() {
+        BlockedWords list = words("*ass*", "fuck*", "*tit*");
+        for (String message : List.of("gr*ss", "cl*sses", "b*ss", "5*tick", "f*rk", "duck*s", "ti*le", "*** wow ***", "x*y*z", "p*ss")) {
+            assertEquals(List.of(), find(list, message), message);
+        }
     }
 
     @Test
@@ -130,6 +194,37 @@ class BlockedWordsTest {
                 nasty.forEach(message -> find(list, message));
             }
         });
+    }
+
+    /** The search for entries with a star against trying every one of them. */
+    @Test
+    void findsTheSameAsTryingEveryEntry() {
+        Random random = new Random(7);
+        for (int round = 0; round < 300; round++) {
+            List<WordEntry> entries = new ArrayList<>();
+            for (int i = 0; i < 12; i++) {
+                String core = letters(random, 2 + random.nextInt(3));
+                String inner = random.nextInt(4) == 0 ? core + "*" + letters(random, 1 + random.nextInt(2)) : core;
+                entries.add(WordEntry.parse((random.nextBoolean() ? "*" : "") + inner + (random.nextBoolean() ? "*" : "")));
+            }
+            BlockedWords list = BlockedWords.of(entries);
+            for (int i = 0; i < 20; i++) {
+                String word = letters(random, 2 + random.nextInt(9));
+                List<WordEntry> matching = entries.stream().filter(entry -> entry.words().getFirst().matches(word)).toList();
+                String first = matching.stream().filter(entry -> !entry.words().getFirst().wildcard()).findFirst()
+                        .or(() -> matching.stream().findFirst()).map(WordEntry::line).orElse("nothing");
+                assertEquals(first, find(list, word).stream().map(BlockedWords.Match::entry).findFirst().orElse("nothing"),
+                        word + " in " + entries.stream().map(WordEntry::line).toList());
+            }
+        }
+    }
+
+    private static String letters(Random random, int count) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            text.append((char) ('a' + random.nextInt(3)));
+        }
+        return text.toString();
     }
 
     private static BlockedWords words(String... lines) {

@@ -8,6 +8,7 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.chat.ChatListener;
 import dev.universaladmin.modules.chat.ChatService;
+import dev.universaladmin.modules.chat.protection.detect.Effort;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.PlayerStatus;
 import io.papermc.paper.event.player.AsyncChatEvent;
@@ -21,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.function.Predicate;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.Bukkit;
@@ -48,9 +50,10 @@ import org.bukkit.inventory.meta.ItemMeta;
  * locked chat and slow mode have cancelled their messages by then, so they
  * are neither checked nor counted. Before plugins that format the chat or
  * send it elsewhere (Discord, usually NORMAL and later), so none of them gets
- * the text that was replaced. And before the mute check at HIGH, which may ask
- * the database - a muted player's message is recognised here from memory
- * and left to it.
+ * the text that was replaced. And before the mute checks at HIGH, which may
+ * ask the database - what they will stop is recognised here from memory and
+ * left to them: nobody receives it, so it is no violation either. The anvil
+ * needs no such check, a muted player gets no renamed item out of it.
  *
  * <p>A chat message is only touched if a rule changed it. An unchanged one
  * keeps its signature; a changed one is shown as changed by the server - see
@@ -87,8 +90,7 @@ public final class ProtectionListener implements Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onChat(AsyncChatEvent event) {
         Player player = event.getPlayer();
-        if (!protection.checks(Surface.CHAT)
-                || services.get(PlayerStatus.class).flatMap(status -> status.chatMute(player.getUniqueId())).isPresent()) {
+        if (!protection.checks(Surface.CHAT) || muted(status -> status.chatMute(player.getUniqueId()).isPresent())) {
             return;
         }
         String text = MessageComponents.plain(event.message());
@@ -138,7 +140,10 @@ public final class ProtectionListener implements Listener {
         String line = event.getMessage();
         checkedCommands().find(line, ProtectionListener::otherNames).ifPresent(command -> {
             Player player = event.getPlayer();
-            ChatProtection.Verdict verdict = check(player, Surface.COMMAND, command.text());
+            if (muted(status -> status.muteBlocksCommand(player.getUniqueId(), line))) {
+                return;
+            }
+            ChatProtection.Verdict verdict = check(player, Surface.COMMAND, command.text(), command.recipient());
             if (verdict.blocked()) {
                 event.setCancelled(true);
                 if (ChatListener.isEmote(line)) { // the only command slow mode covers
@@ -153,6 +158,9 @@ public final class ProtectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onSign(SignChangeEvent event) {
+        if (!protection.checks(Surface.SIGN) || muted(status -> status.muteBlocksWriting(event.getPlayer().getUniqueId()))) {
+            return;
+        }
         List<Component> lines = event.lines();
         // As one text, or an address could be spread over two lines.
         String text = String.join("\n", lines.stream().map(MessageComponents::plain).toList());
@@ -172,10 +180,10 @@ public final class ProtectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onBook(PlayerEditBookEvent event) {
-        if (!protection.checks(Surface.BOOK)) {
+        Player player = event.getPlayer();
+        if (!protection.checks(Surface.BOOK) || muted(status -> status.muteBlocksWriting(player.getUniqueId()))) {
             return;
         }
-        Player player = event.getPlayer();
         BookMeta book = event.getNewBookMeta();
         // The title first, then every page.
         List<Component> parts = new ArrayList<>(book.pages());
@@ -185,9 +193,14 @@ public final class ProtectionListener implements Listener {
         // One book is one violation per rule, however many pages are full of it.
         Map<ProtectionRule, ChatProtection.Hit> hits = new EnumMap<>(ProtectionRule.class);
         String found = "";
+        // A hundred pages in one go, on the main thread.
+        Effort effort = new Effort();
+        Set<ProtectionRule> exempt = ProtectionPermissions.exemptions(player);
+        Set<String> names = onlineNames(Bukkit.getOnlinePlayers());
         for (int i = 0; i < parts.size() && blocked == null; i++) {
             String text = MessageComponents.plain(parts.get(i));
-            ChatProtection.Verdict verdict = verdictOn(player, Surface.BOOK, text);
+            ChatProtection.Verdict verdict = protection.check(
+                    new ChatProtection.Message(player.getUniqueId(), text, Surface.BOOK, exempt, names), effort);
             verdict.hits().forEach(hit -> hits.putIfAbsent(hit.rule(), hit));
             found = found.isEmpty() && !verdict.hits().isEmpty() ? text : found;
             if (verdict.blocked()) {
@@ -246,14 +259,19 @@ public final class ProtectionListener implements Listener {
     }
 
     private ChatProtection.Verdict check(Player player, Surface surface, String text) {
-        ChatProtection.Verdict verdict = verdictOn(player, surface, text);
+        return check(player, surface, text, "");
+    }
+
+    private ChatProtection.Verdict check(Player player, Surface surface, String text, String recipient) {
+        ChatProtection.Verdict verdict = protection.check(new ChatProtection.Message(player.getUniqueId(), text, surface, recipient,
+                ProtectionPermissions.exemptions(player), onlineNames(Bukkit.getOnlinePlayers())));
         report(player, surface, text, verdict.hits());
         return verdict;
     }
 
-    private ChatProtection.Verdict verdictOn(Player player, Surface surface, String text) {
-        return protection.check(new ChatProtection.Message(player.getUniqueId(), text, surface,
-                ProtectionPermissions.exemptions(player), onlineNames(Bukkit.getOnlinePlayers())));
+    /** What the Moderation module says about the player's mute; {@code false} while it is switched off. */
+    private boolean muted(Predicate<PlayerStatus> covers) {
+        return services.get(PlayerStatus.class).filter(covers).isPresent();
     }
 
     private void report(Player player, Surface surface, String text, List<ChatProtection.Hit> hits) {
@@ -263,12 +281,20 @@ public final class ProtectionListener implements Listener {
         }
     }
 
-    /** Both names of nicked players: neither is the writer's fault. */
+    /**
+     * Both names of nicked players: neither is the writer's fault. Those of
+     * Bedrock players also without the sign Floodgate puts before them.
+     */
     public static Set<String> onlineNames(Collection<? extends Player> players) {
         Set<String> names = new HashSet<>();
         for (Player player : players) {
-            names.add(player.getName().toLowerCase(Locale.ROOT));
-            names.add(PlayerNames.real(player).toLowerCase(Locale.ROOT));
+            for (String name : List.of(player.getName(), PlayerNames.real(player))) {
+                String folded = name.toLowerCase(Locale.ROOT);
+                names.add(folded);
+                if (folded.length() > 1 && !Character.isLetterOrDigit(folded.charAt(0)) && folded.charAt(0) != '_') {
+                    names.add(folded.substring(1));
+                }
+            }
         }
         return names;
     }

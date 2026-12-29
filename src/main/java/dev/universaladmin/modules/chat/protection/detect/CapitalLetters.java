@@ -5,8 +5,8 @@ import java.util.Set;
 
 /**
  * Messages in capital letters. Names of online players do not count -
- * "XX_KILLER_XX komm" is not shouting - and neither do digits, symbols and
- * scripts without capitals.
+ * "XX_KILLER_XX komm" is not shouting - and neither do colour codes
+ * ("#FFFFFF"), digits, symbols and scripts without capitals.
  */
 public final class CapitalLetters {
 
@@ -18,9 +18,9 @@ public final class CapitalLetters {
         int capitals = 0;
         int letters = 0;
         for (int i = 0; i < text.length(); ) {
-            int name = nameEnd(text, i, playerNames);
-            if (name > i) {
-                i = name;
+            int fixed = fixedEnd(text, i, playerNames);
+            if (fixed > i) {
+                i = fixed;
                 continue;
             }
             int codePoint = text.codePointAt(i);
@@ -40,11 +40,11 @@ public final class CapitalLetters {
         StringBuilder result = new StringBuilder(text.length());
         boolean first = true;
         for (int i = 0; i < text.length(); ) {
-            int name = nameEnd(text, i, playerNames);
-            if (name > i) {
-                result.append(text, i, name);
+            int fixed = fixedEnd(text, i, playerNames);
+            if (fixed > i) {
+                result.append(text, i, fixed);
                 first = false;
-                i = name;
+                i = fixed;
                 continue;
             }
             int codePoint = text.codePointAt(i);
@@ -58,8 +58,21 @@ public final class CapitalLetters {
         return result.toString();
     }
 
-    /** The end of the player name that starts at {@code index}, or {@code index} if there is none. */
-    static int nameEnd(String text, int index, Set<String> playerNames) {
+    /** The end of the player name or colour code that starts at {@code index}, or {@code index} if there is none. */
+    static int fixedEnd(String text, int index, Set<String> playerNames) {
+        return text.charAt(index) == '#' ? colourEnd(text, index) : nameEnd(text, index, playerNames);
+    }
+
+    /** {@code #FFFFFF}, also in {@code &#FFFFFF} and {@code <#FFFFFF>}. */
+    private static int colourEnd(String text, int index) {
+        int end = index + 1;
+        while (end < text.length() && end <= index + 6 && Character.digit(text.charAt(end), 16) >= 0 && text.charAt(end) < 0x80) {
+            end++;
+        }
+        return end == index + 7 ? end : index;
+    }
+
+    private static int nameEnd(String text, int index, Set<String> playerNames) {
         if (playerNames.isEmpty() || !isNameCharacter(text.charAt(index)) || index > 0 && isNameCharacter(text.charAt(index - 1))) {
             return index;
         }

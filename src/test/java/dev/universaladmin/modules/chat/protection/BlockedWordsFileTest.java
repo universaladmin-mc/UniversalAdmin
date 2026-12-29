@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.universaladmin.modules.chat.protection.detect.FoldedText;
 import dev.universaladmin.modules.chat.protection.detect.InvalidEntryException;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -12,9 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.logging.Handler;
-import java.util.logging.LogRecord;
-import java.util.logging.Logger;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -24,29 +23,14 @@ class BlockedWordsFileTest {
     @TempDir
     private Path dir;
     private final List<String> log = new ArrayList<>();
+    private final List<String> switchedOff = new ArrayList<>();
     private Path file;
     private BlockedWordsFile words;
 
     @BeforeEach
     void setUp() {
-        Logger logger = Logger.getAnonymousLogger();
-        logger.setUseParentHandlers(false);
-        logger.addHandler(new Handler() {
-            @Override
-            public void publish(LogRecord record) {
-                log.add(record.getMessage());
-            }
-
-            @Override
-            public void flush() {
-            }
-
-            @Override
-            public void close() {
-            }
-        });
         file = dir.resolve(BlockedWordsFile.FILE_NAME);
-        words = new BlockedWordsFile(file, logger);
+        words = new BlockedWordsFile(file, ProtectionFixture.logInto(log), switchedOff::add);
     }
 
     @Test
@@ -96,6 +80,23 @@ class BlockedWordsFileTest {
         assertTrue(words.add("regex:a\\Sb"));
         assertEquals(Optional.of("regex:a\\Sb"), words.remove("regex:a\\Sb"));
         assertEquals(List.of("regex:a\\sb"), words.entries());
+    }
+
+    @Test
+    void anExpressionThatIsSwitchedOffIsReportedOnceAndAtOnce() throws IOException {
+        Files.writeString(file, "regex:a*a*a*a*a*b\nregex:.*free nitro.*\n");
+        words.reload();
+        for (String text : List.of("a".repeat(60), "a".repeat(60), "a".repeat(60), "a".repeat(60), "get your free nitro", "x".repeat(256))) {
+            words.words().find(text, FoldedText.of(text), Set.of());
+        }
+
+        assertEquals(List.of("regex:a*a*a*a*a*b"), switchedOff);
+        assertEquals(1, log.size(), log::toString);
+        assertTrue(log.getFirst().contains("regex:a*a*a*a*a*b takes too long"), log::toString);
+        assertEquals(List.of("regex:a*a*a*a*a*b"), words.words().disabledExpressions());
+
+        words.reload();
+        assertEquals(List.of(), words.words().disabledExpressions());
     }
 
     @Test

@@ -4,6 +4,7 @@ import dev.universaladmin.modules.chat.protection.detect.AddressDetector;
 import dev.universaladmin.modules.chat.protection.detect.AllowedAddresses;
 import dev.universaladmin.modules.chat.protection.detect.BlockedWords;
 import dev.universaladmin.modules.chat.protection.detect.CapitalLetters;
+import dev.universaladmin.modules.chat.protection.detect.Effort;
 import dev.universaladmin.modules.chat.protection.detect.FoldedText;
 import dev.universaladmin.modules.chat.protection.detect.Similarity;
 import dev.universaladmin.modules.chat.protection.detect.Span;
@@ -35,10 +36,16 @@ public final class ChatProtection {
     /**
      * Something a player wrote.
      *
-     * @param exempt      rules the player does not have to follow
+     * @param recipient   whom a private message is for, in any form that is the same every time; empty for everybody
+     * @param exempt          rules the player does not have to follow
      * @param playerNames names of online players in lower case; they are never held against a message
      */
-    public record Message(UUID playerId, String text, Surface surface, Set<ProtectionRule> exempt, Set<String> playerNames) {
+    public record Message(
+            UUID playerId, String text, Surface surface, String recipient, Set<ProtectionRule> exempt, Set<String> playerNames) {
+
+        public Message(UUID playerId, String text, Surface surface, Set<ProtectionRule> exempt, Set<String> playerNames) {
+            this(playerId, text, surface, "", exempt, playerNames);
+        }
     }
 
     /** What a rule found: {@code detail} is the address, the entry of the word list, the number of messages, ... */
@@ -106,6 +113,11 @@ public final class ChatProtection {
 
     /** Checks {@code message} and, if it may be sent, remembers it for the rules about repeating and flooding. */
     public Verdict check(Message message) {
+        return check(message, new Effort());
+    }
+
+    /** @param effort what looking for blocked words may still cost, shared by everything checked in one go */
+    public Verdict check(Message message, Effort effort) {
         if (message.text().isBlank() || !checks(message.surface())) {
             return new Verdict(message.text(), List.of(), false, List.of());
         }
@@ -122,8 +134,8 @@ public final class ChatProtection {
             }
             Finding finding = switch (rule) {
                 case FLOOD -> flood(message.playerId(), now);
-                case REPEAT -> repeat(message.playerId(), essence, now);
-                default -> inText(rule, text, folded, message.playerNames(), !edits.isEmpty());
+                case REPEAT -> repeat(message, essence, now);
+                default -> inText(rule, text, folded, message.playerNames(), !edits.isEmpty(), effort);
             };
             if (finding == null) {
                 continue;
@@ -140,7 +152,7 @@ public final class ChatProtection {
             }
         }
         if (message.surface().conversation()) {
-            history.sent(message.playerId(), essence, now);
+            history.sent(message.playerId(), message.recipient(), essence, now);
         }
         return new Verdict(text, List.copyOf(hits), false, List.copyOf(edits));
     }
@@ -150,7 +162,7 @@ public final class ChatProtection {
         FoldedText folded = FoldedText.of(text);
         List<Explanation> explanations = new ArrayList<>();
         for (ProtectionRule rule : ProtectionRule.values()) {
-            Finding finding = inText(rule, text, folded, playerNames, false);
+            Finding finding = inText(rule, text, folded, playerNames, false, new Effort());
             if (finding != null) {
                 ProtectionSettings.RuleKeys keys = ProtectionSettings.of(rule);
                 explanations.add(new Explanation(rule, settings.get(keys.enabled()), settings.get(keys.reaction()),
@@ -166,7 +178,7 @@ public final class ChatProtection {
     }
 
     /** @param starred whether {@code text} may have stars that a rule before put there */
-    private Finding inText(ProtectionRule rule, String text, FoldedText folded, Set<String> playerNames, boolean starred) {
+    private Finding inText(ProtectionRule rule, String text, FoldedText folded, Set<String> playerNames, boolean starred, Effort effort) {
         return switch (rule) {
             case ADVERTISING -> {
                 List<AddressDetector.Address> found = addressDetector().find(folded);
@@ -174,7 +186,7 @@ public final class ChatProtection {
                         : new Finding(found.getFirst().text(), TextEdit.stars(text, found.stream().map(AddressDetector.Address::span).toList()));
             }
             case WORDS -> {
-                List<BlockedWords.Match> found = words.get().find(text, folded, playerNames);
+                List<BlockedWords.Match> found = words.get().find(text, folded, playerNames, effort);
                 yield found.isEmpty() ? null
                         : new Finding(found.getFirst().entry(), TextEdit.stars(text, found.stream().map(BlockedWords.Match::span).toList()));
             }
@@ -200,12 +212,13 @@ public final class ChatProtection {
         return count <= settings.get(ProtectionSettings.FLOOD_MESSAGES) ? null : new Finding(times(count, within), List.of());
     }
 
-    private Finding repeat(UUID playerId, String essence, Instant now) {
+    private Finding repeat(Message message, String essence, Instant now) {
         if (Similarity.letters(essence) < settings.get(ProtectionSettings.REPEAT_MIN_LETTERS)) {
             return null;
         }
         Duration within = settings.get(ProtectionSettings.REPEAT_WITHIN);
-        int count = history.count(playerId, within, now, essence, settings.get(ProtectionSettings.REPEAT_SIMILARITY)) + 1;
+        int count = history.count(message.playerId(), within, now, message.recipient(), essence,
+                settings.get(ProtectionSettings.REPEAT_SIMILARITY)) + 1;
         return count <= settings.get(ProtectionSettings.REPEAT_TIMES) ? null : new Finding(times(count, within), List.of());
     }
 

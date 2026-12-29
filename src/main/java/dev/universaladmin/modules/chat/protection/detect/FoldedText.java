@@ -16,6 +16,8 @@ import java.util.Arrays;
  */
 public final class FoldedText {
 
+    private static final int LONGEST_LIGATURE = 6;
+
     private final String text;
     private final int[] starts;
     private final int[] ends;
@@ -112,6 +114,11 @@ public final class FoldedText {
             return;
         }
         String decomposed = Normalizer.normalize(new String(Character.toChars(codePoint)), Normalizer.Form.NFKD);
+        if (decomposed.length() > LONGEST_LIGATURE) {
+            // Whole sentences in one character: a page of them would be eighteen pages of text.
+            builder.append(Character.toString(codePoint), start, end);
+            return;
+        }
         for (int i = 0; i < decomposed.length(); ) {
             int part = decomposed.codePointAt(i);
             i += Character.charCount(part);

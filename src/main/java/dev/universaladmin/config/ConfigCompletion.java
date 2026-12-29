@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.bukkit.configuration.Configuration;
@@ -26,16 +27,19 @@ public final class ConfigCompletion {
     /**
      * An option an existing file gets with another value than a new one.
      *
-     * @param notice what the console says when the option is added, so once: what it is, and how to switch it on
+     * @param module the option that switches the module it belongs to
+     * @param notice what the console says when the option is added, so once
+     * @param how    how to switch it on; left out while the module is off, it would not work
      */
-    public record UpdateValue(String path, Object value, String notice) {
+    record UpdateValue(String path, Object value, String module, String notice, String how) {
     }
 
     /** What an update leaves switched off until somebody wants it. */
     static final List<UpdateValue> UPDATE_VALUES = List.of(
-            new UpdateValue("chat.protection.enabled", false,
+            new UpdateValue("chat.protection.enabled", false, "modules.chat",
                     "New: chat protection against advertising, blocked words, spam and shouting. It is switched OFF, so your chat works "
-                            + "as before. To switch it on: /admin filter on, or /admin -> Chat -> Chat protection."));
+                            + "as before.",
+                    "To switch it on: /admin filter on, or /admin -> Chat -> Chat protection."));
 
     private ConfigCompletion() {
     }
@@ -74,9 +78,21 @@ public final class ConfigCompletion {
         return added;
     }
 
-    /** What the console has to say about the options that were just added. */
-    static List<String> notices(List<String> added) {
-        return UPDATE_VALUES.stream().filter(option -> added.contains(option.path())).map(UpdateValue::notice).toList();
+    /** What the console has to say about the options that were just added to {@code config}. */
+    static List<String> notices(FileConfiguration config, List<String> added) {
+        return UPDATE_VALUES.stream().filter(option -> added.contains(option.path()))
+                .map(option -> option.notice() + (config.getBoolean(option.module(), true) ? " " + option.how()
+                        : " It belongs to a module you switched off (" + option.module() + ")."))
+                .toList();
+    }
+
+    /**
+     * What applies while the file has something else than a possible value
+     * there, if that is not the default: whoever writes {@code enabled: aus}
+     * wants anything but an option that is on.
+     */
+    public static Optional<Object> valueIfUnusable(String path) {
+        return UPDATE_VALUES.stream().filter(option -> option.path().equals(path)).map(UpdateValue::value).findFirst();
     }
 
     private static void copyComments(FileConfiguration config, Configuration defaults, String path) {

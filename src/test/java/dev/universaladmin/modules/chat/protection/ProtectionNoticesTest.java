@@ -45,6 +45,9 @@ class ProtectionNoticesTest {
     private final Map<Player, List<Component>> received = new HashMap<>();
     private final CommandRegistry commands = mock(CommandRegistry.class);
     private final NetworkService network = mock(NetworkService.class);
+    private final ProtectionFixture fixture = new ProtectionFixture();
+    private final List<String> log = new ArrayList<>();
+    private final Logger logger = ProtectionFixture.logInto(log);
     private MockedStatic<Bukkit> bukkit;
     private ProtectionNotices notices;
 
@@ -55,7 +58,7 @@ class ProtectionNoticesTest {
         when(moderate.permission()).thenReturn(PermissionNode.core("moderation.view"));
         when(commands.find(anyString())).thenReturn(Optional.empty());
         when(commands.find("moderate")).thenReturn(Optional.of(moderate));
-        notices = new ProtectionNotices(RealMessages.load("en_US"), commands, ProtectionFixture.IMMEDIATE, network, Logger.getAnonymousLogger());
+        notices = new ProtectionNotices(RealMessages.load("en_US"), commands, ProtectionFixture.IMMEDIATE, network, fixture.settings, logger);
     }
 
     @AfterEach
@@ -100,6 +103,30 @@ class ProtectionNoticesTest {
         String json = JSONComponentSerializer.json().serialize(received.get(knows).getFirst());
         assertTrue(json.contains("/admin moderate Steve mute"), json);
         assertFalse(JSONComponentSerializer.json().serialize(received.get(other).getFirst()).contains("Steve"));
+    }
+
+    @Test
+    void theLogHasTheTextOnlyIfViolationsAreKept() {
+        bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of());
+
+        notices.announce(notice(Surface.COMMAND, "join example.com"));
+        fixture.with("keep-violations", "0s");
+        notices.announce(notice(Surface.COMMAND, "join example.com"));
+
+        assertEquals(List.of("[Chat protection] Steve, advertising (block, command): join example.com",
+                "[Chat protection] Steve, advertising (block, command)"), log);
+    }
+
+    @Test
+    void staffHearAtOnceThatAnExpressionWasSwitchedOff() {
+        Player staff = viewer(UUID.randomUUID(), NOTIFY);
+        Player player = viewer(UUID.randomUUID());
+        bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(staff, player));
+
+        notices.switchedOff("regex:(a+)+b");
+
+        assertEquals("[Chat] regex:(a+)+b takes too long to check. This entry of the word list is off until the next /admin reload.", shown(staff));
+        assertEquals("", shown(player));
     }
 
     @Test

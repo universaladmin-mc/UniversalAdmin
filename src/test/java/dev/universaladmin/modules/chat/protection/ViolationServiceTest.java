@@ -93,6 +93,7 @@ class ViolationServiceTest {
 
         Violation saved = repository.saved.getFirst();
         assertEquals("Steve", saved.playerName());
+        assertEquals(OFFENDER.shownName(), saved.shownName());
         assertEquals("lobby", saved.server());
         assertEquals("some text", saved.text());
         assertEquals("detail", saved.detail());

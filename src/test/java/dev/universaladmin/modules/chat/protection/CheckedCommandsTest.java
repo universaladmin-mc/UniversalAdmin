@@ -25,21 +25,21 @@ class CheckedCommandsTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
-            /msg Notch hello there            | /msg Notch            | hello there
-            /MSG Notch hello                  | /MSG Notch            | hello
-            /minecraft:msg Notch hello        | /minecraft:msg Notch  | hello
-            /minecraft:tell Notch hello       | /minecraft:tell Notch | hello
-            /essentials:w Notch hello         | /essentials:w Notch   | hello
-            /ewhisper Notch hello             | /ewhisper Notch       | hello
-            /schreib waves                    | /schreib              | waves
-            /me waves at everyone             | /me                   | waves at everyone
-            /minecraft:me waves               | /minecraft:me         | waves
-            /r on my way                      | /r                    | on my way
-            /mail send Notch call me          | /mail send Notch      | call me
-            /teammsg to the base              | /teammsg              | to the base
+            /msg Notch hello there            | /msg Notch            | hello there      | notch
+            /MSG Notch hello                  | /MSG Notch            | hello            | notch
+            /minecraft:msg Notch hello        | /minecraft:msg Notch  | hello            | notch
+            /minecraft:tell Notch hello       | /minecraft:tell Notch | hello            | notch
+            /essentials:w Notch hello         | /essentials:w Notch   | hello            | notch
+            /ewhisper Notch hello             | /ewhisper Notch       | hello            | notch
+            /schreib waves                    | /schreib              | waves            | ''
+            /me waves at everyone             | /me                   | waves at everyone | ''
+            /minecraft:me waves               | /minecraft:me         | waves            | ''
+            /r on my way                      | /r                    | on my way        | ''
+            /mail send Notch call me          | /mail send Notch      | call me          | notch
+            /teammsg to the base              | /teammsg              | to the base      | ''
             """)
-    void findsTheTextOfACommand(String line, String prefix, String text) {
-        assertEquals(Optional.of(new CheckedCommands.Match(prefix + " ", text)), commands.find(line, NAMES));
+    void findsTheTextOfACommand(String line, String prefix, String text, String recipient) {
+        assertEquals(Optional.of(new CheckedCommands.Match(prefix + " ", text, recipient)), commands.find(line, NAMES));
     }
 
     @Test

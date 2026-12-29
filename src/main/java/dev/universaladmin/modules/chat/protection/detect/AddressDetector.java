@@ -11,11 +11,13 @@ import java.util.Set;
  * <p>The hard part is the text that only looks like one. People forget the
  * space after a full stop ("ok.dann", "gut.at home"), and half of the short
  * endings are words. So how much proof an address needs depends on its
- * ending ({@link Endings}) and on how the dot was written: {@code example.com}
- * is one by itself, {@code example.gg} needs something else that says so - a
- * path, a port, a prefix such as {@code play.}, or words such as "join" or
- * "ip" - and {@code example.me} needs even more. Decimal numbers, versions,
- * file names and Java packages are not addresses.
+ * ending ({@link Endings}), on what is before the dot ({@link ChatWords}) and
+ * on how the dot was written: {@code example.com} is one by itself, {@code
+ * example.gg} needs something else that says so - a path, a port, a prefix
+ * such as {@code play.}, or "join" or "ip" right before it. Decimal numbers,
+ * versions, file names and Java packages are not addresses. In doubt it is
+ * none: an advert that slips through costs less than a player who may not
+ * say an ordinary sentence.
  *
  * <p>A hand-written scan without regular expressions: its time grows with the
  * length of the text and nothing else. Immutable, safe on any thread.
@@ -33,20 +35,11 @@ public final class AddressDetector {
     /** Before one of the {@link #DOT_WORDS} they make it an ordinary word: "the dot", "einen Punkt". */
     private static final Set<String> ARTICLES = Set.of("the", "this", "that", "every", "each", "one", "der", "den", "dem", "des", "ein",
             "einen", "einem", "dieser", "diesen", "jeder", "jeden", "kein", "keinen", "mein", "meinen", "zum", "vom", "red");
-    private static final Set<String> CONTEXT = Set.of("join", "joint", "visit", "besuch", "besucht", "connect", "ip", "ips",
-            "adresse", "address", "addy", "website", "webseite", "homepage", "discord", "dc", "invite", "einladung", "link", "url");
-    private static final Set<String> CONTEXT_VERBS = Set.of("komm", "kommt", "komme", "geh", "geht", "gehe", "spiel", "spielt",
-            "schau", "schaut", "go", "play", "check");
-    private static final Set<String> CONTEXT_PREPOSITIONS = Set.of("auf", "on", "to", "out");
-    /** What people say right before "gg", "fun" or "live" without meaning an address. */
-    private static final Set<String> CHAT_WORDS = Set.of("game", "games", "team", "wp", "nice", "ok", "okay", "one", "fight", "match",
-            "ez", "guys", "all", "lol", "server", "rip", "win", "round", "runde", "spiel", "alles", "gut", "ja", "yes", "well", "played");
     private static final Set<String> VERSION_WORDS = Set.of("version", "versions", "v", "ver", "vers", "paper", "spigot", "purpur", "folia",
             "java", "jdk", "jre", "build", "update", "release", "patch", "forge", "neoforge", "fabric", "optifine", "sodium", "plugin", "mod");
-    /** Packages and frameworks that end like an address. */
-    private static final Set<String> NOT_ADDRESSES = Set.of("asp.net", "vb.net", "ado.net", "java.net", "java.io");
-
     private static final int MAX_LABELS = 8;
+    /** "ip von unserem neuen server ist example.fun" - more words have nothing to do with it any more. */
+    private static final int MAX_BETWEEN = 4;
 
     /** How the dot between two parts was written, from certain to vague. */
     private enum Dot {
@@ -64,8 +57,13 @@ public final class AddressDetector {
         COMMA
     }
 
-    /** A run of letters, digits and hyphens. {@code spelled}: typed with spaces between the letters. */
-    private record Label(int start, int end, String text, boolean spelled) {
+    /**
+     * A run of letters, digits and hyphens.
+     *
+     * @param spelled typed with spaces between the letters
+     * @param foreign typed without a single Latin letter; {@code text} are the ones it looks like
+     */
+    private record Label(int start, int end, String text, boolean spelled, boolean foreign) {
 
         boolean number() {
             for (int i = 0; i < text.length(); i++) {
@@ -74,6 +72,14 @@ public final class AddressDetector {
                 }
             }
             return true;
+        }
+
+        boolean latin() {
+            return text.chars().allMatch(c -> c < 0x0250);
+        }
+
+        boolean umlauts() {
+            return !FoldedText.withoutUmlauts(text).equals(text);
         }
     }
 
@@ -106,8 +112,8 @@ public final class AddressDetector {
         /** The dot after each label, or {@code null}. */
         private final List<Dot> dots = new ArrayList<>();
         private final List<Address> found = new ArrayList<>();
-        /** Positions of labels that announce an address ("join", "ip"); computed when first needed. */
-        private List<Integer> announcements;
+        /** The last label that is part of an address already. */
+        private int reported = -1;
 
         Scan(FoldedText message) {
             this.message = message;
@@ -145,14 +151,14 @@ public final class AddressDetector {
                 }
                 String label = text.substring(start, i);
                 String latin = FoldedText.withoutLookalikes(label);
-                raw.add(new Label(start, i, latin == null ? label : latin, false));
+                raw.add(new Label(start, i, latin == null ? label : latin, false, latin != null && label.chars().allMatch(c -> c >= 0x0250)));
             }
             for (int i = 0; i < raw.size(); ) {
                 int end = spelledUntil(raw, i);
                 if (end - i >= 2) {
                     StringBuilder word = new StringBuilder();
                     raw.subList(i, end).forEach(letter -> word.append(letter.text()));
-                    addLabel(new Label(raw.get(i).start(), raw.get(end - 1).end(), word.toString(), true));
+                    addLabel(new Label(raw.get(i).start(), raw.get(end - 1).end(), word.toString(), true, raw.get(i).foreign()));
                     i = end;
                 } else if (isDotWord(raw, i)) {
                     dots.set(dots.size() - 1, bracketed(raw, i) ? Dot.DISGUISED : Dot.WORD);
@@ -243,17 +249,22 @@ public final class AddressDetector {
             while (start > first && end - start < MAX_LABELS && belongsTo(dots.get(start - 1), dot)) {
                 start--;
             }
-            String ending = labels.get(end).text();
+            Label name = labels.get(end - 1);
+            Label ending = labels.get(end);
             boolean typedAsLink = scheme(start) || end - start >= 2 && labels.get(start).text().equals("www");
-            Endings.Kind kind = Endings.kindOf(ending);
-            if (kind == null && !(typedAsLink && ending.length() >= 2 && !labels.get(end).number())) {
+            Endings.Kind kind = Endings.kindOf(ending.text());
+            if (kind == null && !(typedAsLink && ending.text().length() >= 2 && !ending.number())) {
                 return -1;
             }
+            // "ее" and "сом" are Russian words - and endings only if a whole address is typed in look-alikes.
+            if (ending.foreign() && (ending.text().length() <= 2 || !name.latin() || name.text().length() <= 3)) {
+                return -1;
+            }
+            boolean freeHost = end - start >= 2 && dot != Dot.COMMA && Endings.isFreeHost(name.text(), ending.text());
+            boolean proven = typedAsLink || freeHost || proven(kind, dot, start, end);
             // "java.net.SocketException", "example.com.jar": the ending is in the middle of something longer.
             boolean cutOff = end < last && dots.get(end) == Dot.PLAIN;
-            boolean proven = typedAsLink || portAfter(end) || pathAfter(end)
-                    || end - start >= 2 && SERVER_PREFIXES.contains(labels.get(start).text());
-            if (cutOff && !proven || !convincing(kind, dot, start, end, proven)) {
+            if (cutOff && !proven || !proven && !convincing(kind, dot, start, end)) {
                 return -1;
             }
             StringBuilder host = new StringBuilder();
@@ -268,42 +279,59 @@ public final class AddressDetector {
             return before == Dot.PLAIN || before == Dot.DISGUISED || before == dot && dot != Dot.SENTENCE;
         }
 
-        private boolean convincing(Endings.Kind kind, Dot dot, int start, int end, boolean proven) {
-            Label name = labels.get(end - 1);
-            Label ending = labels.get(end);
-            if (proven) {
-                // "a. com:25565" and "a,com/shop" still are; "yes. no/maybe" is not.
-                return dot != Dot.SENTENCE && dot != Dot.COMMA || kind == Endings.Kind.CLEAR;
-            }
-            if (name.number() || name.text().startsWith("-") || name.text().endsWith("-")) {
+        /** Whether a port, a path or the first part says that this is an address, whatever the sentence around it. */
+        private boolean proven(Endings.Kind kind, Dot dot, int start, int end) {
+            String name = labels.get(end - 1).text();
+            // "a. com:25565" and "a,com/shop" still are; "yes. no/maybe" and "1.team/2.team" are not.
+            if ((dot == Dot.SENTENCE || dot == Dot.COMMA) && kind != Endings.Kind.CLEAR || labels.get(end - 1).number() && name.length() < 3) {
                 return false;
             }
-            boolean spelledOut = name.spelled() && name.text().length() >= 3 && ending.spelled();
+            String first = labels.get(start).text();
+            if (end - start >= 2 && (first.equals("play") || first.equals("mc"))) {
+                return true;
+            }
+            if (ChatWords.ordinary(name)) {
+                // "nice.gg/wp", "base.at:1200" - but "play.shop.com" is one.
+                return end - start >= 2 && kind == Endings.Kind.CLEAR && SERVER_PREFIXES.contains(first);
+            }
+            return portAfter(end) || pathAfter(end) && !(onlyCodesAfter(end) && (dot == Dot.SENTENCE || dot == Dot.COMMA))
+                    || end - start >= 2 && SERVER_PREFIXES.contains(first);
+        }
+
+        private boolean convincing(Endings.Kind kind, Dot dot, int start, int end) {
+            Label name = labels.get(end - 1);
+            Label ending = labels.get(end);
+            String word = name.text();
+            if (name.number() || word.startsWith("-") || word.endsWith("-") || dot != Dot.DISGUISED && ChatWords.ordinary(word)
+                    || kind != Endings.Kind.CLEAR && (ChatWords.ANNOUNCING.contains(word) || name.umlauts())) {
+                return false;
+            }
+            boolean spelledOut = name.spelled() && word.length() >= 3 && ending.spelled();
             if (dot == Dot.DISGUISED || spelledOut && dot != Dot.SENTENCE) {
                 return true;
             }
-            int length = name.text().length();
-            boolean com = Endings.isUnmistakable(ending.text());
+            boolean certain = Endings.isUnmistakable(ending.text());
             return switch (dot) {
-                case PLAIN -> switch (kind) {
-                    case CLEAR -> (length >= 2 || ending.text().equals("com")) && !NOT_ADDRESSES.contains(name.text() + "." + ending.text());
-                    case WORDLIKE -> !CHAT_WORDS.contains(name.text()) && announced(start, end);
-                    case COMMON_WORD -> endsThere(end) && announced(start, end);
+                case PLAIN -> !ChatWords.FILES.contains(word + "." + ending.text()) && switch (kind) {
+                    case CLEAR -> (word.length() >= 2 || ending.text().equals("com")) && !deInAnotherLanguage(end);
+                    case SHORT_WORD -> word.length() >= 3 && (endsThere(end) || ChatWords.namesAServer(word) || announced(start) && !goesOn(end));
+                    case WORDLIKE -> announced(start) && !goesOn(end);
+                    case COMMON_WORD -> announced(start) && endsThere(end);
                 };
-                case SPACED -> length >= 3 && switch (kind) {
-                    case CLEAR -> com || announced(start, end) || endsThere(end) && !ending.text().equals("net");
-                    case WORDLIKE -> !CHAT_WORDS.contains(name.text()) && announced(start, end);
-                    case COMMON_WORD -> endsThere(end) && announced(start, end);
+                case SPACED, WORD -> word.length() >= 3 && (dot == Dot.SPACED || !ARTICLES.contains(word)) && switch (kind) {
+                    case CLEAR -> certain || announced(start) || announcedAfter(end) || endsThere(end) && !ending.text().equals("net");
+                    case SHORT_WORD, WORDLIKE -> (announced(start) || announcedAfter(end)) && !goesOn(end);
+                    case COMMON_WORD -> dot == Dot.SPACED && announced(start) && endsThere(end);
                 };
-                case WORD -> length >= 3 && !ARTICLES.contains(name.text()) && switch (kind) {
-                    case CLEAR -> com || announced(start, end) || endsThere(end) && !ending.text().equals("net");
-                    case WORDLIKE -> announced(start, end);
-                    case COMMON_WORD -> false;
-                };
-                case SENTENCE -> length >= 3 && com && endsThere(end);
-                case COMMA -> length >= 3 && kind == Endings.Kind.CLEAR && endsThere(end) && announced(start, end);
+                case SENTENCE -> word.length() >= 3 && certain && endsThere(end);
+                case COMMA -> word.length() >= 3 && kind == Endings.Kind.CLEAR && endsThere(end) && announced(start);
                 case DISGUISED -> true;
             };
+        }
+
+        /** "gracias.de nada", "merci.de rien". */
+        private boolean deInAnotherLanguage(int end) {
+            return labels.get(end).text().equals("de") && end + 1 < labels.size() && ChatWords.AFTER_DE.contains(labels.get(end + 1).text());
         }
 
         /** The first label of an IPv4 address that ends with label {@code end}, after reporting it; -1 if there is none. */
@@ -329,10 +357,12 @@ public final class AddressDetector {
             if (longer || dot == Dot.SENTENCE || !isPublic(octets)) {
                 return -1;
             }
-            boolean proven = portAfter(end) || scheme(start) || announced(start, end);
+            boolean link = portAfter(end) || scheme(start);
+            // Minecraft for phones and consoles: 1.21.60.10, 26.10.132.3. Nobody has a server at one of these.
+            boolean bedrock = octets[0] == 1 || octets[0] == 26;
             boolean looksLikeVersion = octets[0] < 32 && octets[1] < 32 && octets[2] < 32 && octets[3] < 32
                     || start > 0 && VERSION_WORDS.contains(labels.get(start - 1).text());
-            if (!proven && (looksLikeVersion || dot == Dot.COMMA)) {
+            if (!link && (bedrock || (looksLikeVersion || dot == Dot.COMMA) && !announced(start))) {
                 return -1;
             }
             report(start, end, octets[0] + "." + octets[1] + "." + octets[2] + "." + octets[3]);
@@ -345,23 +375,37 @@ public final class AddressDetector {
                     || ip[0] == 172 && ip[1] >= 16 && ip[1] <= 31 || ip[0] == 169 && ip[1] == 254);
         }
 
-        /** {@code discord gg/abc} and {@code .gg/abc}: an invite whose dot or name was left out. */
+        /** {@code discord gg/abc}, {@code .gg/abc} and {@code discord . gg / abc}: an invite with too little or too much in it. */
         private void invite(int first, int last) {
             for (int i = first; i <= last; i++) {
                 Label label = labels.get(i);
-                if (!label.text().equals("gg") || !pathAfter(i) || label.end() + 1 >= text.length()) {
+                if (i <= reported || !label.text().equals("gg")) {
                     continue;
                 }
-                boolean dotOnly = label.start() > 0 && text.charAt(label.start() - 1) == '.'
+                int code = labelAfterSlash(i);
+                if (code < 0 || labels.get(code).text().length() < 2 || ChatWords.AFTER_GG.contains(labels.get(code).text())) {
+                    continue;
+                }
+                boolean dotOnly = pathAfter(i) && label.start() > 0 && text.charAt(label.start() - 1) == '.'
                         && (label.start() == 1 || text.charAt(label.start() - 2) == ' ');
-                boolean named = i > 0 && dots.get(i - 1) == null && label.start() - labels.get(i - 1).end() <= 3
+                boolean named = i > 0 && label.start() - labels.get(i - 1).end() <= 3 && !text.startsWith(", ", labels.get(i - 1).end())
                         && (labels.get(i - 1).text().equals("discord") || labels.get(i - 1).text().equals("dc"));
                 if (named) {
-                    report(i - 1, i, "discord.gg");
+                    report(i - 1, i, code, "discord.gg");
                 } else if (dotOnly) {
-                    report(i, i, "discord.gg");
+                    report(i, i, code, "discord.gg");
                 }
             }
+        }
+
+        /** The label after {@code /} or {@code " / "} behind label {@code label}, or -1. */
+        private int labelAfterSlash(int label) {
+            if (label + 1 >= labels.size()) {
+                return -1;
+            }
+            int from = labels.get(label).end();
+            int to = labels.get(label + 1).start();
+            return to - from <= 3 && text.substring(from, to).strip().equals("/") ? label + 1 : -1;
         }
 
         // --- what surrounds an address ---
@@ -375,14 +419,15 @@ public final class AddressDetector {
             return portEnd(labels.get(label).end()) > 0;
         }
 
-        /** The end of {@code :25565} (or {@code : 25565}) at {@code from}, or -1. */
+        /** The end of {@code :25565} at {@code from}, or -1. */
         private int portEnd(int from) {
             int i = from;
             if (i >= text.length() || text.charAt(i) != ':') {
                 return -1;
             }
             i++;
-            if (i < text.length() && text.charAt(i) == ' ') {
+            boolean apart = i < text.length() && text.charAt(i) == ' ';
+            if (apart) {
                 i++;
             }
             int digits = i;
@@ -390,8 +435,23 @@ public final class AddressDetector {
                 i++;
             }
             boolean whole = i == text.length() || !Character.isLetter(text.charAt(i));
-            // Two digits are a time or a score: "es ist um:20".
-            return whole && i - digits >= 3 && i - digits <= 5 ? i : -1;
+            // Two digits are a time or a score: "es ist um:20", and three numbers in a row are a place: "base.at:1200 64 300".
+            if (!whole || i - digits < 3 || i - digits > 5 || i + 1 < text.length() && text.charAt(i) == ' ' && Character.isDigit(text.charAt(i + 1))) {
+                return -1;
+            }
+            // "kasse.in: 5000 coins" is a price; with a space, only the ports of Minecraft are one.
+            String number = text.substring(digits, i);
+            return !apart || number.startsWith("255") && number.length() == 5 || number.startsWith("1913") && number.length() == 5 ? i : -1;
+        }
+
+        /** Whether the path is something like {@code /en} or {@code /de/at}. */
+        private boolean onlyCodesAfter(int label) {
+            for (int code = labelAfterSlash(label); code >= 0; code = labelAfterSlash(code)) {
+                if (!ChatWords.CODES.contains(labels.get(code).text())) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private boolean pathAfter(int label) {
@@ -408,28 +468,60 @@ public final class AddressDetector {
             return i == text.length() || !Character.isLetterOrDigit(text.charAt(i));
         }
 
-        /** Whether the rest of the message talks about an address. */
-        private boolean announced(int start, int end) {
-            if (announcements == null) {
-                announcements = new ArrayList<>();
-                for (int i = 0; i < labels.size(); i++) {
-                    String word = labels.get(i).text();
-                    if (CONTEXT.contains(word)
-                            || CONTEXT_PREPOSITIONS.contains(word) && i > 0 && CONTEXT_VERBS.contains(labels.get(i - 1).text())) {
-                        announcements.add(i);
-                    }
-                }
-            }
-            for (int position : announcements) {
-                if (position < start || position > end) {
+        /** Whether the sentence goes on as if the ending were its first word: "spawn.shop ist offen". */
+        private boolean goesOn(int end) {
+            return !endsThere(end) && end + 1 < labels.size() && ChatWords.GOING_ON.contains(labels.get(end + 1).text());
+        }
+
+        /** Whether the words right before label {@code start} announce an address: "join", "ip:", "kommt auf unseren server". */
+        private boolean announced(int start) {
+            int i = start - 1;
+            for (int between = 0; i >= 0 && sameSentence(i); i--) {
+                String word = labels.get(i).text();
+                if (ChatWords.ANNOUNCING.contains(word)) {
                     return true;
+                }
+                if (ChatWords.PREPOSITIONS.contains(word) && verbBefore(i)) {
+                    return true;
+                }
+                if (++between > MAX_BETWEEN || !ChatWords.BETWEEN.contains(word)) {
+                    return false;
                 }
             }
             return false;
         }
 
+        /** "kommt auf", also "kommt alle auf". */
+        private boolean verbBefore(int preposition) {
+            int i = preposition - 1;
+            if (i > 0 && sameSentence(i) && ChatWords.BETWEEN.contains(labels.get(i).text())) {
+                i--;
+            }
+            return i >= 0 && sameSentence(i) && ChatWords.VERBS.contains(labels.get(i).text());
+        }
+
+        /** "example dot net join". */
+        private boolean announcedAfter(int end) {
+            return end + 1 < labels.size() && sameSentence(end) && ChatWords.ANNOUNCING.contains(labels.get(end + 1).text());
+        }
+
+        /** Whether nothing separates label {@code label} from the next one. */
+        private boolean sameSentence(int label) {
+            for (int i = labels.get(label).end(); i < labels.get(label + 1).start(); i++) {
+                if (".,;!?".indexOf(text.charAt(i)) >= 0) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** An invite whose code is label {@code code}. */
+        private void report(int start, int end, int code, String host) {
+            String path = "/" + labels.get(code).text();
+            add(start, labels.get(code).end(), code, host, path, host + path);
+        }
+
         private void report(int start, int end, String host) {
-            int from = scheme(start) ? labels.get(start - 1).start() : labels.get(start).start();
             int to = labels.get(end).end();
             int port = portEnd(to);
             int hostEnd = to;
@@ -443,8 +535,14 @@ public final class AddressDetector {
                 }
             }
             String path = text.substring(pathStart, to);
+            add(start, to, end, host, path, host + (port > 0 ? text.substring(hostEnd, port).replace(" ", "") : "") + path);
+        }
+
+        /** @param last the last label of it */
+        private void add(int start, int to, int last, String host, String path, String shown) {
+            reported = Math.max(reported, last);
             if (!allowed.covers(host, path)) {
-                String shown = host + (port > 0 ? text.substring(hostEnd, port).replace(" ", "") : "") + path;
+                int from = scheme(start) ? labels.get(start - 1).start() : labels.get(start).start();
                 found.add(new Address(message.original(from, to), shown.length() > 60 ? shown.substring(0, 60) + "..." : shown));
             }
         }

@@ -2621,6 +2621,7 @@ chat:
       nicked: "<white>{0}</white> <gray>({1})</gray>"
       server: "<dark_gray>[{0}]</dark_gray> "
       surface: " ({0})"
+      switched-off: "<dark_gray>[<gold>Chat</gold>]</dark_gray> <yellow>Die Prüfung von <white>{0}</white> dauert zu lange. Dieser Eintrag der Wortliste ist bis zum nächsten /admin reload aus."
       mute: "<click:run_command:''/admin moderate {0} mute''><hover:show_text:''<gray>Formular zum Stummschalten von {0} öffnen''><red>[Stummschalten]</red></hover></click>"
       profile: "<click:run_command:''/admin player {0}''><hover:show_text:''<gray>Profil von {0} öffnen''><aqua>[Profil]</aqua></hover></click>"
     rule:
