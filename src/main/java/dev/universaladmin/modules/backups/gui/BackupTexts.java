@@ -8,6 +8,7 @@ import dev.universaladmin.modules.backups.BackupSummary;
 import dev.universaladmin.modules.backups.BackupTimes;
 import dev.universaladmin.modules.backups.DeathDrops;
 import dev.universaladmin.modules.backups.RestoreOrder;
+import dev.universaladmin.modules.backups.RestoreOutcome;
 import dev.universaladmin.modules.backups.RestoreScope;
 import java.util.ArrayList;
 import java.util.List;
@@ -98,12 +99,17 @@ final class BackupTexts {
         return lines;
     }
 
-    /** What a waiting restore is, for the button that calls it off. */
-    List<Component> describe(RestoreOrder order) {
+    /** What a waiting restore is and what it waits for, for the button that calls it off. */
+    List<Component> describe(RestoreOrder order, RestoreOutcome.Until until) {
         List<Component> lines = new ArrayList<>();
         lines.add(text("backups.gui.waiting.what", String.valueOf(order.backupId()), scope(order.scope())));
         lines.add(text("backups.gui.waiting.who", order.requestedBy(), BackupTimes.age(order.requestedAt())));
-        lines.add(order.server() == null ? text("backups.gui.waiting.until") : text("backups.gui.waiting.until-server", order.server()));
+        lines.add(switch (until) {
+            case JOIN -> text("backups.gui.waiting.until-join");
+            case OTHER_SERVER -> text("backups.gui.waiting.until-server", order.server());
+            case RESPAWN -> text("backups.gui.waiting.until-respawn");
+            case STAFF_MODE_LEFT -> text("backups.gui.waiting.until-staff-mode");
+        });
         return lines;
     }
 

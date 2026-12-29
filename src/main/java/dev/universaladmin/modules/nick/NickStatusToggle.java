@@ -54,6 +54,12 @@ final class NickStatusToggle implements StatusToggle {
                 : platform.messages().get(MessageKey.of("nick.toggle.plain")));
     }
 
+    /** A nick has to be chosen first. */
+    @Override
+    public Component hint(Player viewer) {
+        return active(viewer) ? null : ComponentMessages.render(platform.messages().get(MessageKey.of("nick.toggle.choose")));
+    }
+
     @Override
     public void toggle(GuiClickContext context, Runnable done) {
         Player viewer = context.viewer();
