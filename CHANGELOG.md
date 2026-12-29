@@ -7,6 +7,26 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-30
+
+An important fix for everybody who changes lists in the menus.
+
+### Fixed
+
+- **Saving a form no longer deletes long lists.** If a list had more lines than
+  its form shows, the form opened with an empty field, and "Save" stored the
+  empty field. That happened with the usual list of allowed addresses in the
+  chat protection already, and could happen with long lists in the settings and
+  the text for maintenance. Planned announcements and commands with many lines
+  opened empty, too.
+- The form for the allowed addresses did not open with a list of more than 2000
+  letters.
+
+If links to sites such as minecraft.net or youtube.com count as advertising on
+your server, the list was emptied this way:
+`/admin settings reset chat.protection.advertising.allowed` brings the usual one
+back. Addresses of your own have to be added again.
+
 ## [2.5.0] - 2026-12-30
 
 There is a doctor in the house, and every menu says what it does.
