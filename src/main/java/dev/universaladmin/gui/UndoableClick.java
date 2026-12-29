@@ -24,7 +24,7 @@ import org.bukkit.entity.Player;
  * with a button that puts the old value back - for changes that are one click
  * and easily made by mistake, where a question before every one of them would
  * be in the way (ADR 0037). Taking it back is the same action with the old
- * value, so it is checked and audited like any other.
+ * value, or the opposite one, so it is checked and audited like any other.
  */
 public final class UndoableClick {
 
@@ -47,6 +47,16 @@ public final class UndoableClick {
      * @param afterwards run on the main thread either way, e.g. to draw the page again - unless the viewer went elsewhere meanwhile
      */
     public <I, R> void run(Player viewer, ActionId id, I input, Function<R, I> back, Runnable afterwards) {
+        run(viewer, id, input, id, back, afterwards);
+    }
+
+    /**
+     * The same where another action is the way back, as switching off is that of switching on.
+     *
+     * @param opposite what takes it back
+     * @param back     its input, or {@code null} if there is nothing to undo
+     */
+    public <I, B, R> void run(Player viewer, ActionId id, I input, ActionId opposite, Function<R, B> back, Runnable afterwards) {
         Runnable next = GuiActions.ifStillThere(viewer, afterwards);
         actions.<I, R>execute(id, GuiActions.contextFor(viewer), input).whenComplete((result, error) -> scheduler.runOnMainThread(() -> {
             if (!viewer.isOnline()) {
@@ -57,23 +67,23 @@ public final class UndoableClick {
                     LOGGER.log(Level.SEVERE, "GUI action " + id + " failed unexpectedly", error);
                     viewer.sendMessage(text("gui.error"));
                 } else {
-                    viewer.sendMessage(line(viewer, id, result, back));
+                    viewer.sendMessage(line(viewer, opposite, result, back));
                 }
             });
             next.run();
         }));
     }
 
-    private <I, R> Component line(Player viewer, ActionId id, ActionResult<R> result, Function<R, I> back) {
+    private <B, R> Component line(Player viewer, ActionId opposite, ActionResult<R> result, Function<R, B> back) {
         Component said = ComponentMessages.render(
                 messages.get(MessageKey.of("command.prefix")) + ResultMessages.of(messages, result, MessageKey.of("command.done")));
-        I previous = result instanceof ActionResult.Success<R> success ? back.apply(success.value()) : null;
+        B previous = result instanceof ActionResult.Success<R> success ? back.apply(success.value()) : null;
         if (previous == null) {
             return said;
         }
         return Component.textOfChildren(said, Component.space(), text("gui.undo.button")
                 .hoverEvent(HoverEvent.showText(text("gui.undo.hint")))
-                .clickEvent(ClickEvent.callback(audience -> undo(viewer, id, previous),
+                .clickEvent(ClickEvent.callback(audience -> undo(viewer, opposite, previous),
                         ClickCallback.Options.builder().uses(1).lifetime(LIFETIME).build())));
     }
 

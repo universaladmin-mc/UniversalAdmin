@@ -48,12 +48,13 @@ final class PlanPage extends AbstractGuiPage {
         for (TaskForms.PlanKind kind : TaskForms.PlanKind.values()) {
             List<Component> lore = new ArrayList<>();
             lore.add(text("schedule.gui.plan-hint." + kind.id()));
-            if (draft.plan() != null && TaskForms.PlanKind.of(draft.plan()) == kind) {
+            boolean current = draft.plan() != null && TaskForms.PlanKind.of(draft.plan()) == kind;
+            if (current) {
                 lore.add(text("schedule.gui.plan-current", gui.texts().plan(draft.plan())));
             }
-            lore.add(text("schedule.gui.click-choose"));
+            lore.add(text(current ? "gui.hint.change" : "gui.hint.choose"));
             context.view().place(GuiLayout.contentSlot(slot), new GuiButton(
-                    GuiItem.of(ICONS.get(kind), text("schedule.gui.plan." + kind.id()), lore),
+                    GuiItem.of(ICONS.get(kind), text("schedule.gui.plan." + kind.id()), lore).glint(current),
                     SchedulePermissions.MANAGE, ctx -> forms.askPlan(draft, kind)), viewer);
             slot += 2;
         }

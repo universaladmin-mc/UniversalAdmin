@@ -80,6 +80,20 @@ class UndoableClickTest {
         verify(actions).execute(eq(ID), any(), eq("alt"));
     }
 
+    /** The chat only shows that there is a button; which action is behind it is asked here. */
+    @Test
+    void theWayBackCanBeAnotherAction() {
+        answers(ActionResult.success("neu", MessageKey.of("command.done")));
+        ActionId off = ActionId.core("test.off");
+
+        click.<String, Integer, String>run(viewer, ID, "neu", off, result -> 7, drawnAgain::incrementAndGet);
+        verify(actions).execute(eq(ID), any(), eq("neu"));
+        click.undo(viewer, off, 7);
+
+        verify(actions).execute(eq(off), any(), eq(7));
+        assertEquals(1, drawnAgain.get());
+    }
+
     private void answers(ActionResult<String> result) {
         when(actions.<String, String>execute(any(), any(), any())).thenReturn(CompletableFuture.completedFuture(result));
     }

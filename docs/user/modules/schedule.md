@@ -84,14 +84,16 @@ the answer says when it runs first.
 A click on a task shows what it does, when it runs next, and the last ten
 runs on this server: when each of them was and how it went - with the reason
 if it failed or was left out. Runs left out one after the other for the same
-reason, because nobody was online, are one line. From there:
+reason, because nobody was online, are one line. What does not work right
+now is grey and says why. From there:
 
-- **On / Off** - pause a task without losing it (also with a right click in
-  the list)
+- **This task: on / off** - pause a task without losing it (also with a right
+  click in the list). The answer in the chat has an **[Undo]**.
 - **Run now** - once, right away; the plan stays as it is. A restart starts
   its countdown.
-- **Skip the next run** - for example tonight's restart, only this time. The
-  answer names the run that comes instead; skip again to leave that one out,
+- **Skip the next run** - for example tonight's restart, only this time. It
+  asks first, because a skipped run does not come back. While the countdown is
+  running the same button stops it, without a question. The answer names the run that comes instead; skip again to leave that one out,
   too. This goes up to 60 days ahead - for longer, switch the task off.
 - **Postpone** - by 30 minutes or an hour, only the next run
 - **What happens**, **When it happens** - the two forms again
