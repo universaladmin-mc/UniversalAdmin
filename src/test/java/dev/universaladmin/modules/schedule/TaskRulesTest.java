@@ -12,6 +12,7 @@ import dev.universaladmin.action.ActionResult.FailureReason;
 import dev.universaladmin.action.ValidationError;
 import dev.universaladmin.core.id.Key;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.schedule.TaskKind;
 import dev.universaladmin.schedule.TaskKindRegistry;
@@ -42,7 +43,7 @@ class TaskRulesTest {
     private final SettingsService settings = mock(SettingsService.class);
     private final TaskKindRegistry registry = new TaskKindRegistry();
     private final Kinds kinds = new Kinds(registry, LOGGER);
-    private final TaskRules rules = new TaskRules(kinds, new ScheduleTexts(messages, kinds, () -> "en_US"));
+    private final TaskRules rules = new TaskRules(kinds, new ScheduleTexts(messages, kinds, () -> "en_US"), mock(NetworkService.class));
     private final TaskKind commands = new CommandsTask(messages, settings, LOGGER);
 
     @BeforeEach
@@ -53,9 +54,9 @@ class TaskRulesTest {
 
     @Test
     void theRightToManageTheScheduleIsNoRightToTheConsole() {
-        assertTrue(rules.checkUse(COMMANDS, SAVE, node -> true).isEmpty());
+        assertTrue(rules.checkUse(COMMANDS, SAVE, null, node -> true).isEmpty());
 
-        ValidationError refusal = rules.checkUse(COMMANDS, SAVE, SchedulePermissions.MANAGE::equals).orElseThrow();
+        ValidationError refusal = rules.checkUse(COMMANDS, SAVE, null, SchedulePermissions.MANAGE::equals).orElseThrow();
         assertEquals(FailureReason.NOT_PERMITTED, refusal.reason());
         assertEquals(List.of(SchedulePermissions.COMMANDS.value()), refusal.messageArgs());
         assertFalse(rules.mayUse(commands, SchedulePermissions.MANAGE::equals));
@@ -65,14 +66,14 @@ class TaskRulesTest {
     void switchedOffInTheConfigurationNobodyMayUseThem() {
         when(settings.get(ScheduleSettings.CONSOLE_COMMANDS)).thenReturn(false);
 
-        assertEquals("schedule.commands.off", rules.checkUse(COMMANDS, SAVE, node -> true).orElseThrow().messageKey().value());
+        assertEquals("schedule.commands.off", rules.checkUse(COMMANDS, SAVE, null, node -> true).orElseThrow().messageKey().value());
     }
 
     @Test
     void aKindThatIsGoneCannotBeUsed() {
         registry.unregister(COMMANDS);
 
-        assertEquals("schedule.error.kind-unknown", rules.checkUse(COMMANDS, SAVE, node -> true).orElseThrow().messageKey().value());
+        assertEquals("schedule.error.kind-unknown", rules.checkUse(COMMANDS, SAVE, null, node -> true).orElseThrow().messageKey().value());
         assertEquals(Optional.empty(), rules.kind(COMMANDS));
     }
 
@@ -128,7 +129,7 @@ class TaskRulesTest {
         TaskKind odd = mock(TaskKind.class);
         when(odd.permissions(any())).thenReturn(null);
 
-        assertEquals("schedule.kind-broken", rules.checkPermissions(odd, TaskOptions.NONE, node -> true).orElseThrow().messageKey().value());
+        assertEquals("schedule.kind-broken", rules.checkPermissions(odd, TaskOptions.NONE, null, node -> true).orElseThrow().messageKey().value());
         assertFalse(rules.mayUse(odd, node -> true));
     }
 

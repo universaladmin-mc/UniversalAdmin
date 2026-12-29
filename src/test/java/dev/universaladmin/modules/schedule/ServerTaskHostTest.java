@@ -83,7 +83,7 @@ class ServerTaskHostTest {
         Kinds kinds = new Kinds(registry, Logger.getLogger("server-task-host-test"));
         ScheduleTexts texts = new ScheduleTexts(messages, kinds, () -> "en_US");
         host = new ServerTaskHost(mock(ActionExecutor.class), new InGameNotificationService(mock(StatusToggleRegistry.class), messages),
-                messages, network, new TaskRules(kinds, texts), texts);
+                messages, network, new TaskRules(kinds, texts, network), texts);
     }
 
     @AfterEach
@@ -101,6 +101,17 @@ class ServerTaskHostTest {
         assertEquals(List.of(text), texts("Builder"));
         assertEquals(List.of("/admin schedule skip #7"), buttons("Builder"));
         assertEquals(List.of(), texts("Guest"));
+    }
+
+    /** Of a network, with the right to everything here: this task stops the other servers as well. */
+    @Test
+    void whoMayNotDecideAboutOtherServersGetsNoButtons() {
+        when(network.enabled()).thenReturn(true);
+        when(network.serverName()).thenReturn("build");
+        host.tellStaff(restart, LocalTime.of(4, 0), Duration.ofMinutes(15));
+
+        assertEquals(List.of("[Schedule] Nightly restart: Restart at 04:00 (in 15 min)."), texts("Admin"));
+        assertEquals(List.of(), buttons("Admin"));
     }
 
     @Test

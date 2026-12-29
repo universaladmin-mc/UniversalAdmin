@@ -57,6 +57,12 @@ public final class MaintenanceTask extends CoreTaskKind {
         return List.of(ServerPermissions.MAINTENANCE);
     }
 
+    /** On every server it is the maintenance of the network. */
+    @Override
+    public List<PermissionNode> permissionsEverywhere(TaskOptions options) {
+        return List.of(ServerPermissions.MAINTENANCE_NETWORK);
+    }
+
     @Override
     public TaskRun start(TaskStart start) {
         TaskOptions options = start.options();

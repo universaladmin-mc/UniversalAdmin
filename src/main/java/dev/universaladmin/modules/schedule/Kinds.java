@@ -187,6 +187,12 @@ public final class Kinds {
             return ask("permissions", () -> List.copyOf(kind.permissions(options)), null);
         }
 
+        /** Like {@link #permissions}. */
+        @Override
+        public List<PermissionNode> permissionsEverywhere(TaskOptions options) {
+            return ask("permissionsEverywhere", () -> List.copyOf(kind.permissionsEverywhere(options)), null);
+        }
+
         @Override
         public Optional<MessageKey> unavailable() {
             return ask("unavailable", kind::unavailable, Optional.of(BROKEN));

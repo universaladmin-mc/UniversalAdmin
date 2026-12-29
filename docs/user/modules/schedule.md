@@ -172,13 +172,15 @@ changed in the menu only.
 | `universaladmin.schedule.view` | op | See the tasks |
 | `universaladmin.schedule.manage` | op | Switch off, delete and skip tasks, everything else together with the permission below; the messages about a coming restart and about a task that failed |
 | `universaladmin.schedule.commands` | op | Tasks that run console commands (also needs the setting) |
+| `universaladmin.schedule.network` | nobody | In a [network](#in-a-network): everything with tasks of other servers and of every server |
 
 Creating, changing, switching on, postponing and running a task also needs
 the permission for what it does - for a restart
 `universaladmin.server.restart`, for a clean-up
 `universaladmin.performance.entity-clear` and so on. The schedule is no way
 around a permission somebody does not have. Stopping something - skip, switch
-off, delete - needs only `manage`.
+off, delete - needs only `manage`, as long as the task runs on this server
+only.
 
 **A task belongs to the server, not to whoever created it.** It goes on when
 that person loses the permission or leaves the team; the task's page says who
@@ -198,7 +200,15 @@ file.
 ## In a network
 
 With [network mode](../network.md) a task belongs to **one server** or to
-**every server** - the form asks. Every server runs its tasks itself:
+**every server** - the form asks. Permissions are a matter of each server,
+and an operator of the build server must not be able to restart all the
+others. So without `universaladmin.schedule.network`, which nobody has by
+default, staff plans, changes, runs, skips and deletes tasks of the server
+they are on and no others; the list shows them all. Maintenance on every
+server also takes `universaladmin.server.maintenance.network`. The console of
+any server may do everything.
+
+Every server runs its tasks itself:
 
 - A task for every server runs once on each of them. An announcement reaches
   the players of that server, so nobody reads it twice.

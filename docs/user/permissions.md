@@ -5,7 +5,8 @@ helper "kick and mute" without "ban", or a builder "world time and weather"
 without anything else. Nodes are registered at runtime (including those of
 extensions), so LuckPerms and other permission plugins list and
 auto-complete them. Without a permission plugin, every node except
-`universaladmin.reports.create` is available to operators only.
+`universaladmin.reports.create` is available to operators only, and
+`universaladmin.schedule.network` to nobody.
 
 Wildcards work as usual - `universaladmin.*` grants everything,
 `universaladmin.moderation.*` all of moderation.
@@ -145,6 +146,7 @@ universaladmin.*
 | `universaladmin.schedule.view` | op | See the scheduled tasks |
 | `universaladmin.schedule.manage` | op | Manage tasks - creating, changing, switching on, postponing and running one also needs the permission of what it does; the messages about a coming restart and about a task that failed |
 | `universaladmin.schedule.commands` | op | Tasks that run console commands (also needs `schedule.console-commands`) |
+| `universaladmin.schedule.network` | nobody | In a network, on top of the ones above: tasks that run on another server or on every server |
 | **Server** | | |
 | `universaladmin.server.view` | op | Server dashboard, `/admin server status` |
 | `universaladmin.server.broadcast` | op | Broadcasts, titles, action bars |

@@ -69,6 +69,7 @@ enum Suggestion {
         return new GuiButton(GuiItem.of(offered.icon(), gui.text("schedule.gui.suggestion", name),
                 List.of(gui.text(key() + ".description"), gui.text("schedule.gui.suggestion-hint"))),
                 SchedulePermissions.MANAGE,
-                ctx -> new TaskForms(gui, ctx.viewer()).create(new TaskDraft(name, null, plan, kind, options(offered, messages))));
+                ctx -> new TaskForms(gui, ctx.viewer()).create(
+                        new TaskDraft(name, gui.usualServer(ctx.viewer()), plan, kind, options(offered, messages))));
     }
 }

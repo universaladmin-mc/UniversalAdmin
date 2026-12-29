@@ -98,6 +98,15 @@ happen twice, and a network of servers sharing one database.
   of 04:00 at 20:00 is another restart. Stopping things - switching off,
   deleting, skipping - needs only `schedule.manage`. Staff is asked at that
   moment, not at every run: a task goes on when its creator leaves.
+- **Rights on one server are no rights on the others.** A network has one
+  schedule and permissions per server; an operator of the build server could
+  otherwise restart all of them. Whatever is done to a task that runs on
+  another server or on every server takes `schedule.network`, which nobody
+  has by default - stopping things included, since switching off the restart
+  of the lobby is a decision about the lobby. A kind can name more for "every
+  server" (`TaskKind#permissionsEverywhere`), as maintenance does. The rule
+  is in `TaskRules`, asked by the actions; menu, form and chat buttons only
+  leave out what it would refuse.
 - **Kinds come from extensions, so the schedule asks them through `Kinds`.**
   Every answer that is missing or an exception is replaced by one that does
   no harm and logged once, not every second.

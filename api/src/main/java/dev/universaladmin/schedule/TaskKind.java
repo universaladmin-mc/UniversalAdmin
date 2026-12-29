@@ -37,9 +37,10 @@ import org.bukkit.Material;
  *
  * <p>The schedule never depends on a kind behaving well. A method that throws
  * or returns {@code null} is written to the server log and gets the answer of
- * its default here - except {@link #permissions}, {@link #check} and {@link
- * #unavailable}, where nobody may plan or run it, and {@link #skip} and
- * {@link #start}, where that run counts as failed.
+ * its default here - except {@link #permissions}, {@link
+ * #permissionsEverywhere}, {@link #check} and {@link #unavailable}, where
+ * nobody may plan or run it, and {@link #skip} and {@link #start}, where that
+ * run counts as failed.
  *
  * @since 2.4
  */
@@ -112,6 +113,16 @@ public interface TaskKind {
      * who created it has lost the permission or left.
      */
     List<PermissionNode> permissions(TaskOptions options);
+
+    /**
+     * What staff needs in addition for a task that runs on every server of a
+     * network - if what it does has a permission of its own for that, like
+     * the maintenance of the whole network. Planning for other servers takes
+     * a permission of the schedule in any case.
+     */
+    default List<PermissionNode> permissionsEverywhere(TaskOptions options) {
+        return List.of();
+    }
 
     /** Why nothing of this kind runs at the moment although it is registered - switched off in a setting, for example. */
     default Optional<MessageKey> unavailable() {

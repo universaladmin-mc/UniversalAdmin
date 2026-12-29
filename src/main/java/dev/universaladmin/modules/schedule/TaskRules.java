@@ -4,6 +4,7 @@ import dev.universaladmin.action.ActionResult.FailureReason;
 import dev.universaladmin.action.ValidationError;
 import dev.universaladmin.core.id.Key;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.schedule.TaskKind;
 import dev.universaladmin.schedule.TaskOptions;
@@ -23,10 +24,12 @@ public final class TaskRules {
 
     private final Kinds kinds;
     private final ScheduleTexts texts;
+    private final NetworkService network;
 
-    public TaskRules(Kinds kinds, ScheduleTexts texts) {
+    public TaskRules(Kinds kinds, ScheduleTexts texts, NetworkService network) {
         this.kinds = kinds;
         this.texts = texts;
+        this.network = network;
     }
 
     public List<TaskKind> kinds() {
@@ -37,14 +40,36 @@ public final class TaskRules {
         return kinds.get(id);
     }
 
-    /** Whether someone with {@code permissions} may plan the usual task of this kind. */
+    /** Whether someone with {@code permissions} may plan the usual task of this kind, at least for this server. */
     public boolean mayUse(TaskKind kind, Predicate<PermissionNode> permissions) {
-        return checkPermissions(kind, kind.usual(), permissions).isEmpty();
+        return check(kind.permissions(kind.usual()), permissions).isEmpty();
     }
 
-    /** What {@code permissions} lack for a task with these options, if anything. */
-    public Optional<ValidationError> checkPermissions(TaskKind kind, TaskOptions options, Predicate<PermissionNode> permissions) {
-        List<PermissionNode> needed = kind.permissions(options);
+    /**
+     * Permissions count per server in a network, and a task belongs to one
+     * server or to all: whoever may do something here decides about the
+     * others only with a permission for that - whatever they do with the task.
+     *
+     * @param server where it runs, {@code null} for every server
+     */
+    public Optional<ValidationError> checkServer(String server, Predicate<PermissionNode> permissions) {
+        boolean onlyHere = !network.enabled() || server != null && server.equalsIgnoreCase(network.serverName());
+        return onlyHere || permissions.test(SchedulePermissions.NETWORK) ? Optional.empty()
+                : error(FailureReason.NOT_PERMITTED, "schedule.error.other-servers", SchedulePermissions.NETWORK.value());
+    }
+
+    /**
+     * What {@code permissions} lack for a task with these options, if anything.
+     *
+     * @param server where it runs, {@code null} for every server
+     */
+    public Optional<ValidationError> checkPermissions(TaskKind kind, TaskOptions options, String server, Predicate<PermissionNode> permissions) {
+        return checkServer(server, permissions)
+                .or(() -> check(kind.permissions(options), permissions))
+                .or(() -> network.enabled() && server == null ? check(kind.permissionsEverywhere(options), permissions) : Optional.empty());
+    }
+
+    private static Optional<ValidationError> check(List<PermissionNode> needed, Predicate<PermissionNode> permissions) {
         if (needed == null) {
             // Nobody knows what it takes, so nobody has it.
             return Optional.of(ValidationError.of(FailureReason.CONFLICT, Kinds.BROKEN));
@@ -53,15 +78,19 @@ public final class TaskRules {
                 .flatMap(missing -> error(FailureReason.NOT_PERMITTED, "schedule.error.not-allowed", missing.value()));
     }
 
-    /** Why such a task cannot be planned or started by someone with {@code permissions}, if so. */
-    public Optional<ValidationError> checkUse(Key kindId, TaskOptions options, Predicate<PermissionNode> permissions) {
+    /**
+     * Why such a task cannot be planned or started by someone with {@code permissions}, if so.
+     *
+     * @param server where it runs, {@code null} for every server
+     */
+    public Optional<ValidationError> checkUse(Key kindId, TaskOptions options, String server, Predicate<PermissionNode> permissions) {
         Optional<TaskKind> found = kinds.get(kindId);
         if (found.isEmpty()) {
             return error(FailureReason.CONFLICT, "schedule.error.kind-unknown", kindId.toString());
         }
         TaskKind kind = found.get();
         return kind.unavailable().map(reason -> ValidationError.of(FailureReason.CONFLICT, reason))
-                .or(() -> checkPermissions(kind, options, permissions));
+                .or(() -> checkPermissions(kind, options, server, permissions));
     }
 
     /** What is wrong with the first form - the name and what should happen. */

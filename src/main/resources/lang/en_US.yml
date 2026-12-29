@@ -2828,7 +2828,9 @@ schedule:
     failed-with: "{0}"
     error: "unexpected error - the details are in the server log"
   # To staff who may manage the schedule, during a countdown: {1} is the kind of task, e.g. Restart.
-  notify: "<gold>[Schedule]</gold> <white>{0}</white><gray>: {1} at <white>{2}</white> (in {3}).</gray> <click:run_command:''/admin schedule skip #{4}''><hover:show_text:''<gray>Leave it out this time''><red>[Skip]</red></hover></click>"
+  notify: "<gold>[Schedule]</gold> <white>{0}</white><gray>: {1} at <white>{2}</white> (in {3}).</gray>"
+  # Added for those who may change this task.
+  notify-skip: " <click:run_command:''/admin schedule skip #{0}''><hover:show_text:''<gray>Leave it out this time''><red>[Skip]</red></hover></click>"
   # Added for those who may plan such a task themselves.
   notify-postpone: " <click:run_command:''/admin schedule postpone #{0} 30m''><hover:show_text:''<gray>Move it, the countdown starts again''><yellow>[+30 min]</yellow></hover></click> <click:run_command:''/admin schedule postpone #{0} 1h''><hover:show_text:''<gray>Move it, the countdown starts again''><yellow>[+1 h]</yellow></hover></click>"
   # To the same staff, when a task failed that nobody was waiting for: {1} says why.
@@ -2854,6 +2856,7 @@ schedule:
     nothing-planned: "<red><white>{0}</white> has no planned run."
     other-server: "<red>This task belongs to the server <white>{0}</white>."
     not-allowed: "<red>This needs the permission <white>{0}</white>."
+    other-servers: "<red>Other servers of the network are affected, too. This needs the permission <white>{0}</white>."
     kind-unknown: "<red>What this task does (<white>{0}</white>) is not available here: its module or extension is switched off or gone."
     too-often: "<red>There must be at least {0} between two runs."
     uneven-interval: "<red>This interval does not divide the day: the last run before midnight and the first one after it would be only {0} apart. Please choose one that does, such as 1, 2, 3, 4, 6, 8 or 12 hours."
@@ -2964,6 +2967,8 @@ schedule:
     about-created: "<gray>Created by <white>{0}</white>, {1}"
     about-server: "<gray>Runs on: <white>{0}"
     about-all-servers: "<gray>Runs on: <white>every server"
+    about-not-yours-1: "<red>To plan more than this server's own tasks,"
+    about-not-yours-2: "<red>you need <white>{0}"
     is-on: "<green>On"
     is-on-hint: "<yellow>Click: switch off"
     is-off: "<red>Off"

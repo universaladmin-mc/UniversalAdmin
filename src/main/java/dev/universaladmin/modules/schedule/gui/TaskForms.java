@@ -84,7 +84,7 @@ final class TaskForms {
 
     /** A new task of this kind, with usual values to start from. */
     void create(TaskKind kind) {
-        create(new TaskDraft(gui.messages().get(kind.name()), null, null, kind.id(), kind.usual()));
+        create(new TaskDraft(gui.messages().get(kind.name()), gui.usualServer(viewer), null, kind.id(), kind.usual()));
     }
 
     /** A new task that is filled in already. */
@@ -145,7 +145,9 @@ final class TaskForms {
         if (!answers(kind, () -> kind.form(form, draft.options()))) {
             return;
         }
-        if (gui.network().enabled()) {
+        // Whoever may only plan for this server has nothing to choose from.
+        boolean anyServer = gui.network().enabled() && gui.mayUseServer(viewer, null);
+        if (anyServer) {
             form.choice(SERVER, text("schedule.form.server"), servers(draft.server()), draft.server());
         }
         form.open(viewer, text(draft.plan() == null ? "schedule.form.next" : taskId == 0 ? "schedule.form.next-when" : "schedule.form.save"),
@@ -155,7 +157,7 @@ final class TaskForms {
                         return;
                     }
                     TaskDraft entered = new TaskDraft(response.text(NAME).trim(),
-                            gui.network().enabled() ? orNull(response.choice(SERVER)) : draft.server(),
+                            anyServer ? orNull(response.choice(SERVER)) : draft.server(),
                             draft.plan(), draft.kind(), options.get());
                     Optional<ValidationError> problem = problem(entered, kind);
                     if (problem.isPresent()) {

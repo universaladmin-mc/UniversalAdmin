@@ -1467,6 +1467,7 @@ schedule.error.no-day	48b998b957bdd598
 schedule.error.not-allowed	ed91c01ef945d72a
 schedule.error.nothing-planned	ff8c468aeb363095
 schedule.error.other-server	0ccd3a0e1f2faace
+schedule.error.other-servers	3db407cc7c7b9b49
 schedule.error.still-running	a3c28ccfb89c2969
 schedule.error.time-past	61b6fb6cbe4aa1ad
 schedule.error.times-unreadable	456988c6be018a34
@@ -1500,6 +1501,8 @@ schedule.from-server	bc0c81822f735e41
 schedule.gui.about-all-servers	09dc4c3c59b9c8e9
 schedule.gui.about-created	f15ef70495af05a5
 schedule.gui.about-id	5544350102504dc6
+schedule.gui.about-not-yours-1	046af14405b6057d
+schedule.gui.about-not-yours-2	f0770bd71e9a5e78
 schedule.gui.about-server	ead1299ab40781d1
 schedule.gui.all-tasks	17d9f517d3d43fd9
 schedule.gui.call-off	a70321e69e46f861
@@ -1590,8 +1593,9 @@ schedule.gui.when-title	67dc5b9a812e0668
 schedule.kind-broken	c22d8bd5e9bb63a1
 schedule.kind-nameless	ff1ed7b81bd90861
 schedule.kind-unknown	099beb34fe69cf09
-schedule.notify	428310db6fad3d4b
+schedule.notify	cadbdd97593c5116
 schedule.notify-postpone	d11279a2a135619b
+schedule.notify-skip	e7240efb71bf1650
 schedule.plan.daily	5a93e8f76fbb6cfe
 schedule.plan.every-hour	388274ab33dad508
 schedule.plan.every-hours	208546897f3aa960

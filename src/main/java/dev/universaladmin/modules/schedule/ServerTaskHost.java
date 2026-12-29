@@ -13,6 +13,7 @@ import dev.universaladmin.network.NetworkMessage;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.schedule.TaskKind;
 import dev.universaladmin.schedule.TaskOutcome;
 import java.time.Duration;
@@ -20,6 +21,7 @@ import java.time.LocalTime;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -56,7 +58,11 @@ final class ServerTaskHost implements TaskHost, NetworkListener {
         return actions.execute(action, systemContext(), input);
     }
 
-    /** Everyone gets the buttons they may use: postponing a restart takes the permission for it, skipping it does not. */
+    /**
+     * Everyone gets the buttons they may use: postponing a restart takes the
+     * permission for it, skipping it does not - and both take one more if
+     * the task runs on other servers as well.
+     */
     @Override
     public void tellStaff(ScheduledTask task, LocalTime at, Duration remaining) {
         Optional<TaskKind> kind = rules.kind(task.kind());
@@ -64,13 +70,16 @@ final class ServerTaskHost implements TaskHost, NetworkListener {
             if (!player.hasPermission(SchedulePermissions.MANAGE.value())) {
                 continue;
             }
+            Predicate<PermissionNode> permissions = node -> player.hasPermission(node.value());
+            boolean maySkip = rules.checkServer(task.server(), permissions).isEmpty();
             boolean mayPostpone = kind.isPresent()
-                    && rules.checkPermissions(kind.get(), task.options(), node -> player.hasPermission(node.value())).isEmpty();
+                    && rules.checkPermissions(kind.get(), task.options(), task.server(), permissions).isEmpty();
             notifications.notifyPlayer(player.getUniqueId(), Notification.localized(() -> {
                 String id = String.valueOf(task.id());
                 String text = messages.get(MessageKey.of("schedule.notify"), task.name(), texts.kind(task.kind()), at.toString(),
-                        texts.duration(remaining), id);
-                return mayPostpone ? text + messages.get(MessageKey.of("schedule.notify-postpone"), id) : text;
+                        texts.duration(remaining));
+                return text + (maySkip ? messages.get(MessageKey.of("schedule.notify-skip"), id) : "")
+                        + (mayPostpone ? messages.get(MessageKey.of("schedule.notify-postpone"), id) : "");
             }));
         }
     }

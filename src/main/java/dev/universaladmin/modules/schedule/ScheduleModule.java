@@ -80,7 +80,7 @@ public final class ScheduleModule implements Module {
         Supplier<ZoneId> zone = () -> ScheduleSettings.zone(settings);
         Kinds kinds = new Kinds(platform.taskKinds(), context.logger());
         ScheduleTexts texts = new ScheduleTexts(platform.messages(), kinds, () -> settings.get(CoreSettings.LANGUAGE));
-        TaskRules rules = new TaskRules(kinds, texts);
+        TaskRules rules = new TaskRules(kinds, texts, platform.network());
         ServerTaskHost host = new ServerTaskHost(platform.actionExecutor(), platform.notifications(), platform.messages(),
                 platform.network(), rules, texts);
         ScheduleService service = new ScheduleService(
@@ -144,10 +144,10 @@ public final class ScheduleModule implements Module {
                 .auditSummary(input -> "Changed the scheduled task " + input.draft().name() + " (" + input.draft().plan().encode() + ")")
                 .auditDetails((input, result) -> AuditDetails.builder().newValue(input.draft().plan().encode()).build())
                 .build());
-        context.registerAction(byName(new ScheduleActions.Delete(service, scheduler), "Deleted the scheduled task "));
+        context.registerAction(byName(new ScheduleActions.Delete(service, rules, scheduler), "Deleted the scheduled task "));
         context.registerAction(byName(new ScheduleActions.Toggle(true, service, rules, scheduler), "Switched on the scheduled task "));
         context.registerAction(byName(new ScheduleActions.Toggle(false, service, rules, scheduler), "Switched off the scheduled task "));
-        context.registerAction(byName(new ScheduleActions.Skip(service, texts, scheduler), "Skipped the next run of the scheduled task "));
+        context.registerAction(byName(new ScheduleActions.Skip(service, rules, texts, scheduler), "Skipped the next run of the scheduled task "));
         context.registerAction(ActionDefinition.builder(new ScheduleActions.Postpone(service, rules, texts, scheduler))
                 .permission(SchedulePermissions.MANAGE)
                 .module(module)

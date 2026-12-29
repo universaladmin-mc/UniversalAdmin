@@ -149,7 +149,8 @@ A backup that was restored before needs `confirm` at the end. Details:
 | `/admin schedule postpone <task> <time>` | - | `schedule.manage` + the permission of what it does | Move the next run, e.g. `30m` |
 | `/admin schedule delete <task> confirm` | - | `schedule.manage` | Delete a task |
 
-Tasks are created in the menu. Details: [Schedule](modules/schedule.md).
+In a network, tasks that also run elsewhere take `schedule.network` for all
+of it except looking. Tasks are created in the menu. Details: [Schedule](modules/schedule.md).
 
 ## Server
 

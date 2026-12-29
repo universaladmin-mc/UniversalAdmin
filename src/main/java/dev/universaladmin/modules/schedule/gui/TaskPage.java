@@ -67,7 +67,10 @@ final class TaskPage extends AbstractGuiPage {
                 GuiButton.display(GuiItem.of(view.kind() == null ? Material.BARRIER : view.kind().icon(), text("schedule.gui.info-what"), what(view))),
                 GuiButton.display(GuiItem.of(Material.CLOCK, text("schedule.gui.info-when"), when(view))),
                 GuiButton.display(GuiItem.of(Material.PAPER, text("schedule.gui.info-last"), runs(view))),
-                GuiButton.display(GuiItem.of(Material.NAME_TAG, text("schedule.gui.info-about"), about(task)))));
+                GuiButton.display(GuiItem.of(Material.NAME_TAG, text("schedule.gui.info-about"), about(task, viewer)))));
+        if (!gui.mayUseServer(viewer, task.server())) {
+            return;
+        }
         GuiRows.place(context.view(), viewer, 1, 0, GuiGlass.LIME, text("schedule.gui.row-do"), actions(view, viewer));
         if (view.kind() != null) {
             GuiRows.place(context.view(), viewer, 2, 0, GuiGlass.BLUE, text("schedule.gui.row-change"), List.of(
@@ -111,13 +114,17 @@ final class TaskPage extends AbstractGuiPage {
         return lines;
     }
 
-    private List<Component> about(ScheduledTask task) {
+    private List<Component> about(ScheduledTask task, Player viewer) {
         List<Component> lines = new ArrayList<>();
         lines.add(text("schedule.gui.about-id", String.valueOf(task.id())));
         lines.add(text("schedule.gui.about-created", task.createdBy() == null ? "-" : task.createdBy(),
                 gui.texts().moment(task.createdAt(), gui.schedule().now(), gui.schedule().zone())));
         if (gui.network().enabled()) {
             lines.add(task.server() == null ? text("schedule.gui.about-all-servers") : text("schedule.gui.about-server", task.server()));
+        }
+        if (gui.mayManage(viewer) && !gui.mayUseServer(viewer, task.server())) {
+            lines.add(text("schedule.gui.about-not-yours-1"));
+            lines.add(text("schedule.gui.about-not-yours-2", SchedulePermissions.NETWORK.value()));
         }
         return lines;
     }
@@ -140,7 +147,7 @@ final class TaskPage extends AbstractGuiPage {
             buttons.add(new GuiButton(GuiItem.of(Material.FEATHER,
                     text(view.countingDown() ? "schedule.gui.call-off" : "schedule.gui.skip"), here(task, text("schedule.gui.skip-hint"))),
                     SchedulePermissions.MANAGE, ctx -> run(ctx, ScheduleActions.SKIP, ScheduleActions.TaskInput.of(task))));
-            if (view.kind() != null && gui.rules().checkPermissions(view.kind(), task.options(), node -> viewer.hasPermission(node.value())).isEmpty()) {
+            if (view.kind() != null && gui.rules().checkPermissions(view.kind(), task.options(), task.server(), node -> viewer.hasPermission(node.value())).isEmpty()) {
                 buttons.add(postpone(task, Duration.ofMinutes(30)));
                 buttons.add(postpone(task, Duration.ofHours(1)));
             }
@@ -183,7 +190,7 @@ final class TaskPage extends AbstractGuiPage {
     }
 
     private void edit(GuiClickContext ctx, ScheduledTask task, Consumer<TaskForms> open) {
-        Optional<ValidationError> refusal = gui.rules().checkUse(task.kind(), task.options(), node -> ctx.viewer().hasPermission(node.value()));
+        Optional<ValidationError> refusal = gui.rules().checkUse(task.kind(), task.options(), task.server(), node -> ctx.viewer().hasPermission(node.value()));
         if (refusal.isPresent()) {
             ctx.viewer().sendMessage(gui.error(refusal.get()));
             return;

@@ -45,7 +45,7 @@ class ScheduleActionsTest extends ScheduleBench {
             }
         });
         texts = new ScheduleTexts(RealMessages.load("en_US"), server.kinds, () -> "en_US");
-        rules = new TaskRules(server.kinds, texts);
+        rules = new TaskRules(server.kinds, texts, server.network);
     }
 
     private static ActionContext staff(PermissionNode... permissions) {
@@ -80,7 +80,7 @@ class ScheduleActionsTest extends ScheduleBench {
         assertEquals("schedule.done.postponed", run(postpone, staff(RESTART_SERVER), hour).text());
         assertEquals(berlin("2026-06-10T21:00"), server.only().next());
 
-        Answer skipped = run(new ScheduleActions.Skip(server.service, texts, INLINE), staff(SchedulePermissions.MANAGE),
+        Answer skipped = run(new ScheduleActions.Skip(server.service, rules, texts, INLINE), staff(SchedulePermissions.MANAGE),
                 new TaskInput(id, "Restart"));
         assertEquals("schedule.done.skipped", skipped.text());
         assertEquals(List.of("Restart", "today at 21:00", "tomorrow at 20:00"), skipped.args());
@@ -90,16 +90,16 @@ class ScheduleActionsTest extends ScheduleBench {
     void theLastRunThatIsSkippedHasNoNextOne() {
         long id = server.create("Event", new SchedulePlan.Once(LocalDateTime.parse("2026-06-10T20:00")), MESSAGE);
 
-        assertEquals("schedule.done.skipped-last", run(new ScheduleActions.Skip(server.service, texts, INLINE), staff(),
+        assertEquals("schedule.done.skipped-last", run(new ScheduleActions.Skip(server.service, rules, texts, INLINE), staff(),
                 new TaskInput(id, "Event")).text());
-        assertEquals("schedule.error.nothing-planned", run(new ScheduleActions.Skip(server.service, texts, INLINE), staff(),
+        assertEquals("schedule.error.nothing-planned", run(new ScheduleActions.Skip(server.service, rules, texts, INLINE), staff(),
                 new TaskInput(id, "Event")).text());
     }
 
     @Test
     void skippingTooFarAheadIsRefusedWithTheReason() {
         long id = server.create("Tips", daily("20:00"), MESSAGE);
-        ScheduleActions.Skip skip = new ScheduleActions.Skip(server.service, texts, INLINE);
+        ScheduleActions.Skip skip = new ScheduleActions.Skip(server.service, rules, texts, INLINE);
         Answer last = null;
         for (int i = 0; i <= ScheduleService.DAYS_AHEAD; i++) {
             last = run(skip, staff(), new TaskInput(id, "Tips"));

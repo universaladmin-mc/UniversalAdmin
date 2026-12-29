@@ -92,7 +92,7 @@ public final class ScheduleHomePage extends AbstractGuiPage {
     }
 
     private GuiButton entry(TaskView task, Player viewer) {
-        boolean manage = gui.mayManage(viewer);
+        boolean manage = gui.mayManage(viewer) && gui.mayUseServer(viewer, task.task().server());
         List<Component> lore = new ArrayList<>();
         lore.add(text("schedule.gui.when", gui.texts().plan(task.task().plan())));
         lore.addAll(gui.status(task));

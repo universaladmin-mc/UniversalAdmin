@@ -110,7 +110,7 @@ public final class ScheduleActions {
     /** Creating and editing: the same checks, and the plan in words in the answer. */
     private abstract static class SaveAction<I> extends ScheduleAction<I, ScheduledTask> {
 
-        private final TaskRules rules;
+        protected final TaskRules rules;
         private final ScheduleTexts texts;
 
         SaveAction(ActionId id, ScheduleService schedule, TaskRules rules, ScheduleTexts texts, TaskScheduler scheduler) {
@@ -121,7 +121,7 @@ public final class ScheduleActions {
 
         /** @param before the plan so far, or {@code null}: a one-time task that is over can still be renamed */
         protected final Optional<ValidationError> check(ActionContext context, TaskDraft draft, long id, SchedulePlan before) {
-            Optional<ValidationError> refusal = rules.checkUse(draft.kind(), draft.options(), context.actor()::hasPermission);
+            Optional<ValidationError> refusal = rules.checkUse(draft.kind(), draft.options(), draft.server(), context.actor()::hasPermission);
             Optional<TaskKind> kind = rules.kind(draft.kind());
             if (refusal.isPresent() || kind.isEmpty()) {
                 return refusal;
@@ -166,7 +166,9 @@ public final class ScheduleActions {
                 return unknown(input.id());
             }
             String locale = LocaleScope.current();
-            return check(context, input.draft(), input.id(), found.get().task().plan()).map(this::refused)
+            // Taking a task away from another server is as much as giving it one.
+            return rules.checkServer(found.get().task().server(), context.actor()::hasPermission)
+                    .or(() -> check(context, input.draft(), input.id(), found.get().task().plan())).map(this::refused)
                     .orElseGet(() -> schedule.edit(input.id(), input.draft())
                             .thenApply(task -> task.map(changed -> saved(changed, "schedule.done.edited", locale))
                                     .orElseGet(() -> gone(input.draft().name()))));
@@ -175,8 +177,11 @@ public final class ScheduleActions {
 
     public static final class Delete extends ScheduleAction<TaskInput, Void> {
 
-        public Delete(ScheduleService schedule, TaskScheduler scheduler) {
+        private final TaskRules rules;
+
+        public Delete(ScheduleService schedule, TaskRules rules, TaskScheduler scheduler) {
             super(DELETE, schedule, scheduler);
+            this.rules = rules;
         }
 
         @Override
@@ -184,6 +189,10 @@ public final class ScheduleActions {
             Optional<TaskView> task = schedule.task(input.id());
             if (task.isEmpty()) {
                 return unknown(input.id());
+            }
+            Optional<ValidationError> refusal = rules.checkServer(task.get().task().server(), context.actor()::hasPermission);
+            if (refusal.isPresent()) {
+                return refused(refusal.get());
             }
             return schedule.delete(input.id()).thenApply(done -> ActionResult.success(
                     null, MessageKey.of("schedule.done.deleted"), task.get().task().name()));
@@ -208,9 +217,10 @@ public final class ScheduleActions {
             if (found.isEmpty()) {
                 return unknown(input.id());
             }
-            // Switching off is always possible; switching on is as much as creating it.
-            Optional<ValidationError> refusal = !on ? Optional.empty()
-                    : rules.checkUse(found.get().task().kind(), found.get().task().options(), context.actor()::hasPermission);
+            ScheduledTask stored = found.get().task();
+            // Switching off takes no right to what the task does; switching on is as much as creating it.
+            Optional<ValidationError> refusal = !on ? rules.checkServer(stored.server(), context.actor()::hasPermission)
+                    : rules.checkUse(stored.kind(), stored.options(), stored.server(), context.actor()::hasPermission);
             if (refusal.isPresent()) {
                 return refused(refusal.get());
             }
@@ -237,10 +247,11 @@ public final class ScheduleActions {
                 return unknown(input.id());
             }
             if (input.remaining() == null) {
+                ScheduledTask task = found.get().task();
                 Optional<ValidationError> refusal = !found.get().here()
                         ? Optional.of(ValidationError.of(ActionResult.FailureReason.CONFLICT,
-                                MessageKey.of("schedule.error.other-server"), found.get().task().server()))
-                        : rules.checkUse(found.get().task().kind(), found.get().task().options(), context.actor()::hasPermission);
+                                MessageKey.of("schedule.error.other-server"), task.server()))
+                        : rules.checkUse(task.kind(), task.options(), task.server(), context.actor()::hasPermission);
                 if (refusal.isPresent()) {
                     return refused(refusal.get());
                 }
@@ -253,10 +264,12 @@ public final class ScheduleActions {
 
     public static final class Skip extends ScheduleAction<TaskInput, Instant> {
 
+        private final TaskRules rules;
         private final ScheduleTexts texts;
 
-        public Skip(ScheduleService schedule, ScheduleTexts texts, TaskScheduler scheduler) {
+        public Skip(ScheduleService schedule, TaskRules rules, ScheduleTexts texts, TaskScheduler scheduler) {
             super(SKIP, schedule, scheduler);
+            this.rules = rules;
             this.texts = texts;
         }
 
@@ -265,6 +278,10 @@ public final class ScheduleActions {
             Optional<TaskView> task = schedule.task(input.id());
             if (task.isEmpty()) {
                 return unknown(input.id());
+            }
+            Optional<ValidationError> refusal = rules.checkServer(task.get().task().server(), context.actor()::hasPermission);
+            if (refusal.isPresent()) {
+                return refused(refusal.get());
             }
             return CompletableFuture.completedFuture(schedule.skip(input.id(), context.actor().displayName())
                     .map(left -> skipped(task.get().task(), left))
@@ -299,8 +316,10 @@ public final class ScheduleActions {
                 return unknown(input.id());
             }
             // The restart of 04:00 at 20:00 is another restart: as much as planning it.
-            Optional<ValidationError> refusal = task.get().kind() == null ? Optional.empty() : rules.checkPermissions(
-                    task.get().kind(), task.get().task().options(), context.actor()::hasPermission);
+            Optional<ValidationError> refusal = task.get().kind() == null
+                    ? rules.checkServer(task.get().task().server(), context.actor()::hasPermission)
+                    : rules.checkPermissions(task.get().kind(), task.get().task().options(), task.get().task().server(),
+                            context.actor()::hasPermission);
             if (refusal.isPresent()) {
                 return refused(refusal.get());
             }

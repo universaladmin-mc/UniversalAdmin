@@ -60,6 +60,16 @@ public record ScheduleGui(
         return mayManage(viewer) && rules.mayUse(kind, node -> viewer.hasPermission(node.value()));
     }
 
+    /** Whether they may plan for other servers of the network, and change what runs there. Without a network there are none. */
+    boolean mayUseServer(Player viewer, String server) {
+        return rules.checkServer(server, node -> viewer.hasPermission(node.value())).isEmpty();
+    }
+
+    /** Where a new task of theirs runs, unless they choose something else: everywhere, or here if that is all they may. */
+    String usualServer(Player viewer) {
+        return mayUseServer(viewer, null) ? null : network.serverName();
+    }
+
     // --- A task in words --------------------------------------------------------------
 
     /** Next and last - the lines under a task in the list. */
