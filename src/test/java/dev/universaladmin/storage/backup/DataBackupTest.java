@@ -3,10 +3,12 @@ package dev.universaladmin.storage.backup;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.jdbc.JdbcStorageService;
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -137,6 +139,74 @@ class DataBackupTest {
         Files.delete(data.resolve("data.db"));
         start("2.1.0");
         assertEquals(List.of("2026-12-29_05-11-33_before-2.1.0"), copies());
+    }
+
+    /** A host that kills a slow start would otherwise fill the disk, one start after the other. */
+    @Test
+    void whatAStartThatWasCutOffLeftBehindIsRemoved() throws IOException {
+        Files.createDirectories(data.resolve("backups/2026-12-29_04-00-00_before-2.1.0.unfinished/lang"));
+        Files.writeString(data.resolve("backups/2026-12-29_04-00-00_before-2.1.0.unfinished/data.db"), "half");
+
+        start("2.1.0");
+
+        assertEquals(List.of("2026-12-29_05-10-33_before-2.1.0"), copies());
+    }
+
+    /** The migrations run on such a start, too. */
+    @Test
+    void aConfigWithAMistakeInItIsNoReasonToSkipTheCopy() throws IOException {
+        Files.writeString(data.resolve("config.yml"), "general:\n\tlanguage: de_DE\n");
+        Files.writeString(data.resolve("bans.db"), "somebody's own file name");
+
+        start("2.1.0");
+
+        Path copy = data.resolve("backups").resolve(copies().getFirst());
+        assertEquals("general:\n\tlanguage: de_DE\n", Files.readString(copy.resolve("config.yml")));
+        assertTrue(Files.exists(copy.resolve("bans.db")));
+    }
+
+    @Test
+    void aConfigFromAnOldWindowsEditorIsUnderstood() throws IOException {
+        Files.writeString(data.resolve("config.yml"), "# für später\nupdate:\n  backups: 0\n", Charset.forName("windows-1252"));
+
+        start("2.1.0");
+
+        assertEquals(List.of(), copies());
+    }
+
+    @Test
+    void anOldCopyThatCannotBeDeletedDoesNotCauseANewOneAtEveryStart() throws IOException {
+        Files.writeString(data.resolve("config.yml"), "update:\n  backups: 1\n");
+        start("2.0.0");
+        // Windows does not delete it then - elsewhere there is nothing to see here.
+        assertTrue(data.resolve("backups").resolve(copies().getFirst()).resolve("config.yml").toFile().setWritable(false));
+
+        start("2.1.0");
+        int afterTheUpdate = copies().size();
+        start("2.1.0");
+
+        assertEquals(afterTheUpdate, copies().size());
+        try (Stream<Path> files = Files.walk(data.resolve("backups"))) {
+            files.forEach(file -> file.toFile().setWritable(true));
+        }
+    }
+
+    @Test
+    void whatALinkLeadsToIsCopied(@TempDir Path elsewhere) throws IOException {
+        Files.writeString(elsewhere.resolve("shared.yml"), "general:\n  language: en_US\n");
+        Files.delete(data.resolve("config.yml"));
+        try {
+            Files.createSymbolicLink(data.resolve("config.yml"), elsewhere.resolve("shared.yml"));
+            Files.createSymbolicLink(data.resolve("lang/loop"), data);
+        } catch (IOException | UnsupportedOperationException e) {
+            assumeTrue(false, "no right to create links here");
+        }
+
+        start("2.1.0");
+
+        Path copy = data.resolve("backups").resolve(copies().getFirst()).resolve("config.yml");
+        assertFalse(Files.isSymbolicLink(copy));
+        assertEquals("general:\n  language: en_US\n", Files.readString(copy));
     }
 
     @Test

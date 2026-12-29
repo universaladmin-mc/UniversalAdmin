@@ -3,6 +3,7 @@ package dev.universaladmin.status;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.bukkit.entity.Player;
 
 /**
  * What UniversalAdmin knows about a player right now - for displays such as
@@ -24,6 +25,17 @@ public interface PlayerStatus {
     boolean vanished(UUID playerId);
 
     boolean staffMode(UUID playerId);
+
+    /**
+     * Whether what {@code player} carries is their own - {@code false} while
+     * they hold the tools of staff mode, also after a crash until their
+     * inventory is given back. Unlike the other methods, for the main thread.
+     *
+     * @since 2.1
+     */
+    default boolean ownInventory(Player player) {
+        return !staffMode(player.getUniqueId());
+    }
 
     boolean frozen(UUID playerId);
 

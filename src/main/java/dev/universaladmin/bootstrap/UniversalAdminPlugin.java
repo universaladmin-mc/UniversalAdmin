@@ -48,6 +48,7 @@ import dev.universaladmin.module.Module;
 import dev.universaladmin.module.ModuleManager;
 import dev.universaladmin.module.ModuleRegistry;
 import dev.universaladmin.modules.auditlog.AuditLogModule;
+import dev.universaladmin.modules.backups.BackupsModule;
 import dev.universaladmin.modules.chat.ChatModule;
 import dev.universaladmin.modules.moderation.ModerationModule;
 import dev.universaladmin.modules.network.NetworkModule;
@@ -449,6 +450,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_REPORTS_ENABLED, ReportsModule::new);
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_CHAT_ENABLED, ChatModule::new);
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_NICK_ENABLED, NickModule::new);
+        registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_BACKUPS_ENABLED, BackupsModule::new);
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_SCHEDULE_ENABLED, ScheduleModule::new);
         // Network mode on (network.enabled + a shared MySQL database): the
         // network menu and commands. Off: nothing to show.

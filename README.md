@@ -55,6 +55,7 @@ to be the one admin plugin your server needs.
 | **Chat** | Staff chat (`/sc` or `#message`), chat lock, slow mode, clear chat. |
 | **Nick** | `/nick Notch` - play under another name and skin, in the chat, the tab list and above your head; a random nick in one click. Staff with the permission see the real name, punishments and the audit log keep it, and a nick survives rejoining and follows you through a network. |
 | **Players** | Online/offline browser with search - in a network every player on every server, with server filter, send and bring - profile pages, heal/feed/fly/gamemode/speed/effects with sliders, teleports, and a **live** inventory and ender chest editor. |
+| **Inventory backups** | What players carry is saved when they die, leave or change worlds. Give it back with a click - everything, only the ender chest, or a single item, even to a player who is offline. |
 | **Server** | Dashboard, broadcasts (chat, title, action bar), maintenance mode with allow-list, shutdown/restart with countdown. |
 | **Schedule** | Automatic messages, the nightly restart with countdown, clean-ups and more at fixed times - set up in the menu, in words instead of cron syntax. Staff can skip or postpone tonight's restart with a click. |
 | **Worlds** | Time, weather, difficulty, spawn, world border and a full gamerule editor - per world. |
@@ -100,6 +101,7 @@ That's it - the database (SQLite) is created automatically.
 | `/report <player> <reason>` · `/admin reports` | Reports |
 | `/vanish` · `/staff` · `/sc <message>` | Staff tools |
 | `/invsee` · `/endersee` · `/tphere` · `/tpto` `<player>` | Player tools |
+| `/admin backups <player>` · `/admin restore <player> death` | Give lost items back |
 | `/heal` · `/feed` · `/fly` · `/gm <mode>` `[player]` | Quick actions |
 | `/admin maintenance on\|off` · `/broadcast <message>` | Server |
 | `/lag` · `/admin entities` | Performance |
@@ -209,6 +211,7 @@ all. Exactly what is sent: [docs/user/telemetry.md](docs/user/telemetry.md).
   [moderation](docs/user/modules/moderation.md) ·
   [staff tools](docs/user/modules/staff-tools.md) ·
   [reports](docs/user/modules/reports.md) · [chat](docs/user/modules/chat.md) ·
+  [inventory backups](docs/user/modules/backups.md) ·
   [server](docs/user/modules/server.md) · [worlds](docs/user/modules/worlds.md) ·
   [whitelist](docs/user/modules/whitelist.md) ·
   [performance](docs/user/modules/performance.md) ·

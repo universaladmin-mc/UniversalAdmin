@@ -17,6 +17,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -45,6 +46,8 @@ public final class ModerationPlayerStatus implements PlayerStatus, Listener, Act
     private final StaffModeState staffMode;
     private final FreezeRuntimeState freeze;
     private final GodmodeState godmode;
+    private final StaffToolItems tools;
+    private final StaffModeService staffModeService;
     private final Set<UUID> online = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Entry> entries = new ConcurrentHashMap<>();
     /** Loaded at login, until the player has joined - apart for the same reason as in {@link FreezeRuntimeState}. */
@@ -53,12 +56,14 @@ public final class ModerationPlayerStatus implements PlayerStatus, Listener, Act
     private final AtomicLong reads = new AtomicLong();
 
     public ModerationPlayerStatus(PunishmentService punishments, VanishRuntimeState vanish, StaffModeState staffMode,
-            FreezeRuntimeState freeze, GodmodeState godmode) {
+            FreezeRuntimeState freeze, GodmodeState godmode, StaffToolItems tools, StaffModeService staffModeService) {
         this.punishments = punishments;
         this.vanish = vanish;
         this.staffMode = staffMode;
         this.freeze = freeze;
         this.godmode = godmode;
+        this.tools = tools;
+        this.staffModeService = staffModeService;
     }
 
     @Override
@@ -69,6 +74,12 @@ public final class ModerationPlayerStatus implements PlayerStatus, Listener, Act
     @Override
     public boolean staffMode(UUID playerId) {
         return staffMode.isActive(playerId);
+    }
+
+    @Override
+    public boolean ownInventory(Player player) {
+        UUID id = player.getUniqueId();
+        return !staffMode(id) && !staffModeService.isRecovering(id) && !tools.carriedBy(player);
     }
 
     @Override

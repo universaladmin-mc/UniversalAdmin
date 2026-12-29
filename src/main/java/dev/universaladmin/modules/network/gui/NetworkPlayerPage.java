@@ -11,12 +11,12 @@ import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.gui.PlayerTools;
 import dev.universaladmin.gui.SelectionDialog;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.network.NetworkPermissions;
 import dev.universaladmin.modules.network.action.NetworkActions;
-import dev.universaladmin.modules.players.gui.PlayersGui;
 import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkServer;
 import dev.universaladmin.permission.PermissionNode;
@@ -88,7 +88,7 @@ public final class NetworkPlayerPage extends AbstractGuiPage {
         view.place(GuiLayout.contentSlot(22), new GuiButton(GuiItem.of(Material.COMPASS, text("network.gui.player.send"),
                 List.of(text("network.gui.player.send-lore"))), NetworkPermissions.SEND,
                 click -> chooseServer(ctx, click.viewer(), player)), viewer);
-        Optional<PlayersGui> profiles = ctx.services().get(PlayersGui.class);
+        Optional<PlayerTools> profiles = ctx.services().get(PlayerTools.class);
         if (player.id() != null && profiles.isPresent()) {
             view.place(GuiLayout.contentSlot(24), new GuiButton(GuiItem.of(Material.BOOK, text("network.gui.player.profile"),
                     List.of(text("network.gui.player.profile-lore"))), PROFILE,

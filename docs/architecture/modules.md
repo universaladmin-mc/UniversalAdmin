@@ -170,6 +170,7 @@ not have to repeat them.
 | Performance | `dev.universaladmin.modules.performance` | Complete: cached TPS/MSPT/memory/world/entity sampling on a configurable interval (`PerformanceSamplingService`, never recomputed per GUI render), dashboard, per-world performance view, entity overview (grouped by type/world), short in-memory history, staff alerts on TPS/MSPT/memory thresholds (`NotificationService#notifyStaff`), a deliberately narrow Entity Clear (never players, configurable protected types, preview, confirmation, audit), fine-grained permissions - see [docs/user/modules/performance.md](../user/modules/performance.md) |
 | Reports | `dev.universaladmin.modules.reports` | Complete: `/report`, cooldown/limit, staff notifications and join reminder, reports GUI with claim/resolve/reject and teleports, profile button, audit - see [docs/user/modules/reports.md](../user/modules/reports.md) |
 | Chat | `dev.universaladmin.modules.chat` | Complete: staff chat (command, toggle, `#` prefix), chat lock, slow mode, clear chat, GUI page, audit - see [docs/user/modules/chat.md](../user/modules/chat.md) |
+| Inventory backups | `dev.universaladmin.modules.backups` | Complete: backups on death, quit, join, world change, by interval, by hand and before an inventory is emptied, limits per cause and age, list and detail GUI, restoring everything, a part or single items, waiting restores for offline players, per server in a network, `/admin backup`, `backups`, `restore`, audit - see [docs/user/modules/backups.md](../user/modules/backups.md) |
 | Schedule | `dev.universaladmin.modules.schedule` | Complete: tasks at fixed times (announcements, restart/stop with countdown, maintenance, chat clear, entity clear, world settings, console commands), the kinds of tasks are registered by the module or extension that does the work (`TaskKind`), plans in words with a pure time calculation, skip/postpone, one state per server in a network, GUI with suggestions, `/admin schedule`, audit - see [docs/user/modules/schedule.md](../user/modules/schedule.md) and [ADR 0032](decisions/0032-schedule.md) |
 | Audit Log | `dev.universaladmin.modules.auditlog` | Complete: filterable GUI, detail page, retention, `/admin audit` - see [docs/user/audit-log.md](../user/audit-log.md) |
 | Settings | `dev.universaladmin.modules.settings` | Complete: settings GUI by section, `/admin settings`, audited `core:settings.set` - see [docs/user/modules/settings.md](../user/modules/settings.md) |
@@ -200,11 +201,13 @@ through `Module` instead of as a special case.
 
 ## Cross-module communication
 
-A module never directly accesses another module's internal class. If
-Moderation needs, say, `PlayerService` from Players, it looks it up via
-`context.platform().services().require(PlayerService.class)` - which only
-works once Players has successfully enabled. If that's mandatory (not just
-"nice to have if present"), the dependency additionally belongs in
+A module never uses another module's classes - `ModuleBoundariesTest` fails
+if one is referenced. What a module offers the others is an interface outside
+`modules`, which it registers as a service. If the Staff Mode tools of
+Moderation open a player's inventory, they look up the `PlayerTools` of the
+Players module via `services().get(PlayerTools.class)` each time and say so
+if the module is switched off. If a service is mandatory (`require` instead
+of `get`), the dependency additionally belongs in
 `ModuleDescriptor.dependencies()`, so `ModuleManager` guarantees the
 ordering and a failed Players module cleanly marks the dependent module as
 `FAILED` instead of crashing with a `NoSuchElementException` from

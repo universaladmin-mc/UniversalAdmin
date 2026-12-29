@@ -96,6 +96,7 @@ public final class ReportsModule implements Module {
                 .permission(ReportsPermissions.CREATE)
                 .module(module)
                 .target(input -> Optional.of(ActionTarget.player(input.targetId(), input.targetName())))
+                .affectsNobody() // everybody may report anybody, staff included
                 .forbidSelfTarget()
                 .validator(reasonValidator(settings))
                 .auditArgs(input -> List.of(input.targetName(), input.reason()))

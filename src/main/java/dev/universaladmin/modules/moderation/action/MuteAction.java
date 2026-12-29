@@ -4,8 +4,6 @@ import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
-import dev.universaladmin.localization.MessageKey;
-import dev.universaladmin.modules.moderation.ModerationPolicy;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentEnforcer;
 import dev.universaladmin.modules.moderation.PunishmentService;
@@ -28,17 +26,14 @@ public final class MuteAction implements Action<MuteInput, Punishment> {
     private final TaskScheduler scheduler;
     private final PunishmentService punishmentService;
     private final PunishmentEnforcer enforcer;
-    private final ModerationPolicy policy;
     private final TargetNames names;
 
     public MuteAction(
-            ActionId id, TaskScheduler scheduler, PunishmentService punishmentService, PunishmentEnforcer enforcer,
-            ModerationPolicy policy, TargetNames names) {
+            ActionId id, TaskScheduler scheduler, PunishmentService punishmentService, PunishmentEnforcer enforcer, TargetNames names) {
         this.id = id;
         this.scheduler = scheduler;
         this.punishmentService = punishmentService;
         this.enforcer = enforcer;
-        this.policy = policy;
         this.names = names;
     }
 
@@ -53,11 +48,6 @@ public final class MuteAction implements Action<MuteInput, Punishment> {
         Instant expiresAt = temporary ? input.expiresAt() : null;
         PunishmentType type = temporary ? PunishmentType.TEMP_MUTE : PunishmentType.MUTE;
 
-        if (!policy.canPunish(context.actor(), type, input.targetId())) {
-            return CompletableFuture.completedFuture(ActionResult.failure(
-                    ActionResult.FailureReason.NOT_PERMITTED, MessageKey.of("moderation.action.policy-denied")));
-        }
-
         CompletableFuture<ActionResult<Punishment>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
             names.nameOf(input.targetId()).thenCompose(targetName -> punishmentService.issue(type, input.targetId(), targetName, null,
@@ -65,7 +55,7 @@ public final class MuteAction implements Action<MuteInput, Punishment> {
                             input.kind()))
                     .whenComplete((punishment, error) -> {
                         if (error != null) {
-                            future.complete(ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, error.getMessage()));
+                            future.complete(ActionResult.internalError(error));
                             return;
                         }
                         scheduler.runOnMainThread(() -> enforcer.enforce(punishment));

@@ -52,6 +52,9 @@ universaladmin.players.view
 universaladmin.players.teleport
 universaladmin.players.inventory.view
 universaladmin.players.enderchest.view
+universaladmin.backups.view
+universaladmin.backups.create
+universaladmin.backups.teleport
 universaladmin.audit.view
 universaladmin.whitelist.view
 universaladmin.whitelist.add
@@ -60,7 +63,9 @@ universaladmin.network.goto
 universaladmin.network.send
 ```
 
-The `network.*` nodes only matter with [network mode](network.md).
+The `network.*` nodes only matter with [network mode](network.md). Add
+`universaladmin.backups.restore` and `universaladmin.backups.take` if
+moderators may give players their items back.
 
 **Admin** - everything:
 
@@ -125,6 +130,12 @@ universaladmin.*
 | `universaladmin.nick.use` | op | Nick yourself |
 | `universaladmin.nick.others` | op | End other players' nicks |
 | `universaladmin.nick.see` | op | See the real name behind a nick (player list, profile, `/nick list`) |
+| **Inventory backups** | | |
+| `universaladmin.backups.view` | op | See inventory backups and what is in them |
+| `universaladmin.backups.create` | op | Take a backup by hand |
+| `universaladmin.backups.restore` | op | Restore a backup or a part of it, cancel a waiting restore |
+| `universaladmin.backups.take` | op | Give a player single items out of a backup |
+| `universaladmin.backups.teleport` | op | Teleport to where a backup was taken |
 | **Schedule** | | |
 | `universaladmin.schedule.view` | op | See the scheduled tasks |
 | `universaladmin.schedule.manage` | op | Manage tasks - creating and running one also needs the permission of what it does; the message about a coming restart |

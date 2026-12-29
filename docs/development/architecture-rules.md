@@ -14,7 +14,7 @@ of those.
 ## Project Goal
 
 UniversalAdmin is a universal admin platform for Paper servers - **not** a
-collection of GUI commands. It consists of the core plugin with twelve built-in
+collection of GUI commands. It consists of the core plugin with thirteen built-in
 modules, a public, versioned extension API (`universaladmin-api`), official
 and community extensions; an optional web app with REST API and WebSockets
 is planned (see [ROADMAP.md](../../ROADMAP.md)).
@@ -74,6 +74,11 @@ template - see
   `ActionDefinition.Builder#permission(...)`; checks go through the
   `PermissionEvaluator` every `Actor` carries (`Actor.hasPermission(node)`),
   never directly against a Bukkit `Permissible`.
+- **What is done to a player can be objected to.** An action names that
+  player as its target (or with `affects`), so that every `ActionGuard` is
+  asked. Whatever changes a player without an action asks
+  `ActionExecutor#objection` first - see
+  [ADR 0035](../architecture/decisions/0035-guards-in-the-action-pipeline.md).
 - **No module builds its own audit logging.** `ActionExecutor` produces the
   `AuditEvent` for every action automatically from
   `ActionDefinition`/`ActionContext`/`ActionResult`; a module supplies at
@@ -98,7 +103,10 @@ template - see
   `modules`, so it's clear: this is a collection of modules, not a core
   class). Each module is self-contained; cross-module access goes through
   `ServiceRegistry`, never a direct import of another module's internal
-  class.
+  class. `ModuleBoundariesTest` fails on one. What a module offers the others
+  is an interface outside `modules`: in the API if extensions should have it
+  too (`PlayerStatus`), otherwise in the core (`gui.PlayerTools`, the Players
+  module's pages for the Staff Mode tools).
 - Concrete adapters (JDBC implementations, Bukkit-specific code) live in a
   `jdbc` or the respective adapter subpackage, not in the interface package
   itself. See e.g. `storage/` (interfaces) vs. `storage/jdbc/`
@@ -279,6 +287,9 @@ behavior for built-ins that an extension couldn't also take - see
 - Cross-module access goes through `ServiceRegistry` or a registry
   (`PlayerMenuRegistry` for profile buttons, `ModuleDescriptor#menu` for the
   main menu), never through an import of another module's package.
+- A service an extension may provide (`VoiceChat`) is looked up every time it
+  is needed, never once in `onEnable`: extensions start after the built-in
+  modules and can stop before them.
 - Commands are frontends like GUI click handlers: parse, then
   `CommandInvocation#run(actionId, input, ...)`. No logic in commands.
 - New database tables carry a prefix (`ua_` for UniversalAdmin, the

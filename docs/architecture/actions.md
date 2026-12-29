@@ -36,7 +36,7 @@ Frontend (GUI / Command / Web / Extension)
                 ↓
         ActionExecutor.execute(ActionRequest)
                 ↓
-   Permission check → feature-enabled check → self-target check → validation
+   Permission check → feature-enabled check → self-target check → guards → validation
                 ↓
            Action.execute(...)
                 ↓
@@ -91,6 +91,7 @@ permission-only example.
 | `validator` | synchronous `ActionValidator<I>` for cheap input checks (see below) |
 | `targetExtractor` | returns a generic `ActionTarget` (type/id/display name) from the input, for the self-target check and the audit `targetId` |
 | `selfTargetPolicy` | `ALLOWED` (default) or `FORBIDDEN` |
+| `affected` | the player it is done to, whom the [guards](#guards) are asked about (default: the target, if that is a player) |
 | `enabledCheck` | fine-grained "is this feature currently active", independent of the module's enabled state |
 | `audited` | whether a success produces an audit entry (default `true`) |
 | `auditSummary` | builds the audit summary text from the input |
@@ -104,11 +105,12 @@ permission-only example.
 3. **Self-target** - only if `selfTargetPolicy() == FORBIDDEN`: the
    `ActionTarget` extracted from the input must not point at the executing
    `PLAYER` actor.
-4. **Input validation** - `definition.validator()`, a synchronous
+4. **[Guards](#guards)** - only if the action is done to a player.
+5. **Input validation** - `definition.validator()`, a synchronous
    `ActionValidator<I>` for cheap, static checks (empty string, invalid
    format).
 
-All four failure cases are returned as a structured `ActionResult.Failure`,
+All of these failure cases are returned as a structured `ActionResult.Failure`,
 never as an exception - see
 [`ActionResult`](#actionresult-instead-of-exceptions).
 
@@ -117,6 +119,25 @@ is deliberately **not** checked generically by the executor - that needs
 domain knowledge (a repository lookup) only the action itself has. Such
 checks run in the action's own `execute(...)` and come back as an ordinary
 `ActionResult.Failure`, just like any other business-rule error.
+
+## Guards
+
+An `ActionGuard` (API 2.1) has a say in who may act against whom - the place
+for staff ranks. `ActionExecutor` asks every registered guard before every
+action that is done to a player; the first objection is the result. The rules
+are in [ADR 0035](decisions/0035-guards-in-the-action-pipeline.md), an example
+is in [Writing an extension](../extensions/getting-started.md#7-example-who-may-act-against-whom).
+
+What this means for a new action:
+
+- **It names a player as its `target`:** nothing to do, it is guarded.
+- **The target is not whom it is done to** (going to somebody, reporting
+  somebody): say so with `affects(...)` or `affectsNobody()`.
+- **It is not done to a player:** `GuardedActionsTest` fails until it is on
+  the list there.
+- **Something changes a player without an action**, or the player only turns
+  up while the action runs: ask `ActionExecutor#objection` first. The live
+  inventory editor does.
 
 ## `ActionResult` Instead of Exceptions
 
@@ -257,7 +278,7 @@ public interface ReversibleAction<I, R> extends Action<I, R> {
 
 Opt-in: an action that can reverse its own effect additionally implements
 this interface. `ActionExecutor.undo(id, context, input, result)` checks
-the same `permission()` as the forward action and calls `undo(...)` if the
+the same `permission()` and [guards](#guards) as the forward action and calls `undo(...)` if the
 registered action is actually reversible - otherwise
 `ActionResult.Failure(VALIDATION, "... is not reversible")`.
 

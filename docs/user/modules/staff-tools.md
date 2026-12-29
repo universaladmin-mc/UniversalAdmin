@@ -33,10 +33,9 @@ What it does, per toggle:
   (`canSee(viewer, vanishedPlayerId, level)`); the default implementation
   checks `universaladmin.bypass.vanish`. `VanishLevel` is a one-value enum
   today (`STANDARD`) deliberately shaped so a future tier (e.g. hidden even
-  from junior staff) is an additive change, not a rewrite - see
-  [moderation.md#policy-hook-staff-hierarchy](moderation.md#policy-hook-staff-hierarchy)
-  for the identical reasoning behind `ModerationPolicy`. No rank system
-  exists yet; this only prepares the seam.
+  from junior staff) is an additive change, not a rewrite. No rank system
+  exists yet, and extensions cannot replace this rule - unlike the one for
+  [who may punish whom](moderation.md#who-may-punish-whom).
 - **Collision** - disabled automatically while vanished (composed with the
   standalone No-Collision toggle and Staff Mode's auto-no-collision - see
   "No-Collision" below for how those combine).
@@ -347,8 +346,8 @@ Two tables, alongside `punishments` (Freeze reuses that table - see
   items, plain `BLOB` on SQLite), `gamemode`, `exp`, `level`,
   `allow_flight`, `flying`, `created_at`. One row per player and server;
   existence is "has a pending snapshot". The table before it,
-  `staff_mode_snapshots` (version 1005), was moved to the `local` scope and is
-  no longer written.
+  `staff_mode_snapshots` (version 1005), is still read and cleared, but no
+  longer written: servers of a network that are not updated yet use it.
 
 ## Tests
 
