@@ -151,6 +151,13 @@ export class Player {
    */
   clickInventory (slot, { right = false, mode = 0 } = {}) { this.bot._client.write('window_click', windowClick(0, slot, right, mode)) }
 
+  /** Dies, and waits for the respawn - or only for the death screen. */
+  async die ({ respawn = true } = {}) {
+    const seen = Promise.all((respawn ? ['death', 'spawn'] : ['death']).map(event => new Promise(resolve => this.bot.once(event, resolve))))
+    await this.server.query(`kill ${this.name}`)
+    await seen
+  }
+
   /** Right-clicks a sign, which opens its editor, and enters a line. */
   async writeOnSign ({ x, y, z }, text) {
     const block = await until(() => {

@@ -1,6 +1,6 @@
 import { ANY, appearsIn, assert, suite, t } from '../lib/harness.mjs'
 
-const MODULES = ['players', 'moderation', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'settings', 'reports', 'chat', 'nick']
+const MODULES = ['players', 'moderation', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'settings', 'reports', 'chat', 'nick', 'backups']
 
 suite('first-start', { config: null, start: false }, ({ server, scenario }) => {
   // The defaults include statistics and update checks. They get nowhere (see Server#start) and may say so once.
