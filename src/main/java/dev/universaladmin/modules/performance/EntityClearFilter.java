@@ -7,12 +7,15 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Vehicle;
+import org.bukkit.entity.ZombieVillager;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 
@@ -29,9 +32,11 @@ import org.bukkit.inventory.InventoryHolder;
  * ({@link PerformanceSettings#ENTITY_CLEAR_PROTECTED_TYPES}), this also
  * always protects what plainly belongs to somebody: named, tamed, and
  * leashed entities, whatever a player rides, a chest boat, minecart or
- * donkey with items in it, and another plugin's NPCs - a config typo should
- * not be the only thing standing between a lag-cleanup click and someone's
- * named pet.
+ * donkey with items in it, a zombie villager somebody is curing, and another
+ * plugin's NPCs - a config typo should not be the only thing standing
+ * between a lag-cleanup click and someone's named pet. The same goes for
+ * what was put there to stay: monsters that would never despawn and items
+ * nobody can pick up.
  */
 public final class EntityClearFilter {
 
@@ -47,6 +52,8 @@ public final class EntityClearFilter {
 
     /** The metadata key plugins with NPCs mark them with (Citizens and others). */
     private static final String NPC_METADATA = "NPC";
+    /** The pickup delay that never runs out - what shop plugins give the items they show. */
+    private static final int NEVER_PICKED_UP = Short.MAX_VALUE;
 
     private EntityClearFilter() {
     }
@@ -83,7 +90,23 @@ public final class EntityClearFilter {
         if (entity instanceof Leashable leashable && leashable.isLeashed()) {
             return false;
         }
-        return !entity.hasMetadata(NPC_METADATA) && !carriesPlayer(entity) && !carriesItems(entity);
+        return !entity.hasMetadata(NPC_METADATA) && !carriesPlayer(entity) && !carriesItems(entity) && !staysOnPurpose(entity);
+    }
+
+    /**
+     * A zombie villager being cured, a monster that would never despawn -
+     * bred, holding something it picked up, or placed by a plugin or a map -
+     * and an item that is on display. Animals are no part of this: none of
+     * them despawn.
+     */
+    private static boolean staysOnPurpose(Entity entity) {
+        if (entity instanceof ZombieVillager villager && villager.isConverting()) {
+            return true;
+        }
+        if (entity instanceof Item item) {
+            return item.getPickupDelay() >= NEVER_PICKED_UP || !item.canPlayerPickup();
+        }
+        return entity instanceof Enemy && entity instanceof LivingEntity monster && !monster.getRemoveWhenFarAway();
     }
 
     private static boolean carriesPlayer(Entity entity) {

@@ -14,7 +14,7 @@ import java.util.function.Function;
  * sentence, because it is stored, and read later by staff in their own
  * language. The text is a few words without a colour: "3 world(s) changed".
  *
- * @since 2.0
+ * @since 2.4
  */
 public record TaskOutcome(Status status, MessageKey key, List<String> args) {
 

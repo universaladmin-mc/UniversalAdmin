@@ -9,7 +9,7 @@ import java.util.concurrent.CompletableFuture;
  *
  * @param outcome   how it went
  * @param countdown runs on after {@code outcome} and can still be called off, or {@code null}
- * @since 2.0
+ * @since 2.4
  */
 public record TaskRun(CompletableFuture<TaskOutcome> outcome, Countdown countdown) {
 

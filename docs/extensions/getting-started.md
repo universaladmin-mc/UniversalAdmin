@@ -202,7 +202,7 @@ public final class TicketsModule implements Module {
   player carries, `services().get(InventoryBackups.class)` stores it, so
   staff can give it back; `PlayerStatus#ownInventory` says whether what a
   player carries is theirs, or the tools of staff mode.
-- Scheduled tasks (2.0): register a `TaskKind` with
+- Scheduled tasks (2.4): register a `TaskKind` with
   `context.registerTaskKind(...)`, and staff can plan it like a restart or an
   announcement. You supply an id, a name, an icon, a sentence for the menu
   and `start(TaskStart)`, which runs your action with `start.run(...)` as

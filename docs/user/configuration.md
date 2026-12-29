@@ -126,7 +126,7 @@ database - the setup is in [network.md](network.md).
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `network.enabled` | boolean | `false` | Network mode. Needs `database.type: mysql`. Restart required. |
-| `network.server-name` | string | `""` | This server's name exactly as the proxy knows it. Empty: asked from the proxy when the first player joins. Restart required. |
+| `network.server-name` | string | `""` | This server's name exactly as the proxy knows it. Empty: asked from the proxy when a player joins, and remembered from then on. Restart required. |
 | `network.poll-interval` | duration | `1s` | How often messages from the other servers are fetched (250ms - 10s). Restart required. |
 | `network.list-other-servers` | boolean | `true` | Also list servers without UniversalAdmin, as the proxy reports them. |
 

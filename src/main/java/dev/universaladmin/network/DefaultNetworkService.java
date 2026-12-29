@@ -91,7 +91,11 @@ public final class DefaultNetworkService implements NetworkService {
     private final AtomicInteger failedHeartbeats = new AtomicInteger();
     private final List<BukkitTask> tasks = new ArrayList<>();
 
+    private final RememberedServerName rememberedName;
     private volatile String serverName;
+    /** From the config, from the proxy or remembered - not the stand-in made of the port. */
+    private volatile boolean nameKnown;
+    /** Nothing left to ask the proxy. */
     private volatile boolean nameConfirmed;
     private volatile List<NetworkServer> serverSnapshot = List.of();
     private volatile List<NetworkPlayer> playerSnapshot = List.of();
@@ -107,7 +111,7 @@ public final class DefaultNetworkService implements NetworkService {
 
     /**
      * @param enabled          network mode requested and a shared MySQL/MariaDB database in use
-     * @param configuredName   {@code network.server-name}; empty = ask the proxy once a player joins
+     * @param configuredName   {@code network.server-name}; empty = what the proxy said last time, and ask it once a player joins
      * @param listOtherServers {@code network.list-other-servers}, asked every time - it can change with a reload
      * @param locallyVanished  whether a player on this server is vanished
      */
@@ -126,7 +130,11 @@ public final class DefaultNetworkService implements NetworkService {
         this.proxy = new ProxyChannel(plugin, logger);
         this.locallyVanished = locallyVanished;
         boolean named = configuredName != null && !configuredName.isBlank();
-        this.serverName = named ? configuredName : "server-" + plugin.getServer().getPort();
+        int port = plugin.getServer().getPort();
+        this.rememberedName = new RememberedServerName(plugin.getDataFolder().toPath(), port, logger);
+        Optional<String> known = named ? Optional.of(configuredName) : enabled ? rememberedName.read() : Optional.empty();
+        this.serverName = known.orElse("server-" + port);
+        this.nameKnown = known.isPresent();
         this.nameConfirmed = named;
     }
 
@@ -141,7 +149,8 @@ public final class DefaultNetworkService implements NetworkService {
                     + "paper-global.yml velocity forwarding) - moving players between servers will not work.");
         }
         logger.info(() -> "Network mode: this server is '" + serverName + "'"
-                + (nameConfirmed ? "." : " until the proxy tells its real name (set network.server-name to skip this)."));
+                + (nameConfirmed ? "." : nameKnown ? ", as the proxy called it last time."
+                : " until the proxy tells its real name (set network.server-name to skip this)."));
         if (plugin.getServer().getPluginManager().getPlugin("LuckPerms") == null) {
             // OP and permissions.yml are per server - the most common surprise in a new network.
             logger.info("Network mode: OP and permissions count per server. To give staff the same rights on every server "
@@ -216,6 +225,11 @@ public final class DefaultNetworkService implements NetworkService {
     @Override
     public String serverName() {
         return serverName;
+    }
+
+    @Override
+    public boolean serverNameKnown() {
+        return !enabled || nameKnown;
     }
 
     @Override
@@ -451,17 +465,23 @@ public final class DefaultNetworkService implements NetworkService {
         }
     }
 
-    private void adoptProxyName(String name) {
-        if (nameConfirmed || name == null || name.isBlank() || name.equals(serverName)) {
-            nameConfirmed = true;
+    /** What the proxy calls this server, as soon as a player is there to ask it through. */
+    void adoptProxyName(String name) {
+        if (nameConfirmed || name == null || name.isBlank()) {
+            return;
+        }
+        nameConfirmed = true;
+        scheduler.runAsync(() -> rememberedName.write(name));
+        if (name.equals(serverName)) {
+            nameKnown = true;
             return;
         }
         String previous = serverName;
-        nameConfirmed = true;
         // Under its new name this server would take what it sent as '<previous>' for another server's messages.
         repository.latestMessageId().handle((id, error) -> error == null ? id : Long.MAX_VALUE).thenAccept(id -> {
             cursor.renamed(previous, id);
             serverName = name;
+            nameKnown = true;
             repository.removeServer(previous);
             logger.info(() -> "Network mode: the proxy calls this server '" + name + "' - using that name "
                     + "(set network.server-name: " + name + " to skip the lookup).");

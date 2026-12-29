@@ -10,7 +10,7 @@ import java.util.TreeMap;
  * stored. Everything is text; the getters read it as something else and
  * never fail.
  *
- * @since 2.0
+ * @since 2.4
  */
 public record TaskOptions(Map<String, String> values) {
 

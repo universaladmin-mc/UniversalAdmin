@@ -75,8 +75,12 @@ network:
 ```
 
 `server-name` may stay empty - UniversalAdmin then asks the proxy when the
-first player joins and uses that name. Setting it is better: the server
-appears in the network list right from the start.
+first player joins, and remembers the name for the next start (in
+`plugins/UniversalAdmin/network-server-name.properties`, together with the
+server's port). Setting it is better: the server has its name right from the
+start, and tasks of the [schedule](modules/schedule.md#in-a-network) planned
+for this server run even before anybody has ever joined. If you copy a server
+folder to another machine and keep the port, delete that file in the copy.
 
 Restart the servers. The log says
 `Network mode: this server is 'lobby'.` - and `/admin status` shows
@@ -142,7 +146,7 @@ the login - before the player reaches a server.
 | Key | Default | |
 |---|---|---|
 | `network.enabled` | `false` | Network mode on/off. Needs `database.type: mysql`. Restart. |
-| `network.server-name` | `""` | This server's name as the proxy knows it. Empty: asked from the proxy. Restart. |
+| `network.server-name` | `""` | This server's name as the proxy knows it. Empty: asked from the proxy when a player joins, and remembered. Restart. |
 | `network.poll-interval` | `1s` | How often messages from the other servers are fetched (250ms - 10s). Restart. |
 | `network.list-other-servers` | `true` | Also list servers without UniversalAdmin (from the proxy). |
 

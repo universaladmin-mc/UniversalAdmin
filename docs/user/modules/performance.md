@@ -119,7 +119,10 @@ default, filter + live preview + confirmation + audit every time:
   type: named, tamed and leashed entities, whatever a player rides, chest
   boats, chest and hopper minecarts, donkeys and horses with something in
   their inventory (also a mineshaft's chest nobody has opened yet), and NPCs
-  of other plugins (metadata key `NPC`, as Citizens sets it). A config typo
+  of other plugins (metadata key `NPC`, as Citizens sets it). So is what was
+  meant to stay: a zombie villager being cured, a monster that would never
+  despawn (bred, holding something it picked up, or placed by a plugin or a
+  map), and an item nobody can pick up, as shop plugins show them. A config typo
   should not be the only thing standing between a lag-cleanup click and
   someone's named pet.
 - **"Clear all" leaves out what is placed on purpose** - holograms and other

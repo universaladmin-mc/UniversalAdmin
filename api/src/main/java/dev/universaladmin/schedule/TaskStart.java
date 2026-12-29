@@ -9,7 +9,7 @@ import java.util.concurrent.CompletableFuture;
 /**
  * One run of a task, handed to {@link TaskKind#start}.
  *
- * @since 2.0
+ * @since 2.4
  */
 public interface TaskStart {
 

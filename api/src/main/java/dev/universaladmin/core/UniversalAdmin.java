@@ -95,7 +95,7 @@ public interface UniversalAdmin {
     /**
      * What the tasks of the schedule can do - see {@link TaskKindRegistry}.
      *
-     * @since 2.0
+     * @since 2.4
      */
     TaskKindRegistry taskKinds();
 

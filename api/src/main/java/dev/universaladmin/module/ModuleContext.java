@@ -72,7 +72,7 @@ public record ModuleContext(ModuleId moduleId, UniversalAdmin platform, Logger l
         resources.closeable(() -> platform.statusToggles().unregister(toggle.id()));
     }
 
-    /** Adds something the server can do at a fixed time to the schedule. @since 2.0 */
+    /** Adds something the server can do at a fixed time to the schedule. @since 2.4 */
     public void registerTaskKind(TaskKind kind) {
         platform.taskKinds().register(kind);
         resources.closeable(() -> platform.taskKinds().unregister(kind.id()));

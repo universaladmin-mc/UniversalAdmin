@@ -35,7 +35,7 @@ import org.bukkit.Material;
  * with options that make no sense: they were typed by someone, or stored by
  * another version.
  *
- * @since 2.0
+ * @since 2.4
  */
 public interface TaskKind {
 

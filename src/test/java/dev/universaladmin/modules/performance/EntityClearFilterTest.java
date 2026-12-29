@@ -11,11 +11,15 @@ import java.util.Set;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Boat;
+import org.bukkit.entity.Cow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Hoglin;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
+import org.bukkit.entity.ZombieVillager;
 import org.bukkit.entity.minecart.StorageMinecart;
 import org.bukkit.inventory.Inventory;
 import org.junit.jupiter.api.Test;
@@ -128,6 +132,49 @@ class EntityClearFilterTest {
         when(npc.hasMetadata("NPC")).thenReturn(true);
 
         assertFalse(EntityClearFilter.isClearable(npc, Set.of(EntityType.ZOMBIE)));
+    }
+
+    @Test
+    void neverClearsAZombieVillagerSomebodyIsCuring() {
+        ZombieVillager villager = mock(ZombieVillager.class);
+        when(villager.getType()).thenReturn(EntityType.ZOMBIE_VILLAGER);
+        when(villager.getRemoveWhenFarAway()).thenReturn(true);
+        assertTrue(EntityClearFilter.isClearable(villager, Set.of(EntityType.ZOMBIE_VILLAGER)));
+
+        when(villager.isConverting()).thenReturn(true);
+        assertFalse(EntityClearFilter.isClearable(villager, Set.of(EntityType.ZOMBIE_VILLAGER)));
+    }
+
+    /** Bred, carrying what it picked up, or placed by a plugin or a map: it does not come back by itself. */
+    @Test
+    void neverClearsAMonsterThatWouldNeverDespawn() {
+        Hoglin hoglin = mock(Hoglin.class);
+        when(hoglin.getType()).thenReturn(EntityType.HOGLIN);
+        when(hoglin.getRemoveWhenFarAway()).thenReturn(true);
+        assertTrue(EntityClearFilter.isClearable(hoglin, Set.of(EntityType.HOGLIN)));
+
+        when(hoglin.getRemoveWhenFarAway()).thenReturn(false);
+        assertFalse(EntityClearFilter.isClearable(hoglin, Set.of(EntityType.HOGLIN)));
+
+        Cow cow = mock(Cow.class);
+        when(cow.getType()).thenReturn(EntityType.COW);
+        assertTrue(EntityClearFilter.isClearable(cow, Set.of(EntityType.COW)), "no animal ever despawns - that says nothing about it");
+    }
+
+    @Test
+    void neverClearsAnItemNobodyCanPickUp() {
+        Item item = mock(Item.class);
+        when(item.getType()).thenReturn(EntityType.ITEM);
+        when(item.canPlayerPickup()).thenReturn(true);
+        when(item.getPickupDelay()).thenReturn(40);
+        assertTrue(EntityClearFilter.isClearable(item, Set.of(EntityType.ITEM)));
+
+        when(item.getPickupDelay()).thenReturn((int) Short.MAX_VALUE);
+        assertFalse(EntityClearFilter.isClearable(item, Set.of(EntityType.ITEM)));
+
+        when(item.getPickupDelay()).thenReturn(0);
+        when(item.canPlayerPickup()).thenReturn(false);
+        assertFalse(EntityClearFilter.isClearable(item, Set.of(EntityType.ITEM)));
     }
 
     @Test

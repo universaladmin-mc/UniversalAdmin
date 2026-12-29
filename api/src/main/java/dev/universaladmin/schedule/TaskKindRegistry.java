@@ -11,7 +11,7 @@ import java.util.Optional;
  * that is not registered (any more) stay stored and wait: they do not run,
  * and the menu says why.
  *
- * @since 2.0
+ * @since 2.4
  */
 public final class TaskKindRegistry {
 

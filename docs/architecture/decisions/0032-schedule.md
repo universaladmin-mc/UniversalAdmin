@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2.0.0). Builds on [ADR 0002](0002-action-system.md),
+Accepted (2.4.0). Builds on [ADR 0002](0002-action-system.md),
 [ADR 0010](0010-extension-api.md), [ADR 0013](0013-network-mode.md),
 [ADR 0023](0023-dialog-forms.md) and
 [ADR 0028](0028-audit-log-in-the-servers-language.md).

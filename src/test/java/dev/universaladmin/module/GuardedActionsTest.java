@@ -23,6 +23,7 @@ import dev.universaladmin.action.ValidationError;
 import dev.universaladmin.audit.AuditService;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.core.UniversalAdmin;
+import dev.universaladmin.core.id.Key;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.login.LoginGuard;
 import dev.universaladmin.modules.players.PlayersModule;
@@ -82,6 +83,8 @@ class GuardedActionsTest {
             "network.alert", "network.connect", "network.goto",
             "performance.clear-entities",
             "reports.claim", "reports.reject", "reports.resolve", "reports.teleport",
+            "schedule.create", "schedule.delete", "schedule.disable", "schedule.edit", "schedule.enable", "schedule.postpone",
+            "schedule.run", "schedule.skip",
             "server.broadcast.actionbar", "server.broadcast.message", "server.broadcast.title",
             "server.maintenance.allowed-players", "server.maintenance.disable", "server.maintenance.enable",
             "server.maintenance.network.allowed-players", "server.maintenance.network.disable", "server.maintenance.network.enable",
@@ -104,6 +107,9 @@ class GuardedActionsTest {
     /** The inputs of the actions that share one generic class, which does not tell which it takes. */
     private static final List<Class<?>> PLAYER_INPUTS = List.of(PlayerTargetInput.class, AddEffectInput.class, RemoveEffectInput.class,
             SetDoubleValueInput.class, SetFloatValueInput.class, SetIntValueInput.class, SetGamemodeInput.class);
+
+    /** What takes the input - {@code onMainThread} in actions that share a class going there first. */
+    private static final Set<String> INPUT_METHODS = Set.of("execute", "onMainThread");
 
     @TempDir
     private Path dataFolder;
@@ -211,7 +217,7 @@ class GuardedActionsTest {
     @SuppressWarnings("unchecked")
     private static <I> Optional<ActionTarget> affected(ActionDefinition<I, ?> definition) throws ReflectiveOperationException {
         Class<?> type = Arrays.stream(definition.action().getClass().getDeclaredMethods())
-                .filter(method -> method.getName().equals("execute") && !method.isBridge())
+                .filter(method -> INPUT_METHODS.contains(method.getName()) && !method.isBridge())
                 .map(Method::getParameterTypes).findFirst().orElseThrow()[1];
         if (type != Object.class) {
             return definition.affected().apply((I) sample(type));
@@ -247,6 +253,8 @@ class GuardedActionsTest {
             return Duration.ofSeconds(1);
         } else if (type == Set.class) {
             return Set.of();
+        } else if (type == Key.class) {
+            return Key.core("sample");
         } else if (type.isEnum()) {
             return type.getEnumConstants()[0];
         } else if (!type.isRecord()) {
