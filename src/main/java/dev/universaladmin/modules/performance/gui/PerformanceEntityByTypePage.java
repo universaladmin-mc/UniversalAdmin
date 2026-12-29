@@ -10,6 +10,7 @@ import dev.universaladmin.modules.performance.EntityTypeCount;
 import dev.universaladmin.modules.performance.PerformancePermissions;
 import dev.universaladmin.modules.performance.action.ClearEntitiesAction;
 import dev.universaladmin.modules.performance.action.ClearEntitiesInput;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -31,11 +32,15 @@ import org.bukkit.entity.Player;
  * not a fresh scan - {@link #loadItems} just wraps the already-computed list
  * in a completed future to reuse {@link AbstractListGuiPage}'s pagination.
  */
-public final class PerformanceEntityByTypePage extends AbstractListGuiPage<EntityTypeCount> {
+public final class PerformanceEntityByTypePage extends AbstractListGuiPage<PerformanceEntityByTypePage.Row> {
 
     public static final GuiPageId ID = GuiPageId.core("performance.entities.by-type");
 
     private final PerformanceGuiContext ctx;
+
+    /** @param clearable whether a click of this viewer offers to clear the type */
+    record Row(EntityTypeCount count, boolean clearable) {
+    }
 
     public PerformanceEntityByTypePage(PerformanceGuiContext ctx) {
         super(ID, ctx.framework(), ctx.messages(), ctx.scheduler());
@@ -48,21 +53,29 @@ public final class PerformanceEntityByTypePage extends AbstractListGuiPage<Entit
     }
 
     @Override
-    protected CompletableFuture<List<EntityTypeCount>> loadItems(Player viewer) {
-        return CompletableFuture.completedFuture(ctx.samplingService().entityOverview().byType());
+    protected CompletableFuture<List<Row>> loadItems(Player viewer) {
+        boolean mayClear = viewer.hasPermission(PerformancePermissions.ENTITY_CLEAR.value());
+        return CompletableFuture.completedFuture(ctx.samplingService().entityOverview().byType().stream()
+                .map(count -> new Row(count, mayClear && !ctx.samplingService().isProtected(count.type())))
+                .toList());
     }
 
     @Override
-    protected GuiItem render(EntityTypeCount item) {
-        boolean protectedType = ctx.samplingService().isProtected(item.type());
-        List<Component> lore = protectedType
-                ? List.of(text("performance.gui.entities.count", item.count()), text("performance.gui.entities.protected"))
-                : List.of(text("performance.gui.entities.count", item.count()), text("performance.gui.entities.click-to-clear"));
+    protected GuiItem render(Row row) {
+        EntityTypeCount item = row.count();
+        List<Component> lore = new ArrayList<>();
+        lore.add(text("performance.gui.entities.count", Integer.toString(item.count())));
+        if (row.clearable()) {
+            lore.add(text("performance.gui.entities.click-to-clear"));
+        } else if (ctx.samplingService().isProtected(item.type())) {
+            lore.add(text("performance.gui.entities.protected"));
+        }
         return GuiItem.of(entityIcon(item.type()), GameNames.entity(item.type()), lore);
     }
 
     @Override
-    protected void onSelect(GuiClickContext clickContext, EntityTypeCount item) {
+    protected void onSelect(GuiClickContext clickContext, Row row) {
+        EntityTypeCount item = row.count();
         Player viewer = clickContext.viewer();
         if (!viewer.hasPermission(PerformancePermissions.ENTITY_CLEAR.value()) || ctx.samplingService().isProtected(item.type())) {
             return;
@@ -72,8 +85,9 @@ public final class PerformanceEntityByTypePage extends AbstractListGuiPage<Entit
             viewer.sendMessage(text("performance.gui.entities.nothing-to-clear"));
             return;
         }
-        ConfirmationDialog.open(viewer, framework, messages, text("performance.gui.entities.clear-type", item.type().name()),
-                List.of(text("performance.gui.entities.clear-type-confirm", preview, item.type().name())),
+        Object name = GameNames.arg(GameNames.entity(item.type()));
+        ConfirmationDialog.open(viewer, framework, messages, text("performance.gui.entities.clear-type", name),
+                List.of(text("performance.gui.entities.clear-type-confirm", Integer.toString(preview), name)),
                 ConfirmationDialog.DangerLevel.DANGEROUS,
                 confirmCtx -> PerformanceGuiActions.<ClearEntitiesInput>runAction(ctx, viewer, ClearEntitiesAction.ID,
                         new ClearEntitiesInput(EnumSet.of(item.type()), null), () -> this.open(viewer)),

@@ -816,6 +816,7 @@ whitelist:
 performance:
   audit:
     all-worlds: "all worlds"
+    all-types: "every type that is not protected"
   action:
     no-clearable-types: "<red>Every selected type is protected or reserved for players - nothing to clear."
     no-types-selected: "<red>Select at least one entity type."

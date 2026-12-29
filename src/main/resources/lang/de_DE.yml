@@ -813,6 +813,7 @@ whitelist:
 performance:
   audit:
     all-worlds: "allen Welten"
+    all-types: "alle nicht geschützten Arten"
   action:
     no-clearable-types: "<red>Jeder ausgewählte Typ ist geschützt oder Spielern vorbehalten - nichts zu entfernen."
     no-types-selected: "<red>Wähle mindestens einen Entity-Typ aus."

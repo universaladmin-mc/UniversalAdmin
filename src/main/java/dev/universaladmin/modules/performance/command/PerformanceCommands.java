@@ -6,6 +6,7 @@ import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.modules.performance.EntityClearFilter;
 import dev.universaladmin.modules.performance.EntityOverviewSnapshot;
 import dev.universaladmin.modules.performance.EntityTypeCount;
 import dev.universaladmin.modules.performance.PerformancePermissions;
@@ -56,16 +57,17 @@ public final class PerformanceCommands {
             PerformanceSnapshot snapshot = sampling.snapshot();
             invocation.line("commands.perf.header");
             invocation.line("commands.perf.tps", colorTps(snapshot.tps1m()), colorTps(snapshot.tps5m()), colorTps(snapshot.tps15m()));
-            invocation.line("commands.perf.mspt", "%.1f".formatted(snapshot.mspt()));
-            invocation.line("commands.perf.memory", snapshot.usedMemoryBytes() / MEGABYTE, snapshot.maxMemoryBytes() / MEGABYTE,
-                    "%.0f".formatted(snapshot.usedMemoryPercent()));
-            invocation.line("commands.perf.load", snapshot.onlinePlayers(), snapshot.worldCount(), snapshot.loadedChunks(),
-                    snapshot.entityCount());
+            invocation.line("commands.perf.mspt", String.format(Locale.ROOT, "%.1f", snapshot.mspt()));
+            invocation.line("commands.perf.memory", Long.toString(snapshot.usedMemoryBytes() / MEGABYTE),
+                    Long.toString(snapshot.maxMemoryBytes() / MEGABYTE),
+                    String.format(Locale.ROOT, "%.0f", snapshot.usedMemoryPercent()));
+            invocation.line("commands.perf.load", Integer.toString(snapshot.onlinePlayers()),
+                    Integer.toString(snapshot.worldCount()), Integer.toString(snapshot.loadedChunks()), Integer.toString(snapshot.entityCount()));
             invocation.line("commands.perf.uptime", DurationParser.format(snapshot.uptime()));
         }
 
         private static String colorTps(double tps) {
-            return "%.1f".formatted(Math.min(tps, 20.0));
+            return String.format(Locale.ROOT, "%.1f", Math.min(tps, 20.0));
         }
     }
 
@@ -87,11 +89,12 @@ public final class PerformanceCommands {
                 return;
             }
             EntityOverviewSnapshot overview = sampling.entityOverview();
-            invocation.line("commands.entities.header", overview.totalEntities());
+            invocation.line("commands.entities.header", Integer.toString(overview.totalEntities()));
             overview.byType().stream().limit(TOP_TYPES).forEach(count -> invocation.line("commands.entities.type-entry",
-                    count.type().name().toLowerCase(Locale.ROOT), count.count()));
+                    count.type().name().toLowerCase(Locale.ROOT), Integer.toString(count.count())));
             for (WorldPerformanceSnapshot world : overview.byWorld()) {
-                invocation.line("commands.entities.world-entry", world.worldName(), world.entities(), world.loadedChunks());
+                invocation.line("commands.entities.world-entry", world.worldName(), Integer.toString(world.entities()),
+                        Integer.toString(world.loadedChunks()));
             }
         }
 
@@ -107,7 +110,7 @@ public final class PerformanceCommands {
             String typeArg = invocation.args().get(1);
             Set<EntityType> types;
             if (typeArg.equalsIgnoreCase("all")) {
-                types = EnumSet.allOf(EntityType.class);
+                types = EntityClearFilter.everything();
             } else {
                 Optional<EntityType> type = Arguments.enumValue(EntityType.class, typeArg);
                 if (type.isEmpty()) {
@@ -116,13 +119,13 @@ public final class PerformanceCommands {
                 }
                 types = EnumSet.of(type.get());
             }
-            String world = null;
-            if (invocation.argCount() > 2 && !invocation.args().get(2).equalsIgnoreCase("confirm")) {
-                world = invocation.args().get(2);
-                if (Arguments.world(world).isEmpty()) {
-                    invocation.reply("command.error.world-not-found", world);
-                    return;
-                }
+            // Everything between the type and "confirm" - a world name may have spaces in it.
+            boolean confirm = invocation.currentArg().equalsIgnoreCase("confirm");
+            List<String> worldArgs = invocation.args().subList(2, Math.max(2, invocation.argCount() - (confirm ? 1 : 0)));
+            String world = worldArgs.isEmpty() ? null : String.join(" ", worldArgs);
+            if (world != null && Arguments.world(world).isEmpty()) {
+                invocation.reply("command.error.world-not-found", world);
+                return;
             }
             int preview = sampling.previewClearCount(types, world);
             if (preview == 0) {
@@ -130,7 +133,7 @@ public final class PerformanceCommands {
                 return;
             }
             if (!invocation.confirmed()) {
-                invocation.reply("commands.entities.preview", preview);
+                invocation.reply("commands.entities.preview", Integer.toString(preview));
                 return;
             }
             invocation.run(ClearEntitiesAction.ID, new ClearEntitiesInput(types, world));
@@ -161,9 +164,20 @@ public final class PerformanceCommands {
                     options.add("confirm");
                     yield options;
                 }
-                case 4 -> List.of("confirm");
-                default -> List.of();
+                default -> afterWorld(String.join(" ", invocation.args().subList(2, count - 1)));
             };
+        }
+
+        /** "confirm" after a complete world name, otherwise what is missing of those that begin with {@code typed}. */
+        private static List<String> afterWorld(String typed) {
+            if (Arguments.world(typed).isPresent()) {
+                return List.of("confirm");
+            }
+            String start = typed.toLowerCase(Locale.ROOT) + " ";
+            return Arguments.worldNames().stream()
+                    .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(start))
+                    .map(name -> name.substring(start.length()))
+                    .toList();
         }
     }
 }
