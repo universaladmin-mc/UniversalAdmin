@@ -11,11 +11,10 @@ import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPage;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
+import dev.universaladmin.gui.GuiSwitch;
 import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.SelectionDialog;
-import dev.universaladmin.localization.MessageKey;
-import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.players.PlayerPermissions;
 import dev.universaladmin.modules.players.action.PlayerActionIds;
 import dev.universaladmin.modules.players.action.PlayerTargetInput;
@@ -26,6 +25,7 @@ import dev.universaladmin.modules.players.action.SetIntValueInput;
 import dev.universaladmin.modules.players.action.TeleportInput;
 import dev.universaladmin.modules.players.action.TeleportKind;
 import dev.universaladmin.permission.PermissionNode;
+import dev.universaladmin.status.PlayerStatus;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -48,7 +48,8 @@ import org.bukkit.entity.Player;
  * via {@link GuiTextInput}), heal/feed/extinguish (3) - 22 buttons in one
  * 36-slot content area, each independently permission-gated (hidden, not
  * disabled, when the viewer lacks that specific node - see {@code
- * PlayerPermissions}; greyed out if the player has a higher rank). Every button calls {@link
+ * PlayerPermissions}; greyed out if the player has a higher rank or is not
+ * on this server). Every button calls {@link
  * dev.universaladmin.action.ActionExecutor#execute}; nothing here mutates a
  * player directly.
  */
@@ -56,16 +57,25 @@ public final class PlayerActionsPage extends AbstractGuiPage {
 
     public static final GuiPageId ID = GuiPageId.core("players.actions");
 
+    /** The Moderation module's - known here by its name only. */
+    private static final PermissionNode VANISH = PermissionNode.core("moderation.vanish");
+
     private final PlayerGuiContext ctx;
     private final UUID targetId;
     private final String targetName;
-    private GuiPage returnTo;
+    /** What is shown again after a click: this page, or the profile that borrowed its buttons. */
+    private final GuiPage returnTo;
 
     public PlayerActionsPage(PlayerGuiContext ctx, UUID targetId, String targetName) {
+        this(ctx, targetId, targetName, null);
+    }
+
+    PlayerActionsPage(PlayerGuiContext ctx, UUID targetId, String targetName, GuiPage returnTo) {
         super(ID, ctx.framework(), ctx.messages());
         this.ctx = ctx;
         this.targetId = targetId;
         this.targetName = targetName;
+        this.returnTo = returnTo;
     }
 
     @Override
@@ -85,17 +95,13 @@ public final class PlayerActionsPage extends AbstractGuiPage {
         Player target = Bukkit.getPlayer(targetId);
         List<GuiButton> buttons = new ArrayList<>();
 
-        buttons.add(button(Material.GOLDEN_APPLE, "players.gui.actions.heal", PlayerPermissions.HEAL, PlayerActionIds.HEAL,
-                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.HEAL, new PlayerTargetInput(targetId))));
-        buttons.add(button(Material.COOKED_BEEF, "players.gui.actions.feed", PlayerPermissions.FEED, PlayerActionIds.FEED,
-                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.FEED, new PlayerTargetInput(targetId))));
+        buttons.add(heal());
+        buttons.add(feed());
         buttons.add(button(Material.WATER_BUCKET, "players.gui.actions.extinguish", PlayerPermissions.EXTINGUISH, PlayerActionIds.EXTINGUISH,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.EXTINGUISH, new PlayerTargetInput(targetId))));
 
-        buttons.add(openButton(Material.ENDER_PEARL, "players.gui.actions.teleport-to-player", PlayerPermissions.TELEPORT,
-                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.ADMIN_TO_PLAYER, targetId))));
-        buttons.add(button(Material.FISHING_ROD, "players.gui.actions.bring", PlayerPermissions.TELEPORT, PlayerActionIds.TELEPORT,
-                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.BRING_TO_ADMIN, targetId))));
+        buttons.add(goThere(viewer));
+        buttons.add(bring());
         buttons.add(button(Material.ENDER_EYE, "players.gui.actions.teleport-to-other", PlayerPermissions.TELEPORT, PlayerActionIds.TELEPORT,
                 clickCtx -> promptPlayerToPlayer(clickCtx.viewer())));
         buttons.add(button(Material.COMPASS, "players.gui.actions.world-spawn", PlayerPermissions.TELEPORT, PlayerActionIds.TELEPORT,
@@ -126,9 +132,7 @@ public final class PlayerActionsPage extends AbstractGuiPage {
                 clickCtx -> promptWholeNumber(clickCtx.viewer(), "players.gui.actions.prompt-level",
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.SET_LEVEL, new SetIntValueInput(targetId, v)))));
 
-        buttons.add(toggleButton(Material.FEATHER, "players.gui.actions.toggle-fly", PlayerPermissions.FLY_TOGGLE, PlayerActionIds.FLY_TOGGLE,
-                target == null ? null : target.getAllowFlight(),
-                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.FLY_TOGGLE, new PlayerTargetInput(targetId))));
+        buttons.add(fly(target));
         buttons.add(button(Material.SUGAR, "players.gui.actions.fly-speed", PlayerPermissions.FLY_SPEED, PlayerActionIds.FLY_SPEED,
                 clickCtx -> promptSlider(clickCtx.viewer(), "players.gui.actions.prompt-fly-speed", -1, 1, 0.05f,
                         current(p -> p.getFlySpeed(), 0.1f),
@@ -139,40 +143,50 @@ public final class PlayerActionsPage extends AbstractGuiPage {
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.WALK_SPEED, new SetFloatValueInput(targetId, (float) v)))));
 
         buttons.add(toggleButton(Material.GLOWSTONE_DUST, "players.gui.actions.toggle-glow", PlayerPermissions.GLOW, PlayerActionIds.GLOW_TOGGLE,
-                target == null ? null : target.isGlowing(),
+                target != null && target.isGlowing(),
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.GLOW_TOGGLE, new PlayerTargetInput(targetId))));
         buttons.add(toggleButton(Material.FEATHER, "players.gui.actions.toggle-gravity", PlayerPermissions.GRAVITY, PlayerActionIds.GRAVITY_TOGGLE,
-                target == null ? null : target.hasGravity(),
+                target != null && target.hasGravity(),
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.GRAVITY_TOGGLE, new PlayerTargetInput(targetId))));
         buttons.add(toggleButton(Material.IRON_BARS, "players.gui.actions.toggle-collision", PlayerPermissions.COLLISION, PlayerActionIds.COLLISION_TOGGLE,
-                target == null ? null : target.isCollidable(),
+                target != null && target.isCollidable(),
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.COLLISION_TOGGLE, new PlayerTargetInput(targetId))));
 
         int slot = GuiLayout.CONTENT_START_SLOT;
         for (GuiButton button : buttons) {
-            view.place(slot++, button, viewer);
+            view.place(slot++, target != null ? button : button.unavailable(text("players.gui.unavailable.not-here")), viewer);
         }
     }
 
-    /**
-     * The profile's quick help row: teleport there, bring here, heal, feed,
-     * flight - {@code target} online here. After a click {@code returnTo} is
-     * shown again, not this page.
-     */
-    List<GuiButton> quickButtons(Player target, GuiPage returnTo) {
-        this.returnTo = returnTo;
-        return List.of(
-                openButton(Material.ENDER_PEARL, "players.gui.actions.teleport-to-player", PlayerPermissions.TELEPORT,
-                        clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.ADMIN_TO_PLAYER, targetId))),
-                button(Material.FISHING_ROD, "players.gui.actions.bring", PlayerPermissions.TELEPORT, PlayerActionIds.TELEPORT,
-                        clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.BRING_TO_ADMIN, targetId))),
-                button(Material.GOLDEN_APPLE, "players.gui.actions.heal", PlayerPermissions.HEAL, PlayerActionIds.HEAL,
-                        clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.HEAL, new PlayerTargetInput(targetId))),
-                button(Material.COOKED_BEEF, "players.gui.actions.feed", PlayerPermissions.FEED, PlayerActionIds.FEED,
-                        clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.FEED, new PlayerTargetInput(targetId))),
-                toggleButton(Material.FEATHER, "players.gui.actions.toggle-fly", PlayerPermissions.FLY_TOGGLE, PlayerActionIds.FLY_TOGGLE,
-                        target == null ? null : target.getAllowFlight(),
-                        clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.FLY_TOGGLE, new PlayerTargetInput(targetId))));
+    /** To the player. Says that they see the viewer coming, where that is not what a viewer who can vanish may expect. */
+    GuiButton goThere(Player viewer) {
+        boolean seen = viewer.hasPermission(VANISH.value()) && ctx.services().get(PlayerStatus.class)
+                .filter(status -> !status.vanished(viewer.getUniqueId())).isPresent();
+        return new GuiButton(GuiItem.of(Material.ENDER_PEARL, text("players.gui.actions.teleport-to-player"),
+                List.of(text(seen ? "players.gui.actions.you-are-visible" : "players.gui.actions.teleport-to-player-lore"))), PlayerPermissions.TELEPORT,
+                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.ADMIN_TO_PLAYER, targetId)));
+    }
+
+    GuiButton bring() {
+        return button(Material.FISHING_ROD, "players.gui.actions.bring", PlayerPermissions.TELEPORT, PlayerActionIds.TELEPORT,
+                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.BRING_TO_ADMIN, targetId)));
+    }
+
+    GuiButton heal() {
+        return button(Material.GOLDEN_APPLE, "players.gui.actions.heal", PlayerPermissions.HEAL, PlayerActionIds.HEAL,
+                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.HEAL, new PlayerTargetInput(targetId)));
+    }
+
+    GuiButton feed() {
+        return button(Material.COOKED_BEEF, "players.gui.actions.feed", PlayerPermissions.FEED, PlayerActionIds.FEED,
+                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.FEED, new PlayerTargetInput(targetId)));
+    }
+
+    /** @param target {@code null} if they are not on this server */
+    GuiButton fly(Player target) {
+        return toggleButton(Material.FEATHER, "players.gui.actions.toggle-fly", PlayerPermissions.FLY_TOGGLE, PlayerActionIds.FLY_TOGGLE,
+                target != null && target.getAllowFlight(),
+                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.FLY_TOGGLE, new PlayerTargetInput(targetId)));
     }
 
     private GuiButton gamemodeButton(Material material, GameMode gamemode) {
@@ -181,23 +195,23 @@ public final class PlayerActionsPage extends AbstractGuiPage {
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.GAMEMODE, new SetGamemodeInput(targetId, gamemode)));
     }
 
-    /** For going to the player - nothing is done to them. */
-    private GuiButton openButton(Material material, String labelKey, PermissionNode permission, GuiButton.ClickHandler handler) {
-        return new GuiButton(GuiItem.of(material, text(labelKey)), permission, handler);
-    }
-
-    /** Leads to {@code action} being done to the player - greyed out for somebody who may not. */
+    /**
+     * Leads to {@code action} being done to the player - greyed out for somebody who may not. What a click
+     * does is said below its name, from {@code labelKey + "-lore"}.
+     */
     private GuiButton button(Material material, String labelKey, PermissionNode permission, ActionId action, GuiButton.ClickHandler handler) {
-        return openButton(material, labelKey, permission, handler).against(action, ActionTarget.player(targetId, targetName));
+        return button(GuiItem.of(material, text(labelKey), List.of(text(labelKey + "-lore"))), permission, action, handler);
     }
 
-    /** Like {@link #button}, but the label interpolates the toggle's live current state - {@code currentlyOn} is {@code null} when the target is offline (state unknowable, since these toggles read a live Bukkit property, not persisted state). */
-    private GuiButton toggleButton(Material material, String labelKey, PermissionNode permission, ActionId action, Boolean currentlyOn,
+    private GuiButton button(GuiItem item, PermissionNode permission, ActionId action, GuiButton.ClickHandler handler) {
+        return new GuiButton(item, permission, handler).against(action, ActionTarget.player(targetId, targetName));
+    }
+
+    /** Like {@link #button}, with how it is right now in its name. */
+    private GuiButton toggleButton(Material material, String labelKey, PermissionNode permission, ActionId action, boolean on,
             GuiButton.ClickHandler handler) {
-        String status = messages.get(MessageKey.of(
-                currentlyOn == null ? "players.gui.status.unavailable" : (currentlyOn ? "players.gui.status.on" : "players.gui.status.off")));
-        return new GuiButton(GuiItem.of(material, text(labelKey, MessageService.markup(status))), permission, handler)
-                .against(action, ActionTarget.player(targetId, targetName));
+        return button(GuiSwitch.item(messages, material, on, text(labelKey), List.of(text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"))),
+                permission, action, handler);
     }
 
     private void promptPlayerToPlayer(Player viewer) {

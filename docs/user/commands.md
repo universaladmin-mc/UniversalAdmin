@@ -62,7 +62,7 @@ permission listed is checked by the action itself, not just by the command.
 | `/admin punishment <number> note <text>` | - | `moderation.view` + `moderation.notes` | Write a note or a link on it |
 | `/admin punishment <number> lift` | - | `moderation.view` + the node for lifting it (`moderation.unban`, ...) | Lift this ban, mute, freeze or warning; others of the player stay |
 | `/admin punishment <number> profile` | - | `moderation.view` + `players.view` | Open the player's profile |
-| `/admin alts <player> [forget]` | - | `moderation.alts` (`forget`: `moderation.alts.forget`) | Possible alts - accounts from the same address (opt-in, see [moderation.md](modules/moderation.md#alt-detection)) |
+| `/admin alts <player> [forget]` | - | `moderation.alts` (`forget`: `moderation.alts.forget`) | Second accounts - from the same address (opt-in, see [moderation.md](modules/moderation.md#alt-detection)) |
 | `/admin check <player>` | `/checkban` | `moderation.view` | Banned / muted / frozen right now? |
 | `/admin moderate <player> [mute]` | - | `moderation.use` | Opens the punishment wizard GUI (also `/punish <player>`); with `mute` straight the mute form |
 | `/admin notes <player> [add <text>]` · `/admin notes remove <id>` | - | `moderation.notes` | Staff notes about a player |
@@ -106,6 +106,9 @@ played on another server.
 | `/admin reports open\|all` | - | `reports.view` | List reports in chat |
 | `/admin reports view <id>` | - | `reports.view` | Report details (GUI for players) |
 | `/admin reports claim\|resolve\|reject <id> [note]` | - | `reports.manage` | Handle a report |
+| `/admin reports release <id>` | - | `reports.manage` | Put a report back that you have taken |
+| `/admin reports assign <id> <player>` | - | `reports.manage` | Give a report to somebody on the team |
+| `/admin reports comment <id> <text>` | - | `reports.manage` | Write something down for whoever goes on with it |
 
 ## Chat
 
@@ -171,7 +174,7 @@ of it except looking. Tasks are created in the menu. Details: [Schedule](modules
 | `/admin server [status]` | - | `server.view` | Version, uptime, players, memory, CPU |
 | `/admin server title <title> [\| subtitle]` | - | `server.broadcast` | Title for everyone |
 | `/admin server actionbar <text>` | - | `server.broadcast` | Action bar for everyone |
-| `/admin server shutdown\|restart [reason]` | - | `server.shutdown` / `server.restart` | With countdown (`server.countdown.*`) |
+| `/admin server shutdown\|restart [now\|5m] [reason]` | - | `server.shutdown` / `server.restart` | At once, in five minutes, or after the configured countdown (`server.countdown.*`) |
 | `/admin server cancel` | - | `server.shutdown` / `server.restart` | Cancel a pending shutdown/restart |
 | `/admin maintenance on [kick] [reason]` | `/maintenance` | `server.maintenance` | Maintenance mode - `kick` also kicks everyone without bypass |
 | `/admin maintenance off\|status\|list` | `/maintenance` | `server.maintenance` | `status` also shows the network's |
@@ -210,7 +213,7 @@ Leave out `[world]` to use the world you are in.
 |---|---|---|---|
 | `/admin perf` | `/lag` | `performance.view` | TPS, MSPT, memory, chunks, entities |
 | `/admin entities` | - | `performance.view` | Most common entity types, per-world counts |
-| `/admin entities clear <type\|all> [world] confirm` | - | `performance.entity-clear` | Safe entity clear - players and protected types are never removed |
+| `/admin entities clear <type\|items\|monsters\|animals\|minecarts\|all> [world] confirm` | - | `performance.entity-clear` | Safe entity clear - players and protected types are never removed |
 
 ## Audit log
 

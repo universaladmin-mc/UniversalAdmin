@@ -20,7 +20,7 @@ import org.bukkit.Material;
  * @param permission  who hears of it, and who sees the switch
  * @param name        a few words, for the switch and the answer to it
  * @param description when somebody is told
- * @param icon        shown above the switch
+ * @param icon        what the switch looks like; it glints while the alert is on
  * @since 2.5
  */
 public record AlertKind(Key id, PermissionNode permission, MessageKey name, MessageKey description, Material icon) {

@@ -6,6 +6,7 @@ import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.chat.protection.BlockedWordsFile;
 import dev.universaladmin.modules.chat.protection.ProtectionTexts;
+import dev.universaladmin.modules.chat.protection.TextTrial;
 import dev.universaladmin.modules.chat.protection.ViolationService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
@@ -20,5 +21,6 @@ public record ProtectionGuiContext(
         ServiceRegistry services,
         ViolationService violations,
         BlockedWordsFile words,
-        ProtectionTexts texts) {
+        ProtectionTexts texts,
+        TextTrial trial) {
 }

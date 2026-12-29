@@ -46,7 +46,7 @@ public final class NickModule implements Module {
     private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Nick")
             .description("Staff play under another name and skin; the real name stays visible to staff who may see it.")
             .icon(new GuiIcon("name_tag", "Nick"))
-            .menu(NickHomePage.ID, NickPermissions.USE)
+            .menuForAnyOf(NickHomePage.ID, NickPermissions.USE, NickPermissions.SEE)
             .menuOrder(38)
             .menuGroup(MenuGroup.PLAYERS)
             .color(GuiGlass.MAGENTA)

@@ -128,17 +128,17 @@ export class Form {
   constructor (player, packet) {
     this.player = player
     const data = packet.dialog.data
-    const { title, body, inputs } = nbt.simplify(data)
+    const { title, body, inputs, yes, no } = nbt.simplify(data)
     this.title = plainText(title)
     this.body = [body ?? []].flat().map(part => plainText(part.contents))
     this.inputs = [inputs ?? []].flat()
     /** Every text on the form. */
     this.texts = [this.title, ...this.body, ...this.inputs.flatMap(input =>
       [input.label, ...(input.options ?? []).map(option => option.display)].map(plainText)),
-    ...nbt.simplify(data).actions.map(button => plainText(button.label))].filter(Boolean)
+    ...[yes, no].map(button => plainText(button.label))].filter(Boolean)
     // With their types: what a button sends along has to go back exactly as it came.
-    this.submitButton = data.value.actions.value.value[0]
-    this.cancelButton = data.value.exit_action.value
+    this.submitButton = data.value.yes.value
+    this.cancelButton = data.value.no.value
   }
 
   /** Fills in `values` by input key - what is left out keeps its initial value - and presses the first button. */
@@ -155,8 +155,7 @@ export class Form {
     const payload = { ...additions?.value }
     for (const input of this.inputs) payload[input.key] = answer(input, values[input.key])
     this.player.form = null
-    const client = this.player.bot._client
-    client.writeRaw(clickAction(client.version, id.value, nbt.comp(payload)))
+    sendClickAction(this.player.bot._client, id.value, payload)
   }
 
   toString () {
@@ -164,11 +163,16 @@ export class Form {
   }
 }
 
+/** What the game sends for a button of a dialog, or for one in the chat that runs no command. */
+export function sendClickAction (client, id, payload) {
+  client.writeRaw(clickAction(client.version, id, nbt.comp(payload)))
+}
+
 /**
- * The answer to a dialog, or the click on a text with an answer of its own, as the game sends it. The client library knows the packet, but writes "there is a
- * payload" (one byte) where the game writes the payload's length.
+ * The answer to a dialog, or the click on a text with an answer of its own, as the game sends it. The client library
+ * knows the packet, but writes "there is a payload" (one byte) where the game writes the payload's length.
  */
-export function clickAction (version, id, payload) {
+function clickAction (version, id, payload) {
   const packet = createSerializer({ state: 'play', isServer: false, version })
     .createPacketBuffer({ name: 'custom_click_action', params: { id, nbt: undefined } })
   const content = nbt.writeUncompressed(payload)

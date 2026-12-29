@@ -69,9 +69,11 @@ public final class NickHomePage extends AbstractGuiPage {
         Player viewer = context.viewer();
         Optional<Nicks.Nick> own = nicks.nick(viewer.getUniqueId());
 
-        view.place(GuiLayout.contentSlot(2), GuiItem.of(Material.NAME_TAG,
-                own.map(nick -> text("nick.gui.status-nicked", nick.name())).orElseGet(() -> text("nick.gui.status-plain")),
-                own.map(nick -> List.of(skinLine(nick))).orElse(List.of(text("nick.gui.status-plain-hint")))));
+        if (own.isPresent() || viewer.hasPermission(NickPermissions.USE.value())) {
+            view.place(GuiLayout.contentSlot(2), GuiItem.of(Material.NAME_TAG,
+                    own.map(nick -> text("nick.gui.status-nicked", nick.name())).orElseGet(() -> text("nick.gui.status-plain")),
+                    own.map(nick -> List.of(skinLine(nick))).orElse(List.of(text("nick.gui.status-plain-hint")))));
+        }
         view.place(GuiLayout.contentSlot(4), new GuiButton(GuiItem.of(Material.ENDER_EYE, text("nick.gui.random"),
                         List.of(text("nick.gui.random-hint"))),
                 NickPermissions.USE,

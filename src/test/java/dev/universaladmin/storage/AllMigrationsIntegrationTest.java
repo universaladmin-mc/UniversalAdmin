@@ -25,6 +25,7 @@ import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNotesMigr
 import dev.universaladmin.modules.notices.NoticesMigration;
 import dev.universaladmin.modules.players.PlayerProfileIndexMigration;
 import dev.universaladmin.modules.players.PlayerProfileMigration;
+import dev.universaladmin.modules.reports.ReportCommentsMigration;
 import dev.universaladmin.modules.reports.ReportsMigration;
 import dev.universaladmin.modules.reports.ReportsServerMigration;
 import dev.universaladmin.modules.schedule.ScheduleMigration;
@@ -68,7 +69,7 @@ class AllMigrationsIntegrationTest {
             assertDoesNotThrow(runner::runPending); // a restart against an already-migrated DB must not re-apply or fail
 
             assertEquals(19, appliedMigrationCount(dataSource));
-            assertEquals(5, appliedModuleMigrationCount(dataSource));
+            assertEquals(6, appliedModuleMigrationCount(dataSource));
         } finally {
             ((AutoCloseable) dataSource).close();
         }
@@ -101,7 +102,7 @@ class AllMigrationsIntegrationTest {
             assertDoesNotThrow(newVersion::runPending);
 
             assertEquals(19, appliedMigrationCount(dataSource));
-            assertEquals(5, appliedModuleMigrationCount(dataSource));
+            assertEquals(6, appliedModuleMigrationCount(dataSource));
             try (Connection connection = dataSource.getConnection();
                     Statement statement = connection.createStatement();
                     ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM whitelist_entries")) {
@@ -159,6 +160,7 @@ class AllMigrationsIntegrationTest {
         runner.register(new PlayerNotesMigration());
         runner.register(new ReportsMigration());
         runner.register(new ReportsServerMigration());
+        runner.register(new ReportCommentsMigration());
         runner.register(new ImportRecordsMigration());
         runner.register(new MaintenanceScopeMigration());
         runner.register(new PunishmentTemplateMigration());

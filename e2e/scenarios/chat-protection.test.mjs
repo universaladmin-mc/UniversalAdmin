@@ -31,6 +31,20 @@ suite('chat-protection', ({ server, scenario }) => {
     await sent(writer, admin, 'no more zonkhead here', 'no more zonkhead here')
   })
 
+  scenario('a text can be tried in the menu: the answer stands above it, and nobody else sees it', async () => {
+    const listener = await server.join('TryListener')
+    const admin = await server.join('TryAdmin', { permissions: ['menu.open', 'chat.manage', 'chat.protection.view'] })
+    await openProtection(admin)
+    await admin.menu.click(t('chat.protection.gui.try'))
+    ;(await admin.asked(t('chat.protection.gui.try'))).submit({ text: ADVERT })
+    const answer = await admin.asked(t('chat.protection.gui.try'))
+    for (const part of [ADVERT, t('chat.protection.rule.advertising.name')]) assert.ok(appearsIn(part, answer.body.join(' ')), `${answer}`)
+    assert.equal(answer.inputs[0].initial, ADVERT)
+    answer.cancel()
+    await admin.menu.find(t('chat.protection.gui.try'))
+    assert.ok(!listener.saw(ADVERT))
+  })
+
   scenario('the same message goes through three times, "gg" as often as you like', async () => {
     const listener = await server.join('RepeatListener')
     const writer = await server.join('RepeatWriter')
@@ -175,7 +189,7 @@ suite('chat-protection', ({ server, scenario }) => {
   })
 
   scenario('with "keep-violations: 0s" nothing is stored, and the log names the player and the rule only', async () => {
-    await server.command('admin settings set chat.protection.keep-violations 0s', t('settings.changed', 'chat.protection.keep-violations', ANY, ANY))
+    await server.command('admin settings set chat.protection.keep-violations 0s', t('settings.changed', t('settings.entry.chat.protection.keep-violations.name'), ANY, ANY))
     const admin = await server.join('ForgetAdmin', { op: true })
     const writer = await server.join('ForgetWriter')
     const since = server.log.length
@@ -184,13 +198,18 @@ suite('chat-protection', ({ server, scenario }) => {
     assert.ok(!server.log.slice(since).some(({ text }) => text.includes('secret.example.fun')), `the text is in the log: ${line}`)
     await openViolations(admin)
     assert.equal(admin.menu.item('ForgetWriter'), undefined)
-    await server.command('admin settings reset chat.protection.keep-violations', t('settings.changed', 'chat.protection.keep-violations', ANY, ANY))
+    await server.command('admin settings reset chat.protection.keep-violations', t('settings.changed', t('settings.entry.chat.protection.keep-violations.name'), ANY, ANY))
   })
 
-  async function openViolations (player) {
+  async function openProtection (player) {
     await player.open('/admin', t('gui.main-menu.title'))
     await player.menu.open(t('menu.core.chat.name'), t('chat.gui.title'))
-    await player.menu.open(t('chat.gui.protection'), t('chat.protection.gui.title'))
+    // "Chat protection: on"
+    await player.menu.open(new RegExp(`^${t('chat.gui.protection').pattern}: `), t('chat.protection.gui.title'))
+  }
+
+  async function openViolations (player) {
+    await openProtection(player)
     await player.menu.open(t('chat.protection.gui.violations'), t('chat.protection.gui.violations-title'))
   }
 })

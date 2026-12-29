@@ -14,14 +14,24 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.IntUnaryOperator;
+import java.util.regex.Pattern;
 import javax.sql.DataSource;
 
 public final class JdbcPunishmentRepository implements PunishmentRepository {
+
+    /** The number of a punishment, as it is shown. */
+    private static final Pattern NUMBER = Pattern.compile("#\\d{1,18}");
+    /** Leaves out names that are addresses, see {@link Punishment#withoutPlayer()} - no name of a player has a colon or three dots. */
+    private static final String NO_ADDRESS =
+            " AND NOT (type = 'IP_BAN' AND (target_last_known_name LIKE '%:%' OR target_last_known_name LIKE '%.%.%.%'))";
 
     private final DataSource dataSource;
     private final TaskScheduler scheduler;
@@ -228,12 +238,13 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
     public CompletableFuture<List<Punishment>> findByQuery(PunishmentQuery query) {
         return scheduler.supplyAsync(() -> {
             List<Object> values = new ArrayList<>();
-            String sql = "SELECT * FROM punishments" + where(query, values) + " ORDER BY created_at DESC LIMIT ?";
+            String sql = "SELECT * FROM punishments" + where(query, values) + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?";
 
             try (Connection connection = dataSource.getConnection();
                     PreparedStatement statement = connection.prepareStatement(sql)) {
                 int index = bindAll(statement, values);
                 statement.setInt(index, query.limit());
+                statement.setInt(index + 1, query.offset());
                 try (ResultSet resultSet = statement.executeQuery()) {
                     return mapAll(resultSet);
                 }
@@ -290,6 +301,13 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
             conditions.add("type IN (" + placeholders(query.types().size()) + ")");
             query.types().forEach(type -> values.add(type.name()));
         }
+        if (query.actorId() != null) {
+            conditions.add("actor_id = ?");
+            values.add(query.actorId().toString());
+        }
+        if (query.text() != null) {
+            search(query.text().trim(), query.addresses(), conditions, values);
+        }
         long now = Instant.now().toEpochMilli();
         if (Boolean.TRUE.equals(query.active())) {
             conditions.add("active = TRUE AND (expires_at IS NULL OR expires_at > ?)");
@@ -299,6 +317,36 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
             values.add(now);
         }
         return conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
+    }
+
+    private static void search(String text, boolean addresses, List<String> conditions, List<Object> values) {
+        if (NUMBER.matcher(text).matches()) {
+            conditions.add("id = ?");
+            values.add(Long.parseLong(text.substring(1)));
+            return;
+        }
+        Set<String> spellings = spellings(text);
+        conditions.add("(" + String.join(" OR ", Collections.nCopies(spellings.size(),
+                "(LOWER(target_last_known_name) LIKE ? ESCAPE '!'" + (addresses ? "" : NO_ADDRESS) + ") OR LOWER(reason) LIKE ? ESCAPE '!'")) + ")");
+        for (String spelling : spellings) {
+            String anywhere = "%" + spelling.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+            values.add(anywhere);
+            values.add(anywhere);
+        }
+    }
+
+    /**
+     * LOWER leaves an "Ü" as it is on SQLite. So what is not ASCII is looked for as
+     * it was typed, in small and in capital letters - mostly these are the same.
+     */
+    private static Set<String> spellings(String text) {
+        return new LinkedHashSet<>(List.of(
+                spelled(text, letter -> letter), spelled(text, Character::toLowerCase), spelled(text, Character::toUpperCase)));
+    }
+
+    private static String spelled(String text, IntUnaryOperator notAscii) {
+        return text.codePoints().map(letter -> letter < 128 ? Character.toLowerCase(letter) : notAscii.applyAsInt(letter))
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString();
     }
 
     /** Binds {@code values} from the first parameter on; returns the next free index. */

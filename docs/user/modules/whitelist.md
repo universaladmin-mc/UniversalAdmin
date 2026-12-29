@@ -7,7 +7,8 @@ Module/GUI/Action/Audit/Permission infrastructure. Every mutation is an
 `Action` run through `ActionExecutor`, so it is permission-checked and
 audited the same way regardless of frontend.
 
-Open via `/admin` → **Whitelist** (needs `universaladmin.whitelist.view`).
+Open via `/admin` → **Whitelist**. The list needs `universaladmin.whitelist.view`;
+whoever may only add players or switch the whitelist finds just that there.
 
 **The native whitelist (`whitelist.json`) is always the source of truth for
 who is actually whitelisted.** UniversalAdmin's own `ua_whitelist` table
@@ -42,26 +43,26 @@ whitelist.
 
 ## GUI
 
-- **Status** - whether the whitelist is currently on, with an Enable/Disable
-  toggle (`universaladmin.whitelist.toggle`).
-- **Members** - every native whitelist member, each marked either "Managed
-  by UniversalAdmin" (has a row - click through to see who added them, when,
-  why, and any expiration) or "Externally managed" (no row - added outside
-  UniversalAdmin; still a real whitelist member, just not one this module
-  annotated). Players who never joined are listed by the name they were added
-  with.
-- **Search Offline Player** - part of the Add wizard: type a name substring,
-  pick from the matches (`Bukkit.getOfflinePlayers()`, capped at
-  `whitelist.gui.search-max-results`, default 50 - a plain scan is
-  proportionate here since this is an occasional, admin-initiated search
-  over a small result set, unlike the Players module's full browser).
-- **Add** - search → select → one form with an optional reason, optional
-  notes (multi-line) and an optional expiration (only with
-  `universaladmin.whitelist.temporary`) → confirm.
-- **Remove** - from a member's detail page; removes the native entry and any
-  UniversalAdmin metadata for them, regardless of who originally added them
-  (an explicit, permission-gated removal is an intentional admin action, not
-  something the "don't touch entries we don't own" rule below applies to).
+One row for this server and, in a network, a second one for all servers:
+
+- **Whitelist: on / off** - a click switches it
+  (`universaladmin.whitelist.toggle`), after a question that names how many
+  players are on the list: while it is on, nobody else can join. If the list
+  is empty, the question says so.
+- **On the list: 12** - everyone who may join, with who added them, when, for
+  how long and why. Players who were added another way - Minecraft's
+  `/whitelist add`, another plugin - are listed, too, without those details.
+  Players who never joined are listed by the name they were added with.
+- **Add somebody...** - one form: name, how long (permanent, 1, 7 or 30 days,
+  or an own duration; only with `universaladmin.whitelist.temporary`) and an
+  optional reason. It works for a friend who has **never been here**, like the
+  command. If the name is only a part of names the server knows, a list asks
+  who is meant (at most `whitelist.gui.search-max-results`). There is no second
+  question afterwards, and if the whitelist is switched off, the answer says
+  that the entry has no effect yet.
+- **Take off the whitelist** - on a player's page, after a question; removes
+  the entry whoever added it. Notes that older versions asked for are still
+  shown there.
 
 ## Temporary whitelist entries
 
@@ -142,7 +143,7 @@ for how a node on `ActionDefinition.Builder#permission(...)` gets enforced.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `whitelist.gui.search-max-results` | 50 | Maximum offline players returned by one "Search Offline Player" query |
+| `whitelist.gui.search-max-results` | 50 | How many players the list offers when a typed name fits several |
 
 Registered under the module's own `whitelist` settings namespace (see
 [docs/development/settings.md](../../development/settings.md)).

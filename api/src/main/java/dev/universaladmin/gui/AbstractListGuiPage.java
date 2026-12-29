@@ -64,6 +64,16 @@ public abstract class AbstractListGuiPage<T> extends AbstractGuiPage {
     protected void renderControls(GuiRenderContext context) {
     }
 
+    /**
+     * What an empty list shows: say what would be here and how it gets there
+     * ({@link #nothingHere}). By default only that there is nothing.
+     *
+     * @since 2.5
+     */
+    protected GuiItem emptyItem(Player viewer) {
+        return GuiItem.of(framework.icons().empty(), text("gui.empty"));
+    }
+
     @Override
     protected final void renderContent(GuiRenderContext context) {
         renderControls(context);
@@ -92,7 +102,7 @@ public abstract class AbstractListGuiPage<T> extends AbstractGuiPage {
         view.clearContentArea();
 
         if (items.isEmpty()) {
-            renderPlaceholder(view, framework.icons().empty(), text("gui.empty"));
+            view.place(GuiLayout.CENTER_SLOT, emptyItem(viewer));
             return;
         }
 
@@ -138,7 +148,7 @@ public abstract class AbstractListGuiPage<T> extends AbstractGuiPage {
 
     private void renderPlaceholder(GuiView view, Material material, Component label) {
         view.clearContentArea();
-        view.place(GuiLayout.contentSlot(GuiLayout.contentSize() / 2), GuiItem.of(material, label));
+        view.place(GuiLayout.CENTER_SLOT, GuiItem.of(material, label));
     }
 
     private String pageAttributeKey() {

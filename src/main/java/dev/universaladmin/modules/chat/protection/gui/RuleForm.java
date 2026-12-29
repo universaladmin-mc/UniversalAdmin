@@ -52,7 +52,7 @@ final class RuleForm {
         form.toggle("notify", text("chat.protection.form.notify"), ctx.settings().get(keys.notifyStaff()));
         answers.put(keys.notifyStaff(), response -> Boolean.toString(response.toggle("notify")));
         punishment();
-        form.open(viewer, text("gui.confirm"), text("gui.cancel"), response -> {
+        form.open(viewer, text("gui.save"), text("gui.cancel"), response -> {
             Map<SettingKey<?>, String> values = new LinkedHashMap<>();
             answers.forEach((key, answer) -> {
                 String value = answer.apply(response);

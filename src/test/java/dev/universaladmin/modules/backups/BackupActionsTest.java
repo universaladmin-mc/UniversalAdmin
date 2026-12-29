@@ -134,7 +134,7 @@ class BackupActionsTest {
         applyWaiting(applied(3), order());
 
         assertEquals(1, heardByAdmin.size());
-        assertTrue(heardByAdmin.getFirst().contains("3 item(s) cannot be read"), heardByAdmin.getFirst());
+        assertTrue(heardByAdmin.getFirst().contains("which are missing: 3"), heardByAdmin.getFirst());
         assertEquals(List.of(), heardByHelper);
     }
 

@@ -13,7 +13,9 @@ import java.sql.Statement;
 import java.sql.Types;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -65,6 +67,15 @@ public final class JdbcReportRepository implements ReportRepository {
     }
 
     @Override
+    public CompletableFuture<List<Report>> findWaiting(int limit) {
+        return query("SELECT * FROM ua_reports WHERE status IN (?, ?) ORDER BY created_at, id LIMIT ?", statement -> {
+            statement.setString(1, ReportStatus.OPEN.name());
+            statement.setString(2, ReportStatus.CLAIMED.name());
+            statement.setInt(3, limit);
+        });
+    }
+
+    @Override
     public CompletableFuture<List<Report>> findByTarget(UUID targetId, int limit) {
         return query("SELECT * FROM ua_reports WHERE target_id = ? ORDER BY created_at DESC LIMIT ?", statement -> {
             statement.setString(1, targetId.toString());
@@ -88,6 +99,35 @@ public final class JdbcReportRepository implements ReportRepository {
             int index = 1;
             for (ReportStatus status : statuses) {
                 statement.setString(index++, status.name());
+            }
+        });
+    }
+
+    @Override
+    public CompletableFuture<Map<ReportStatus, Integer>> countsAbout(UUID targetId) {
+        return counts("target_id", targetId);
+    }
+
+    @Override
+    public CompletableFuture<Map<ReportStatus, Integer>> countsBy(UUID reporterId) {
+        return counts("reporter_id", reporterId);
+    }
+
+    private CompletableFuture<Map<ReportStatus, Integer>> counts(String column, UUID playerId) {
+        return scheduler.supplyAsync(() -> {
+            try (Connection connection = dataSource.getConnection();
+                    PreparedStatement statement = connection.prepareStatement(
+                            "SELECT status, COUNT(*) FROM ua_reports WHERE " + column + " = ? GROUP BY status")) {
+                statement.setString(1, playerId.toString());
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    Map<ReportStatus, Integer> counts = new EnumMap<>(ReportStatus.class);
+                    while (resultSet.next()) {
+                        counts.put(ReportStatus.valueOf(resultSet.getString(1)), resultSet.getInt(2));
+                    }
+                    return counts;
+                }
+            } catch (SQLException e) {
+                throw new StorageException("Failed to count reports", e);
             }
         });
     }

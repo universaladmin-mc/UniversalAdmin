@@ -5,10 +5,9 @@ import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.PlayerMenuEntry;
 import dev.universaladmin.gui.PlayerMenuGroup;
-import dev.universaladmin.localization.ComponentMessages;
-import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.permission.PermissionNode;
+import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -44,7 +43,7 @@ public final class ModeratePlayerMenuEntry implements PlayerMenuEntry {
     @Override
     public GuiItem icon(Player viewer, PlayerRef target) {
         return GuiItem.of(Material.IRON_SWORD,
-                ComponentMessages.render(ctx.messages().get(MessageKey.of("players.gui.profile.moderate"))));
+                ctx.text("players.gui.profile.moderate"), List.of(ctx.text("players.gui.profile.moderate-lore")));
     }
 
     @Override

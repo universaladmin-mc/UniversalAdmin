@@ -43,12 +43,13 @@ final class NewTaskPage extends AbstractGuiPage {
             }
             Component name = text("schedule.gui.kind", messages.get(kind.name()));
             Component description = text(kind.description().value());
-            // Shown, not hidden: otherwise nobody finds out that it exists.
-            kinds.add(kind.unavailable().map(reason -> GuiButton.display(
-                    GuiItem.of(Material.BARRIER, name, List.of(description, text(reason.value())))))
-                    .orElseGet(() -> new GuiButton(
-                            GuiItem.of(kind.icon(), name, List.of(description, text("schedule.gui.click-choose"))),
-                            SchedulePermissions.MANAGE, ctx -> new TaskForms(gui, ctx.viewer()).create(kind))));
+            GuiButton button = new GuiButton(GuiItem.of(kind.icon(), name, List.of(description, text("gui.hint.choose"))),
+                    SchedulePermissions.MANAGE, ctx -> new TaskForms(gui, ctx.viewer()).create(kind));
+            // Grey, not hidden: otherwise nobody finds out that it exists.
+            kinds.add(kind.unavailable().map(reason -> button.unavailable(text(reason.value()))).orElse(button));
+        }
+        if (kinds.isEmpty()) {
+            context.view().place(GuiLayout.CENTER_SLOT, nothingHere(text("schedule.gui.new-empty"), text("schedule.gui.new-empty-hint")));
         }
         Component label = text("schedule.gui.row-kinds");
         List<GuiButton> more = GuiRows.place(context.view(), viewer, 0, 0, GuiGlass.LIGHT_BLUE, label, kinds);

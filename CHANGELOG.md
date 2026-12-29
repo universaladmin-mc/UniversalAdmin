@@ -22,7 +22,7 @@ dated, versioned section below it (see
 
 ## [2.5.0] - 2026-12-29
 
-There is a doctor in the house.
+There is a doctor in the house, and every menu says what it does.
 
 ### Added
 
@@ -69,6 +69,29 @@ There is a doctor in the house.
   you have set for it, and "Maintenance" instead of the player count. Off with
   `maintenance.show-in-server-list: false`. See
   [Maintenance mode](docs/user/modules/server.md#maintenance-mode).
+- **Punishments are found again**: one list with a filter and a search for a
+  player, a reason or a number, back to the very first one. See
+  [The punishment list](docs/user/modules/moderation.md#the-punishment-list).
+- The audit log goes back to its first entry, too, with one filter for who, whom,
+  what and when.
+- **Reports**: write comments for each other, give a report to somebody or put it
+  back. The page of a report shows what is in force against the player, and
+  after closing one the next open report comes. See
+  [For staff](docs/user/modules/reports.md#for-staff).
+- **Entities**: where the most of them are, a click takes you there, and items,
+  monsters, animals and empty minecarts can be cleared separately. The staff
+  ranks admin and owner may teleport there from `ranks.rights-version: "2.5"`
+  on. See [Entities](docs/user/modules/performance.md#entities).
+- **Try a text** on the chat protection page says what would happen to it,
+  without anybody being punished.
+- Restart now or in 1, 5 or 10 minutes, with a reason players can read below the
+  countdown. The form says when your server has no restart script and would
+  stay off.
+- The audit log can record commands of the game that hand out power or things,
+  such as `/op`, `/give` or `/gamemode`, when staff type them:
+  `audit.staff-commands`, on for a new server, off after an update.
+- The main menu searches for a player, and **Staff & rights** there says what each
+  rank may do and how to give it.
 - **New official extensions**, to download from GitHub:
   [Vault](docs/extensions/vault.md) (a player's money and group on the profile, and changing it),
   [MiniMOTD](docs/extensions/minimotd.md) (your own maintenance text in the server list),
@@ -77,6 +100,24 @@ There is a doctor in the house.
 
 ### Changed
 
+- **Every menu was reworked.** A button keeps its place, and if it does not work
+  right now it is grey and says why. What is on says so and glints. Numbers and
+  states are in the name of a button, what a click does is below it, and an
+  empty page says what would be there.
+- **One form punishes**: kind, reason and duration together, nothing chosen
+  beforehand. What does not fit is said in the form, and what you typed stays.
+- The profile and the page of a report have what you need first: what is in
+  force, punish, help, go there.
+- Clicks with a big effect ask first and say what will happen. Many others can
+  be taken back with **[Undo]** in the chat.
+- Settings are sorted by topic and have names instead of paths. What waits for a
+  restart is listed.
+- A report about yourself has to be handled by somebody else. Owners and
+  operators are excepted.
+- The IP address of a player is one click further, no longer on the profile for
+  everybody who looks over your shoulder.
+- One permission of a module is enough for its page in the main menu, which then
+  shows that part only.
 - A performance alert that nobody receives is written to the console.
 
 ### Fixed
@@ -124,6 +165,13 @@ There is a doctor in the house.
 - `/staff` right after joining on a slow database said staff mode was "still
   switching"; now it says that your inventory is still being checked. The same
   goes for `/admin staff recover`.
+- A button of an extension that fails no longer takes the whole profile or main
+  menu away. It is grey, and the reason is in the log once.
+- Icons no longer show the game's own lines, such as "6 Attack Damage", and
+  titles can be read on the chest.
+- Forms had two **Cancel** buttons.
+- Removing a kind of entity keeps minecarts and boats with anybody in them, for
+  example a villager, not only those with a monster.
 - The punishment list showed the address of imported IP bans to staff without
   `universaladmin.players.ip`.
 
@@ -136,6 +184,14 @@ There is a doctor in the house.
   `/admin alerts`, see
   [the example](docs/extensions/getting-started.md#9-example-an-alert-with-a-switch).
   `UniversalAdmin#alerts` (`StaffAlerts`) answers who gets which alert.
+- Menus of extensions get the new look without a change: wrapped lines, readable
+  titles, icons without the game's lines. New for them: `GuiButton#unavailable`
+  (grey, with the reason), `GuiSwitch` (on and off), `ConfirmationDialog.ask`,
+  `AbstractGuiPage#nothingHere` and `AbstractListGuiPage#emptyItem`,
+  `GuiRows#label`, `GuiLore`, `PlayerMenuEntry#detailedIcon` for a number that is
+  looked up, and `ModuleDescriptor.Builder#menuForAnyOf`. The rules behind it
+  are in
+  [ADR 0037](docs/architecture/decisions/0037-menus-that-answer.md).
 - `SettingsService#waitingForRestart`: the settings that were changed but only
   apply after a restart.
 - `ComponentMessages#renderScreen` for texts on a disconnect screen,

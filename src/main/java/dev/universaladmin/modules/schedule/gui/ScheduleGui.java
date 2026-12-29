@@ -5,6 +5,9 @@ import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ValidationError;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiFramework;
+import dev.universaladmin.gui.GuiItem;
+import dev.universaladmin.gui.GuiLore;
+import dev.universaladmin.gui.UndoableClick;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -12,8 +15,10 @@ import dev.universaladmin.modules.schedule.PastRun;
 import dev.universaladmin.modules.schedule.SchedulePermissions;
 import dev.universaladmin.modules.schedule.ScheduleService;
 import dev.universaladmin.modules.schedule.ScheduleTexts;
+import dev.universaladmin.modules.schedule.ScheduledTask;
 import dev.universaladmin.modules.schedule.TaskRules;
 import dev.universaladmin.modules.schedule.TaskView;
+import dev.universaladmin.modules.schedule.action.ScheduleActions;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.schedule.TaskKind;
 import dev.universaladmin.schedule.TaskOutcome;
@@ -23,7 +28,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /** What the pages of the Schedule module share: their dependencies, and a task in words. */
@@ -52,6 +60,28 @@ public record ScheduleGui(
         GuiActions.runAndReport(actions, scheduler, messages, viewer, action, input, MessageKey.of("command.done"), afterwards);
     }
 
+    /**
+     * Switches a task on or off, with the way back in the chat: it takes a
+     * single click, and nobody notices a nightly restart that does not come.
+     */
+    void toggle(Player viewer, ScheduledTask task, Runnable afterwards) {
+        ScheduleActions.TaskInput input = ScheduleActions.TaskInput.of(task);
+        boolean on = task.enabled();
+        new UndoableClick(actions, scheduler, messages).<ScheduleActions.TaskInput, ScheduleActions.TaskInput, ScheduledTask>run(viewer,
+                on ? ScheduleActions.DISABLE : ScheduleActions.ENABLE, input,
+                on ? ScheduleActions.ENABLE : ScheduleActions.DISABLE, changed -> mayToggle(viewer, changed) ? input : null, afterwards);
+    }
+
+    /** Switching off takes less than switching on: that is as much as creating the task. */
+    boolean mayToggle(Player viewer, ScheduledTask task) {
+        return mayManage(viewer) && mayUseServer(viewer, task.server()) && (task.enabled() || refusal(viewer, task).isEmpty());
+    }
+
+    /** Why {@code viewer} cannot plan or start what this task does, if so. */
+    Optional<ValidationError> refusal(Player viewer, ScheduledTask task) {
+        return rules.checkUse(task.kind(), task.options(), task.server(), node -> viewer.hasPermission(node.value()));
+    }
+
     boolean mayManage(Player viewer) {
         return viewer.hasPermission(SchedulePermissions.MANAGE.value());
     }
@@ -71,8 +101,8 @@ public record ScheduleGui(
     }
 
     /** That every server on the database runs the task, if it does and nobody could choose. */
-    List<Component> sharedHint(String server) {
-        return rules.runsEverywhereUnasked(server) ? List.of(text("schedule.gui.shared-1"), text("schedule.gui.shared-2")) : List.of();
+    Optional<Component> sharedHint(String server) {
+        return rules.runsEverywhereUnasked(server) ? Optional.of(text("schedule.gui.shared")) : Optional.empty();
     }
 
     // --- A task in words --------------------------------------------------------------
@@ -87,26 +117,64 @@ public record ScheduleGui(
     /** When it runs next, or why it does not. */
     List<Component> state(TaskView view) {
         List<Component> lines = new ArrayList<>();
-        if (!view.task().enabled()) {
-            lines.add(text("schedule.gui.state-off"));
-        } else if (!view.here()) {
-            lines.add(text("schedule.gui.state-elsewhere", view.task().server()));
-            if (!network.serverNameKnown()) {
+        Optional<Component> asleep = asleep(view);
+        if (asleep.isPresent()) {
+            lines.add(asleep.get());
+            if (view.task().enabled() && !view.here() && !network.serverNameKnown()) {
                 // Perhaps it is this one.
-                lines.add(text("schedule.gui.name-unknown-1"));
-                lines.add(text("schedule.gui.name-unknown-2"));
+                lines.add(text("schedule.gui.name-unknown"));
             }
-        } else if (view.kind() == null) {
-            lines.add(text("schedule.gui.state-unknown", view.task().kind().toString()));
-        } else {
-            if (view.running()) {
-                lines.add(text("schedule.gui.running"));
-            }
-            if (!view.running() || view.next() != null) {
-                lines.add(next(view));
-            }
+            return lines;
+        }
+        if (view.running()) {
+            lines.add(text("schedule.gui.running"));
+        }
+        if (!view.running() || view.next() != null) {
+            lines.add(next(view));
         }
         return lines;
+    }
+
+    /** Why this server never starts it on its own, if so. */
+    private Optional<Component> asleep(TaskView view) {
+        if (!view.task().enabled()) {
+            return Optional.of(text("schedule.gui.state-off"));
+        }
+        return notHere(view);
+    }
+
+    private Optional<Component> notHere(TaskView view) {
+        if (!view.here()) {
+            return Optional.of(text("schedule.gui.state-elsewhere", view.task().server()));
+        }
+        return view.kind() != null ? Optional.empty() : Optional.of(text("schedule.gui.state-unknown", view.task().kind().toString()));
+    }
+
+    /** Why it cannot be started by hand right now, if so. One that is switched off can. */
+    Optional<Component> whyNotStart(TaskView view) {
+        return notHere(view).or(() -> view.countingDown() ? Optional.of(next(view))
+                : view.running() ? Optional.of(text("schedule.gui.running")) : Optional.empty());
+    }
+
+    /** Why there is no next run to skip or to move, if so. */
+    Optional<Component> whyNoNextRun(TaskView view) {
+        if (view.countingDown() || view.next() != null) {
+            return Optional.empty();
+        }
+        return asleep(view).or(() -> Optional.of(text(view.running() ? "schedule.gui.running" : "schedule.gui.over")));
+    }
+
+    /** What an item says: "When: every day at 04:00" - or only "When", with the rest below, if that is too long for one line. */
+    GuiItem fact(Material icon, String label, String valueKey, String value, List<Component> more) {
+        Component name = text(label);
+        Component content = text(valueKey, value);
+        List<Component> lore = new ArrayList<>(more);
+        if (PlainTextComponentSerializer.plainText().serialize(name).length() + 2 + value.length() <= GuiLore.WIDTH) {
+            name = Component.textOfChildren(name, Component.text(": "), content);
+        } else {
+            lore.add(0, content);
+        }
+        return GuiItem.of(icon, name, lore);
     }
 
     Component next(TaskView view) {

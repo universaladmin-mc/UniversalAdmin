@@ -4,6 +4,7 @@ import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import java.util.List;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -107,7 +108,7 @@ public abstract class AbstractGuiPage implements GuiPage {
 
     private void draw(Player viewer) {
         GuiSession session = framework.sessions().sessionFor(viewer.getUniqueId());
-        Component title = title(viewer);
+        Component title = framework.style().windowTitle(title(viewer));
         Optional<GuiWindow> reusable = reusableWindow(viewer);
         GuiWindow window = reusable.orElseGet(() -> new GuiWindow(viewer.getUniqueId(), rows, title));
         window.getInventory().clear();
@@ -162,6 +163,26 @@ public abstract class AbstractGuiPage implements GuiPage {
         view.place(GuiLayout.CLOSE_SLOT,
                 GuiButton.of(GuiItem.of(framework.icons().close(), text("gui.close")), GuiClickContext::close),
                 viewer);
+    }
+
+    /**
+     * The one item of an empty page: {@code name} says what is not there,
+     * {@code hint} what would be here and how it gets there. Belongs in
+     * {@link GuiLayout#CENTER_SLOT}.
+     *
+     * @since 2.5
+     */
+    protected GuiItem nothingHere(Component name, Component hint) {
+        return GuiItem.of(framework.icons().empty(), name, GuiLore.wrap(hint));
+    }
+
+    /**
+     * A message as the lines under an item's name, wrapped ({@link GuiLore}).
+     *
+     * @since 2.5
+     */
+    protected List<Component> wrapped(String messageKey, Object... args) {
+        return GuiLore.wrap(text(messageKey, args));
     }
 
     protected final Component text(String messageKey, Object... args) {

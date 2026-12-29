@@ -1,6 +1,9 @@
 import { ANY, assert, suite, t, until } from '../lib/harness.mjs'
 
 const name = alert => t(`alerts.kind.${alert}.name`)
+/** The name of the switch of an alert while it is on, or off. */
+const wanted = (alert, on = true) =>
+  new RegExp(`^${t('alerts.gui.kind', name(alert)).pattern}: ${t(on ? 'gui.on' : 'gui.off').pattern}$`)
 const report = target => t('reports.notify.new', ANY, target, ANY, ANY)
 
 // Everybody on the staff chooses what they are told.
@@ -43,15 +46,15 @@ suite('alerts', { config: { 'reports.cooldown': '0s' } }, ({ server, scenario })
     const permissions = ['menu.open', 'moderation.notify', 'moderation.warn', 'reports.view']
     let helper = await server.join('PageHelper', { permissions })
     const menu = await helper.open('/admin alerts', t('alerts.gui.title'))
-    await menu.find(t('alerts.gui.wanted', name('reports')))
-    assert.ok(!menu.item(t('alerts.gui.wanted', name('performance'))), `an alert without its permission. ${menu}`)
-    await menu.click(t('alerts.gui.wanted', name('punishments')))
-    await menu.find(t('alerts.gui.unwanted', name('punishments')))
+    await menu.find(wanted('reports'))
+    assert.ok(!menu.item(t('alerts.gui.kind', name('performance'))), `an alert without its permission. ${menu}`)
+    await menu.click(wanted('punishments'))
+    await menu.find(wanted('punishments', false))
     await menu.close()
     // Also from the main menu.
     const main = await helper.open('/admin', t('gui.main-menu.title'))
     await main.open(t('menu.core.alerts.name'), t('alerts.gui.title'))
-    await main.find(t('alerts.gui.unwanted', name('punishments')))
+    await main.find(wanted('punishments', false))
     await main.close()
     await helper.quit()
     await server.restart()
@@ -66,9 +69,8 @@ suite('alerts', { config: { 'reports.cooldown': '0s' } }, ({ server, scenario })
     assert.ok(!helper.saw(t('moderation.notify.warn', ANY, 'PageGuest', 'spam'), since.helper), 'it was told after the restart')
 
     const again = await helper.open('/admin alerts', t('alerts.gui.title'))
-    // The icon above the switch works as well.
-    await again.click(t('alerts.gui.kind', name('punishments')))
-    await until(() => again.item(t('alerts.gui.wanted', name('punishments'))), { message: () => `the switch to be on again. ${again}` })
+    await again.click(wanted('punishments', false))
+    await until(() => again.item(wanted('punishments')), { message: () => `the switch to be on again. ${again}` })
   })
 
   scenario('nobody reaches an alert they may not get, and players do not have the command', async () => {
@@ -79,5 +81,6 @@ suite('alerts', { config: { 'reports.cooldown': '0s' } }, ({ server, scenario })
     await server.command('admin alerts list', t('command.error.player-only'))
     const without = await server.join('MenuOnly', { permissions: ['menu.open'] })
     await without.run('/admin alerts list', t('alerts.none'))
+    await (await without.open('/admin alerts', t('alerts.gui.title'))).find(t('alerts.gui.empty'))
   })
 })

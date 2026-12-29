@@ -52,7 +52,7 @@ class WorldSettingsTaskTest {
     void timeAndWeatherLeaveOutWorldsWithoutASky() {
         RecordedStart start = new RecordedStart(TaskOptions.NONE.with("time", "night").with("weather", "rain"), Duration.ZERO);
 
-        assertEquals("1 world(s) changed", task.start(start).outcome().join().text(messages));
+        assertEquals("worlds changed: 1", task.start(start).outcome().join().text(messages));
         assertEquals(List.of(new SetWorldTimeInput("world", 13000), new SetWorldWeatherInput("world", WeatherState.RAIN)), start.inputs);
     }
 
@@ -60,7 +60,7 @@ class WorldSettingsTaskTest {
     void theDifficultyIsForAllOfThem() {
         RecordedStart start = new RecordedStart(TaskOptions.NONE.with("time", "day").with("difficulty", "hard"), Duration.ZERO);
 
-        assertEquals("2 world(s) changed", task.start(start).outcome().join().text(messages));
+        assertEquals("worlds changed: 2", task.start(start).outcome().join().text(messages));
         assertEquals(List.of(new SetWorldTimeInput("world", 1000), new SetWorldDifficultyInput("world", Difficulty.HARD),
                 new SetWorldDifficultyInput("world_nether", Difficulty.HARD)), start.inputs);
     }

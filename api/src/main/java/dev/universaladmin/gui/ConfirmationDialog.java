@@ -1,9 +1,11 @@
 package dev.universaladmin.gui;
 
 import dev.universaladmin.localization.MessageService;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /**
@@ -42,6 +44,80 @@ public final class ConfirmationDialog {
     }
 
     /**
+     * A question before a click with a big effect - {@code title} names what
+     * is about to happen and to whom ("Stop the server?").
+     *
+     * <pre>{@code
+     * ConfirmationDialog.ask(text("worlds.gui.spawn.title", world))
+     *         .icon(Material.RED_BED)
+     *         .line(text("worlds.gui.spawn.now", oldSpawn))
+     *         .confirmLabel(text("worlds.gui.spawn.confirm"))
+     *         .open(viewer, framework, messages, ctx -> move(viewer));
+     * }</pre>
+     *
+     * @since 2.5
+     */
+    public static Builder ask(Component title) {
+        return new Builder(title);
+    }
+
+    /** Collects what a confirmation shows; {@link #open} shows it. @since 2.5 */
+    public static final class Builder {
+
+        private final Component title;
+        private final List<Component> lines = new ArrayList<>();
+        private DangerLevel danger = DangerLevel.NORMAL;
+        private Material icon;
+        private Component confirmLabel;
+        private Component cancelLabel;
+        private GuiButton.ClickHandler onCancel = GuiClickContext::back;
+
+        private Builder(Component title) {
+            this.title = title;
+        }
+
+        /** A sentence about the consequences, wrapped if it is long. */
+        public Builder line(Component line) {
+            lines.addAll(GuiLore.wrap(line));
+            return this;
+        }
+
+        public Builder danger(DangerLevel level) {
+            this.danger = level;
+            return this;
+        }
+
+        /** The icon of the button that was clicked, so the question looks like what it is about. */
+        public Builder icon(Material material) {
+            this.icon = material;
+            return this;
+        }
+
+        /** What the confirming button says instead of "Confirm" - the action itself, e.g. "Restart now". */
+        public Builder confirmLabel(Component label) {
+            this.confirmLabel = label;
+            return this;
+        }
+
+        /** What the other button says instead of "Cancel" - for a question that is not a warning, e.g. "Keep it open". */
+        public Builder cancelLabel(Component label) {
+            this.cancelLabel = label;
+            return this;
+        }
+
+        /** Instead of going back to the page the question was asked on. */
+        public Builder onCancel(GuiButton.ClickHandler handler) {
+            this.onCancel = handler;
+            return this;
+        }
+
+        /** @param onConfirm run on the main thread, from the click handler */
+        public void open(Player viewer, GuiFramework framework, MessageService messages, GuiButton.ClickHandler onConfirm) {
+            show(viewer, framework, messages, this, onConfirm);
+        }
+    }
+
+    /**
      * Opens a confirmation for {@code viewer}.
      *
      * @param description shown as lore under the title; each element is one line
@@ -57,15 +133,28 @@ public final class ConfirmationDialog {
             DangerLevel dangerLevel,
             GuiButton.ClickHandler onConfirm,
             GuiButton.ClickHandler onCancel) {
+        Builder question = ask(title).danger(dangerLevel).onCancel(onCancel);
+        question.lines.addAll(description);
+        show(viewer, framework, messages, question, onConfirm);
+    }
+
+    private static void show(Player viewer, GuiFramework framework, MessageService messages, Builder question,
+            GuiButton.ClickHandler onConfirm) {
         GuiSession session = framework.sessions().sessionFor(viewer.getUniqueId());
+        GuiPageId callerId = callerId(viewer);
         Runnable backToCaller = callerReopener(viewer);
         if (backToCaller != null) {
             session.pushHistory(backToCaller);
         }
         AtomicBoolean handled = new AtomicBoolean();
-        GuiPage dialog = new DialogPage(framework, messages, title, description, dangerLevel,
-                once(handled, session, backToCaller, onConfirm), once(handled, session, backToCaller, onCancel));
+        GuiPage dialog = new DialogPage(framework, messages, question, callerId,
+                once(handled, session, backToCaller, onConfirm), once(handled, session, backToCaller, question.onCancel));
         dialog.open(viewer);
+    }
+
+    /** The page {@code viewer} is looking at - a dialog takes its colour and icon -, or {@code null} if none. */
+    static GuiPageId callerId(Player viewer) {
+        return GuiView.of(viewer.getOpenInventory().getTopInventory()).map(GuiView::pageId).orElse(null);
     }
 
     /** "Reopen whatever UniversalAdmin page {@code viewer} has open right now", or {@code null} if none. */
@@ -101,31 +190,35 @@ public final class ConfirmationDialog {
         private static final int CONFIRM_SLOT = 11;
         private static final int CANCEL_SLOT = 15;
 
-        private final Component title;
-        private final List<Component> description;
-        private final DangerLevel dangerLevel;
+        private final Builder question;
+        private final GuiPageId callerId;
         private final GuiButton.ClickHandler onConfirm;
         private final GuiButton.ClickHandler onCancel;
 
-        private DialogPage(
-                GuiFramework framework,
-                MessageService messages,
-                Component title,
-                List<Component> description,
-                DangerLevel dangerLevel,
-                GuiButton.ClickHandler onConfirm,
-                GuiButton.ClickHandler onCancel) {
+        private DialogPage(GuiFramework framework, MessageService messages, Builder question, GuiPageId callerId,
+                GuiButton.ClickHandler onConfirm, GuiButton.ClickHandler onCancel) {
             super(GuiPageId.core("internal.confirmation"), framework, messages, ROWS);
-            this.title = title;
-            this.description = description;
-            this.dangerLevel = dangerLevel;
+            this.question = question;
+            this.callerId = callerId;
             this.onConfirm = onConfirm;
             this.onCancel = onCancel;
         }
 
         @Override
         protected Component title(Player viewer) {
-            return title;
+            return question.title;
+        }
+
+        private Material icon() {
+            if (question.icon != null) {
+                return question.icon;
+            }
+            return callerId == null ? framework.icons().pageIndicator() : framework.style().icon(callerId);
+        }
+
+        @Override
+        protected GuiItem header(Player viewer) {
+            return GuiItem.of(icon(), question.title);
         }
 
         @Override
@@ -136,10 +229,10 @@ public final class ConfirmationDialog {
         /** The frame says how much is at stake: red for a dangerous action, orange for a warning. */
         @Override
         protected GuiGlass accent() {
-            return switch (dangerLevel) {
+            return switch (question.danger) {
                 case DANGEROUS -> GuiGlass.RED;
                 case WARNING -> GuiGlass.ORANGE;
-                case NORMAL -> super.accent();
+                case NORMAL -> callerId == null ? super.accent() : framework.style().accent(callerId);
             };
         }
 
@@ -153,20 +246,16 @@ public final class ConfirmationDialog {
             for (int slot = 2 * GuiLayout.COLUMNS; slot < ROWS * GuiLayout.COLUMNS; slot++) {
                 view.place(slot, frame);
             }
-            view.place(DESCRIPTION_SLOT, GuiItem.of(framework.icons().pageIndicator(), title, description));
-            // The panes either side of a choice are part of it - a bigger target to click.
-            GuiButton confirmPane = GuiButton.of(GuiItem.glass(GuiGlass.LIME, text("gui.confirm"), description), onConfirm);
-            GuiButton cancelPane = GuiButton.of(GuiItem.glass(GuiGlass.GRAY, text("gui.cancel"), List.of()), onCancel);
-            view.place(CONFIRM_SLOT - 1, confirmPane, viewer);
-            view.place(CONFIRM_SLOT,
-                    GuiButton.of(GuiItem.of(framework.icons().confirm(dangerLevel), text("gui.confirm"), description), onConfirm),
-                    viewer);
-            view.place(CONFIRM_SLOT + 1, confirmPane, viewer);
-            view.place(CANCEL_SLOT - 1, cancelPane, viewer);
-            view.place(CANCEL_SLOT,
-                    GuiButton.of(GuiItem.of(framework.icons().cancel(), text("gui.cancel")), onCancel),
-                    viewer);
-            view.place(CANCEL_SLOT + 1, cancelPane, viewer);
+            view.place(DESCRIPTION_SLOT, GuiItem.of(icon(), question.title, question.lines));
+            // The items either side of a choice are part of it - a bigger target to click, in the colour of the choice.
+            GuiItem confirm = GuiItem.of(framework.icons().confirm(question.danger),
+                    question.confirmLabel != null ? question.confirmLabel : text("gui.confirm"), question.lines);
+            GuiItem cancel = GuiItem.of(framework.icons().cancel(),
+                    question.cancelLabel != null ? question.cancelLabel : text("gui.cancel"));
+            for (int offset = -1; offset <= 1; offset++) {
+                view.place(CONFIRM_SLOT + offset, GuiButton.of(confirm, onConfirm), viewer);
+                view.place(CANCEL_SLOT + offset, GuiButton.of(cancel, onCancel), viewer);
+            }
         }
     }
 }

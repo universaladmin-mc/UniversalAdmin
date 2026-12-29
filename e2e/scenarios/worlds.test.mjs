@@ -48,9 +48,9 @@ suite('worlds', ({ server, scenario }) => {
     await admin.run('/admin world world gamerule keepInventory yes', t('worlds.action.invalid-gamerule-value', 'yes', ANY))
     assert.equal(await keepsInventory(), false)
     // The name the game had for it before 1.21.11, and the one it has since.
-    await admin.run('/admin world world gamerule keepInventory true', t('worlds.result.gamerule-set', 'world', ANY, 'true'))
+    await admin.run('/admin world world gamerule keepInventory true', t('worlds.result.gamerule-set', 'world', ANY, t('gui.on')))
     assert.equal(await keepsInventory(), true)
-    await admin.run('/admin world gamerule keepInventory false', t('worlds.result.gamerule-set', 'world', ANY, 'false'))
+    await admin.run('/admin world gamerule keepInventory false', t('worlds.result.gamerule-set', 'world', ANY, t('gui.off')))
     assert.equal(await keepsInventory(), false)
     await admin.run('/admin world world gamerule randomTickSpeed many', t('worlds.action.invalid-gamerule-value', 'many', ANY))
     await admin.run('/admin world world gamerule randomTickSpeed 5', t('worlds.result.gamerule-set', 'world', ANY, '5'))

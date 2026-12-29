@@ -14,7 +14,6 @@ import com.google.gson.Gson;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.settings.CoreSettings;
-import dev.universaladmin.settings.SettingRegistry;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Instant;
 import java.util.List;
@@ -25,6 +24,8 @@ import org.junit.jupiter.api.Test;
 
 class MaintenanceServerListTest {
 
+    private static final String AT_THE_DOOR = "<yellow>We are working on it.<newline><gray>Try again later.";
+
     private final MaintenanceService maintenance = mock(MaintenanceService.class);
     private final SettingsService settings = mock(SettingsService.class);
     private final MessageService messages = mock(MessageService.class);
@@ -34,6 +35,7 @@ class MaintenanceServerListTest {
         when(messages.get(any(MessageKey.class))).thenAnswer(call -> switch (call.<MessageKey>getArgument(0).value()) {
             case "server.server-list.line-1" -> "<red>Title";
             case "server.server-list.line-2" -> "<gray>Back soon.";
+            case "server.maintenance.at-the-door" -> AT_THE_DOOR;
             default -> "<red>Maintenance";
         });
         when(settings.get(CoreSettings.MAINTENANCE_SERVER_LIST)).thenReturn(true);
@@ -47,12 +49,10 @@ class MaintenanceServerListTest {
         assertEquals("Maintenance", entry.current().orElseThrow().insteadOfCount());
     }
 
-    /** It is English in config.yml, whatever the server's language is. */
+    /** What refused players read then has two lines of its own, but no title. */
     @Test
-    void theMessageNobodyHasChangedGivesWayToTheLanguageFile() {
-        SettingRegistry registry = new SettingRegistry();
-        CoreSettings.registerAll(registry);
-        inMaintenance(registry.get(CoreSettings.MAINTENANCE_KICK_MESSAGE).orElseThrow().defaultValue());
+    void whileNobodyHasSetAMessageBothLinesComeFromTheLanguageFile() {
+        inMaintenance(AT_THE_DOOR);
 
         assertEquals("§cTitle\n§7Back soon.", text());
     }
@@ -77,7 +77,8 @@ class MaintenanceServerListTest {
         for (String text : List.of("x".repeat(40_000), "\u2764".repeat(40_000), "\"<&".repeat(5_000),
                 "<gradient:red:blue><bold>" + "ab".repeat(700) + "</gradient>\n<rainbow>" + "cd".repeat(700))) {
             inMaintenance(text);
-            when(messages.get(any(MessageKey.class))).thenReturn(text);
+            when(messages.get(any(MessageKey.class))).thenAnswer(call ->
+                    call.getArgument(0).equals(DefaultMaintenanceService.AT_THE_DOOR) ? AT_THE_DOOR : text);
 
             MaintenanceServerListEntry.Entry shown = entry.current().orElseThrow();
             int length = new Gson().toJson(GsonComponentSerializer.gson().serializeToTree(shown.text())).length()

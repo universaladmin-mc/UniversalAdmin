@@ -8,10 +8,12 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Boat;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Hanging;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Minecart;
@@ -37,12 +39,12 @@ import org.bukkit.inventory.InventoryHolder;
  * ({@link PerformanceSettings#ENTITY_CLEAR_PROTECTED_TYPES}), this also
  * always protects what plainly belongs to somebody: named, tamed, and
  * leashed entities, whatever a player rides, a chest boat, minecart or
- * donkey with items in it, a monster somebody put into a boat or minecart
- * for a farm, a zombie villager somebody is curing, items on display that
- * nobody can pick up, and another plugin's NPCs - a config typo should not
- * be the only thing standing between a lag-cleanup click and someone's named
- * pet. What becomes of other monsters that would never despawn is a question
- * of who is looking: {@link Lasting}.
+ * donkey with items in it, a boat or minecart with anybody in it, the
+ * monster somebody put there for a farm, a zombie villager somebody is
+ * curing, items on display that nobody can pick up, and another plugin's
+ * NPCs - a config typo should not be the only thing standing between a
+ * lag-cleanup click and someone's named pet. What becomes of other monsters
+ * that would never despawn is a question of who is looking: {@link Lasting}.
  */
 public final class EntityClearFilter {
 
@@ -91,6 +93,13 @@ public final class EntityClearFilter {
         return types.containsAll(everything());
     }
 
+    /** Whether {@code type} moves or falls - unlike a painting or a hologram, of which hundreds in one place cost nothing. */
+    static boolean moves(EntityType type) {
+        Class<? extends Entity> kind = type.getEntityClass();
+        return kind != null && !PLACED_ON_PURPOSE.contains(type.name()) && !Hanging.class.isAssignableFrom(kind)
+                && !ArmorStand.class.isAssignableFrom(kind);
+    }
+
     /** For staff who saw the preview: {@link Lasting#REMOVE}. */
     public static boolean isClearable(Entity entity, Set<EntityType> targetTypes) {
         return isClearable(entity, targetTypes, Lasting.REMOVE);
@@ -120,7 +129,11 @@ public final class EntityClearFilter {
                 && !(isLasting(entity) && (lasting == Lasting.KEEP || lasting == Lasting.REMOVE_HOLDERS && !holdsSomethingPickedUp(entity)));
     }
 
-    /** A zombie villager being cured, a monster in a vehicle - and the vehicle - and an item that is on display. */
+    /**
+     * A zombie villager being cured, a monster in a vehicle, and an item that
+     * is on display. And a vehicle with anybody in it: that is how players
+     * keep and move villagers and animals.
+     */
     private static boolean staysOnPurpose(Entity entity) {
         if (entity instanceof ZombieVillager villager && villager.isConverting()) {
             return true;
@@ -128,8 +141,7 @@ public final class EntityClearFilter {
         if (entity instanceof Item item) {
             return item.getPickupDelay() >= NEVER_PICKED_UP || !item.canPlayerPickup();
         }
-        return entity instanceof Enemy ? isInVehicle(entity)
-                : isVehicle(entity) && entity.getPassengers().stream().anyMatch(Enemy.class::isInstance);
+        return entity instanceof Enemy ? isInVehicle(entity) : isVehicle(entity) && !entity.getPassengers().isEmpty();
     }
 
     /** A monster that would never despawn. Animals are no part of this: none of them do. */

@@ -19,16 +19,18 @@ permission-checked, audited wrapper around a `World`/`WorldBorder` call.
 
 One tile per currently **loaded** world (`Bukkit.getWorlds()` - never a
 file-system scan, deliberately no world file manipulation in the core),
-showing Name, Environment, Players, Loaded Chunks, Entities, Difficulty,
-Time, and Weather. Click a tile to open its profile. More worlds than fit in
+showing its name, environment, players, loaded chunks, entities, difficulty,
+time and weather. Click a tile to open its profile. More worlds than fit in
 one window get pages.
 
 ## World Profile
 
-Name, Environment, Spawn, World Border (size), Players, Chunks, Entities,
-Time, Weather, Difficulty, plus navigation into the full World Border page
-and the Gamerules list. **Seed is shown only if the viewer holds
-`universaladmin.worlds.view.seed`** - a separate permission from
+Three rows. **World** only tells: name, environment, players, chunks,
+entities and where the spawn is. **Settings** shows what each one is now, and
+a click changes it: time, weather, difficulty, world border, game rules and
+the spawn. **Go there** takes you to the spawn. The Nether and the End have no
+day and no weather, so those two are grey there. **Seed is shown only if the
+viewer holds `universaladmin.worlds.view.seed`** - a separate permission from
 `.view`, and the seed is never even attached to the read snapshot when the
 viewer lacks it (the same "don't even attach it" pattern
 `GetPlayerIpAddressAction` uses for a player's IP address), not just hidden
@@ -39,16 +41,17 @@ in the renderer.
 | Action | Node |
 |---|---|
 | Teleport admin to world spawn | `worlds.teleport` |
-| Set world spawn (to the admin's current location) | `worlds.spawn.set` |
-| Set time (raw ticks, 0-24000) | `worlds.time.set` |
+| Move the world spawn here | `worlds.spawn.set` |
+| Set the time (morning, noon, evening, night, or an own one like `14:30`) | `worlds.time.set` |
 | Set weather (Clear/Rain/Thunder) | `worlds.weather.set` |
 | Set difficulty (Peaceful/Easy/Normal/Hard) | `worlds.difficulty.set` |
 | World Border management (center/size/damage/warning) | `worlds.border.manage` |
 | Gamerule management (any rule) | `worlds.gamerule.manage` |
 
-None of these are "dangerous" in the Shutdown/Restart-confirmation sense -
-nothing here is destructive or irreversible, so there's no confirmation
-dialog, the same as every non-destructive Players action.
+**Moving the spawn asks first** and names the old and the new point: after
+the click nothing in the game shows where it was. You have to stand in that
+world; elsewhere the button is grey. The answer in the chat has a button that
+puts the old spawn back.
 
 ## Gamerules
 
@@ -59,9 +62,15 @@ change**.
 
 Each rule's declared type (`GameRule#getType()`) decides the edit widget:
 
-- **Boolean** rules toggle in place on click.
+- **Boolean** rules toggle in place on click - a lime dye is on, a grey one off.
 - **Integer** (and any other type a future Minecraft version introduces -
   "weitere Typen entsprechend API") open a text prompt for the new value.
+
+The list shows each rule by the name the game itself has for it, in your
+client's language, with the technical name for commands below; the rules most
+people look for (keep the inventory, creeper damage, day and night) come first.
+There is no question before a change. The chat says what the rule was before,
+with a button to **undo** it, for ten minutes.
 
 A value the rule cannot have (`yes`, `3o`, `2.5`) is refused - the server
 itself would turn it into `false` or `0` and call that a success. Minecraft
@@ -84,8 +93,8 @@ notes on `SetGameRuleAction`/`WorldGameRulesListPage`.)
 
 Everything `org.bukkit.WorldBorder` exposes ("soweit API"): center, size
 (with an optional gradual transition, in seconds), damage amount, damage
-buffer, warning distance, and warning time. Each button opens a form with one
-field per value ([ADR 0023](../../architecture/decisions/0023-dialog-forms.md)):
+buffer, warning distance, and warning time. Four buttons show what is set -
+centre, size, damage, warning - and each opens a form with one field per value ([ADR 0023](../../architecture/decisions/0023-dialog-forms.md)):
 the center as X and Z (or "use my current position"), the size with a
 transition slider (0-600 seconds; longer ones with `/admin world border`),
 damage amount and buffer, warning distance and time.

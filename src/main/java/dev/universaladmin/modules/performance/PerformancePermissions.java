@@ -20,10 +20,14 @@ public final class PerformancePermissions {
     /** Also the permission {@link dev.universaladmin.notification.NotificationService#notifyStaff} alerts are sent to - see {@link PerformanceSamplingService}. */
     public static final PermissionNode ENTITY_CLEAR = PermissionNode.core("performance.entity-clear");
 
+    /** To the places with many entities - looking at them comes before removing them. */
+    public static final PermissionNode TELEPORT = PermissionNode.core("performance.teleport");
+
     public static void registerAll(PermissionRegistry registry) {
         List.of(
                 new PermissionDefinition(VIEW, "View performance diagnostics (dashboard, world/entity breakdown)", PermissionDefault.OP),
-                new PermissionDefinition(ENTITY_CLEAR, "Clear non-player entities matching a filter, with preview and confirmation", PermissionDefault.OP))
+                new PermissionDefinition(ENTITY_CLEAR, "Clear non-player entities matching a filter, with preview and confirmation", PermissionDefault.OP),
+                new PermissionDefinition(TELEPORT, "Teleport to the places with the most entities", PermissionDefault.OP))
                 .forEach(registry::register);
     }
 }

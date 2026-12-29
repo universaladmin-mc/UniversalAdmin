@@ -150,7 +150,7 @@ final class TaskForms {
         if (anyServer) {
             form.choice(SERVER, text("schedule.form.server"), servers(draft.server()), draft.server());
         }
-        gui.sharedHint(draft.server()).forEach(form::message);
+        gui.sharedHint(draft.server()).ifPresent(form::message);
         form.open(viewer, text(draft.plan() == null ? "schedule.form.next" : taskId == 0 ? "schedule.form.next-when" : "schedule.form.save"),
                 text("gui.cancel"), response -> {
                     AtomicReference<TaskOptions> options = new AtomicReference<>();

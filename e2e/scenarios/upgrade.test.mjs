@@ -93,7 +93,7 @@ suite('upgrade', { start: false, existing: true }, ({ server, scenario }) => {
     await mod.run('/admin whitelist list', /OldFriend/)
     const menu = await mod.open('/admin', t('gui.main-menu.title'))
     await menu.open(t('menu.core.moderation.name'), t('moderation.gui.home.title'))
-    await menu.open(t('moderation.gui.home.recent'), t('moderation.gui.list.recent-title'))
+    await menu.open(t('moderation.gui.home.recent-count', ANY), t('moderation.gui.list.title.all'))
     assert.ok(menu.texts.some(text => text.includes('OldGuest')), String(menu))
   })
 

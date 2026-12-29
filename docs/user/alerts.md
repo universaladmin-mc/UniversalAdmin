@@ -4,8 +4,8 @@ UniversalAdmin tells staff things nobody asked for: a new report, a
 punishment, a slow server. Everybody on the team chooses for themselves which
 of them they want. Until somebody switches one off, they are all on.
 
-`/admin` → **Alerts** has a switch for each: green is on, red is off. The same
-in the chat:
+`/admin` → **Alerts** has a switch for each: what is on glints, and the name
+says "on" or "off". The same in the chat:
 
 | Command | What it does |
 |---|---|

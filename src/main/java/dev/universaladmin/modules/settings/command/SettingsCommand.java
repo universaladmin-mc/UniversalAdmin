@@ -8,8 +8,8 @@ import dev.universaladmin.modules.settings.SettingsPermissions;
 import dev.universaladmin.modules.settings.gui.SettingsGuiContext;
 import dev.universaladmin.modules.settings.gui.SettingsHomePage;
 import dev.universaladmin.settings.SetSettingAction;
-import dev.universaladmin.settings.SettingChange;
 import dev.universaladmin.settings.SettingDefinition;
+import dev.universaladmin.settings.SettingTexts;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -50,7 +50,7 @@ public final class SettingsCommand extends BaseAdminCommand {
         switch (sub) {
             case "list" -> list(invocation, invocation.arg(1).orElse(null));
             case "get" -> withDefinition(invocation, definition -> {
-                String description = SettingsGuiContext.description(invocation.messages(), definition);
+                String description = SettingTexts.description(invocation.messages(), definition);
                 if (definition.sensitive()) {
                     invocation.reply("commands.settings.value-hidden", definition.key().configPath(), description);
                 } else {

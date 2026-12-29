@@ -6,12 +6,14 @@ import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.PlayerMenuEntry;
 import dev.universaladmin.gui.PlayerMenuGroup;
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.Dates;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.login.LoginGuard;
@@ -27,13 +29,14 @@ import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -44,7 +47,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerLoginEvent;
 
 /**
- * The frontends of alt detection: the "Possible Alts" profile button,
+ * The frontends of alt detection: the "Second accounts" profile button,
  * {@code /admin alts}, and what happens when a player joins who shares an
  * address with a banned account - a hint for staff (on every server of a
  * network) and, only with {@code moderation.alts.refuse-banned-alts}, a
@@ -55,18 +58,17 @@ public final class AltSupport {
     /** Network channel topic: a player who shares an address with a banned account joined somewhere. */
     public static final String NETWORK_TOPIC = "moderation.alt-joined";
 
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
-
     /** Everything the alt frontends need. */
     public record Context(
             GuiFramework framework, MessageService messages, TaskScheduler scheduler, ActionExecutor actions, AltService alts,
-            SettingsService settings, NotificationService notifications, NetworkService network, LoginGuard guard) {
+            SettingsService settings, NotificationService notifications, NetworkService network, LoginGuard guard,
+            ServiceRegistry services) {
     }
 
     private AltSupport() {
     }
 
-    /** "Possible Alts" on a player's profile - only while alt detection is on. */
+    /** "Second accounts" on a player's profile - only while alt detection is on. */
     public static PlayerMenuEntry menuEntry(Context ctx) {
         return new PlayerMenuEntry() {
             @Override
@@ -96,12 +98,27 @@ public final class AltSupport {
 
             @Override
             public GuiItem icon(Player viewer, PlayerRef target) {
-                return GuiItem.of(Material.SPYGLASS, ComponentMessages.render(ctx.messages().get(MessageKey.of("moderation.alts.gui.button"))));
+                return GuiItem.of(Material.SPYGLASS, text("moderation.alts.gui.button"), List.of(text("moderation.alts.gui.button-lore")));
+            }
+
+            /** Only the numbers - which accounts these are is behind the click, and that is written down. */
+            @Override
+            public CompletableFuture<Supplier<GuiItem>> detailedIcon(Player viewer, PlayerRef target) {
+                return ctx.alts().alts(target.id()).thenApply(alts -> () -> {
+                    long banned = alts.stream().filter(AltMatch::banned).count();
+                    return GuiItem.of(banned > 0 ? Material.REDSTONE_TORCH : Material.SPYGLASS,
+                            text(banned > 0 ? "moderation.alts.gui.button-banned" : "moderation.alts.gui.button-count", alts.size(), banned),
+                            List.of(text("moderation.alts.gui.button-lore"))).amount(alts.size());
+                });
+            }
+
+            private Component text(String key, Object... args) {
+                return ComponentMessages.render(ctx.messages().get(MessageKey.of(key), args));
             }
 
             @Override
             public void onClick(GuiClickContext context, PlayerRef target) {
-                context.open(new AltsPage(ctx.framework(), ctx.messages(), ctx.scheduler(), ctx.actions(), target));
+                context.open(new AltsPage(ctx, target));
             }
         };
     }
@@ -140,7 +157,7 @@ public final class AltSupport {
                     }
                     invocation.line("moderation.alts.header", player.name(), alts.size());
                     alts.forEach(alt -> invocation.line(alt.banned() ? "moderation.alts.entry-banned" : "moderation.alts.entry",
-                            alt.name(), alt.sharedAddresses(), TIME.format(alt.lastSeen())));
+                            alt.name(), alt.sharedAddresses(), Dates.dateTime(ctx.messages(), alt.lastSeen())));
                 });
             });
         }

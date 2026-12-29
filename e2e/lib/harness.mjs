@@ -45,8 +45,9 @@ export function suite (name, options, define) {
 
 /** What a file defines its scenarios with; `servers` are looked at for mistakes in their logs after each. */
 function scenariosOn (servers) {
-  /** `skip` is false, or why it cannot be played here. */
-  const scenario = (title, run, { skip = false } = {}) => test(title, { timeout: SCENARIO_TIMEOUT, skip }, () => play(servers, run))
+  /** `skip` is false, or why it cannot be played here; `times` is how many times the usual limit it may take. */
+  const scenario = (title, run, { skip = false, times = 1 } = {}) =>
+    test(title, { timeout: times * SCENARIO_TIMEOUT, skip }, () => play(servers, run))
 
   /**
    * A scenario that fails because of a bug that is known and not fixed yet. It runs and is

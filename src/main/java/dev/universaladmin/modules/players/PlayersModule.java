@@ -105,6 +105,12 @@ public final class PlayersModule implements Module {
             }
 
             @Override
+            public CompletableFuture<List<PlayerRef>> search(String part, int limit) {
+                return playerService.search(PlayerSearchQuery.of(part, PlayerSort.NAME_ASC, limit)).thenApply(profiles -> profiles.stream()
+                        .map(found -> new PlayerRef(found.id(), found.lastKnownName())).toList());
+            }
+
+            @Override
             public CompletableFuture<Integer> addIfAbsent(Map<PlayerRef, Instant> lastSeen) {
                 return playerService.addIfAbsent(lastSeen);
             }
@@ -231,7 +237,7 @@ public final class PlayersModule implements Module {
         PlayerBrowserHomePage homePage = new PlayerBrowserHomePage(
                 context.platform().guiFramework(), context.platform().messages(), context.platform().scheduler(),
                 playerService, context.platform().actionExecutor(), context.platform().settings(), context.platform().playerMenu(),
-                liveInventory, context.platform().network());
+                liveInventory, context.platform().network(), context.platform().services());
         context.registerPage(homePage);
         context.registerPage(homePage.onlineList());
         return homePage;

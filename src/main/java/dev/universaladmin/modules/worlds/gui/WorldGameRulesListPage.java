@@ -4,9 +4,11 @@ import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiPageId;
+import dev.universaladmin.gui.GuiSwitch;
 import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.modules.worlds.action.SetGameRuleInput;
 import dev.universaladmin.modules.worlds.action.WorldActionIds;
+import dev.universaladmin.modules.worlds.action.WorldChange;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -59,23 +61,40 @@ public final class WorldGameRulesListPage extends AbstractListGuiPage<String> {
             return CompletableFuture.completedFuture(List.of());
         }
         List<String> rules = Arrays.asList(world.getGameRules());
-        rules.sort(String.CASE_INSENSITIVE_ORDER);
+        rules.sort(GameRuleOrder.COMPARATOR);
         return CompletableFuture.completedFuture(rules);
     }
 
+    /** What the rule is called in the game's own settings, in the reader's language; its name for commands below. */
     @Override
     protected GuiItem render(String ruleName) {
         String value = currentValue(ruleName);
-        return GuiItem.of(Material.COMMAND_BLOCK, Component.text(ruleName, NamedTextColor.GOLD),
-                List.of(Component.text(value, NamedTextColor.GRAY)));
+        Component technical = Component.text(ruleName, NamedTextColor.DARK_GRAY);
+        if (isBoolean(ruleName)) {
+            boolean on = Boolean.parseBoolean(value);
+            return GuiSwitch.item(messages, on, name(ruleName),
+                    List.of(text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"), technical));
+        }
+        return GuiItem.of(Material.COMPARATOR, WorldsGuiFormat.value(name(ruleName), Component.text(value)),
+                List.of(text("worlds.gui.hint.change"), technical));
+    }
+
+    private static Component name(String ruleName) {
+        GameRule<?> rule = GameRule.getByName(ruleName);
+        return rule == null ? Component.text(ruleName) : Component.translatable(rule.translationKey(), ruleName);
+    }
+
+    private static boolean isBoolean(String ruleName) {
+        GameRule<?> rule = GameRule.getByName(ruleName);
+        return rule != null && rule.getType() == Boolean.class;
     }
 
     @Override
     protected void onSelect(GuiClickContext context, String ruleName) {
         Player viewer = context.viewer();
-        GameRule<?> rule = GameRule.getByName(ruleName);
-        if (rule != null && rule.getType() == Boolean.class) {
-            toggleBoolean(viewer, ruleName);
+        if (isBoolean(ruleName)) {
+            boolean current = Boolean.parseBoolean(currentValue(ruleName));
+            apply(viewer, ruleName, String.valueOf(!current));
             return;
         }
         promptValue(viewer, ruleName);
@@ -87,21 +106,20 @@ public final class WorldGameRulesListPage extends AbstractListGuiPage<String> {
         return value != null ? value : "?";
     }
 
-    private void toggleBoolean(Player viewer, String ruleName) {
-        boolean current = Boolean.parseBoolean(currentValue(ruleName));
-        apply(viewer, ruleName, String.valueOf(!current));
-    }
-
     private void promptValue(Player viewer, String ruleName) {
         String current = currentValue(ruleName);
-        GuiTextInput.request(viewer, Component.text(ruleName), text("worlds.gui.prompt.gamerule-value"), current,
-                text("gui.confirm"), text("gui.cancel"),
+        GuiTextInput.request(viewer, name(ruleName), text("worlds.gui.prompt.gamerule-value"), current,
+                text("worlds.gui.prompt.submit"), text("gui.cancel"),
                 submitted -> apply(viewer, ruleName, submitted),
                 () -> this.open(viewer));
     }
 
+    /** One click changes a rule: no question before it, but the old value and the way back in the chat after it. */
     private void apply(Player viewer, String ruleName, String value) {
-        WorldsGuiActions.runAction(ctx, viewer, WorldActionIds.SET_GAME_RULE,
-                new SetGameRuleInput(worldName, ruleName, value), () -> this.open(viewer));
+        ctx.undoable().<SetGameRuleInput, WorldChange>run(viewer, WorldActionIds.SET_GAME_RULE,
+                new SetGameRuleInput(worldName, ruleName, value),
+                change -> change.oldValue() == null || change.oldValue().equals(change.newValue()) ? null
+                        : new SetGameRuleInput(worldName, ruleName, change.oldValue()),
+                () -> this.open(viewer));
     }
 }

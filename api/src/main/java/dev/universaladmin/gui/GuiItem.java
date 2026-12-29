@@ -16,6 +16,10 @@ import org.bukkit.inventory.ItemStack;
  * A purely visual slot in a {@link GuiView} - no click behavior. Use
  * {@link GuiButton} instead for anything the viewer can interact with.
  * Immutable: building one never touches an already-open inventory.
+ *
+ * <p>What {@link #of} and {@link #playerHead} make are icons: since 2.5 their
+ * tooltip has only the given name and lore, none of the game's own lines. To
+ * show a real item with everything it says, use the constructor.
  */
 public record GuiItem(ItemStack itemStack) {
 
@@ -32,10 +36,10 @@ public record GuiItem(ItemStack itemStack) {
         stack.editMeta(meta -> {
             meta.displayName(name(name));
             if (!lore.isEmpty()) {
-                meta.lore(lore.stream().map(GuiItem::loreLine).toList());
+                meta.lore(GuiLore.fit(lore).stream().map(GuiItem::loreLine).toList());
             }
         });
-        return new GuiItem(stack);
+        return new GuiItem(IconTooltip.clean(stack));
     }
 
     /**
@@ -67,7 +71,8 @@ public record GuiItem(ItemStack itemStack) {
 
     /**
      * This item greyed out: a grey pane with the same name and, instead of
-     * the description, {@code reason}. See {@link GuiButton#against}.
+     * the description, {@code reason}. See {@link GuiButton#against} and
+     * {@link GuiButton#unavailable}.
      *
      * @since 2.3
      */
@@ -101,6 +106,31 @@ public record GuiItem(ItemStack itemStack) {
         stack.setData(DataComponentTypes.PROFILE, player instanceof Player online
                 ? ResolvableProfile.resolvableProfile(online.getPlayerProfile())
                 : ResolvableProfile.resolvableProfile().uuid(player.getUniqueId()).build());
+        return new GuiItem(stack);
+    }
+
+    /**
+     * This item with the glint of an enchanted one, or without it - what is
+     * switched on or selected right now.
+     *
+     * @since 2.5
+     */
+    public GuiItem glint(boolean glint) {
+        ItemStack stack = itemStack.clone();
+        // Not through the meta: on a head that would look the skin up again, see #playerHead.
+        stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, glint);
+        return new GuiItem(stack);
+    }
+
+    /**
+     * This item as a stack of {@code amount} - a number that can be read
+     * without pointing at it. Kept between 1 and the most the item stacks to.
+     *
+     * @since 2.5
+     */
+    public GuiItem amount(int amount) {
+        ItemStack stack = itemStack.clone();
+        stack.setAmount(Math.max(1, Math.min(stack.getMaxStackSize(), amount)));
         return new GuiItem(stack);
     }
 

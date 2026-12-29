@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
@@ -91,6 +92,11 @@ public final class WarningNotices implements ActionEventListener, NoticeSource {
 
     /** {@code receipt} for staff, below {@code key}; empty if there is nothing to say - one that was lifted unseen need not be seen any more. */
     public static String describe(NoticeReceipt receipt, Punishment warning, String key, MessageService messages, SettingsService settings) {
+        return describe(receipt, warning, key, messages, time -> ModerationFormat.instant(time, settings));
+    }
+
+    /** @param when how a time is written where this is shown */
+    public static String describe(NoticeReceipt receipt, Punishment warning, String key, MessageService messages, Function<Instant, String> when) {
         if (receipt == null || !receipt.seen() && !warning.isActiveAt(Instant.now())) {
             return "";
         }
@@ -98,7 +104,7 @@ public final class WarningNotices implements ActionEventListener, NoticeSource {
             return messages.get(MessageKey.of(key + ".waiting"));
         }
         return receipt.confirmed()
-                ? messages.get(MessageKey.of(key + ".confirmed"), ModerationFormat.instant(receipt.confirmedAt(), settings))
-                : messages.get(MessageKey.of(key + ".shown"), ModerationFormat.instant(receipt.seenAt(), settings));
+                ? messages.get(MessageKey.of(key + ".confirmed"), when.apply(receipt.confirmedAt()))
+                : messages.get(MessageKey.of(key + ".shown"), when.apply(receipt.seenAt()));
     }
 }

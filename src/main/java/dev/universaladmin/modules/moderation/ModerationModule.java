@@ -20,6 +20,7 @@ import dev.universaladmin.core.UniversalAdmin;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.ActionStatusToggle;
 import dev.universaladmin.gui.GuiGlass;
+import dev.universaladmin.gui.PlayerRecord;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -67,6 +68,8 @@ import dev.universaladmin.modules.moderation.gui.ModeratePlayerMenuEntry;
 import dev.universaladmin.modules.moderation.gui.ModerationGuiContext;
 import dev.universaladmin.modules.moderation.gui.ModerationHomePage;
 import dev.universaladmin.modules.moderation.gui.ModerationQuickEntry;
+import dev.universaladmin.modules.moderation.gui.PunishmentRecord;
+import dev.universaladmin.modules.moderation.gui.WatchUnseenEntry;
 import dev.universaladmin.modules.moderation.importing.AdvancedBanImporter;
 import dev.universaladmin.modules.moderation.importing.EssentialsImporter;
 import dev.universaladmin.modules.moderation.importing.ImportAction;
@@ -202,7 +205,9 @@ public final class ModerationModule implements Module {
         ServiceRegistry services = context.platform().services();
 
         PunishmentRepository repository = new JdbcPunishmentRepository(context.platform().storage().dataSource(), scheduler);
-        PunishmentService punishmentService = new PunishmentService(repository);
+        NetworkService network = context.platform().network();
+        PunishmentService punishmentService = new PunishmentService(repository,
+                () -> network.enabled() ? network.serverName() : null);
         services.register(PunishmentService.class, punishmentService);
 
         Optional<VanishVisibilityPolicy> existingVisibilityPolicy = services.get(VanishVisibilityPolicy.class);
@@ -226,7 +231,6 @@ public final class ModerationModule implements Module {
         context.resources().task(plugin.getServer().getScheduler().runTaskTimer(
                 plugin, vanishService::refreshViewers, VANISH_REFRESH_TICKS, VANISH_REFRESH_TICKS));
 
-        NetworkService network = context.platform().network();
         StaffModeSnapshotRepository staffModeSnapshotRepository = new JdbcStaffModeSnapshotRepository(
                 context.platform().storage().dataSource(), scheduler, () -> ScopeKeys.server(network));
         StaffToolItems toolItems = new StaffToolItems(plugin, messages);
@@ -281,9 +285,11 @@ public final class ModerationModule implements Module {
         PunishmentTemplateService templates = registerTemplates(context, punishmentService);
         Optional<PunishmentNoteRepository> punishmentNotes = punishmentNotes(context);
         ModerationGuiContext guiContext = registerGui(
-                context, punishmentService, vanishService, godmodeState, collisionState, staffModeState, templates, punishmentNotes);
+                context, punishmentService, vanishService, godmodeState, collisionState, staffModeState, templates, alts, punishmentNotes);
         ModerationQuickEntry.all(guiContext, freezeRuntimeState::isFrozen).forEach(context::registerPlayerMenuEntry);
         context.registerPlayerMenuEntry(ModerationQuickEntry.history(guiContext));
+        context.registerPlayerMenuEntry(new WatchUnseenEntry(guiContext));
+        context.registerService(PlayerRecord.class, new PunishmentRecord(guiContext));
 
         // StaffModeGuardListener needs the GUI context (Player Inspector/
         // Inventory Inspector open GUI pages) - registered after the context exists.
@@ -588,13 +594,14 @@ public final class ModerationModule implements Module {
     private ModerationGuiContext registerGui(
             ModuleContext context, PunishmentService punishmentService, VanishService vanishService,
             GodmodeState godmodeState, CollisionState collisionState, StaffModeState staffModeState,
-            PunishmentTemplateService templates, Optional<PunishmentNoteRepository> punishmentNotes) {
+            PunishmentTemplateService templates, AltService alts, Optional<PunishmentNoteRepository> punishmentNotes) {
         ModerationGuiContext guiContext = new ModerationGuiContext(
                 context.platform().guiFramework(), context.platform().messages(), context.platform().scheduler(),
                 punishmentService, context.platform().actionExecutor(), context.platform().settings(),
-                vanishService, godmodeState, collisionState, staffModeState, templates, context.platform().services(), punishmentNotes);
+                vanishService, godmodeState, collisionState, staffModeState, templates, context.platform().services(),
+                context.platform().playerMenu(), context.platform().network(), new IpBanReach(alts), punishmentNotes);
 
-        ModerationHomePage homePage = new ModerationHomePage(guiContext);
+        ModerationHomePage homePage = new ModerationHomePage(guiContext, context.platform().guiPages());
         context.platform().guiPages().register(homePage);
         context.resources().closeable(() -> context.platform().guiPages().unregister(ModerationHomePage.ID));
 
@@ -690,7 +697,7 @@ public final class ModerationModule implements Module {
 
         AltSupport.Context ctx = new AltSupport.Context(platform.guiFramework(), platform.messages(), platform.scheduler(),
                 platform.actionExecutor(), alts, platform.settings(), platform.notifications(), platform.network(),
-                platform.services().require(LoginGuard.class));
+                platform.services().require(LoginGuard.class), platform.services());
         context.registerPlayerMenuEntry(AltSupport.menuEntry(ctx));
         context.registerCommand(new AltSupport.AltsCommand(ctx));
         AltSupport.JoinListener listener = new AltSupport.JoinListener(ctx);

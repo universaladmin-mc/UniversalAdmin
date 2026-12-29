@@ -4,6 +4,7 @@ import dev.universaladmin.gui.GuiForm;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.performance.EntityClearFilter.Lasting;
+import dev.universaladmin.modules.performance.EntityGroup;
 import dev.universaladmin.modules.performance.PerformancePermissions;
 import dev.universaladmin.modules.performance.action.ClearEntitiesAction;
 import dev.universaladmin.modules.performance.action.ClearEntitiesInput;
@@ -29,7 +30,6 @@ import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.entity.Enemy;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -66,15 +66,7 @@ public final class ClearEntitiesTask extends CoreTaskKind {
             return switch (this) {
                 case ITEMS -> EnumSet.of(EntityType.ITEM);
                 case DROPS -> EnumSet.of(EntityType.ITEM, EntityType.EXPERIENCE_ORB, EntityType.ARROW, EntityType.SPECTRAL_ARROW);
-                case HOSTILE -> {
-                    Set<EntityType> hostile = EnumSet.noneOf(EntityType.class);
-                    for (EntityType type : EntityType.values()) {
-                        if (type.getEntityClass() != null && Enemy.class.isAssignableFrom(type.getEntityClass()) && !NEVER_BACK.contains(type)) {
-                            hostile.add(type);
-                        }
-                    }
-                    yield hostile;
-                }
+                case HOSTILE -> EntityGroup.MONSTERS.types();
                 case BOTH -> {
                     Set<EntityType> both = DROPS.types();
                     both.addAll(HOSTILE.types());
@@ -92,10 +84,6 @@ public final class ClearEntitiesTask extends CoreTaskKind {
 
     private static final int USUAL_WARNING = 30;
     private static final int LONGEST_WARNING = 300;
-    /** Bosses, monsters that belong to a structure, and somebody's future villager: once removed, they are gone for good. */
-    private static final Set<EntityType> NEVER_BACK = EnumSet.of(EntityType.ENDER_DRAGON, EntityType.WITHER, EntityType.ELDER_GUARDIAN,
-            EntityType.SHULKER, EntityType.PIGLIN_BRUTE, EntityType.EVOKER, EntityType.VINDICATOR,
-            EntityType.ZOMBIE_VILLAGER);
 
     private final Plugin plugin;
     private final NotificationService notifications;
