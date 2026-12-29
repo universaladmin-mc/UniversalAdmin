@@ -12,7 +12,7 @@ import dev.universaladmin.gui.GuiPage;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiSession;
-import dev.universaladmin.gui.PlayerProfiles;
+import dev.universaladmin.gui.PlayerTools;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.chat.protection.ProtectionRule;
@@ -124,7 +124,7 @@ final class ViolationListPage extends AbstractListGuiPage<Violation> {
             return;
         }
         // Opened as a page of its own, so that "back" leads here again.
-        ctx.services().get(PlayerProfiles.class).ifPresent(profiles -> context.open(new GuiPage() {
+        ctx.services().get(PlayerTools.class).ifPresent(players -> context.open(new GuiPage() {
             @Override
             public GuiPageId id() {
                 return PROFILE;
@@ -132,7 +132,7 @@ final class ViolationListPage extends AbstractListGuiPage<Violation> {
 
             @Override
             public void open(Player viewer) {
-                profiles.openProfile(viewer, new PlayerRef(violation.playerId(), violation.playerName()));
+                players.openProfile(viewer, new PlayerRef(violation.playerId(), violation.playerName()));
             }
         }));
     }

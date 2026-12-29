@@ -378,7 +378,6 @@ moderation:
     not-muted: "<red>That player has no active mute."
     not-frozen: "<red>That player is not frozen."
     warn-not-found: "<red>That warning no longer exists."
-    policy-denied: "<red>You are not allowed to punish that player."
     staffmode-already-active: "<red>You are already in staff mode."
     staffmode-not-active: "<red>You are not in staff mode."
     staffmode-no-snapshot: "<red>That player has no pending staff-mode snapshot to recover."
@@ -888,6 +887,24 @@ performance:
 audit:
   entry:
     core:
+      backups-create:
+        title: "Inventory backup"
+        text: "{0} backed up the inventory of {1}"
+      backups-restore:
+        title: "Inventory restored"
+        text: "{0} restored backup #{2} of {1} ({3})"
+      backups-restore-cancel:
+        title: "Restore cancelled"
+        text: "{0} called off restoring backup #{2} of {1}"
+      backups-restore-waiting:
+        title: "Restore delivered"
+        text: "{1} got backup #{2} ({3}), restored by {4}"
+      backups-take-item:
+        title: "Item from a backup"
+        text: "{0} gave {1} {3}x {4} from backup #{2}"
+      backups-teleport:
+        title: "To a backup"
+        text: "{0} went to where backup #{2} of {1} was taken"
       chat-clear:
         title: "Chat cleared"
         text: "{0} cleared the chat"
@@ -1673,6 +1690,21 @@ commands:
   unnick:
     usage: "[player]"
     description: "Ends a nick - yours or, with permission, another player's."
+  backup:
+    usage: "<player>"
+    description: "Backs up what a player carries right now."
+  backups:
+    usage: "[player]"
+    description: "Shows the inventory backups of a player, or the latest of everybody."
+    none: "<gray>There are no backups of <white>{0}</white> yet."
+    header: "<blue>Backups of <white>{0}</white> <gray>(the newest {1}):"
+    entry: "<gray>#{0} <white>{1}</white> · {2} ago · {3} · <white>{4}</white> item(s) in {5} slot(s)"
+    waiting: "<yellow>Backup <white>#{0}</white> is waiting to be restored <gray>(by {1})</gray>."
+  restore:
+    usage: "<player> [id|last|death] [all|inventory|enderchest|xp]"
+    description: "Gives a player an inventory backup back; without an id, shows which there are."
+    none: "<red>There is no such backup of <white>{0}</white> <gray>({1})</gray>."
+    again: "<yellow>Backup <white>#{0}</white> was already restored by <white>{1}</white>, {2} ago. Add <white>confirm</white> to give it out again."
 
 # Main menu labels for each module. Extensions may add their own under
 # menu.<namespace>.<module>.name/description.
@@ -1681,6 +1713,9 @@ menu:
     reports:
       name: "<gold>Reports"
       description: "<gray>Player reports - claim, resolve, teleport."
+    backups:
+      name: "<blue>Inventory backups"
+      description: "<gray>Give players back what they lost."
     chat:
       name: "<aqua>Chat"
       description: "<gray>Staff chat, chat lock, slow mode, clear chat, chat protection."
@@ -1724,6 +1759,41 @@ settings:
       retention-days:
         name: "Keep audit log for"
         description: "Days of audit log to keep. 0: forever."
+    backups:
+      interval:
+        name: "Regular backups"
+        description: "Also back up everybody who is online this often, if something changed (0s: off, otherwise at least 1m)."
+      keep-days:
+        name: "Keep for days"
+        description: "Backups older than this are deleted (0: only the limits per player count)."
+      keep:
+        death:
+          name: "Backups: death"
+          description: "How many are kept per player (0: none are taken)."
+        quit:
+          name: "Backups: leaving"
+          description: "How many are kept per player (0: none are taken)."
+        join:
+          name: "Backups: joining"
+          description: "How many are kept per player (0: none are taken)."
+        world-change:
+          name: "Backups: changing worlds"
+          description: "How many are kept per player (0: none are taken)."
+        interval:
+          name: "Backups: regular"
+          description: "How many are kept per player (0: none are taken)."
+        before-clear:
+          name: "Backups: before clearing"
+          description: "Before staff clear an inventory: how many are kept per player (0: none are taken)."
+        before-staff-mode:
+          name: "Backups: before staff mode"
+          description: "How many are kept per player (0: none are taken)."
+        before-restore:
+          name: "Backups: before a restore"
+          description: "They undo a wrong restore: how many are kept per player (0: none are taken)."
+        manual:
+          name: "Backups: taken by hand"
+          description: "How many are kept per player."
     chat:
       clear-lines:
         name: "Lines when clearing chat"
@@ -2062,6 +2132,9 @@ settings:
       audit:
         name: "Module: Audit log"
         description: "Switch the module on or off (takes effect after a restart)."
+      backups:
+        name: "Module: Inventory backups"
+        description: "Switch the module on or off (takes effect after a restart)."
       chat:
         name: "Module: Chat"
         description: "Switch the module on or off (takes effect after a restart)."
@@ -2291,6 +2364,143 @@ reports:
   teleported-target: "<gray>Teleported to <white>{1}</white> <dark_gray>(report #{0} · {2})</dark_gray>."
   teleported-location: "<gray>Teleported to where report <white>#{0}</white> about <white>{1}</white> was made <dark_gray>({2})</dark_gray>."
   teleported-remote: "<gray>Sending you to <aqua>{2}</aqua> for report <white>#{0}</white> about <white>{1}</white>..."
+
+backups:
+  cause:
+    death: "Death"
+    quit: "Left the server"
+    join: "Joined"
+    world-change: "Changed worlds"
+    interval: "Interval"
+    before-clear: "Before the inventory was cleared"
+    before-staff-mode: "Before staff mode"
+    before-restore: "Before a restore"
+    manual: "Taken by hand"
+  # Used inside other texts: "Backup #12 (everything) ..."
+  scope:
+    everything: "everything"
+    inventory: "inventory"
+    ender-chest: "ender chest"
+    experience: "experience"
+  result:
+    created: "<green>Backed up the inventory of <white>{1}</white> as <white>#{0}</white>."
+    restored: "<green>Restored backup <white>#{0}</white> <gray>({2})</gray> for <white>{1}</white>."
+    restored-undo: "<green>Restored backup <white>#{0}</white> <gray>({2})</gray> for <white>{1}</white>. <gray>What they carried before is backup <white>#{3}</white>."
+    restored-partly: "<yellow>Restored backup <white>#{0}</white> <gray>({2})</gray> for <white>{1}</white>, but <white>{3}</white> item(s) cannot be read on this server and are missing."
+    waiting-join: "<yellow><white>{1}</white> is not online. They get backup <white>#{0}</white> <gray>({2})</gray> when they join."
+    waiting-server: "<yellow><white>{1}</white> gets backup <white>#{0}</white> <gray>({2})</gray> on <aqua>{3}</aqua> - at once if they are there, otherwise when they join it."
+    waiting-respawn: "<yellow><white>{1}</white> is on the death screen. They get backup <white>#{0}</white> <gray>({2})</gray> as soon as they respawn."
+    waiting-staff-mode: "<yellow><white>{1}</white> is in staff mode. They get backup <white>#{0}</white> <gray>({2})</gray> as soon as they leave it."
+    cancelled: "<gray>Backup <white>#{0}</white> will not be restored for <white>{1}</white>."
+    item-given: "<green>Gave <white>{0}</white> <white>{1}x {2}</white>."
+    teleported: "<gray>Teleported to where backup <white>#{0}</white> was taken <dark_gray>({1})</dark_gray>."
+    teleported-server: "<gray>Sending you to <aqua>{1}</aqua>, where backup <white>#{0}</white> was taken..."
+  action:
+    not-found: "<red>There is no backup <white>#{0}</white> of this player."
+    unchanged: "<yellow>Nothing changed: backup <white>#{1}</white> already holds what <white>{0}</white> carries."
+    empty: "<yellow><white>{0}</white> carries nothing that could be backed up."
+    offline: "<red><white>{0}</white> is not online on this server."
+    dead: "<red><white>{0}</white> is on the death screen."
+    staff-mode: "<red><white>{0}</white> is in staff mode - their own inventory was backed up when they entered it."
+    unreadable: "<red>The items of backup <white>#{0}</white> cannot be read on this server."
+    already-waiting: "<red>Backup <white>#{1}</white> is already waiting for <white>{0}</white> <gray>(by {2})</gray>. Cancel that restore first."
+    not-waiting: "<yellow>No restore is waiting for <white>{0}</white> any more."
+    restored-meanwhile: "<red><white>{1}</white> just restored backup <white>#{0}</white>. Look at it again before you give it out twice."
+    busy: "<red>Another restore for <white>{0}</white> is running right now."
+    unsteady: "<red>The inventory of <white>{0}</white> keeps changing, so nothing was restored. Please try again."
+    other-server: "<red>Backup <white>#{0}</white> is from <aqua>{1}</aqua>. Single items can only be handed out there."
+    no-room: "<red><white>{0}</white> has no room for that item."
+    no-place: "<red>Backup <white>#{0}</white> has no place you can teleport to, or its world is not loaded."
+    void: "<red>Backup <white>#{0}</white> was taken in the void. Switch flying on first."
+  notify:
+    player:
+      everything: "<green>The team gave you back what you had <white>{0}</white> ago."
+      inventory: "<green>The team gave you back the inventory you had <white>{0}</white> ago."
+      ender-chest: "<green>The team gave you back the ender chest you had <white>{0}</white> ago."
+      experience: "<green>The team gave you back the experience you had <white>{0}</white> ago."
+    staff-applied: "<green>Backup <white>#{0}</white> reached <white>{1}</white>."
+  gui:
+    profile-button: "<blue>Inventory backups"
+    profile-button-hint: "<gray>See what they had, and give it back"
+    field:
+      time: "<gray>When: <white>{0} ago</white> <dark_gray>({1})</dark_gray>"
+      place: "<gray>Where: <white>{0}</white> {1}, {2}, {3}"
+      world: "<gray>Where: <white>{0}"
+      server: "<gray>Server: <aqua>{0}"
+      items: "<gray>Items: <white>{0}</white> in {1} slot(s)"
+      items-none: "<gray>Items: <white>none"
+      ender-chest: "<gray>Ender chest: <white>{0}</white> slot(s)"
+      level: "<gray>Level: <white>{0}"
+      condition: "<gray>Health: <white>{0}</white>, food: <white>{1}"
+      death: "<gray>Death: <white>{0}"
+      killer: "<gray>Killed by: <white>{0}"
+      taken-by: "<gray>By: <white>{0}"
+    warning:
+      kept: "<yellow>⚠ They kept their inventory at this death."
+      taken: "<yellow>⚠ Nothing dropped: another plugin took the items (a grave?)."
+      creative: "<yellow>⚠ They were in creative mode."
+      restored: "<yellow>⚠ Already restored by <white>{0}</white>, {1} ago."
+    list:
+      title: "<blue><bold>Inventory backups"
+      title-of: "<blue>Backups of {0}"
+      entry: "<gold>#{0} "
+      entry-of: "<gold>#{0} {1} <gray>- "
+      open-hint: "<dark_gray>Click to look inside"
+      filter: "<white>Show"
+      filter-all: "Everything"
+      filter-selected: "<green>» "
+      filter-other: "<dark_gray>  "
+      filter-hint: "<dark_gray>Click: next · right-click: previous"
+      create: "<green>Back up now"
+      create-hint: "<gray>Stores what {0} carries right now"
+    detail:
+      title: "<blue>{0} <gray>#{1}"
+      title-ender-chest: "<blue>{0} <gray>#{1} - ender chest"
+      tab-inventory: "<white>Inventory"
+      tab-ender-chest: "<white>Ender chest"
+      teleport: "<light_purple>Teleport there"
+      teleport-hint: "<gray>To where the backup was taken"
+      parts: "<yellow>Restore a part..."
+      parts-hint: "<gray>Only inventory, ender chest or experience"
+      restore: "<green><bold>Restore everything"
+      take-hint: "<yellow>Click: give {0} a copy"
+      unreadable: "<red>These items cannot be read on this server"
+      unreadable-hint: "<gray>The log says why. Other backups are not affected."
+      item-unreadable: "<red>Unreadable item"
+      item-unreadable-hint: "<gray>It exists, but this server cannot read it"
+      empty:
+        helmet: "<gray>No helmet"
+        chestplate: "<gray>No chestplate"
+        leggings: "<gray>No leggings"
+        boots: "<gray>No boots"
+        offhand: "<gray>Nothing in the offhand"
+    parts:
+      title: "<blue>Restore a part of #{1}"
+      inventory: "<yellow>Only the inventory"
+      ender-chest: "<yellow>Only the ender chest"
+      experience: "<yellow>Only the experience"
+      here: "<yellow>Everything, but on this server"
+      here-hint: "<gray>If inventories are shared between the servers"
+    restore:
+      title: "<red>Restore #{1} for {0}?"
+      replaces:
+        everything: "<gray>Replaces inventory, armor, ender chest and experience"
+        inventory: "<gray>Replaces inventory, armor and offhand"
+        ender-chest: "<gray>Replaces the ender chest"
+        experience: "<gray>Replaces level and experience"
+      unreadable: "<red>{0} item(s) cannot be read and will be missing"
+      when-now: "<gray>Right now"
+      when-join: "<gray>They are offline: when they join"
+      when-server: "<gray>On <aqua>{0}</aqua>, as soon as they are there"
+      undo: "<gray>What they carry now is backed up first"
+      no-undo: "<red>What they carry now is lost (backups.keep.before-restore is 0)"
+    waiting:
+      title: "<yellow>A restore is waiting"
+      what: "<gray>Backup <white>#{0}</white> ({1})"
+      who: "<gray>By <white>{0}</white>, {1} ago"
+      until: "<gray>Happens as soon as they can get it"
+      until-server: "<gray>Happens as soon as they are on <aqua>{0}"
+      cancel-hint: "<red>Click to cancel it"
 
 nick:
   audit:

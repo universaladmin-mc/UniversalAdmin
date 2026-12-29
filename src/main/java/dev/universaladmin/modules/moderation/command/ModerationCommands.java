@@ -57,7 +57,7 @@ import org.bukkit.entity.Player;
  * Every {@code /admin} subcommand of the Moderation module. Each one only
  * parses arguments and runs the module's existing actions through
  * {@link CommandInvocation#run} - the same actions the GUI wizard uses, so
- * authorization, policy checks, enforcement and audit are identical whichever
+ * authorization, guards, enforcement and audit are identical whichever
  * frontend issued the punishment.
  */
 public final class ModerationCommands {

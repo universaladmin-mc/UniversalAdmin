@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2.0.0). Builds on [ADR 0018](0018-punishment-templates.md),
+Accepted (2.2.0). Builds on [ADR 0018](0018-punishment-templates.md),
 [ADR 0023](0023-dialog-forms.md) and [ADR 0025](0025-nick-system.md).
 
 ## Context
@@ -110,7 +110,7 @@ new one. Later options that affect players belong on the same list.
 
 - A server needs no second plugin for the chat; staff see violations next to
   reports and punishments.
-- Updating to 2.0.0 changes nothing for players. The price is that owners who
+- Updating to 2.2.0 changes nothing for players. The price is that owners who
   read neither console, menu nor changelog never learn that it exists.
 - Two servers with the same version can differ in `chat.protection.enabled`
   without anybody having changed it; `/admin filter` says which it is.

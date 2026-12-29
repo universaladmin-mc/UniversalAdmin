@@ -103,6 +103,7 @@ modules:
   reports: true
   chat: true
   nick: true
+  backups: true
   server: true
   worlds: true
   whitelist: true
@@ -338,6 +339,32 @@ nick:
   # Accounts whose skins /nick random picks from. Empty: players keep their
   # own skin.
   random-skins: [MHF_Steve, MHF_Alex]
+
+backups:
+  # When the inventory of a player is backed up, and how many backups of each
+  # kind are kept per player. 0 = never take one. Staff look at them and give
+  # them back on the player's profile or with /admin backups <player>.
+  keep:
+    death: 30
+    quit: 10
+    join: 10
+    world-change: 10
+    # Every "interval" below.
+    interval: 10
+    # Before staff clear an inventory with UniversalAdmin.
+    before-clear: 10
+    # Before a player enters staff mode.
+    before-staff-mode: 5
+    # Before a backup is restored: what the player carried until then, so a
+    # wrong restore can be undone. With 0 it is lost.
+    before-restore: 10
+    # Taken with /admin backup <player>.
+    manual: 20
+  # Also back up everybody who is online this often, if something changed,
+  # e.g. 10m. 0s = off, otherwise at least 1m.
+  interval: 0s
+  # Delete backups after this many days. 0 = only the limits above count.
+  keep-days: 30
 
 server:
   countdown:

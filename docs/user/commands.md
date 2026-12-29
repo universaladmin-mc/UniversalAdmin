@@ -126,6 +126,17 @@ Staff can also start a chat message with `#` to send it to staff chat
 
 Details: [Nick](modules/nick.md).
 
+## Inventory backups
+
+| Command | Shortcut | Permission | What it does |
+|---|---|---|---|
+| `/admin backups [player]` | `/invbackups` | `backups.view` | The backups of a player, or the newest of everybody (console: a list) |
+| `/admin backup <player>` | - | `backups.create` | Back up what a player carries right now |
+| `/admin restore <player> [id\|last\|death] [all\|inventory\|enderchest\|xp]` | - | `backups.restore` | Give a backup back - at once, or when they join; without an id: show which there are |
+
+A backup that was restored before needs `confirm` at the end. Details:
+[Inventory backups](modules/backups.md).
+
 ## Server
 
 | Command | Shortcut | Permission | What it does |

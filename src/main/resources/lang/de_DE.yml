@@ -375,7 +375,6 @@ moderation:
     not-muted: "<red>Dieser Spieler ist nicht stummgeschaltet."
     not-frozen: "<red>Dieser Spieler ist nicht eingefroren."
     warn-not-found: "<red>Diese Verwarnung existiert nicht mehr."
-    policy-denied: "<red>Du darfst diesen Spieler nicht bestrafen."
     staffmode-already-active: "<red>Du befindest dich bereits im Staff-Modus."
     staffmode-not-active: "<red>Du befindest dich nicht im Staff-Modus."
     staffmode-no-snapshot: "<red>Für diesen Spieler gibt es keinen wiederherzustellenden Staff-Modus-Snapshot."
@@ -885,6 +884,24 @@ performance:
 audit:
   entry:
     core:
+      backups-create:
+        title: "Inventar gesichert"
+        text: "{0} hat das Inventar von {1} gesichert"
+      backups-restore:
+        title: "Inventar wiederhergestellt"
+        text: "{0} hat Sicherung #{2} von {1} wiederhergestellt ({3})"
+      backups-restore-cancel:
+        title: "Wiederherstellung abgebrochen"
+        text: "{0} hat die Wiederherstellung von Sicherung #{2} für {1} abgebrochen"
+      backups-restore-waiting:
+        title: "Wiederherstellung angekommen"
+        text: "{1} hat Sicherung #{2} ({3}) bekommen, wiederhergestellt von {4}"
+      backups-take-item:
+        title: "Gegenstand aus Sicherung"
+        text: "{0} hat {1} {3}x {4} aus Sicherung #{2} gegeben"
+      backups-teleport:
+        title: "Zu einer Sicherung"
+        text: "{0} hat sich zum Ort von Sicherung #{2} von {1} teleportiert"
       chat-clear:
         title: "Chat geleert"
         text: "{0} hat den Chat geleert"
@@ -1670,6 +1687,21 @@ commands:
   unnick:
     usage: "[spieler]"
     description: "Beendet einen Nick - deinen oder, mit Berechtigung, den eines anderen Spielers."
+  backup:
+    usage: "<spieler>"
+    description: "Sichert, was ein Spieler gerade bei sich trägt."
+  backups:
+    usage: "[spieler]"
+    description: "Zeigt die Inventar-Sicherungen eines Spielers oder die neuesten von allen."
+    none: "<gray>Von <white>{0}</white> gibt es noch keine Sicherungen."
+    header: "<blue>Sicherungen von <white>{0}</white> <gray>(die neuesten {1}):"
+    entry: "<gray>#{0} <white>{1}</white> · vor {2} · {3} · Gegenstände: <white>{4}</white> (Plätze: {5})"
+    waiting: "<yellow>Sicherung <white>#{0}</white> wartet auf die Wiederherstellung <gray>(von {1})</gray>."
+  restore:
+    usage: "<spieler> [id|last|death] [all|inventory|enderchest|xp]"
+    description: "Gibt einem Spieler eine Inventar-Sicherung zurück; ohne ID zeigt es, welche es gibt."
+    none: "<red>So eine Sicherung gibt es von <white>{0}</white> nicht <gray>({1})</gray>."
+    again: "<yellow>Sicherung <white>#{0}</white> hat <white>{1}</white> schon vor {2} wiederhergestellt. Mit <white>confirm</white> am Ende gibst du sie noch einmal aus."
 
 # Hauptmenü-Beschriftungen der Module. Erweiterungen können eigene unter
 # menu.<namespace>.<modul>.name/description ergänzen.
@@ -1678,6 +1710,9 @@ menu:
     reports:
       name: "<gold>Meldungen"
       description: "<gray>Spieler-Meldungen - übernehmen, erledigen, hinteleportieren."
+    backups:
+      name: "<blue>Inventar-Sicherungen"
+      description: "<gray>Spielern zurückgeben, was sie verloren haben."
     chat:
       name: "<aqua>Chat"
       description: "<gray>Team-Chat, Chat sperren, Slowmode, Chat leeren, Chatschutz."
@@ -1721,6 +1756,41 @@ settings:
       retention-days:
         name: "Audit-Log behalten"
         description: "Tage, die das Audit-Log behält. 0: für immer."
+    backups:
+      interval:
+        name: "Regelmäßige Sicherungen"
+        description: "Sichert zusätzlich alle, die online sind, in diesem Abstand, wenn sich etwas geändert hat (0s: aus, sonst mindestens 1m)."
+      keep-days:
+        name: "Aufbewahrung in Tagen"
+        description: "Ältere Sicherungen werden gelöscht (0: nur die Obergrenzen pro Spieler zählen)."
+      keep:
+        death:
+          name: "Sicherungen: Tod"
+          description: "Wie viele pro Spieler bleiben (0: es werden keine gemacht)."
+        quit:
+          name: "Sicherungen: Verlassen"
+          description: "Wie viele pro Spieler bleiben (0: es werden keine gemacht)."
+        join:
+          name: "Sicherungen: Beitritt"
+          description: "Wie viele pro Spieler bleiben (0: es werden keine gemacht)."
+        world-change:
+          name: "Sicherungen: Weltwechsel"
+          description: "Wie viele pro Spieler bleiben (0: es werden keine gemacht)."
+        interval:
+          name: "Sicherungen: regelmäßig"
+          description: "Wie viele pro Spieler bleiben (0: es werden keine gemacht)."
+        before-clear:
+          name: "Sicherungen: vor dem Leeren"
+          description: "Bevor das Team ein Inventar leert: wie viele pro Spieler bleiben (0: es werden keine gemacht)."
+        before-staff-mode:
+          name: "Sicherungen: vor dem Staff-Modus"
+          description: "Wie viele pro Spieler bleiben (0: es werden keine gemacht)."
+        before-restore:
+          name: "Sicherungen: vor einer Wiederherstellung"
+          description: "Damit lässt sich eine falsche Wiederherstellung rückgängig machen: wie viele pro Spieler bleiben (0: es werden keine gemacht)."
+        manual:
+          name: "Sicherungen: von Hand"
+          description: "Wie viele pro Spieler bleiben."
     chat:
       clear-lines:
         name: "Zeilen beim Chat leeren"
@@ -2059,6 +2129,9 @@ settings:
       audit:
         name: "Modul: Audit-Log"
         description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+      backups:
+        name: "Modul: Inventar-Sicherungen"
+        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
       chat:
         name: "Modul: Chat"
         description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
@@ -2288,6 +2361,143 @@ reports:
   teleported-target: "<gray>Zu <white>{1}</white> teleportiert <dark_gray>(Report #{0} · {2})</dark_gray>."
   teleported-location: "<gray>Zum Ort von Report <white>#{0}</white> über <white>{1}</white> teleportiert <dark_gray>({2})</dark_gray>."
   teleported-remote: "<gray>Du wirst für Meldung <white>#{0}</white> über <white>{1}</white> zu <aqua>{2}</aqua> geschickt..."
+
+backups:
+  cause:
+    death: "Tod"
+    quit: "Server verlassen"
+    join: "Beigetreten"
+    world-change: "Welt gewechselt"
+    interval: "Regelmäßig"
+    before-clear: "Vor dem Leeren des Inventars"
+    before-staff-mode: "Vor dem Staff-Modus"
+    before-restore: "Vor einer Wiederherstellung"
+    manual: "Von Hand"
+  # Steht in anderen Texten: "Sicherung #12 (alles) ..."
+  scope:
+    everything: "alles"
+    inventory: "Inventar"
+    ender-chest: "Endertruhe"
+    experience: "Erfahrung"
+  result:
+    created: "<green>Inventar von <white>{1}</white> als <white>#{0}</white> gesichert."
+    restored: "<green>Sicherung <white>#{0}</white> <gray>({2})</gray> für <white>{1}</white> wiederhergestellt."
+    restored-undo: "<green>Sicherung <white>#{0}</white> <gray>({2})</gray> für <white>{1}</white> wiederhergestellt. <gray>Der Stand davor ist Sicherung <white>#{3}</white>."
+    restored-partly: "<yellow>Sicherung <white>#{0}</white> <gray>({2})</gray> für <white>{1}</white> wiederhergestellt, aber <white>{3}</white> Gegenstand/Gegenstände kann dieser Server nicht lesen - sie fehlen."
+    waiting-join: "<yellow><white>{1}</white> ist nicht online und bekommt Sicherung <white>#{0}</white> <gray>({2})</gray> beim nächsten Beitritt."
+    waiting-server: "<yellow><white>{1}</white> bekommt Sicherung <white>#{0}</white> <gray>({2})</gray> auf <aqua>{3}</aqua> - sofort, falls dort online, sonst beim nächsten Beitritt."
+    waiting-respawn: "<yellow><white>{1}</white> ist gerade tot und bekommt Sicherung <white>#{0}</white> <gray>({2})</gray> nach dem Wiederbeleben."
+    waiting-staff-mode: "<yellow><white>{1}</white> ist im Staff-Modus und bekommt Sicherung <white>#{0}</white> <gray>({2})</gray> nach dem Verlassen."
+    cancelled: "<gray>Sicherung <white>#{0}</white> wird für <white>{1}</white> nicht mehr wiederhergestellt."
+    item-given: "<green><white>{0}</white> hat <white>{1}x {2}</white> bekommen."
+    teleported: "<gray>Zum Ort von Sicherung <white>#{0}</white> teleportiert <dark_gray>({1})</dark_gray>."
+    teleported-server: "<gray>Du wirst zu <aqua>{1}</aqua> geschickt, dem Ort von Sicherung <white>#{0}</white>..."
+  action:
+    not-found: "<red>Es gibt keine Sicherung <white>#{0}</white> von diesem Spieler."
+    unchanged: "<yellow>Nichts Neues: Sicherung <white>#{1}</white> enthält schon alles, was <white>{0}</white> bei sich trägt."
+    empty: "<yellow><white>{0}</white> trägt nichts bei sich, was man sichern könnte."
+    offline: "<red><white>{0}</white> ist auf diesem Server nicht online."
+    dead: "<red><white>{0}</white> ist gerade tot."
+    staff-mode: "<red><white>{0}</white> ist im Staff-Modus - das eigene Inventar wurde beim Betreten gesichert."
+    unreadable: "<red>Dieser Server kann die Gegenstände von Sicherung <white>#{0}</white> nicht lesen."
+    already-waiting: "<red>Für <white>{0}</white> wartet schon Sicherung <white>#{1}</white> <gray>(von {2})</gray>. Brich diese Wiederherstellung zuerst ab."
+    not-waiting: "<yellow>Für <white>{0}</white> wartet keine Wiederherstellung mehr."
+    restored-meanwhile: "<red><white>{1}</white> hat Sicherung <white>#{0}</white> gerade wiederhergestellt. Sieh sie dir noch einmal an, bevor es alles doppelt gibt."
+    busy: "<red>Für <white>{0}</white> läuft gerade schon eine Wiederherstellung."
+    unsteady: "<red>Das Inventar von <white>{0}</white> ändert sich ständig, deshalb wurde nichts wiederhergestellt. Bitte versuche es noch einmal."
+    other-server: "<red>Sicherung <white>#{0}</white> stammt von <aqua>{1}</aqua>. Einzelne Gegenstände kannst du nur dort vergeben."
+    no-room: "<red><white>{0}</white> hat keinen Platz für diesen Gegenstand."
+    no-place: "<red>Sicherung <white>#{0}</white> hat keinen Ort, zu dem du dich teleportieren kannst, oder die Welt ist nicht geladen."
+    void: "<red>Sicherung <white>#{0}</white> stammt aus der Leere. Schalte zuerst Fliegen ein."
+  notify:
+    player:
+      everything: "<green>Das Team hat dir zurückgegeben, was du vor <white>{0}</white> hattest."
+      inventory: "<green>Das Team hat dir dein Inventar von vor <white>{0}</white> zurückgegeben."
+      ender-chest: "<green>Das Team hat dir deine Endertruhe von vor <white>{0}</white> zurückgegeben."
+      experience: "<green>Das Team hat dir deine Erfahrung von vor <white>{0}</white> zurückgegeben."
+    staff-applied: "<green>Sicherung <white>#{0}</white> ist bei <white>{1}</white> angekommen."
+  gui:
+    profile-button: "<blue>Inventar-Sicherungen"
+    profile-button-hint: "<gray>Ansehen und zurückgeben, was verloren ging"
+    field:
+      time: "<gray>Wann: <white>vor {0}</white> <dark_gray>({1})</dark_gray>"
+      place: "<gray>Wo: <white>{0}</white> {1}, {2}, {3}"
+      world: "<gray>Wo: <white>{0}"
+      server: "<gray>Server: <aqua>{0}"
+      items: "<gray>Gegenstände: <white>{0}</white> (Plätze: {1})"
+      items-none: "<gray>Gegenstände: <white>keine"
+      ender-chest: "<gray>Endertruhe: <white>{0}</white> belegt"
+      level: "<gray>Level: <white>{0}"
+      condition: "<gray>Leben: <white>{0}</white>, Hunger: <white>{1}"
+      death: "<gray>Tod: <white>{0}"
+      killer: "<gray>Getötet von: <white>{0}"
+      taken-by: "<gray>Von: <white>{0}"
+    warning:
+      kept: "<yellow>⚠ Das Inventar blieb bei diesem Tod erhalten."
+      taken: "<yellow>⚠ Nichts fiel zu Boden: ein anderes Plugin hat die Gegenstände (ein Grab?)."
+      creative: "<yellow>⚠ Das war im Kreativmodus."
+      restored: "<yellow>⚠ Schon wiederhergestellt von <white>{0}</white>, vor {1}."
+    list:
+      title: "<blue><bold>Inventar-Sicherungen"
+      title-of: "<blue>Sicherungen von {0}"
+      entry: "<gold>#{0} "
+      entry-of: "<gold>#{0} {1} <gray>- "
+      open-hint: "<dark_gray>Klicken zum Hineinsehen"
+      filter: "<white>Anzeige"
+      filter-all: "Alles"
+      filter-selected: "<green>» "
+      filter-other: "<dark_gray>  "
+      filter-hint: "<dark_gray>Klick: weiter · Rechtsklick: zurück"
+      create: "<green>Jetzt sichern"
+      create-hint: "<gray>Speichert, was {0} gerade bei sich trägt"
+    detail:
+      title: "<blue>{0} <gray>#{1}"
+      title-ender-chest: "<blue>{0} <gray>#{1} - Endertruhe"
+      tab-inventory: "<white>Inventar"
+      tab-ender-chest: "<white>Endertruhe"
+      teleport: "<light_purple>Dorthin teleportieren"
+      teleport-hint: "<gray>An den Ort der Sicherung"
+      parts: "<yellow>Einen Teil wiederherstellen..."
+      parts-hint: "<gray>Nur Inventar, Endertruhe oder Erfahrung"
+      restore: "<green><bold>Alles wiederherstellen"
+      take-hint: "<yellow>Klick: {0} eine Kopie geben"
+      unreadable: "<red>Dieser Server kann diese Gegenstände nicht lesen"
+      unreadable-hint: "<gray>Der Grund steht im Log. Andere Sicherungen sind nicht betroffen."
+      item-unreadable: "<red>Nicht lesbarer Gegenstand"
+      item-unreadable-hint: "<gray>Er ist da, aber dieser Server kann ihn nicht lesen"
+      empty:
+        helmet: "<gray>Kein Helm"
+        chestplate: "<gray>Kein Brustpanzer"
+        leggings: "<gray>Keine Hose"
+        boots: "<gray>Keine Stiefel"
+        offhand: "<gray>Nichts in der Zweithand"
+    parts:
+      title: "<blue>Teil von #{1} wiederherstellen"
+      inventory: "<yellow>Nur das Inventar"
+      ender-chest: "<yellow>Nur die Endertruhe"
+      experience: "<yellow>Nur die Erfahrung"
+      here: "<yellow>Alles, aber auf diesem Server"
+      here-hint: "<gray>Falls sich die Server ein Inventar teilen"
+    restore:
+      title: "<red>#{1} für {0} wiederherstellen?"
+      replaces:
+        everything: "<gray>Ersetzt Inventar, Rüstung, Endertruhe und Erfahrung"
+        inventory: "<gray>Ersetzt Inventar, Rüstung und Zweithand"
+        ender-chest: "<gray>Ersetzt die Endertruhe"
+        experience: "<gray>Ersetzt Level und Erfahrung"
+      unreadable: "<red>{0} Gegenstand/Gegenstände sind nicht lesbar und fehlen dann"
+      when-now: "<gray>Sofort"
+      when-join: "<gray>Nicht online: beim nächsten Beitritt"
+      when-server: "<gray>Auf <aqua>{0}</aqua>, sobald der Spieler dort ist"
+      undo: "<gray>Der jetzige Stand wird vorher gesichert"
+      no-undo: "<red>Der jetzige Stand geht verloren (backups.keep.before-restore ist 0)"
+    waiting:
+      title: "<yellow>Eine Wiederherstellung wartet"
+      what: "<gray>Sicherung <white>#{0}</white> ({1})"
+      who: "<gray>Von <white>{0}</white>, vor {1}"
+      until: "<gray>Passiert, sobald es möglich ist"
+      until-server: "<gray>Passiert, sobald der Spieler auf <aqua>{0}</aqua> ist"
+      cancel-hint: "<red>Klicken zum Abbrechen"
 
 nick:
   audit:

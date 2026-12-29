@@ -89,7 +89,7 @@ class LanguageFilesTest {
             int known = 0;
             int total = 0;
             for (String key : bundled.getKeys(true)) {
-                // Newer texts are not in it: no server ever had them in a full copy (ADR 0026).
+                // Texts added since are not in it and never have to be (ADR 0026).
                 if (bundled.isString(key) && history.containsKey(key)) {
                     total++;
                     if (history.get(key).contains(LanguageFiles.digest(bundled.getString(key)))) {
@@ -97,8 +97,8 @@ class LanguageFilesTest {
                     }
                 }
             }
-            // Texts reworded since then are not in it either - most must be.
-            assertTrue(total > 1000 && known > total * 0.9, locale + ": " + known + " of " + total + " texts found in the history");
+            // Texts changed after the history was generated are not in it either - most must be.
+            assertTrue(total > 1500 && known > total * 0.9, locale + ": " + known + " of " + total + " texts found in the history");
         }
     }
 }

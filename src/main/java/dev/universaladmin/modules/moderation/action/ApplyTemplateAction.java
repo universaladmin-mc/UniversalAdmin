@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  * {@code /punish <player> <template>}: works out the target's next step of the
  * template and runs the moderation action for it - warn, kick, mute,
  * temp-mute, ban or temp-ban - as the same actor, through the
- * {@link ActionExecutor}. That action's permission, policy, enforcement,
+ * {@link ActionExecutor}. That action's permission, guards, enforcement,
  * network message and audit entry therefore apply exactly as if the
  * punishment had been issued directly; this action itself is not audited.
  * The punishment row carries the template id, which is what later

@@ -71,7 +71,7 @@ class ModerationActionsWiringTest {
         StaffModeService staffModeServiceNeverInvoked =
                 new StaffModeService(null, new StaffModeState(), new GodmodeState(), new CollisionState(), vanishServiceNeverInvoked, null, null, NEVER_INVOKED,
                         Logger.getLogger("test"));
-        ModerationModule.registerActions(registry, NEVER_INVOKED, punishmentServiceNeverInvoked(), NOOP_MESSAGES, ModerationPolicy.allowAll(),
+        ModerationModule.registerActions(registry, NEVER_INVOKED, punishmentServiceNeverInvoked(), NOOP_MESSAGES,
                 new FreezeRuntimeState(), vanishServiceNeverInvoked, new GodmodeState(), new CollisionState(), new StaffModeState(),
                 null, staffModeServiceNeverInvoked, null, null, null, null);
     }
