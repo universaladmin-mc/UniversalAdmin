@@ -17,6 +17,8 @@ final class Steve implements PlayerInventories {
     int replaced;
     int windowsClosed;
     boolean noRoom;
+    /** Something throws after his items were replaced. */
+    boolean breaksOff;
     /** What his player data remembers - survives a server that stops. */
     String receipt;
 
@@ -62,6 +64,9 @@ final class Steve implements PlayerInventories {
         }
         if (scope.experience()) {
             level = backup.summary().vitals().level();
+        }
+        if (breaksOff) {
+            throw new IllegalStateException("another plugin");
         }
         if (waited != null) {
             receipt = waited.receipt();

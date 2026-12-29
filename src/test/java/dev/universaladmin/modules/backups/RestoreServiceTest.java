@@ -422,6 +422,18 @@ class RestoreServiceTest {
         assertEquals(0, steve.windowsClosed);
     }
 
+    @Test
+    void ifItBreaksOffInTheMiddleWhatTheyCarriedIsKept() {
+        BackupSummary death = died();
+        steve.breaksOff = true;
+        CompletableFuture<RestoreOutcome> restore = restore(death, RestoreScope.EVERYTHING, "Admin");
+        scheduler.runAll();
+
+        assertTrue(restore.isCompletedExceptionally());
+        assertCarries(item("sword", 1));
+        assertEquals(1, backupsOf(BackupCause.RESTORE).size(), "the dirt is not lost");
+    }
+
     /** They left with exactly that: it is the backup of their quit now, and stays. */
     @Test
     void aBackupOfBeforeIsKeptIfItBecameTheNewestOne() {

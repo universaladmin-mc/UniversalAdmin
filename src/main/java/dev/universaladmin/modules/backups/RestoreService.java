@@ -339,7 +339,11 @@ public final class RestoreService {
                     return backups.saveBefore(carried.get(), before.get()).thenCompose(saved -> {
                         before.set(saved);
                         return scheduler.supplyOnMainThread(
-                                () -> players.replace(carried.get(), backup, order.scope(), waited ? order : null));
+                                () -> players.replace(carried.get(), backup, order.scope(), waited ? order : null)).exceptionallyCompose(error -> {
+                                    // Something may be replaced already: then this backup is all there is of what they had.
+                                    before.set(null);
+                                    return backups.confirm(saved).thenCompose(ignored -> CompletableFuture.failedFuture(error));
+                                });
                     }).thenCompose(replaced -> replaced == PlayerInventories.Replaced.CHANGED && number < ATTEMPTS
                             ? attempt(order, backup, waited, before, number + 1)
                             : CompletableFuture.completedFuture(replaced));

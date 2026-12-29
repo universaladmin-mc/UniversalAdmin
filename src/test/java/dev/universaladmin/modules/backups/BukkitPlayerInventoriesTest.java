@@ -51,12 +51,13 @@ class BukkitPlayerInventoriesTest {
     private final ServiceRegistry services = new ServiceRegistry();
     private final BukkitPlayerInventories players = new BukkitPlayerInventories(services, mock(NetworkService.class));
     private final Player steve = mock(Player.class);
+    /** A field, because a Location only holds its world weakly. */
+    private final World world = mock(World.class);
     private final PlayerInventory carried = mock(PlayerInventory.class);
     private final CraftingInventory grid = mock(CraftingInventory.class);
 
     @BeforeEach
     void setUp() {
-        World world = mock(World.class);
         when(world.getName()).thenReturn("world");
         when(steve.getUniqueId()).thenReturn(UUID.randomUUID());
         when(steve.getName()).thenReturn("Steve");
