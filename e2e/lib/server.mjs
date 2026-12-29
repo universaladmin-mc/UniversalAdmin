@@ -114,6 +114,16 @@ export class Server {
     this.write(file, document.toString())
   }
 
+  /** What `query` finds in an SQLite file, by default the plugin's database - also while the server runs. */
+  readDatabase (query, path = 'plugins/UniversalAdmin/data.db') {
+    const database = new DatabaseSync(join(this.folder, path), { readOnly: true })
+    try {
+      return query(database)
+    } finally {
+      database.close()
+    }
+  }
+
   /**
    * Holds the database of the plugin the way another program would (a backup, a database browser): nothing can be
    * written until `release()`. SQLite lets others go on reading, but the plugin has one connection - as soon as
@@ -248,6 +258,24 @@ export class Server {
     const answer = await this.query(`data get entity ${player} ${path}`)
     const found = /has the following entity data: ([\s\S]*)$/.exec(answer)
     return found ? found[1] : null
+  }
+
+  /** Items that are easy to get wrong: worn, damaged, enchanted, named, full of other items, in the off hand. Returns belongings(). */
+  async equip (name) {
+    await this.query(`item replace entity ${name} hotbar.0 with minecraft:diamond_sword[minecraft:damage=17,minecraft:enchantments={"minecraft:sharpness":5},minecraft:custom_name={text:"Old Friend",color:"gold"}]`)
+    await this.query(`item replace entity ${name} hotbar.8 with minecraft:torch 63`)
+    await this.query(`item replace entity ${name} inventory.0 with minecraft:shulker_box[minecraft:container=[{slot:4,item:{id:"minecraft:emerald",count:33}}]]`)
+    await this.query(`item replace entity ${name} inventory.26 with minecraft:written_book[minecraft:written_book_content={title:"Diary",author:"Somebody",pages:["Day one"]}]`)
+    await this.query(`item replace entity ${name} armor.head with minecraft:golden_helmet[minecraft:damage=3]`)
+    await this.query(`item replace entity ${name} armor.feet with minecraft:leather_boots[minecraft:dyed_color=1908001]`)
+    await this.query(`item replace entity ${name} weapon.offhand with minecraft:shield`)
+    await this.query(`xp set ${name} 12 levels`)
+    await this.query(`xp set ${name} 5 points`)
+    const now = await this.belongings(name)
+    for (const item of ['Old Friend', 'emerald', 'Diary', 'golden_helmet', 'shield']) {
+      if (!JSON.stringify(now).includes(item)) throw new Error(`${item} was not given: ${JSON.stringify(now)}`)
+    }
+    return now
   }
 
   /**
