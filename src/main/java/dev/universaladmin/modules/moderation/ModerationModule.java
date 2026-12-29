@@ -8,6 +8,7 @@ import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.action.ActionValidator;
 import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.action.ValidationError;
+import dev.universaladmin.backup.InventoryBackups;
 import dev.universaladmin.core.PlayerDirectory;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.ServiceRegistry;
@@ -216,7 +217,9 @@ public final class ModerationModule implements Module {
                 new JdbcStaffModeSnapshotRepository(context.platform().storage().dataSource(), scheduler);
         StaffToolItems toolItems = new StaffToolItems(plugin, messages);
         StaffModeService staffModeService = new StaffModeService(staffModeSnapshotRepository, staffModeState, godmodeState,
-                collisionState, vanishService, toolItems, context.platform().settings(), scheduler);
+                collisionState, vanishService, toolItems, context.platform().settings(), scheduler,
+                player -> context.platform().services().get(InventoryBackups.class).ifPresent(
+                        backups -> backups.beforeChange(player, InventoryBackups.Reason.STAFF_MODE, null)));
 
         NetworkService network = context.platform().network();
         PunishmentEnforcer enforcer = new PunishmentEnforcer(messages, context.platform().settings(), network, freezeRuntimeState);
@@ -262,7 +265,7 @@ public final class ModerationModule implements Module {
         // Read-only status for scoreboards, tab lists, placeholders and the
         // voice chat extension.
         ModerationPlayerStatus status = new ModerationPlayerStatus(
-                punishmentService, vanishRuntimeState, staffModeState, freezeRuntimeState, godmodeState);
+                punishmentService, vanishRuntimeState, staffModeState, freezeRuntimeState, godmodeState, toolItems);
 
         // Network mode: punishments issued on another server take effect
         // here too (kick, ban screen, mute notice, freeze, the player's

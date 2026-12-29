@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -41,11 +42,20 @@ public final class StaffModeService {
     private final StaffToolItems toolItems;
     private final SettingsService settings;
     private final TaskScheduler scheduler;
+    private final Consumer<Player> beforeEntry;
 
     public StaffModeService(
             StaffModeSnapshotRepository repository, StaffModeState state, GodmodeState godmodeState,
             CollisionState collisionState, VanishService vanishService, StaffToolItems toolItems,
             SettingsService settings, TaskScheduler scheduler) {
+        this(repository, state, godmodeState, collisionState, vanishService, toolItems, settings, scheduler, player -> { });
+    }
+
+    /** @param beforeEntry sees the player right before their inventory makes room for the tools, not in staff mode yet */
+    public StaffModeService(
+            StaffModeSnapshotRepository repository, StaffModeState state, GodmodeState godmodeState,
+            CollisionState collisionState, VanishService vanishService, StaffToolItems toolItems,
+            SettingsService settings, TaskScheduler scheduler, Consumer<Player> beforeEntry) {
         this.repository = repository;
         this.state = state;
         this.godmodeState = godmodeState;
@@ -54,6 +64,7 @@ public final class StaffModeService {
         this.toolItems = toolItems;
         this.settings = settings;
         this.scheduler = scheduler;
+        this.beforeEntry = beforeEntry;
     }
 
     public boolean isActive(UUID playerId) {
@@ -148,6 +159,7 @@ public final class StaffModeService {
 
     private void applyEntry(Player player) {
         UUID id = player.getUniqueId();
+        beforeEntry.accept(player);
         state.setActive(id, true);
 
         PlayerInventory inventory = player.getInventory();

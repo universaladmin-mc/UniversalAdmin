@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -37,16 +38,18 @@ public final class ModerationPlayerStatus implements PlayerStatus, Listener, Aud
     private final StaffModeState staffMode;
     private final FreezeRuntimeState freeze;
     private final GodmodeState godmode;
+    private final StaffToolItems tools;
     private final Set<UUID> online = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Entry> entries = new ConcurrentHashMap<>();
 
     public ModerationPlayerStatus(PunishmentService punishments, VanishRuntimeState vanish, StaffModeState staffMode,
-            FreezeRuntimeState freeze, GodmodeState godmode) {
+            FreezeRuntimeState freeze, GodmodeState godmode, StaffToolItems tools) {
         this.punishments = punishments;
         this.vanish = vanish;
         this.staffMode = staffMode;
         this.freeze = freeze;
         this.godmode = godmode;
+        this.tools = tools;
     }
 
     @Override
@@ -57,6 +60,11 @@ public final class ModerationPlayerStatus implements PlayerStatus, Listener, Aud
     @Override
     public boolean staffMode(UUID playerId) {
         return staffMode.isActive(playerId);
+    }
+
+    @Override
+    public boolean ownInventory(Player player) {
+        return !staffMode(player.getUniqueId()) && !tools.carriedBy(player);
     }
 
     @Override

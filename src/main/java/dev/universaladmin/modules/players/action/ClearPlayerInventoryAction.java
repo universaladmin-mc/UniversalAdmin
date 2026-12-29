@@ -4,6 +4,8 @@ import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.backup.InventoryBackups;
+import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.concurrent.CompletableFuture;
@@ -24,9 +26,11 @@ public final class ClearPlayerInventoryAction implements Action<PlayerTargetInpu
     public static final ActionId ID = PlayerActionIds.INVENTORY_CLEAR;
 
     private final TaskScheduler scheduler;
+    private final ServiceRegistry services;
 
-    public ClearPlayerInventoryAction(TaskScheduler scheduler) {
+    public ClearPlayerInventoryAction(TaskScheduler scheduler, ServiceRegistry services) {
         this.scheduler = scheduler;
+        this.services = services;
     }
 
     @Override
@@ -45,6 +49,8 @@ public final class ClearPlayerInventoryAction implements Action<PlayerTargetInpu
                 return;
             }
             PlayerInventory inventory = player.getInventory();
+            services.get(InventoryBackups.class).ifPresent(backups ->
+                    backups.beforeChange(player, InventoryBackups.Reason.CLEAR, context.actor().displayName()));
             ItemStack[] before = fullContents(inventory);
             inventory.setStorageContents(new ItemStack[inventory.getStorageContents().length]);
             inventory.setHelmet(null);

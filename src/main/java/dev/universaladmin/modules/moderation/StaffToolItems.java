@@ -114,6 +114,16 @@ public final class StaffToolItems {
         }
     }
 
+    /** Whether any tool lies in its slot - after a crash the tools can still be there although nobody is in staff mode. */
+    public boolean carriedBy(Player player) {
+        for (int slot : TOOL_SLOTS) {
+            if (toolOf(player.getInventory().getItem(slot)).isPresent()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Refreshes every {@link #STATUS_AWARE_TOOLS status-aware} tool slot:
      * whichever one is currently {@code held} shows the {@code target}'s live

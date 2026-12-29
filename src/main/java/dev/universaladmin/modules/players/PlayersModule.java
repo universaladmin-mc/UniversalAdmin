@@ -186,7 +186,7 @@ public final class PlayersModule implements Module {
                         + input.summary().changedSlots() + " slot(s) changed)")
                 .auditDetails((input, result) -> inventoryDetails(result))
                 .build());
-        actions.register(ActionDefinition.builder(new ClearPlayerInventoryAction(scheduler))
+        actions.register(ActionDefinition.builder(new ClearPlayerInventoryAction(scheduler, context.platform().services()))
                 .permission(PlayerPermissions.INVENTORY_EDIT)
                 .module(module)
                 .target(input -> Optional.of(ActionTarget.player(input.targetId(), PlayerNames.of(input.targetId()))))
