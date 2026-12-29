@@ -7,6 +7,38 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-29
+
+There is a doctor in the house.
+
+### Added
+
+- **Doctor.** `/admin doctor`, also a button on the Server page, says what is
+  wrong with your server and what to do about it: database, modules,
+  `config.yml`, login, disk space, plugins, network, updates, audit log and
+  permissions. The worst comes first. It only looks, nothing is changed. See
+  [Doctor](docs/user/doctor.md).
+- It warns if anybody can join under any name, for example behind BungeeCord
+  with an open port, and if nobody can join through your proxy.
+- It finds typing mistakes in `config.yml`, such as a wrong `database.type`
+  that silently starts an empty database.
+- It notices a database that answers but cannot save anything.
+- `/admin doctor report` writes a text file for an issue on GitHub, without
+  passwords, addresses or the names of servers and players. Nothing is
+  uploaded.
+- New permission `universaladmin.doctor`. **The staff ranks** admin and owner
+  have it on a new server. **After an update they do not** until you set
+  `ranks.rights-version: "2.5"` in `config.yml` and restart; `/admin ranks`
+  reminds you. See [Give more, or less](docs/user/team.md#give-more-or-less).
+
+### For extension developers
+
+- `ModuleContext#registerHealthCheck`: your extension adds its own line to
+  `/admin doctor`, see
+  [Writing an extension](docs/extensions/getting-started.md#8-example-a-line-in-admin-doctor).
+- `SettingsService#waitingForRestart`: the settings that were changed but only
+  apply after a restart.
+
 ## [2.4.0] - 2026-12-29
 
 The server looks after itself at four in the morning.

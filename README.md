@@ -61,6 +61,7 @@ to be the one admin plugin your server needs.
 | **Inventory backups** | What players carry is saved when they die, leave or change worlds. Give it back with a click - everything, only the ender chest, or a single item, even to a player who is offline. |
 | **Server** | Dashboard, broadcasts (chat, title, action bar), maintenance mode with allow-list, shutdown/restart with countdown. |
 | **Schedule** | Automatic messages, the nightly restart with countdown, clean-ups and more at fixed times - set up in the menu, in words instead of cron syntax. Staff can skip or postpone tonight's restart with a click. |
+| **Doctor** | `/admin doctor` says what is wrong with your server and what to do about it: the database, a module that did not start, a typing mistake in the config, anybody being able to join under any name. With a report file for a GitHub issue, without passwords, addresses or player names. |
 | **Worlds** | Time, weather, difficulty, spawn, world border and a full gamerule editor - per world. |
 | **Whitelist** | With reasons, notes and **temporary** access that expires on its own - per server or for the whole network. |
 | **Performance** | TPS/MSPT/memory dashboard, per-world stats, entity overview, staff alerts, and a careful entity clear that never touches players or protected mobs. |
@@ -109,6 +110,7 @@ That's it - the database (SQLite) is created automatically.
 | `/heal` · `/feed` · `/fly` · `/gm <mode>` `[player]` | Quick actions |
 | `/admin maintenance on\|off` · `/broadcast <message>` | Server |
 | `/admin schedule` | What the server does on its own, and when |
+| `/admin doctor` | What is wrong with the server, and what to do about it |
 | `/lag` · `/admin entities` | Performance |
 | `/admin audit [player]` | What happened? |
 | `/admin help` | Everything you may use |

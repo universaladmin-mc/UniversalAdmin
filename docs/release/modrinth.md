@@ -76,6 +76,9 @@ all of them, and new Minecraft versions are tested and added automatically.
   caught in the chat, in private messages, on signs, in books and item names.
 - **Everything on time** - messages, the nightly restart with a countdown and
   clean-ups run by themselves, planned in the menu instead of in cron syntax.
+- **A doctor in the house** - `/admin doctor` says what is wrong with your
+  server and what to do about it, from the database to a typing mistake in
+  the config.
 - **Fine-grained permissions** - give helpers kick and mute, but not ban.
   LuckPerms role templates included.
 - **Safe** - confirmations for dangerous actions, no double clicks, player

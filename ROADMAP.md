@@ -168,6 +168,12 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
       the next run, and extensions can add kinds of tasks
       ([ADR 0032](docs/architecture/decisions/0032-schedule.md))
 
+## Done - 2.5.0
+
+- [x] **Doctor**: `/admin doctor` says what is wrong with the server and what
+      to do about it, and writes a report without private data; extensions can
+      add checks ([ADR 0039](docs/architecture/decisions/0039-doctor.md))
+
 ## Next - 2.x
 
 New features release by release, no breaking changes.

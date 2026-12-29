@@ -21,7 +21,7 @@ public final class UniversalAdminProvider {
      * compiler copies the constant into your classes, so you would see the
      * version you compiled against. Ask {@link #supports}.
      */
-    public static final String API_VERSION = "2.4";
+    public static final String API_VERSION = "2.5";
 
     private static volatile UniversalAdmin instance;
 
