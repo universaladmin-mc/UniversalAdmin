@@ -65,7 +65,14 @@ export class Player {
 
   /** Waits until the player is in the world, or was refused. */
   async connected () {
-    await until(() => this.online || this.ended, { timeout: 30_000, message: `${this.name} to join` })
+    const settled = () => until(() => this.online || this.ended, { timeout: 30_000, message: `${this.name} to join` })
+    await settled()
+    // Windows sometimes hands out a local port that is still in use. The server has not heard of this attempt.
+    for (let i = 0; i < 5 && this.failure?.code === 'EADDRINUSE'; i++) {
+      Object.assign(this, { failure: null, refused: null, ended: false })
+      this.#connect()
+      await settled()
+    }
     if (this.ended) await this.#reasonFromServer()
     return this
   }
@@ -188,6 +195,14 @@ export class Player {
     this.bot.setControlState(key, true)
     await new Promise(resolve => setTimeout(resolve, duration))
     this.bot.setControlState(key, false)
+  }
+
+  /** Long enough to be told what has waited for them, with everything that counts as playing. */
+  async playAWhile () {
+    await sleep(3_500)
+    await this.walk()
+    this.say('good evening everybody')
+    await sleep(1_500)
   }
 
   /** Throws one of the held item on the ground (Q), or all of them. */

@@ -31,7 +31,7 @@ suite('waiting-messages', { config: { 'reports.cooldown': '0s' } }, ({ server, s
     await mod.run('/history WaitGuest', t('commands.history.seen.confirmed', ANY))
 
     guest = await guest.rejoin()
-    await playsForAWhile(guest)
+    await guest.playAWhile()
     assert.ok(!guest.saw('spamming the shop'), 'it was told twice')
   })
 
@@ -68,7 +68,7 @@ suite('waiting-messages', { config: { 'reports.cooldown': '0s' } }, ({ server, s
     const guest = await server.join('LaterGuest')
     await mod.run('/freeze LaterGuest', t('moderation.result.freeze', 'LaterGuest'))
     await mod.run('/mute LaterGuest rude words again', t('moderation.result.mute', 'LaterGuest', ANY, ANY))
-    await playsForAWhile(guest)
+    await guest.playAWhile()
     assert.ok(!guest.saw(warned('rude words')), 'it was told to somebody who is frozen')
     await mod.run('/unfreeze LaterGuest', t('moderation.result.unfreeze', 'LaterGuest'))
     await guest.walk()
@@ -83,24 +83,16 @@ suite('waiting-messages', { config: { 'reports.cooldown': '0s' } }, ({ server, s
     await server.command('admin warn ThereGuest too loud', t('moderation.result.warn', 'ThereGuest', 'too loud'))
     await there.sees(t('moderation.enforcement.warned', 'too loud'), { since })
     // Warned before their first step, and that step is enough to know that it was they who read it.
-    await playsForAWhile(there)
+    await there.playAWhile()
     assert.ok(!there.saw(warned('too loud')), 'it was repeated right away')
     await there.quit()
     await server.restart()
 
     const guest = await server.join('RestartGuest')
     there = await server.join('ThereGuest')
-    await playsForAWhile(there)
+    await there.playAWhile()
     await guest.walk()
     await guest.sees(warned('building too high'), { since: 0 })
     assert.ok(!there.saw('too loud') && !there.saw(HEADER), there.transcript(0))
   })
 })
-
-/** Long enough to be told something, with everything that counts as playing. */
-async function playsForAWhile (player) {
-  await sleep(3_500)
-  await player.walk()
-  player.say('good evening everybody')
-  await sleep(1_500)
-}
