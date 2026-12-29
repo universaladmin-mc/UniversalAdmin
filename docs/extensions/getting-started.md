@@ -181,7 +181,8 @@ public final class TicketsModule implements Module {
   staff hear about a new release, it is downloaded on its own within the
   same major version, and `/admin update` includes it. Publish your jar as a
   release asset named `myextension-<version>.jar` (tag `v<version>`), with
-  a `.sha256` next to it - without one it is not installed. A new major version waits for
+  a `.sha256` next to it - without one it is not installed, and neither (since
+  2.6) if your `plugin.yml` names another version. A new major version waits for
   `/admin update`, unless the release has an asset named
   `auto-update-from-1.0.0.txt`: then every version from 1.0.0 on may be
   replaced by it automatically (core 2.0 and newer). If the release needs a
