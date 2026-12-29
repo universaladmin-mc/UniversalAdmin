@@ -1,0 +1,133 @@
+// The other players: just enough of the protocol to be on the server and stand where they are put. The real client
+// shows them, commands are typed for them by the server's stage plugin. The packet numbers come from the client's own
+// jar (client/src/.../PacketIds.java); what is in the few packets used here is as in 26.3.
+
+import { connect } from 'node:net'
+import { until } from '../lib/wait.mjs'
+
+export class Extra {
+  /** @param packets what PacketIds printed */
+  constructor (packets, port, name) {
+    Object.assign(this, { packets, name, phase: 'login', received: Buffer.alloc(0) })
+    this.socket = connect({ host: '127.0.0.1', port, noDelay: true })
+    this.socket.on('data', data => this.#data(data))
+    this.socket.on('error', error => { this.ended ??= error.message })
+    this.socket.on('close', () => { this.ended ??= 'disconnected' })
+    this.socket.on('connect', () => {
+      // The one packet of the handshake: what is coming is a login.
+      this.#write(0, varint(packets.protocol), string('127.0.0.1'), Buffer.from([port >> 8, port & 255]), varint(2))
+      this.#send('hello', string(name), Buffer.alloc(16))
+    })
+  }
+
+  async connected () {
+    await until(() => this.ended || (this.phase === 'play' && this.placed), { timeout: 30_000, message: `${this.name} to join` })
+    if (this.ended) throw new Error(`${this.name} could not join: ${this.ended}`)
+    return this
+  }
+
+  leave () { this.socket.destroy() }
+
+  #data (data) {
+    this.received = Buffer.concat([this.received, data])
+    for (;;) {
+      const length = readVarint(this.received, 0)
+      if (!length || this.received.length < length.next + length.value) return
+      const packet = this.received.subarray(length.next, length.next + length.value)
+      this.received = this.received.subarray(length.next + length.value)
+      const id = readVarint(packet, 0)
+      this.#handle(id.value, packet.subarray(id.next))
+    }
+  }
+
+  #handle (id, content) {
+    const is = name => this.packets[this.phase][`in ${name}`] === id
+    if (this.phase === 'login') {
+      if (is('login_compression')) throw new Error('The server must not compress: network-compression-threshold=-1')
+      if (is('login_disconnect')) this.ended = content.toString('utf8')
+      if (is('login_finished')) {
+        this.#send('login_acknowledged')
+        this.phase = 'configuration'
+        // Language, view distance, chat, colours, every layer of the skin, right hand, no filter, in the list, particles.
+        this.#send('client_information', string('en_us'), Buffer.from([2, 0, 1, 127, 1, 0, 1, 0]))
+      }
+      return
+    }
+    if (is('keep_alive')) this.#send('keep_alive', content)
+    else if (is('ping')) this.#send('pong', content)
+    else if (is('disconnect')) this.ended = 'kicked'
+    else if (this.phase === 'configuration') {
+      if (is('select_known_packs')) this.#send('select_known_packs', varint(0))
+      else if (is('finish_configuration')) {
+        this.#send('finish_configuration')
+        this.phase = 'play'
+      }
+    } else if (is('player_position')) {
+      const answer = this.#moved(content)
+      // A tick later, like the game: the server judges how far somebody moved by the tick.
+      setTimeout(() => this.#send('accept_teleportation', answer), 50)
+      if (!this.placed) this.#send('player_loaded')
+      this.placed = true
+    } else if (is('chunk_batch_finished')) {
+      const perTick = Buffer.alloc(4)
+      perTick.writeFloatBE(20)
+      this.#send('chunk_batch_received', perTick)
+    } else if (is('player_combat_kill')) {
+      // Back again.
+      this.#send('client_command', varint(0))
+    } else if (is('start_configuration')) {
+      this.#send('configuration_acknowledged')
+      this.phase = 'configuration'
+    }
+  }
+
+  /** Where a teleport leads: the server wants to hear that in the answer, since 26.3 with the place. */
+  #moved (content) {
+    const teleport = readVarint(content, 0)
+    const at = teleport.next
+    // Place, speed, direction, and which of them are relative to what was before.
+    const relative = content.readInt32BE(at + 56)
+    const now = [0, 8, 16].map(offset => content.readDoubleBE(at + offset)).concat(content.readFloatBE(at + 48), content.readFloatBE(at + 52))
+    this.place = now.map((value, index) => relative & (1 << index) ? value + (this.place?.[index] ?? 0) : value)
+    const answer = Buffer.alloc(32)
+    this.place.forEach((value, index) => index < 3 ? answer.writeDoubleBE(value, index * 8) : answer.writeFloatBE(value, 24 + (index - 3) * 4))
+    return Buffer.concat([content.subarray(0, at), answer])
+  }
+
+  #send (name, ...content) {
+    const id = this.packets[this.phase][`out ${name}`]
+    if (id === undefined) throw new Error(`This version has no packet ${name} (${this.phase})`)
+    this.#write(id, ...content)
+  }
+
+  #write (id, ...content) {
+    const packet = Buffer.concat([varint(id), ...content])
+    if (!this.socket.destroyed) this.socket.write(Buffer.concat([varint(packet.length), packet]))
+  }
+}
+
+function varint (value) {
+  const bytes = []
+  do {
+    bytes.push((value & 127) | (value > 127 ? 128 : 0))
+    value >>>= 7
+  } while (value)
+  return Buffer.from(bytes)
+}
+
+function string (text) {
+  const bytes = Buffer.from(text, 'utf8')
+  return Buffer.concat([varint(bytes.length), bytes])
+}
+
+/** @returns {{value: number, next: number} | null} null if it is not all there yet */
+function readVarint (buffer, at) {
+  let value = 0
+  for (let shift = 0; shift < 35; shift += 7) {
+    if (at >= buffer.length) return null
+    const byte = buffer[at++]
+    value |= (byte & 127) << shift
+    if (!(byte & 128)) return { value: value >>> 0, next: at }
+  }
+  throw new Error('This is no VarInt')
+}

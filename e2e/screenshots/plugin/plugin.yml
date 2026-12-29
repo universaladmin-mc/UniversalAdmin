@@ -1,0 +1,12 @@
+name: E2EStage
+version: '1'
+main: dev.universaladmin.e2e.screenshots.StagePlugin
+api-version: '1.21'
+description: Lets the console act for the players the screenshots show.
+depend: [UniversalAdmin]
+commands:
+  stage:
+    permission: e2e.stage
+permissions:
+  e2e.stage:
+    default: op

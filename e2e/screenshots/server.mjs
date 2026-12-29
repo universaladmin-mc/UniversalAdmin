@@ -1,0 +1,130 @@
+// The server the pictures are taken on: like the ones of the tests, in a normal world, with the stage plugin.
+
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { join } from 'node:path'
+import { CACHE, E2E } from '../lib/config.mjs'
+import { Server } from '../lib/server.mjs'
+import { sleep } from '../lib/wait.mjs'
+import { Extra } from './extras.mjs'
+
+const FIRST_PORT = 25900
+const LAST_PORT = 25919
+
+export class StageServer extends Server {
+  #port
+
+  /** @param packets the packet numbers of the client's version, for the other players */
+  constructor (name, packets, { properties = {}, ...options } = {}) {
+    super(name, {
+      ...options,
+      properties: {
+        'level-type': 'minecraft:normal',
+        'view-distance': 12,
+        'simulation-distance': 5,
+        'network-compression-threshold': -1,
+        difficulty: 'normal',
+        'max-players': 100,
+        motd: 'Oakhaven',
+        ...properties
+      }
+    })
+    this.packets = packets
+    copyFileSync(process.env.E2E_STAGE_JAR, join(this.folder, 'plugins', 'E2EStage.jar'))
+    // The heap the server class asks for is made for the tests; this one is read last and wins.
+    process.env._JAVA_OPTIONS = '-Xmx1200M'
+  }
+
+  // The base class picks any free port; here it is always one of ours.
+  get port () { return this.#port }
+  set port (ignored) {}
+
+  async start () {
+    this.#port = await freePort()
+    return super.start()
+  }
+
+  /** Another player, and what content.mjs of the gallery expects of one. */
+  async join (name, { op = false } = {}) {
+    if (op) await this.query(`op ${name}`)
+    this.players.get(name)?.leave()
+    const extra = new Extra(this.packets, this.port, name)
+    this.players.set(name, extra)
+    extra.say = text => this.console(`stage as ${name} ${text}`)
+    return extra.connected()
+  }
+
+  /** Types `text` for a player who is on the server, also for the real client's. */
+  async as (name, ...texts) {
+    for (const text of texts) {
+      await this.command(`stage as ${name} ${text}`, /\[E2EStage\] (?:done|failed)/)
+      await this.tick()
+      await sleep(80)
+    }
+  }
+
+  /** The command of the gallery's plugin content.mjs needs. */
+  async gallery (what, file) {
+    if (what !== 'sql') return
+    const answer = await this.command(`stage sql ${file}`, /\[E2EStage\] (?:done|failed)/)
+    if (answer.includes('failed')) throw new Error(answer)
+  }
+
+  async run (...commands) {
+    const answers = []
+    for (const command of commands) answers.push(await this.query(command))
+    return answers
+  }
+}
+
+async function freePort () {
+  for (let port = FIRST_PORT; port <= LAST_PORT; port++) {
+    const free = await new Promise(resolve => {
+      const probe = createServer().once('error', () => resolve(false))
+      probe.listen(port, '127.0.0.1', () => probe.close(() => resolve(true)))
+    })
+    if (free) return port
+  }
+  throw new Error(`Every port from ${FIRST_PORT} to ${LAST_PORT} is in use.`)
+}
+
+/** Compiles plugin/ against the server's libraries and the shown jar. */
+export function stagePlugin (jdk, repository, pluginJar) {
+  const source = join(E2E, 'screenshots', 'plugin')
+  const code = join(source, 'src', 'dev', 'universaladmin', 'e2e', 'screenshots', 'StagePlugin.java')
+  const libraries = jarsBelow(join(repository, 'libraries'))
+  return compile(jdk, 'stage-plugin', [code, join(source, 'plugin.yml'), pluginJar], [code], [pluginJar, ...libraries],
+    ['--release', '21'], ['-C', source, 'plugin.yml'])
+}
+
+/** A jar of `sources`, compiled again only if one of `inputs` changed. */
+export function compile (jdk, name, inputs, sources, classPath, options, extras = [], manifest) {
+  const hash = createHash('sha256')
+  for (const input of inputs) hash.update(readFileSync(input))
+  const folder = join(CACHE, name)
+  const jar = join(folder, `${name}-${hash.digest('hex').slice(0, 12)}.jar`)
+  if (existsSync(jar)) return jar
+  rmSync(folder, { recursive: true, force: true })
+  const classes = join(folder, 'classes')
+  mkdirSync(classes, { recursive: true })
+  // The class path is far longer than a Windows command line may be.
+  const args = join(folder, 'javac.args')
+  writeFileSync(args, [...options, '-nowarn', '-proc:none', '-d', quote(classes), '-cp', quote(classPath.join(process.platform === 'win32' ? ';' : ':')),
+    ...sources.map(quote)].join('\n'))
+  execFileSync(jdk.javac, ['@' + args], { stdio: 'inherit' })
+  const create = ['--create', '--file', jar]
+  if (manifest) {
+    writeFileSync(join(folder, 'manifest.txt'), manifest)
+    create.push('--manifest', join(folder, 'manifest.txt'))
+  }
+  execFileSync(jdk.jar, [...create, ...extras, '-C', classes, '.'], { stdio: 'inherit' })
+  return jar
+}
+
+export const quote = path => `"${path.replaceAll('\\', '/')}"`
+
+export function jarsBelow (folder) {
+  return readdirSync(folder, { recursive: true }).map(name => join(folder, name)).filter(path => path.endsWith('.jar') && statSync(path).isFile())
+}
