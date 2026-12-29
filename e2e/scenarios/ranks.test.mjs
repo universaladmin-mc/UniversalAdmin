@@ -237,6 +237,64 @@ suite('ranks', { config: { 'ranks.protect-operators': true } }, ({ server, scena
   })
 })
 
+const inExtensions = (rank, extension) => t('ranks.extensions.entry', t(`ranks.standing.${rank}`), t(`team.extensions.${extension}.${rank}`))
+/** What CoreProtect's extension brings: the scenarios cannot install it, so the helper registers it. */
+const COREPROTECT = ['lookup', 'containers', 'teleport', 'rollback', 'rollback.everybody'].map(node => `universaladmin.coreprotect.${node}`)
+
+suite('ranks-in-extensions', { config: { 'ranks.rights-version': '2.6' } }, ({ server, scenario }) => {
+  const may = async (name, node) => (await server.query(`e2e may ${name} universaladmin.${node}`)).includes(`${node}: true`)
+  const staff = async (name, rank) => {
+    await server.query(`e2e permission ${name} uarank.${rank} true`)
+    return server.join(name)
+  }
+
+  scenario('nothing is told about extensions that are not there, and their permissions do no harm', async () => {
+    const owner = await staff('ExtOwner', 'owner')
+    const since = owner.now()
+    await owner.run('/admin ranks', t('ranks.list.how', ANY))
+    assert.ok(!owner.saw(t('ranks.extensions.header'), since) && !owner.saw(t('ranks.rights.older', ANY), since), owner.transcript(since))
+    const menu = await owner.open('/admin', t('gui.main-menu.title'))
+    await menu.open(t('team.help.button'), t('team.help.title'))
+    const helper = await menu.find(t('team.help.role.helper.name'))
+    assert.ok(!helper.lore.some(line => /CoreProtect|WorldGuard|Voice Chat/.test(line)), helper.lore.join(' | '))
+    await menu.open(t('team.help.ranks'), t('ranks.gui.title'))
+    assert.ok(!menu.item(t('ranks.extensions.header')))
+  })
+
+  scenario('with an extension the ranks may use it, each as far as it goes, and it is told what they may', async () => {
+    await server.query(`e2e knows ${COREPROTECT.join(' ')}`)
+    const owner = await staff('ExtOwner2', 'owner')
+    await staff('ExtHelper', 'helper')
+    await staff('ExtMod', 'moderator')
+    await staff('ExtAdmin', 'admin')
+    await server.join('ExtGuest')
+    const allowed = { ExtGuest: 0, ExtHelper: 1, ExtMod: 3, ExtAdmin: 4, ExtOwner2: 5 }
+    for (const [name, count] of Object.entries(allowed)) {
+      for (const [index, node] of COREPROTECT.entries()) {
+        assert.equal(await may(name, node.replace('universaladmin.', '')), index < count, `${name} ${node}`)
+      }
+    }
+    assert.ok(!await may('ExtAdmin', 'vault.give') && !await may('ExtAdmin', 'worldguard.flags'))
+
+    const since = owner.now()
+    await owner.run('/admin ranks', t('ranks.list.how', ANY))
+    for (const rank of ['helper', 'moderator', 'admin', 'owner']) {
+      assert.ok(owner.saw(inExtensions(rank, 'coreprotect'), since), owner.transcript(since))
+    }
+    assert.ok(!owner.saw('Vault', since) && !owner.saw('WorldGuard', since), owner.transcript(since))
+
+    const menu = await owner.open('/admin', t('gui.main-menu.title'))
+    await menu.open(t('team.help.button'), t('team.help.title'))
+    const role = await menu.find(t('team.help.role.admin.name'))
+    assert.ok(appearsIn(t('team.extensions.coreprotect.admin'), role.lore.join(' ')), role.lore.join(' | '))
+    await menu.open(t('team.help.ranks'), t('ranks.gui.title'))
+    const extensions = await menu.find(t('ranks.extensions.header'))
+    for (const rank of ['helper', 'moderator', 'admin', 'owner']) {
+      assert.ok(appearsIn(inExtensions(rank, 'coreprotect'), extensions.lore.join(' ')), extensions.lore.join(' | '))
+    }
+  })
+})
+
 // What another server of a network wrote down, on a server that was updated: operators are not protected there.
 suite('ranks-elsewhere', { config: { 'ranks.protect-operators': false } }, ({ server, scenario }) => {
   const rank = (name, rank) => server.query(`e2e permission ${name} uarank.${rank} true`)
@@ -258,6 +316,18 @@ suite('ranks-elsewhere', { config: { 'ranks.protect-operators': false } }, ({ se
       database.close()
     }
   }
+
+  // This server was updated: its ranks have what they had in 2.3.
+  scenario('an update alone lets no rank use an extension, and /admin ranks says how to', async () => {
+    await server.query(`e2e knows ${COREPROTECT.join(' ')}`)
+    const owner = await staff('OldOwner', 'owner')
+    assert.match(await server.query('e2e may OldOwner universaladmin.coreprotect.lookup'), /: false/)
+    const since = owner.now()
+    await owner.run('/admin ranks', t('ranks.list.how', ANY))
+    assert.ok(owner.saw(t('ranks.rights.older', '2.3'), since) && owner.saw(t('ranks.rights.how', '2.6'), since), owner.transcript(since))
+    assert.ok(!owner.saw(t('ranks.extensions.header'), since), owner.transcript(since))
+    await owner.quit()
+  })
 
   scenario('an admin who is an operator on another server keeps the protection of the rank', async () => {
     await (await staff('BothAdmin', 'admin')).quit()
