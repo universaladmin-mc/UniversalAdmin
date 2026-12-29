@@ -153,6 +153,15 @@ class RestoreServiceTest {
     }
 
     @Test
+    void restoringWhatThePlayerCarriesAnywayHasNothingToUndo() {
+        steve.carries(item("sword", 1));
+        BackupSummary quit = backups.save(Captures.of(BackupCause.QUIT, item("sword", 1))).join().backup();
+
+        assertNull(assertInstanceOf(RestoreOutcome.Applied.class, restoreNow(quit, RestoreScope.EVERYTHING)).before());
+        assertCarries(item("sword", 1));
+    }
+
+    @Test
     void aPartLeavesTheRestAlone() {
         BackupSummary death = died();
 

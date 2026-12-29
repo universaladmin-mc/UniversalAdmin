@@ -5,7 +5,7 @@ public sealed interface RestoreOutcome {
 
     /**
      * @param before     the backup of what the player carried until now - restoring it undoes this; {@code null} if
-     *                   they carried nothing or those backups are switched off
+     *                   there is nothing to undo or those backups are switched off
      * @param unreadable how many items are missing because this server cannot read them
      */
     record Applied(BackupSummary backup, RestoreScope scope, BackupSummary before, int unreadable) implements RestoreOutcome {

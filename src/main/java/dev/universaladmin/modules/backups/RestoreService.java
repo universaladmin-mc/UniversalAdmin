@@ -225,7 +225,7 @@ public final class RestoreService {
                     return backups.save(before.get()).thenCompose(saved -> scheduler
                             .supplyOnMainThread(() -> players.replace(before.get(), backup, order.scope()))
                             .thenCompose(replaced -> switch (replaced) {
-                                case DONE -> done(new RestoreOutcome.Applied(backup.summary(), order.scope(), saved.backup(),
+                                case DONE -> done(new RestoreOutcome.Applied(backup.summary(), order.scope(), undo(saved.backup(), backup),
                                         backup.contents().unreadable(order.scope())));
                                 case CHANGED -> attempt < ATTEMPTS
                                         ? apply(order, backup, attempt + 1)
@@ -239,6 +239,11 @@ public final class RestoreService {
         return result.handle((outcome, error) -> error == null ? done(outcome) : backups.unmarkRestored(backup.summary())
                 .handle((ignored, second) -> CompletableFuture.<RestoreOutcome>failedFuture(error))
                 .thenCompose(failed -> failed)).thenCompose(next -> next);
+    }
+
+    /** Restoring what the player carries anyway: the backup of before is the restored one itself, and undoes nothing. */
+    private static BackupSummary undo(BackupSummary before, BackupService.Loaded restored) {
+        return before != null && before.id() == restored.summary().id() ? null : before;
     }
 
     /** The player is not there (or not ready) any more: the restore waits for them instead. */
