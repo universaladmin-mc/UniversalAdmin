@@ -95,18 +95,19 @@ public final class ProtectionNotices implements NetworkListener {
         ViolationService.Offender offender = notice.offender();
         boolean nicked = !offender.realName().equalsIgnoreCase(offender.shownName());
         boolean mayKnow = viewer.hasPermission(Nicks.SEE_REAL_NAME.value());
-        String name = nicked && mayKnow ? text("notice.nicked", offender.shownName(), offender.realName())
-                : text("notice.player", offender.shownName());
+        String name = nicked && mayKnow ? text("chat.protection.notice.nicked", offender.shownName(), offender.realName())
+                : text("chat.protection.notice.player", offender.shownName());
         String target = mayKnow ? offender.realName() : offender.shownName();
-        String line = text("notice.line",
-                MessageService.markup(server == null ? "" : text("notice.server", server)),
+        String line = text("chat.protection.notice.line",
+                MessageService.markup(server == null ? "" : text("chat.protection.notice.server", server)),
                 MessageService.markup(name),
-                MessageService.markup(text("rule." + notice.rule().id() + ".name")),
-                MessageService.markup(text("reaction." + notice.reaction().id() + ".done")),
-                MessageService.markup(notice.surface() == Surface.CHAT ? "" : text("notice.surface", MessageService.markup(
-                        text("surface." + notice.surface().id())))),
+                MessageService.markup(text("chat.protection.rule." + notice.rule().id() + ".name")),
+                MessageService.markup(text("chat.protection.reaction." + notice.reaction().id() + ".done")),
+                MessageService.markup(notice.surface() == Surface.CHAT ? "" : text("chat.protection.notice.surface", MessageService.markup(
+                        text("chat.protection.surface." + notice.surface().id())))),
                 notice.text());
-        return ComponentMessages.render(line + button(viewer, "moderate", "notice.mute", target) + button(viewer, "player", "notice.profile", target));
+        return ComponentMessages.render(line + button(viewer, "moderate", "chat.protection.notice.mute", target)
+                + button(viewer, "player", "chat.protection.notice.profile", target));
     }
 
     /** A button that runs {@code command}, if there is such a command (its module may be off) and the viewer may use it. */
@@ -116,6 +117,6 @@ public final class ProtectionNotices implements NetworkListener {
     }
 
     private String text(String key, Object... args) {
-        return messages.get(MessageKey.of("chat.protection." + key), args);
+        return messages.get(MessageKey.of(key), args);
     }
 }

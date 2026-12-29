@@ -1,0 +1,249 @@
+package dev.universaladmin.modules.chat.protection;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.universaladmin.modules.chat.protection.ChatProtection.Message;
+import dev.universaladmin.modules.chat.protection.ChatProtection.Verdict;
+import dev.universaladmin.modules.chat.protection.detect.BlockedWords;
+import dev.universaladmin.modules.chat.protection.detect.WordEntry;
+import java.time.Duration;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+/** The rules together, with the settings a fresh server has unless a test says otherwise. */
+class ChatProtectionTest {
+
+    private static final UUID PLAYER = UUID.randomUUID();
+    private static final Set<String> NAMES = Set.of("notch", "xxdragonxx");
+
+    private final ProtectionFixture fixture = new ProtectionFixture();
+    private final ChatProtection protection = new ChatProtection(fixture.settings,
+            () -> BlockedWords.of(Stream.of("badword", "idiot*").map(WordEntry::parse).toList()), fixture.clock);
+
+    private Verdict say(String text) {
+        return say(PLAYER, text, Surface.CHAT, Set.of());
+    }
+
+    private Verdict say(UUID player, String text, Surface surface, Set<ProtectionRule> exempt) {
+        return protection.check(new Message(player, text, surface, exempt, NAMES));
+    }
+
+    private static List<ProtectionRule> rules(Verdict verdict) {
+        return verdict.hits().stream().map(ChatProtection.Hit::rule).toList();
+    }
+
+    @Test
+    void leavesAnOrdinaryConversationAlone() {
+        for (String text : List.of("hi", "hey, anyone up for the nether?", "gg", "gg", "gg", "ok.dann bis gleich", "LOL",
+                "Notch hat 3.5 Herzen", "wait, version 1.21.11 is out?", "nooo way!!!")) {
+            Verdict verdict = say(text);
+            assertEquals(List.of(), verdict.hits(), text);
+            assertEquals(text, verdict.text());
+            assertFalse(verdict.blocked());
+            assertFalse(verdict.changed());
+            fixture.clock.pass(Duration.ofSeconds(3));
+        }
+    }
+
+    @Test
+    void blocksAdvertisingAndNamesTheAddress() {
+        Verdict verdict = say("join play.other-server . net now");
+
+        assertTrue(verdict.blocked());
+        assertEquals(ProtectionRule.ADVERTISING, verdict.blockedBy().rule());
+        assertTrue(verdict.blockedBy().detail().contains("other-server"), verdict.blockedBy().detail());
+    }
+
+    @Test
+    void anOwnDomainIsAllowedAsSoonAsItIsInTheSettings() {
+        assertTrue(say("vote on vote.myserver.net").blocked());
+
+        fixture.with("advertising.allowed", List.of("myserver.net"));
+
+        assertFalse(say("vote on vote.myserver.net").blocked());
+        assertTrue(say("vote on vote.myserver.net.evil.com").blocked());
+    }
+
+    @Test
+    void severalRulesCanChangeTheSameMessage() {
+        Verdict verdict = say("YOU ARE A BADWORD AND THAT IS SOOOOOOOOOOO TRUE");
+
+        assertEquals(List.of(ProtectionRule.WORDS, ProtectionRule.STRETCHED, ProtectionRule.CAPS), rules(verdict));
+        assertEquals("you are a ******* and that is sooooo true", verdict.text().toLowerCase(Locale.ROOT));
+        assertFalse(verdict.text().contains("AND"), verdict.text());
+        assertFalse(verdict.blocked());
+        assertTrue(verdict.changed());
+    }
+
+    /** The stars are ours, not the player's: seven of them are no stretched letter. */
+    @Test
+    void starsAreNotAViolationOfTheNextRule() {
+        Verdict verdict = say("you badword");
+
+        assertEquals(List.of(ProtectionRule.WORDS), rules(verdict));
+        assertEquals("you *******", verdict.text());
+        assertEquals(List.of(ProtectionRule.STRETCHED), rules(say("wow *************")));
+    }
+
+    @Test
+    void aBlockedMessageKeepsItsTextForStaff() {
+        fixture.with("words.reaction", "block");
+
+        Verdict verdict = say("you badword");
+
+        assertTrue(verdict.blocked());
+        assertEquals("you badword", verdict.text());
+        assertEquals("badword", verdict.blockedBy().detail());
+    }
+
+    @Test
+    void allowOnlyTakesNote() {
+        fixture.with("words.reaction", "allow");
+
+        Verdict verdict = say("you badword");
+
+        assertEquals(List.of(ProtectionRule.WORDS), rules(verdict));
+        assertEquals("you badword", verdict.text());
+        assertFalse(verdict.blocked());
+        assertFalse(verdict.changed());
+    }
+
+    @Test
+    void theSameMessageAgainAndAgainIsBlockedUntilSomeTimeHasPassed() {
+        assertFalse(say("selling diamonds at spawn").blocked());
+        fixture.clock.pass(Duration.ofSeconds(6));
+        assertFalse(say("Selling diamonds at spawn!!").blocked());
+        fixture.clock.pass(Duration.ofSeconds(6));
+
+        Verdict third = say("selling diamonds at spawn 1");
+        assertTrue(third.blocked());
+        assertEquals(ProtectionRule.REPEAT, third.blockedBy().rule());
+        assertFalse(say("who wants to go mining").blocked());
+        assertFalse(say(UUID.randomUUID(), "selling diamonds at spawn", Surface.CHAT, Set.of()).blocked());
+
+        fixture.clock.pass(Duration.ofSeconds(46));
+        assertFalse(say("selling diamonds at spawn").blocked());
+    }
+
+    @Test
+    void floodingIsBlockedAndEndsWithThePause() {
+        for (String text : List.of("hello everyone", "how is it going", "who needs iron", "my farm is done", "come and look")) {
+            assertFalse(say(text).blocked());
+        }
+
+        Verdict sixth = say("completely different");
+        assertTrue(sixth.blocked());
+        assertEquals(ProtectionRule.FLOOD, sixth.blockedBy().rule());
+        // Trying again does not make it longer: only what was sent counts.
+        fixture.clock.pass(Duration.ofSeconds(3));
+        assertTrue(say("and now").blocked());
+        fixture.clock.pass(Duration.ofMillis(2100));
+        assertFalse(say("and now").blocked());
+    }
+
+    @Test
+    void messagesInChatAndByCommandCountTogether() {
+        say(PLAYER, "come to my base please", Surface.COMMAND, Set.of());
+        say(PLAYER, "come to my base please", Surface.COMMAND, Set.of());
+
+        assertTrue(say("come to my base please").blocked());
+    }
+
+    @Test
+    void whoIsExemptFromARuleStillFollowsTheOthers() {
+        Set<ProtectionRule> exempt = EnumSet.of(ProtectionRule.ADVERTISING);
+
+        assertFalse(say(PLAYER, "visit example.com", Surface.CHAT, exempt).blocked());
+        assertTrue(say(PLAYER, "visit example.com you badword", Surface.CHAT, exempt).changed());
+        assertEquals(List.of(), say(PLAYER, "example.com BADWORD!!!!!!!!!!", Surface.CHAT, EnumSet.allOf(ProtectionRule.class)).hits());
+    }
+
+    @Test
+    void signsBooksAndItemNamesAreOnlyCheckedForAdvertisingAndWords() {
+        for (Surface surface : List.of(Surface.SIGN, Surface.BOOK, Surface.ANVIL)) {
+            assertEquals(List.of(), say(PLAYER, "WELCOME TO THE SHOP ----------------", surface, Set.of()).hits());
+            assertTrue(say(PLAYER, "example.com", surface, Set.of()).blocked());
+            assertEquals("*******", say(PLAYER, "badword", surface, Set.of()).text());
+        }
+        for (int i = 0; i < 20; i++) {
+            assertFalse(say(PLAYER, "Wheat farm entrance", Surface.SIGN, Set.of()).blocked());
+        }
+        // Writing twenty signs does not count as flooding the chat.
+        assertFalse(say("done with the signs").blocked());
+    }
+
+    @Test
+    void everyPlaceAndEveryRuleCanBeSwitchedOff() {
+        fixture.with("applies-to.signs", false).with("applies-to.commands", false);
+        assertFalse(protection.checks(Surface.SIGN));
+        assertFalse(say(PLAYER, "example.com", Surface.SIGN, Set.of()).blocked());
+        assertFalse(say(PLAYER, "example.com", Surface.COMMAND, Set.of()).blocked());
+        assertTrue(say("example.com").blocked());
+
+        fixture.with("advertising.enabled", false);
+        assertFalse(say("example.com").blocked());
+        assertTrue(say("badword").changed());
+
+        fixture.with("enabled", false);
+        assertFalse(protection.checks(Surface.CHAT));
+        assertFalse(say("badword").changed());
+    }
+
+    @Test
+    void namesOfPlayersAreNeverHeldAgainstAMessage() {
+        assertEquals(List.of(), say("XXDRAGONXX xXDragonXx hi").hits());
+    }
+
+    @Test
+    void explainsWhatEachRuleWouldDoWithoutRememberingIt() {
+        fixture.with("caps.enabled", false);
+
+        List<ChatProtection.Explanation> explanations = protection.explain("BADWORD ON EXAMPLE.COM NOW", NAMES);
+
+        assertEquals(List.of(ProtectionRule.ADVERTISING, ProtectionRule.WORDS, ProtectionRule.CAPS),
+                explanations.stream().map(ChatProtection.Explanation::rule).toList());
+        assertFalse(explanations.getLast().enabled());
+        assertEquals("******* ON EXAMPLE.COM NOW", explanations.get(1).result());
+        for (int i = 0; i < 10; i++) {
+            protection.explain("the same text again", NAMES);
+        }
+        assertFalse(say("the same text again").blocked());
+    }
+
+    @Test
+    void sweepingForgetsOldMessagesOnly() {
+        say("selling diamonds at spawn");
+        say("selling diamonds at spawn");
+        protection.sweep();
+        assertTrue(say("selling diamonds at spawn").blocked());
+
+        fixture.clock.pass(Duration.ofMinutes(11));
+        protection.sweep();
+        assertFalse(say("selling diamonds at spawn").blocked());
+    }
+
+    /** The check runs for every message on the chat thread; nothing a player can type may hold it up. */
+    @Test
+    void nastyMessagesTakeNoTime() {
+        List<String> nasty = List.of("a".repeat(256), "a.".repeat(128), "a a ".repeat(64), "((dot))".repeat(36), "1.1.".repeat(64),
+                "idiot".repeat(51), "i d i o t ".repeat(25), "\u0301".repeat(256), "ß".repeat(256), "A1".repeat(128), "://".repeat(85),
+                "\uD83D\uDE00".repeat(128), "\uD83D".repeat(256), "discord . gg / ".repeat(17), "!".repeat(256), "*".repeat(256));
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            for (int round = 0; round < 20; round++) {
+                for (String text : nasty) {
+                    say(PLAYER, text, Surface.BOOK, Set.of());
+                    say(text);
+                    fixture.clock.pass(Duration.ofSeconds(2));
+                }
+            }
+        });
+    }
+}

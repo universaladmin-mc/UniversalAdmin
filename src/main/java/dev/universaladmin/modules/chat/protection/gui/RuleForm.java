@@ -3,7 +3,6 @@ package dev.universaladmin.modules.chat.protection.gui;
 import dev.universaladmin.gui.GuiForm;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
-import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.chat.protection.ProtectionRule;
 import dev.universaladmin.modules.chat.protection.ProtectionSettings;
 import dev.universaladmin.modules.chat.protection.ProtectionTexts;
@@ -36,11 +35,11 @@ final class RuleForm {
         this.ctx = ctx;
         this.rule = rule;
         this.keys = ProtectionSettings.of(rule);
-        this.form = GuiForm.builder(text("form.title", ctx.texts().name(rule)));
+        this.form = GuiForm.builder(text("chat.protection.form.title", ctx.texts().name(rule)));
     }
 
     void open(Player viewer, Runnable afterwards) {
-        form.message(text("rule." + rule.id() + ".explained"));
+        form.message(text("chat.protection.rule." + rule.id() + ".explained"));
         limits();
         List<GuiForm.Option> reactions = new ArrayList<>();
         for (Reaction reaction : Reaction.values()) {
@@ -48,12 +47,12 @@ final class RuleForm {
                 reactions.add(new GuiForm.Option(reaction.id(), ComponentMessages.render(ctx.texts().reaction(rule, reaction))));
             }
         }
-        form.choice("reaction", text("form.reaction"), reactions, ctx.settings().get(keys.reaction()).id());
+        form.choice("reaction", text("chat.protection.form.reaction"), reactions, ctx.settings().get(keys.reaction()).id());
         answers.put(keys.reaction(), response -> response.choice("reaction"));
-        form.toggle("notify", text("form.notify"), ctx.settings().get(keys.notifyStaff()));
+        form.toggle("notify", text("chat.protection.form.notify"), ctx.settings().get(keys.notifyStaff()));
         answers.put(keys.notifyStaff(), response -> Boolean.toString(response.toggle("notify")));
         punishment();
-        form.open(viewer, render("gui.confirm"), render("gui.cancel"), response -> {
+        form.open(viewer, text("gui.confirm"), text("gui.cancel"), response -> {
             Map<String, String> values = new LinkedHashMap<>();
             answers.forEach((key, answer) -> {
                 String value = answer.apply(response);
@@ -68,11 +67,11 @@ final class RuleForm {
     private void limits() {
         switch (rule) {
             case ADVERTISING -> {
-                form.multilineText("allowed", text("form.allowed"),
+                form.multilineText("allowed", text("chat.protection.form.allowed"),
                         String.join("\n", ctx.settings().get(ProtectionSettings.ALLOWED_ADDRESSES)), MAX_ALLOWED_TEXT, 6);
                 answers.put(ProtectionSettings.ALLOWED_ADDRESSES, response -> response.text("allowed").trim().replaceAll("\\s*[\\n,]\\s*", ", "));
             }
-            case WORDS -> form.message(text("form.words", ctx.words().entries().size()));
+            case WORDS -> form.message(text("chat.protection.form.words", ctx.words().entries().size()));
             case FLOOD -> {
                 slider(ProtectionSettings.FLOOD_MESSAGES, "messages", 2, 20, 1);
                 duration(ProtectionSettings.FLOOD_WITHIN, "within");
@@ -93,12 +92,12 @@ final class RuleForm {
     private void punishment() {
         List<TemplatePunisher.Template> templates = ctx.violations().templates();
         if (templates.isEmpty()) {
-            form.message(text("form.no-templates"));
+            form.message(text("chat.protection.form.no-templates"));
             return;
         }
         slider(keys.punishAfter(), "punish_after", 0, 20, 1);
         duration(keys.punishWithin(), "punish_within");
-        form.choice("punish_template", text("form.punish_template"), templates.stream()
+        form.choice("punish_template", text("chat.protection.form.punish_template"), templates.stream()
                 .map(template -> new GuiForm.Option(template.id(), Component.text(template.name()))).toList(),
                 ctx.settings().get(keys.punishTemplate()));
         // Without punishment the template stays as it was - the first one is only preselected.
@@ -108,21 +107,16 @@ final class RuleForm {
     /** A value from config.yml may lie beyond the slider's usual range; it widens for it. */
     private void slider(SettingKey<Integer> key, String name, int min, int max, int step) {
         int current = ctx.settings().get(key);
-        form.number(name, text("form." + name), Math.min(min, current), Math.max(max, current), step, current);
+        form.number(name, text("chat.protection.form." + name), Math.min(min, current), Math.max(max, current), step, current);
         answers.put(key, response -> Integer.toString(Math.round(response.number(name))));
     }
 
     private void duration(SettingKey<Duration> key, String name) {
-        form.text(name, text("form." + name), SettingTypes.DURATION.format(ctx.settings().get(key)), 10);
+        form.text(name, text("chat.protection.form." + name), SettingTypes.DURATION.format(ctx.settings().get(key)), 10);
         answers.put(key, response -> response.textOrNull(name));
     }
 
     private Component text(String key, Object... args) {
-        return render("chat.protection." + key, args);
-    }
-
-    private Component render(String key, Object... args) {
-        MessageService messages = ctx.messages();
-        return ComponentMessages.render(messages.get(MessageKey.of(key), args));
+        return ComponentMessages.render(ctx.messages().get(MessageKey.of(key), args));
     }
 }

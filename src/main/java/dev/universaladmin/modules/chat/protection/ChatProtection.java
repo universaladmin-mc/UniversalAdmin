@@ -118,7 +118,7 @@ public final class ChatProtection {
             Finding finding = switch (rule) {
                 case FLOOD -> flood(message.playerId(), now);
                 case REPEAT -> repeat(message.playerId(), essence, now);
-                default -> inText(rule, text, folded, message.playerNames());
+                default -> inText(rule, text, folded, message.playerNames(), !edits.isEmpty());
             };
             if (finding == null) {
                 continue;
@@ -145,7 +145,7 @@ public final class ChatProtection {
         FoldedText folded = FoldedText.of(text);
         List<Explanation> explanations = new ArrayList<>();
         for (ProtectionRule rule : ProtectionRule.values()) {
-            Finding finding = rule == ProtectionRule.FLOOD || rule == ProtectionRule.REPEAT ? null : inText(rule, text, folded, playerNames);
+            Finding finding = inText(rule, text, folded, playerNames, false);
             if (finding != null) {
                 ProtectionSettings.RuleKeys keys = ProtectionSettings.of(rule);
                 explanations.add(new Explanation(rule, enabled() && settings.get(keys.enabled()), settings.get(keys.reaction()),
@@ -160,7 +160,8 @@ public final class ChatProtection {
         history.forgetBefore(clock.instant().minus(ProtectionSettings.LONGEST_WITHIN));
     }
 
-    private Finding inText(ProtectionRule rule, String text, FoldedText folded, Set<String> playerNames) {
+    /** @param starred whether {@code text} may have stars that a rule before put there */
+    private Finding inText(ProtectionRule rule, String text, FoldedText folded, Set<String> playerNames, boolean starred) {
         return switch (rule) {
             case ADVERTISING -> {
                 List<AddressDetector.Address> found = addressDetector().find(folded);
@@ -173,7 +174,9 @@ public final class ChatProtection {
                         : new Finding(found.getFirst().entry(), TextEdit.stars(text, found.stream().map(BlockedWords.Match::span).toList()));
             }
             case STRETCHED -> {
-                List<Span> surplus = StretchedLetters.surplus(text, settings.get(ProtectionSettings.STRETCHED_MAX), playerNames);
+                List<Span> surplus = StretchedLetters.surplus(text, settings.get(ProtectionSettings.STRETCHED_MAX), playerNames).stream()
+                        .filter(span -> !starred || text.charAt(span.start()) != '*')
+                        .toList();
                 yield surplus.isEmpty() ? null
                         : new Finding(new String(Character.toChars(text.codePointAt(surplus.getFirst().start()))), TextEdit.cuts(surplus));
             }
