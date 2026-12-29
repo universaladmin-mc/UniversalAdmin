@@ -1,0 +1,156 @@
+package dev.universaladmin.modules.chat.protection.action;
+
+import dev.universaladmin.action.Action;
+import dev.universaladmin.action.ActionContext;
+import dev.universaladmin.action.ActionId;
+import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.action.ActionResult.FailureReason;
+import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.modules.chat.protection.BlockedWordsFile;
+import dev.universaladmin.scheduler.TaskScheduler;
+import dev.universaladmin.settings.SettingChange;
+import dev.universaladmin.settings.SettingParseException;
+import dev.universaladmin.settings.SettingsService;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * Changes to the chat protection: its settings and the word list. Both write
+ * files, so all of them work off the main thread.
+ */
+public final class ProtectionActions {
+
+    public static final ActionId CHANGE = ActionId.core("chat.protection.change");
+    public static final ActionId ADD_WORD = ActionId.core("chat.protection.word-add");
+    public static final ActionId REMOVE_WORD = ActionId.core("chat.protection.word-remove");
+
+    private ProtectionActions() {
+    }
+
+    /**
+     * New values for one part of the chat protection.
+     *
+     * @param subject the text key of what is changed, e.g. a rule's name - for the audit log
+     * @param values  setting path to value, as it would be typed into {@code config.yml}
+     */
+    public record Change(MessageKey subject, Map<String, String> values) {
+    }
+
+    /**
+     * Writes several settings at once. Not {@code settings.set}, because a
+     * moderator who looks after the chat is not necessarily allowed to change
+     * every setting of the server. Stops at the first value that is not
+     * valid; the result lists what was changed.
+     */
+    public static final class ChangeSettings implements Action<Change, List<SettingChange>> {
+
+        private static final String SECTION = "chat.protection.";
+
+        private final SettingsService settings;
+        private final TaskScheduler scheduler;
+
+        public ChangeSettings(SettingsService settings, TaskScheduler scheduler) {
+            this.settings = settings;
+            this.scheduler = scheduler;
+        }
+
+        @Override
+        public ActionId id() {
+            return CHANGE;
+        }
+
+        @Override
+        public CompletableFuture<ActionResult<List<SettingChange>>> execute(ActionContext context, Change change) {
+            for (String path : change.values().keySet()) {
+                if (!path.startsWith(SECTION)) {
+                    return CompletableFuture.completedFuture(ActionResult.failure(FailureReason.NOT_PERMITTED,
+                            MessageKey.of("settings.action.unknown"), path));
+                }
+            }
+            return scheduler.supplyAsync(() -> {
+                List<SettingChange> changes = new ArrayList<>();
+                for (Map.Entry<String, String> value : change.values().entrySet()) {
+                    try {
+                        SettingChange done = settings.set(value.getKey(), value.getValue());
+                        if (!done.oldValue().equals(done.newValue())) {
+                            changes.add(done);
+                        }
+                    } catch (SettingParseException e) {
+                        return ActionResult.<List<SettingChange>>failure(FailureReason.VALIDATION,
+                                MessageKey.of("settings.action.invalid"), value.getKey(), e.getMessage());
+                    }
+                }
+                return ActionResult.success(List.copyOf(changes), MessageKey.of("chat.protection.changed"), change.subject());
+            });
+        }
+    }
+
+    /** Adds an entry to the word list; it applies at once. */
+    public static final class AddWord implements Action<String, Void> {
+
+        private final BlockedWordsFile words;
+        private final TaskScheduler scheduler;
+
+        public AddWord(BlockedWordsFile words, TaskScheduler scheduler) {
+            this.words = words;
+            this.scheduler = scheduler;
+        }
+
+        @Override
+        public ActionId id() {
+            return ADD_WORD;
+        }
+
+        @Override
+        public CompletableFuture<ActionResult<Void>> execute(ActionContext context, String entry) {
+            return scheduler.supplyAsync(() -> {
+                try {
+                    return words.add(entry)
+                            ? ActionResult.<Void>success(null, MessageKey.of("chat.protection.words.added"), entry.trim())
+                            : ActionResult.<Void>failure(FailureReason.CONFLICT, MessageKey.of("chat.protection.words.known"), entry.trim());
+                } catch (IllegalArgumentException e) {
+                    return ActionResult.<Void>failure(FailureReason.VALIDATION, MessageKey.of("chat.protection.words.invalid"),
+                            entry.trim(), e.getMessage());
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+        }
+    }
+
+    /** Takes an entry off the word list; it applies at once. */
+    public static final class RemoveWord implements Action<String, Void> {
+
+        private final BlockedWordsFile words;
+        private final TaskScheduler scheduler;
+
+        public RemoveWord(BlockedWordsFile words, TaskScheduler scheduler) {
+            this.words = words;
+            this.scheduler = scheduler;
+        }
+
+        @Override
+        public ActionId id() {
+            return REMOVE_WORD;
+        }
+
+        @Override
+        public CompletableFuture<ActionResult<Void>> execute(ActionContext context, String entry) {
+            return scheduler.supplyAsync(() -> {
+                try {
+                    Optional<String> removed = words.remove(entry);
+                    return removed.isPresent()
+                            ? ActionResult.<Void>success(null, MessageKey.of("chat.protection.words.removed"), removed.get())
+                            : ActionResult.<Void>failure(FailureReason.NOT_FOUND, MessageKey.of("chat.protection.words.unknown"), entry.trim());
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+        }
+    }
+}
