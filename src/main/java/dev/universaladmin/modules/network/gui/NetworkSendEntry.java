@@ -73,7 +73,7 @@ public final class NetworkSendEntry implements PlayerMenuEntry {
 
     @Override
     public GuiItem icon(Player viewer, PlayerRef target) {
-        return GuiItem.of(Material.COMPASS, render("network.gui.player.send"), List.of(render("network.gui.player.send-lore")));
+        return GuiItem.of(Material.OAK_BOAT, render("network.gui.player.send"), List.of(render("network.gui.player.send-lore")));
     }
 
     @Override

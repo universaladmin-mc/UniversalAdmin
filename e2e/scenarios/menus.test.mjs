@@ -254,7 +254,12 @@ suite('menus', ({ server, scenario }) => {
   scenario('the profile of a player and the actions behind it say below every button what it does', async () => {
     const admin = await server.join('ToldAdmin', { op: true })
     await server.join('ToldGuest')
+    // Two buttons with one picture are told apart by reading only. Heads differ by whose they are.
+    const pictures = () => admin.menu.items.filter(({ name, type }) => name && type !== 'player_head' && !type.endsWith('_stained_glass_pane'))
+      .map(({ type }) => type)
+    const twice = () => pictures().filter((type, index, all) => all.indexOf(type) !== index)
     await admin.open('/punish ToldGuest', t('moderation.gui.moderate.title', 'ToldGuest'))
+    assert.deepEqual(twice(), [])
     await admin.menu.open(t('moderation.gui.moderate.profile', 'ToldGuest'), /^ToldGuest$/)
     // The numbers are looked up after the page is drawn, and bring an item of their own.
     await admin.menu.find(t('moderation.gui.moderate.history-count', 0))
@@ -263,14 +268,9 @@ suite('menus', ({ server, scenario }) => {
     const silent = () => admin.menu.items.filter(({ slot, name, lore, type }) =>
       slot !== 4 && name && lore.length === 0 && !type.endsWith('_stained_glass_pane') && !everywhere.some(text => equals(text, name)))
     assert.deepEqual(silent().map(item => item.name), [])
-
-    // Two buttons with one picture are told apart by reading only. Heads differ by whose they are.
-    const pictures = admin.menu.items.filter(({ name, type }) => name && type !== 'player_head' && !type.endsWith('_stained_glass_pane'))
-      .map(({ type }) => type)
-    assert.deepEqual(pictures.filter((type, index) => pictures.indexOf(type) !== index), [])
+    assert.deepEqual(twice(), [])
     const where = await admin.menu.find(t('players.gui.profile.info.where', 'world'))
     assert.ok(!where.lore.some(line => line.startsWith(`${t('players.gui.field.world')}:`)), `the world twice: ${where.lore.join(' | ')}`)
-
     await admin.menu.open(t('players.gui.profile.actions'), t('players.gui.actions.title', 'ToldGuest'))
     assert.deepEqual(silent().map(item => item.name), [])
   })

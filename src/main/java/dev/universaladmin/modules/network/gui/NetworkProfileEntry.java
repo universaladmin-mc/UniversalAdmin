@@ -58,7 +58,7 @@ public final class NetworkProfileEntry implements PlayerMenuEntry {
     @Override
     public GuiItem icon(Player viewer, PlayerRef target) {
         String server = elsewhere(viewer, target).map(NetworkPlayer::server).orElse("?");
-        return GuiItem.of(Material.ENDER_EYE,
+        return GuiItem.of(Material.ENDER_PEARL,
                 ComponentMessages.render(ctx.messages().get(MessageKey.of("network.gui.profile.on-server"), server)),
                 List.of(ComponentMessages.render(ctx.messages().get(MessageKey.of("network.gui.profile.click"), target.name()))));
     }

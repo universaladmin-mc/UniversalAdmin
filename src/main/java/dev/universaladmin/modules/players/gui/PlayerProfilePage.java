@@ -192,7 +192,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
     /** The previous and next online player (by name) either side, UUID and address in the middle. */
     private void placeToolbar(GuiView view, Player viewer, PlayerSnapshot snapshot) {
         view.place(ProfilePlaces.UUID, GuiButton.of(
-                GuiItem.of(Material.NAME_TAG, text("players.gui.profile.uuid"),
+                GuiItem.of(Material.PAPER, text("players.gui.profile.uuid"),
                         List.of(Component.text(targetId.toString(), NamedTextColor.GRAY), text("players.gui.profile.copy-hint"))),
                 click -> toCopy(click.viewer(), "players.gui.profile.uuid-chat", targetId.toString())), viewer);
         placeAddress(view, viewer, snapshot.online());
