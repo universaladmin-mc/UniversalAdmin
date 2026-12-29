@@ -261,6 +261,7 @@ public final class ModerationModule implements Module {
         context.resources().listener(new ModerationChatListener(
                 punishmentService, status, enforcer, loginGuard, messages, context.logger()));
         context.resources().listener(new VanishReconnectListener(vanishService, vanishRuntimeState, network, loginGuard));
+        context.resources().listener(new VanishServerListListener(plugin.getServer(), vanishRuntimeState));
         context.resources().listener(new VanishEnforcementListener(vanishRuntimeState, context.platform().settings()));
         context.resources().listener(new FreezeGuardListener(freezeRuntimeState, context.platform().settings()));
         context.resources().listener(new FreezeDisconnectListener(freezeRuntimeState, context.platform().actionExecutor()));

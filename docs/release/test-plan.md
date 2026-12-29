@@ -120,6 +120,8 @@ settings, issue some bans, then upgrade):
 - [ ] `/vanish` → Player can't see Admin, tab list hides Admin, join/quit
       messages hidden (settings), items not picked up; `/vanish` again.
 - [ ] Reconnect while vanished → still vanished (`restore-on-reconnect`).
+- [ ] While vanished: the server list of a third account shows one player
+      less, and not Admin's name.
 - [ ] `/god`, `/nocollision` toggle with on/off message.
 - [ ] `/staff` → staff mode toolbar; each tool works (inspector, freeze,
       inventory/ender inspectors, teleport picker, vanish, exit). `/staff`
@@ -210,6 +212,9 @@ settings, issue some bans, then upgrade):
       `/admin server actionbar Hi`.
 - [ ] `/admin maintenance on kick testing` → Player kicked and can't join;
       `allow Player` → can join; `off`.
+- [ ] During maintenance the server list shows its message and, in red
+      instead of the player count, "Maintenance"; Admin can still join by
+      double-clicking the entry.
 - [ ] Maintenance survives a restart.
 - [ ] `/admin server restart` → countdown messages; `/admin server cancel`
       stops it. (Let one shutdown run through on a test server.)
@@ -430,6 +435,7 @@ survival.
       leaves the network; a new login is refused by the proxy; the server
       list shows "Maintenance"; Admin (bypass permission via LuckPerms on
       the proxy, or `/admin maintenance network allow Admin`) still gets in.
+      With MiniMOTD on the proxy the server list says so, too.
       `/admin maintenance status` on survival shows the network's
       maintenance. `network off` → everyone can join again.
 - [ ] [A] `/vanish` on survival → within ~5 s Player (without

@@ -47,6 +47,12 @@ What it does, per toggle:
   tridents that stick in the ground.
 - **Death and advancement messages** - never announced for a vanished
   player.
+- **Server list** - vanished players are neither in the player count of the
+  server list nor among the names it shows, also in the seconds after they
+  leave. There is no setting for it: anybody can read the server list
+  without joining. Plugins that work out a number of their own (MiniMOTD)
+  start from the corrected one. Behind a proxy players see the proxy's count
+  instead, which has everybody in it.
 - **Join/quit messages** - optional (`moderation.vanish.hide-join-message`/
   `hide-quit-message`, both default on): nulled via `PlayerJoinEvent#joinMessage(null)`/
   `PlayerQuitEvent#quitMessage(null)` for the real connect/disconnect of a
@@ -86,6 +92,8 @@ a surprise:
   console, or by another plugin reading `Bukkit.getOnlinePlayers()`
   directly instead of going through visibility-aware APIs) is not filtered
   by this module. A vanished player still counts as "online" at that level.
+- **Query** (`enable-query` in `server.properties`, off by default) - names
+  everybody online, vanished or not.
 - **Other plugins** - any plugin that tracks players via its own listener
   or a raw entity/player list (rather than checking `Player#canSee`) may
   still reveal a vanished player through its own UI (e.g. a separate

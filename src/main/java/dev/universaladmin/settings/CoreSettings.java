@@ -62,6 +62,7 @@ public final class CoreSettings {
 
     public static final SettingKey<Boolean> MAINTENANCE_ENABLED = SettingKey.of("core", "maintenance.enabled");
     public static final SettingKey<String> MAINTENANCE_KICK_MESSAGE = SettingKey.of("core", "maintenance.kick-message");
+    public static final SettingKey<Boolean> MAINTENANCE_SERVER_LIST = SettingKey.of("core", "maintenance.show-in-server-list");
 
     public static final SettingKey<Boolean> TELEMETRY_ENABLED = SettingKey.of("core", "telemetry.enabled");
     public static final SettingKey<Duration> TELEMETRY_INTERVAL = SettingKey.of("core", "telemetry.interval");
@@ -137,6 +138,9 @@ public final class CoreSettings {
         registry.register(SettingDefinition.builder(
                         MAINTENANCE_KICK_MESSAGE, SettingTypes.STRING, "<red>Server is currently under maintenance.")
                 .description("MiniMessage-formatted kick message used while maintenance.enabled is true.")
+                .build());
+        registry.register(SettingDefinition.builder(MAINTENANCE_SERVER_LIST, SettingTypes.BOOLEAN, true)
+                .description("Show this server's maintenance in the server list; behind a proxy the proxy answers it.")
                 .build());
 
         registerTelemetrySettings(registry);
