@@ -162,7 +162,8 @@ public final class PerformanceSamplingService {
         checkAlerts(newSnapshot);
     }
 
-    private void checkAlerts(PerformanceSnapshot snap) {
+    /** Package-private for the tests - {@link #sample()} needs a running server. */
+    void checkAlerts(PerformanceSnapshot snap) {
         Duration cooldown = settings.get(PerformanceSettings.ALERT_COOLDOWN);
         double tpsThreshold = settings.get(PerformanceSettings.ALERT_TPS_THRESHOLD);
         double msptThreshold = settings.get(PerformanceSettings.ALERT_MSPT_THRESHOLD_MS);
@@ -177,22 +178,19 @@ public final class PerformanceSamplingService {
     }
 
     /**
-     * Fires at most once per {@code cooldown} while a threshold stays breached
-     * (not once per refresh interval) - "no elaborate alert engine yet",
-     * just enough hysteresis that a persisting breach doesn't spam staff.
+     * Fires at most once per {@code cooldown} - while a threshold stays
+     * breached, and just as much when the value swings around it: memory
+     * does so with every garbage collection, and each swing used to be a new
+     * alert. "No elaborate alert engine yet", just enough that staff aren't
+     * spammed.
      * Delivered through {@link NotificationService#notifyStaff}, the same
      * interface a future Discord/web-push channel implements - see its
      * javadoc - rather than a bespoke alert transport for this module.
      */
     private void checkAlert(AlertState state, boolean breached, Instant now, Duration cooldown, String messageKey, double threshold, double current) {
-        if (!breached) {
-            state.active = false;
+        if (!breached || Duration.between(state.lastFired, now).compareTo(cooldown) < 0) {
             return;
         }
-        if (state.active && Duration.between(state.lastFired, now).compareTo(cooldown) < 0) {
-            return;
-        }
-        state.active = true;
         state.lastFired = now;
         String limit = format(threshold);
         String value = format(current);
@@ -204,7 +202,6 @@ public final class PerformanceSamplingService {
     }
 
     private static final class AlertState {
-        private boolean active;
         private Instant lastFired = Instant.EPOCH;
     }
 }

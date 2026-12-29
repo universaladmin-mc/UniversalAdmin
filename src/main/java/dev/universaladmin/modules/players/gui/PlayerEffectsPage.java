@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.players.gui;
 
 import dev.universaladmin.action.ActionId;
+import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiItem;
@@ -16,6 +17,7 @@ import dev.universaladmin.modules.players.action.AddEffectInput;
 import dev.universaladmin.modules.players.action.PlayerActionIds;
 import dev.universaladmin.modules.players.action.PlayerTargetInput;
 import dev.universaladmin.modules.players.action.RemoveEffectInput;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
@@ -75,7 +77,8 @@ public final class PlayerEffectsPage extends AbstractGuiPage {
                 view.place(slot++, GuiItem.of(Material.POTION,
                         Component.join(JoinConfiguration.noSeparators(), GameNames.effect(effect.getType()),
                                 Component.text(" " + (effect.getAmplifier() + 1))),
-                        List.of(Component.text((effect.getDuration() / 20) + "s"))));
+                        List.of(effect.isInfinite() ? text("players.result.infinite")
+                                : Component.text(DurationParser.format(Duration.ofSeconds(effect.getDuration() / 20L))))));
             }
         }
 
@@ -103,7 +106,7 @@ public final class PlayerEffectsPage extends AbstractGuiPage {
                 submitted -> {
                     AddEffectInput input = parseEffectInput(type, submitted);
                     if (input == null) {
-                        PlayerGuiActions.notifyError(viewer, messages);
+                        viewer.sendMessage(text("players.gui.effects.invalid-input"));
                         this.open(viewer);
                         return;
                     }
@@ -121,20 +124,17 @@ public final class PlayerEffectsPage extends AbstractGuiPage {
             return null;
         }
         try {
-            int seconds = Integer.parseInt(tokens[0]);
-            int amplifier = Integer.parseInt(tokens[1]);
-            if (seconds <= 0 || amplifier < 0) {
-                return null;
-            }
-            return new AddEffectInput(targetId, type, seconds * 20, amplifier);
-        } catch (NumberFormatException e) {
+            // Zero, negative or too high values get the action's own message;
+            // only what does not fit into ticks at all is refused here.
+            return new AddEffectInput(targetId, type, Math.multiplyExact(Integer.parseInt(tokens[0]), 20), Integer.parseInt(tokens[1]));
+        } catch (NumberFormatException | ArithmeticException e) {
             return null;
         }
     }
 
     private void promptRemoveEffect(Player viewer, List<PotionEffect> effects) {
         if (effects.isEmpty()) {
-            PlayerGuiActions.notifyError(viewer, messages);
+            viewer.sendMessage(text("players.gui.effects.none"));
             return;
         }
         SelectionDialog.open(viewer, framework, messages, ctx.scheduler(), text("players.gui.effects.remove"), effects,

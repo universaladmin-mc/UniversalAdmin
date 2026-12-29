@@ -55,23 +55,24 @@ public final class AuditLogListPage extends AbstractGuiPage {
     private static final DateTimeFormatter TIME_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT).withZone(ZoneId.systemDefault());
 
+    private static final String ATTR_PAGE = ID.toString() + ".page";
+
     /** Session attribute keys {@link AuditLogFilterPage} reads/writes - actor/module/time-range, on top of this page's own success/failure {@link Filter}. */
     static final String ATTR_ACTOR_ID = ID.toString() + ".filter.actor";
     static final String ATTR_MODULE = ID.toString() + ".filter.module";
     static final String ATTR_FROM = ID.toString() + ".filter.from";
     static final String ATTR_TO = ID.toString() + ".filter.to";
 
-    private final AuditService auditService;
-    private final TaskScheduler scheduler;
-    private final PermissionNode detailsPermission;
+    private final AuditLogGuiContext ctx;
 
-    public AuditLogListPage(
-            GuiFramework framework, MessageService messages, TaskScheduler scheduler,
-            AuditService auditService, PermissionNode detailsPermission) {
-        super(ID, framework, messages);
-        this.scheduler = scheduler;
-        this.auditService = auditService;
-        this.detailsPermission = detailsPermission;
+    public AuditLogListPage(AuditLogGuiContext ctx) {
+        super(ID, ctx.framework(), ctx.messages());
+        this.ctx = ctx;
+    }
+
+    /** Another filter is another list - page 3 of the last one means nothing in it. */
+    static void toFirstPage(GuiSession session) {
+        session.removeAttribute(ATTR_PAGE);
     }
 
     @Override
@@ -87,7 +88,7 @@ public final class AuditLogListPage extends AbstractGuiPage {
         renderPlaceholder(context.view(), framework.icons().loading(), text("gui.loading"));
 
         AuditQuery query = queryFor(context.session(), filter);
-        auditService.query(query).whenComplete((page, error) -> scheduler.runOnMainThread(() -> {
+        ctx.auditService().query(query).whenComplete((page, error) -> ctx.scheduler().runOnMainThread(() -> {
             if (!stillOpen(context)) {
                 return;
             }
@@ -111,16 +112,15 @@ public final class AuditLogListPage extends AbstractGuiPage {
             return;
         }
 
-        String pageAttribute = id().toString() + ".page";
         Pagination<AuditEvent> pagination =
-                new Pagination<>(items, GuiLayout.contentSize(), context.session().intAttribute(pageAttribute, 0)).clamped();
-        context.session().setAttribute(pageAttribute, pagination.currentPage());
+                new Pagination<>(items, GuiLayout.contentSize(), context.session().intAttribute(ATTR_PAGE, 0)).clamped();
+        context.session().setAttribute(ATTR_PAGE, pagination.currentPage());
 
         List<AuditEvent> pageItems = pagination.currentPageItems();
         for (int i = 0; i < pageItems.size(); i++) {
             placeEntry(view, viewer, GuiLayout.contentSlot(i), pageItems.get(i));
         }
-        renderPaginationControls(view, viewer, pagination, pageAttribute);
+        renderPaginationControls(view, viewer, pagination);
     }
 
     private void placeEntry(GuiView view, Player viewer, int slot, AuditEvent event) {
@@ -129,8 +129,8 @@ public final class AuditLogListPage extends AbstractGuiPage {
         // a viewer without audit.details still sees the row's summary, just
         // not a clickable detail page - the entry itself already required
         // audit.view to be visible at all (gated at the main menu button).
-        if (viewer.hasPermission(detailsPermission.value())) {
-            view.place(slot, GuiButton.of(item, ctx -> ctx.open(new AuditLogDetailPage(framework, messages, event))), viewer);
+        if (viewer.hasPermission(ctx.detailsPermission().value())) {
+            view.place(slot, GuiButton.of(item, clickCtx -> clickCtx.open(new AuditLogDetailPage(ctx, event))), viewer);
         } else {
             view.place(slot, item);
         }
@@ -152,17 +152,17 @@ public final class AuditLogListPage extends AbstractGuiPage {
     private void placeFilterButton(GuiView view, Player viewer, Filter filter) {
         GuiItem item = GuiItem.of(Material.HOPPER, text(filter.messageKey()),
                 List.of(Component.text(messages.get(MessageKey.of("audit.gui.filter.hint")), NamedTextColor.GRAY)));
-        view.place(FILTER_SLOT, GuiButton.of(item, ctx -> {
-            ctx.session().setAttribute(filterAttributeKey(), filter.next());
-            ctx.session().setAttribute(id().toString() + ".page", 0);
-            this.open(ctx.viewer());
+        view.place(FILTER_SLOT, GuiButton.of(item, clickCtx -> {
+            clickCtx.session().setAttribute(filterAttributeKey(), filter.next());
+            toFirstPage(clickCtx.session());
+            this.open(clickCtx.viewer());
         }), viewer);
     }
 
     private void placeFilterMenuButton(GuiView view, Player viewer) {
         GuiItem item = GuiItem.of(Material.BOOK, text("audit.gui.filter.open"),
                 List.of(Component.text(messages.get(MessageKey.of("audit.gui.filter.open-hint")), NamedTextColor.GRAY)));
-        view.place(FILTER_MENU_SLOT, GuiButton.of(item, ctx -> ctx.open(new AuditLogFilterPage(framework, messages, scheduler))), viewer);
+        view.place(FILTER_MENU_SLOT, GuiButton.of(item, clickCtx -> clickCtx.open(new AuditLogFilterPage(ctx))), viewer);
     }
 
     /** Combines this page's own success/failure {@link Filter} with whatever {@link AuditLogFilterPage} last stored in {@code session}. */
@@ -199,12 +199,12 @@ public final class AuditLogListPage extends AbstractGuiPage {
         view.place(GuiLayout.contentSlot(GuiLayout.contentSize() / 2), GuiItem.of(material, label));
     }
 
-    private void renderPaginationControls(GuiView view, Player viewer, Pagination<AuditEvent> pagination, String pageAttribute) {
+    private void renderPaginationControls(GuiView view, Player viewer, Pagination<AuditEvent> pagination) {
         if (pagination.hasPrevious()) {
             view.place(GuiLayout.PREVIOUS_PAGE_SLOT,
-                    GuiButton.of(GuiItem.of(framework.icons().previousPage(), text("gui.previous-page")), ctx -> {
-                        ctx.session().setAttribute(pageAttribute, pagination.currentPage() - 1);
-                        this.open(ctx.viewer());
+                    GuiButton.of(GuiItem.of(framework.icons().previousPage(), text("gui.previous-page")), clickCtx -> {
+                        clickCtx.session().setAttribute(ATTR_PAGE, pagination.currentPage() - 1);
+                        this.open(clickCtx.viewer());
                     }),
                     viewer);
         } else {
@@ -216,9 +216,9 @@ public final class AuditLogListPage extends AbstractGuiPage {
 
         if (pagination.hasNext()) {
             view.place(GuiLayout.NEXT_PAGE_SLOT,
-                    GuiButton.of(GuiItem.of(framework.icons().nextPage(), text("gui.next-page")), ctx -> {
-                        ctx.session().setAttribute(pageAttribute, pagination.currentPage() + 1);
-                        this.open(ctx.viewer());
+                    GuiButton.of(GuiItem.of(framework.icons().nextPage(), text("gui.next-page")), clickCtx -> {
+                        clickCtx.session().setAttribute(ATTR_PAGE, pagination.currentPage() + 1);
+                        this.open(clickCtx.viewer());
                     }),
                     viewer);
         } else {

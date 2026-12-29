@@ -110,6 +110,8 @@ public final class NetworkHomePage extends AbstractListGuiPage<NetworkServer> {
                     NetworkActions.CONNECT, server.name(), null, viewer::closeInventory);
             return;
         }
+        // Page 3 of the last server's players is not where this one's begin.
+        click.session().removeAttribute(NetworkServerPage.ID + ".page");
         click.open(new NetworkServerPage(ctx, server.name()));
     }
 

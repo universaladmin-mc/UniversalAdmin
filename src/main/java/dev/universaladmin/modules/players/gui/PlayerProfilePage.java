@@ -113,7 +113,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         Player viewer = context.viewer();
         view.clearContentArea();
 
-        List<GuiItem> info = List.of(header(snapshot), location(snapshot, viewer), playtime(snapshot), condition(snapshot, ip));
+        List<GuiItem> info = List.of(header(snapshot, viewer), location(snapshot, viewer), playtime(snapshot), condition(snapshot, ip));
         GuiItem divider = GuiItem.pane(GuiGlass.LIGHT_GRAY);
         for (int row = 0; row < CONTENT_ROWS; row++) {
             view.place(slot(row, INFO_COLUMN), info.get(row));
@@ -235,9 +235,8 @@ public final class PlayerProfilePage extends AbstractGuiPage {
                 .filter(player -> NetworkVisibility.canSee(viewer, ctx.network(), player));
     }
 
-    private GuiItem header(PlayerSnapshot snapshot) {
-        Optional<NetworkPlayer> elsewhere = snapshot.online() ? Optional.empty() : ctx.network().player(targetId)
-                .filter(player -> ctx.network().enabled() && !player.server().equalsIgnoreCase(ctx.network().serverName()));
+    private GuiItem header(PlayerSnapshot snapshot, Player viewer) {
+        Optional<NetworkPlayer> elsewhere = snapshot.online() ? Optional.empty() : elsewhere(viewer);
         if (elsewhere.isPresent()) {
             List<Component> lore = List.of(text("players.gui.field.status-elsewhere", elsewhere.get().server()),
                     Component.text(snapshot.id().toString(), NamedTextColor.DARK_GRAY));
@@ -284,10 +283,11 @@ public final class PlayerProfilePage extends AbstractGuiPage {
             lines.add(line("players.gui.field.gamemode", GameNames.gameMode(snapshot.gamemode())));
         }
         if (snapshot.health() != null) {
-            lines.add(line("players.gui.field.health", "%.1f / %.1f".formatted(snapshot.health(), snapshot.maxHealth())));
+            lines.add(line("players.gui.field.health", String.format(Locale.ROOT, "%.1f / %.1f",
+                    snapshot.health(), snapshot.maxHealth() == null ? 20.0 : snapshot.maxHealth())));
         }
         if (snapshot.food() != null) {
-            String saturation = snapshot.saturation() == null ? "" : " (%.1f)".formatted(snapshot.saturation());
+            String saturation = snapshot.saturation() == null ? "" : String.format(Locale.ROOT, " (%.1f)", snapshot.saturation());
             lines.add(line("players.gui.field.food", snapshot.food() + saturation));
         }
         if (snapshot.level() != null) {

@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
@@ -125,5 +126,58 @@ class JdbcPlayerProfileRepositoryTest {
 
     private void save(JdbcPlayerProfileRepository repository, String name, Instant firstJoin, Instant lastSeen) {
         repository.save(new PlayerProfile(UUID.randomUUID(), name, firstJoin, lastSeen)).join();
+    }
+
+    @Test
+    void anUnderscoreInASearchIsAnUnderscore(@TempDir Path dir) throws Exception {
+        withRepository(dir, repository -> {
+            save(repository, "Max_Power", 1);
+            save(repository, "MaxiPower", 2);
+
+            List<PlayerProfile> found = repository.search(new PlayerSearchQuery("max_", PlayerSort.NAME_ASC, 10)).join();
+
+            assertEquals(List.of("Max_Power"), found.stream().map(PlayerProfile::lastKnownName).toList());
+        });
+    }
+
+    @Test
+    void anExactNameIsFoundHoweverManyNamesContainIt(@TempDir Path dir) throws Exception {
+        withRepository(dir, repository -> {
+            for (int i = 0; i < 30; i++) {
+                save(repository, "A" + i + "max", i);
+            }
+            UUID max = save(repository, "Max", 100);
+
+            assertEquals(max, repository.findByName("max").join().orElseThrow().id());
+            assertTrue(repository.findByName("ma").join().isEmpty());
+        });
+    }
+
+    @Test
+    void aNameTwoPlayersHadBelongsToTheOneSeenLast(@TempDir Path dir) throws Exception {
+        withRepository(dir, repository -> {
+            UUID today = save(repository, "Steve", 5000);
+            save(repository, "steve", 10);
+
+            assertEquals(today, repository.findByName("Steve").join().orElseThrow().id());
+        });
+    }
+
+    private static UUID save(JdbcPlayerProfileRepository repository, String name, long seenAtMillis) {
+        UUID id = UUID.randomUUID();
+        repository.save(new PlayerProfile(id, name, Instant.ofEpochMilli(seenAtMillis), Instant.ofEpochMilli(seenAtMillis))).join();
+        return id;
+    }
+
+    private static void withRepository(Path dir, Consumer<JdbcPlayerProfileRepository> test) throws Exception {
+        DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("players.db"), dir);
+        try {
+            MigrationRunner migrations = new MigrationRunner(dataSource, Logger.getLogger("test"));
+            migrations.register(new PlayerProfileMigration());
+            migrations.runPending();
+            test.accept(new JdbcPlayerProfileRepository(dataSource, IMMEDIATE));
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
     }
 }

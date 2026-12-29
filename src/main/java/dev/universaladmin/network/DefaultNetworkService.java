@@ -375,6 +375,7 @@ public final class DefaultNetworkService implements NetworkService {
                 if (local == null) {
                     return false;
                 }
+                local.eject(); // the server refuses to teleport someone who carries a passenger
                 local.teleportAsync(destination.getLocation());
                 return true;
             });
@@ -484,6 +485,7 @@ public final class DefaultNetworkService implements NetworkService {
             }
         };
         if (destination != null) {
+            player.eject();
             player.teleportAsync(destination);
         }
     }

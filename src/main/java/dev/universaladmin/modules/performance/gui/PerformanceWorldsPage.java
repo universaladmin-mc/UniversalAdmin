@@ -1,11 +1,14 @@
 package dev.universaladmin.modules.performance.gui;
 
 import dev.universaladmin.gui.AbstractGuiPage;
+import dev.universaladmin.gui.GuiButton;
+import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.gui.Pagination;
 import dev.universaladmin.modules.performance.WorldPerformanceSnapshot;
 import java.util.List;
 import net.kyori.adventure.text.Component;
@@ -16,12 +19,14 @@ import org.bukkit.entity.Player;
 /**
  * {@code performance.worlds} - one read-only tile per loaded world from the
  * cached {@link dev.universaladmin.modules.performance.PerformanceSamplingService#worldSnapshots()}
- * (players/loaded chunks/entities) - same "small, already in-memory list,
- * no async/pagination needed" shape as {@code WorldsHomePage}.
+ * (players/loaded chunks/entities) - an already-in-memory list with pages
+ * once there are more worlds than slots, the same shape as {@code
+ * WorldsHomePage}.
  */
 public final class PerformanceWorldsPage extends AbstractGuiPage {
 
     public static final GuiPageId ID = GuiPageId.core("performance.worlds");
+    private static final String PAGE_ATTRIBUTE = ID + ".page";
 
     private final PerformanceGuiContext ctx;
 
@@ -51,13 +56,37 @@ public final class PerformanceWorldsPage extends AbstractGuiPage {
             return;
         }
 
-        for (int i = 0; i < worlds.size() && i < GuiLayout.contentSize(); i++) {
-            WorldPerformanceSnapshot world = worlds.get(i);
+        Pagination<WorldPerformanceSnapshot> pagination =
+                new Pagination<>(worlds, GuiLayout.contentSize(), context.session().intAttribute(PAGE_ATTRIBUTE, 0)).clamped();
+        List<WorldPerformanceSnapshot> shown = pagination.currentPageItems();
+        for (int i = 0; i < shown.size(); i++) {
+            WorldPerformanceSnapshot world = shown.get(i);
             List<Component> lore = List.of(
                     text("performance.gui.worlds.players", world.players()),
                     text("performance.gui.worlds.chunks", world.loadedChunks()),
                     text("performance.gui.worlds.entities", world.entities()));
             view.place(GuiLayout.contentSlot(i), GuiItem.of(Material.GRASS_BLOCK, Component.text(world.worldName(), NamedTextColor.GOLD), lore));
         }
+        if (pagination.maxPage() > 0) {
+            renderPaging(view, context.viewer(), pagination);
+        }
+    }
+
+    private void renderPaging(GuiView view, Player viewer, Pagination<WorldPerformanceSnapshot> pagination) {
+        if (pagination.hasPrevious()) {
+            view.place(GuiLayout.PREVIOUS_PAGE_SLOT, GuiButton.of(GuiItem.of(framework.icons().previousPage(), text("gui.previous-page")),
+                    clickCtx -> showPage(clickCtx, pagination.currentPage() - 1)), viewer);
+        }
+        view.place(GuiLayout.PAGE_INDICATOR_SLOT, GuiItem.of(framework.icons().pageIndicator(),
+                text("gui.page-indicator", pagination.displayPage(), pagination.displayMaxPage())));
+        if (pagination.hasNext()) {
+            view.place(GuiLayout.NEXT_PAGE_SLOT, GuiButton.of(GuiItem.of(framework.icons().nextPage(), text("gui.next-page")),
+                    clickCtx -> showPage(clickCtx, pagination.currentPage() + 1)), viewer);
+        }
+    }
+
+    private void showPage(GuiClickContext clickCtx, int page) {
+        clickCtx.session().setAttribute(PAGE_ATTRIBUTE, page);
+        this.open(clickCtx.viewer());
     }
 }

@@ -72,6 +72,11 @@ public final class PlayerService {
         return repository.findById(playerId);
     }
 
+    /** The player currently known under exactly this name - see {@link PlayerProfileRepository#findByName}. */
+    public CompletableFuture<Optional<PlayerProfile>> findProfileByName(String name) {
+        return repository.findByName(name);
+    }
+
     /** Bounded/filtered/sorted profile lookup backing the Offline/Search/Recently-Seen GUI lists. */
     public CompletableFuture<List<PlayerProfile>> search(PlayerSearchQuery query) {
         return repository.search(query);
@@ -79,8 +84,10 @@ public final class PlayerService {
 
     /**
      * Builds a {@link PlayerSnapshot} for the Profile page. Empty only if
-     * {@code playerId} has never played on this server (not offline vs.
-     * online - both of those produce a snapshot).
+     * nobody has ever seen {@code playerId} (not offline vs. online - both of
+     * those produce a snapshot). A player this server does not know, but the
+     * database does - from another server of the network or an import - gets
+     * one with the few things a {@link PlayerProfile} holds.
      */
     public CompletableFuture<Optional<PlayerSnapshot>> snapshot(UUID playerId) {
         CompletableFuture<Optional<PlayerSnapshot>> future = new CompletableFuture<>();
@@ -90,7 +97,10 @@ public final class PlayerService {
                 future.complete(Optional.of(buildOnlineSnapshot(online)));
                 return;
             }
-            scheduler.supplyAsync(() -> buildOfflineSnapshot(playerId)).whenComplete((snapshot, error) -> {
+            scheduler.supplyAsync(() -> buildOfflineSnapshot(playerId)).thenCompose(snapshot -> snapshot.isPresent()
+                    ? CompletableFuture.completedFuture(snapshot)
+                    : repository.findById(playerId).thenApply(profile -> profile.map(PlayerService::storedSnapshot)))
+                    .whenComplete((snapshot, error) -> {
                 if (error != null) {
                     future.completeExceptionally(error);
                 } else {
@@ -141,13 +151,28 @@ public final class PlayerService {
         long firstPlayed = offline.getFirstPlayed();
         long lastSeen = offline.getLastSeen();
         Location respawn = offline.getRespawnLocation();
-        return Optional.of(new PlayerSnapshot(
+        return Optional.of(offlineSnapshot(
                 playerId,
                 offline.getName() != null ? offline.getName() : playerId.toString(),
-                false,
                 firstPlayed > 0 ? Instant.ofEpochMilli(firstPlayed) : null,
                 lastSeen > 0 ? Instant.ofEpochMilli(lastSeen) : null,
                 Duration.ofSeconds(offline.getStatistic(Statistic.PLAY_ONE_MINUTE) / 20L),
+                respawn != null ? formatLocation(respawn) : null));
+    }
+
+    private static PlayerSnapshot storedSnapshot(PlayerProfile profile) {
+        return offlineSnapshot(profile.id(), profile.lastKnownName(), profile.firstJoin(), profile.lastSeen(), null, null);
+    }
+
+    private static PlayerSnapshot offlineSnapshot(
+            UUID playerId, String name, Instant firstJoin, Instant lastSeen, Duration totalPlaytime, String respawnLocation) {
+        return new PlayerSnapshot(
+                playerId,
+                name,
+                false,
+                firstJoin,
+                lastSeen,
+                totalPlaytime,
                 null,
                 null, null, null, null,
                 null,
@@ -157,7 +182,7 @@ public final class PlayerService {
                 null,
                 null,
                 List.of(),
-                respawn != null ? formatLocation(respawn) : null));
+                respawnLocation);
     }
 
     private static Double maxHealthOf(Player player) {

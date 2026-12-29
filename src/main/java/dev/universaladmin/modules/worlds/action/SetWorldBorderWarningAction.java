@@ -8,8 +8,6 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.worlds.WorldBorderWarnings;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.concurrent.CompletableFuture;
-import org.bukkit.Bukkit;
-import org.bukkit.World;
 import org.bukkit.WorldBorder;
 
 /** Sets warning distance and time - the time through {@link WorldBorderWarnings}, which works on every supported Paper version. */
@@ -30,19 +28,12 @@ public final class SetWorldBorderWarningAction implements Action<SetWorldBorderW
 
     @Override
     public CompletableFuture<ActionResult<Void>> execute(ActionContext context, SetWorldBorderWarningInput input) {
-        CompletableFuture<ActionResult<Void>> future = new CompletableFuture<>();
-        scheduler.runOnMainThread(() -> {
-            World world = Bukkit.getWorld(input.worldName());
-            if (world == null) {
-                future.complete(WorldActionSupport.worldNotFound());
-                return;
-            }
+        return WorldActionSupport.change(scheduler, input.worldName(), world -> {
             WorldBorder border = world.getWorldBorder();
             border.setWarningDistance(input.distance());
             WorldBorderWarnings.setSeconds(border, input.timeSeconds());
-            future.complete(ActionResult.success(null, MessageKey.of("worlds.result.border-warning"),
-                    world.getName(), Integer.toString(input.distance()), Integer.toString(input.timeSeconds())));
+            return ActionResult.success(null, MessageKey.of("worlds.result.border-warning"),
+                    world.getName(), Integer.toString(input.distance()), Integer.toString(input.timeSeconds()));
         });
-        return future;
     }
 }

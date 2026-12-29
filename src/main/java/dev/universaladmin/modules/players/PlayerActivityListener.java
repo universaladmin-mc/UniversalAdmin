@@ -31,5 +31,7 @@ public final class PlayerActivityListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         sessionTracker.recordLogout(event.getPlayer().getUniqueId());
+        // "Last seen" is when they left, not when that session began.
+        playerService.getOrCreateProfile(event.getPlayer().getUniqueId(), PlayerNames.real(event.getPlayer()));
     }
 }

@@ -5,6 +5,7 @@ import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.LegacyCodes;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -39,9 +40,9 @@ public final class BroadcastTitleAction implements Action<BroadcastTitleInput, V
     public CompletableFuture<ActionResult<Void>> execute(ActionContext context, BroadcastTitleInput input) {
         CompletableFuture<ActionResult<Void>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
-            Component title = ComponentMessages.render(input.title());
+            Component title = ComponentMessages.render(LegacyCodes.toMiniMessage(input.title()));
             Component subtitle = input.subtitle() == null || input.subtitle().isBlank()
-                    ? Component.empty() : ComponentMessages.render(input.subtitle());
+                    ? Component.empty() : ComponentMessages.render(LegacyCodes.toMiniMessage(input.subtitle()));
             notifications.broadcastTitle(title, subtitle, FADE_IN, STAY, FADE_OUT);
             future.complete(ActionResult.success(null, MessageKey.of("server.result.title"),
                     Integer.toString(Bukkit.getOnlinePlayers().size())));
