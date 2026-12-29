@@ -31,6 +31,16 @@ There is a doctor in the house.
   `ranks.rights-version: "2.5"` in `config.yml` and restart; `/admin ranks`
   reminds you. See [Give more, or less](docs/user/team.md#give-more-or-less).
 
+### Fixed
+
+- MySQL/MariaDB: a ban, mute, note or report with an emoji - or, on many
+  servers, any Cyrillic or Polish letter - in its text was refused by the
+  database and not saved. UniversalAdmin's tables now store every character,
+  whatever the database is set to. The first start converts existing tables
+  once; in a network the other servers can keep running. If your log says that a
+  table could not be converted, see
+  [Every character](docs/user/database.md#every-character).
+
 ### For extension developers
 
 - `ModuleContext#registerHealthCheck`: your extension adds its own line to
