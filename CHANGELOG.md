@@ -60,6 +60,7 @@ because 1.10 reads like a step back from 1.9.
 - **Run `/admin update` once.** Versions up to 1.10.0 do not install a new
   major version on their own, they only tell you about it. From 2.0.0 on, a
   major version without breaking changes installs itself like any other.
+- The servers of a network can be updated one after another, in any order.
 - If you wrote your own text for `commands.audit.entry` or
   `commands.audit.entry-failed` in `lang/<locale>.yml`, remove `{1}` from it:
   the sentence in `{3}` now names who did it.

@@ -62,8 +62,12 @@ public record ActionDefinition<I, R>(
                 auditSummary, auditDetails, input -> List.of());
     }
 
+    /** An action that answers {@code null} instead of "no target" worked before there were guards. */
     private static <I> Function<I, Optional<ActionTarget>> playerIn(Function<I, Optional<ActionTarget>> target) {
-        return input -> target.apply(input).filter(found -> ActionTarget.PLAYER_TYPE.equals(found.type()));
+        return input -> {
+            Optional<ActionTarget> found = target.apply(input);
+            return found == null ? Optional.empty() : found.filter(any -> ActionTarget.PLAYER_TYPE.equals(any.type()));
+        };
     }
 
     public ActionId id() {
