@@ -116,6 +116,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.function.Supplier;
+import java.util.logging.Filter;
 import java.util.logging.Level;
 import java.util.random.RandomGenerator;
 import org.bukkit.Material;
@@ -176,6 +177,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
 
     private TaskScheduler scheduler;
     private JdbcStorageService storage;
+    /** What filtered the log before {@link dev.universaladmin.storage.DatabaseOutage} - usually nothing. */
+    private Filter filterBefore;
     private ModuleManager moduleManager;
     private final List<DoctorBootstrap.SwitchedOff> switchedOffModules = new ArrayList<>();
     private DoctorService doctor;
@@ -301,6 +304,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         }
         if (storage != null) {
             storage.close();
+            getLogger().setFilter(filterBefore);
         }
     }
 
@@ -346,6 +350,9 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         scheduler = new PaperTaskScheduler(this);
         DatabaseConfig databaseConfig = CoreSettings.readDatabaseConfig(settingsService);
         storage = new JdbcStorageService(databaseConfig, getDataFolder().toPath(), getLogger());
+        // Before anything else logs: the modules' loggers get the same filter (ModuleContext).
+        filterBefore = getLogger().getFilter();
+        getLogger().setFilter(storage.outage().filter(filterBefore));
         storage.migrations().register(new AuditSchemaMigration());
         storage.migrations().register(new AuditSchemaMigrationV2());
         storage.migrations().register(new NetworkSchemaMigration());

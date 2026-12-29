@@ -856,7 +856,7 @@ public final class ModerationModule implements Module {
         Plugin plugin = context.platform().plugin();
         BukkitTask task = plugin.getServer().getScheduler().runTaskTimer(plugin,
                 () -> punishmentService.expireOverdue().exceptionally(error -> {
-                    context.logger().warning("Punishment expiry sweep failed: " + error.getMessage());
+                    context.logger().log(Level.WARNING, "Punishment expiry sweep failed", error);
                     return 0;
                 }),
                 CLEANUP_PERIOD_TICKS, CLEANUP_PERIOD_TICKS);

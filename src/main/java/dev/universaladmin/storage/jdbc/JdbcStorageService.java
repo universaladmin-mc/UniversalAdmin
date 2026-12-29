@@ -2,6 +2,7 @@ package dev.universaladmin.storage.jdbc;
 
 import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.DatabaseHealth;
+import dev.universaladmin.storage.DatabaseOutage;
 import dev.universaladmin.storage.DatabaseType;
 import dev.universaladmin.storage.MigrationRunner;
 import dev.universaladmin.storage.StorageException;
@@ -35,8 +36,8 @@ import javax.sql.DataSource;
  * silently unable to persist anything is worse than one that refuses to
  * start. This tracked state is a startup/shutdown snapshot, not a
  * continuously-updated live probe - a DB outage that starts mid-session
- * (e.g. a remote MySQL server going down) is not reflected here; that would
- * need a periodic background health check, which is future work.
+ * (e.g. a remote MySQL server going down) is not reflected here. The log
+ * tells about that, see {@link #outage()}.
  */
 public final class JdbcStorageService implements StorageService {
 
@@ -48,11 +49,13 @@ public final class JdbcStorageService implements StorageService {
     private final DatabaseType type;
     private final Logger logger;
     private final MigrationRunner migrationRunner;
+    private final DatabaseOutage outage;
     private final AtomicReference<DatabaseHealth> health = new AtomicReference<>(DatabaseHealth.DISCONNECTED);
 
     public JdbcStorageService(DatabaseConfig config, Path dataFolder, Logger logger) {
         this.type = config.type();
         this.logger = logger;
+        this.outage = new DatabaseOutage(logger);
         health.set(DatabaseHealth.CONNECTING);
         DataSource created = null;
         try {
@@ -77,7 +80,8 @@ public final class JdbcStorageService implements StorageService {
             throw e;
         }
         this.pool = created;
-        this.dataSource = type == DatabaseType.MYSQL ? new StorableTextDataSource(created) : created;
+        DataSource watched = new WatchedDataSource(created, () -> DataSourceFactory.exhausted(pool), outage);
+        this.dataSource = type == DatabaseType.MYSQL ? new StorableTextDataSource(watched) : watched;
         this.migrationRunner = new MigrationRunner(dataSource, logger);
     }
 
@@ -140,6 +144,11 @@ public final class JdbcStorageService implements StorageService {
         if (dataSource instanceof StorableTextDataSource storable) {
             storable.refusing(new Utf8mb4Tables(pool, logger).convert());
         }
+    }
+
+    /** Whether the database answers while the server runs - what the log says about it. */
+    public DatabaseOutage outage() {
+        return outage;
     }
 
     /** See the class-level "Health" section above. */

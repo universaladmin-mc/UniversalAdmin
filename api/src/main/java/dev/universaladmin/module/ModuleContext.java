@@ -42,6 +42,8 @@ public record ModuleContext(ModuleId moduleId, UniversalAdmin platform, Logger l
 
     static ModuleContext of(ModuleId moduleId, UniversalAdmin platform) {
         Logger moduleLogger = Logger.getLogger(platform.logger().getName() + "." + moduleId);
+        // A logger does not ask its parent's filter - and there is one that keeps a database outage to one message.
+        moduleLogger.setFilter(platform.logger().getFilter());
         ModuleResources resources = new ModuleResources(platform.plugin(), moduleId);
         return new ModuleContext(moduleId, platform, moduleLogger, resources);
     }
