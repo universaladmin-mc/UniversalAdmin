@@ -103,7 +103,7 @@ const shots = [
       await menu('/admin region market', 'Region market')
       await client.click('Delete the region')
       await client.screen('Delete region')
-      await client.hover(13)
+      await client.hover(11)
       await shot('Asked before deleting', 'What goes with a region and which others inherit from it, before anything happens.')
     }
   }
