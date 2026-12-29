@@ -27,4 +27,9 @@ public record UpdateTarget(String name, String repository, String assetPrefix, S
             throw new IllegalArgumentException("A repository is \"owner/name\": " + repository);
         }
     }
+
+    /** Whether this is UniversalAdmin itself. */
+    public boolean isCore() {
+        return repository.equals(UpdateTargets.CORE_REPOSITORY);
+    }
 }

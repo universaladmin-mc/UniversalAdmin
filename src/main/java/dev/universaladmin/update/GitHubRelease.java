@@ -19,7 +19,14 @@ public record GitHubRelease(String tagName, String htmlUrl, boolean prerelease, 
      * asset is never downloaded. See docs/release/releasing.md.
      */
     static final String AUTO_UPDATE_FROM_PREFIX = "auto-update-from-";
-    private static final String AUTO_UPDATE_FROM_SUFFIX = ".txt";
+    /**
+     * An asset of an extension's release named
+     * {@code needs-universaladmin-<version>.txt} says: this release does not
+     * start with a UniversalAdmin older than {@code <version>}. As above, the
+     * name is the message: known before anything is downloaded.
+     */
+    static final String NEEDS_UNIVERSALADMIN_PREFIX = "needs-universaladmin-";
+    private static final String MARKER_SUFFIX = ".txt";
 
     public String version() {
         return tagName.startsWith("v") ? tagName.substring(1) : tagName;
@@ -46,13 +53,26 @@ public record GitHubRelease(String tagName, String htmlUrl, boolean prerelease, 
         if (SemanticVersion.sameMajor(version(), currentVersion)) {
             return true;
         }
+        return marker(AUTO_UPDATE_FROM_PREFIX).filter(oldest -> SemanticVersion.isAtLeast(currentVersion, oldest)).isPresent();
+    }
+
+    /**
+     * The oldest UniversalAdmin this release runs with
+     * ({@link #NEEDS_UNIVERSALADMIN_PREFIX}), empty if it does not say. What
+     * is no version is returned as it is: no UniversalAdmin is new enough for
+     * it, so nothing is installed that may not start.
+     */
+    public Optional<String> neededUniversalAdmin() {
+        return marker(NEEDS_UNIVERSALADMIN_PREFIX);
+    }
+
+    /** What stands between {@code prefix} and {@code .txt} in the name of an asset. */
+    private Optional<String> marker(String prefix) {
         return assets.stream()
                 .map(ReleaseAsset::name)
-                .filter(name -> name.startsWith(AUTO_UPDATE_FROM_PREFIX) && name.endsWith(AUTO_UPDATE_FROM_SUFFIX))
-                .map(name -> name.substring(AUTO_UPDATE_FROM_PREFIX.length(), name.length() - AUTO_UPDATE_FROM_SUFFIX.length()))
-                .findFirst()
-                .filter(oldest -> SemanticVersion.isAtLeast(currentVersion, oldest))
-                .isPresent();
+                .filter(name -> name.startsWith(prefix) && name.endsWith(MARKER_SUFFIX))
+                .map(name -> name.substring(prefix.length(), name.length() - MARKER_SUFFIX.length()))
+                .findFirst();
     }
 
     /** The checksum file published next to {@code jar} ({@code <jar>.sha256}), if any - see {@code release.yml}. */

@@ -59,9 +59,20 @@ Optional:
   `update.auto-download: false`. Staff with
   `universaladmin.update.notify` are told - right away and when they join -
   and so is the console.
-- `/admin update` downloads every newer release right now, a new major
-  version included. From 1.10.0 or older you need it once to get to 2.x -
-  those versions wait at every new major version.
+- `/admin update`, or `/admin` → Server → Updates, shows the installed and the
+  newest version of every plugin, with a link to what is new and a mark at a new
+  major version. Nothing is installed yet. **[Install all]** or **[Only this
+  one]** downloads them; in the console that is `/admin update confirm` or
+  `/admin update confirm <plugin>`. The server uses them after the next restart.
+  - Exactly what you saw is installed. If there is another release by then, or
+    you looked more than 10 minutes ago, you get the new list first.
+  - Some versions of an extension need a newer UniversalAdmin. The list says so
+    and installs the two together, or tells you that it is not possible yet.
+  - "Could not be checked" comes with the reason. GitHub only answers 60
+    questions per hour from one address; with several servers on one machine
+    that can be used up, try again later.
+- From 1.10.0 or older you need `/admin update` once to get to 2.x - those
+  versions wait at every new major version, and install without asking.
 - Or replace the jar by hand and restart.
 - The Velocity and BungeeCord plugins only tell their console about a new
   version - replace their jar yourself and restart the proxy.

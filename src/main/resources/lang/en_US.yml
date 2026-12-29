@@ -638,6 +638,8 @@ server:
         broadcast: "<green><bold>Announce"
         maintenance: "<gold><bold>Maintenance"
         lifecycle: "<red><bold>Restart & stop"
+      updates: "<aqua>Updates"
+      updates-lore: "<gray>New versions of UniversalAdmin and its extensions"
       doctor: "<aqua>Doctor"
       doctor-lore: "<gray>Is something wrong with this server?"
       cores: "<gray>{0} cores"
@@ -1389,7 +1391,7 @@ audit:
         text: "{0} changed the setting {2}"
       update-apply:
         title: "Update"
-        text: "{0} looked for updates"
+        text: "{0} started an update"
       whitelist-add:
         title: "Whitelisted"
         text: "{0} put {2} on the whitelist"
@@ -1634,12 +1636,11 @@ command:
       usage: "<red>Usage: /admin staff recover [player] - the player must be online; leave it out to recover yourself."
       error: "<red>Failed to recover the staff-mode snapshot: {0}"
   update:
-    usage: ""
-    description: "Downloads the newest release of UniversalAdmin and its extensions (applied on the next restart)."
-    checking: "<gray>Checking GitHub for a newer release..."
-    applied: "<green>Downloaded {1} {0}. Restart the server to apply it."
-    up-to-date: "<green>{1} is already the latest version ({0})."
-    failed: "<red>Could not update {1}: {0}"
+    usage: "[confirm [plugin]]"
+    description: "Shows new versions of UniversalAdmin and its extensions and installs them once you confirm."
+    checking: "<gray>Looking for new versions..."
+    downloading: "<gray>Downloading..."
+    in-log: "<gray>This takes a few seconds. The result will be in the server log."
 
 # One block per command: "usage" is the plain-text argument synopsis shown
 # after the command label (not MiniMessage), "description" the line in
@@ -3544,8 +3545,81 @@ chat:
     done: "chat cleared"
 
 update:
-  available: "<yellow>A new version of {2} is available: {0} (currently running {1}). Run /admin update to download it, then restart the server to apply it."
-  downloaded: "<yellow>{2} {0} is downloaded (currently running {1}) - restart the server to apply it."
+  # Told to staff, and to those who join later. {0}: "UniversalAdmin 2.6.0, UniversalAdminTAB 2.1.0"
+  notice:
+    available: "<gold>[Updates]</gold> <gray>New versions:</gray> <white>{0}</white>"
+    waiting: "<gold>[Updates]</gold> <gray>Downloaded, in use after the next restart:</gray> <white>{0}</white>"
+    open: " <click:run_command:'/admin update'><hover:show_text:'<gray>What is new, and installing it<newline><dark_gray>To switch this message off: /admin alerts'><yellow><u>[Show]</u></yellow></hover></click>"
+  # /admin update. {0}: the plugin, {1}: the installed version, {2}: the new one
+  list:
+    header: "<gradient:#55ddff:#3399ff><bold>Updates</bold></gradient>"
+    current: "<green>●</green> <white>{0}</white> <gray>{1}</gray> <dark_gray>-</dark_gray> <green>up to date</green>"
+    available: "<yellow>●</yellow> <white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}</yellow>"
+    waiting: "<aqua>●</aqua> <white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <aqua>{2}</aqua> <dark_gray>-</dark_gray> <aqua>downloaded, in use after the next restart</aqua>"
+    blocked: "<red>●</red> <white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}</yellow> <dark_gray>-</dark_gray> <red>cannot be installed: {3}</red>"
+    unknown: "<red>●</red> <white>{0}</white> <gray>{1}</gray> <dark_gray>-</dark_gray> <red>could not be checked: {2}</red>"
+    major: " <gold><bold>NEW MAJOR VERSION</bold> (read what is new first)</gold>"
+    with-core: " <gray>- needs the new UniversalAdmin, which is installed with it</gray>"
+  # What a player can click in the list ...
+  button:
+    notes: " <click:open_url:''{0}''><hover:show_text:''<gray>{0}''><aqua>[What is new]</aqua></hover></click>"
+    only: " <click:run_command:''/admin update confirm {0}''><hover:show_text:''<gray>Downloads it now, the next restart uses it''><green>[Only this one]</green></hover></click>"
+    only-with-core: " <click:run_command:''/admin update confirm {0}''><hover:show_text:''<gray>Downloads this one and UniversalAdmin now, the next restart uses them''><green>[Only these two]</green></hover></click>"
+    all: "<click:run_command:'/admin update confirm'><hover:show_text:'<gray>Downloads them now, the next restart uses them'><green><bold>[Install all]</bold></green></hover></click>"
+    restart: " <click:suggest_command:'/admin server restart'><hover:show_text:'<gray>Puts the command into your chat line, Enter restarts after a countdown'><gold>[Restart]</gold></hover></click>"
+    plan-restart: " <click:run_command:'/admin schedule'><hover:show_text:'<gray>Restart at a quiet time'><aqua>[Plan a restart]</aqua></hover></click>"
+  # ... and what the console is told instead.
+  console:
+    notes: "    <gray>What is new: {0}"
+    only: "    <gray>Only this one: <white>/admin update confirm {0}"
+    only-with-core: "    <gray>Only this one and UniversalAdmin: <white>/admin update confirm {0}"
+    all: "<gray>Install all: <white>/admin update confirm"
+    restart: " <gray>(<white>/admin server restart</white>)"
+  confirm:
+    look-first: "<yellow>You have not seen the list in the last 10 minutes, so nothing was installed. Here it is, then confirm again."
+    changed: "<yellow>There is another release of {0} by now, {1}. Nothing was installed. Here is the new list."
+    unknown: "<red>{0} is not in the list of /admin update."
+    nothing: "<yellow>There is nothing to install."
+    nothing-for: "<yellow>There is nothing to install for {0}."
+  result:
+    applied: "<green>●</green> <white>{0} {1}</white> <gray>is downloaded.</gray>"
+    failed: "<red>●</red> <white>{0} {1}</white> <red>could not be installed: {2}</red>"
+    restart: "<yellow>It is in use after the next restart.</yellow>"
+  # Why a plugin could not be checked or installed. Stands behind "could not be checked: " and "cannot be installed: ".
+  problem:
+    no-release: "there is no release yet"
+    limit: "GitHub answers no more questions from this address for now, try again in an hour"
+    status: "GitHub answered with error {0}"
+    unreachable: "no connection to GitHub ({0})"
+    no-jar: "the release has no file {0}"
+    no-checksum: "the release has no checksum for {0}"
+    wrong-checksum: "{0} did not arrive in one piece, its checksum is wrong"
+    wrong-plugin: "the file of the release is not {0}"
+    needs-universaladmin: "it needs UniversalAdmin {0} or newer, and that is not there"
+    needs-minecraft: "it needs Minecraft {0} or newer"
+    needs-java: "it needs Java {0} or newer"
+    needs-plugin: "it needs the plugin {0}, which is not installed"
+    other: "{0}"
+  gui:
+    title: "<dark_aqua><bold>Updates"
+    name: "<white>{0}"
+    installed: "<gray>Installed: <white>{0}"
+    newest: "<gray>New: <yellow>{0}"
+    major: "<gold>New major version: read what is new first"
+    with-core: "<gray>Needs the new UniversalAdmin, which is installed with it"
+    current: "<green>Up to date"
+    waiting: "<aqua>Downloaded, in use after the next restart"
+    blocked: "<red>Cannot be installed:"
+    unknown: "<red>Could not be checked:"
+    click-install: "<green>Click: install only this one"
+    click-install-both: "<green>Click: install this one and UniversalAdmin"
+    click-notes: "<aqua>Right click: what is new"
+    notes: "<gray>What is new in {0} {1}:</gray> <click:open_url:''{2}''><aqua><u>{2}</u></aqua></click>"
+    all: "<green>Install all ({0})"
+    all-lore: "<gray>Downloaded now, in use after the next restart"
+    confirm: "<gold>Install updates?"
+    change: "<white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}"
+    change-major: "<white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}</yellow> <gold>(new major version)"
 
 # /admin doctor. Plain texts: a colour in "name" and in the lines below it is not shown.
 doctor:
@@ -3650,7 +3724,7 @@ doctor:
   update:
     ok: "nothing is waiting, no newer version known"
     restart: "Downloaded and waiting for a restart: {0}"
-    available: "There is a newer version: {0}. Type /admin update to download it, then restart."
+    available: "There is a newer version: {0}. Type /admin update to see what is new and install it, then restart."
   audit:
     ok: "on"
     "off": "The audit log is off, so nobody can see later who banned whom or changed what. Set audit.enabled: true in config.yml, then type /admin reload."

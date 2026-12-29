@@ -1,8 +1,5 @@
 package dev.universaladmin.update;
 
-import dev.universaladmin.localization.MessageService;
-import dev.universaladmin.notification.AlertKind;
-import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
@@ -29,28 +26,25 @@ public final class UpdateCheckBootstrap implements AutoCloseable {
 
     private final UpdateCheckService service;
     private final UpdateCheckScheduler scheduler;
-    private final ReleaseClients clients;
 
-    private UpdateCheckBootstrap(UpdateCheckService service, UpdateCheckScheduler scheduler, ReleaseClients clients) {
+    private UpdateCheckBootstrap(UpdateCheckService service, UpdateCheckScheduler scheduler) {
         this.service = service;
         this.scheduler = scheduler;
-        this.clients = clients;
     }
 
     public static UpdateCheckBootstrap start(
             SettingsService settings,
             TaskScheduler taskScheduler,
             UpdateTargets targets,
-            ReleaseClients clients,
+            UpdateFinder finder,
+            UpdateState state,
             UpdateStager stager,
-            NotificationService notifications,
-            MessageService messages,
-            AlertKind alert,
+            Runnable tellStaff,
             RandomGenerator random,
             Logger logger) {
         Objects.requireNonNull(random, "random");
         UpdateCheckService service = new UpdateCheckService(
-                settings, taskScheduler, targets, clients, stager, notifications, messages, alert, logger);
+                settings, taskScheduler, targets, finder, state, stager, tellStaff, logger);
 
         Duration interval = settings.get(CoreSettings.UPDATE_CHECK_INTERVAL);
         UpdateCheckScheduler scheduler = new UpdateCheckScheduler(service, interval, random, logger);
@@ -58,7 +52,7 @@ public final class UpdateCheckBootstrap implements AutoCloseable {
         if (!service.isEnabled()) {
             logger.info("Automatic update checks are disabled (update.check-for-updates: false); "
                     + "/admin update still works on demand.");
-            return new UpdateCheckBootstrap(service, scheduler, clients);
+            return new UpdateCheckBootstrap(service, scheduler);
         }
         logger.info(() -> "Update checks enabled: checking https://github.com/" + UpdateTargets.CORE_REPOSITORY
                 + "/releases (and the extensions' own) roughly every " + interval.toHours() + " hours"
@@ -67,7 +61,7 @@ public final class UpdateCheckBootstrap implements AutoCloseable {
                                 + "for /admin update)"
                         : "")
                 + ". Set update.check-for-updates: false in config.yml to switch this off.");
-        return new UpdateCheckBootstrap(service, scheduler, clients);
+        return new UpdateCheckBootstrap(service, scheduler);
     }
 
     public UpdateCheckService service() {
@@ -82,7 +76,6 @@ public final class UpdateCheckBootstrap implements AutoCloseable {
     @Override
     public void close() {
         scheduler.close();
-        clients.close();
     }
 
     /** One {@link HttpGitHubReleaseClient} per repository, made on first use - shared by the check and {@code /admin update}. */

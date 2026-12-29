@@ -635,6 +635,8 @@ server:
         broadcast: "<green><bold>Mitteilen"
         maintenance: "<gold><bold>Wartung"
         lifecycle: "<red><bold>Neustart & Stopp"
+      updates: "<aqua>Updates"
+      updates-lore: "<gray>Neue Versionen von UniversalAdmin und seinen Extensions"
       doctor: "<aqua>Doctor"
       doctor-lore: "<gray>Stimmt etwas mit diesem Server nicht?"
       cores: "<gray>{0} Kerne"
@@ -1386,7 +1388,7 @@ audit:
         text: "{0} hat die Einstellung {2} geändert"
       update-apply:
         title: "Update"
-        text: "{0} hat nach Updates gesucht"
+        text: "{0} hat ein Update gestartet"
       whitelist-add:
         title: "Auf die Whitelist"
         text: "{0} hat {2} auf die Whitelist gesetzt"
@@ -1631,12 +1633,11 @@ command:
       usage: "<red>Verwendung: /admin staff recover [spieler] - der Spieler muss online sein; weglassen, um dich selbst wiederherzustellen."
       error: "<red>Staff-Modus-Snapshot konnte nicht wiederhergestellt werden: {0}"
   update:
-    usage: ""
-    description: "Lädt die neueste Version von UniversalAdmin und seinen Extensions herunter (wird beim nächsten Neustart aktiv)."
-    checking: "<gray>Prüfe GitHub auf eine neuere Version..."
-    applied: "<green>{1} {0} heruntergeladen. Starte den Server neu, um es zu aktivieren."
-    up-to-date: "<green>{1} ist bereits die neueste Version ({0})."
-    failed: "<red>{1} konnte nicht aktualisiert werden: {0}"
+    usage: "[confirm [Plugin]]"
+    description: "Zeigt neue Versionen von UniversalAdmin und seinen Extensions und installiert sie, sobald du bestätigst."
+    checking: "<gray>Suche nach neuen Versionen..."
+    downloading: "<gray>Lade herunter..."
+    in-log: "<gray>Das dauert ein paar Sekunden. Das Ergebnis steht dann im Server-Log."
 
 # Ein Block pro Befehl: "usage" ist die Argument-Übersicht als reiner Text
 # (kein MiniMessage) hinter dem Befehl, "description" die Zeile in
@@ -3541,8 +3542,81 @@ chat:
     done: "Chat geleert"
 
 update:
-  available: "<yellow>Eine neue Version von {2} ist verfügbar: {0} (aktuell läuft {1}). Führe /admin update aus, um sie herunterzuladen, und starte den Server neu, um sie anzuwenden."
-  downloaded: "<yellow>{2} {0} ist heruntergeladen (aktuell läuft {1}) - starte den Server neu, um es zu aktivieren."
+  # Für das Team, auch für alle, die später beitreten. {0}: "UniversalAdmin 2.6.0, UniversalAdminTAB 2.1.0"
+  notice:
+    available: "<gold>[Updates]</gold> <gray>Neue Versionen:</gray> <white>{0}</white>"
+    waiting: "<gold>[Updates]</gold> <gray>Heruntergeladen, läuft ab dem nächsten Neustart:</gray> <white>{0}</white>"
+    open: " <click:run_command:'/admin update'><hover:show_text:'<gray>Was neu ist, und Installieren<newline><dark_gray>Diese Meldung abschalten: /admin alerts'><yellow><u>[Anzeigen]</u></yellow></hover></click>"
+  # /admin update. {0}: das Plugin, {1}: die installierte Version, {2}: die neue
+  list:
+    header: "<gradient:#55ddff:#3399ff><bold>Updates</bold></gradient>"
+    current: "<green>●</green> <white>{0}</white> <gray>{1}</gray> <dark_gray>-</dark_gray> <green>aktuell</green>"
+    available: "<yellow>●</yellow> <white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}</yellow>"
+    waiting: "<aqua>●</aqua> <white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <aqua>{2}</aqua> <dark_gray>-</dark_gray> <aqua>heruntergeladen, läuft ab dem nächsten Neustart</aqua>"
+    blocked: "<red>●</red> <white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}</yellow> <dark_gray>-</dark_gray> <red>lässt sich nicht installieren: {3}</red>"
+    unknown: "<red>●</red> <white>{0}</white> <gray>{1}</gray> <dark_gray>-</dark_gray> <red>konnte nicht geprüft werden: {2}</red>"
+    major: " <gold><bold>NEUE HAUPTVERSION</bold> (lies vorher, was neu ist)</gold>"
+    with-core: " <gray>- braucht das neue UniversalAdmin, das wird mit installiert</gray>"
+  # Was ein Spieler in der Liste anklicken kann ...
+  button:
+    notes: " <click:open_url:''{0}''><hover:show_text:''<gray>{0}''><aqua>[Was ist neu?]</aqua></hover></click>"
+    only: " <click:run_command:''/admin update confirm {0}''><hover:show_text:''<gray>Lädt es jetzt herunter, es läuft ab dem nächsten Neustart''><green>[Nur das]</green></hover></click>"
+    only-with-core: " <click:run_command:''/admin update confirm {0}''><hover:show_text:''<gray>Lädt das und UniversalAdmin jetzt herunter, beides läuft ab dem nächsten Neustart''><green>[Nur diese beiden]</green></hover></click>"
+    all: "<click:run_command:'/admin update confirm'><hover:show_text:'<gray>Lädt sie jetzt herunter, sie laufen ab dem nächsten Neustart'><green><bold>[Alle installieren]</bold></green></hover></click>"
+    restart: " <click:suggest_command:'/admin server restart'><hover:show_text:'<gray>Schreibt den Befehl in deine Chatzeile, Enter startet nach einem Countdown neu'><gold>[Neu starten]</gold></hover></click>"
+    plan-restart: " <click:run_command:'/admin schedule'><hover:show_text:'<gray>Zu einer ruhigen Zeit neu starten'><aqua>[Neustart planen]</aqua></hover></click>"
+  # ... und was die Konsole stattdessen erfährt.
+  console:
+    notes: "    <gray>Was ist neu: {0}"
+    only: "    <gray>Nur das: <white>/admin update confirm {0}"
+    only-with-core: "    <gray>Nur das und UniversalAdmin: <white>/admin update confirm {0}"
+    all: "<gray>Alle installieren: <white>/admin update confirm"
+    restart: " <gray>(<white>/admin server restart</white>)"
+  confirm:
+    look-first: "<yellow>Du hast die Liste in den letzten 10 Minuten nicht gesehen, deshalb wurde nichts installiert. Hier ist sie, bestätige danach noch einmal."
+    changed: "<yellow>Von {0} gibt es inzwischen eine andere Version, {1}. Es wurde nichts installiert. Hier ist die neue Liste."
+    unknown: "<red>{0} steht nicht in der Liste von /admin update."
+    nothing: "<yellow>Es gibt nichts zu installieren."
+    nothing-for: "<yellow>Für {0} gibt es nichts zu installieren."
+  result:
+    applied: "<green>●</green> <white>{0} {1}</white> <gray>ist heruntergeladen.</gray>"
+    failed: "<red>●</red> <white>{0} {1}</white> <red>konnte nicht installiert werden: {2}</red>"
+    restart: "<yellow>Es läuft ab dem nächsten Neustart.</yellow>"
+  # Warum ein Plugin nicht geprüft oder installiert werden konnte. Steht hinter "konnte nicht geprüft werden: " und "lässt sich nicht installieren: ".
+  problem:
+    no-release: "es gibt noch keine Veröffentlichung"
+    limit: "GitHub beantwortet von dieser Adresse gerade keine Fragen mehr, versuch es in einer Stunde noch einmal"
+    status: "GitHub hat mit Fehler {0} geantwortet"
+    unreachable: "keine Verbindung zu GitHub ({0})"
+    no-jar: "in der Veröffentlichung fehlt die Datei {0}"
+    no-checksum: "in der Veröffentlichung fehlt die Prüfsumme für {0}"
+    wrong-checksum: "{0} ist nicht vollständig angekommen, die Prüfsumme stimmt nicht"
+    wrong-plugin: "die Datei der Veröffentlichung ist nicht {0}"
+    needs-universaladmin: "es braucht UniversalAdmin {0} oder neuer, und das ist nicht da"
+    needs-minecraft: "es braucht Minecraft {0} oder neuer"
+    needs-java: "es braucht Java {0} oder neuer"
+    needs-plugin: "es braucht das Plugin {0}, das nicht installiert ist"
+    other: "{0}"
+  gui:
+    title: "<dark_aqua><bold>Updates"
+    name: "<white>{0}"
+    installed: "<gray>Installiert: <white>{0}"
+    newest: "<gray>Neu: <yellow>{0}"
+    major: "<gold>Neue Hauptversion: lies vorher, was neu ist"
+    with-core: "<gray>Braucht das neue UniversalAdmin, das wird mit installiert"
+    current: "<green>Aktuell"
+    waiting: "<aqua>Heruntergeladen, läuft ab dem nächsten Neustart"
+    blocked: "<red>Lässt sich nicht installieren:"
+    unknown: "<red>Konnte nicht geprüft werden:"
+    click-install: "<green>Klick: nur das installieren"
+    click-install-both: "<green>Klick: das und UniversalAdmin installieren"
+    click-notes: "<aqua>Rechtsklick: was ist neu?"
+    notes: "<gray>Was ist neu in {0} {1}:</gray> <click:open_url:''{2}''><aqua><u>{2}</u></aqua></click>"
+    all: "<green>Alle installieren ({0})"
+    all-lore: "<gray>Wird jetzt heruntergeladen, läuft ab dem nächsten Neustart"
+    confirm: "<gold>Updates installieren?"
+    change: "<white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}"
+    change-major: "<white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}</yellow> <gold>(neue Hauptversion)"
 
 # /admin doctor. Reine Texte: Farben in "name" und in den Zeilen darunter werden nicht angezeigt.
 doctor:
@@ -3647,7 +3721,7 @@ doctor:
   update:
     ok: "nichts steht aus, keine neuere Version bekannt"
     restart: "Heruntergeladen, wartet auf einen Neustart: {0}"
-    available: "Es gibt eine neuere Version: {0}. Mit /admin update lädst du sie herunter, danach starte neu."
+    available: "Es gibt eine neuere Version: {0}. Mit /admin update siehst du, was neu ist, und installierst sie, danach starte neu."
   audit:
     ok: "an"
     "off": "Das Audit-Log ist aus. Damit kann später niemand sehen, wer wen gebannt oder was geändert hat. Setze audit.enabled: true in der config.yml und gib /admin reload ein."

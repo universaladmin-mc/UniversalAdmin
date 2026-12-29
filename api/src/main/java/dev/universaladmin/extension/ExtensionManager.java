@@ -50,13 +50,17 @@ public interface ExtensionManager {
      * {@code plugins/update/} like UniversalAdmin itself and applied at the
      * next restart. {@code /admin update} includes it. A new major version
      * waits for {@code /admin update}, unless the release has an asset named
-     * {@code auto-update-from-<oldest version it may replace>.txt}.
+     * {@code auto-update-from-<oldest version it may replace>.txt}. A release
+     * with an asset named {@code needs-universaladmin-<version>.txt} is only
+     * installed together with, or after, that version of UniversalAdmin (2.6
+     * and newer).
      *
      * <p>The release's plugin jar is the asset named
      * {@code assetPrefix + <version> + ".jar"} (a tag {@code v1.2.0} and
      * {@code assetPrefix} {@code "myextension-"} mean {@code myextension-1.2.0.jar});
-     * a {@code <jar>.sha256} asset next to it is checked when present. The
-     * source is dropped again when {@code owner} is disabled.
+     * a {@code <jar>.sha256} asset has to be next to it, without one the jar
+     * is not installed. The source is dropped again when {@code owner} is
+     * disabled.
      *
      * @param repository {@code "owner/name"} on GitHub, e.g. {@code "universaladmin-mc/universaladmin-discord"}
      * @since 1.5

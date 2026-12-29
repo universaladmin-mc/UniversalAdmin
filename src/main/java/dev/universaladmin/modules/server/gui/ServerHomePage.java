@@ -23,6 +23,7 @@ import dev.universaladmin.modules.server.ServerPermissions;
 import dev.universaladmin.modules.server.action.BroadcastTitleInput;
 import dev.universaladmin.modules.server.action.ServerActionIds;
 import dev.universaladmin.settings.CoreSettings;
+import dev.universaladmin.update.UpdatesPage;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -77,6 +78,9 @@ public final class ServerHomePage extends AbstractGuiPage {
                         ServerPermissions.BROADCAST, clickCtx -> promptBroadcastActionbar(clickCtx.viewer()))));
         GuiRows.place(view, viewer, 2, 0, GuiGlass.ORANGE, text("server.gui.home.row.maintenance"), List.of(maintenanceTile(viewer)));
         GuiRows.place(view, viewer, 3, 0, GuiGlass.RED, text("server.gui.home.row.lifecycle"), lifecycleButtons(viewer));
+        view.place(GuiLayout.TOOL_RIGHT_2, new GuiButton(
+                GuiItem.of(Material.NETHER_STAR, text("server.gui.home.updates"), List.of(text("server.gui.home.updates-lore"))),
+                CorePermissions.UPDATE_APPLY, clickCtx -> ctx.guiPages().get(UpdatesPage.ID).ifPresent(clickCtx::open)), viewer);
         view.place(GuiLayout.TOOL_RIGHT_3, new GuiButton(
                 GuiItem.of(Material.SPYGLASS, text("server.gui.home.doctor"), List.of(text("server.gui.home.doctor-lore"))),
                 CorePermissions.DOCTOR, clickCtx -> ctx.guiPages().get(DoctorPage.ID).ifPresent(clickCtx::open)), viewer);

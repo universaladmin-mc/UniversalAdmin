@@ -1,5 +1,6 @@
 package dev.universaladmin.update;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.stream.Stream;
@@ -23,7 +25,7 @@ import org.junit.jupiter.api.io.TempDir;
 /** Only a jar whose published checksum matches reaches the update folder. */
 class UpdateDownloaderTest {
 
-    private static final byte[] JAR = "the new version".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] JAR = PluginJars.jar("name: X\nmain: x.Main\n", 21);
 
     @TempDir
     private Path folder;
@@ -42,11 +44,23 @@ class UpdateDownloaderTest {
 
     @Test
     void aMatchingJarIsStagedUnderTheNameOfTheInstalledOne() throws Exception {
-        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(JAR));
+        stage(asset("x-2.0.0.jar", JAR), checksum(JAR));
 
-        stage(asset("x-2.0.0.jar", JAR), asset("x-2.0.0.jar.sha256", (hash + "  x-2.0.0.jar\n").getBytes(StandardCharsets.UTF_8)));
+        assertArrayEquals(JAR, Files.readAllBytes(folder.resolve("installed.jar")));
+    }
 
-        assertEquals("the new version", Files.readString(folder.resolve("installed.jar")));
+    @Test
+    void aJarThatDoesNotStartHereIsNotStaged() {
+        byte[] jar = PluginJars.jar("name: X\nmain: x.Main\ndepend: [Vault]\n", 21);
+
+        assertThrows(UpdateException.class, () -> stage(asset("x-2.0.0.jar", jar), checksum(jar)));
+
+        assertNothingStaged();
+    }
+
+    private ReleaseAsset checksum(byte[] jar) throws NoSuchAlgorithmException {
+        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(jar));
+        return asset("x-2.0.0.jar.sha256", (hash + "  x-2.0.0.jar\n").getBytes(StandardCharsets.UTF_8));
     }
 
     @Test
@@ -75,7 +89,7 @@ class UpdateDownloaderTest {
 
     private void stage(ReleaseAsset... assets) throws IOException, InterruptedException {
         UpdateTarget target = new UpdateTarget("X", "owner/x", "x-", "1.0.0", Path.of("installed.jar"));
-        new UpdateDownloader(() -> folder).stage(target, new GitHubRelease("v2.0.0", "", false, List.of(assets)));
+        new UpdateDownloader(() -> folder, "1.21.11", 21, name -> false).stage(target, new GitHubRelease("v2.0.0", "", false, List.of(assets)));
     }
 
     private ReleaseAsset asset(String name, byte[] content) {

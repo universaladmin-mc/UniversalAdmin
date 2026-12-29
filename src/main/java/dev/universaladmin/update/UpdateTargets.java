@@ -1,5 +1,6 @@
 package dev.universaladmin.update;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,8 +31,8 @@ public final class UpdateTargets {
     /** Every target, UniversalAdmin first, then by name. */
     public List<UpdateTarget> all() {
         return targets.values().stream()
-                .sorted((a, b) -> a.repository().equals(CORE_REPOSITORY) ? -1
-                        : b.repository().equals(CORE_REPOSITORY) ? 1 : a.name().compareToIgnoreCase(b.name()))
+                .sorted(Comparator.comparing(UpdateTarget::isCore).reversed()
+                        .thenComparing(UpdateTarget::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
 }

@@ -5,24 +5,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.universaladmin.notification.NotificationService;
-import dev.universaladmin.notification.CoreAlert;
-import dev.universaladmin.notification.Notification;
-import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingRegistry;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.settings.YamlSettingsService;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
 import java.util.random.RandomGenerator;
-import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -31,28 +26,6 @@ class UpdateCheckSchedulerTest {
 
     private static final Logger LOGGER = Logger.getLogger("update-check-test");
     private static final RandomGenerator RANDOM = RandomGenerator.getDefault();
-    private static final NotificationService NO_OP_NOTIFICATIONS = new NotificationService() {
-        @Override
-        public void notifyPlayer(UUID playerId, Notification notification) {
-        }
-
-        @Override
-        public void notifyStaff(PermissionNode requiredPermission, Notification notification) {
-        }
-
-        @Override
-        public void broadcast(net.kyori.adventure.text.Component message) {
-        }
-
-        @Override
-        public void broadcastTitle(net.kyori.adventure.text.Component title, net.kyori.adventure.text.Component subtitle,
-                Duration fadeIn, Duration stay, Duration fadeOut) {
-        }
-
-        @Override
-        public void broadcastActionBar(net.kyori.adventure.text.Component message) {
-        }
-    };
 
     private static UpdateCheckService serviceThatCounts(AtomicInteger counter) {
         SettingRegistry registry = new SettingRegistry();
@@ -65,9 +38,11 @@ class UpdateCheckSchedulerTest {
         UpdateTargets targets = new UpdateTargets();
         targets.add(new UpdateTarget("UniversalAdmin", UpdateTargets.CORE_REPOSITORY, UpdateTargets.CORE_ASSET_PREFIX,
                 "0.1.0-alpha", java.nio.file.Path.of("UniversalAdmin.jar")));
-        return new UpdateCheckService(
-                settings, new InlineTaskScheduler(), targets, repository -> counting, (target, release) -> { },
-                NO_OP_NOTIFICATIONS, (key, args) -> key.value(), CoreAlert.of("updates", PermissionNode.core("update.notify"), Material.NETHER_STAR), LOGGER);
+        InlineTaskScheduler inline = new InlineTaskScheduler();
+        UpdateState state = new UpdateState(targets, Clock.systemUTC());
+        return new UpdateCheckService(settings, inline, targets,
+                new UpdateFinder(inline, targets, repository -> counting, state, Clock.systemUTC(), LOGGER), state,
+                (target, release) -> { }, () -> { }, LOGGER);
     }
 
     @Test

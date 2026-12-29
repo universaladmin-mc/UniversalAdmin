@@ -335,7 +335,13 @@ settings, issue some bans, then upgrade):
 ## 20. Update check
 
 - [ ] On 1.1.0 with no newer release: no update notice.
-- [ ] `/admin update` → "already the latest version".
+- [ ] `/admin update` → every installed plugin with "up to date", nothing is
+      downloaded.
+- [ ] With an older version installed: `/admin update` shows both versions, and
+      [What is new] opens the release on GitHub. [Only this one] and [Install
+      all] download; after a restart the new version runs.
+- [ ] `/admin` → Server → Updates shows the same, and the notice after joining
+      leads to the list.
 
 ## 21. Import
 

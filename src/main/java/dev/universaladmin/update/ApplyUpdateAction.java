@@ -4,48 +4,57 @@ import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.action.ActionResult.FailureReason;
 import dev.universaladmin.action.AuditDetails;
+import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.BiConsumer;
-import java.util.function.Function;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 /**
- * Backs {@code /admin update} - fetches the latest release of UniversalAdmin
- * and of every extension with an update source ({@link UpdateTargets}) and
- * stages each newer one in {@code plugins/update/} (see
- * {@link UpdateDownloader}), applied by the server at the next restart. Unlike
- * the automatic download it also takes a new major version: a staff member
- * asked for it. A plugin whose release cannot be fetched or downloaded is
- * reported as failed; the others are still updated.
+ * Backs {@code /admin update confirm [plugin]} and the buttons of the updates
+ * page: stages what the actor was shown ({@link ShownUpdates}) in
+ * {@code plugins/update/} (see {@link UpdateDownloader}), applied by the
+ * server at the next restart. Unlike the automatic download it also takes a
+ * new major version: a staff member saw it and asked for it.
+ *
+ * <p>Exactly what was shown, or nothing: GitHub is asked again first, and if
+ * there is another release by now - or the list is too old - the action fails
+ * with {@link FailureReason#CONFLICT} and the frontend shows the new list.
+ *
+ * <p>UniversalAdmin comes first. An extension that needs the new one is only
+ * staged once UniversalAdmin is, so a failed download never leaves an
+ * extension that does not start. A plugin whose release cannot be downloaded
+ * is reported; the others are still updated.
+ *
+ * <p>The input is the name of the one plugin to install, {@code null} for all.
  */
-public final class ApplyUpdateAction implements Action<Void, List<UpdateApplyResult>> {
+public final class ApplyUpdateAction implements Action<String, List<UpdateApplyResult>> {
 
     public static final ActionId ID = ActionId.core("update.apply");
 
     private final TaskScheduler scheduler;
-    private final UpdateTargets targets;
-    private final Function<String, GitHubReleaseClient> clients;
+    private final UpdateFinder finder;
+    private final ShownUpdates shown;
+    private final UpdateState state;
     private final UpdateStager stager;
-    private final BiConsumer<String, String> onStaged;
     private final Logger logger;
+    /** Two confirmations at once: the second finds everything downloaded. */
+    private final ReentrantLock oneAtATime = new ReentrantLock();
 
-    /**
-     * @param clients  one release client per repository ({@code "owner/name"})
-     * @param onStaged told (target name, version) about every staged update - the update check's notices then say "restart"
-     */
-    public ApplyUpdateAction(TaskScheduler scheduler, UpdateTargets targets, Function<String, GitHubReleaseClient> clients,
-            UpdateStager stager, BiConsumer<String, String> onStaged, Logger logger) {
+    public ApplyUpdateAction(TaskScheduler scheduler, UpdateFinder finder, ShownUpdates shown, UpdateState state,
+            UpdateStager stager, Logger logger) {
         this.scheduler = scheduler;
-        this.targets = targets;
-        this.clients = clients;
+        this.finder = finder;
+        this.shown = shown;
+        this.state = state;
         this.stager = stager;
-        this.onStaged = onStaged;
         this.logger = logger;
     }
 
@@ -55,37 +64,89 @@ public final class ApplyUpdateAction implements Action<Void, List<UpdateApplyRes
     }
 
     @Override
-    public CompletableFuture<ActionResult<List<UpdateApplyResult>>> execute(ActionContext context, Void input) {
+    public CompletableFuture<ActionResult<List<UpdateApplyResult>>> execute(ActionContext context, String plugin) {
+        Optional<UpdateList> list = shown.of(context.actor());
+        if (list.isEmpty()) {
+            return CompletableFuture.completedFuture(
+                    ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("update.confirm.look-first")));
+        }
         return scheduler.supplyAsync(() -> {
-            List<UpdateApplyResult> results = new ArrayList<>();
-            for (UpdateTarget target : targets.all()) {
-                try {
-                    GitHubRelease release = clients.apply(target.repository()).fetchLatest();
-                    if (!SemanticVersion.isNewer(release.version(), target.currentVersion())) {
-                        results.add(new UpdateApplyResult(target.name(), false, target.currentVersion()));
-                        continue;
-                    }
-                    stager.stage(target, release);
-                    onStaged.accept(target.name(), release.version());
-                    results.add(new UpdateApplyResult(target.name(), true, release.version()));
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return ActionResult.<List<UpdateApplyResult>>failure(ActionResult.FailureReason.INTERNAL_ERROR,
-                            "Interrupted while updating " + target.name() + ".");
-                } catch (IOException | RuntimeException e) {
-                    // One plugin without a reachable release must not hold back the others.
-                    logger.warning(() -> "Could not update " + target.name() + ": " + e.getMessage());
-                    results.add(UpdateApplyResult.failed(target.name(), target.currentVersion(), e.getMessage()));
-                }
+            oneAtATime.lock();
+            try {
+                return install(list.get(), plugin);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return ActionResult.failure(FailureReason.INTERNAL_ERROR, "Interrupted while updating.");
+            } finally {
+                oneAtATime.unlock();
             }
-            return ActionResult.success(List.copyOf(results));
         });
     }
 
-    /** What was installed, for the audit log - nothing if everything was up to date. */
+    private ActionResult<List<UpdateApplyResult>> install(UpdateList list, String plugin) throws InterruptedException {
+        List<UpdateEntry> chosen = list.installable();
+        if (plugin != null) {
+            Optional<UpdateEntry> named = list.find(plugin);
+            if (named.isEmpty()) {
+                return ActionResult.failure(FailureReason.NOT_FOUND, MessageKey.of("update.confirm.unknown"), plugin);
+            }
+            chosen = named.filter(chosen::contains).map(entry -> withCore(list, entry)).orElse(List.of());
+        }
+        chosen = chosen.stream().filter(entry -> !state.isStaged(entry.target(), entry.newest())).toList();
+        if (chosen.isEmpty()) {
+            return plugin == null ? ActionResult.failure(FailureReason.NOT_FOUND, MessageKey.of("update.confirm.nothing"))
+                    : ActionResult.failure(FailureReason.NOT_FOUND, MessageKey.of("update.confirm.nothing-for"), plugin);
+        }
+
+        List<UpdateApplyResult> results = new ArrayList<>();
+        List<UpdateEntry> toStage = new ArrayList<>();
+        for (UpdateEntry entry : chosen) {
+            try {
+                GitHubRelease latest = finder.latest(entry.target());
+                if (!latest.version().equals(entry.newest())) {
+                    return ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("update.confirm.changed"),
+                            entry.name(), latest.version());
+                }
+                toStage.add(new UpdateEntry(entry.target(), entry.status(), latest, entry.withCore(), null));
+            } catch (IOException | RuntimeException e) {
+                results.add(failed(entry, e));
+            }
+        }
+        for (UpdateEntry entry : toStage) {
+            results.add(stage(entry));
+        }
+        return ActionResult.success(List.copyOf(results));
+    }
+
+    /** What installing {@code entry} alone means: UniversalAdmin as well, if that is what the list said. */
+    private static List<UpdateEntry> withCore(UpdateList list, UpdateEntry entry) {
+        return entry.withCore() ? List.of(list.core().orElseThrow(), entry) : List.of(entry);
+    }
+
+    private UpdateApplyResult stage(UpdateEntry entry) throws InterruptedException {
+        try {
+            if (!state.fitsUniversalAdmin(entry.target(), entry.release())) {
+                String needed = entry.release().neededUniversalAdmin().orElseThrow();
+                throw new UpdateException("it needs UniversalAdmin " + needed + " or newer, which is not there and was not downloaded",
+                        UpdateProblem.Reason.NEEDS_UNIVERSALADMIN, needed);
+            }
+            stager.stage(entry.target(), entry.release());
+            state.staged(entry.target(), entry.newest());
+            return new UpdateApplyResult(entry.name(), entry.newest(), null);
+        } catch (IOException | RuntimeException e) {
+            return failed(entry, e);
+        }
+    }
+
+    private UpdateApplyResult failed(UpdateEntry entry, Exception e) {
+        logger.warning(() -> "Could not update " + entry.name() + " to " + entry.newest() + ": " + e.getMessage());
+        return new UpdateApplyResult(entry.name(), entry.newest(), UpdateProblem.of(e));
+    }
+
+    /** What was installed, for the audit log - nothing if nothing could be. */
     public static AuditDetails auditDetails(ActionResult<List<UpdateApplyResult>> result) {
         String installed = result instanceof ActionResult.Success<List<UpdateApplyResult>> success
-                ? success.value().stream().filter(UpdateApplyResult::updateApplied)
+                ? success.value().stream().filter(UpdateApplyResult::applied)
                         .map(update -> update.name() + " " + update.version()).collect(Collectors.joining(", "))
                 : "";
         return installed.isEmpty() ? AuditDetails.EMPTY : AuditDetails.builder().newValue(installed).build();

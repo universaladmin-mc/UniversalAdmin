@@ -94,9 +94,9 @@ class HttpGitHubReleaseClientTest {
 
     @Test
     void explainsTheFailuresAServerOwnerCanActOn() {
-        assertEquals("no release published yet (HTTP 404)", HttpGitHubReleaseClient.failureFor(404));
-        assertTrue(HttpGitHubReleaseClient.failureFor(403).contains("request limit"));
-        assertTrue(HttpGitHubReleaseClient.failureFor(429).contains("request limit"));
-        assertEquals("GitHub releases endpoint returned HTTP 500", HttpGitHubReleaseClient.failureFor(500));
+        assertEquals("no release published yet (HTTP 404)", HttpGitHubReleaseClient.failureFor(404).getMessage());
+        assertTrue(HttpGitHubReleaseClient.failureFor(403).getMessage().contains("request limit"));
+        assertTrue(HttpGitHubReleaseClient.failureFor(429).getMessage().contains("request limit"));
+        assertEquals("GitHub releases endpoint returned HTTP 500", HttpGitHubReleaseClient.failureFor(500).getMessage());
     }
 }

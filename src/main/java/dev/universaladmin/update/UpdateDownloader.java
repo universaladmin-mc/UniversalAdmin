@@ -14,6 +14,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -29,7 +30,7 @@ import java.util.function.Supplier;
  * carries the API, its sources and javadoc and the extensions. A
  * {@code <jar>.sha256} asset next to it (see {@code release.yml}) is checked
  * before anything is written; without one, or if it does not match, nothing
- * is staged.
+ * is staged. Neither is a jar that would not start here ({@link PluginJar}).
  */
 public final class UpdateDownloader implements UpdateStager {
 
@@ -37,29 +38,39 @@ public final class UpdateDownloader implements UpdateStager {
     private static final Duration DOWNLOAD_TIMEOUT = Duration.ofMinutes(2);
 
     private final Supplier<Path> updateFolder;
+    private final PluginJar.Host host;
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(CONNECT_TIMEOUT)
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
-    /** @param updateFolder where the server picks up updates - {@code Bukkit.getUpdateFolderFile().toPath()} */
-    public UpdateDownloader(Supplier<Path> updateFolder) {
+    /**
+     * @param updateFolder     where the server picks up updates - {@code Bukkit.getUpdateFolderFile().toPath()}
+     * @param minecraftVersion the server's - a version that needs a newer one is not staged
+     * @param javaVersion      the server's Java, likewise
+     * @param hasPlugin        whether a plugin of that name is installed
+     */
+    public UpdateDownloader(Supplier<Path> updateFolder, String minecraftVersion, int javaVersion, Predicate<String> hasPlugin) {
         this.updateFolder = updateFolder;
+        this.host = new PluginJar.Host(minecraftVersion, javaVersion, hasPlugin);
     }
 
     @Override
     public void stage(UpdateTarget target, GitHubRelease release) throws IOException, InterruptedException {
+        String jarName = target.assetPrefix() + release.version() + ".jar";
         ReleaseAsset jar = release.jarAsset(target.assetPrefix())
-                .orElseThrow(() -> new IOException("Release " + release.version() + " of " + target.repository()
-                        + " has no " + target.assetPrefix() + release.version() + ".jar"));
+                .orElseThrow(() -> new UpdateException("Release " + release.version() + " of " + target.repository()
+                        + " has no " + jarName, UpdateProblem.Reason.NO_JAR, jarName));
         ReleaseAsset checksum = release.sha256Of(jar)
-                .orElseThrow(() -> new IOException("Release " + release.version() + " of " + target.repository()
-                        + " has no checksum for " + jar.name() + " - not staged."));
+                .orElseThrow(() -> new UpdateException("Release " + release.version() + " of " + target.repository()
+                        + " has no checksum for " + jarName + " - not staged.", UpdateProblem.Reason.NO_CHECKSUM, jarName));
         byte[] jarBytes = download(jar.downloadUrl());
         String expected = parseSha256(download(checksum.downloadUrl()));
         if (!expected.equalsIgnoreCase(sha256Hex(jarBytes))) {
-            throw new IOException("The download of " + jar.name() + " failed its SHA-256 check - not staged.");
+            throw new UpdateException("The download of " + jarName + " failed its SHA-256 check - not staged.",
+                    UpdateProblem.Reason.WRONG_CHECKSUM, jarName);
         }
+        PluginJar.check(jarBytes, target, host);
         write(target.jarFile().getFileName(), jarBytes);
     }
 
@@ -67,7 +78,8 @@ public final class UpdateDownloader implements UpdateStager {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url)).timeout(DOWNLOAD_TIMEOUT).GET().build();
         HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("Download of " + url + " returned HTTP " + response.statusCode());
+            throw new UpdateException("Download of " + url + " returned HTTP " + response.statusCode(),
+                    UpdateProblem.Reason.STATUS, Integer.toString(response.statusCode()));
         }
         return response.body();
     }

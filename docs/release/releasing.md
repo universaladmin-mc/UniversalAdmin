@@ -92,6 +92,17 @@ version from the asset's **name** (the file is never downloaded): a server on
 - The official extensions follow the same rule: attach
   `auto-update-from-<version>.txt` to their GitHub release.
 
+### Extensions that need a newer UniversalAdmin
+
+An extension whose new version does not start on an older UniversalAdmin
+attaches `needs-universaladmin-<version>.txt` to its GitHub release, with the
+oldest version it runs on (the one its `UniversalAdminProvider.supports` check
+asks for). UniversalAdmin 2.6 and newer reads the asset's **name**: it installs
+the extension together with that UniversalAdmin, or not at all, and says so in
+`/admin update`. Attach it to every release from then on, not only the first
+one. Older versions of UniversalAdmin do not know the file and install the
+extension as before.
+
 ## Releasing a stable version
 
 1. Make sure `CHANGELOG.md` has the section `## [<version>] - <date>` with
