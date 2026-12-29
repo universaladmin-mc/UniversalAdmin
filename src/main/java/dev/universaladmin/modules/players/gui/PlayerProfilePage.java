@@ -201,6 +201,9 @@ public final class PlayerProfilePage extends AbstractGuiPage {
                         List.of(Component.text(targetId.toString(), NamedTextColor.GRAY), text("players.gui.profile.copy-hint"))),
                 click -> toCopy(click.viewer(), "players.gui.profile.uuid-chat", targetId.toString())), viewer);
         placeAddress(view, viewer, snapshot.online());
+        if (!snapshot.online()) {
+            return; // with neighbours, somebody behind a nick would be told from somebody who has left
+        }
 
         List<Player> online = new ArrayList<>();
         for (Player player : Bukkit.getOnlinePlayers()) {

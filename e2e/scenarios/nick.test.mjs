@@ -89,6 +89,7 @@ suite('nick', ({ server, scenario }) => {
     await search('moonb', 'Moonbeam')
     await until(() => menu.texts.some(text => appearsIn(t('players.gui.field.status-online'), text)), { message: () => `the profile of the nick. ${menu}` })
     nobody('HiddenStar')
+    await menu.find(t('players.gui.profile.next', ANY))
     await menu.open(t('moderation.gui.moderate.history-count', 1), t('moderation.gui.list.title.all'))
     nobody('HiddenStar')
     await menu.open(/#\d+ - Moonbeam$/, t('moderation.gui.detail.title', 'Moonbeam'))
@@ -96,6 +97,8 @@ suite('nick', ({ server, scenario }) => {
     await search('hidden', 'HiddenStar')
     await until(() => menu.texts.some(text => appearsIn(t('players.gui.field.status-offline'), text)), { message: () => `the profile of the real name. ${menu}` })
     nobody('Moonbeam')
+    // Nobody comes before or after somebody who is not here.
+    assert.ok(!menu.item(t('players.gui.profile.previous', ANY)) && !menu.item(t('players.gui.profile.next', ANY)), `${menu}`)
     await helper.open('/admin player HiddenStar', 'HiddenStar')
     nobody('Moonbeam')
 
