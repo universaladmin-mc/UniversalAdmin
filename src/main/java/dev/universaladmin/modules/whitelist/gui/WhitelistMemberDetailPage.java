@@ -50,6 +50,11 @@ public final class WhitelistMemberDetailPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, WhitelistPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return Component.text(member.playerName());
     }

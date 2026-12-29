@@ -37,6 +37,11 @@ public final class NetworkServerPage extends AbstractListGuiPage<NetworkPlayer> 
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, NetworkPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("network.gui.server-title", server);
     }

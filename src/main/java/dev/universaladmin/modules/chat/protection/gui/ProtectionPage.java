@@ -44,6 +44,11 @@ public final class ProtectionPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ProtectionPermissions.VIEW, ProtectionPermissions.MANAGE);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("chat.protection.gui.title");
     }

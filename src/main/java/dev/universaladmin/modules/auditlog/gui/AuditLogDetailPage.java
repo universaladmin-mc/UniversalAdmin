@@ -57,6 +57,11 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ctx.viewPermission()) && hasOneOf(viewer, ctx.detailsPermission());
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("audit.gui.detail-title");
     }

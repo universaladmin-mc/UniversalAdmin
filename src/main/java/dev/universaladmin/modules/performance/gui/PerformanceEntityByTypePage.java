@@ -6,6 +6,7 @@ import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.localization.GameNames;
 import dev.universaladmin.modules.performance.EntityTypeCount;
+import dev.universaladmin.modules.performance.PerformancePermissions;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
@@ -30,6 +31,11 @@ public final class PerformanceEntityByTypePage extends AbstractListGuiPage<Entit
     public PerformanceEntityByTypePage(PerformanceGuiContext ctx) {
         super(ID, ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PerformancePermissions.VIEW);
     }
 
     @Override

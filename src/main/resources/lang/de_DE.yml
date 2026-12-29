@@ -1962,6 +1962,7 @@ gui:
     name: "<gray>Gerade nicht verfügbar"
     hint: "<gray>Dieser Knopf funktioniert im Moment nicht. Der Grund steht im Server-Log."
     click: "<red>Das funktioniert im Moment nicht. Der Grund steht im Server-Log."
+  not-allowed: "<red>Du hast keine Berechtigung, diese Seite zu sehen."
 
 error:
   no-permission: "<red>Du hast keine Berechtigung dafür."
@@ -3298,6 +3299,8 @@ reports:
       no-other: "<gray>Es gibt keine andere offene Meldung"
       position: "<white>{0} von {1} offenen"
       position-closed: "<white>{0,choice,0#Keine offenen Meldungen|1#1 offene Meldung|1<{0} offene Meldungen}"
+      comments-of-others: "<yellow>Kommentare"
+      comments-about-you: "<gray>Diese Meldung geht über dich, deshalb ist nicht für dich, was die anderen dazu schreiben."
     profile-button-open: "<gold>Meldungen ({0} offen)"
     profile-button-count: "<gold>Meldungen ({0})"
     back: "<gold>Zurück zu Meldung #{0}"

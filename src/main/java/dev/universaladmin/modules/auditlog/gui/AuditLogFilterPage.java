@@ -43,6 +43,11 @@ public final class AuditLogFilterPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ctx.viewPermission());
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("audit.gui.filter.page-title");
     }

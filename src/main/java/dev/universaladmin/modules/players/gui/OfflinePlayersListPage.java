@@ -10,6 +10,7 @@ import dev.universaladmin.gui.GuiSession;
 import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.Pagination;
+import dev.universaladmin.modules.players.PlayerPermissions;
 import dev.universaladmin.modules.players.PlayerProfile;
 import dev.universaladmin.modules.players.PlayerSearchQuery;
 import dev.universaladmin.modules.players.PlayerSort;
@@ -40,6 +41,11 @@ public final class OfflinePlayersListPage extends AbstractGuiPage {
     public OfflinePlayersListPage(PlayerGuiContext ctx) {
         super(ID, ctx.framework(), ctx.messages());
         this.ctx = ctx;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.VIEW);
     }
 
     @Override

@@ -42,6 +42,11 @@ public final class ScheduleHomePage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, SchedulePermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("schedule.gui.title");
     }

@@ -4,11 +4,14 @@ import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.permission.PermissionNode;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.InventoryView;
 
 /**
  * Shared base for every UniversalAdmin GUI page: draws the frame and leaves
@@ -68,6 +71,31 @@ public abstract class AbstractGuiPage implements GuiPage {
      */
     protected abstract void renderContent(GuiRenderContext context);
 
+    /**
+     * Whether {@code viewer} may see this page at all - {@code true} by
+     * default, which is only right for a page that shows nothing somebody
+     * needs a permission for. A button that leads here has its own check, but
+     * a page can be reached from several places, by a command and through
+     * "back"; and who has it open may lose the permission meanwhile. So the
+     * page is asked each time it is drawn and each time something on it is
+     * clicked. Who may not see it (any more) is told so, and the menu closes.
+     *
+     * @since 2.5
+     */
+    protected boolean mayOpen(Player viewer) {
+        return true;
+    }
+
+    /**
+     * Whether {@code viewer} has at least one of {@code nodes} - what most
+     * {@link #mayOpen} come down to.
+     *
+     * @since 2.5
+     */
+    protected static boolean hasOneOf(Player viewer, PermissionNode... nodes) {
+        return Arrays.stream(nodes).anyMatch(node -> viewer.hasPermission(node.value()));
+    }
+
     /** Whether the refresh control is shown - {@code true} by default. */
     protected boolean refreshable() {
         return true;
@@ -103,7 +131,39 @@ public abstract class AbstractGuiPage implements GuiPage {
     @Override
     public final void open(Player viewer) {
         // In the viewer's language - also what the page draws later from work the scheduler runs for it.
-        LocaleScope.run(messages.localeOf(viewer), () -> draw(viewer));
+        LocaleScope.run(messages.localeOf(viewer), () -> {
+            if (!refused(viewer)) {
+                draw(viewer);
+            }
+        });
+    }
+
+    /** Tells a viewer who may not see this page so and closes the menu - what it showed is not theirs to read any longer. */
+    boolean refused(Player viewer) {
+        if (mayOpen(viewer)) {
+            return false;
+        }
+        tell(viewer, "gui.not-allowed");
+        openView(viewer).ifPresent(view -> {
+            view.leave();
+            viewer.closeInventory();
+        });
+        return true;
+    }
+
+    /** A button of this page the viewer has no permission for any more: they are told, and it is gone from the page. */
+    void buttonRefused(Player viewer) {
+        tell(viewer, "error.no-permission");
+        open(viewer);
+    }
+
+    private void tell(Player viewer, String key) {
+        viewer.sendMessage(ComponentMessages.render(messages.get(MessageKey.of("command.prefix")) + messages.get(MessageKey.of(key))));
+    }
+
+    private static Optional<GuiView> openView(Player viewer) {
+        InventoryView open = viewer.getOpenInventory();
+        return open == null ? Optional.empty() : GuiView.of(open.getTopInventory());
     }
 
     private void draw(Player viewer) {

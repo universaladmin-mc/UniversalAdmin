@@ -11,6 +11,7 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiSwitch;
 import dev.universaladmin.gui.Question;
 import dev.universaladmin.gui.SelectionDialog;
+import dev.universaladmin.modules.settings.SettingsPermissions;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SetSettingAction;
 import dev.universaladmin.settings.SettingChange;
@@ -62,6 +63,11 @@ final class SettingsSectionPage extends AbstractListGuiPage<SettingDefinition<?>
         this.ctx = ctx;
         this.topic = topic;
         this.section = section;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, SettingsPermissions.MANAGE);
     }
 
     @Override

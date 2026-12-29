@@ -78,6 +78,8 @@ they hold for pages of modules and extensions alike.
    setting's from `SettingTexts`, "on" and "off" from `GuiSwitch`.
 8. **Each part of a page opens the page**: whoever holds the permission of one
    part finds it in the main menu - see "Main Menu" below.
+9. **A page says who may see it**: override `mayOpen(viewer)` - see
+   "Permissions" below.
 
 Hints are written the same way everywhere: `gui.hint.open`, `gui.hint.change`,
 `gui.hint.choose`, `gui.hint.switch-on`, `gui.hint.switch-off`; the button of a
@@ -162,8 +164,25 @@ A `GuiButton` optionally carries a `PermissionNode`. The rule is
 mechanically enforced, not just documented: `GuiView#place(int, GuiButton, Player)`
 only places the button if `viewer.hasPermission(...)` is true - otherwise
 the slot stays empty ("hide by default").
-`GuiButton#handle` checks again on click as a safety net (defense against
-a click racing a permission change).
+`GuiButton#handle` checks again on click: whoever lost the permission while the
+page was open is told so, and the page is drawn again without the button.
+
+**A page has a permission as well**, because its button is not the only way to
+it: other pages, a command and "back" lead there, and it may be open while the
+permission is taken away. So a page answers for itself:
+
+```java
+@Override
+protected boolean mayOpen(Player viewer) {
+    return hasOneOf(viewer, BackupsPermissions.VIEW);
+}
+```
+
+It is asked each time the page is drawn - also by refresh, "back", the paging
+and once a second on a live page - and on every click. Whoever may not see it
+is told so, and the menu closes. The default is `true`; a test of the core
+fails for a page of its own that does not say (`PagePermissionTest`). A page
+that only shows a part of itself to some viewers checks each part, too.
 
 **GUI permission is display only.** The service/action a button ultimately
 calls must re-authorize itself - see
@@ -457,6 +476,11 @@ public final class PlayerListPage extends AbstractListGuiPage<PlayerProfile> {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.VIEW); // however they got here
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("players.gui.title"); // a new lang key, no hardcoded string
     }
@@ -511,6 +535,9 @@ See "Rules for Every Page" and
   game writes into a tooltip on its own, such as the attack damage of a sword.
   To show a real item with everything it says, use `new GuiItem(itemStack)`.
 - **`AbstractListGuiPage#emptyItem(viewer)`** and `nothingHere(name, hint)`.
+- **`AbstractGuiPage#mayOpen(viewer)`** and `hasOneOf(viewer, permissions...)` -
+  see "Permissions". A page of an extension from before 2.5 stays open to
+  whoever gets to it, as it was.
 - **`ConfirmationDialog.ask(title)`** - see "Confirmations".
 - **`GuiStyle#windowTitle(title)`**: the colours of a title are darkened until
   they can be read on the grey of a chest. A page needs no change; override it

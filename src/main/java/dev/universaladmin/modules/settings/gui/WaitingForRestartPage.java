@@ -5,6 +5,7 @@ import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiPageId;
+import dev.universaladmin.modules.settings.SettingsPermissions;
 import dev.universaladmin.settings.SetSettingAction;
 import dev.universaladmin.settings.SettingChange;
 import dev.universaladmin.settings.SettingTexts;
@@ -23,6 +24,11 @@ final class WaitingForRestartPage extends AbstractListGuiPage<SettingChange> {
     WaitingForRestartPage(SettingsGuiContext ctx) {
         super(GuiPageId.core("settings.waiting"), ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, SettingsPermissions.MANAGE);
     }
 
     @Override

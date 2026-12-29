@@ -56,6 +56,11 @@ public final class NetworkPlayerPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, NetworkPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("network.gui.player.title", player.name());
     }

@@ -84,6 +84,11 @@ public final class PlayerActionsPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("players.gui.actions.title", targetName);
     }

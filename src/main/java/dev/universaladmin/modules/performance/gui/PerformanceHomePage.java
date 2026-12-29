@@ -9,6 +9,7 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.modules.performance.PerformancePermissions;
 import dev.universaladmin.modules.performance.PerformanceSettings;
 import dev.universaladmin.modules.performance.PerformanceSnapshot;
 import java.util.ArrayList;
@@ -37,6 +38,11 @@ public final class PerformanceHomePage extends AbstractGuiPage {
     public PerformanceHomePage(PerformanceGuiContext ctx) {
         super(ID, ctx.framework(), ctx.messages());
         this.ctx = ctx;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PerformancePermissions.VIEW);
     }
 
     @Override

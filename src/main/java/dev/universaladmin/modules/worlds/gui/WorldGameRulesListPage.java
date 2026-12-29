@@ -6,6 +6,7 @@ import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiSwitch;
 import dev.universaladmin.gui.GuiTextInput;
+import dev.universaladmin.modules.worlds.WorldsPermissions;
 import dev.universaladmin.modules.worlds.action.SetGameRuleInput;
 import dev.universaladmin.modules.worlds.action.WorldActionIds;
 import dev.universaladmin.modules.worlds.action.WorldChange;
@@ -47,6 +48,11 @@ public final class WorldGameRulesListPage extends AbstractListGuiPage<String> {
         super(ID, ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
         this.worldName = worldName;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, WorldsPermissions.GAMERULE);
     }
 
     @Override

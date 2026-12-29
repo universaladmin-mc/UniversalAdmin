@@ -9,6 +9,7 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.modules.settings.SettingsPermissions;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.settings.SettingDefinition;
 import dev.universaladmin.settings.SettingTexts;
@@ -43,6 +44,11 @@ public final class SettingsHomePage extends AbstractGuiPage {
     public SettingsHomePage(SettingsGuiContext ctx) {
         super(ID, ctx.framework(), ctx.messages());
         this.ctx = ctx;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, SettingsPermissions.MANAGE);
     }
 
     @Override

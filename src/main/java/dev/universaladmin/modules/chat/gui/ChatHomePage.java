@@ -67,6 +67,12 @@ public final class ChatHomePage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ChatPermissions.MANAGE, ChatPermissions.STAFF_CHAT,
+                ProtectionPermissions.VIEW, ProtectionPermissions.MANAGE, ProtectionPermissions.VIOLATIONS);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("chat.gui.title");
     }

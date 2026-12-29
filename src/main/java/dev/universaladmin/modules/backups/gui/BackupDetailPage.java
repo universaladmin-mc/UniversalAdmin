@@ -86,6 +86,11 @@ final class BackupDetailPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, BackupsPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text(enderChest ? "backups.gui.detail.title-ender-chest" : "backups.gui.detail.title", backup.playerName(), String.valueOf(backup.id()));
     }

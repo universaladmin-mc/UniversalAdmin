@@ -86,6 +86,11 @@ final class ReportDetailPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ReportsPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("reports.gui.detail.title", String.valueOf(reportId));
     }
@@ -330,8 +335,15 @@ final class ReportDetailPage extends AbstractGuiPage {
             return receivers;
         }
 
-        /** The last ones at a glance; a click reads all of them, or writes the first. */
+        /**
+         * The last ones at a glance; a click reads all of them, or writes the
+         * first. Not for whoever the report is about: not even that there are any.
+         */
         private GuiButton comments() {
+            if (ctx.reports().isTheirOwn(report, viewer.getUniqueId())) {
+                return new GuiButton(GuiItem.of(Material.WRITABLE_BOOK, text("reports.gui.detail.comments-of-others")), ReportsPermissions.MANAGE,
+                        click -> { }).unavailable(text("reports.gui.detail.comments-about-you"));
+            }
             if (comments.isEmpty()) {
                 return new GuiButton(GuiItem.of(Material.WRITABLE_BOOK, text("reports.gui.comments.write"), wrapped("reports.gui.comments.hint")),
                         ReportsPermissions.MANAGE,
@@ -344,7 +356,7 @@ final class ReportDetailPage extends AbstractGuiPage {
             }
             lore.add(text("reports.gui.detail.comments-hint"));
             return GuiButton.of(GuiItem.of(Material.WRITABLE_BOOK, text("reports.gui.detail.comments", comments.size()), lore).amount(comments.size()),
-                    click -> click.open(new ReportCommentsPage(ctx, reportId)));
+                    click -> click.open(new ReportCommentsPage(ctx, report)));
         }
 
         // --- The other open reports --------------------------------------------------------

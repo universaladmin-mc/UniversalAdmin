@@ -49,6 +49,11 @@ public final class ServerMaintenancePage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ServerPermissions.MAINTENANCE);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("server.gui.maintenance.title");
     }

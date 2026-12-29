@@ -59,6 +59,11 @@ public final class NickHomePage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, NickPermissions.USE, NickPermissions.SEE);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("nick.gui.title");
     }

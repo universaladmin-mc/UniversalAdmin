@@ -14,6 +14,7 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.PlayerTools;
 import dev.universaladmin.localization.Dates;
+import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.permission.bukkit.PermissiblePermissionEvaluator;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +37,11 @@ public final class AltsPage extends AbstractListGuiPage<AltMatch> {
         super(ID, ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
         this.target = target;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ModerationPermissions.ALTS);
     }
 
     @Override

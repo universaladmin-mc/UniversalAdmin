@@ -34,7 +34,7 @@ held up. What did not were the same few things on many pages:
 
 ## Decision
 
-Eight rules hold for every page, built in or of an extension:
+Nine rules hold for every page, built in or of an extension:
 
 1. **A button keeps its place.** If it cannot work right now it stays, grey,
    and says why (`GuiButton#unavailable`). Without the permission it is
@@ -62,6 +62,12 @@ Eight rules hold for every page, built in or of an extension:
    the main menu (`ModuleDescriptor.Builder#menuForAnyOf`), and the page shows
    them that part and nothing else. A part that acts on something in a list -
    a world, a player, the entities - needs the permission to see the list.
+9. **A page knows who may see it** (`AbstractGuiPage#mayOpen`) and does not
+   rely on the button that leads there: the same page is reached from several
+   places, by a command, through "back" - and it stays open while a permission
+   is taken away. It is asked each time it is drawn and on every click. If a
+   page shows more to one viewer than to another, it draws less, not a filter
+   the viewer can take off.
 
 What ADR 0027 decided stays: the frame, the rows behind glass panes, staff
 status in the action bar. There is still no sidebar and no boss bar.

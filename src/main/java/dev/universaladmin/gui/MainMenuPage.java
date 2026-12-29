@@ -1,5 +1,6 @@
 package dev.universaladmin.gui;
 
+import dev.universaladmin.command.builtin.CorePermissions;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.localization.ComponentMessages;
@@ -66,7 +67,6 @@ public final class MainMenuPage extends AbstractGuiPage {
     private static final PermissionNode MAINTENANCE_PERMISSION = PermissionNode.core("server.maintenance");
     private static final PermissionNode PLAYERS_PERMISSION = PermissionNode.core("players.view");
     /** Whoever runs the server; giving rights to others is their business. */
-    private static final PermissionNode TEAM_PERMISSION = PermissionNode.core("settings.manage");
 
     private final ModuleRegistry moduleRegistry;
     private final GuiRegistry guiPages;
@@ -93,6 +93,11 @@ public final class MainMenuPage extends AbstractGuiPage {
     @Override
     public boolean live() {
         return true;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, CorePermissions.MENU);
     }
 
     @Override
@@ -228,7 +233,7 @@ public final class MainMenuPage extends AbstractGuiPage {
                 .filter(descriptor -> descriptor.homePage() != null && guiPages.get(descriptor.homePage()).isPresent())
                 .filter(descriptor -> descriptor.opensFor(viewer))
                 // Whoever gets "Staff & rights" finds the ranks there - one door is enough.
-                .filter(descriptor -> !(descriptor.homePage().equals(TeamHelpPage.RANKS) && viewer.hasPermission(TEAM_PERMISSION.value())))
+                .filter(descriptor -> !(descriptor.homePage().equals(TeamHelpPage.RANKS) && viewer.hasPermission(TeamHelpPage.PERMISSION.value())))
                 .map(descriptor -> {
                     String name = "Main menu button of " + descriptor.id();
                     return new Entry(descriptor.menuGroup(), descriptor.menuOrder(), descriptor.displayName(),
@@ -247,7 +252,7 @@ public final class MainMenuPage extends AbstractGuiPage {
         }
         guiPages.get(TeamHelpPage.ID).ifPresent(page -> own.add(new Entry(MenuGroup.SYSTEM, 92, "Team", new GuiButton(
                 GuiItem.of(Material.GOLDEN_HELMET, text("team.help.button"), List.of(text("team.help.button-hint"), text("gui.hint.open"))),
-                TEAM_PERMISSION, ctx -> ctx.open(page)))));
+                TeamHelpPage.PERMISSION, ctx -> ctx.open(page)))));
         own.add(new Entry(MenuGroup.SYSTEM, 94, "Help", GuiButton.of(GuiItem.of(Material.KNOWLEDGE_BOOK, text("gui.help.button"),
                 wrapped("gui.help.button-hint")), ctx -> {
                     ctx.viewer().closeInventory();

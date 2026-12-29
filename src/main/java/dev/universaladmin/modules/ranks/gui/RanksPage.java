@@ -63,6 +63,11 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, RanksPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("ranks.gui.title");
     }

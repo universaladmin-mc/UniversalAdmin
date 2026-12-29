@@ -55,6 +55,11 @@ public final class BackupListPage extends AbstractListGuiPage<BackupSummary> {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, BackupsPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return target == null ? text("backups.gui.list.title") : text("backups.gui.list.title-of", target.name());
     }

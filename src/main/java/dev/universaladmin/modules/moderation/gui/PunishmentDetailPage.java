@@ -23,6 +23,7 @@ import dev.universaladmin.modules.moderation.PunishmentNumbers;
 import dev.universaladmin.modules.moderation.PunishmentQuery;
 import dev.universaladmin.modules.moderation.PunishmentService;
 import dev.universaladmin.modules.moderation.PunishmentState;
+import dev.universaladmin.modules.moderation.PunishmentType;
 import dev.universaladmin.modules.moderation.WarningNotices;
 import dev.universaladmin.modules.moderation.action.ModerationActionIds;
 import dev.universaladmin.modules.moderation.action.RemoveWarnInput;
@@ -68,6 +69,13 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
         this.ctx = ctx;
         this.punishment = punishment;
         this.target = new PlayerRef(punishment.targetId(), punishment.targetLastKnownName());
+    }
+
+    /** Whoever may only take warnings back sees what a warning was for before they do, and no other punishment. */
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ModerationPermissions.VIEW)
+                || punishment.type() == PunishmentType.WARN && hasOneOf(viewer, ModerationPermissions.REMOVE_WARN);
     }
 
     @Override

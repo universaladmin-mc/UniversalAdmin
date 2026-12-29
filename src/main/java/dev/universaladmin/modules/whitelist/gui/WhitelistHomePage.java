@@ -38,6 +38,11 @@ public final class WhitelistHomePage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, WhitelistPermissions.VIEW, WhitelistPermissions.TOGGLE, WhitelistPermissions.ADD);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("whitelist.gui.home.title");
     }

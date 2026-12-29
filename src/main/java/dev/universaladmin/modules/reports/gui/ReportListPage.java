@@ -13,6 +13,7 @@ import dev.universaladmin.gui.GuiSession;
 import dev.universaladmin.modules.reports.Report;
 import dev.universaladmin.modules.reports.ReportFilter;
 import dev.universaladmin.modules.reports.ReportStatus;
+import dev.universaladmin.modules.reports.ReportsPermissions;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -55,6 +56,11 @@ public final class ReportListPage extends AbstractListGuiPage<Report> {
         super(target == null ? ID : GuiPageId.core("reports.about"), ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
         this.target = target;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ReportsPermissions.VIEW);
     }
 
     @Override

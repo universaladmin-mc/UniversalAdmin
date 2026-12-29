@@ -1965,6 +1965,7 @@ gui:
     name: "<gray>Not available right now"
     hint: "<gray>This button does not work at the moment. The server log says why."
     click: "<red>That does not work at the moment. The server log says why."
+  not-allowed: "<red>You do not have permission to see this page."
 
 error:
   no-permission: "<red>You do not have permission to do that."
@@ -3301,6 +3302,8 @@ reports:
       no-other: "<gray>There is no other open report"
       position: "<white>{0} of {1} open ones"
       position-closed: "<white>{0,choice,0#No open reports|1#1 open report|1<{0} open reports}"
+      comments-of-others: "<yellow>Comments"
+      comments-about-you: "<gray>This report is about you, so what the others write about it is not for you."
     profile-button-open: "<gold>Reports ({0} open)"
     profile-button-count: "<gold>Reports ({0})"
     back: "<gold>Back to report #{0}"

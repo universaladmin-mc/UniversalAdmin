@@ -9,6 +9,7 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.Pagination;
+import dev.universaladmin.modules.performance.PerformancePermissions;
 import dev.universaladmin.modules.performance.WorldPerformanceSnapshot;
 import java.util.List;
 import net.kyori.adventure.text.Component;
@@ -33,6 +34,11 @@ public final class PerformanceWorldsPage extends AbstractGuiPage {
     public PerformanceWorldsPage(PerformanceGuiContext ctx) {
         super(ID, ctx.framework(), ctx.messages());
         this.ctx = ctx;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PerformancePermissions.VIEW);
     }
 
     @Override

@@ -50,6 +50,11 @@ final class TaskPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, SchedulePermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("schedule.gui.task-title", gui.schedule().task(taskId).map(view -> view.task().name()).orElse("#" + taskId));
     }

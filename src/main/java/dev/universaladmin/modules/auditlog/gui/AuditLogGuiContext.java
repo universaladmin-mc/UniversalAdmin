@@ -12,5 +12,6 @@ import dev.universaladmin.scheduler.TaskScheduler;
 /** Everything the audit log's pages need, bundled like the other modules' GUI contexts. */
 public record AuditLogGuiContext(
         GuiFramework framework, MessageService messages, TaskScheduler scheduler, AuditService auditService,
-        ActionRegistry actions, ModuleRegistry modules, ServiceRegistry services, PermissionNode detailsPermission) {
+        ActionRegistry actions, ModuleRegistry modules, ServiceRegistry services,
+        PermissionNode viewPermission, PermissionNode detailsPermission) {
 }

@@ -54,6 +54,12 @@ public final class ServerHomePage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ServerPermissions.VIEW, ServerPermissions.BROADCAST, ServerPermissions.MAINTENANCE,
+                ServerPermissions.RESTART, ServerPermissions.SHUTDOWN, CorePermissions.DOCTOR);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("server.gui.home.title");
     }

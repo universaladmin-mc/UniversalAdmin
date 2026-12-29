@@ -79,6 +79,11 @@ public final class PlayerProfilePage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return Component.text(targetName);
     }

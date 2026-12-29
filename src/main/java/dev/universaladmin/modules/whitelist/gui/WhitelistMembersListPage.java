@@ -7,6 +7,7 @@ import dev.universaladmin.gui.GuiLore;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.localization.Dates;
 import dev.universaladmin.modules.whitelist.WhitelistMemberView;
+import dev.universaladmin.modules.whitelist.WhitelistPermissions;
 import dev.universaladmin.modules.whitelist.WhitelistScope;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +37,11 @@ public final class WhitelistMembersListPage extends AbstractListGuiPage<Whitelis
         super(ID, ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
         this.scope = scope;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, WhitelistPermissions.VIEW);
     }
 
     @Override

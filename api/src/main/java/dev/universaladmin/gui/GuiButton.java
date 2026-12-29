@@ -18,8 +18,8 @@ import org.bukkit.entity.Player;
  * <p><b>Permission is display-only.</b> {@link GuiView#place(int, GuiButton, org.bukkit.entity.Player)}
  * refuses to place a button the viewer lacks permission for - the slot is
  * left empty rather than shown disabled, so there is nothing to click in
- * the first place. {@link #handle} re-checks anyway, purely as defense in
- * depth against a stale click racing a permission change; it is not the
+ * the first place. {@link #handle} re-checks anyway, for a page that was
+ * drawn before the viewer lost the permission; it is not the
  * real authorization. The {@link dev.universaladmin.action.Action}/service
  * this button ultimately calls into must authorize again on its own - see
  * docs/architecture/decisions/0004-gui-service-separation.md and the
@@ -112,7 +112,14 @@ public final class GuiButton {
     }
 
     void handle(GuiClickContext context) {
+        AbstractGuiPage page = context.page() instanceof AbstractGuiPage drawn ? drawn : null;
+        if (page != null && page.refused(context.viewer())) {
+            return;
+        }
         if (!isVisibleTo(context.viewer())) {
+            if (page != null) {
+                page.buttonRefused(context.viewer());
+            }
             return;
         }
         onClick.handle(context);

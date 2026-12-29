@@ -17,6 +17,7 @@ import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.TextLines;
 import dev.universaladmin.localization.Dates;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,6 +45,11 @@ public final class NotesPage extends AbstractListGuiPage<PlayerNote> {
         this.actions = actions;
         this.scheduler = scheduler;
         this.target = target;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ModerationPermissions.NOTES);
     }
 
     @Override

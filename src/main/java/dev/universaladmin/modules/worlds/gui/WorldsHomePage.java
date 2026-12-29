@@ -13,6 +13,7 @@ import dev.universaladmin.localization.GameNames;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.worlds.WorldSummary;
+import dev.universaladmin.modules.worlds.WorldsPermissions;
 import java.util.List;
 import java.util.Locale;
 import net.kyori.adventure.text.Component;
@@ -39,6 +40,11 @@ public final class WorldsHomePage extends AbstractGuiPage {
     public WorldsHomePage(WorldsGuiContext ctx) {
         super(ID, ctx.framework(), ctx.messages());
         this.ctx = ctx;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, WorldsPermissions.VIEW);
     }
 
     @Override

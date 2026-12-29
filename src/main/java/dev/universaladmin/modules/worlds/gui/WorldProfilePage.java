@@ -61,6 +61,11 @@ public final class WorldProfilePage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, WorldsPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return Component.text(worldName);
     }

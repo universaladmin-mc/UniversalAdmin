@@ -72,6 +72,20 @@ public final class PunishmentListPage extends AbstractGuiPage {
         return filter;
     }
 
+    /**
+     * Whoever may only take warnings back gets here from the page of one
+     * player: they see what they can take back, and cannot look at anything
+     * else from here.
+     */
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return seesEverything(viewer) || start.onlyWarningsInForceOfOnePlayer() && hasOneOf(viewer, ModerationPermissions.REMOVE_WARN);
+    }
+
+    private static boolean seesEverything(Player viewer) {
+        return hasOneOf(viewer, ModerationPermissions.VIEW);
+    }
+
     /** From now on the list shows this, from its beginning: page 3 of the last filter means nothing in another one. */
     void use(PunishmentFilter next) {
         filter = next;
@@ -89,7 +103,12 @@ public final class PunishmentListPage extends AbstractGuiPage {
     protected void renderContent(GuiRenderContext context) {
         GuiView view = context.view();
         Player viewer = context.viewer();
-        placeFilterButtons(view, viewer);
+        if (seesEverything(viewer)) {
+            placeFilterButtons(view, viewer);
+        } else if (!filter.equals(start)) {
+            // Set while they were still allowed to.
+            use(start);
+        }
         placeholder(view, GuiItem.of(framework.icons().loading(), text("gui.loading")));
 
         PunishmentQuery query = filter.query(GuiLayout.contentSize(), page * GuiLayout.contentSize())
@@ -121,16 +140,10 @@ public final class PunishmentListPage extends AbstractGuiPage {
                     ? nothingHere(text("moderation.gui.list.empty"), text("moderation.gui.list.empty-hint"))
                     : nothingHere(text("moderation.gui.list.empty-filtered"), text("moderation.gui.list.empty-filtered-hint")));
         }
-        // Whoever may take warnings back gets there through the list as well.
-        boolean details = viewer.hasPermission(ModerationPermissions.VIEW.value()) || viewer.hasPermission(ModerationPermissions.REMOVE_WARN.value());
         for (int i = 0; i < loaded.items().size(); i++) {
             Punishment punishment = loaded.items().get(i);
-            GuiItem item = entry(punishment, details, seesAddresses(viewer));
-            if (details) {
-                view.place(GuiLayout.contentSlot(i), GuiButton.of(item, click -> click.open(new PunishmentDetailPage(ctx, punishment))), viewer);
-            } else {
-                view.place(GuiLayout.contentSlot(i), item);
-            }
+            GuiItem item = entry(punishment, seesAddresses(viewer));
+            view.place(GuiLayout.contentSlot(i), GuiButton.of(item, click -> click.open(new PunishmentDetailPage(ctx, punishment))), viewer);
         }
         placePaging(view, viewer, loaded.total());
     }
@@ -139,7 +152,7 @@ public final class PunishmentListPage extends AbstractGuiPage {
         return viewer.hasPermission(ModerationPermissions.ADDRESSES.value());
     }
 
-    private GuiItem entry(Punishment punishment, boolean details, boolean seesAddresses) {
+    private GuiItem entry(Punishment punishment, boolean seesAddresses) {
         Instant now = Instant.now();
         Component name = Component.text(PunishmentTexts.name(punishment, messages) + PunishmentNumbers.suffix(punishment) + " - "
                 + ModerationFormat.targetName(punishment, seesAddresses, messages), PunishmentTexts.colour(punishment, now));
@@ -149,9 +162,7 @@ public final class PunishmentListPage extends AbstractGuiPage {
         if (punishment.server() != null) {
             lore.add(text("moderation.gui.list.server", punishment.server()));
         }
-        if (details) {
-            lore.add(text("gui.hint.open"));
-        }
+        lore.add(text("gui.hint.open"));
         return GuiItem.of(PunishmentTexts.material(punishment.type()), name, lore)
                 .glint(punishment.type() != PunishmentType.WARN && PunishmentState.of(punishment, now) == PunishmentState.IN_FORCE);
     }

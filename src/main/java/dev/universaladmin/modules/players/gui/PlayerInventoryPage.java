@@ -57,6 +57,11 @@ public final class PlayerInventoryPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.INVENTORY_VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text(mayEdit(viewer) && objection(viewer).isEmpty()
                 ? "players.gui.inventory.title" : "players.gui.inventory.title-view-only", targetName);
