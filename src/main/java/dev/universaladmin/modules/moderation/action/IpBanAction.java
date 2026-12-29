@@ -2,19 +2,23 @@ package dev.universaladmin.modules.moderation.action;
 
 import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
+import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentEnforcer;
 import dev.universaladmin.modules.moderation.PunishmentService;
 import dev.universaladmin.modules.moderation.PunishmentType;
+import dev.universaladmin.modules.moderation.alts.AltService;
 import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.net.InetSocketAddress;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -25,6 +29,10 @@ import org.bukkit.entity.Player;
  * GetPlayerIpAddressAction} uses), since there is no other reliable source
  * for a player's IP in this codebase. Always kicks the target: an IP ban
  * that doesn't also end the current session would be surprising.
+ *
+ * <p>It locks out everybody at that address, so the guards are asked about
+ * each of them, not only about the player it names: who else plays from there
+ * right now, and - with alt detection on - who did lately.
  */
 public final class IpBanAction implements Action<IpBanInput, Punishment> {
 
@@ -34,14 +42,18 @@ public final class IpBanAction implements Action<IpBanInput, Punishment> {
     private final PunishmentService punishmentService;
     private final PunishmentEnforcer enforcer;
     private final NetworkService network;
+    private final ActionExecutor executor;
+    private final AltService alts;
 
     public IpBanAction(
             TaskScheduler scheduler, PunishmentService punishmentService, PunishmentEnforcer enforcer,
-            NetworkService network) {
+            NetworkService network, ActionExecutor executor, AltService alts) {
         this.scheduler = scheduler;
         this.punishmentService = punishmentService;
         this.enforcer = enforcer;
         this.network = network;
+        this.executor = executor;
+        this.alts = alts;
     }
 
     @Override
@@ -68,17 +80,36 @@ public final class IpBanAction implements Action<IpBanInput, Punishment> {
             String ip = address.getAddress().getHostAddress();
             String targetName = PlayerNames.real(target);
 
-            punishmentService.issue(PunishmentType.IP_BAN, input.targetId(), targetName, ip,
-                            context.actor().playerId(), context.actor().displayName(), input.reason(), input.expiresAt())
-                    .whenComplete((punishment, error) -> {
-                        if (error != null) {
-                            future.complete(ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, error.getMessage()));
-                            return;
-                        }
-                        scheduler.runOnMainThread(() -> enforcer.enforce(punishment));
-                        future.complete(ModerationResults.issued(punishment));
-                    });
+            if (Bukkit.getOnlinePlayers().stream().filter(player -> ip.equals(PunishmentEnforcer.addressOf(player)))
+                    .anyMatch(player -> refused(context, player.getUniqueId(), player.getName()))) {
+                future.complete(sharedAddress());
+                return;
+            }
+            alts.accountsAt(address.getAddress())
+                    .thenCompose(accounts -> accounts.stream().anyMatch(account -> refused(context, account.playerId(), account.name()))
+                            ? CompletableFuture.completedFuture(IpBanAction.<Punishment>sharedAddress())
+                            : issue(context, input, targetName, ip))
+                    .whenComplete((result, error) -> future.complete(error == null ? result
+                            : ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, error.getMessage())));
         });
         return future;
+    }
+
+    private CompletableFuture<ActionResult<Punishment>> issue(ActionContext context, IpBanInput input, String targetName, String ip) {
+        return punishmentService.issue(PunishmentType.IP_BAN, input.targetId(), targetName, ip,
+                        context.actor().playerId(), context.actor().displayName(), input.reason(), input.expiresAt())
+                .thenApply(punishment -> {
+                    scheduler.runOnMainThread(() -> enforcer.enforce(punishment));
+                    return ModerationResults.issued(punishment);
+                });
+    }
+
+    private boolean refused(ActionContext context, UUID playerId, String name) {
+        return executor.objection(context, ID, ActionTarget.player(playerId, name)).isPresent();
+    }
+
+    /** Without a name: who plays from whose address is not for everybody who may ban. */
+    private static <R> ActionResult<R> sharedAddress() {
+        return ActionResult.failure(ActionResult.FailureReason.NOT_PERMITTED, MessageKey.of("moderation.action.ipban-shared-address"));
     }
 }

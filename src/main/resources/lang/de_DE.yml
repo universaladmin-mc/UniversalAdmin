@@ -380,6 +380,7 @@ moderation:
     staffmode-no-snapshot: "<red>Für diesen Spieler gibt es keinen wiederherzustellenden Staff-Modus-Snapshot."
     staffmode-busy: "<red>Der Staff-Modus wird gerade umgeschaltet - versuche es gleich noch einmal."
     ipban-other-server: "<red>Ein IP-Bann braucht den Spieler auf diesem Server - <white>{0}</white> ist auf <white>{1}</white>. Erst <white>/admin tp {0}</white>, oder per Name bannen."
+    ipban-shared-address: "<red>Von derselben Adresse spielt jemand, gegen den du nicht vorgehen darfst - ein IP-Bann würde auch diese Person aussperren. Banne stattdessen per Name."
     no-voice-chat: "<red>Mit UniversalAdmin ist kein Voice-Chat verbunden. Installiere UniversalAdmin Voice Chat, um Spieler in Simple Voice Chat stummzuschalten."
   enforcement:
     no-reason: "Kein Grund angegeben."

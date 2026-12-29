@@ -2,6 +2,7 @@ package dev.universaladmin.modules.moderation;
 
 import dev.universaladmin.action.ActionDefinition;
 import dev.universaladmin.action.ActionEvent;
+import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.action.ActionRegistry;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionTarget;
@@ -38,6 +39,7 @@ import dev.universaladmin.modules.moderation.action.IpBanAction;
 import dev.universaladmin.modules.moderation.action.IpBanInput;
 import dev.universaladmin.modules.moderation.action.KickAction;
 import dev.universaladmin.modules.moderation.action.KickInput;
+import dev.universaladmin.modules.moderation.action.Lifting;
 import dev.universaladmin.modules.moderation.action.ModerationActionIds;
 import dev.universaladmin.modules.moderation.action.MuteAction;
 import dev.universaladmin.modules.moderation.action.MuteInput;
@@ -243,10 +245,12 @@ public final class ModerationModule implements Module {
         ModerationSettings.registerAll(context.platform().settingRegistry());
         ModerationPermissions.registerAll(context.platform().permissions());
 
+        AltService alts = new AltService(new JdbcAltRepository(context.platform().storage().dataSource(), scheduler),
+                punishmentService, context.platform().settings());
         registerActions(context.platform().actions(), scheduler, punishmentService, messages,
                 freezeRuntimeState, vanishService, godmodeState, collisionState, staffModeState,
                 context.platform().settings(), staffModeService, context.platform().notifications(), enforcer, network,
-                new TargetNames(network, context.platform().services()));
+                new TargetNames(network, context.platform().services()), context.platform().actionExecutor(), alts);
         registerStatusToggles(context, vanishService, staffModeState, godmodeState);
         PunishmentTemplateService templates = registerTemplates(context, punishmentService);
         ModerationGuiContext guiContext = registerGui(
@@ -265,7 +269,7 @@ public final class ModerationModule implements Module {
                 .forEach(context::registerCommand);
 
         registerNotes(context);
-        registerAlts(context, punishmentService);
+        registerAlts(context, alts);
         registerImport(context);
         StaffPunishmentNotifier notifier = new StaffPunishmentNotifier(messages, context.platform().settings(), scheduler);
         context.subscribe(notifier);
@@ -319,8 +323,9 @@ public final class ModerationModule implements Module {
             FreezeRuntimeState freezeRuntimeState, VanishService vanishService, GodmodeState godmodeState,
             CollisionState collisionState, StaffModeState staffModeState, SettingsService settings,
             StaffModeService staffModeService, NotificationService notifications, PunishmentEnforcer enforcer, NetworkService network,
-            TargetNames names) {
+            TargetNames names, ActionExecutor executor, AltService alts) {
         String module = ID.key().name();
+        Lifting lifting = new Lifting(punishmentService, executor);
 
         actions.register(ActionDefinition.builder(new KickAction(scheduler, punishmentService, enforcer, network))
                 .permission(ModerationPermissions.KICK)
@@ -350,7 +355,7 @@ public final class ModerationModule implements Module {
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId()), in.reason(), until(in.expiresAt())))
                 .auditSummary(in -> "Temp-banned " + PlayerNames.of(in.targetId()) + ": " + in.reason() + templateSuffix(in.template()))
                 .build());
-        actions.register(ActionDefinition.builder(new IpBanAction(scheduler, punishmentService, enforcer, network))
+        actions.register(ActionDefinition.builder(new IpBanAction(scheduler, punishmentService, enforcer, network, executor, alts))
                 .permission(ModerationPermissions.IPBAN)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
@@ -401,21 +406,21 @@ public final class ModerationModule implements Module {
                 .auditSummary(in -> "Froze " + PlayerNames.of(in.targetId()) + ": " + in.reason())
                 .build());
 
-        actions.register(ActionDefinition.builder(new UnbanAction(punishmentService))
+        actions.register(ActionDefinition.builder(new UnbanAction(punishmentService, lifting))
                 .permission(ModerationPermissions.UNBAN)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId())))
                 .auditSummary(in -> "Unbanned " + PlayerNames.of(in.targetId()))
                 .build());
-        actions.register(ActionDefinition.builder(new UnmuteAction(punishmentService))
+        actions.register(ActionDefinition.builder(new UnmuteAction(punishmentService, lifting))
                 .permission(ModerationPermissions.UNMUTE)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId())))
                 .auditSummary(in -> "Unmuted " + PlayerNames.of(in.targetId()))
                 .build());
-        actions.register(ActionDefinition.builder(new RemoveWarnAction(punishmentService))
+        actions.register(ActionDefinition.builder(new RemoveWarnAction(punishmentService, lifting))
                 .permission(ModerationPermissions.REMOVE_WARN)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), "warn#" + in.warnId())))
@@ -423,7 +428,7 @@ public final class ModerationModule implements Module {
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId()), in.warnId()))
                 .auditSummary(in -> "Removed warning #" + in.warnId() + " from " + PlayerNames.of(in.targetId()))
                 .build());
-        actions.register(ActionDefinition.builder(new UnfreezeAction(punishmentService, freezeRuntimeState))
+        actions.register(ActionDefinition.builder(new UnfreezeAction(punishmentService, freezeRuntimeState, lifting))
                 .permission(ModerationPermissions.UNFREEZE)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
@@ -602,10 +607,8 @@ public final class ModerationModule implements Module {
      * audited), the profile button, {@code /admin alts}, the login check and
      * an hourly sweep that forgets addresses older than the retention period.
      */
-    private void registerAlts(ModuleContext context, PunishmentService punishments) {
+    private void registerAlts(ModuleContext context, AltService alts) {
         var platform = context.platform();
-        AltService alts = new AltService(new JdbcAltRepository(platform.storage().dataSource(), platform.scheduler()),
-                punishments, platform.settings());
         String module = ID.key().name();
         context.registerAction(ActionDefinition.builder(new AltActions.View(alts))
                 .permission(ModerationPermissions.ALTS)
