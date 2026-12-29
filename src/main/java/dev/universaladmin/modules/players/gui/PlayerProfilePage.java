@@ -164,7 +164,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
                 continue;
             }
             PlayerMenuGroup group = entry.group() == null ? PlayerMenuGroup.MORE : entry.group();
-            groups.get(group).add(new GuiButton(entry.icon(viewer, target), entry.permission(), clickCtx -> entry.onClick(clickCtx, target)));
+            groups.get(group).add(entry.button(viewer, target));
         }
 
         List<GuiButton> overflow = new ArrayList<>();

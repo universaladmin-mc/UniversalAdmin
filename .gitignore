@@ -21,6 +21,10 @@ out/
 logs/
 *.log
 
+# End-to-end tests: npm packages, downloads and test servers (docs/development/testing.md)
+/e2e/node_modules/
+/e2e/.server/
+
 # Local databases created by a dev server
 *.db
 *.db-journal

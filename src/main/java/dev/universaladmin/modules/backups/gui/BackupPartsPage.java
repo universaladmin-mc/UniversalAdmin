@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.backups.gui;
 
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiItem;
@@ -10,6 +11,7 @@ import dev.universaladmin.modules.backups.BackupService;
 import dev.universaladmin.modules.backups.BackupSummary;
 import dev.universaladmin.modules.backups.BackupsPermissions;
 import dev.universaladmin.modules.backups.RestoreScope;
+import dev.universaladmin.modules.backups.action.BackupActionIds;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
@@ -71,6 +73,8 @@ final class BackupPartsPage extends AbstractGuiPage {
         }
         Component name = onThisServer ? text("backups.gui.parts.here") : text("backups.gui.parts." + scope.key());
         context.view().place(GuiLayout.contentSlot(slot - GuiLayout.CONTENT_START_SLOT), new GuiButton(GuiItem.of(icon, name, lore),
-                BackupsPermissions.RESTORE, click -> dialog.confirm(click.viewer(), scope, onThisServer)), context.viewer());
+                BackupsPermissions.RESTORE, click -> dialog.confirm(click.viewer(), scope, onThisServer))
+                .against(BackupActionIds.RESTORE, ActionTarget.player(backup.summary().playerId(), backup.summary().playerName())),
+                context.viewer());
     }
 }

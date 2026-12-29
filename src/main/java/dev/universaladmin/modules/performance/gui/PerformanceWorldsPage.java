@@ -68,7 +68,7 @@ public final class PerformanceWorldsPage extends AbstractGuiPage {
                     text("performance.gui.worlds.click"));
             view.place(GuiLayout.contentSlot(i), GuiButton.of(
                     GuiItem.of(Material.GRASS_BLOCK, Component.text(world.worldName(), NamedTextColor.GOLD), lore),
-                    click -> click.open(new PerformanceEntityPlacesPage(ctx, null, world.worldName()))), context.viewer());
+                    click -> click.open(new PerformanceEntityPlacesPage(ctx, click.viewer(), null, world.worldName()))), context.viewer());
         }
         if (pagination.maxPage() > 0) {
             renderPaging(view, context.viewer(), pagination);

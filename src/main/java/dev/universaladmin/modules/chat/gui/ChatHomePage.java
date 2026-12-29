@@ -105,7 +105,7 @@ public final class ChatHomePage extends AbstractGuiPage {
         }
         protection.add(text("gui.hint.open"));
         view.place(33, new GuiButton(GuiSwitch.item(messages, Material.SHIELD, checked, text("chat.gui.protection"), protection),
-                ProtectionPermissions.MANAGE, ctx -> pages.get(ProtectionPage.ID).ifPresent(ctx::open)), viewer);
+                ProtectionPermissions.VIEW, ctx -> pages.get(ProtectionPage.ID).ifPresent(ctx::open)), viewer);
     }
 
     private String slowMode(Duration delay) {

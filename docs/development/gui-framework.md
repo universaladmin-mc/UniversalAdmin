@@ -159,17 +159,31 @@ three via `IconProvider`/`MessageService`, never hardcoded.
 A `GuiButton` optionally carries a `PermissionNode`. The rule is
 mechanically enforced, not just documented: `GuiView#place(int, GuiButton, Player)`
 only places the button if `viewer.hasPermission(...)` is true - otherwise
-the slot stays empty ("hide by default", no grayed-out disabled state).
+the slot stays empty ("hide by default").
 `GuiButton#handle` checks again on click as a safety net (defense against
 a click racing a permission change).
 
 **GUI permission is display only.** The service/action a button ultimately
 calls must re-authorize itself - see
 [docs/architecture/decisions/0004-gui-service-separation.md](../architecture/decisions/0004-gui-service-separation.md)
-and [SECURITY.md](../../SECURITY.md). An optional "disabled but visible"
-state is deliberately not a framework feature: a page that wants that
-renders its own `GuiItem` (with no click handler) instead of a
-`GuiButton` when `viewer.hasPermission(...)` fails.
+and [SECURITY.md](../../SECURITY.md).
+
+**What depends on the player is grey, not hidden.** Whether the viewer may do
+something at all is the permission; whether they may do it to *this* player is
+up to the [guards](../architecture/actions.md#guards), such as the staff ranks.
+A button that does something to a player says which action and to whom:
+
+```java
+view.place(slot, new GuiButton(icon, PermissionNode.core("moderation.ban"), onClick)
+        .against(ActionId.core("moderation.ban"), ActionTarget.player(id, name)), viewer);
+```
+
+If a guard would refuse that, `GuiView` draws a grey pane with the same name
+and the reason instead, without a click. `undoing(action, issuer)` asks the same
+about lifting what somebody else decided, and a `PlayerMenuEntry` names its
+action with `action(target)`. This is display only as well: the action asks
+again. A button that only opens a page is not marked, because looking is not
+refused.
 
 ## Icons
 
@@ -521,6 +535,8 @@ See "Rules for Every Page" and
 - **`StatusToggle`** (`ModuleContext#registerStatusToggle`, API 1.7): a
   switch in the main menu's "My status" row and, while on, in the status
   line in the action bar. `ActionStatusToggle` runs an action per click.
+  If a click does something else than switching, e.g. asks for a value
+  first, override `StatusToggle#hint` (API 2.3).
   Before sending your own action bar, call
   `StatusToggleRegistry#pauseStatusLine` so it stays readable.
 - **`PlayerMenuEntry#group()`** (API 1.7): the row of the player's profile

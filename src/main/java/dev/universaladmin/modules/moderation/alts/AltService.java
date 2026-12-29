@@ -66,6 +66,18 @@ public final class AltService {
         });
     }
 
+    /**
+     * The accounts that connected from {@code address} within the retention
+     * period - empty while alt detection is off, because addresses are not
+     * kept then.
+     */
+    public CompletableFuture<List<AltMatch>> accountsAt(InetAddress address) {
+        if (!enabled()) {
+            return CompletableFuture.completedFuture(List.of());
+        }
+        return hasher().thenCompose(keyed -> repository.findByAddress(keyed.hash(address), Instant.now().minus(retention()), LIMIT));
+    }
+
     /** Deletes every stored address of {@code playerId} - for a player who asks to be forgotten. */
     public CompletableFuture<Integer> forget(UUID playerId) {
         return repository.forget(playerId);

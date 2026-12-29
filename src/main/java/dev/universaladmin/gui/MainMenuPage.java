@@ -12,6 +12,7 @@ import dev.universaladmin.module.ModuleId;
 import dev.universaladmin.module.ModuleRegistry;
 import dev.universaladmin.module.ModuleState;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.network.NetworkVisibility;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.status.MaintenanceStatus;
 import dev.universaladmin.status.Nicks;
@@ -115,11 +116,14 @@ public final class MainMenuPage extends AbstractGuiPage {
     // --- Row 1: status tiles -------------------------------------------------
 
     private void renderStatus(GuiView view, Player viewer) {
-        int online = Bukkit.getOnlinePlayers().size();
-        int vanished = services.get(PlayerStatus.class).map(PlayerStatus::vanishedOnline).orElse(0);
+        // Vanished players count only for those who see them - the number must not give them away.
+        List<? extends Player> seen = Bukkit.getOnlinePlayers().stream()
+                .filter(player -> player.equals(viewer) || viewer.canSee(player)).toList();
+        int vanished = services.get(PlayerStatus.class)
+                .map(status -> (int) seen.stream().filter(player -> status.vanished(player.getUniqueId())).count()).orElse(0);
         tile(view, viewer, 10, module("players"),
                 vanished > 0 ? List.of(text("gui.main-menu.status.players-vanished", vanished)) : List.of(),
-                lore -> GuiItem.of(Material.PLAYER_HEAD, text("gui.main-menu.status.players", online - vanished), lore));
+                lore -> GuiItem.of(Material.PLAYER_HEAD, text("gui.main-menu.status.players", seen.size() - vanished), lore));
         services.get(ReportOverview.class).ifPresent(reports -> {
             int open = reports.openReports();
             tile(view, viewer, 11, module("reports"), List.of(), lore -> GuiItem.of(Material.BELL,
@@ -138,7 +142,7 @@ public final class MainMenuPage extends AbstractGuiPage {
         });
         if (network.enabled()) {
             tile(view, viewer, 14, module("network"), List.of(), lore -> GuiItem.of(Material.ENDER_EYE,
-                    text("gui.main-menu.status.network", network.servers().size(), network.players().size()), lore));
+                    text("gui.main-menu.status.network", network.servers().size(), NetworkVisibility.players(viewer, network).size()), lore));
         }
         tile(view, viewer, 16, services.get(PlayerTools.class).map(tools -> new Target(PLAYERS_PERMISSION, ctx -> {
             framework.sessions().sessionFor(viewer.getUniqueId()).pushHistory(() -> this.open(viewer));
@@ -269,9 +273,11 @@ public final class MainMenuPage extends AbstractGuiPage {
             }
             boolean on;
             Component label;
+            Component hint;
             try {
                 on = toggle.active(viewer);
                 label = toggle.label(viewer);
+                hint = toggle.hint(viewer);
             } catch (RuntimeException | LinkageError failure) {
                 // One extension's switch must not take the whole menu away.
                 // Said once: the menu is drawn again every second.
@@ -282,7 +288,7 @@ public final class MainMenuPage extends AbstractGuiPage {
             }
             GuiItem item = GuiItem.of(on ? Material.LIME_DYE : Material.GRAY_DYE,
                     text(on ? "gui.main-menu.toggle-on" : "gui.main-menu.toggle-off", PlainTextComponentSerializer.plainText().serialize(label)),
-                    toggleLore(toggle, on));
+                    toggleLore(toggle, on, hint));
             view.place(slot++, GuiButton.of(item, ctx -> toggle.toggle(ctx, () -> {
                 if (ctx.viewer().isOnline()) {
                     this.open(ctx.viewer());
@@ -294,16 +300,15 @@ public final class MainMenuPage extends AbstractGuiPage {
     /**
      * What the switch does, if the language files say so under its id
      * ({@code toggle.<namespace>.<name>.description}), and what a click does -
-     * {@code .hint-off} there if it does something else than switching it on.
+     * {@code hint} if it does something else than switching it on or off.
      */
-    private List<Component> toggleLore(StatusToggle toggle, boolean on) {
+    private List<Component> toggleLore(StatusToggle toggle, boolean on, Component hint) {
         String base = "toggle." + toggle.id().replace(':', '.');
         List<Component> lore = new ArrayList<>();
         if (messages.has(MessageKey.of(base + ".description"))) {
             lore.addAll(wrapped(base + ".description"));
         }
-        MessageKey ownHint = MessageKey.of(base + ".hint-off");
-        lore.add(!on && messages.has(ownHint) ? text(ownHint.value()) : text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"));
+        lore.add(hint != null ? hint : text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"));
         return lore;
     }
 

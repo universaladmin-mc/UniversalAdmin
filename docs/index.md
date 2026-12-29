@@ -15,7 +15,8 @@ from the [GitHub releases](https://github.com/universaladmin-mc/UniversalAdmin/r
 ## Start here
 
 - **Running a server?** [Install it](user/installation.md), type `/admin`,
-  then hand out [permissions](user/permissions.md). Every command:
+  then [set up your team](user/team.md). Every permission:
+  [permissions](user/permissions.md); every command:
   [commands](user/commands.md); every setting:
   [configuration](user/configuration.md).
 - **A network?** One shared database and `network.enabled: true` -

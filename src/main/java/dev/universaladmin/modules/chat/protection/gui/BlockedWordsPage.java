@@ -24,17 +24,19 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
-/** The entries of the word list: click one to take it off, or add one. */
+/** The entries of the word list: click one to take it off, or add one - for whoever may change it. */
 final class BlockedWordsPage extends AbstractListGuiPage<WordEntry> {
 
     private static final GuiPageId ID = GuiPageId.core("chat.protection.words");
     private static final int MAX_ENTRY = 255;
 
     private final ProtectionGuiContext ctx;
+    private final boolean mayChange;
 
-    BlockedWordsPage(ProtectionGuiContext ctx) {
+    BlockedWordsPage(ProtectionGuiContext ctx, boolean mayChange) {
         super(ID, ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
+        this.mayChange = mayChange;
     }
 
     @Override
@@ -67,14 +69,17 @@ final class BlockedWordsPage extends AbstractListGuiPage<WordEntry> {
             case REGEX -> Material.COMPARATOR;
             case EXCEPTION -> Material.LIME_DYE;
         };
-        return GuiItem.of(icon, Component.text(entry.line(), NamedTextColor.WHITE), List.of(
-                text(entry.switchedOff() ? "chat.protection.gui.words-switched-off"
-                        : "chat.protection.gui.words-kind." + entry.kind().name().toLowerCase(Locale.ROOT)),
-                text("chat.protection.gui.words-remove")));
+        Component kind = text(entry.switchedOff() ? "chat.protection.gui.words-switched-off"
+                : "chat.protection.gui.words-kind." + entry.kind().name().toLowerCase(Locale.ROOT));
+        return GuiItem.of(icon, Component.text(entry.line(), NamedTextColor.WHITE),
+                mayChange ? List.of(kind, text("chat.protection.gui.words-remove")) : List.of(kind));
     }
 
     @Override
     protected void onSelect(GuiClickContext context, WordEntry entry) {
+        if (!mayChange) {
+            return;
+        }
         Player viewer = context.viewer();
         Question.ask(viewer, framework, messages, ctx.settings(), ConfirmationDialog.ask(text("chat.protection.gui.words-remove-title"))
                         .icon(Material.BOOK).danger(ConfirmationDialog.DangerLevel.WARNING)

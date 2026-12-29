@@ -40,16 +40,19 @@ public final class PerformanceEntityPlacesPage extends AbstractListGuiPage<Entit
     private final PerformanceGuiContext ctx;
     private final EntityType type;
     private final String world;
+    private final boolean mayTeleport;
 
     /**
-     * @param type  one kind only, {@code null} for all that move
-     * @param world one world only, {@code null} for all
+     * @param viewer for whom: without the permission to teleport they only read where the places are
+     * @param type   one kind only, {@code null} for all that move
+     * @param world  one world only, {@code null} for all
      */
-    PerformanceEntityPlacesPage(PerformanceGuiContext ctx, EntityType type, String world) {
+    PerformanceEntityPlacesPage(PerformanceGuiContext ctx, Player viewer, EntityType type, String world) {
         super(ID, ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
         this.type = type;
         this.world = world;
+        this.mayTeleport = viewer.hasPermission(PerformancePermissions.TELEPORT.value());
     }
 
     @Override
@@ -82,7 +85,9 @@ public final class PerformanceEntityPlacesPage extends AbstractListGuiPage<Entit
                 lore.add(text("performance.gui.places.more-kinds", place.types().size() - KINDS));
             }
         }
-        lore.add(text("performance.gui.places.teleport"));
+        if (mayTeleport) {
+            lore.add(text("performance.gui.places.teleport"));
+        }
         return GuiItem.of(PerformanceIcons.of(most.type()), type == null ? text("performance.gui.places.count", place.count())
                 : text("performance.gui.places.count-type", place.count(), GameNames.arg(GameNames.entity(type))), lore).amount(place.count());
     }
@@ -90,8 +95,7 @@ public final class PerformanceEntityPlacesPage extends AbstractListGuiPage<Entit
     @Override
     protected void onSelect(GuiClickContext click, EntityPlaces.Place place) {
         Player viewer = click.viewer();
-        if (!viewer.hasPermission(PerformancePermissions.TELEPORT.value())) {
-            viewer.sendMessage(text("performance.gui.places.no-teleport"));
+        if (!mayTeleport) {
             return;
         }
         viewer.closeInventory();

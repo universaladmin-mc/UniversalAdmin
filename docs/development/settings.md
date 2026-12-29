@@ -138,9 +138,9 @@ set is never overwritten.
 
 New options need no migration: `ConfigCompletion` adds what a file lacks
 from the bundled `config.yml`, comments included. An option that would
-change what players can do goes on its list `UPDATE_VALUES` as well - an
-existing file then gets it switched off, with a line in the console that says
-how to switch it on.
+change what players or staff can do goes on its list `UPDATE_VALUES` as well -
+an existing file then gets it switched off, with a line in the console that
+says how to switch it on.
 
 ## Localization
 

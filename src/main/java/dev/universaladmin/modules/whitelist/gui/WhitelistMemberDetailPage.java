@@ -1,5 +1,7 @@
 package dev.universaladmin.modules.whitelist.gui;
 
+import dev.universaladmin.action.ActionId;
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiButton;
@@ -80,7 +82,12 @@ public final class WhitelistMemberDetailPage extends AbstractGuiPage {
             view.place(GuiLayout.contentSlot(i), fields.get(i));
         }
         view.place(GuiLayout.contentSlot(GuiLayout.COLUMNS), new GuiButton(GuiItem.of(Material.RED_DYE, text("whitelist.gui.member.remove")),
-                WhitelistPermissions.REMOVE, clickCtx -> confirmRemove(clickCtx.viewer())), viewer);
+                WhitelistPermissions.REMOVE, clickCtx -> confirmRemove(clickCtx.viewer()))
+                .against(removal(), ActionTarget.player(member.playerId(), member.playerName())), viewer);
+    }
+
+    private ActionId removal() {
+        return scope == WhitelistScope.NETWORK ? WhitelistActionIds.NETWORK_REMOVE : WhitelistActionIds.REMOVE;
     }
 
     private void confirmRemove(Player viewer) {
@@ -91,8 +98,7 @@ public final class WhitelistMemberDetailPage extends AbstractGuiPage {
                         .danger(ConfirmationDialog.DangerLevel.WARNING)
                         .line(text("whitelist.gui.member.confirm-remove", member.playerName()))
                         .confirmLabel(text("whitelist.gui.member.remove")),
-                () -> WhitelistGuiActions.runAction(ctx, viewer,
-                        scope == WhitelistScope.NETWORK ? WhitelistActionIds.NETWORK_REMOVE : WhitelistActionIds.REMOVE, member.playerId(),
+                () -> WhitelistGuiActions.runAction(ctx, viewer, removal(), member.playerId(),
                         () -> new WhitelistMembersListPage(ctx, scope).open(viewer)));
     }
 

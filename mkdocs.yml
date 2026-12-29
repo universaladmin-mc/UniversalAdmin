@@ -59,6 +59,7 @@ nav:
   - Home: index.md
   - Server owners:
       - user/installation.md
+      - user/team.md
       - user/configuration.md
       - user/commands.md
       - user/permissions.md
@@ -139,6 +140,7 @@ nav:
           - architecture/decisions/0033-login-without-the-database.md
           - architecture/decisions/0034-backup-before-an-update.md
           - architecture/decisions/0035-guards-in-the-action-pipeline.md
+          - architecture/decisions/0036-staff-ranks.md
           - architecture/decisions/0037-menus-that-answer.md
   - Releases:
       - release/releasing.md

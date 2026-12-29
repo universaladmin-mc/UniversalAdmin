@@ -1,6 +1,8 @@
 package dev.universaladmin.modules.players;
 
 import dev.universaladmin.core.PlayerNames;
+import java.util.Collection;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -31,7 +33,19 @@ public final class PlayerActivityListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         sessionTracker.recordLogout(event.getPlayer().getUniqueId());
-        // "Last seen" is when they left, not when that session began.
-        playerService.getOrCreateProfile(event.getPlayer().getUniqueId(), PlayerNames.real(event.getPlayer()));
+        saw(event.getPlayer());
+    }
+
+    /**
+     * The module stops: with the server, usually, which disables plugins
+     * before it sends its players away, so nobody tells it they leave.
+     */
+    void saw(Collection<? extends Player> online) {
+        online.forEach(this::saw);
+    }
+
+    /** "Last seen" is when they left, not when that session began. */
+    private void saw(Player player) {
+        playerService.getOrCreateProfile(player.getUniqueId(), PlayerNames.real(player));
     }
 }

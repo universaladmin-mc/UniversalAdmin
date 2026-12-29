@@ -20,5 +20,14 @@ public enum ActorType {
      *
      * @since 1.2
      */
-    REMOTE
+    REMOTE,
+    /**
+     * A rule that acts by itself where otherwise somebody would decide - the
+     * chat protection punishing a player. It has every permission, like
+     * {@link #SYSTEM}, but it does something to people: an
+     * {@link ActionGuard} is asked as for anybody else.
+     *
+     * @since 2.3
+     */
+    AUTOMATIC
 }

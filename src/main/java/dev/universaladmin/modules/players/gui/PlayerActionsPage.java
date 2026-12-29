@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.players.gui;
 
 import dev.universaladmin.action.ActionId;
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
@@ -47,7 +48,7 @@ import org.bukkit.entity.Player;
  * via {@link GuiTextInput}), heal/feed/extinguish (3) - 22 buttons in one
  * 36-slot content area, each independently permission-gated (hidden, not
  * disabled, when the viewer lacks that specific node - see {@code
- * PlayerPermissions}). Every button calls {@link
+ * PlayerPermissions}; greyed out if the player has a higher rank). Every button calls {@link
  * dev.universaladmin.action.ActionExecutor#execute}; nothing here mutates a
  * player directly.
  */
@@ -84,24 +85,24 @@ public final class PlayerActionsPage extends AbstractGuiPage {
         Player target = Bukkit.getPlayer(targetId);
         List<GuiButton> buttons = new ArrayList<>();
 
-        buttons.add(button(Material.GOLDEN_APPLE, "players.gui.actions.heal", PlayerPermissions.HEAL,
+        buttons.add(button(Material.GOLDEN_APPLE, "players.gui.actions.heal", PlayerPermissions.HEAL, PlayerActionIds.HEAL,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.HEAL, new PlayerTargetInput(targetId))));
-        buttons.add(button(Material.COOKED_BEEF, "players.gui.actions.feed", PlayerPermissions.FEED,
+        buttons.add(button(Material.COOKED_BEEF, "players.gui.actions.feed", PlayerPermissions.FEED, PlayerActionIds.FEED,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.FEED, new PlayerTargetInput(targetId))));
-        buttons.add(button(Material.WATER_BUCKET, "players.gui.actions.extinguish", PlayerPermissions.EXTINGUISH,
+        buttons.add(button(Material.WATER_BUCKET, "players.gui.actions.extinguish", PlayerPermissions.EXTINGUISH, PlayerActionIds.EXTINGUISH,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.EXTINGUISH, new PlayerTargetInput(targetId))));
 
-        buttons.add(button(Material.ENDER_PEARL, "players.gui.actions.teleport-to-player", PlayerPermissions.TELEPORT,
+        buttons.add(openButton(Material.ENDER_PEARL, "players.gui.actions.teleport-to-player", PlayerPermissions.TELEPORT,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.ADMIN_TO_PLAYER, targetId))));
-        buttons.add(button(Material.FISHING_ROD, "players.gui.actions.bring", PlayerPermissions.TELEPORT,
+        buttons.add(button(Material.FISHING_ROD, "players.gui.actions.bring", PlayerPermissions.TELEPORT, PlayerActionIds.TELEPORT,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.BRING_TO_ADMIN, targetId))));
-        buttons.add(button(Material.ENDER_EYE, "players.gui.actions.teleport-to-other", PlayerPermissions.TELEPORT,
+        buttons.add(button(Material.ENDER_EYE, "players.gui.actions.teleport-to-other", PlayerPermissions.TELEPORT, PlayerActionIds.TELEPORT,
                 clickCtx -> promptPlayerToPlayer(clickCtx.viewer())));
-        buttons.add(button(Material.COMPASS, "players.gui.actions.world-spawn", PlayerPermissions.TELEPORT,
+        buttons.add(button(Material.COMPASS, "players.gui.actions.world-spawn", PlayerPermissions.TELEPORT, PlayerActionIds.TELEPORT,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.WORLD_SPAWN, targetId))));
-        buttons.add(button(Material.RED_BED, "players.gui.actions.bed", PlayerPermissions.TELEPORT,
+        buttons.add(button(Material.RED_BED, "players.gui.actions.bed", PlayerPermissions.TELEPORT, PlayerActionIds.TELEPORT,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.BED_RESPAWN, targetId))));
-        buttons.add(button(Material.MAP, "players.gui.actions.coordinates", PlayerPermissions.TELEPORT,
+        buttons.add(button(Material.MAP, "players.gui.actions.coordinates", PlayerPermissions.TELEPORT, PlayerActionIds.TELEPORT,
                 clickCtx -> promptCoordinates(clickCtx.viewer())));
 
         buttons.add(gamemodeButton(Material.GRASS_BLOCK, GameMode.SURVIVAL));
@@ -109,41 +110,41 @@ public final class PlayerActionsPage extends AbstractGuiPage {
         buttons.add(gamemodeButton(Material.MAP, GameMode.ADVENTURE));
         buttons.add(gamemodeButton(Material.ENDER_EYE, GameMode.SPECTATOR));
 
-        buttons.add(button(Material.REDSTONE, "players.gui.actions.set-health", PlayerPermissions.SET_HEALTH,
+        buttons.add(button(Material.REDSTONE, "players.gui.actions.set-health", PlayerPermissions.SET_HEALTH, PlayerActionIds.SET_HEALTH,
                 clickCtx -> promptSlider(clickCtx.viewer(), "players.gui.actions.prompt-health", 0, maxHealth(), 0.5f,
                         current(p -> (float) p.getHealth(), 20),
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.SET_HEALTH, new SetDoubleValueInput(targetId, v)))));
-        buttons.add(button(Material.BREAD, "players.gui.actions.set-food", PlayerPermissions.SET_FOOD,
+        buttons.add(button(Material.BREAD, "players.gui.actions.set-food", PlayerPermissions.SET_FOOD, PlayerActionIds.SET_FOOD,
                 clickCtx -> promptSlider(clickCtx.viewer(), "players.gui.actions.prompt-food", 0, 20, 1,
                         current(p -> (float) p.getFoodLevel(), 20),
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.SET_FOOD, new SetIntValueInput(targetId, (int) Math.round(v))))));
-        buttons.add(button(Material.EXPERIENCE_BOTTLE, "players.gui.actions.set-xp", PlayerPermissions.SET_XP,
+        buttons.add(button(Material.EXPERIENCE_BOTTLE, "players.gui.actions.set-xp", PlayerPermissions.SET_XP, PlayerActionIds.SET_XP,
                 clickCtx -> promptSlider(clickCtx.viewer(), "players.gui.actions.prompt-xp", 0, 100, 1,
                         current(p -> p.getExp() * 100, 0),
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.SET_XP, new SetFloatValueInput(targetId, (float) (v / 100.0))))));
-        buttons.add(button(Material.ENCHANTED_BOOK, "players.gui.actions.set-level", PlayerPermissions.SET_LEVEL,
+        buttons.add(button(Material.ENCHANTED_BOOK, "players.gui.actions.set-level", PlayerPermissions.SET_LEVEL, PlayerActionIds.SET_LEVEL,
                 clickCtx -> promptWholeNumber(clickCtx.viewer(), "players.gui.actions.prompt-level",
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.SET_LEVEL, new SetIntValueInput(targetId, v)))));
 
-        buttons.add(toggleButton(Material.FEATHER, "players.gui.actions.toggle-fly", PlayerPermissions.FLY_TOGGLE,
+        buttons.add(toggleButton(Material.FEATHER, "players.gui.actions.toggle-fly", PlayerPermissions.FLY_TOGGLE, PlayerActionIds.FLY_TOGGLE,
                 target == null ? null : target.getAllowFlight(),
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.FLY_TOGGLE, new PlayerTargetInput(targetId))));
-        buttons.add(button(Material.SUGAR, "players.gui.actions.fly-speed", PlayerPermissions.FLY_SPEED,
+        buttons.add(button(Material.SUGAR, "players.gui.actions.fly-speed", PlayerPermissions.FLY_SPEED, PlayerActionIds.FLY_SPEED,
                 clickCtx -> promptSlider(clickCtx.viewer(), "players.gui.actions.prompt-fly-speed", -1, 1, 0.05f,
                         current(p -> p.getFlySpeed(), 0.1f),
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.FLY_SPEED, new SetFloatValueInput(targetId, (float) v)))));
-        buttons.add(button(Material.SUGAR, "players.gui.actions.walk-speed", PlayerPermissions.WALK_SPEED,
+        buttons.add(button(Material.SUGAR, "players.gui.actions.walk-speed", PlayerPermissions.WALK_SPEED, PlayerActionIds.WALK_SPEED,
                 clickCtx -> promptSlider(clickCtx.viewer(), "players.gui.actions.prompt-walk-speed", -1, 1, 0.05f,
                         current(p -> p.getWalkSpeed(), 0.2f),
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.WALK_SPEED, new SetFloatValueInput(targetId, (float) v)))));
 
-        buttons.add(toggleButton(Material.GLOWSTONE_DUST, "players.gui.actions.toggle-glow", PlayerPermissions.GLOW,
+        buttons.add(toggleButton(Material.GLOWSTONE_DUST, "players.gui.actions.toggle-glow", PlayerPermissions.GLOW, PlayerActionIds.GLOW_TOGGLE,
                 target == null ? null : target.isGlowing(),
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.GLOW_TOGGLE, new PlayerTargetInput(targetId))));
-        buttons.add(toggleButton(Material.FEATHER, "players.gui.actions.toggle-gravity", PlayerPermissions.GRAVITY,
+        buttons.add(toggleButton(Material.FEATHER, "players.gui.actions.toggle-gravity", PlayerPermissions.GRAVITY, PlayerActionIds.GRAVITY_TOGGLE,
                 target == null ? null : target.hasGravity(),
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.GRAVITY_TOGGLE, new PlayerTargetInput(targetId))));
-        buttons.add(toggleButton(Material.IRON_BARS, "players.gui.actions.toggle-collision", PlayerPermissions.COLLISION,
+        buttons.add(toggleButton(Material.IRON_BARS, "players.gui.actions.toggle-collision", PlayerPermissions.COLLISION, PlayerActionIds.COLLISION_TOGGLE,
                 target == null ? null : target.isCollidable(),
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.COLLISION_TOGGLE, new PlayerTargetInput(targetId))));
 
@@ -161,34 +162,42 @@ public final class PlayerActionsPage extends AbstractGuiPage {
     List<GuiButton> quickButtons(Player target, GuiPage returnTo) {
         this.returnTo = returnTo;
         return List.of(
-                button(Material.ENDER_PEARL, "players.gui.actions.teleport-to-player", PlayerPermissions.TELEPORT,
+                openButton(Material.ENDER_PEARL, "players.gui.actions.teleport-to-player", PlayerPermissions.TELEPORT,
                         clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.ADMIN_TO_PLAYER, targetId))),
-                button(Material.FISHING_ROD, "players.gui.actions.bring", PlayerPermissions.TELEPORT,
+                button(Material.FISHING_ROD, "players.gui.actions.bring", PlayerPermissions.TELEPORT, PlayerActionIds.TELEPORT,
                         clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.BRING_TO_ADMIN, targetId))),
-                button(Material.GOLDEN_APPLE, "players.gui.actions.heal", PlayerPermissions.HEAL,
+                button(Material.GOLDEN_APPLE, "players.gui.actions.heal", PlayerPermissions.HEAL, PlayerActionIds.HEAL,
                         clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.HEAL, new PlayerTargetInput(targetId))),
-                button(Material.COOKED_BEEF, "players.gui.actions.feed", PlayerPermissions.FEED,
+                button(Material.COOKED_BEEF, "players.gui.actions.feed", PlayerPermissions.FEED, PlayerActionIds.FEED,
                         clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.FEED, new PlayerTargetInput(targetId))),
-                toggleButton(Material.FEATHER, "players.gui.actions.toggle-fly", PlayerPermissions.FLY_TOGGLE,
+                toggleButton(Material.FEATHER, "players.gui.actions.toggle-fly", PlayerPermissions.FLY_TOGGLE, PlayerActionIds.FLY_TOGGLE,
                         target == null ? null : target.getAllowFlight(),
                         clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.FLY_TOGGLE, new PlayerTargetInput(targetId))));
     }
 
     private GuiButton gamemodeButton(Material material, GameMode gamemode) {
         return button(material, "players.gui.actions.gamemode-" + gamemode.name().toLowerCase(Locale.ROOT),
-                PlayerPermissions.GAMEMODE,
+                PlayerPermissions.GAMEMODE, PlayerActionIds.GAMEMODE,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.GAMEMODE, new SetGamemodeInput(targetId, gamemode)));
     }
 
-    private GuiButton button(Material material, String labelKey, PermissionNode permission, GuiButton.ClickHandler handler) {
+    /** For going to the player - nothing is done to them. */
+    private GuiButton openButton(Material material, String labelKey, PermissionNode permission, GuiButton.ClickHandler handler) {
         return new GuiButton(GuiItem.of(material, text(labelKey)), permission, handler);
     }
 
+    /** Leads to {@code action} being done to the player - greyed out for somebody who may not. */
+    private GuiButton button(Material material, String labelKey, PermissionNode permission, ActionId action, GuiButton.ClickHandler handler) {
+        return openButton(material, labelKey, permission, handler).against(action, ActionTarget.player(targetId, targetName));
+    }
+
     /** Like {@link #button}, but the label interpolates the toggle's live current state - {@code currentlyOn} is {@code null} when the target is offline (state unknowable, since these toggles read a live Bukkit property, not persisted state). */
-    private GuiButton toggleButton(Material material, String labelKey, PermissionNode permission, Boolean currentlyOn, GuiButton.ClickHandler handler) {
+    private GuiButton toggleButton(Material material, String labelKey, PermissionNode permission, ActionId action, Boolean currentlyOn,
+            GuiButton.ClickHandler handler) {
         String status = messages.get(MessageKey.of(
                 currentlyOn == null ? "players.gui.status.unavailable" : (currentlyOn ? "players.gui.status.on" : "players.gui.status.off")));
-        return new GuiButton(GuiItem.of(material, text(labelKey, MessageService.markup(status))), permission, handler);
+        return new GuiButton(GuiItem.of(material, text(labelKey, MessageService.markup(status))), permission, handler)
+                .against(action, ActionTarget.player(targetId, targetName));
     }
 
     private void promptPlayerToPlayer(Player viewer) {

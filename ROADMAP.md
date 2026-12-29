@@ -155,12 +155,16 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
       steps from a warning to a mute
       ([ADR 0031](docs/architecture/decisions/0031-chat-protection.md))
 
+## Done - 2.3.0
+
+- [x] **Staff ranks**: a helper cannot punish an admin, and one permission
+      sets up a whole role
+      ([ADR 0036](docs/architecture/decisions/0036-staff-ranks.md))
+
 ## Next - 2.x
 
 New features release by release, no breaking changes.
 
-- [ ] **Staff ranks**: a helper cannot punish an admin, and one permission
-      sets up a whole role
 - [ ] **Schedule**: announcements, restarts and commands at set times
 - [ ] **Vault** as an official extension: balance and rank on the player
       profile

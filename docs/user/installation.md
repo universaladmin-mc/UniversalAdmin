@@ -37,8 +37,8 @@ see [network.md](network.md).
 3. On first start UniversalAdmin creates `plugins/UniversalAdmin/` with
    `config.yml`, `lang/` (for your own texts, with every built-in text in
    `lang/reference/`) and the SQLite database.
-4. Join as an operator and run `/admin`. Hand out permissions to your team -
-   templates: [permissions.md](permissions.md#role-templates).
+4. Join as an operator and run `/admin`. Then
+   [set up your team](team.md) - one permission per helper, moderator or admin.
 
 Optional:
 

@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.network.gui;
 
 import dev.universaladmin.action.ActionId;
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiActions;
@@ -80,19 +81,27 @@ public final class NetworkPlayerPage extends AbstractGuiPage {
         view.place(GuiLayout.contentSlot(20), new GuiButton(GuiItem.of(Material.ENDER_PEARL, text("network.gui.player.goto"),
                 List.of(text(here ? "network.gui.player.goto-here" : "network.gui.player.goto-lore", player.server()))),
                 NetworkPermissions.GOTO, click -> move(click, NetworkActions.GOTO, player.name())), viewer);
+        // Greyed out by whichever reason there is: the player is here already, or has a higher rank.
         GuiButton bring = new GuiButton(GuiItem.of(Material.LEAD, text("network.gui.player.bring"),
                 List.of(text("network.gui.player.bring-lore", ctx.network().serverName()))),
-                NetworkPermissions.SEND, click -> move(click, NetworkActions.BRING, player.name()));
+                NetworkPermissions.SEND, click -> move(click, NetworkActions.BRING, player.name())).against(NetworkActions.BRING, target());
         view.place(GuiLayout.contentSlot(21), here ? bring.unavailable(text("network.gui.player.bring-here")) : bring, viewer);
         view.place(GuiLayout.contentSlot(22), new GuiButton(GuiItem.of(Material.COMPASS, text("network.gui.player.send"),
                 List.of(text("network.gui.player.send-lore"))), NetworkPermissions.SEND,
-                click -> chooseServer(ctx, click.viewer(), player)), viewer);
+                click -> chooseServer(ctx, click.viewer(), player)).against(NetworkActions.SEND, target()), viewer);
         Optional<PlayerTools> profiles = ctx.services().get(PlayerTools.class);
         if (player.id() != null && profiles.isPresent()) {
             view.place(GuiLayout.contentSlot(24), new GuiButton(GuiItem.of(Material.BOOK, text("network.gui.player.profile"),
                     List.of(text("network.gui.player.profile-lore"))), PROFILE,
                     click -> profiles.get().openProfile(click.viewer(), new PlayerRef(player.id(), player.name()))), viewer);
         }
+    }
+
+    /** Only the name is known of somebody on a server without UniversalAdmin. */
+    private ActionTarget target() {
+        return player.id() == null
+                ? ActionTarget.of(ActionTarget.PLAYER_TYPE, player.name(), player.name())
+                : ActionTarget.player(player.id(), player.name());
     }
 
     private void move(GuiClickContext click, ActionId action, Object input) {

@@ -58,7 +58,7 @@ public final class PerformanceEntityOverviewPage extends AbstractGuiPage {
                         click -> click.open(new PerformanceWorldsPage(ctx))),
                 GuiButton.of(GuiItem.of(Material.LODESTONE, text("performance.gui.places.title-button"),
                         List.of(text("performance.gui.places.title-lore"), text("gui.hint.open"))),
-                        click -> click.open(new PerformanceEntityPlacesPage(ctx, null, null)))));
+                        click -> click.open(new PerformanceEntityPlacesPage(ctx, click.viewer(), null, null)))));
 
         if (viewer.hasPermission(PerformancePermissions.ENTITY_CLEAR.value())) {
             Map<EntityGroup, Integer> counts = ctx.samplingService().clearable();

@@ -12,71 +12,16 @@ Wildcards work as usual - `universaladmin.*` grants everything,
 
 ## Role templates
 
-In the game, `/admin` → **Staff & rights** says whether a permission plugin is
-installed and what the usual roles may do, and puts the command for a role
-into the chat (needs `universaladmin.settings.manage`).
-
-Copy-paste starting points for LuckPerms (`/lp group <group> permission set
-<node>`). Adjust to taste.
-
-**Helper** - answers reports, warns, mutes, kicks:
+For a helper, moderator, admin or owner you do not have to pick nodes: each
+has one permission that brings the usual ones along. In the game, `/admin` →
+**Staff & rights** says what each of them may do and puts the command into the
+chat (needs `universaladmin.settings.manage`).
 
 ```
-universaladmin.menu.open
-universaladmin.reports.view
-universaladmin.reports.manage
-universaladmin.chat.staff
-universaladmin.chat.protection.notify
-universaladmin.moderation.use
-universaladmin.moderation.view
-universaladmin.moderation.notify
-universaladmin.moderation.notes
-universaladmin.moderation.kick
-universaladmin.moderation.warn
-universaladmin.moderation.mute
-universaladmin.moderation.tempmute
-universaladmin.moderation.unmute
-universaladmin.moderation.freeze
-universaladmin.moderation.unfreeze
-universaladmin.moderation.vanish
-universaladmin.bypass.vanish
-universaladmin.players.view
-universaladmin.players.teleport
-universaladmin.network.view
-universaladmin.network.goto
+/lp user Mia permission set uarank.moderator
 ```
 
-**Moderator** - everything a helper can, plus bans, staff mode and inventories:
-
-```
-universaladmin.moderation.*
-universaladmin.bypass.vanish
-universaladmin.reports.*
-universaladmin.chat.*
-universaladmin.players.view
-universaladmin.players.teleport
-universaladmin.players.inventory.view
-universaladmin.players.enderchest.view
-universaladmin.backups.view
-universaladmin.backups.create
-universaladmin.backups.teleport
-universaladmin.audit.view
-universaladmin.whitelist.view
-universaladmin.whitelist.add
-universaladmin.network.view
-universaladmin.network.goto
-universaladmin.network.send
-```
-
-The `network.*` nodes only matter with [network mode](network.md). Add
-`universaladmin.backups.restore` and `universaladmin.backups.take` if
-moderators may give players their items back.
-
-**Admin** - everything:
-
-```
-universaladmin.*
-```
+See [Setting up your team](team.md) - also for who can act against whom.
 
 ## Every node
 
@@ -101,6 +46,10 @@ universaladmin.*
 | `universaladmin.players.gamemode` | op | Gamemode |
 | `universaladmin.players.inventory.view` / `.inventory.edit` | op | Inventory editor (edit includes clearing) |
 | `universaladmin.players.enderchest.view` / `.enderchest.edit` | op | Ender chest editor |
+| **Ranks** (see [Setting up your team](team.md)) | | |
+| `uarank.helper` / `.moderator` / `.admin` / `.owner` | nobody | The rank, with its usual permissions. Not part of `universaladmin.*` |
+| `universaladmin.ranks.view` | op | See who has which rank (`/admin ranks`, menu) |
+| `universaladmin.ranks.forget` | op | Remove somebody from the list who lost their rank while offline |
 | **Moderation** | | |
 | `universaladmin.moderation.use` | op | Moderation GUI, punishment wizard |
 | `universaladmin.moderation.view` | op | Punishment history, `/check` |
@@ -131,8 +80,10 @@ universaladmin.*
 | `universaladmin.chat.staff` | op | Read and write staff chat |
 | `universaladmin.chat.manage` | op | Lock, slow mode, clear chat |
 | `universaladmin.chat.bypass` | op | Chat while locked/slowed; history survives a clear |
-| `universaladmin.chat.protection.manage` | op | Change the chat protection and the blocked words, see violations, `/admin filter` |
 | `universaladmin.chat.protection.notify` | op | Be told when a rule found something |
+| `universaladmin.chat.protection.violations` | op | See who broke a rule, with the text (profile, list) |
+| `universaladmin.chat.protection.view` | op | Look at the rules and the blocked words, `/admin filter status`, `list` and `test` |
+| `universaladmin.chat.protection.manage` | op | Change the chat protection and the blocked words; comes with the two above. With `apply-bukkit-child-permissions: false` in LuckPerms, or if you set this one to `false`, give the two above themselves |
 | `universaladmin.chat.protection.bypass` | op | Write without being checked by the chat protection |
 | `universaladmin.chat.protection.bypass.<rule>` | op | The same for one rule: `advertising`, `words`, `flood`, `repeat`, `stretched-letters`, `caps` |
 | **Nick** | | |
