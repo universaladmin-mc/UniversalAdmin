@@ -149,7 +149,7 @@ class DoctorBootstrapTest {
         DefaultNetworkService network = mock(DefaultNetworkService.class);
         when(network.proxySetup()).thenReturn(new ProxySetup(false, false, false));
         doctor = DoctorBootstrap.install(platform, new DoctorBootstrap.Sources(configFile, settings::unusableValues, Optional::empty,
-                network, mock(NetworkRepository.class), moduleManager::failures, List::of, Map::of, Map::of));
+                network, mock(NetworkRepository.class), moduleManager::failures, List::of, Map::of, Map::of, () -> false));
     }
 
     @AfterEach

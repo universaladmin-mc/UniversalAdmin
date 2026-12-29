@@ -446,7 +446,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                 auditService::failedSave, network, new JdbcNetworkRepository(storage.dataSource(), scheduler),
                 () -> moduleManager == null ? Map.of() : moduleManager.failures(), () -> List.copyOf(switchedOffModules),
                 () -> updateChecks == null ? Map.of() : updateChecks.service().waitingForRestart(),
-                () -> updateChecks == null ? Map.of() : updateChecks.service().notDownloaded()));
+                () -> updateChecks == null ? Map.of() : updateChecks.service().notDownloaded(), storage::silent));
 
         return platform;
     }

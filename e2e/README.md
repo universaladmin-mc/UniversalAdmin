@@ -64,7 +64,9 @@ E2E_PART=database npm --prefix e2e test
 ```
 
 There is no proxy: whatever needs one, such as moving a player to another
-server, is not tested.
+server, is not tested. Of the plugins for Velocity and BungeeCord
+`mysql-proxies` plays the login to the database and the checks, out of their
+built jars (`./gradlew shadowJar`), but not what the proxy makes of the answer.
 
 ## Where the jars come from
 

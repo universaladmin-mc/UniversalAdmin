@@ -29,6 +29,8 @@ repositories {
     maven("https://repo.papermc.io/repository/maven-public/") { name = "papermc" }
 }
 
+val log4jVersion = "2.25.4"
+
 dependencies {
     // The public extension API (api/) - shaded into the plugin jar
     // unrelocated, because extensions compile against these exact class
@@ -37,6 +39,12 @@ dependencies {
 
     // Paper API - provided by the server at runtime, never shaded.
     compileOnly("io.papermc.paper:paper-api:${property("paperApiVersion")}")
+
+    // The server's own logging library, never shaded: HikariCP writes to it
+    // directly, past the plugin's logger, and only a filter in there keeps an
+    // outage of the database one message (storage/jdbc/PoolLog).
+    compileOnly("org.apache.logging.log4j:log4j-core:$log4jVersion")
+    testImplementation("org.apache.logging.log4j:log4j-core:$log4jVersion")
 
     // Storage: SQLite is the default database, bundled and shaded into the
     // plugin jar because Paper does not provide a JDBC driver.
@@ -201,12 +209,14 @@ val binaryCompatibility = tasks.register("binaryCompatibility") {
     val java25 = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) }
     val checker = layout.projectDirectory.file("gradle/binary-check/BinCheck.java").asFile
     val output = layout.buildDirectory.dir("binary-check")
+    // Part of every server, but not of the API.
+    val log4j = sourceSets.main.get().compileClasspath.filter { it.name.startsWith("log4j-core") }
     doLast {
         binaryCompatibilityApis.forEach { version ->
             val api = configurations.detachedConfiguration(dependencies.create("io.papermc.paper:paper-api:$version")).resolve()
             val list = output.get().file("paper-api-$version.txt").asFile
             list.parentFile.mkdirs()
-            list.writeText(api.joinToString("\n") { it.absolutePath })
+            list.writeText((api + log4j).joinToString("\n") { it.absolutePath })
             val result = providers.exec {
                 commandLine(java25.get().executablePath.asFile.absolutePath, checker.absolutePath,
                         pluginJar.get().asFile.absolutePath, list.absolutePath)

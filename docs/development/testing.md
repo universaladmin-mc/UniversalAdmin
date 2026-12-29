@@ -140,8 +140,8 @@ Minecraft 1.21.11, every week also on 1.21.7, the oldest supported version,
 and on 26.4.1, and by hand on any other. When a newer Minecraft is out and the
 test clients can join it, it takes the place of 26.4.1 in the workflow. Four
 machines share the scenarios. A fifth plays the ones with a database, most of
-them with two servers, on MySQL 8.4; every week and by hand a sixth does the
-same on MariaDB. If something fails, the server logs are attached.
+them with two servers, on MySQL 8.4; every week and by hand two more do the
+same on MySQL 8.0 and MariaDB. If something fails, the server logs are attached.
 
 ### Adding a Scenario
 
@@ -206,6 +206,6 @@ gives it back.
 
 ## What's Still Missing
 
-- The end-to-end tests do not cover the proxy plugins and moving players
-  between servers, the extensions, and anything that needs Mojang's servers
+- The end-to-end tests do not cover moving players between servers, the
+  extensions, and anything that needs Mojang's servers
   (skins, looking up players who never joined).

@@ -302,7 +302,8 @@ per login: [ADR 0033](decisions/0033-login-without-the-database.md).
 **The log says once that the database is gone, and once that it is back.**
 `storage.DatabaseOutage` hears of both from the pool (`WatchedDataSource`,
 around every `getConnection()`): the first failure is a warning with the
-reason, the first connection afterwards a line with how long it took. In
+reason, the first connection afterwards a line with how long it took, counted
+from when the first caller began to wait. In
 between, its log filter keeps back what the plugin and the modules log about
 a lost connection (SQL state 08, or a pool that cannot connect) - warnings go
 to `FINE`, something severe stays as one line without the stack trace - and
@@ -310,6 +311,22 @@ the last line counts and names it. Every other error passes unchanged. The
 filter sits on the plugin's logger and, through `ModuleContext`, on the
 logger of every module, extensions included. All a module has to do is to
 hand the exception to its logger.
+
+HikariCP writes past that filter: through SLF4J, straight to the Log4j of the
+server. `PoolLog` is a filter in there, on the relocated package only, so that
+other plugins with a HikariCP of their own are not affected. A connection that
+broke belongs to the outage. A connection that was found dead, with the advice
+to use a shorter `maxLifetime`, can be either: the first sign of an outage, or
+a database that closes unused connections earlier than the pool. So the message
+waits until a connection is given at least a second later, and is dropped if the
+database turns out to be gone. Log4j's core is on every Paper server, but not in
+its API: it is a compile-only dependency, and if it does not fit, the pool's
+messages stay as they are.
+
+`JdbcStorageService#silent` knows of an outage before the log does, as soon as
+somebody has waited for two seconds while the pool has connections to spare. The
+doctor asks it, because its checks end after five seconds and the pool gives up
+after ten.
 
 **Decision: a complete DB failure at startup disables the whole plugin, no
 degraded operation.** `StorageService` is a *critical* bootstrap component

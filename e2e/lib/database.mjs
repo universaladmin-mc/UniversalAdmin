@@ -171,11 +171,16 @@ export class DatabaseLine {
   /** As if the database was stopped: open connections break, new ones are refused. */
   async cut () {
     const closed = new Promise(resolve => this.listener.close(resolve))
+    await this.drop()
+    await closed
+  }
+
+  /** As if a firewall closed the open connections: new ones get through. */
+  async drop () {
     this.#connections.forEach(({ near, far }) => {
       near.destroy()
       far.destroy()
     })
-    await closed
     // The sockets of the server need a moment to notice.
     await sleep(100)
   }

@@ -6,6 +6,9 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import java.sql.SQLTransientConnectionException;
+import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
@@ -19,10 +22,14 @@ import javax.sql.DataSource;
 final class WatchedDataSource implements DataSource {
 
     private static final String CANNOT_CONNECT = "08001";
+    /** Longer than anybody waits for a connection of a database that is there. */
+    private static final Duration PATIENCE = Duration.ofSeconds(2);
 
     private final DataSource pool;
     private final BooleanSupplier exhausted;
     private final DatabaseOutage outage;
+    /** Who waits for a connection right now, and since when ({@link System#nanoTime}). */
+    private final Map<Thread, Long> waiting = new ConcurrentHashMap<>();
 
     /** @param exhausted whether every connection of the pool is in use right now */
     WatchedDataSource(DataSource pool, BooleanSupplier exhausted, DatabaseOutage outage) {
@@ -34,18 +41,29 @@ final class WatchedDataSource implements DataSource {
     @Override
     public Connection getConnection() throws SQLException {
         Connection connection;
+        long asked = System.nanoTime();
+        waiting.put(Thread.currentThread(), asked);
         try {
             connection = pool.getConnection();
         } catch (SQLException e) {
             if (!cannotConnect(e)) {
                 throw e;
             }
-            outage.lost(e);
+            outage.lost(e, Duration.ofNanos(System.nanoTime() - asked));
             throw DatabaseOutage.isLostConnection(e) ? e
                     : new SQLTransientConnectionException(e.getMessage(), CANNOT_CONNECT, e.getErrorCode(), e);
+        } finally {
+            waiting.remove(Thread.currentThread());
         }
         outage.answered();
         return connection;
+    }
+
+    /** Whether the database gives no connection - also before the first one has given up waiting and it is in the log. */
+    boolean silent() {
+        long now = System.nanoTime();
+        return outage.lasting() || !exhausted.getAsBoolean()
+                && waiting.values().stream().anyMatch(asked -> now - asked > PATIENCE.toNanos());
     }
 
     private boolean cannotConnect(SQLException error) {

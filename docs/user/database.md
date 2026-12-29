@@ -228,6 +228,13 @@ The database cannot be reached: Socket fail to connect to 10.0.0.5:3306 - Connec
 The database answers again, after 93 seconds. What failed meanwhile (12): Could not reload the nicks; ...
 ```
 
+If the log says `Failed to validate connection` without such an outage, the
+database server or a firewall in between closes connections that nobody has used
+for less than two minutes. Nothing is lost, a new connection is made each time.
+To get rid of the message, set `wait_timeout` on the database server to more
+than 120 seconds, or the same in the firewall. There is no option for the
+`maxLifetime` the message mentions.
+
 Errors with another reason - a full disk, a locked SQLite file - are logged
 one by one, with all details.
 

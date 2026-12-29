@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.core.id.Key;
@@ -46,8 +48,9 @@ class DoctorServiceTest {
     private final List<DoctorCheck> checks = new ArrayList<>();
     private final List<LogRecord> log = new ArrayList<>();
     private final CountDownLatch end = new CountDownLatch(1);
-    private final DoctorService doctor = new DoctorService(() -> List.copyOf(checks), PATIENT, logger());
-    private final DoctorService impatient = new DoctorService(() -> List.copyOf(checks), LIMIT, logger());
+    private boolean silent;
+    private final DoctorService doctor = new DoctorService(() -> List.copyOf(checks), PATIENT, () -> silent, logger());
+    private final DoctorService impatient = new DoctorService(() -> List.copyOf(checks), LIMIT, () -> silent, logger());
 
     private Logger logger() {
         Logger logger = Logger.getAnonymousLogger();
@@ -154,7 +157,7 @@ class DoctorServiceTest {
             return hang();
         });
 
-        DoctorService service = new DoctorService(() -> List.copyOf(checks), DoctorService.TIME_LIMIT, logger());
+        DoctorService service = new DoctorService(() -> List.copyOf(checks), DoctorService.TIME_LIMIT, () -> silent, logger());
 
         for (int i = 0; i < 5; i++) {
             assertEquals(List.of("hanging doctor.no-answer"), summary(service.examine()));
@@ -234,6 +237,27 @@ class DoctorServiceTest {
         assertEquals(4, log.size(), "each once, however often the page is opened");
     }
 
+    /** Where they wait is known then, and the outage is in the log as well. */
+    @Test
+    void checksWithoutAnAnswerDuringAnOutageAreOneLine() {
+        silent = true;
+        check("database", this::hang);
+        check("network", this::hang);
+
+        impatient.examine();
+        impatient.examine();
+
+        assertEquals(1, log.size());
+        assertNull(log.getFirst().getThrown());
+        assertEquals("Doctor: no answer within 1 seconds from core:database, core:network. The database gives none either.",
+                log.getFirst().getMessage());
+
+        silent = false;
+        impatient.examine();
+        assertEquals(3, log.size(), "whatever still hangs once the database answers has another reason");
+        assertNotNull(log.getLast().getThrown());
+    }
+
     @Test
     void theDatabaseSaysItselfWhatNoAnswerMeans() {
         checks.add(DoctorCheck.core("database", this::hang, DatabaseCheck.UNANSWERED));
@@ -247,7 +271,7 @@ class DoctorServiceTest {
     @Test
     void aReloadedExtensionGetsANewAnswerWhileItsOldCheckStillHangs() throws Exception {
         HealthCheckRegistry registry = new HealthCheckRegistry();
-        DoctorService service = new DoctorService(() -> registry.all().stream().map(DoctorCheck::of).toList(), LIMIT, logger());
+        DoctorService service = new DoctorService(() -> registry.all().stream().map(DoctorCheck::of).toList(), LIMIT, () -> silent, logger());
         Key id = Key.of("example", "bot");
         registry.register(entry(id, () -> hang().getFirst()));
         assertEquals(List.of("bot doctor.no-answer"), summary(service.examine()));
@@ -265,7 +289,7 @@ class DoctorServiceTest {
         List<DoctorCheck> all = new ArrayList<>(registry.all().stream().map(DoctorCheck::of).toList());
         all.add(DoctorCheck.core("disk", () -> List.of(HealthResult.warn("doctor.disk.low"))));
 
-        List<DoctorLine> lines = new DoctorService(() -> all, PATIENT, logger()).examine().lines();
+        List<DoctorLine> lines = new DoctorService(() -> all, PATIENT, () -> silent, logger()).examine().lines();
 
         assertEquals(List.of(false, true), lines.stream().map(DoctorLine::ownWords).toList());
         assertFalse(DoctorCheck.of(entry(Key.core("disk"), () -> null)).builtIn(), "what counts is who made it, not what it calls itself");
@@ -288,7 +312,7 @@ class DoctorServiceTest {
         registry.register(entry(Key.of("example", "web"), () -> HealthResult.ok("fine")));
 
         assertEquals(List.of("web fine"),
-                summary(new DoctorService(() -> registry.all().stream().map(DoctorCheck::of).toList(), PATIENT, logger()).examine()));
+                summary(new DoctorService(() -> registry.all().stream().map(DoctorCheck::of).toList(), PATIENT, () -> silent, logger()).examine()));
         assertEquals(List.of(), log);
     }
 
