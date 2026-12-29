@@ -29,8 +29,6 @@ public final class BlockedWords {
     public record Match(Span span, String entry) {
     }
 
-    public static final BlockedWords EMPTY = new BlockedWords(List.of());
-
     /** Longer "words" are not words; they are only compared as typed. */
     private static final int MAX_DISGUISED_WORD = 48;
     private static final int MAX_JOINED = 40;
@@ -38,6 +36,8 @@ public final class BlockedWords {
     private static final String SINGLE_LETTER_WORDS = "aiuryno";
     /** Harmless words that only lose their umlaut to become a common entry. */
     private static final List<WordPattern> KNOWN_HARMLESS = List.of(WordPattern.of("schwül*"));
+
+    public static final BlockedWords EMPTY = new BlockedWords(List.of());
 
     private final List<WordEntry> entries;
     /** Whole words by their squeezed form, so that stretched ones are found with one lookup. */

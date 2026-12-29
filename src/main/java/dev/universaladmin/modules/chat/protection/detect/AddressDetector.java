@@ -30,6 +30,9 @@ public final class AddressDetector {
     private static final Set<String> SERVER_PREFIXES = Set.of("play", "mc", "join", "hub", "lobby", "pvp", "smp", "server",
             "survival", "minecraft", "bedrock", "pe", "map", "dynmap", "shop", "store", "vote", "web", "forum", "discord", "ts", "ts3");
     private static final Set<String> DOT_WORDS = Set.of("dot", "punkt");
+    /** Before one of the {@link #DOT_WORDS} they make it an ordinary word: "the dot", "einen Punkt". */
+    private static final Set<String> ARTICLES = Set.of("the", "this", "that", "every", "each", "one", "der", "den", "dem", "des", "ein",
+            "einen", "einem", "dieser", "diesen", "jeder", "jeden", "kein", "keinen", "mein", "meinen", "zum", "vom", "red");
     private static final Set<String> CONTEXT = Set.of("join", "joint", "visit", "besuch", "besucht", "connect", "ip", "ips",
             "adresse", "address", "addy", "website", "webseite", "homepage", "discord", "dc", "invite", "einladung", "link", "url");
     private static final Set<String> CONTEXT_VERBS = Set.of("komm", "kommt", "komme", "geh", "geht", "gehe", "spiel", "spielt",
@@ -292,8 +295,8 @@ public final class AddressDetector {
                     case WORDLIKE -> !CHAT_WORDS.contains(name.text()) && announced(start, end);
                     case COMMON_WORD -> endsThere(end) && announced(start, end);
                 };
-                case WORD -> length >= 3 && switch (kind) {
-                    case CLEAR -> !ending.text().equals("net") || announced(start, end);
+                case WORD -> length >= 3 && !ARTICLES.contains(name.text()) && switch (kind) {
+                    case CLEAR -> com || announced(start, end) || endsThere(end) && !ending.text().equals("net");
                     case WORDLIKE -> announced(start, end);
                     case COMMON_WORD -> false;
                 };
