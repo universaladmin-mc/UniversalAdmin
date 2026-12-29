@@ -1324,7 +1324,7 @@ performance:
           name: "<gold>Tiere ({0})"
           ask: "<red>{0} Tiere entfernen?"
           lore: "<red>Auch die Kühe und Hühner aus den Farmen deiner Spieler! Sie kommen nicht wieder."
-          stays: "<gray>Es bleiben: Tiere mit Namen, Zahme, Angeleinte und Pferde mit Sattel oder Truhe."
+          stays: "<gray>Es bleiben: Tiere mit Namen, Sattel, Geschirr, Rüstung oder Truhe, und alle, die zahm oder angeleint sind."
         minecarts:
           name: "<yellow>Leere Loren ({0})"
           ask: "<red>{0} leere Loren entfernen?"
@@ -1334,7 +1334,7 @@ performance:
           name: "<red>Alles davon ({0})"
           ask: "<red>{0} Items, Monster, Tiere und Loren entfernen?"
           lore: "<red>Auch die Kühe und Hühner aus den Farmen deiner Spieler! Sie kommen nicht wieder."
-          stays: "<gray>Es bleiben: Dorfbewohner, Golems, Boote, Rüstungsständer und alles, was einen Namen hat, zahm oder angeleint ist."
+          stays: "<gray>Es bleiben: Dorfbewohner, Golems, Boote, Rüstungsständer und alles, was einen Namen oder Sattel hat, zahm oder angeleint ist."
     places:
       title: "<gold>Wo die meisten Entities sind"
       title-type: "<gold>Wo die meisten sind: {0}"

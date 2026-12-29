@@ -1327,7 +1327,7 @@ performance:
           name: "<gold>Animals ({0})"
           ask: "<red>Remove {0} animals?"
           lore: "<red>The cows and chickens of your players' farms, too! They do not come back."
-          stays: "<gray>What stays: named, tamed and leashed animals, and horses with a saddle or a chest."
+          stays: "<gray>What stays: animals with a name, a saddle, a harness, armor or a chest, and those that are tame or on a lead."
         minecarts:
           name: "<yellow>Empty minecarts ({0})"
           ask: "<red>Remove {0} empty minecarts?"
@@ -1337,7 +1337,7 @@ performance:
           name: "<red>All of it ({0})"
           ask: "<red>Remove {0} items, monsters, animals and minecarts?"
           lore: "<red>The cows and chickens of your players' farms, too! They do not come back."
-          stays: "<gray>What stays: villagers, golems, boats, armor stands, and everything named, tamed or leashed."
+          stays: "<gray>What stays: villagers, golems, boats, armor stands, and whatever has a name or a saddle, is tame or on a lead."
     places:
       title: "<gold>Where the most entities are"
       title-type: "<gold>Where the most are: {0}"

@@ -15,6 +15,10 @@ suite('worlds', ({ server, scenario }) => {
     await summon('pig', 'leashed', 'leash:[I;5,-60,5]')
     await summon('pig', 'ridden')
     await summon('horse', 'ridden_tame', 'Tame:1b')
+    // Neither named nor tame, and yet somebody's.
+    await summon('pig', 'saddled', 'equipment:{saddle:{id:"minecraft:saddle",count:1}}')
+    await summon('happy_ghast', 'harnessed', 'NoAI:1b,equipment:{body:{id:"minecraft:red_harness",count:1}}')
+    await summon('donkey', 'with_chest', 'ChestedHorse:1b')
     await summon('chest_minecart', 'full', 'Items:[{Slot:0b,id:"minecraft:diamond",count:1}]')
     await summon('villager', 'protected')
     await summon('item_display', 'placed', 'item:{id:"minecraft:stone",count:1}')
@@ -24,7 +28,7 @@ suite('worlds', ({ server, scenario }) => {
     assert.match(await server.query('ride EntityRider mount @e[tag=ridden,limit=1]'), /started riding/)
     await server.tick()
     const left = async tag => Number(/count: (\d+)/i.exec(await server.query(`execute if entity @e[tag=${tag}]`))?.[1] ?? 0)
-    const kept = ['named', 'leashed', 'ridden', 'ridden_tame', 'full', 'protected', 'placed', 'shown', 'carrying', 'carried']
+    const kept = ['named', 'leashed', 'ridden', 'ridden_tame', 'saddled', 'harnessed', 'with_chest', 'full', 'protected', 'placed', 'shown', 'carrying', 'carried']
     for (const tag of kept) assert.equal(await left(tag), 1, `${tag} is not there to begin with`)
     assert.equal(await left('ordinary'), 6)
 
