@@ -2,6 +2,7 @@ package dev.universaladmin.modules.whitelist;
 
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.scheduler.TaskScheduler;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -99,8 +100,18 @@ public final class DefaultWhitelistService implements WhitelistService {
 
     /** The player with their name if the server knows it, so that {@code whitelist.json} gets it, too. */
     private static OfflinePlayer named(UUID playerId, String playerName) {
-        OfflinePlayer cached = playerName == null || playerName.isBlank() ? null : Bukkit.getOfflinePlayerIfCached(playerName);
-        return cached != null && cached.getUniqueId().equals(playerId) ? cached : Bukkit.getOfflinePlayer(playerId);
+        if (playerName == null || playerName.isBlank()) {
+            return Bukkit.getOfflinePlayer(playerId);
+        }
+        OfflinePlayer cached = Bukkit.getOfflinePlayerIfCached(playerName);
+        if (cached != null && cached.getUniqueId().equals(playerId)) {
+            return cached;
+        }
+        // In offline mode the id follows from the name, so asking by name
+        // looks nothing up - and unlike by id, the player then has one.
+        boolean offlineId = !Bukkit.getOnlineMode()
+                && playerId.equals(UUID.nameUUIDFromBytes(("OfflinePlayer:" + playerName).getBytes(StandardCharsets.UTF_8)));
+        return offlineId ? Bukkit.getOfflinePlayer(playerName) : Bukkit.getOfflinePlayer(playerId);
     }
 
     private static String blankToNull(String value) {

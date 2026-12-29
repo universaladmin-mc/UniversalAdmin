@@ -20,7 +20,9 @@ unrelocated.
 versioning**: no breaking change without a major version. Classes that are
 only in the core jar (`bootstrap`, `modules.*`, `*.jdbc`, the `Yaml*`
 implementations, ...) are internal and may change in any release.
-`UniversalAdminProvider.API_VERSION` exposes the API level at runtime.
+From 2.0 on the API has the version of UniversalAdmin itself (2.1 is the API of
+UniversalAdmin 2.1.x); `UniversalAdminProvider.supports("2.1")` tells an
+extension at runtime whether it is there.
 
 ## What an extension can contribute
 

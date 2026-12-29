@@ -16,11 +16,12 @@ import java.util.Optional;
 public final class UniversalAdminProvider {
 
     /**
-     * The extension API version. Bumped in the minor digit for backwards
-     * compatible additions and in the major digit for breaking changes -
-     * an extension can check it before relying on newer API.
+     * The extension API version: from 2.0 on that of UniversalAdmin itself,
+     * without the last number. Do not compare it in an extension - the Java
+     * compiler copies the constant into your classes, so you would see the
+     * version you compiled against. Ask {@link #supports}.
      */
-    public static final String API_VERSION = "1.9";
+    public static final String API_VERSION = "2.0";
 
     private static volatile UniversalAdmin instance;
 
@@ -45,6 +46,25 @@ public final class UniversalAdminProvider {
 
     public static boolean isAvailable() {
         return instance != null;
+    }
+
+    /**
+     * Whether the UniversalAdmin that is running has the API of
+     * {@code version} ({@code "2.1"}) or newer - to ask before using
+     * something added in it. Exists since 2.0: an extension that also runs
+     * on older versions catches the {@link NoSuchMethodError}, which means
+     * "older than 2.0".
+     *
+     * @throws IllegalArgumentException if {@code version} is not of the form {@code "2.1"}
+     */
+    public static boolean supports(String version) {
+        String[] running = API_VERSION.split("\\.");
+        String[] wanted = version.split("\\.");
+        if (wanted.length != 2) {
+            throw new IllegalArgumentException("Not an API version like \"2.1\": '" + version + "'");
+        }
+        int major = Integer.compare(Integer.parseInt(running[0]), Integer.parseInt(wanted[0]));
+        return major != 0 ? major > 0 : Integer.parseInt(running[1]) >= Integer.parseInt(wanted[1]);
     }
 
     /**

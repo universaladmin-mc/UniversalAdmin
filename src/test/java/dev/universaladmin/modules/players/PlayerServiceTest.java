@@ -2,6 +2,7 @@ package dev.universaladmin.modules.players;
 
 import java.util.Collection;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -20,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
@@ -28,7 +30,7 @@ import org.mockito.Mockito;
  * Exercises {@link PlayerService} against an in-memory {@link PlayerProfileRepository}
  * fake instead of a real database or a running Paper server - this is the
  * pattern every module's business logic should be testable with. See
- * docs/development/testing.md. Of {@link PlayerService#snapshot(UUID)} only
+ * docs/development/testing.md. Of {@link PlayerService#snapshot} only
  * the database fallback is covered - the rest reads live Bukkit state.
  */
 class PlayerServiceTest {
@@ -94,6 +96,23 @@ class PlayerServiceTest {
     }
 
     @Test
+    void somebodyVanishedIsOfflineToStaffWhoMayNotSeeThem() {
+        UUID playerId = UUID.randomUUID();
+        Instant joined = Instant.parse("2026-05-01T12:00:00Z");
+        store.put(playerId, new PlayerProfile(playerId, "Notch", joined, joined));
+        Player vanished = mock(Player.class);
+        Player viewer = mock(Player.class);
+        try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
+            bukkit.when(() -> Bukkit.getPlayer(playerId)).thenReturn(vanished);
+
+            PlayerSnapshot snapshot = service.snapshot(playerId, viewer).join().orElseThrow();
+
+            assertFalse(snapshot.online());
+            assertEquals(joined, snapshot.lastSeen());
+        }
+    }
+
+    @Test
     void aPlayerOnlyTheDatabaseKnowsHasAProfileToo() {
         // Joined another server of the network, or came from an import -
         // this server's own player files know nothing about them.
@@ -104,12 +123,12 @@ class PlayerServiceTest {
         try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
             bukkit.when(() -> Bukkit.getOfflinePlayer(any(UUID.class))).thenReturn(unknownHere);
 
-            PlayerSnapshot snapshot = service.snapshot(playerId).join().orElseThrow();
+            PlayerSnapshot snapshot = service.snapshot(playerId, null).join().orElseThrow();
 
             assertEquals("Notch", snapshot.name());
             assertEquals(seen, snapshot.lastSeen());
             assertTrue(!snapshot.online());
-            assertTrue(service.snapshot(UUID.randomUUID()).join().isEmpty());
+            assertTrue(service.snapshot(UUID.randomUUID(), null).join().isEmpty());
         }
     }
 

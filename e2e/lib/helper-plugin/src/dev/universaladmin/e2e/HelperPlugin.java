@@ -8,7 +8,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerLoginEvent;
 import org.bukkit.permissions.PermissionAttachment;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -38,8 +38,10 @@ public final class HelperPlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
     }
 
+    /** As early as permission plugins do it: whether somebody may join can depend on a permission. */
+    @SuppressWarnings("deprecation")
     @EventHandler(priority = EventPriority.LOWEST)
-    public void onJoin(PlayerJoinEvent event) {
+    public void onLogin(PlayerLoginEvent event) {
         attachments.remove(event.getPlayer().getName());
         apply(event.getPlayer());
     }
@@ -55,6 +57,7 @@ public final class HelperPlugin extends JavaPlugin implements Listener {
             Player player = getServer().getPlayerExact(args[1]);
             if (player != null) {
                 apply(player);
+                player.updateCommands();
             }
             return true;
         }
@@ -64,6 +67,5 @@ public final class HelperPlugin extends JavaPlugin implements Listener {
     private void apply(Player player) {
         PermissionAttachment attachment = attachments.computeIfAbsent(player.getName(), ignored -> player.addAttachment(this));
         permissions.getOrDefault(player.getName(), Map.of()).forEach(attachment::setPermission);
-        player.updateCommands();
     }
 }

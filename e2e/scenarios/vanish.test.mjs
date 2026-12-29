@@ -84,14 +84,12 @@ suite('vanish', ({ server, scenario }) => {
     await ghost.run('/vanish', t('moderation.result.vanish-off'))
   })
 
-  scenario.knownBug('the player list in the menu hides vanished players from everybody else',
-    'OnlinePlayersListPage lists every online player and does not ask for bypass.vanish',
-    async () => {
-      const ghost = await server.join('HiddenGhost', { op: true })
-      await ghost.run('/vanish', t('moderation.result.vanish-on'))
-      const helper = await server.join('ListHelper', { permissions: ['menu.open', 'players.view'] })
-      assert.ok(!await isListedFor(helper, 'HiddenGhost'), 'HiddenGhost is in the list')
-    })
+  scenario('the player list in the menu hides vanished players from everybody else', async () => {
+    const ghost = await server.join('HiddenGhost', { op: true })
+    await ghost.run('/vanish', t('moderation.result.vanish-on'))
+    const helper = await server.join('ListHelper', { permissions: ['menu.open', 'players.view'] })
+    assert.ok(!await isListedFor(helper, 'HiddenGhost'), 'HiddenGhost is in the list')
+  })
 
   scenario('still vanished after a restart, for everybody who joins', async () => {
     let ghost = await server.join('OldGhost', { op: true })

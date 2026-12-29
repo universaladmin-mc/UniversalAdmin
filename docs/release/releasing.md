@@ -57,6 +57,10 @@ The minor number stops at 9: after `2.9.x` comes `3.0.0`, whether or not it
 breaks anything, because `1.10` reads like a step back from `1.9`. 2.0.0 was
 the first such case - it follows 1.10.0 and is compatible with it.
 
+The extension API has the plugin's version without the last number: raise
+`UniversalAdminProvider.API_VERSION` together with `version` for every minor
+and major release (a test compares the two).
+
 ### Major versions and automatic updates
 
 With `update.auto-download` a server installs newer releases on its own, but

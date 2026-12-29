@@ -9,7 +9,7 @@ suite('worlds', ({ server, scenario }) => {
       assert.match(await server.query(`summon minecraft:${type} 6 -60 6 {Tags:["${tag}"]${data && `,${data}`}}`), /Summoned/, `${type} ${data}`)
     for (let i = 0; i < 3; i++) await summon('pig', 'ordinary')
     await summon('cow', 'ordinary')
-    await summon('item', 'ordinary', 'Item:{id:"minecraft:dirt",count:1}')
+    await summon('item', 'ordinary', 'Item:{id:"minecraft:dirt",count:1},PickupDelay:32767s')
     await summon('chest_minecart', 'ordinary')
     await summon('pig', 'named', 'CustomName:"Babe"')
     await summon('pig', 'leashed', 'leash:[I;5,-60,5]')
@@ -42,14 +42,14 @@ suite('worlds', ({ server, scenario }) => {
   scenario('a game rule takes effect, and a misspelled rule or value is refused', async () => {
     const admin = await server.join('RuleAdmin', { op: true })
     await admin.run('/admin world world gamerule keepInventry true', t('worlds.action.unknown-gamerule', 'keepInventry'))
-    await admin.run('/admin world world gamerule keepInventory yes', t('worlds.action.invalid-gamerule-value', 'yes', 'keepInventory'))
+    await admin.run('/admin world world gamerule keepInventory yes', t('worlds.action.invalid-gamerule-value', 'yes', ANY))
     assert.equal(await keepsInventory(), false)
     // The name the game had for it before 1.21.11, and the one it has since.
     await admin.run('/admin world world gamerule keepInventory true', t('worlds.result.gamerule-set', 'world', ANY, 'true'))
     assert.equal(await keepsInventory(), true)
     await admin.run('/admin world gamerule keepInventory false', t('worlds.result.gamerule-set', 'world', ANY, 'false'))
     assert.equal(await keepsInventory(), false)
-    await admin.run('/admin world world gamerule randomTickSpeed many', t('worlds.action.invalid-gamerule-value', 'many', 'randomTickSpeed'))
+    await admin.run('/admin world world gamerule randomTickSpeed many', t('worlds.action.invalid-gamerule-value', 'many', ANY))
     await admin.run('/admin world world gamerule randomTickSpeed 5', t('worlds.result.gamerule-set', 'world', ANY, '5'))
     await admin.run('/admin world world gamerule randomTickSpeed 3', t('worlds.result.gamerule-set', 'world', ANY, '3'))
   })
@@ -86,10 +86,12 @@ suite('worlds', ({ server, scenario }) => {
     assert.match(await server.query('difficulty'), /Hard/)
     await run('difficulty peaceful', t('worlds.result.difficulty-set', 'world', ANY))
     assert.match(await server.query('difficulty'), /Peaceful/)
+    // The sky takes five seconds to change.
+    const thunders = async () => (await server.query('execute if predicate {condition:"minecraft:weather_check",thundering:true}')).includes('passed')
     await run('weather thunder', t('worlds.result.weather-set', 'world', ANY))
-    assert.match(await server.query('execute if predicate {condition:"minecraft:weather_check",thundering:true}'), /passed/i)
+    await until(thunders, { message: 'the thunderstorm' })
     await run('weather clear', t('worlds.result.weather-set', 'world', ANY))
-    assert.match(await server.query('execute if predicate {condition:"minecraft:weather_check",thundering:true}'), /failed/i)
+    await until(async () => !await thunders(), { message: 'the thunderstorm to end' })
   })
 
   /** Asks the game itself, by whichever name this version knows the rule. */
