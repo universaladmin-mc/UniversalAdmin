@@ -54,16 +54,17 @@ export async function startDatabase () {
 
 /**
  * Starts a program that ends with this process, however that ends - even killed, or by closing the window. In between is
- * a process that only waits for its input to be closed, which the system does in all these cases.
+ * a process that only waits for its input to be closed, which the system does in all these cases. `stdin.end()` on what
+ * this returns ends the program earlier.
  */
-function spawnWhileThisRuns (program, args) {
+export function spawnWhileThisRuns (program, args, variables = {}) {
   const guard = `
     const [program, ...args] = process.argv.slice(1)
     const child = require('node:child_process').spawn(program, args, { stdio: 'ignore', windowsHide: true })
     child.on('error', () => process.exit(1)).on('exit', code => process.exit(code ?? 1))
     process.stdin.on('error', () => child.kill('SIGKILL')).on('close', () => child.kill('SIGKILL')).resume()`
   const running = spawn(process.execPath, ['--input-type=commonjs', '-e', guard, '--', program, ...args],
-    { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true })
+    { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true, env: { ...process.env, ...variables } })
   // Nobody has to stop it for this process to end.
   running.unref()
   running.stdin.unref()

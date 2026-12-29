@@ -80,7 +80,10 @@ Running the tests accepts the [Minecraft EULA](https://aka.ms/MinecraftEULA)
 for these servers. They listen on 127.0.0.1 only and run in offline mode;
 their web requests (Mojang included) go nowhere, usage statistics and update
 checks are off. Only `updates` has a GitHub: one of its own on this machine,
-with releases the test makes up ([`lib/github.mjs`](lib/github.mjs)).
+with releases the test makes up ([`lib/github.mjs`](lib/github.mjs)). And
+`statistics` sends the usage statistics to their real server, also on this
+machine and with an empty database; it only runs with
+[`E2E_TELEMETRY`](../docs/development/testing.md#end-to-end-tests-a-real-server-real-clients).
 They stop with the run, also when it is interrupted.
 
 `.server/run/<file>/` is the folder of each server and stays until the next
@@ -90,7 +93,7 @@ run - `console.log` in there is the whole console. One run at a time.
 
 - The proxy plugins (Velocity, BungeeCord) and what needs a proxy: moving
   players between servers.
-- The extensions. `updates` installs and updates one that does nothing.
+- The extensions. `updates` and `statistics` install some that do nothing.
 - Online mode and what needs Mojang's servers: skins, looking up players who
   never joined.
 - What a client looks like. The tests read what is sent to it: names and

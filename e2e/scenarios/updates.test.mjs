@@ -1,10 +1,12 @@
 import { copyFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { after } from 'node:test'
+import { extensionJar, OTHER, official } from '../lib/extension.mjs'
 import { GitHub } from '../lib/github.mjs'
 import { appearsIn, assert, suite, t } from '../lib/harness.mjs'
 
 const github = new GitHub()
+const VAULT = official('vault', 'UniversalAdminVault')
 /** What runs, and the major version after it. */
 const core = process.env.E2E_PLUGIN_VERSION
 const newCore = `${Number(core.split('.')[0]) + 1}.0.0`
@@ -20,13 +22,15 @@ suite('updates', { start: false, config: { 'update.check-for-updates': true } },
   after(() => github.stop())
 
   const available = (name, installed, newest) => t('update.list.available', name, installed, newest)
+  const install = (extension, version, options) =>
+    copyFileSync(extensionJar(extension, version, options), join(server.folder, 'plugins', `${extension.name}.jar`))
   /** What the next restart will install. */
   const staged = () => server.exists('plugins/update') ? readdirSync(join(server.folder, 'plugins', 'update')).sort() : []
 
   scenario('/admin update shows what is new and installs nothing', async () => {
     await github.start()
     server.flags = github.flags
-    copyFileSync(github.extension('1.0.0'), join(server.folder, 'plugins', 'E2EExtension.jar'))
+    install(OTHER, '1.0.0')
     github.releaseCore(newCore)
     github.releaseExtension('1.1.0')
     await server.start()
@@ -35,7 +39,7 @@ suite('updates', { start: false, config: { 'update.check-for-updates': true } },
     const line = await server.command('admin update', available('UniversalAdmin', core, newCore))
     assert.ok(appearsIn(t('update.list.major'), line), line)
     await server.logged(available('E2EExtension', '1.0.0', '1.1.0'), { since })
-    await server.logged(t('update.console.notes', `https://github.com/e2e/extension/releases/tag/v1.1.0`), { since })
+    await server.logged(t('update.console.notes', `https://github.com/e2e/e2e-extension/releases/tag/v1.1.0`), { since })
     await server.logged(t('update.console.all'), { since })
     assert.deepEqual(github.downloads, [])
     assert.deepEqual(staged(), [])
@@ -91,5 +95,40 @@ suite('updates', { start: false, config: { 'update.check-for-updates': true } },
     await menu.click(t('gui.confirm'))
     await admin.sees(t('update.result.failed', 'E2EExtension', '1.4.0', t('update.problem.wrong-checksum', 'e2e-extension-1.4.0.jar')))
     assert.deepEqual(staged(), [])
+  })
+
+  scenario('an official extension that switched itself off can be updated, one that is only called the same is left alone', async () => {
+    await server.stop()
+    install(VAULT, '1.0.0', { off: true })
+    install({ ...OTHER, name: 'UniversalAdminTAB' }, '1.0.0', { off: true })
+    github.releaseExtension('1.1.0', { of: VAULT })
+    github.releaseExtension('1.1.0', { of: official('tab', 'UniversalAdminTAB') })
+    await server.start()
+
+    const since = server.log.length
+    const line = await server.command('admin update', available('UniversalAdminVault', '1.0.0', '1.1.0'))
+    assert.ok(appearsIn(t('update.list.switched-off'), line), line)
+    await server.logged(t('update.console.all'), { since })
+    assert.ok(!server.log.slice(since).some(({ text }) => text.includes('UniversalAdminTAB')), 'somebody else\'s plugin is in the list')
+    await server.command('admin update confirm UniversalAdminVault', t('update.result.applied', 'UniversalAdminVault', '1.1.0'))
+    assert.deepEqual(staged(), ['UniversalAdminVault.jar'])
+
+    github.releaseCore('99.0.0', ['needs-universaladmin-vault-2.0.0.txt'])
+    const restart = server.log.length
+    await server.restart()
+    await server.logged(/\[UniversalAdminVault\] Version 1\.1\.0 runs\./, { since: restart })
+  })
+
+  scenario('a new UniversalAdmin that an extension does not run with says so', async () => {
+    const stops = t('update.list.stops', 'UniversalAdminVault', '1.1.0', '2.0.0')
+    await server.command('admin update', stops)
+
+    const admin = await server.join('WarnedAdmin', { op: true })
+    await admin.run('/admin update', stops)
+    const menu = await admin.open('/admin', t('gui.main-menu.title'))
+    await menu.open(t('menu.core.server.name'), t('server.gui.home.title'))
+    await menu.open(t('server.gui.home.updates'), t('update.gui.title'))
+    const core = await menu.find(t('update.gui.name', 'UniversalAdmin'))
+    assert.ok(core.lore.some(line => appearsIn(t('update.gui.stops', 'UniversalAdminVault', '1.1.0'), line)), String(menu))
   })
 })

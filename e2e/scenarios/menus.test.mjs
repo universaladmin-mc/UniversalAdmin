@@ -229,7 +229,8 @@ suite('menus', ({ server, scenario }) => {
     crawler.report()
     assert.ok(crawler.pages.size > 40, `only ${crawler.pages.size} pages: ${[...crawler.pages].join(', ')}`)
     assert.ok(crawler.forms.size > 12, `only ${crawler.forms.size} forms: ${[...crawler.forms].join(', ')}`)
-  })
+    // It clicks more than 300 times: two to four minutes, and more with every new page.
+  }, { minutes: 10 })
 
   scenario('a German game gets German pages only, on a server that speaks English', async () => {
     await fill(server, 'de')
@@ -238,7 +239,7 @@ suite('menus', ({ server, scenario }) => {
     await crawler.run()
     crawler.report()
     assert.ok(crawler.pages.size > 25, `only ${crawler.pages.size} pages: ${[...crawler.pages].join(', ')}`)
-  })
+  }, { minutes: 5 })
 })
 
 /** The time on the page of a world, e.g. "Time: 12:00". */

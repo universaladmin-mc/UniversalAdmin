@@ -11,7 +11,7 @@ export { ANY, appearsIn, de, equals, foreignTo, t } from './texts.mjs'
 export { sleep, stays, until } from './wait.mjs'
 export { Server } from './server.mjs'
 
-const SCENARIO_TIMEOUT = 180_000 * Number(process.env.E2E_TIMEOUT_FACTOR ?? 1)
+const MINUTE = 60_000 * Number(process.env.E2E_TIMEOUT_FACTOR ?? 1)
 
 // The runner was killed without a chance to say so: end too, and with this process its servers.
 const runner = Number(process.env.E2E_RUNNER)
@@ -45,8 +45,9 @@ export function suite (name, options, define) {
 
 /** What a file defines its scenarios with; `servers` are looked at for mistakes in their logs after each. */
 function scenariosOn (servers) {
-  /** `skip` is false, or why it cannot be played here. */
-  const scenario = (title, run, { skip = false } = {}) => test(title, { timeout: SCENARIO_TIMEOUT, skip }, () => play(servers, run))
+  /** `skip` is false, or why it cannot be played here; `minutes` is for one that needs more than three. */
+  const scenario = (title, run, { skip = false, minutes = 3 } = {}) =>
+    test(title, { timeout: minutes * MINUTE, skip }, () => play(servers, run))
 
   /**
    * A scenario that fails because of a bug that is known and not fixed yet. It runs and is
@@ -55,7 +56,7 @@ function scenariosOn (servers) {
    */
   scenario.knownBug = (title, reason, run, { fixedIn } = {}) => fixedIn && !isBefore(process.env.E2E_PLUGIN_VERSION, fixedIn)
     ? scenario(title, run)
-    : test(title, { timeout: SCENARIO_TIMEOUT }, async context => {
+    : test(title, { timeout: 3 * MINUTE }, async context => {
       try {
         await play(servers, run)
       } catch (error) {
