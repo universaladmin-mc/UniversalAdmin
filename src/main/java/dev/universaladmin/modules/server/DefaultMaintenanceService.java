@@ -3,7 +3,6 @@ package dev.universaladmin.modules.server;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.localization.ComponentMessages;
-import dev.universaladmin.localization.LegacyCodes;
 import dev.universaladmin.network.NetworkListener;
 import dev.universaladmin.network.NetworkMessage;
 import dev.universaladmin.network.NetworkService;
@@ -241,7 +240,7 @@ public final class DefaultMaintenanceService implements MaintenanceService, Netw
         scheduler.runOnMainThread(() -> {
             for (Player player : List.copyOf(Bukkit.getOnlinePlayers())) {
                 blockedBy(player).ifPresent(scope -> {
-                    Component reason = ComponentMessages.render(LegacyCodes.toMiniMessage(kickMessage(scope)));
+                    Component reason = ComponentMessages.render(kickMessage(scope));
                     if (scope == MaintenanceScope.NETWORK) {
                         network.disconnect(player, reason);
                     } else {

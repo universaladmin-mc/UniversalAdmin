@@ -5,7 +5,6 @@ import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.ComponentMessages;
-import dev.universaladmin.localization.LegacyCodes;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -40,7 +39,7 @@ public final class BroadcastMessageAction implements Action<String, Void> {
     public CompletableFuture<ActionResult<Void>> execute(ActionContext context, String message) {
         CompletableFuture<ActionResult<Void>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
-            notifications.broadcast(ComponentMessages.render(LegacyCodes.toMiniMessage(message)));
+            notifications.broadcast(ComponentMessages.render(message));
             future.complete(ActionResult.success(null, MessageKey.of("server.result.broadcast"),
                     Integer.toString(Bukkit.getOnlinePlayers().size())));
         });

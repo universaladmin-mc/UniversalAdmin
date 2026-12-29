@@ -1,7 +1,6 @@
 package dev.universaladmin.modules.server;
 
 import dev.universaladmin.localization.ComponentMessages;
-import dev.universaladmin.localization.LegacyCodes;
 import net.kyori.adventure.text.Component;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -43,7 +42,7 @@ public final class MaintenanceJoinListener implements Listener {
             return;
         }
         maintenanceService.blockedBy(event.getPlayer()).ifPresent(scope -> {
-            Component kickMessage = ComponentMessages.render(LegacyCodes.toMiniMessage(maintenanceService.kickMessage(scope)));
+            Component kickMessage = ComponentMessages.render(maintenanceService.kickMessage(scope));
             event.disallow(PlayerLoginEvent.Result.KICK_OTHER, kickMessage);
         });
     }

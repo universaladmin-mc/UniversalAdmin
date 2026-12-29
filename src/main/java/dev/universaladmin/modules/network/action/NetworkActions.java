@@ -9,7 +9,6 @@ import dev.universaladmin.core.PlayerDirectory;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.localization.ComponentMessages;
-import dev.universaladmin.localization.LegacyCodes;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -306,7 +305,7 @@ public final class NetworkActions {
             // The text is written by staff with the alert permission, like a
             // broadcast - its MiniMessage formatting is wanted.
             MessageKey format = MessageKey.of("network.alert.format");
-            Object text = MessageService.markup(LegacyCodes.toMiniMessage(message));
+            Object text = MessageService.markup(message);
             scheduler.runOnMainThread(() -> {
                 Bukkit.getOnlinePlayers().forEach(player ->
                         player.sendMessage(ComponentMessages.render(messages.get(player, format, text))));
