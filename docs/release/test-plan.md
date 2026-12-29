@@ -557,6 +557,9 @@ survival.
       a task, and back again → it runs once, at its time.
 - [ ] Clean-up of monsters: named ones, those in boats and minecarts and a
       zombie villager being cured are still there, also after by-hand clearing.
+- [ ] Two servers on one MySQL database, network mode off: the form, the page of
+      a task and the answer when saving say that both run it, and both do. A
+      task deleted on one is gone on the other within a minute.
 - [ ] Network: a task for `lobby` created on `survival` runs on `lobby` only,
       one for every server on each of them once. Skipping on one server leaves
       the others alone.

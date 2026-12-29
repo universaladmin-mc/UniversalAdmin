@@ -144,6 +144,11 @@ public final class ScheduleCommand extends BaseAdminCommand {
             invocation.usage(this);
             return;
         }
+        if (!schedule.loaded()) {
+            // Right after the start. "There is no such task" would be wrong.
+            invocation.reply("schedule.gui.loading");
+            return;
+        }
         String reference = invocation.arg(1).orElseThrow();
         schedule.find(reference).ifPresentOrElse(then, () -> invocation.reply("schedule.error.unknown", reference));
     }

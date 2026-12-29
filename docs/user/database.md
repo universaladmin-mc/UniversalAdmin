@@ -51,7 +51,9 @@ no separate `mariadb` value to set.
 - Several Paper servers (e.g. a proxy network) need to share the same
   UniversalAdmin data (player profiles, punishments, audit log) instead of
   each server having its own isolated SQLite file. With
-  [network mode](network.md) they also see each other live.
+  [network mode](network.md) they also see each other live. Without it, every
+  one of them runs every [scheduled task](modules/schedule.md#one-database-but-no-network-mode),
+  restarts included.
 - You already operate a MySQL/MariaDB server for other plugins and prefer
   one centrally-managed database over a growing set of per-plugin SQLite
   files.

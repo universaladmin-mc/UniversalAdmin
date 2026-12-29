@@ -70,6 +70,11 @@ public record ScheduleGui(
         return mayUseServer(viewer, null) ? null : network.serverName();
     }
 
+    /** That every server on the database runs the task, if it does and nobody could choose. */
+    List<Component> sharedHint(String server) {
+        return rules.runsEverywhereUnasked(server) ? List.of(text("schedule.gui.shared-1"), text("schedule.gui.shared-2")) : List.of();
+    }
+
     // --- A task in words --------------------------------------------------------------
 
     /** Next and last - the lines under a task in the list. */

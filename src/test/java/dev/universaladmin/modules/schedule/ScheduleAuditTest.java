@@ -53,7 +53,7 @@ class ScheduleAuditTest extends ScheduleBench {
             return actions.put(definition.id(), definition);
         }).when(context).registerAction(any());
         ScheduleTexts texts = new ScheduleTexts(RealMessages.load("en_US"), server.kinds, () -> "en_US");
-        ScheduleModule.registerActions(context, server.service, server.kinds, new TaskRules(server.kinds, texts, server.network), texts, INLINE);
+        ScheduleModule.registerActions(context, server.service, server.kinds, new TaskRules(server.kinds, texts, server.network, false), texts, INLINE);
     }
 
     @SuppressWarnings("unchecked")

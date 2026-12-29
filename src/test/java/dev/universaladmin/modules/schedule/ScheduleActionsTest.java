@@ -47,7 +47,7 @@ class ScheduleActionsTest extends ScheduleBench {
             }
         });
         texts = new ScheduleTexts(RealMessages.load("en_US"), server.kinds, () -> "en_US");
-        rules = new TaskRules(server.kinds, texts, server.network);
+        rules = new TaskRules(server.kinds, texts, server.network, false);
     }
 
     private static ActionContext staff(PermissionNode... permissions) {
@@ -157,7 +157,7 @@ class ScheduleActionsTest extends ScheduleBench {
         clock.set("2026-06-10T19:58:10");
         Server fresh = new Server("local");
         clock.set("2026-06-10T19:58:30");
-        TaskRules own = new TaskRules(fresh.kinds, texts, fresh.network);
+        TaskRules own = new TaskRules(fresh.kinds, texts, fresh.network, false);
         ScheduleActions.Create create = new ScheduleActions.Create(fresh.service, own, texts, INLINE);
 
         Answer refused = run(create, staff(), RESTART.draft("Try", null, once("20:03")));
@@ -182,7 +182,7 @@ class ScheduleActionsTest extends ScheduleBench {
         server.service.setEnabled(id, false).join();
         clock.set("2026-06-10T19:58");
         Server fresh = new Server("local");
-        ScheduleActions.Toggle on = new ScheduleActions.Toggle(true, fresh.service, new TaskRules(fresh.kinds, texts, fresh.network), INLINE);
+        ScheduleActions.Toggle on = new ScheduleActions.Toggle(true, fresh.service, new TaskRules(fresh.kinds, texts, fresh.network, false), INLINE);
 
         assertEquals("schedule.error.just-started", run(on, staff(), new TaskInput(id, "Tonight")).text());
     }

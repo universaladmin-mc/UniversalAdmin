@@ -65,6 +65,8 @@ suite('schedule', { config: { 'schedule.console-commands': true, 'ranks.rights-v
     await until(() => !server.process, { timeout: 60_000, message: 'the server to go down' })
 
     await server.start()
+    // Right after the start the tasks are still being read.
+    await until(async () => !appearsIn(t('schedule.gui.loading'), await server.query('admin schedule info down')), { message: 'the tasks to be loaded' })
     const info = await server.query('admin schedule info down')
     assert.ok(appearsIn(t('commands.schedule.info-last', ANY, t(`${RESTART}.started`, ANY)), info), info)
     await server.command('admin server cancel', t('server.action.nothing-pending'))

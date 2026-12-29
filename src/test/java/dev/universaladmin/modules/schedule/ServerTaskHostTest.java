@@ -87,7 +87,7 @@ class ServerTaskHostTest {
         Kinds kinds = new Kinds(registry, Logger.getLogger("server-task-host-test"));
         ScheduleTexts texts = new ScheduleTexts(messages, kinds, () -> "en_US");
         host = new ServerTaskHost(actions, new InGameNotificationService(mock(StatusToggleRegistry.class), messages),
-                messages, network, new TaskRules(kinds, texts, network), texts);
+                messages, network, new TaskRules(kinds, texts, network, false), texts);
     }
 
     @AfterEach
