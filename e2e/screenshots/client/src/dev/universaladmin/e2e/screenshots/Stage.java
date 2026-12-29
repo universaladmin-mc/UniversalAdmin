@@ -239,7 +239,7 @@ public final class Stage {
         if (where.has("slot")) {
             AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) client.gui.screen();
             Slot slot = screen.getMenu().slots.get(where.get("slot").getAsInt());
-            x = number(AbstractContainerScreen.class, screen, "leftPos") + slot.x + 8;
+            x = number(AbstractContainerScreen.class, screen, "leftPos") + slot.x + 8 + (where.has("aside") ? where.get("aside").getAsInt() : 0);
             y = number(AbstractContainerScreen.class, screen, "topPos") + slot.y + 8;
         } else {
             x = where.get("x").getAsDouble();

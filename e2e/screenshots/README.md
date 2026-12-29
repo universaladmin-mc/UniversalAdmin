@@ -8,14 +8,26 @@ place, light, size and names, so that the galleries look alike.
 ```bash
 cd e2e
 npm ci
-node screenshots/run.mjs --jar ../build/libs/universaladmin-core-2.4.0.jar
-node screenshots/run.mjs universaladmin-tab --jar ../build/libs/universaladmin-core-2.4.0.jar --jars ~/gallery-jars
+node screenshots/run.mjs --jar ../build/libs/universaladmin-core-2.5.0.jar
+node screenshots/run.mjs universaladmin-tab --jar ../build/libs/universaladmin-core-2.5.0.jar --jars ~/gallery-jars
 ```
 
 The first word is the project, a file in `projects/`; without one it is
 UniversalAdmin itself. `--jar` is needed for the others, too, to compile the
 helpers. A run takes two to five minutes and needs 3 GB of free
 memory. Run only one at a time.
+
+| Project | Jars it needs in the folder of `--jars` |
+|---|---|
+| `universaladmin` | - |
+| `universaladmin-more` | -; pictures the gallery does not have, for guides and announcements |
+| `universaladmin-minimotd` | MiniMOTD (`minimotd-paper`), the extension |
+| `universaladmin-placeholders` | PlaceholderAPI, TAB, the extension (`universaladmin-placeholderapi`) |
+| `universaladmin-tab` | TAB, the extension |
+| `universaladmin-vault` | Vault, EssentialsX, the extension |
+| `universaladmin-voicechat` | Simple Voice Chat for the server (`voicechat-bukkit`) and for the client (`voicechat-fabric`), the extension |
+| `universaladmin-worldguard` | WorldEdit (`worldedit-bukkit`), WorldGuard (`worldguard-bukkit`), the extension |
+| `withfriends`, `lightblockcrafting` | The plugin itself; these run without UniversalAdmin |
 
 The pictures (1920×1080) are in `e2e/.server/screenshots/<project>/`, numbered in
 the order of the gallery. `gallery.json` next to them has the title and the
@@ -59,6 +71,7 @@ would end.
   |---|---|
   | `plugins`, `mods` | Names of the jars, on the server and in the client. |
   | `core` | `false`: a server without UniversalAdmin. |
+  | `groups` | `true`: a small plugin stands in for a permission plugin behind Vault (`groups/`). It reads groups and prefixes from its `config.yml`. |
   | `config`, `properties` | Values for UniversalAdmin's `config.yml` and the `server.properties`. |
   | `history` | `true`: the server has some weeks behind it (reports, punishments, notes). |
   | `before(server)` | Before the first start, for configuration files. |
@@ -73,6 +86,12 @@ would end.
 - In every menu the mouse is on something that explains the picture. Choose it
   so that its text falls beside the menu or on empty places. The game puts it
   on the right of the mouse, or on the left if there is no room.
+- A picture can also be taken from outside: `client.servers(name)` leaves the
+  server and shows it in the list of servers, and a ban ends on the screen that
+  tells the player. The next picture joins again on its own. Give back what
+  would keep the client out (a ban, maintenance) in a `finally`.
+- `server-icon.png` - the icon of the server in that list, cut out of one of
+  the pictures.
 - `content.mjs` - the world, who is there and what has happened.
 - `shots.mjs` - what a picture can use, and how each one starts.
 - `client/` - runs inside the client: starts it hidden and follows orders such

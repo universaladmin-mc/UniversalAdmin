@@ -43,6 +43,8 @@ function tools (server, client, name, keep) {
     list: async () => {
       await equip(server)
       await server.query(`gamemode creative ${VIEWER}`)
+      // Without it there is no list either.
+      await client.hud(true)
       await client.ask({ do: 'slot', slot: 5 })
       // Until everybody is where they belong, and the name of the item in the hand is gone.
       await sleep(3_000)

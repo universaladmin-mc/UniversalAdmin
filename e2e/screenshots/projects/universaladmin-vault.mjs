@@ -18,6 +18,9 @@ const GROUPS = {
   prefixes: { owner: '&4[Owner]', moderator: '&9[Mod]', helper: '&b[Helper]', builder: '&2[Builder]', 'event-team': '&d[Event]', trader: '&6[Trader]', member: '&7[Member]' }
 }
 
+/** EssentialsX has commands with these names, too, and its own would be used instead. */
+const GAME_COMMANDS = ['tp', 'gamemode', 'clear', 'give', 'time', 'weather', 'kill', 'kick', 'ban', 'mute', 'freeze', 'vanish', 'history']
+
 const shots = [
   {
     name: '01-profile',
@@ -75,7 +78,14 @@ export default {
   groups: true,
   async before (server) {
     server.folderFor('plugins/Essentials')
-    server.write('plugins/Essentials/config.yml', 'locale: en\nupdate-check: false\nops-name-color: none\ncurrency-symbol: "$"\ncustom-join-message: none\n')
+    server.write('plugins/Essentials/config.yml', `locale: en
+update-check: false
+ops-name-color: none
+currency-symbol: "$"
+custom-join-message: none
+# The stage is set with the game's own commands.
+disabled-commands: [${GAME_COMMANDS.join(', ')}]
+`)
     server.folderFor('plugins/E2EGroups')
     server.write('plugins/E2EGroups/config.yml', JSON.stringify(GROUPS, null, 2))
   },
