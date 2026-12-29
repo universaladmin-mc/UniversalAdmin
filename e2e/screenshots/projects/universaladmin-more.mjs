@@ -16,9 +16,9 @@ const shots = [
   {
     name: '02-ranks',
     async take ({ path, client, shot }) {
-      await path(['Ranks', 'rank'])
-      await client.hover('Finley')
-      await shot('Ranks for the team', 'Give helpers and moderators their permissions without another plugin.')
+      await path(['Staff & rights', 'Ranks', 'rank'])
+      await client.hover('Moderator')
+      await shot('Ranks for the team', 'Helper, moderator, admin: what each of them may do, and how to give somebody a rank.')
     }
   },
   {
@@ -68,7 +68,7 @@ const shots = [
     name: '07-gamerules',
     async take ({ path, client, shot }) {
       await path('Worlds', 'world', ['Gamerules', 'Game rules'])
-      await client.hover('keep_inventory')
+      await client.hover('Keep inventory')
       await shot('Gamerules per world', 'Every gamerule of a world, changed with a click.')
     }
   },
@@ -85,9 +85,9 @@ const shots = [
     name: '09-settings',
     async take ({ menu, client, shot }) {
       await menu('/admin settings', 'Settings')
-      await client.click('moderation')
-      await client.screen('moderation')
-      await client.hover('Vanish after rejoining', 'rejoin')
+      await client.click('Vanish & staff mode')
+      await client.screen('Vanish')
+      await client.hover('Still in vanish after coming back', 'rejoin')
       await shot('Settings in the game', 'Change everything without touching a file, each setting with its explanation.')
     }
   },

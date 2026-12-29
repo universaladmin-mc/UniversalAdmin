@@ -9,7 +9,7 @@ const shots = [
     name: '01-main-menu',
     async take ({ menu, client, shot }) {
       await menu('/admin', 'UniversalAdmin')
-      await client.hover('Moderation')
+      await client.hover('Inventory backups')
       await shot('Everything in one menu', 'Type /admin to get to players, moderation, reports, worlds, the server and the settings.', { featured: true })
     }
   },
