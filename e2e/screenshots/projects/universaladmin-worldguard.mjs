@@ -55,7 +55,7 @@ const shots = [
     async take ({ menu, client, shot }) {
       await menu('/admin player TomTom42', 'TomTom42')
       await client.hover('Region:')
-      await shot('Why can\'t I build here?', 'The profile of a player tells which region they are in and what they may not do there.', { featured: true })
+      await shot('Why can\'t I build?', 'The profile of a player tells which region they are in and what they may not do there.', { featured: true })
     }
   },
   {
@@ -65,7 +65,7 @@ const shots = [
       await client.click('Region:')
       await client.screen('TomTom42: regions')
       await client.hover('Open chests')
-      await shot('The reason behind it', 'Every yes and every no comes with the region and the flag that decides, one click away from being changed.')
+      await shot('The reason behind it', 'No chests for TomTom42, because the region market has chest-access on deny. One click opens the region.')
     }
   },
   {
@@ -75,7 +75,7 @@ const shots = [
       await client.click('world')
       await client.screen('Regions in world')
       await client.hover('market')
-      await shot('All regions of a world', 'Browse the regions or search for a part of the name, without typing a command.')
+      await shot('All regions of a world', 'The regions of a world in one list, each with its size, priority, owners and what it inherits from.')
     }
   },
   {
@@ -103,8 +103,8 @@ const shots = [
       await menu('/admin region market', 'Region market')
       await client.click('Delete the region')
       await client.screen('Delete region')
-      await client.hover(11)
-      await shot('Asked before deleting', 'What goes with a region and which others inherit from it, before anything happens.')
+      await client.hover(12)
+      await shot('Asked before deleting', 'What goes with the region and how many others inherit from it, before anything happens.')
     }
   }
 ]
