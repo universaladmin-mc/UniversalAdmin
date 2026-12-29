@@ -160,6 +160,8 @@ class StaffModeServiceTest {
             mainThread.remove().run();
         }
 
+        // Right after joining on a slow database: nobody switched anything, so "still switching" would be puzzling.
+        assertEquals(EntryOutcome.RECOVERING, service.enter(player).join());
         finish(recovering);
 
         assertFalse(service.isRecovering(id));

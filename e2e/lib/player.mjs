@@ -115,12 +115,12 @@ export class Player {
    */
   async enterStaffMode () {
     const entered = t('moderation.result.staffmode-enter')
-    const busy = t('moderation.action.staffmode-busy')
+    const checking = t('moderation.action.staffmode-recovering')
     const start = this.now()
     await until(async () => {
       const since = this.now()
       this.say('/staff')
-      await until(() => this.saw(entered, since) || this.saw(busy, since), { message: 'an answer to /staff' })
+      await until(() => this.saw(entered, since) || this.saw(checking, since), { message: 'an answer to /staff' })
       return this.saw(entered, since) || sleep(500)
     }, { message: () => `${this.name} to be in staff mode. Since then:\n${this.transcript(start)}` })
   }

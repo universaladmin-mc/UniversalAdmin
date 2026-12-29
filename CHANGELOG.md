@@ -68,6 +68,8 @@ There is a doctor in the house.
   [Every character](docs/user/database.md#every-character).
 - A wrong link or a broken tag in a text could replace a whole ban, kick,
   maintenance or whitelist screen with an error.
+- `/staff` right after joining on a slow database said staff mode was "still
+  switching"; now it says that your inventory is still being checked.
 - The punishment list showed the address of imported IP bans to staff without
   `universaladmin.players.ip`.
 
