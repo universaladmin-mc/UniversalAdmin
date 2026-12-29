@@ -264,8 +264,6 @@ suite('menus', ({ server, scenario }) => {
   scenario('an extension whose button throws does not take the profile away, and is in the log once', async () => {
     const admin = await server.join('BrokenAdmin', { op: true })
     await server.join('BrokenGuest')
-    const since = server.log.length
-    const said = part => server.log.slice(since).filter(({ text }) => text.includes(`Profile button e2e:broken-${part} failed`)).length
     // Both places for extensions on a profile are taken by one that throws, the third is not there at all.
     for (const part of ['visible', 'icon', 'click']) assert.equal(await server.query(`e2e broken ${part}`), '')
     try {
@@ -279,10 +277,15 @@ suite('menus', ({ server, scenario }) => {
       const clicked = admin.now()
       await admin.menu.click('Broken click')
       await admin.sees(t('gui.broken.click'), { since: clicked })
-      assert.deepEqual(['visible', 'icon', 'click'].map(said), [1, 1, 1])
     } finally {
       for (const part of ['visible', 'icon', 'click']) await server.query(`e2e broken ${part} off`)
     }
+    // Only now: a command's answer comes after everything that was logged before it.
+    const logged = server.takeProblems()
+    for (const part of ['visible', 'icon', 'click']) {
+      assert.equal(logged.filter(text => text.includes(`Profile button e2e:broken-${part} failed`)).length, 1, `the warning about "${part}"`)
+    }
+    assert.equal(logged.length, 3, logged.join('\n'))
   })
 
   // Later versions leave a menu open when its player is teleported: there this would prove nothing.
