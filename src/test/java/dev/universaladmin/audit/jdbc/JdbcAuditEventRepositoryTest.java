@@ -206,11 +206,11 @@ class JdbcAuditEventRepositoryTest {
     }
 
     @Test
-    void aPageFarBehindTheEndIsEmpty(@TempDir Path dir) throws Exception {
+    void aPageFarBehindTheEndIsEmptyAndNotTheFirstOne(@TempDir Path dir) throws Exception {
         JdbcAuditEventRepository repository = repository(dir, "far.db");
         repository.save(entry("players", Source.COMMAND, true)).join();
 
-        assertTrue(repository.query(AuditQuery.builder().pageSize(45).page(Integer.MAX_VALUE).build()).join().items().isEmpty());
+        assertTrue(repository.query(AuditQuery.builder().pageSize(10).page(Integer.MAX_VALUE).build()).join().items().isEmpty());
     }
 
     /** MySQL answers "Data too long for column" and the entry is gone. */
