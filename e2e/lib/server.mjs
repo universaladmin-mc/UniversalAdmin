@@ -158,6 +158,8 @@ export class Server {
   // --- Running ---------------------------------------------------------------
 
   async start () {
+    // A second one in the same folder would leave the first behind, and nothing would stop it any more.
+    if (this.process) throw new Error(`${this.name} is running already`)
     this.port = await freePort()
     this.write('server.properties',
       Object.entries({ ...this.properties, 'server-port': this.port }).map(([key, value]) => `${key}=${value}\n`).join(''))

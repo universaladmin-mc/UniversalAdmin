@@ -59,7 +59,8 @@ final class StopForm {
             return text("server.gui.stop.shutdown-note");
         }
         RestartScript script = ctx.restartScript();
-        return script.exists() ? text("server.gui.stop.restart-note") : text("server.task.restart.no-script", script.script());
+        return script.exists() ? text("server.gui.stop.restart-note")
+                : text("server.task.restart.no-script", script.script(), script.configuredIn());
     }
 
     /** The usual times and the length of the configured countdown, which is the one chosen at first. */

@@ -46,7 +46,7 @@ Good to know:
 
 - **Login behind a proxy:** with Velocity forwarding and its secret
   (`config/paper-global.yml`) only players from your proxy get in, and the line
-  is green. In BungeeCord mode (`spigot.yml`) the server believes whoever
+  is green. In [BungeeCord mode](network.md#1-the-proxy) the server believes whoever
   connects. Somebody who reaches its port without the proxy can be any
   operator. The doctor cannot see your firewall, so this line stays yellow,
   unless [BungeeGuard](https://github.com/lucko/BungeeGuard) is running or

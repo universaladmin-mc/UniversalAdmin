@@ -52,8 +52,12 @@ proxies:
     secret: '<the content of the proxy's forwarding.secret>'
 ```
 
-(BungeeCord: `settings.bungeecord: true` in `spigot.yml` instead.) Real IP
-addresses and UUIDs then reach the servers - IP bans need that.
+With BungeeCord it is BungeeCord mode instead: `settings.bungeecord: true` in
+`spigot.yml`, since Paper 26.4 `proxies.bungee-cord.enabled: true` in
+`config/paper-global.yml`. (That version moves the settings of an existing
+`spigot.yml` there by itself, and ignores the file from then on.)
+
+Real IP addresses and UUIDs then reach the servers - IP bans need that.
 
 **With BungeeCord, close the ports of the Paper servers** for everybody but the
 proxy, in the firewall. In this mode a server believes whoever connects, so

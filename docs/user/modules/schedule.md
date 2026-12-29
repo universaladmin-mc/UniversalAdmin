@@ -145,7 +145,9 @@ is no second restart: the task counts as [failed](#when-a-task-fails), and
 staff are told.
 
 **Does your server start again by itself?** Paper starts a new server only
-with a restart script (`settings.restart-script` in `spigot.yml`). Without
+with a restart script, usually `./start.sh`. Another one is set with
+`settings.restart-script` in `spigot.yml`, since Paper 26.4 with
+`watchdog.restart-script` in `config/paper-global.yml`. Without
 one, a restart is a stop, and your host or your start script has to start the
 server again - most hosts do. The form and the task's page say so when there
 is no script.
