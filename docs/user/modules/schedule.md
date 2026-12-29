@@ -28,7 +28,7 @@ happen?* and *When?*
 | **Restart**, **Stop** | At the planned time, after a countdown with your own warnings, such as `15m, 5m, 1m, 10s` |
 | **Maintenance** | On (and kick players without access) or off - usually two tasks |
 | **Clear chat** | As with `/admin chat clear`: staff keep their history |
-| **Clean up** | Dropped items; items, experience orbs and arrows; monsters; or both - in one world or all. Named and leashed ones and `performance.entity-clear.protected-types` always stay, and so do bosses and monsters that never come back (shulkers, elder guardians, piglin brutes, evokers, vindicators). Animals, boats, minecarts and holograms are no choice: nobody looks before a scheduled clean-up. Players can be warned before. |
+| **Clean up** | Dropped items; items, experience orbs and arrows; monsters; or both - in one world or all. Named and leashed ones and `performance.entity-clear.protected-types` always stay, and so do bosses, monsters that never come back (shulkers, elder guardians, piglin brutes, evokers, vindicators) or would never disappear on their own, zombie villagers somebody is curing, and items nobody can pick up. Animals, boats, minecarts and holograms are no choice: nobody looks before a scheduled clean-up. Players can be warned before. |
 | **World settings** | Time, weather, difficulty - in one world or all |
 | **Console commands** | Up to 20 commands. Off until you allow them, see [below](#console-commands). |
 
@@ -45,7 +45,10 @@ Vanished staff do not count.
 ## When
 
 - **Again and again** - every so many minutes or hours, up to 24 hours,
-  counted from midnight: every 30 minutes is 00:00, 00:30, 01:00 ...
+  counted from midnight: every 30 minutes is 00:00, 00:30, 01:00 ... An
+  interval that does not divide the day starts over at midnight: every 5
+  hours is 00:00, 05:00, 10:00, 15:00, 20:00 and 00:00 again. If that last
+  gap is too short for the task, the form says so.
 - **Every day** at one or more times
 - **On certain weekdays** at one or more times
 - **Once** on a date at a time
@@ -65,6 +68,9 @@ one that exists twice in autumn runs once.
 **Runs are not made up for.** If the server was off at 04:00, the restart of
 that night is simply left out. A task planned **once** still runs when the
 server comes back within five minutes; after that it is marked as missed.
+Restart and stop are never made up for, and none is due in the first five
+minutes after a start: a server that comes back at 03:59 does not go down
+again at 04:00.
 
 ## The page of a task
 
@@ -75,12 +81,20 @@ how that went - with the reason if it failed. From there:
   the list)
 - **Run now** - once, right away; the plan stays as it is. A restart starts
   its countdown.
-- **Skip the next run** - for example tonight's restart, only this time
+- **Skip the next run** - for example tonight's restart, only this time. The
+  answer names the run that comes instead; skip again to leave that one out,
+  too. This goes up to 60 days ahead - for longer, switch the task off.
 - **Postpone** - by 30 minutes or an hour, only the next run
 - **What happens**, **When it happens** - the two forms again
 - **Delete** - after a confirmation
 
-A task that fails never stops the others.
+A task that is changed while its countdown is running stops that countdown
+and starts it again by its new settings: tonight's run is not lost. Switched
+off or deleted, it stops at once.
+
+If a run takes longer than the time to the next one - a backup every hour that
+needs 70 minutes - the next one is left out. A task that fails never stops the
+others.
 
 ## Restarts
 
@@ -140,13 +154,19 @@ changed in the menu only.
 | Node | Default | Meaning |
 |---|---|---|
 | `universaladmin.schedule.view` | op | See the tasks |
-| `universaladmin.schedule.manage` | op | Switch off, delete, skip and postpone tasks; the message about a coming restart |
+| `universaladmin.schedule.manage` | op | Switch off, delete and skip tasks, everything else together with the permission below; the message about a coming restart |
 | `universaladmin.schedule.commands` | op | Tasks that run console commands (also needs the setting) |
 
-Creating, changing, switching on and running a task also needs the
-permission for what it does - for a restart `universaladmin.server.restart`,
-for a clean-up `universaladmin.performance.entity-clear` and so on. The
-schedule is no way around a permission somebody does not have.
+Creating, changing, switching on, postponing and running a task also needs
+the permission for what it does - for a restart
+`universaladmin.server.restart`, for a clean-up
+`universaladmin.performance.entity-clear` and so on. The schedule is no way
+around a permission somebody does not have. Stopping something - skip, switch
+off, delete - needs only `manage`.
+
+**A task belongs to the server, not to whoever created it.** It goes on when
+that person loses the permission or leaves the team; the task's page says who
+it was. Look through the list when someone leaves.
 
 ## Settings
 
@@ -166,9 +186,12 @@ With [network mode](../network.md) a task belongs to **one server** or to
 
 - A task for every server runs once on each of them. An announcement reaches
   the players of that server, so nobody reads it twice.
-- Skipping and postponing count for the server you are on - the lobby can
-  restart while the event server waits. To change it everywhere, edit the
-  task or switch it off.
+- **Run now**, skipping and postponing count for the server you are on - the
+  lobby can restart while the event server waits. The buttons say so. To
+  change it everywhere, edit the task or switch it off.
+- A server without `network.server-name` learns its name from the proxy when
+  the first player joins, and remembers it. Until it knows it for the first
+  time, tasks for one server wait, and the menu says why.
 - Tasks can be changed from any server; the others take it over within
   seconds.
 - Set the same `schedule.time-zone` on every server.

@@ -141,7 +141,7 @@ A backup that was restored before needs `confirm` at the end. Details:
 | `/admin schedule run <task>` | - | `schedule.manage` + the permission of what it does | Run it now |
 | `/admin schedule enable\|disable <task>` | - | `schedule.manage`; `enable` also the permission of what it does | Switch a task on or off |
 | `/admin schedule skip <task>` | - | `schedule.manage` | Leave out the next run, or stop its countdown |
-| `/admin schedule postpone <task> <time>` | - | `schedule.manage` | Move the next run, e.g. `30m` |
+| `/admin schedule postpone <task> <time>` | - | `schedule.manage` + the permission of what it does | Move the next run, e.g. `30m` |
 | `/admin schedule delete <task> confirm` | - | `schedule.manage` | Delete a task |
 
 Tasks are created in the menu. Details: [Schedule](modules/schedule.md).

@@ -38,12 +38,31 @@ happen twice, and a network of servers sharing one database.
 - **The planned time is stored before the run begins** (`last_planned`). The
   next run is always later than that, so a restart in the middle of a
   countdown, a crash or a clock set back by a minute never repeats a run. A
-  planned time that lies further ahead than the plan can explain - a clock
+  planned time that lies further ahead than a countdown is long - a clock
   that was wrong - is ignored.
+- **What staff is told is what happens.** After skipping or postponing, no
+  run is earlier than the answer said, however often and in which order it is
+  done; a test tries random sequences. Skipped times therefore have one
+  generous limit for every plan (60 days) instead of one taken from the
+  interval, which forgot the first of two skipped runs. What goes beyond it
+  is refused with the reason.
 - **No catching up.** A run more than a minute late is left out; "once" is
   allowed five minutes, also across a downtime, and is marked as missed
   after that. Restarting at noon because the server was off at 04:00 is
-  never what anyone wanted.
+  never what anyone wanted. What stops the server (`TaskKind#stopsServer`)
+  has not even those five minutes, and is not due in the first five minutes
+  after a start.
+- **One run of a task at a time.** A run that is due while the last one is
+  still going on is left out. A countdown that never says it is over is given
+  up five minutes after its moment, any other run after a day - a kind with a
+  mistake costs its own runs, not the task forever.
+- **A change during the countdown moves tonight's run, it does not drop it.**
+  The state before the run began is kept until the countdown is over; an
+  edited task is planned again from there. Switching off and deleting stop
+  the countdown first and store afterwards: a database that hangs must not
+  restart the server somebody just told to stay up. Changes of one task are
+  stored one after the other, and a task another server deleted is reported
+  as gone instead of coming back.
 - **A restart happens at the planned time**; the countdown begins as much
   earlier as its first warning. Restart and stop use the Server module's
   countdown (`ServerLifecycleService`), which now takes its own warnings and
@@ -74,8 +93,14 @@ happen twice, and a network of servers sharing one database.
   take livestock, chest minecarts and holograms.
 - **No detour around permissions.** Creating, changing, switching on and
   running a task needs `schedule.manage` and the permissions its kind names
-  for these options (`TaskKind#permissions`). Stopping things - switching off, deleting, skipping, postponing -
-  needs only `schedule.manage`.
+  for these options (`TaskKind#permissions`, which has no default: a kind
+  that forgot it would be a way around them). So does postponing: the restart
+  of 04:00 at 20:00 is another restart. Stopping things - switching off,
+  deleting, skipping - needs only `schedule.manage`. Staff is asked at that
+  moment, not at every run: a task goes on when its creator leaves.
+- **Kinds come from extensions, so the schedule asks them through `Kinds`.**
+  Every answer that is missing or an exception is replaced by one that does
+  no harm and logged once, not every second.
 - **Console commands are off** until `schedule.console-commands` is set in
   config.yml. The setting is sensitive: the menu shows it but cannot change
   it, so nobody can go from "may edit settings" to "has the console". It is
@@ -90,6 +115,9 @@ happen twice, and a network of servers sharing one database.
   the message is lost.
 - **Skip and postpone are per server**, because the countdown they belong to
   is. Editing or switching off a task is for all.
+- **The state belongs to the server's name**, so a server has to know it from
+  the start: `NetworkService` keeps the name the proxy told, together with
+  the port - a copied server folder on another port does not take it over.
 - **The tables have a numbering of their own** (`Migration#namespace()` is
   `core:schedule`, versions from 1), like those of an extension. A migration
   that fails takes the schedule with it, not the plugin.
@@ -105,6 +133,8 @@ happen twice, and a network of servers sharing one database.
   network-wide task at different moments. The documentation says to set the
   same zone.
 - Intervals that do not divide a day (every 5 hours) start over at midnight.
+  The shortest gap a plan is checked for is the one before midnight: "every 61
+  minutes" is refused for a restart, 23:23 and 00:00 being 37 minutes apart.
 - `ServerLifecycleService#schedule` has a second form with a duration, own
   warnings and a listener; a cancelled countdown is reported to whoever
   started it.

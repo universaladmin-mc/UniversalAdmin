@@ -204,11 +204,13 @@ public final class TicketsModule implements Module {
   player carries is theirs, or the tools of staff mode.
 - Scheduled tasks (2.4): register a `TaskKind` with
   `context.registerTaskKind(...)`, and staff can plan it like a restart or an
-  announcement. You supply an id, a name, an icon, a sentence for the menu
+  announcement. You supply an id, a name, an icon, a sentence for the menu,
+  the `permissions` staff needs to plan it - `start.run(...)` asks for none -
   and `start(TaskStart)`, which runs your action with `start.run(...)` as
-  UniversalAdmin itself; `form`, `read` and `check` if it has options,
-  `permissions` for what it takes to plan it. Name your form fields as you
-  like, except that `task_` is taken. Never change the id or the names of the
+  UniversalAdmin itself; `form`, `read` and `check` if it has options. If it
+  is announced first, `lead` says how long that takes; if the server goes
+  down with it, say so with `stopsServer`. Name your form fields as you like,
+  except that `task_` is taken. Never change the id or the names of the
   options: they are stored with every task. The example extension has one.
 - `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
   in a later version. From 2.0 on the API has the version of UniversalAdmin.
