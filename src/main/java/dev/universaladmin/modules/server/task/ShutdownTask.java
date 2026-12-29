@@ -71,7 +71,7 @@ public final class ShutdownTask extends CoreTaskKind {
     public void form(GuiForm.Builder form, TaskOptions values) {
         form.message(text(section + ".hint"));
         if (restart && !script.exists()) {
-            form.message(text("server.task.restart.no-script", script.script()));
+            form.message(text("server.task.restart.no-script", script.script(), script.configuredIn()));
         }
         form.text(WARNINGS, text("server.task.warnings"), values.text(WARNINGS), 128);
     }
@@ -102,7 +102,8 @@ public final class ShutdownTask extends CoreTaskKind {
     @Override
     public List<Component> details(TaskOptions options) {
         return !restart || script.exists() ? List.of()
-                : List.of(text("server.task.restart.no-script-1"), text("server.task.restart.no-script-2", script.script()));
+                : List.of(text("server.task.restart.no-script-1"),
+                        text("server.task.restart.no-script-2", script.script(), script.configuredIn()));
     }
 
     // --- Rules ----------------------------------------------------------------------------

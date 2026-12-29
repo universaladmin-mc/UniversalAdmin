@@ -47,7 +47,7 @@ final class ProxyChannel implements PluginMessageListener {
         this.plugin = plugin;
         this.logger = logger;
         // Where the server was started - not Bukkit.getWorldContainer(), the worlds may be kept elsewhere.
-        this.setup = ProxySetup.read(Path.of("").toAbsolutePath());
+        this.setup = ProxySetup.read(plugin.getServer().getServerConfig().isProxyEnabled(), Path.of("").toAbsolutePath());
     }
 
     /** Whether this server is configured for a proxy (BungeeCord mode or Velocity forwarding). */

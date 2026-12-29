@@ -2,6 +2,7 @@ package dev.universaladmin.network;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+import dev.universaladmin.config.ServerSetting;
 import dev.universaladmin.network.NetworkRepository.MessageRow;
 import dev.universaladmin.network.NetworkRepository.PlayerRow;
 import dev.universaladmin.network.NetworkRepository.ServerRow;
@@ -155,8 +156,10 @@ public final class DefaultNetworkService implements NetworkService {
             return;
         }
         if (!proxy.behindProxy()) {
-            logger.warning("Network mode is on, but this server is not set up for a proxy (spigot.yml bungeecord / "
-                    + "paper-global.yml velocity forwarding) - moving players between servers will not work.");
+            ServerSetting bungeeCord = proxy.setup().bungeeCordSetting();
+            logger.warning(() -> "Network mode is on, but this server is not set up for a proxy (Velocity forwarding in "
+                    + "config/paper-global.yml, or " + bungeeCord.path() + " in " + bungeeCord.file()
+                    + ") - moving players between servers will not work.");
         }
         logger.info(() -> "Network mode: this server is '" + serverName + "'"
                 + (nameConfirmed ? "." : nameKnown ? ", as the proxy called it last time."
