@@ -964,11 +964,13 @@ audit:
         title: "Slow mode"
         text: "{0} set slow mode to {2} (0s is off)"
       chat-staff-message:
-        title: "Staff chat"
+        title: "Message in the staff chat"
         text: "{0} wrote in the staff chat"
       chat-staff-toggle:
-        title: "Staff chat switched"
+        title: "Staff chat"
         text: "{0} switched the staff chat"
+        text-on: "{0} switched the staff chat on"
+        text-off: "{0} switched the staff chat off"
       chat-unlock:
         title: "Chat unlocked"
         text: "{0} unlocked the chat"
@@ -993,6 +995,8 @@ audit:
       moderation-godmode:
         title: "Godmode"
         text: "{0} switched godmode"
+        text-on: "{0} switched godmode on"
+        text-off: "{0} switched godmode off"
       moderation-import:
         title: "Import"
         text: "{0} imported punishments from {2}"
@@ -1008,6 +1012,8 @@ audit:
       moderation-no-collision:
         title: "No collision"
         text: "{0} switched collision"
+        text-on: "{0} cannot be pushed any more"
+        text-off: "{0} can be pushed again"
       moderation-notes-add:
         title: "Note added"
         text: "{0} wrote a note about {2}: {3}"
@@ -1047,12 +1053,14 @@ audit:
       moderation-vanish:
         title: "Vanish"
         text: "{0} switched vanish"
+        text-on: "{0} switched vanish on"
+        text-off: "{0} switched vanish off"
       moderation-warn:
         title: "Warning"
         text: "{0} warned {2}: {3}"
       network-alert:
-        title: "Network alert"
-        text: "{0} sent an alert to the network: {2}"
+        title: "Message to the network"
+        text: "{0} sent a message to the network: {2}"
       network-bring:
         title: "Brought"
         text: "{0} brought {2} to {3}"
@@ -1077,6 +1085,8 @@ audit:
       players-collision-toggle:
         title: "Collision"
         text: "{0} switched collision for {1}"
+        text-on: "{0} switched collision on for {1}"
+        text-off: "{0} switched collision off for {1}"
       players-effects-add:
         title: "Effect given"
         text: "{0} gave {1} {2} {3}"
@@ -1090,7 +1100,7 @@ audit:
         title: "Ender chest edited"
         text: "{0} edited the ender chest of {2} ({3} slots)"
       players-extinguish:
-        title: "Put out"
+        title: "Fire put out"
         text: "{0} put out the fire on {1}"
       players-feed:
         title: "Fed"
@@ -1101,6 +1111,8 @@ audit:
       players-fly-toggle:
         title: "Flight"
         text: "{0} switched flight for {1}"
+        text-on: "{0} let {1} fly"
+        text-off: "{0} stopped {1} from flying"
       players-gamemode:
         title: "Game mode"
         text: "{0} set the game mode of {1} to {2}"
@@ -1113,9 +1125,13 @@ audit:
       players-glow-toggle:
         title: "Glowing"
         text: "{0} switched glowing for {1}"
+        text-on: "{0} made {1} glow"
+        text-off: "{0} made {1} stop glowing"
       players-gravity-toggle:
         title: "Gravity"
         text: "{0} switched gravity for {1}"
+        text-on: "{0} switched gravity on for {1}"
+        text-off: "{0} switched gravity off for {1}"
       players-heal:
         title: "Healed"
         text: "{0} healed {1}"
@@ -1178,7 +1194,7 @@ audit:
         text: "{0} switched maintenance on: {2}"
       server-maintenance-network-allowed-players:
         title: "Network maintenance list"
-        text: "{0} changed who may join the network during maintenance ({2} players)"
+        text: "{0} changed who may join during the network maintenance ({2} players)"
       server-maintenance-network-disable:
         title: "Network maintenance off"
         text: "{0} switched network maintenance off"
@@ -1192,14 +1208,14 @@ audit:
         title: "Restart cancelled"
         text: "{0} cancelled the restart"
       server-shutdown:
-        title: "Shutdown"
+        title: "Server stopped"
         text: "{0} stopped the server: {2}"
       server-shutdown-cancel:
-        title: "Shutdown cancelled"
-        text: "{0} cancelled the shutdown"
+        title: "Stopping cancelled"
+        text: "{0} cancelled stopping the server"
       settings-set:
         title: "Setting changed"
-        text: "{0} changed the setting {2}"
+        text: "{0} changed the setting \"{2}\""
       update-apply:
         title: "Update"
         text: "{0} looked for updates"
@@ -1261,7 +1277,8 @@ audit:
     row:
       entry: "<aqua><bold>Entry"
       details: "<aqua><bold>Details"
-    when: "<dark_gray>{0} · {1}"
+      more: "<light_purple><bold>Show more"
+    when: "<gray>{0} · {1}"
     source:
       gui: "menu"
       command: "command"
@@ -1269,47 +1286,81 @@ audit:
       api: "API"
       extension: "extension"
       system: "automatic"
-    title: "<gold>Audit Log"
-    detail-title: "<gold>Audit Entry"
+    title: "<gold>Audit log"
+    detail-title: "<gold>Audit entry"
     filter:
-      all: "<white>Filter: All"
-      success-only: "<green>Filter: Success only"
-      failures-only: "<red>Filter: Failures only"
-      hint: "Click to cycle"
-      open: "<gold>Filters..."
-      open-hint: "Filter by actor, module, or time range"
-      page-title: "<gold>Audit Log Filters"
-      any: "Any"
-      current: "<gray>Currently: <white>{0}"
-      pick-actor: "<yellow>Filter by Actor"
-      enter-actor: "Enter Actor Name"
-      enter-actor-label: "Type a player name"
-      clear-actor: "<red>Clear Actor Filter"
-      actor-not-found: "<red>No player with that name has ever been on this server."
-      pick-module: "<yellow>Filter by Module"
-      clear-module: "<red>Clear Module Filter"
-      clear-time: "<red>Clear Time Range"
+      open: "<gold>Filter..."
+      open-hint: "<gray>By person, area or day"
+      page-title: "<gold>Filter the audit log"
       time:
-        last-hour: "<aqua>Last Hour"
-        last-24h: "<aqua>Last 24 Hours"
-        last-7d: "<aqua>Last 7 Days"
-        all-time: "<aqua>All Time"
+        today: "<white>Today"
+        yesterday: "<white>Yesterday"
+        week: "<white>Last 7 days"
+        all: "<white>All of it"
+      open-hint-active: "<gray>Click to change it"
+      active: "<gold>Filter: <white>{0}"
+      part: "<gray>- {0}"
+      clear: "<yellow>Reset the filter"
+      not-set: "<gray>No filter is set."
+      row:
+        who: "<aqua><bold>Who"
+        whom: "<aqua><bold>To whom"
+        what: "<light_purple><bold>What"
+        when: "<yellow><bold>When"
+      who: "<white>By {0}"
+      who-all: "<white>By everybody"
+      who-title: "Who did it?"
+      whom: "<white>To {0}"
+      whom-all: "<white>To everybody"
+      whom-title: "To whom was it done?"
+      type-hint: "<gray>Click to enter a name"
+      name: "Player name"
+      nobody: "<red>Nobody called <white>{0}</white> has ever been here."
+      online: "<white>Somebody who is online"
+      myself: "<white>Myself"
+      everything: "<yellow>All again"
+      area-all: "<white>All areas"
+      area-title: "<gold>Which area?"
+      only-failures: "<white>Only what failed"
+      only-failures-hint: "<gray>What somebody tried but could not do, a ban without the right for it, say."
+      by: "by {0}"
+      about: "to {0}"
+      during:
+        today: "today"
+        yesterday: "yesterday"
+        week: "last 7 days"
+      failures: "only what failed"
     field:
-      actor: "<gray>Actor"
-      action: "<gray>Action"
-      module: "<gray>Module"
-      target: "<gray>Target"
-      time: "<gray>Time"
-      source: "<gray>Source"
+      actor: "<white>By {0}"
+      target: "<white>About: {0}"
+      time: "<white>{0}"
+      source: "<gray>Through: <white>{0}"
       result: "<gray>Result"
-      reason: "<gray>Reason"
-      old-new: "<gray>Old -> New"
-      location: "<gray>Location"
-      metadata: "<gray>Metadata"
-      correlation-id: "<gray>Correlation ID"
+      reason: "<gold>Reason"
+      location: "<gold>Place"
+      metadata: "<gold>Also stored"
+      correlation-id: "<gold>Request number"
+      before: "<gold>Before"
+      after: "<gold>After"
     result:
-      success: "<green>Success"
-      failure: "<red>Failure"
+      success: "<green>Worked"
+      failure: "<red>Failed"
+    more:
+      by: "<white>Everything by {0}"
+      about: "<white>Everything done to {0}"
+      area: "<white>Everything in this area: {0}"
+    no-details: "<gray>Nothing more is stored"
+    failed: "<red>Failed: {0}"
+    change: "<white>{0}"
+    on-server: "<gray>Server: <white>{0}"
+    page: "<gray>Page {0}"
+    empty: "<gray>Nothing recorded yet"
+    empty-hint: "<gray>What the team does from now on is listed here."
+    empty-filtered: "<gray>Nothing found"
+    empty-filtered-hint: "<gray>Nobody did anything that fits the filter. Reset it in the bottom left."
+  value:
+    until: "until {0}"
+    permanent: "permanently"
 
 gui:
   welcome:

@@ -961,11 +961,13 @@ audit:
         title: "Langsamer Modus"
         text: "{0} hat den langsamen Modus auf {2} gestellt (0s ist aus)"
       chat-staff-message:
-        title: "Staff-Chat"
+        title: "Nachricht im Staff-Chat"
         text: "{0} hat in den Staff-Chat geschrieben"
       chat-staff-toggle:
-        title: "Staff-Chat umgeschaltet"
+        title: "Staff-Chat"
         text: "{0} hat den Staff-Chat umgeschaltet"
+        text-on: "{0} hat den Staff-Chat eingeschaltet"
+        text-off: "{0} hat den Staff-Chat ausgeschaltet"
       chat-unlock:
         title: "Chat entsperrt"
         text: "{0} hat den Chat entsperrt"
@@ -990,6 +992,8 @@ audit:
       moderation-godmode:
         title: "Godmode"
         text: "{0} hat Godmode umgeschaltet"
+        text-on: "{0} hat Godmode eingeschaltet"
+        text-off: "{0} hat Godmode ausgeschaltet"
       moderation-import:
         title: "Import"
         text: "{0} hat Strafen aus {2} importiert"
@@ -1005,6 +1009,8 @@ audit:
       moderation-no-collision:
         title: "Keine Kollision"
         text: "{0} hat die Kollision umgeschaltet"
+        text-on: "{0} lässt sich nicht mehr schubsen"
+        text-off: "{0} lässt sich wieder schubsen"
       moderation-notes-add:
         title: "Notiz geschrieben"
         text: "{0} hat eine Notiz zu {2} geschrieben: {3}"
@@ -1044,12 +1050,14 @@ audit:
       moderation-vanish:
         title: "Vanish"
         text: "{0} hat Vanish umgeschaltet"
+        text-on: "{0} hat Vanish eingeschaltet"
+        text-off: "{0} hat Vanish ausgeschaltet"
       moderation-warn:
         title: "Verwarnung"
         text: "{0} hat {2} verwarnt: {3}"
       network-alert:
-        title: "Netzwerk-Meldung"
-        text: "{0} hat eine Meldung ans Netzwerk geschickt: {2}"
+        title: "Nachricht ans Netzwerk"
+        text: "{0} hat eine Nachricht ans Netzwerk geschickt: {2}"
       network-bring:
         title: "Geholt"
         text: "{0} hat {2} nach {3} geholt"
@@ -1074,6 +1082,8 @@ audit:
       players-collision-toggle:
         title: "Kollision"
         text: "{0} hat die Kollision von {1} umgeschaltet"
+        text-on: "{0} hat die Kollision von {1} eingeschaltet"
+        text-off: "{0} hat die Kollision von {1} ausgeschaltet"
       players-effects-add:
         title: "Effekt gegeben"
         text: "{0} hat {1} {2} {3} gegeben"
@@ -1087,7 +1097,7 @@ audit:
         title: "Endertruhe bearbeitet"
         text: "{0} hat die Endertruhe von {2} bearbeitet ({3} Plätze)"
       players-extinguish:
-        title: "Gelöscht"
+        title: "Feuer gelöscht"
         text: "{0} hat das Feuer an {1} gelöscht"
       players-feed:
         title: "Gesättigt"
@@ -1098,6 +1108,8 @@ audit:
       players-fly-toggle:
         title: "Fliegen"
         text: "{0} hat das Fliegen für {1} umgeschaltet"
+        text-on: "{0} hat {1} das Fliegen erlaubt"
+        text-off: "{0} hat {1} das Fliegen genommen"
       players-gamemode:
         title: "Spielmodus"
         text: "{0} hat den Spielmodus von {1} auf {2} gesetzt"
@@ -1110,9 +1122,13 @@ audit:
       players-glow-toggle:
         title: "Leuchten"
         text: "{0} hat das Leuchten von {1} umgeschaltet"
+        text-on: "{0} lässt {1} leuchten"
+        text-off: "{0} lässt {1} nicht mehr leuchten"
       players-gravity-toggle:
         title: "Schwerkraft"
         text: "{0} hat die Schwerkraft von {1} umgeschaltet"
+        text-on: "{0} hat die Schwerkraft von {1} eingeschaltet"
+        text-off: "{0} hat die Schwerkraft von {1} ausgeschaltet"
       players-heal:
         title: "Geheilt"
         text: "{0} hat {1} geheilt"
@@ -1166,7 +1182,7 @@ audit:
         text: "{0} hat allen einen Titel gezeigt: {2}"
       server-maintenance-allowed-players:
         title: "Wartungsliste"
-        text: "{0} hat geändert, wer während der Wartung joinen darf ({2} Spieler)"
+        text: "{0} hat geändert, wer während der Wartung beitreten darf ({2} Spieler)"
       server-maintenance-disable:
         title: "Wartung aus"
         text: "{0} hat die Wartung ausgeschaltet"
@@ -1175,7 +1191,7 @@ audit:
         text: "{0} hat die Wartung eingeschaltet: {2}"
       server-maintenance-network-allowed-players:
         title: "Netzwerk-Wartungsliste"
-        text: "{0} hat geändert, wer während der Netzwerk-Wartung joinen darf ({2} Spieler)"
+        text: "{0} hat geändert, wer während der Netzwerk-Wartung beitreten darf ({2} Spieler)"
       server-maintenance-network-disable:
         title: "Netzwerk-Wartung aus"
         text: "{0} hat die Netzwerk-Wartung ausgeschaltet"
@@ -1189,14 +1205,14 @@ audit:
         title: "Neustart abgebrochen"
         text: "{0} hat den Neustart abgebrochen"
       server-shutdown:
-        title: "Shutdown"
+        title: "Server gestoppt"
         text: "{0} hat den Server gestoppt: {2}"
       server-shutdown-cancel:
-        title: "Shutdown abgebrochen"
-        text: "{0} hat den Shutdown abgebrochen"
+        title: "Stoppen abgebrochen"
+        text: "{0} hat das Stoppen des Servers abgebrochen"
       settings-set:
         title: "Einstellung geändert"
-        text: "{0} hat die Einstellung {2} geändert"
+        text: "{0} hat die Einstellung \"{2}\" geändert"
       update-apply:
         title: "Update"
         text: "{0} hat nach Updates gesucht"
@@ -1258,7 +1274,8 @@ audit:
     row:
       entry: "<aqua><bold>Eintrag"
       details: "<aqua><bold>Genauer"
-    when: "<dark_gray>{0} · {1}"
+      more: "<light_purple><bold>Mehr davon"
+    when: "<gray>{0} · {1}"
     source:
       gui: "Menü"
       command: "Befehl"
@@ -1266,47 +1283,81 @@ audit:
       api: "API"
       extension: "Erweiterung"
       system: "automatisch"
-    title: "<gold>Audit-Log"
-    detail-title: "<gold>Audit-Eintrag"
+    title: "<gold>Protokoll"
+    detail-title: "<gold>Eintrag im Protokoll"
     filter:
-      all: "<white>Filter: Alle"
-      success-only: "<green>Filter: Nur Erfolge"
-      failures-only: "<red>Filter: Nur Fehlschläge"
-      hint: "Klicken zum Wechseln"
       open: "<gold>Filter..."
-      open-hint: "Nach Akteur, Modul oder Zeitraum filtern"
-      page-title: "<gold>Audit-Log-Filter"
-      any: "Beliebig"
-      current: "<gray>Aktuell: <white>{0}"
-      pick-actor: "<yellow>Nach Akteur filtern"
-      enter-actor: "Akteur-Namen eingeben"
-      enter-actor-label: "Spielernamen eingeben"
-      clear-actor: "<red>Akteur-Filter entfernen"
-      actor-not-found: "<red>Kein Spieler mit diesem Namen war je auf diesem Server."
-      pick-module: "<yellow>Nach Modul filtern"
-      clear-module: "<red>Modul-Filter entfernen"
-      clear-time: "<red>Zeitraum entfernen"
+      open-hint: "<gray>Nach Person, Bereich oder Tag"
+      page-title: "<gold>Protokoll filtern"
       time:
-        last-hour: "<aqua>Letzte Stunde"
-        last-24h: "<aqua>Letzte 24 Stunden"
-        last-7d: "<aqua>Letzte 7 Tage"
-        all-time: "<aqua>Gesamter Zeitraum"
+        today: "<white>Heute"
+        yesterday: "<white>Gestern"
+        week: "<white>Letzte 7 Tage"
+        all: "<white>Alles"
+      open-hint-active: "<gray>Klicken zum Ändern"
+      active: "<gold>Filter: <white>{0}"
+      part: "<gray>- {0}"
+      clear: "<yellow>Filter aufheben"
+      not-set: "<gray>Hier ist kein Filter gesetzt."
+      row:
+        who: "<aqua><bold>Wer"
+        whom: "<aqua><bold>An wem"
+        what: "<light_purple><bold>Was"
+        when: "<yellow><bold>Wann"
+      who: "<white>Von {0}"
+      who-all: "<white>Von allen"
+      who-title: "Wer hat es getan?"
+      whom: "<white>An {0}"
+      whom-all: "<white>An allen"
+      whom-title: "Wen betrifft es?"
+      type-hint: "<gray>Klicken, um einen Namen einzugeben"
+      name: "Spielername"
+      nobody: "<red>Hier war noch nie jemand namens <white>{0}</white>."
+      online: "<white>Jemand, der online ist"
+      myself: "<white>Ich selbst"
+      everything: "<yellow>Wieder alle"
+      area-all: "<white>Alle Bereiche"
+      area-title: "<gold>Welcher Bereich?"
+      only-failures: "<white>Nur Fehlgeschlagenes"
+      only-failures-hint: "<gray>Was jemand versucht hat, aber nicht konnte, etwa einen Bann ohne das Recht dazu."
+      by: "von {0}"
+      about: "an {0}"
+      during:
+        today: "heute"
+        yesterday: "gestern"
+        week: "letzte 7 Tage"
+      failures: "nur Fehlgeschlagenes"
     field:
-      actor: "<gray>Akteur"
-      action: "<gray>Aktion"
-      module: "<gray>Modul"
-      target: "<gray>Ziel"
-      time: "<gray>Zeitpunkt"
-      source: "<gray>Quelle"
+      actor: "<white>Von {0}"
+      target: "<white>Betrifft: {0}"
+      time: "<white>{0}"
+      source: "<gray>Über: <white>{0}"
       result: "<gray>Ergebnis"
-      reason: "<gray>Grund"
-      old-new: "<gray>Alt -> Neu"
-      location: "<gray>Ort"
-      metadata: "<gray>Metadaten"
-      correlation-id: "<gray>Correlation-ID"
+      reason: "<gold>Grund"
+      location: "<gold>Ort"
+      metadata: "<gold>Außerdem gespeichert"
+      correlation-id: "<gold>Vorgangsnummer"
+      before: "<gold>Vorher"
+      after: "<gold>Nachher"
     result:
-      success: "<green>Erfolg"
-      failure: "<red>Fehlschlag"
+      success: "<green>Hat geklappt"
+      failure: "<red>Fehlgeschlagen"
+    more:
+      by: "<white>Alles von {0}"
+      about: "<white>Alles, was {0} betrifft"
+      area: "<white>Alles aus dem Bereich {0}"
+    no-details: "<gray>Mehr ist nicht gespeichert"
+    failed: "<red>Fehlgeschlagen: {0}"
+    change: "<white>{0}"
+    on-server: "<gray>Server: <white>{0}"
+    page: "<gray>Seite {0}"
+    empty: "<gray>Noch nichts aufgezeichnet"
+    empty-hint: "<gray>Was das Team ab jetzt macht, steht hier."
+    empty-filtered: "<gray>Nichts gefunden"
+    empty-filtered-hint: "<gray>Zum Filter passt kein Eintrag. Unten links lässt er sich aufheben."
+  value:
+    until: "bis {0}"
+    permanent: "dauerhaft"
 
 gui:
   welcome:
@@ -1725,9 +1776,9 @@ commands:
     preview: "<yellow>Das würde <white>{0}</white> Entities entfernen."
   audit:
     usage: "[spieler] [seite]"
-    description: "Zeigt die neuesten Audit-Log-Einträge, optional für einen Spieler."
-    header: "<gold>Audit-Log</gold> <gray>(Seite {0}/{1}, {2} Einträge)"
-    header-actor: "<gold>Audit-Log von <white>{3}</white></gold> <gray>(Seite {0}/{1}, {2} Einträge)"
+    description: "Zeigt die neuesten Einträge im Protokoll, auch die eines einzelnen Spielers."
+    header: "<gold>Protokoll</gold> <gray>(Seite {0}/{1}, {2} Einträge)"
+    header-actor: "<gold>Protokoll von <white>{3}</white></gold> <gray>(Seite {0}/{1}, {2} Einträge)"
     entry: "<hover:show_text:\"{2}\"><dark_gray>{0}</dark_gray> <gray>{3}"
     entry-failed: "<hover:show_text:\"{2}\"><dark_gray>{0}</dark_gray> <red>(fehlgeschlagen)</red> <gray>{3}"
     more: "<gray>Weiter: <white>/{0} {1}{2}"

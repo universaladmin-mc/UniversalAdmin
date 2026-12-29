@@ -2,12 +2,15 @@ package dev.universaladmin.modules.auditlog.gui;
 
 import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.audit.AuditEvent;
+import dev.universaladmin.gui.GuiSwitch;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.settings.SettingTexts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
@@ -29,19 +32,21 @@ public final class AuditTexts {
     private AuditTexts() {
     }
 
+    /** With "on" or "off" behind it if the action was a switch and the entry knows which way it went. */
     public static Component title(MessageService messages, AuditEvent event) {
         MessageKey key = MessageKey.of(base(event) + ".title");
-        return messages.has(key) ? ComponentMessages.render(messages.get(key)) : Component.text(event.type().toString());
+        Component title = messages.has(key) ? ComponentMessages.render(messages.get(key)) : Component.text(event.type().toString());
+        return switched(messages, event).isPresent() ? GuiSwitch.name(messages, "on".equals(state(event)), title) : title;
     }
 
     public static Component sentence(MessageService messages, AuditEvent event) {
-        MessageKey key = MessageKey.of(base(event) + ".text");
+        MessageKey key = switched(messages, event).orElseGet(() -> MessageKey.of(base(event) + ".text"));
         if (messages.has(key)) {
             List<Object> args = new ArrayList<>();
             args.add(event.actor().displayName());
             args.add(event.target() == null ? null : event.target().displayName());
             for (int i = 0; event.metadata().containsKey(ActionExecutor.AUDIT_ARG_PREFIX + i); i++) {
-                args.add(arg(messages, String.valueOf(event.metadata().get(ActionExecutor.AUDIT_ARG_PREFIX + i))));
+                args.add(arg(messages, event, String.valueOf(event.metadata().get(ActionExecutor.AUDIT_ARG_PREFIX + i))));
             }
             if (fits(messages.get(key), args)) {
                 return ComponentMessages.render(messages.get(key, args.toArray()));
@@ -50,9 +55,21 @@ public final class AuditTexts {
         return Component.text(event.actor().displayName() + ": " + event.summary());
     }
 
-    /** Whether the stored metadata key is one of the sentence's values - not shown again among the details. */
+    /** The sentence that says which way it was switched: {@code .text-on} or {@code .text-off}. */
+    private static Optional<MessageKey> switched(MessageService messages, AuditEvent event) {
+        String state = state(event);
+        return Optional.ofNullable(state).map(now -> MessageKey.of(base(event) + ".text-" + now)).filter(messages::has);
+    }
+
+    /** {@code on}, {@code off}, or {@code null} if the action switched nothing or the entry is from before 2.5. */
+    private static String state(AuditEvent event) {
+        Object state = event.metadata().get(ActionExecutor.AUDIT_STATE);
+        return "on".equals(state) || "off".equals(state) ? state.toString() : null;
+    }
+
+    /** Whether the sentence says it already - then it is not shown again among the details. */
     static boolean isArg(String metadataKey) {
-        return metadataKey.startsWith(ActionExecutor.AUDIT_ARG_PREFIX);
+        return metadataKey.startsWith(ActionExecutor.AUDIT_ARG_PREFIX) || metadataKey.equals(ActionExecutor.AUDIT_STATE);
     }
 
     private static String base(AuditEvent event) {
@@ -69,6 +86,12 @@ public final class AuditTexts {
             }
         }
         return true;
+    }
+
+    private static Object arg(MessageService messages, AuditEvent event, String value) {
+        // A setting is stored by its path, which is what it is called in config.yml - not in the menu.
+        boolean setting = event.target() != null && AuditValues.SETTING.equals(event.target().type()) && value.equals(event.target().id());
+        return setting ? SettingTexts.name(messages, value) : arg(messages, value);
     }
 
     /** {@code lang:<key>} becomes the client's translation, {@code text:<key>} a text from the language files. */

@@ -2,22 +2,25 @@ package dev.universaladmin.modules.auditlog.gui;
 
 import dev.universaladmin.action.ActorType;
 import dev.universaladmin.audit.AuditEvent;
+import dev.universaladmin.audit.AuditPosition;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiButton;
-import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.gui.GuiItem;
+import dev.universaladmin.gui.GuiLore;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiView;
-import dev.universaladmin.localization.MessageService;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
+import dev.universaladmin.localization.Dates;
+import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.settings.SettingTexts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -25,19 +28,14 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /**
- * Static detail view of one {@link AuditEvent} - Actor/Action/Target/Time/
- * Source/Result/Reason/Old-New/Metadata, as required by docs/user/audit-log.md.
- * Not registered in {@link dev.universaladmin.gui.GuiRegistry}: like
- * {@link dev.universaladmin.gui.ConfirmationDialog}, it is ephemeral - built
- * fresh with the specific event to show every time {@link AuditLogListPage}
- * opens one.
+ * Everything one {@link AuditEvent} knows: what happened, who did it and to
+ * whom, when and from where, why, what it was before - and from there to
+ * everything else by the same person, about the same player or in the same
+ * area. Built for one event, so never in {@link dev.universaladmin.gui.GuiRegistry}.
  */
 public final class AuditLogDetailPage extends AbstractGuiPage {
 
     public static final GuiPageId ID = GuiPageId.core("audit-log.detail");
-
-    private static final DateTimeFormatter TIME_FORMAT =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT).withZone(ZoneId.systemDefault());
 
     private final AuditLogGuiContext ctx;
     private final AuditEvent event;
@@ -49,6 +47,11 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean refreshable() {
+        return false;
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("audit.gui.detail-title");
     }
@@ -57,78 +60,109 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
     protected void renderContent(GuiRenderContext context) {
         GuiView view = context.view();
         Player viewer = context.viewer();
-        List<GuiButton> entry = new ArrayList<>();
-        entry.add(GuiButton.display(GuiItem.of(Material.WRITABLE_BOOK,
-                AuditTexts.title(messages, event).colorIfAbsent(NamedTextColor.WHITE),
-                List.of(AuditTexts.sentence(messages, event).colorIfAbsent(NamedTextColor.GRAY),
-                        Component.text(event.type().toString(), NamedTextColor.DARK_GRAY)))));
-        entry.add(GuiButton.display(actorField()));
-        if (event.target() != null) {
-            entry.add(GuiButton.display(field(Material.TARGET, "audit.gui.field.target",
-                    event.target().displayName() + " (" + event.target().type() + ": " + event.target().id() + ")")));
-        }
-        entry.add(GuiButton.display(field(Material.CLOCK, "audit.gui.field.time", TIME_FORMAT.format(event.timestamp()))));
-        entry.add(GuiButton.display(field(Material.COMPASS, "audit.gui.field.source",
-                text("audit.gui.source." + event.source().name().toLowerCase(Locale.ROOT)))));
-        entry.add(GuiButton.display(field(event.success() ? Material.LIME_DYE : Material.RED_DYE, "audit.gui.field.result",
-                text(event.success() ? "audit.gui.result.success" : "audit.gui.result.failure"))));
-        GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("audit.gui.row.entry"), entry);
+        GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("audit.gui.row.entry"), entry());
+        GuiRows.place(view, viewer, 1, 0, GuiGlass.LIGHT_BLUE, text("audit.gui.row.details"), details());
+        GuiRows.place(view, viewer, 2, 0, GuiGlass.PURPLE, text("audit.gui.row.more"), more());
+    }
 
+    private List<GuiButton> entry() {
+        List<GuiButton> entry = new ArrayList<>();
+        List<Component> sentence = new ArrayList<>(GuiLore.wrap(AuditTexts.sentence(messages, event).colorIfAbsent(NamedTextColor.GRAY)));
+        sentence.add(Component.text(event.type().toString(), NamedTextColor.DARK_GRAY));
+        entry.add(GuiButton.display(GuiItem.of(AuditIcons.material(event),
+                AuditTexts.title(messages, event).colorIfAbsent(NamedTextColor.WHITE), sentence)));
+
+        UUID actor = event.actor().type() == ActorType.PLAYER ? event.actor().playerId() : null;
+        entry.add(GuiButton.display(person(actor, Material.COMMAND_BLOCK, "audit.gui.field.actor", event.actor().displayName())));
+        if (event.target() != null) {
+            String name = AuditValues.SETTING.equals(event.target().type())
+                    ? SettingTexts.name(messages, event.target().id()) : event.target().displayName();
+            entry.add(GuiButton.display(person(event.target().playerId(), Material.TARGET, "audit.gui.field.target",
+                    name == null ? event.target().id() : name)));
+        }
+        entry.add(GuiButton.display(GuiItem.of(Material.CLOCK, text("audit.gui.field.time", Dates.dateTime(messages, event.timestamp())),
+                List.of(text("audit.gui.field.source", messages.get(
+                        MessageKey.of("audit.gui.source." + event.source().name().toLowerCase(Locale.ROOT))))))));
+        entry.add(GuiButton.display(GuiItem.of(event.success() ? Material.LIME_DYE : Material.RED_DYE,
+                text(event.success() ? "audit.gui.result.success" : "audit.gui.result.failure"))));
+        return entry;
+    }
+
+    private List<GuiButton> details() {
         List<GuiButton> details = new ArrayList<>();
         if (event.reason() != null) {
-            details.add(GuiButton.display(field(Material.PAPER, "audit.gui.field.reason", event.reason())));
+            details.add(fact(Material.PAPER, "audit.gui.field.reason", event.reason()));
         }
-        if (event.oldValue() != null || event.newValue() != null) {
-            details.add(GuiButton.display(field(Material.HOPPER, "audit.gui.field.old-new",
-                    (event.oldValue() == null ? "?" : event.oldValue()) + " -> " + (event.newValue() == null ? "?" : event.newValue()))));
+        if (event.oldValue() != null) {
+            details.add(fact(Material.GRAY_DYE, "audit.gui.field.before", AuditValues.value(messages, event, event.oldValue())));
+        }
+        if (event.newValue() != null) {
+            details.add(fact(Material.LIGHT_BLUE_DYE, "audit.gui.field.after", AuditValues.value(messages, event, event.newValue())));
         }
         if (event.world() != null || event.position() != null) {
-            String location = (event.world() == null ? "" : event.world())
-                    + (event.position() == null ? "" : " " + formatPosition(event));
-            details.add(GuiButton.display(field(Material.MAP, "audit.gui.field.location", location.trim())));
-        }
-        if (event.module() != null) {
-            details.add(GuiButton.display(field(Material.CHEST, "audit.gui.field.module",
-                    AuditModules.name(messages, ctx.modules(), event.module()).colorIfAbsent(NamedTextColor.GRAY))));
+            details.add(fact(Material.MAP, "audit.gui.field.location", place()));
         }
         if (event.metadata().keySet().stream().anyMatch(key -> !AuditTexts.isArg(key))) {
-            details.add(GuiButton.display(metadataField()));
+            List<Component> lore = new ArrayList<>();
+            for (Map.Entry<String, Object> entry : event.metadata().entrySet()) {
+                if (!AuditTexts.isArg(entry.getKey())) {
+                    lore.addAll(GuiLore.wrap(Component.text(entry.getKey() + ": " + entry.getValue(), NamedTextColor.GRAY)));
+                }
+            }
+            details.add(GuiButton.display(GuiItem.of(Material.BOOK, text("audit.gui.field.metadata"), lore)));
         }
         if (event.correlationId() != null) {
-            details.add(GuiButton.display(field(Material.STRING, "audit.gui.field.correlation-id", event.correlationId())));
+            details.add(fact(Material.STRING, "audit.gui.field.correlation-id", event.correlationId()));
         }
-        GuiRows.place(view, viewer, 1, 0, GuiGlass.LIGHT_BLUE, text("audit.gui.row.details"), details);
+        if (details.isEmpty()) {
+            details.add(GuiButton.display(GuiItem.of(Material.LIGHT_GRAY_DYE, text("audit.gui.no-details"))));
+        }
+        return details;
     }
 
-    private String formatPosition(AuditEvent event) {
-        var position = event.position();
-        return String.format(Locale.ROOT, "%.1f, %.1f, %.1f", position.x(), position.y(), position.z());
-    }
-
-    private GuiItem actorField() {
-        Component value = Component.text(event.actor().displayName() + " (" + event.actor().type() + ")", NamedTextColor.GRAY);
+    /** The list with one filter set - what one wants to know next. */
+    private List<GuiButton> more() {
+        List<GuiButton> more = new ArrayList<>();
         if (event.actor().type() == ActorType.PLAYER && event.actor().playerId() != null) {
-            return GuiItem.playerHead(Bukkit.getOfflinePlayer(event.actor().playerId()), text("audit.gui.field.actor"), List.of(value));
+            PlayerRef actor = new PlayerRef(event.actor().playerId(), event.actor().displayName());
+            more.add(list(GuiItem.playerHead(Bukkit.getOfflinePlayer(actor.id()), text("audit.gui.more.by", actor.name()),
+                    List.of(text("gui.hint.open"))), AuditLogFilter.NONE.by(actor)));
         }
-        return field(Material.PLAYER_HEAD, "audit.gui.field.actor", value);
-    }
-
-    private GuiItem field(Material material, String labelKey, Component value) {
-        return GuiItem.of(material, text(labelKey), List.of(value));
-    }
-
-    private GuiItem field(Material material, String labelKey, String value) {
-        return field(material, labelKey, Component.text(value, NamedTextColor.GRAY));
-    }
-
-    private GuiItem metadataField() {
-        List<Component> lore = new ArrayList<>();
-        for (Map.Entry<String, Object> entry : event.metadata().entrySet()) {
-            if (AuditTexts.isArg(entry.getKey())) {
-                continue;
-            }
-            lore.add(Component.text(entry.getKey() + ": " + entry.getValue(), NamedTextColor.GRAY));
+        UUID target = event.target() == null ? null : event.target().playerId();
+        if (target != null && !target.equals(event.actor().playerId())) {
+            PlayerRef player = new PlayerRef(target, event.target().displayName() == null ? "?" : event.target().displayName());
+            more.add(list(GuiItem.playerHead(Bukkit.getOfflinePlayer(target), text("audit.gui.more.about", player.name()),
+                    List.of(text("gui.hint.open"))), AuditLogFilter.NONE.about(player)));
         }
-        return GuiItem.of(Material.BOOK, text("audit.gui.field.metadata"), lore);
+        if (event.module() != null) {
+            more.add(list(GuiItem.of(AuditIcons.module(event.module()), text("audit.gui.more.area",
+                            AuditFilterTexts.summary(messages, ctx.modules(), AuditLogFilter.NONE.in(event.module()))),
+                    List.of(text("gui.hint.open"))), AuditLogFilter.NONE.in(event.module())));
+        }
+        return more;
+    }
+
+    private GuiButton list(GuiItem item, AuditLogFilter filter) {
+        return GuiButton.of(item, click -> {
+            filter.use(click.session());
+            click.open(new AuditLogListPage(ctx));
+        });
+    }
+
+    private String place() {
+        AuditPosition position = event.position();
+        String world = event.world() == null ? "" : event.world();
+        return position == null ? world
+                : (world + " " + String.format(Locale.ROOT, "%.0f, %.0f, %.0f", Math.floor(position.x()), Math.floor(position.y()), Math.floor(position.z()))).trim();
+    }
+
+    private GuiItem person(UUID player, Material otherwise, String key, String name) {
+        Component label = text(key, name == null ? "?" : name);
+        return player == null ? GuiItem.of(otherwise, label)
+                : GuiItem.playerHead(Bukkit.getOfflinePlayer(player), label, List.of(Component.text(player.toString(), NamedTextColor.DARK_GRAY)));
+    }
+
+    private GuiButton fact(Material material, String key, String value) {
+        return GuiButton.display(GuiItem.of(material, text(key), GuiLore.wrap(Component.text(value, NamedTextColor.WHITE))));
     }
 }
