@@ -29,6 +29,9 @@ public interface TaskStart {
     /** When it should happen: now and {@link #remaining}, to the minute, in the time zone of the schedule. */
     LocalTime at();
 
+    /** Whether its time has come, and not somebody clicked on "Run now" - who reads the outcome as the answer to that. */
+    boolean planned();
+
     /**
      * Runs an action as UniversalAdmin itself: with its checks and its
      * audit entry, but without a permission - who may plan it was checked
@@ -47,6 +50,12 @@ public interface TaskStart {
      * coming, with buttons to skip or postpone it.
      */
     void tellStaff(Duration remaining);
+
+    /**
+     * During a countdown: what the menu says about this run from now on,
+     * instead of what it began with. It goes on.
+     */
+    void update(TaskOutcome outcome);
 
     /**
      * A {@link TaskRun.Countdown countdown} came to its end, or something

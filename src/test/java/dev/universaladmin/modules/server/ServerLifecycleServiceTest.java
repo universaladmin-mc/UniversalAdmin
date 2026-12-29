@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
@@ -115,6 +116,27 @@ class ServerLifecycleServiceTest {
 
         assertEquals(ServerLifecycleService.PendingAction.SHUTDOWN, service.pending().action());
         assertEquals("first", service.pending().reason());
+    }
+
+    @Test
+    void whoeverWaitsForACountdownIsAskedUntilTheTimeIsOver() {
+        List<Duration> asked = new ArrayList<>();
+        AtomicInteger tooLate = new AtomicInteger();
+        service.keepTrying(Duration.ofSeconds(3), left -> !asked.add(left), tooLate::incrementAndGet);
+
+        pass(Duration.ofSeconds(1));
+        pass(Duration.ofSeconds(1));
+        verify(task, Mockito.never()).cancel();
+        pass(Duration.ofSeconds(2));
+
+        assertEquals(List.of(Duration.ofSeconds(2), Duration.ofSeconds(1), Duration.ZERO), asked);
+        assertEquals(1, tooLate.get());
+        verify(task).cancel();
+
+        service.keepTrying(Duration.ofSeconds(3), left -> true, tooLate::incrementAndGet);
+        pass(Duration.ofSeconds(5));
+        assertEquals(1, tooLate.get(), "it began");
+        verify(task, Mockito.times(2)).cancel();
     }
 
     @Test

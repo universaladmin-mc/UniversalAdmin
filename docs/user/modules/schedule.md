@@ -130,6 +130,11 @@ stops and starts again before the new time. `/admin server cancel` works as well
 If the server is restarted by hand during the countdown, that was the
 restart of that night - it is not done a second time.
 
+There is one countdown at a time. If somebody started another one, the task
+waits: once that one is called off, the task begins with the time that is
+left, and players are told. If it is still running at the planned time, the
+task is left out.
+
 **Does your server start again by itself?** Paper starts a new server only
 with a restart script (`settings.restart-script` in `spigot.yml`). Without
 one, a restart is a stop, and your host or your start script has to start the

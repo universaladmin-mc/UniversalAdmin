@@ -616,7 +616,7 @@ public final class ScheduleService {
             return notStarted(entry, TaskOutcome.failed(unavailable.get()), byHand);
         }
         Duration left = byHand ? entry.lead : remaining;
-        Run run = new Run(entry, left, now.plus(left));
+        Run run = new Run(entry, left, now.plus(left), !byHand);
         entry.run = run;
         TaskRun started;
         try {
@@ -659,6 +659,7 @@ public final class ScheduleService {
         private final ScheduledTask task;
         private final Duration remaining;
         private final Instant due;
+        private final boolean planned;
         private volatile int memory;
         private TaskRun.Countdown countdown;
         private boolean started;
@@ -667,11 +668,12 @@ public final class ScheduleService {
         /** Seconds until it is given up. Counted, not compared with the clock: a clock that is set must not end a countdown. */
         private long patience = LONGEST_RUN.toSeconds();
 
-        private Run(Entry entry, Duration remaining, Instant due) {
+        private Run(Entry entry, Duration remaining, Instant due, boolean planned) {
             this.entry = entry;
             this.task = entry.task;
             this.remaining = remaining;
             this.due = due;
+            this.planned = planned;
             this.memory = entry.state.memory();
         }
 
@@ -709,6 +711,11 @@ public final class ScheduleService {
         }
 
         @Override
+        public boolean planned() {
+            return planned;
+        }
+
+        @Override
         public <I, R> CompletableFuture<ActionResult<R>> run(ActionId action, I input) {
             return host.run(action, input);
         }
@@ -732,6 +739,17 @@ public final class ScheduleService {
         @Override
         public void tellStaff(Duration left) {
             scheduler.runOnMainThread(() -> host.tellStaff(task, due, at(), left));
+        }
+
+        @Override
+        public void update(TaskOutcome outcome) {
+            Objects.requireNonNull(outcome, "outcome");
+            scheduler.runOnMainThread(() -> {
+                if (entry.run == this && countdown != null) {
+                    entry.state = entry.state.withOutcome(outcome);
+                    store(entry);
+                }
+            });
         }
 
         @Override

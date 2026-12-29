@@ -71,7 +71,9 @@ happen twice, and a network of servers sharing one database.
   earlier as its first warning. Restart and stop use the Server module's
   countdown (`ServerLifecycleService`), which now takes its own warnings and
   measures real time instead of ticks - on a lagging server 15 minutes were
-  longer than 15 minutes.
+  longer than 15 minutes. If another countdown is running, a planned one asks
+  again every second until its moment: somebody who calls off their own
+  restart at 03:50 has said nothing about the one of 04:00.
 - **What a task does is a registered `TaskKind`** (API): id, name, icon, the
   fields of its form, a sentence about it, and how it runs. The module that
   can do something registers the kind: Server the announcement, restart, stop

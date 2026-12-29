@@ -16,6 +16,7 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.schedule.TaskKind;
 import dev.universaladmin.schedule.TaskKindRegistry;
 import dev.universaladmin.schedule.TaskOutcome;
+import dev.universaladmin.schedule.TaskStart;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -542,6 +543,28 @@ class ScheduleServiceTest extends ScheduleBench {
 
         assertEquals(LocalTime.of(20, 0), server.operations.last.at());
         verify(server.operations.host).tellStaff(server.only().task(), server.only().dueAt(), LocalTime.of(20, 0), Duration.ofMinutes(5));
+    }
+
+    @Test
+    void aCountdownCanSayMoreAboutItselfUntilItIsOver() {
+        clock.set("2026-06-10T19:44:59");
+        Server server = new Server("local");
+        long id = server.create("Restart", daily("20:00"), RESTART);
+        server.pass(Duration.ofMinutes(1));
+        TaskStart run = server.operations.last;
+        assertTrue(run.planned());
+
+        run.update(TaskOutcome.done(MessageKey.of("test.waited")));
+        assertEquals("test.waited", server.only().state().outcome().key().value());
+        assertEquals(1, server.only().state().runs().size());
+        assertTrue(server.only().countingDown());
+
+        server.service.skip(id, "Anna");
+        run.update(TaskOutcome.done(MessageKey.of("test.too-late")));
+        assertEquals("schedule.result.called-off", server.only().state().outcome().key().value());
+
+        server.service.run(id, null).join();
+        assertFalse(server.operations.last.planned());
     }
 
     @Test

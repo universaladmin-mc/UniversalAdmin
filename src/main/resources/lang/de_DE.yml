@@ -644,6 +644,8 @@ server:
     warnings: "Warnungen davor, z. B. 15m, 5m, 1m, 10s"
     warnings-unreadable: "<red>Bitte gib die Warnungen so ein: <white>15m, 5m, 1m, 10s</white>."
     countdown-cancelled: "Countdown abgebrochen"
+    # So ging der Lauf aus, wenn der andere Countdown nicht abgebrochen wurde.
+    waiting: "ein anderer Countdown zum Herunterfahren oder Neustart lief schon"
     announcement:
       name: "Ansage"
       description: "<gray>Eine Nachricht an alle, auf Wunsch jedes Mal eine andere"
@@ -691,8 +693,8 @@ server:
       what: "Neustart, mit Warnungen {0} vorher"
       what-now: "Neustart ohne Vorwarnung"
       started: "Countdown gestartet, Neustart um {0}"
-      moved: "<yellow>Der Neustart wurde auf <white>{0}</white> verschoben."
-      still: "<yellow>Der Neustart bleibt um <white>{0}</white>."
+      moved: "<yellow>Der Neustart wurde auf <white>{0}</white> <gray>(Serverzeit)</gray> verschoben."
+      still: "<yellow>Der Neustart bleibt um <white>{0}</white> <gray>(Serverzeit)</gray>."
     stop:
       name: "Stopp"
       description: "<gray>Stoppt den Server nach einem Countdown"
@@ -700,8 +702,8 @@ server:
       what: "Server stoppen, mit Warnungen {0} vorher"
       what-now: "Server ohne Vorwarnung stoppen"
       started: "Countdown gestartet, Stopp um {0}"
-      moved: "<yellow>Das Herunterfahren wurde auf <white>{0}</white> verschoben."
-      still: "<yellow>Das Herunterfahren bleibt um <white>{0}</white>."
+      moved: "<yellow>Das Herunterfahren wurde auf <white>{0}</white> <gray>(Serverzeit)</gray> verschoben."
+      still: "<yellow>Das Herunterfahren bleibt um <white>{0}</white> <gray>(Serverzeit)</gray>."
     maintenance:
       name: "Wartung"
       description: "<gray>Schaltet den Wartungsmodus ein oder aus"

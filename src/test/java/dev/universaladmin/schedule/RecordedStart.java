@@ -19,6 +19,9 @@ public final class RecordedStart implements TaskStart {
     public ActionResult<?> answer = ActionResult.success(null);
     public int memory = -1;
 
+    public final List<TaskOutcome> updates = new ArrayList<>();
+    public boolean planned = true;
+
     private final TaskOptions options;
     private final Duration remaining;
 
@@ -53,6 +56,16 @@ public final class RecordedStart implements TaskStart {
         actions.add(action);
         inputs.add(input);
         return CompletableFuture.completedFuture((ActionResult<R>) answer);
+    }
+
+    @Override
+    public boolean planned() {
+        return planned;
+    }
+
+    @Override
+    public void update(TaskOutcome outcome) {
+        updates.add(outcome);
     }
 
     @Override

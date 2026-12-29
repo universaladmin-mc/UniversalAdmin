@@ -13,8 +13,11 @@ import dev.universaladmin.schedule.TaskOutcome;
 import dev.universaladmin.schedule.TaskRun;
 import dev.universaladmin.schedule.TaskStart;
 import java.time.Duration;
+import java.time.LocalTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 
@@ -30,6 +33,9 @@ public final class ShutdownTask extends CoreTaskKind {
     private static final Duration SHORTEST_INTERVAL = Duration.ofHours(1);
     /** Staff can still do something about a restart this many seconds away. */
     private static final int STAFF_MESSAGE_FROM = 60;
+    private static final MessageKey ALREADY_PENDING = MessageKey.of("server.action.already-pending");
+    /** A countdown that could only begin at the last moment is still this long, unless it has no warnings at all. */
+    private static final Duration SHORTEST_LATE = Duration.ofSeconds(10);
 
     private final boolean restart;
     /** {@code server.task.restart} or {@code server.task.stop}. */
@@ -125,40 +131,94 @@ public final class ShutdownTask extends CoreTaskKind {
         return warnings.isEmpty() ? Duration.ZERO : Duration.ofSeconds(warnings.getFirst());
     }
 
+    /**
+     * If another countdown is running already, a planned one waits for it:
+     * it may be called off, and that says nothing about tonight's restart.
+     * Whoever clicks on "Run now" gets the answer at once.
+     */
     @Override
     public TaskRun start(TaskStart start) {
-        // Rounded up: a countdown of a minute begins a moment after the mark, with 59.9 seconds left.
-        long seconds = Math.ceilDiv(start.remaining().toMillis(), 1000L);
-        boolean started = lifecycle.schedule(
-                restart ? ServerLifecycleService.PendingAction.RESTART : ServerLifecycleService.PendingAction.SHUTDOWN,
-                start.taskName(), start.remaining(), warnings(start.options()), new ServerLifecycleService.CountdownListener() {
-                    @Override
-                    public void warned(int remainingSeconds) {
-                        // The first warning usually is the start, and staff was told about that already.
-                        if (remainingSeconds >= STAFF_MESSAGE_FROM && remainingSeconds < seconds) {
-                            start.tellStaff(Duration.ofSeconds(remainingSeconds));
-                        }
-                    }
+        Attempt attempt = new Attempt(start);
+        if (attempt.begin(start.remaining(), false)) {
+            return TaskRun.countdown(attempt.started(), attempt::cancel);
+        }
+        if (!start.planned() || start.remaining().isZero()) {
+            return TaskRun.of(TaskOutcome.failed(ALREADY_PENDING));
+        }
+        attempt.stopWaiting = lifecycle.keepTrying(start.remaining(), attempt::beginLate,
+                () -> start.finished(TaskOutcome.failed(ALREADY_PENDING)));
+        return TaskRun.countdown(TaskOutcome.skipped(MessageKey.of("server.task.waiting")), attempt::cancel);
+    }
 
-                    @Override
-                    public void cancelled() {
-                        start.finished(TaskOutcome.skipped(MessageKey.of("server.task.countdown-cancelled")));
-                    }
-                });
-        if (!started) {
-            return TaskRun.of(TaskOutcome.failed(MessageKey.of("server.action.already-pending")));
+    /** One run, from the moment its countdown should begin. */
+    private final class Attempt implements ServerLifecycleService.CountdownListener {
+
+        private final TaskStart start;
+        /** Left when the countdown began. */
+        private long seconds;
+        private boolean begun;
+        private Runnable stopWaiting;
+
+        private Attempt(TaskStart start) {
+            this.start = start;
         }
-        if (seconds >= STAFF_MESSAGE_FROM) {
-            start.tellStaff(start.remaining());
+
+        /** @param late whether players read a moment ago that a restart was called off */
+        private boolean begin(Duration left, boolean late) {
+            // Rounded up: a countdown of a minute begins a moment after the mark, with 59.9 seconds left.
+            seconds = Math.ceilDiv(left.toMillis(), 1000L);
+            List<Integer> warnings = warnings(start.options());
+            if (late) {
+                // The next warning of its own may be minutes away; full minutes read better than 437 seconds.
+                int now = (int) (seconds < 60 ? seconds : seconds / 60 * 60);
+                warnings = Stream.concat(warnings.stream(), Stream.of(now)).distinct().sorted(Comparator.reverseOrder()).toList();
+            }
+            begun = lifecycle.schedule(
+                    restart ? ServerLifecycleService.PendingAction.RESTART : ServerLifecycleService.PendingAction.SHUTDOWN,
+                    start.taskName(), left, warnings, this);
+            if (begun && seconds >= STAFF_MESSAGE_FROM) {
+                start.tellStaff(left);
+            }
+            return begun;
         }
-        return TaskRun.countdown(TaskOutcome.done(MessageKey.of(section + ".started"), start.at()), movedTo -> {
-            if (movedTo == null) {
+
+        private boolean beginLate(Duration left) {
+            Duration shortest = start.remaining().compareTo(SHORTEST_LATE) < 0 ? start.remaining() : SHORTEST_LATE;
+            if (!begin(left.compareTo(shortest) < 0 ? shortest : left, true)) {
+                return false;
+            }
+            start.update(started());
+            return true;
+        }
+
+        private TaskOutcome started() {
+            return TaskOutcome.done(MessageKey.of(section + ".started"), start.at());
+        }
+
+        @Override
+        public void warned(int remainingSeconds) {
+            // The first warning usually is the start, and staff was told about that already.
+            if (remainingSeconds >= STAFF_MESSAGE_FROM && remainingSeconds < seconds / 60 * 60) {
+                start.tellStaff(Duration.ofSeconds(remainingSeconds));
+            }
+        }
+
+        @Override
+        public void cancelled() {
+            start.finished(TaskOutcome.skipped(MessageKey.of("server.task.countdown-cancelled")));
+        }
+
+        private void cancel(LocalTime movedTo) {
+            if (!begun) {
+                // Nobody was told about it yet, and the countdown that is running belongs to somebody else.
+                stopWaiting.run();
+            } else if (movedTo == null) {
                 lifecycle.cancel();
             } else {
                 // Only its warnings were changed: nothing was moved.
                 String notice = movedTo.equals(start.at()) ? ".still" : ".moved";
                 lifecycle.cancel(() -> plain(section + notice, movedTo.toString()));
             }
-        });
+        }
     }
 }

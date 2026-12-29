@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.NavigableSet;
 import java.util.TreeSet;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -64,6 +65,7 @@ public final class ServerLifecycleService {
     };
     /** Four looks a second, so a warning is at most a quarter of a second late. */
     private static final long TICK_PERIOD = 5L;
+    private static final long SECOND = 20L;
 
     private final Plugin plugin;
     private final ModuleResources resources;
@@ -114,6 +116,31 @@ public final class ServerLifecycleService {
     public synchronized boolean schedule(PendingAction action, String reason, Duration remaining, Collection<Integer> warnings,
             CountdownListener watcher) {
         return start(action, reason, remaining, warnings, watcher);
+    }
+
+    /**
+     * For a countdown that met another one: asks every second whether it can
+     * begin now, because the other one may be called off. Main thread only.
+     *
+     * @param longest how long it is worth waiting
+     * @param again   gets the time left; whether it began
+     * @param tooLate when that time is over
+     * @return stops waiting
+     */
+    public Runnable keepTrying(Duration longest, Predicate<Duration> again, Runnable tooLate) {
+        long end = nanoTime.getAsLong() + longest.toNanos();
+        BukkitTask[] timer = new BukkitTask[1];
+        timer[0] = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
+            Duration left = Duration.ofNanos(Math.max(0, end - nanoTime.getAsLong()));
+            if (again.test(left)) {
+                timer[0].cancel();
+            } else if (left.isZero()) {
+                timer[0].cancel();
+                tooLate.run();
+            }
+        }, SECOND, SECOND);
+        resources.task(timer[0]);
+        return () -> timer[0].cancel();
     }
 
     /** Cancels whichever countdown is active. Returns {@code false} if none was pending. */
