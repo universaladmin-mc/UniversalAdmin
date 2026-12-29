@@ -192,8 +192,8 @@ what the picture shows:
    each with its number, reason and who gave it. Filter and search are below.
 5. **One page per report** - Both players, the way to them, punishing and
    closing the report - all on one page.
-6. **Staff see each other** - Willow is in staff mode: the team still sees her,
-   in the world and in the list.
+6. **Staff see each other** - Willow is in staff mode, and the team still sees
+   Willow in the world and in the list.
 7. **Players do not** - The same moment for a player: Willow is neither in the
    world nor in the list.
 8. **Give lost items back** - What somebody carried when they died, with the

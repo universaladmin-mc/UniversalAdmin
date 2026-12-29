@@ -93,11 +93,12 @@ public final class GuiForm {
             return this;
         }
 
-        /** A text field with up to {@code lines} visible lines. */
+        /** A text field in which {@code lines} lines can be seen at once; longer texts scroll. */
         public Builder multilineText(String key, Component label, String initial, int maxLength, int lines) {
             int height = Math.min(512, Math.max(1, lines) * 12 + 8);
+            // No limit of lines: the game opens the field empty if the text has more, and saving would then delete it.
             inputs.add(textInput(key, label, initial, maxLength)
-                    .multiline(TextDialogInput.MultilineOptions.create(Math.max(1, lines), height))
+                    .multiline(TextDialogInput.MultilineOptions.create(null, height))
                     .build());
             return this;
         }
@@ -169,9 +170,11 @@ public final class GuiForm {
         }
 
         private TextDialogInput.Builder textInput(String key, Component label, String initial, int maxLength) {
+            String text = initial == null ? "" : initial;
             return DialogInput.text(key(key), label)
-                    .initial(initial == null ? "" : initial)
-                    .maxLength(Math.max(1, maxLength))
+                    .initial(text)
+                    // A text that is longer already, for example from config.yml, is shown whole.
+                    .maxLength(Math.max(1, Math.max(maxLength, text.length())))
                     .width(INPUT_WIDTH);
         }
 

@@ -199,6 +199,11 @@ function answer (input, value) {
       }
       return nbt.string(chosen)
     }
-    default: return nbt.string(value ?? input.initial ?? '')
+    default: return nbt.string(value ?? opensWith(input))
   }
+}
+
+/** What is in a text field at first: the game leaves it empty if the text has more lines than the field allows. */
+function opensWith ({ initial = '', multiline }) {
+  return initial.split('\n').length > (multiline?.max_lines ?? Infinity) ? '' : initial
 }
