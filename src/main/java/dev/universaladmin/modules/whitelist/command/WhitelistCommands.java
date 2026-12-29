@@ -5,6 +5,7 @@ import dev.universaladmin.command.AdminCommand;
 import dev.universaladmin.command.Arguments;
 import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
@@ -112,6 +113,7 @@ public final class WhitelistCommands {
                     return;
                 }
                 PlayerRef ref = player.get();
+                PlayerNames.remember(ref.id(), ref.name());
                 invocation.run(network ? WhitelistActionIds.NETWORK_ADD : WhitelistActionIds.ADD,
                         new AddWhitelistEntryInput(ref.id(), ref.name(), reason.isEmpty() ? null : reason, null, expiry));
             });
@@ -125,12 +127,14 @@ public final class WhitelistCommands {
             String name = invocation.args().get(first + 1);
             (network ? networkWhitelist : whitelist).listMembers().whenComplete((members, error) -> {
                 Optional<WhitelistMemberView> member = error != null ? Optional.empty() : members.stream()
-                        .filter(candidate -> name.equalsIgnoreCase(candidate.playerName()))
+                        .filter(candidate -> name.equalsIgnoreCase(candidate.playerName())
+                                || name.equalsIgnoreCase(candidate.playerId().toString()))
                         .findFirst();
                 if (member.isEmpty()) {
                     invocation.reply("commands.whitelist.not-listed", name);
                     return;
                 }
+                PlayerNames.remember(member.get().playerId(), member.get().playerName());
                 invocation.run(network ? WhitelistActionIds.NETWORK_REMOVE : WhitelistActionIds.REMOVE, member.get().playerId());
             });
         }
@@ -159,7 +163,13 @@ public final class WhitelistCommands {
             if (known.isPresent()) {
                 return CompletableFuture.completedFuture(known);
             }
-            PlayerProfile profile = Bukkit.createProfile(name);
+            PlayerProfile profile;
+            try {
+                profile = Bukkit.createProfile(name);
+            } catch (IllegalArgumentException e) {
+                // Too long, or characters no account has.
+                return CompletableFuture.completedFuture(Optional.empty());
+            }
             return profile.update().thenApply(completed -> completed.getId() == null || completed.getName() == null
                     ? Optional.<PlayerRef>empty()
                     : Optional.of(new PlayerRef(completed.getId(), completed.getName())));
@@ -187,8 +197,7 @@ public final class WhitelistCommands {
                 return network
                         ? networkWhitelist.names()
                         : Bukkit.getWhitelistedPlayers().stream()
-                                .map(org.bukkit.OfflinePlayer::getName)
-                                .filter(java.util.Objects::nonNull)
+                                .map(player -> player.getName() == null ? PlayerNames.of(player.getUniqueId()) : player.getName())
                                 .toList();
             }
             if (position == 3 && sub.equals("add")) {

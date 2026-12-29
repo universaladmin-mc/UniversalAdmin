@@ -1,7 +1,7 @@
 name: Compatibility
 
 # Keeps "runs on the newest Minecraft version" true without waiting for a
-# release. Every Monday (or on demand) this looks for stable Paper versions
+# release. Every Monday (or on demand) this looks for Minecraft releases on Paper
 # newer than the oldest supported one that supported-versions.txt does not
 # list yet, and for each one:
 #
@@ -63,7 +63,7 @@ jobs:
           if [ -n "${{ inputs.version }}" ]; then
             NEW="${{ inputs.version }}"
           else
-            # Every stable version PaperMC lists (no -pre/-rc), oldest first,
+            # Every Minecraft release PaperMC lists (no -pre/-rc), oldest first,
             # from the oldest supported one on, minus the ones already listed.
             KNOWN="$(grep -vE '^\s*(#|$)' supported-versions.txt)"
             OLDEST="$(head -1 <<< "$KNOWN")"
@@ -84,15 +84,21 @@ jobs:
         id: test
         if: steps.find.outputs.versions != ''
         run: |
-          set -uo pipefail
+          # GitHub starts this shell with -e. One version that fails must not end
+          # the loop: the others still get tested, and the failure gets its issue.
+          set +e -uo pipefail
           chmod +x scripts/paper-smoke-test.sh
           PASSED=""
           FAILED=""
           for VERSION in ${{ steps.find.outputs.versions }}; do
             echo "::group::Paper $VERSION"
-            API="$(curl -fsS https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/maven-metadata.xml \
-              | grep -oE "<version>${VERSION//./\\.}(\.build\.[0-9]+-stable|-R0\.1-SNAPSHOT)</version>" \
-              | sed -E 's/<\/?version>//g' | sort -V | tail -1)"
+            # The newest stable build, or the newest of any kind: a new Minecraft
+            # version spends its first weeks on Paper as alpha and beta builds.
+            BUILDS="$(curl -fsS https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/maven-metadata.xml \
+              | grep -oE "<version>${VERSION//./\\.}(\.build\.[0-9]+-[a-z]+|-R0\.1-SNAPSHOT)</version>" \
+              | sed -E 's/<\/?version>//g' | sort -V)"
+            API="$(grep -E -- '-(stable|SNAPSHOT)$' <<< "$BUILDS" | tail -1)"
+            API="${API:-$(tail -1 <<< "$BUILDS")}"
             OK=1
             if [ -n "$API" ]; then
               ./gradlew compileJava compileTestJava --console=plain -PpaperApiVersion="$API" \

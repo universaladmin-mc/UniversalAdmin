@@ -209,6 +209,10 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
     private void promptDetails(Player viewer, WizardType type) {
         List<String> reasons = ctx.settings().get(ModerationSettings.REASON_PRESETS);
         List<String> durations = type.needsDuration ? ctx.settings().get(ModerationSettings.DURATION_PRESETS) : List.of();
+        if (type.temporary()) {
+            durations = ModerationFormat.temporary(durations);
+        }
+        List<String> offered = durations;
         GuiForm.Builder form = GuiForm.builder(text("moderation.gui.moderate.title", targetName))
                 .message(text(type.labelKey));
         if (!reasons.isEmpty()) {
@@ -230,7 +234,7 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
                     new GuiForm.Option(MuteKind.VOICE.name(), text("moderation.gui.moderate.kind-voice"))), MuteKind.FULL.name());
         }
         form.open(viewer, text("moderation.gui.moderate.form-continue"), text("gui.cancel"),
-                response -> onDetails(viewer, type, reasons, durations, response),
+                response -> onDetails(viewer, type, reasons, offered, response),
                 () -> back(viewer));
     }
 
@@ -248,6 +252,12 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
                 expiresAt = duration == null ? null : DurationParser.parse(duration).map(Instant.now()::plus).orElse(null);
             } catch (DurationParseException e) {
                 ModerationGuiActions.notifyError(viewer, messages);
+                back(viewer);
+                return;
+            }
+            if (expiresAt == null && type.temporary()) {
+                // Before asking to confirm a ban "until: permanent" that would only be refused afterwards.
+                viewer.sendMessage(text("moderation.action.duration-required"));
                 back(viewer);
                 return;
             }
@@ -360,6 +370,11 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
 
         boolean mutes() {
             return this == MUTE || this == TEMP_MUTE;
+        }
+
+        /** Must end some time - unlike an IP ban, whose duration may also be "permanent". */
+        boolean temporary() {
+            return this == TEMP_BAN || this == TEMP_MUTE;
         }
 
         Material material() {

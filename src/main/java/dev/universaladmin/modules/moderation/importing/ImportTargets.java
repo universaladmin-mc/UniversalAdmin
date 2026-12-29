@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.moderation.importing;
 
+import com.google.common.net.InetAddresses;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,7 +44,17 @@ public final class ImportTargets {
 
     /** The stable stand-in id for an IP ban without a player - see the class documentation. */
     public static UUID forIp(String ip) {
-        return UUID.nameUUIDFromBytes(("universaladmin:ip:" + ip.trim()).getBytes(StandardCharsets.UTF_8));
+        return UUID.nameUUIDFromBytes(("universaladmin:ip:" + address(ip)).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * {@code ip} as the login check writes a player's address. An IPv6
+     * address can be written in several ways ({@code 2001:db8::1}, {@code
+     * 2001:DB8:0:0:0:0:0:1}) and a ban stored in another one never matches.
+     */
+    public static String address(String ip) {
+        String value = ip.trim();
+        return InetAddresses.isInetAddress(value) ? InetAddresses.forString(value).getHostAddress() : value;
     }
 
     /** The name shown for an IP ban without a player: the address if it fits the 16-character column. */

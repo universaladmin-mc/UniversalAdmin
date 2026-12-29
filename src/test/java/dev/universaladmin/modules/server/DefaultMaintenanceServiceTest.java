@@ -90,6 +90,40 @@ class DefaultMaintenanceServiceTest {
     }
 
     @Test
+    void enablingAgainWithoutTextsKeepsTheLastOnes() {
+        DefaultMaintenanceService service = service(new FakeRepository(), standalone());
+        service.enable(MaintenanceScope.SERVER, "reason", "custom message", false, actor).join();
+        service.disable(MaintenanceScope.SERVER, actor).join();
+
+        MaintenanceState kept = service.enable(MaintenanceScope.SERVER, null, null, false, actor).join();
+        assertEquals("reason", kept.reason());
+        assertEquals("custom message", kept.message());
+
+        MaintenanceState cleared = service.enable(MaintenanceScope.SERVER, " ", "", false, actor).join();
+        assertNull(cleared.reason());
+        assertNull(cleared.message());
+    }
+
+    @Test
+    void theConfiguredKickMessageIsNotSavedAsTheServersOwn() {
+        // It would win over every later change in config.yml.
+        FakeRepository repository = new FakeRepository();
+        DefaultMaintenanceService service = service(repository, standalone(), false, "from config.yml");
+
+        service.setAllowedPlayers(MaintenanceScope.SERVER, Set.of("Notch"), actor).join();
+
+        assertNull(repository.rows.get(DefaultMaintenanceService.LOCAL_SCOPE).message());
+        assertEquals("from config.yml", service.kickMessage(MaintenanceScope.SERVER));
+    }
+
+    @Test
+    void aReasonLongerThanItsColumnIsCut() {
+        DefaultMaintenanceService service = service(new FakeRepository(), standalone());
+
+        assertEquals(255, service.enable(MaintenanceScope.SERVER, "x".repeat(300), null, false, actor).join().reason().length());
+    }
+
+    @Test
     void setAllowedPlayersNormalizesNamesToLowercase() {
         DefaultMaintenanceService service = service(new FakeRepository(), standalone());
 

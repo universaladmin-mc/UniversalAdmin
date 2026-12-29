@@ -196,14 +196,18 @@ used e.g. by
 registered `GuiButton` stays protected regardless (see `GuiListener`) - so
 individual slots (e.g. decorative filler between two areas) can still be
 locked on an editable page by placing them as a `GuiButton` with a no-op
-handler instead of a plain `GuiItem`.
+handler instead of a plain `GuiItem`. The header row's glass and icon are
+locked on their own.
+
+A double click never reaches a button (the first of its clicks already did,
+and it may have opened another page under the cursor), and all menus are
+closed when the plugin is disabled.
 
 `GuiView#onClose(Consumer<GuiView>)` is the attachment point for an
 editable page that wants to skip a separate save button: the callback runs
-once the view actually closes (not when navigating to another
-UniversalAdmin page - the same `OPEN_NEW` distinction as session cleanup),
-by which point every drag/click by the player has already landed in the
-`Inventory`.
+once the player leaves the view - closing it or opening another page or
+inventory -, by which point every drag/click by the player has already landed
+in the `Inventory`.
 
 `GuiView#onChange(Consumer<GuiView>)` is the same idea, but per click/drag
 instead of only at close - for a page where "live" needs to mean instantly
@@ -268,7 +272,9 @@ Options considered:
 [`GuiTextInput.request(...)`](../../src/main/java/dev/universaladmin/gui/GuiTextInput.java)
 builds a `Dialog` with a text field plus submit/cancel button; each button
 is a `DialogAction.customClick(...)` callback with `uses(1)` and a
-two-minute lifetime, so a dialog that's never answered can't be replayed.
+lifetime of 30 minutes (`GuiTextInput.CALLBACK_LIFETIME`) - long enough to
+write a reason, and a dialog that's never answered can't be replayed
+forever.
 The callback runs (like a command or a click event) on the main thread -
 a caller that needs blocking IO afterward has to hop off via
 `TaskScheduler` itself, same as everywhere else.
@@ -310,8 +316,8 @@ GuiForm.builder(title)
   speeds); coordinates, border sizes and levels stay text fields.
 - Text fields need an explicit maximum length - the dialog default is 32
   characters. `GuiTextInput` uses 255.
-- Like `GuiTextInput`: single-use callbacks with a lifetime of a few
-  minutes, run by Paper on the main thread.
+- Like `GuiTextInput`: single-use callbacks with a lifetime of 30 minutes,
+  run by Paper on the main thread.
 - Tests hand code that handles a form a `GuiForm.Response.of(Map)`.
 
 ## Main Menu Skeleton

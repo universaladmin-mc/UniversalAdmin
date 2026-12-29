@@ -7,13 +7,12 @@ line. Please update to the newest release before reporting.
 
 | Version | Supported |
 |---|---|
-| 1.4.x (latest) | yes |
-| 1.3.x | until 1.5.0 |
+| the [newest release](https://github.com/universaladmin-mc/UniversalAdmin/releases/latest) | yes |
 | `main` | yes |
-| 0.1.0-alpha.* | no - please update to 1.4 |
+| anything older | no - please update first |
 
-The official Discord extension, the proxy plugins and the extension API
-follow the same versions.
+The same goes for the official extensions, the proxy plugins and the
+extension API.
 
 ## Reporting a Vulnerability
 

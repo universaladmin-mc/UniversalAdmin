@@ -216,10 +216,11 @@ Stated honestly rather than claiming compliance:
   itself. This document describes the technical implementation on the
   UniversalAdmin side; it is not a legal guarantee and not a statement
   about GDPR compliance.
-- **Retention period** is a `nicki41-telemetry` decision and still open.
-  The current implementation only ever stores the *latest* heartbeat per
-  installation (not a history), and only counts one as "active" within the
-  last 24 hours - see that project's own README for its data model.
+- **Retention**: the service keeps the *latest* heartbeat per installation and
+  deletes an installation 90 days after its last one. The history consists of
+  totals per plugin and hour, in which no single installation can be found.
+  Addresses are neither stored nor logged. The numbers are public:
+  [telemetry.0nicki.de](https://telemetry.0nicki.de/?plugin=universaladmin).
 - **Opt-in instead of opt-out** was deliberately not chosen - the default is
   `enabled: true`, so a fresh install reports to `nicki41-telemetry` unless
   a server owner turns it off (see "Turning It Off" below).

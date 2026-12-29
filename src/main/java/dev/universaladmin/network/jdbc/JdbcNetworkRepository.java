@@ -6,10 +6,13 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import javax.sql.DataSource;
@@ -170,6 +173,27 @@ public final class JdbcNetworkRepository implements NetworkRepository {
                 }, resultSet -> new MessageRow(resultSet.getLong("id"), Instant.ofEpochMilli(resultSet.getLong("created_at")),
                         resultSet.getString("source"), resultSet.getString("target"), resultSet.getString("topic"),
                         resultSet.getString("payload"))));
+    }
+
+    @Override
+    public CompletableFuture<Duration> clockOffset() {
+        return scheduler.supplyAsync(() -> {
+            try (Connection connection = dataSource.getConnection();
+                    Statement statement = connection.createStatement()) {
+                boolean sqlite = connection.getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT).contains("sqlite");
+                String sql = sqlite
+                        ? "SELECT CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)"
+                        : "SELECT CAST(UNIX_TIMESTAMP(NOW(3)) * 1000 AS SIGNED)";
+                long asked = System.currentTimeMillis();
+                try (ResultSet result = statement.executeQuery(sql)) {
+                    long answered = System.currentTimeMillis();
+                    result.next();
+                    return Duration.ofMillis(result.getLong(1) - (asked + (answered - asked) / 2));
+                }
+            } catch (SQLException e) {
+                throw new NetworkStorageException("Failed to read the database server's clock", e);
+            }
+        });
     }
 
     @Override

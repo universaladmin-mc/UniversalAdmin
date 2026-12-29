@@ -30,7 +30,8 @@ Read-only, refreshed on every open/refresh click - never cached, never an
 
 Three independent actions, all gated on `universaladmin.server.broadcast`,
 all MiniMessage-formatted admin-authored text (rendered via
-`ComponentMessages`, same as every other in-game message):
+`ComponentMessages`, same as every other in-game message; old `§` colour
+codes work too):
 
 - **Broadcast Message** - a chat message to every online player, typed in
   a multi-line field (line breaks are kept).
@@ -64,7 +65,9 @@ allow-list of player names (case-insensitive) who may join anyway.
   unless the joining player holds `universaladmin.bypass.maintenance` or
   their name is on the allow-list.
 - **Disable** (`universaladmin.server.maintenance`) - reason/message are kept
-  (so re-enabling later doesn't lose them), only `enabled` flips.
+  (so re-enabling later doesn't lose them), only `enabled` flips. The form
+  starts with them the next time; `/admin maintenance on` without a reason
+  uses them as they are. Emptying a field in the form removes it.
 - **Allowed Players** (`universaladmin.server.maintenance`) - a
   comma-separated name list, replaced wholesale.
 
@@ -98,8 +101,9 @@ countdown with no way to abort would be a footgun.
 broadcasts a warning at each of `server.countdown.broadcast-steps`'
 remaining-second marks (default `60, 30, 10, 5, 4, 3, 2, 1`), then executes.
 When disabled, executes immediately after confirmation (still broadcasting
-one final "shutting down/restarting now" message). Only one shutdown/restart
-countdown can be active at a time.
+one final "shutting down/restarting now" message). Every player reads these
+messages in their own language. Only one shutdown/restart countdown can be
+active at a time.
 
 A restart every night, with warnings of its own, is a task of the
 [Schedule](schedule.md) module; it uses the same countdown.

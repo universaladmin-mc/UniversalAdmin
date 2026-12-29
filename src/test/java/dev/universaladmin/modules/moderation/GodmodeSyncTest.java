@@ -165,6 +165,21 @@ class GodmodeSyncTest {
         verify(data, never()).set(any(), any(), any());
     }
 
+    /** Demoted while away: they would be invulnerable for good, the toggle needs the permission. */
+    @Test
+    void aMarkIsWorthNothingWithoutThePermission() {
+        GodmodeState state = new GodmodeState();
+        GodmodeSyncListener listener = new GodmodeSyncListener(state, plugin);
+        when(data.has(GodmodeMarker.KEY, PersistentDataType.BYTE)).thenReturn(true);
+        when(player.hasPermission(ModerationPermissions.GODMODE.value())).thenReturn(false);
+
+        listener.onJoin(new PlayerJoinEvent(player, (Component) null));
+
+        assertFalse(state.isEnabled(id));
+        verify(player).setInvulnerable(false);
+        verify(data).remove(GodmodeMarker.KEY);
+    }
+
     @Test
     void theToggleFollowsTheStateAndWritesTheMark() {
         GodmodeState state = new GodmodeState();

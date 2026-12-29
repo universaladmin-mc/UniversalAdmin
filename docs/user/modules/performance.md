@@ -45,8 +45,8 @@ below) when at least one sample exists.
 ## World Performance
 
 One tile per currently loaded world: players, loaded chunks, entities. Same
-small, already-in-memory list as the Worlds module's World Browser - no
-pagination, no async load.
+already-in-memory list as the Worlds module's World Browser, with pages once
+there are more worlds than slots.
 
 ## Entity Overview
 
@@ -95,14 +95,11 @@ rather than a bespoke transport for this module:
 | MSPT above threshold | `performance.alerts.mspt-threshold-ms` | `50.0` |
 | Memory above threshold | `performance.alerts.memory-threshold-percent` | `90.0` |
 
-An alert fires at most once per `performance.alerts.cooldown` (default
-`5m`) while the same threshold stays breached, so a persisting problem
-doesn't spam staff every refresh interval - this is deliberately simple
-hysteresis, not a full alert engine (no escalation levels, no
-acknowledgement, no per-recipient preferences). Alert messages are plain
-text (not MiniMessage) because `NotificationService`'s in-game
-implementation renders `Notification#message()` literally - matching the
-existing precedent (see e.g. `moderation.enforcement.frozen-disconnect`).
+An alert of one kind fires at most once per `performance.alerts.cooldown`
+(default `5m`) - whether the threshold stays breached or the value swings
+around it, as memory does with every garbage collection. This is
+deliberately simple, not a full alert engine (no escalation levels, no
+acknowledgement, no per-recipient preferences).
 
 ## Entity Clear
 
@@ -118,14 +115,20 @@ default, filter + live preview + confirmation + audit every time:
   item frames, paintings, the ender dragon, the wither, allays) are always
   stripped from the requested type set before anything runs - a caller
   cannot opt back into removing a protected type by asking for it directly.
-- **Named/tamed/leashed entities are always skipped**, regardless of type -
-  a config typo should not be the only thing standing between a lag-cleanup
-  click and someone's named pet.
+- **What plainly belongs to somebody is always skipped**, regardless of
+  type: named, tamed and leashed entities, whatever a player rides, chest
+  boats, chest and hopper minecarts, donkeys and horses with something in
+  their inventory (also a mineshaft's chest nobody has opened yet), and NPCs
+  of other plugins (metadata key `NPC`, as Citizens sets it). A config typo
+  should not be the only thing standing between a lag-cleanup click and
+  someone's named pet.
+- **"Clear all" leaves out what is placed on purpose** - holograms and other
+  display entities, interaction and marker entities, mannequins, end
+  crystals, leash knots. They can still be cleared as a type of their own.
 - **Filter.** Clear a single type (Entity Overview → By Type → click a
   non-protected tile) or "Clear All Non-Protected" (Entity Overview) across
-  every currently loaded world - this version does not offer a per-world
-  scope from the GUI (`ClearEntitiesAction`'s input supports it for a future
-  command/API caller, just not exposed here yet).
+  every currently loaded world. For a single world use the command:
+  `/admin entities clear <type|all> <world> confirm`.
 - **Preview count.** Shown in the confirmation dialog, computed by the exact
   same `EntityClearFilter` predicate the action itself uses (via
   `PerformanceSamplingService#previewClearCount`) - what a player confirms
@@ -171,12 +174,7 @@ new settings require a restart.
   intentionally a future web-app feature, not this core version.
 - No chunk-level drilldown in the Entity Overview - see that section above.
 - Entity Clear has no per-world scope in the GUI yet (all loaded worlds
-  only) - the underlying action already accepts one for a future
-  command/API frontend.
-- No dedicated `/admin performance ...` console command yet - console can
-  only be reached through whatever a future command frontend adds; this
-  version is fully manageable in-game via the GUI, same situation as the
-  Server module's maintenance mode.
+  only) - the command has one.
 
 ## Commands
 

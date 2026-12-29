@@ -6,8 +6,8 @@ import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.scheduler.TaskScheduler;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import org.bukkit.Bukkit;
 import org.bukkit.World;
 
 /**
@@ -44,20 +44,29 @@ public final class SetGameRuleAction implements Action<SetGameRuleInput, Void> {
 
     @Override
     public CompletableFuture<ActionResult<Void>> execute(ActionContext context, SetGameRuleInput input) {
-        CompletableFuture<ActionResult<Void>> future = new CompletableFuture<>();
-        scheduler.runOnMainThread(() -> {
-            World world = Bukkit.getWorld(input.worldName());
-            if (world == null) {
-                future.complete(WorldActionSupport.worldNotFound());
-                return;
+        return WorldActionSupport.change(scheduler, input.worldName(), world -> {
+            Optional<GameRuleChange> change = GameRuleChange.of(input.ruleName(), input.value());
+            if (change.isEmpty() || world.getGameRuleValue(change.get().rule()) == null) {
+                return ActionResult.failure(ActionResult.FailureReason.VALIDATION, MessageKey.of("worlds.action.unknown-gamerule"),
+                        input.ruleName());
             }
-            boolean applied = world.setGameRuleValue(input.ruleName(), input.value());
-            future.complete(applied
-                    ? ActionResult.success(null, MessageKey.of("worlds.result.gamerule-set"),
-                            world.getName(), input.ruleName(), String.valueOf(world.getGameRuleValue(input.ruleName())))
-                    : ActionResult.failure(ActionResult.FailureReason.VALIDATION, MessageKey.of("worlds.action.invalid-gamerule-value"),
-                            input.value(), input.ruleName()));
+            String rule = change.get().rule();
+            String value = change.get().value();
+            if (value == null || !accepted(world, rule, value)) {
+                return ActionResult.failure(ActionResult.FailureReason.VALIDATION, MessageKey.of("worlds.action.invalid-gamerule-value"),
+                        input.value(), rule);
+            }
+            return ActionResult.success(null, MessageKey.of("worlds.result.gamerule-set"),
+                    world.getName(), rule, String.valueOf(world.getGameRuleValue(rule)));
         });
-        return future;
+    }
+
+    /** A server that checks the range of a rule itself refuses by throwing. */
+    private static boolean accepted(World world, String rule, String value) {
+        try {
+            return world.setGameRuleValue(rule, value);
+        } catch (IllegalArgumentException outOfRange) {
+            return false;
+        }
     }
 }

@@ -122,6 +122,50 @@ class YamlLocaleMessageServiceTest {
                 PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(resolved)));
     }
 
+    /** "&lt;red>{0}&lt;/red> by {1}" with the reason {@code spam\}: the backslash escaped the closing tag. */
+    @Test
+    void anArgumentCannotTouchTheTagAfterIt(@TempDir Path langDir) throws IOException {
+        writeLangFile(langDir, "en_US.yml", "punished: \"<red>{0}</red> by {1}\"");
+        YamlLocaleMessageService service =
+                new YamlLocaleMessageService(langDir, settingsWithLocale("en_US"), Logger.getLogger("test"));
+
+        for (String reason : List.of("spam\\", "spam\\\\\\", "C:\\temp", "\\")) {
+            String shown = PlainTextComponentSerializer.plainText().serialize(
+                    ComponentMessages.render(service.get(MessageKey.of("punished"), reason, "Mod")));
+            org.junit.jupiter.api.Assertions.assertTrue(shown.endsWith(" by Mod") && !shown.contains("</red>"), shown);
+        }
+        assertEquals("spam\\ by Mod", PlainTextComponentSerializer.plainText().serialize(
+                ComponentMessages.render(service.get(MessageKey.of("punished"), "spam\\", "Mod"))));
+        assertEquals("&cx by Mod", PlainTextComponentSerializer.plainText().serialize(
+                ComponentMessages.render(service.get(MessageKey.of("punished"), "\u00a7cx", "Mod"))));
+    }
+
+    /** A server owner's text with the old colour codes made every use of it throw - a kick message then kicked nobody. */
+    @Test
+    void oldColourCodesInATextAreColours() {
+        assertEquals(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize("<red><bold>Closed</bold></red><gray> today"),
+                ComponentMessages.render("\u00a7c\u00a7lClosed\u00a77 today").compact());
+        assertEquals(net.kyori.adventure.text.Component.text("x", net.kyori.adventure.text.format.TextColor.color(0x12ab3f)),
+                ComponentMessages.render("\u00a7x\u00a71\u00a72\u00a7a\u00a7b\u00a73\u00a7fx").compact());
+    }
+
+    /** "/admin unwarn 1,234" is not a number any more. */
+    @Test
+    void wholeNumbersHaveNoSeparatorsUnlessTheTextAsksForThem(@TempDir Path langDir) throws IOException {
+        writeLangFile(langDir, "en_US.yml", """
+                warned: "Warning #{0} of {1}, {2} points"
+                formatted: "{0,number,#,##0} {1,choice,0#none|1#one|1<{1,number,integer} notes}"
+                """);
+        YamlLocaleMessageService service =
+                new YamlLocaleMessageService(langDir, settingsWithLocale("en_US"), Logger.getLogger("test"));
+
+        assertEquals("Warning #1234 of 5678901234, 7 points", service.get(MessageKey.of("warned"), 1234, 5_678_901_234L, (short) 7));
+        String own = service.get(MessageKey.of("formatted"), 1234, 3);
+        assertEquals("1234 3 notes", own.replaceAll("[.,\u00a0\u202f\u2019']", ""), own);
+        assertEquals("1234 one", service.get(MessageKey.of("formatted"), 1234, 1).replaceAll("[.,\u00a0\u202f\u2019']", ""));
+        org.junit.jupiter.api.Assertions.assertNotEquals("1234", own.split(" ")[0], "an explicit format still groups");
+    }
+
     @Test
     void substitutesExplicitlyTrustedMarkupVerbatim(@TempDir Path langDir) throws IOException {
         writeLangFile(langDir, "en_US.yml", "wrapper: \"[{0}]\"");

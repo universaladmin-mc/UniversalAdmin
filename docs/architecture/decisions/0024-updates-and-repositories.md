@@ -34,6 +34,16 @@ own releases, own changelog - grouped like the Modrinth collection.
   waits for `/admin update`, which takes it too. Every check repeats the
   notice while an update is pending (console and staff), and staff with
   `universaladmin.update.notify` get it when they join.
+- **A major version can declare itself safe** (added in 2.0.0, a major
+  version without breaking changes). A release asset *named*
+  `auto-update-from-<version>.txt` says that the release may replace
+  `<version>` and everything newer on its own. The updater already has the
+  list of assets, so this costs no request; a release without the file - or
+  with an unreadable name - keeps the rule above. The build writes the file
+  from `autoUpdateFrom.<major>` in `gradle.properties`: the key contains the
+  major version, so the next one is protected again without anyone having to
+  remove a flag. See
+  [releasing.md](../../release/releasing.md#major-versions-and-automatic-updates).
 - **Proxies only hear about it.** The Velocity and BungeeCord plugins log a
   newer release at startup and every 6 hours (`update-check.enabled` in
   their `config.yml`). A proxy is not swapped while it runs, and neither
@@ -55,8 +65,10 @@ own releases, own changelog - grouped like the Modrinth collection.
 - Installations up to 1.5.0 do not follow redirects and look for releases at
   the old address - they stop hearing about updates after the move and need
   one manual update.
+- Installations up to 1.10.0 only know the rule "same major version": 2.0.0
+  tells their staff and waits for one `/admin update`.
 - An extension released on its own can need a newer UniversalAdmin; it says
-  so in its `plugin.yml` check (`API_VERSION`) and its Modrinth dependency.
+  so in its version check at start (`UniversalAdminProvider.supports`) and its Modrinth dependency.
 - The documentation stays in the core repository; each extension's own
   repository links to its page.
 
@@ -64,6 +76,10 @@ own releases, own changelog - grouped like the Modrinth collection.
 
 - **Downloading every update, majors included.** A major version may need
   manual steps (see the changelog's "Upgrading" notes) - rejected.
+- **Declaring a safe major version in the release notes.** They are written
+  and edited by hand; a changed sentence must not decide whether thousands of
+  servers update themselves. A file inside the jar would mean downloading the
+  jar first, a separate JSON file one more request per check.
 - **Hot-swapping the plugin.** Far more fragile than Paper's update folder.
 - **Keeping the extensions in the core repository.** Simpler releases, but
   every extension would stay tied to the core's version and changelog.

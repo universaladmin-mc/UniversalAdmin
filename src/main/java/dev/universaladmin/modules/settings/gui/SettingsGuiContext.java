@@ -2,6 +2,7 @@ package dev.universaladmin.modules.settings.gui;
 
 import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.gui.GuiFramework;
+import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingDefinition;
@@ -32,6 +33,16 @@ public record SettingsGuiContext(
         }
         sections.values().forEach(list -> list.sort(java.util.Comparator.comparing(d -> d.key().configPath())));
         return sections;
+    }
+
+    /** What the setting is for, in the language of {@code messages}; its own (English) description if that has no text for it. */
+    public static String description(MessageService messages, SettingDefinition<?> definition) {
+        return localizedOr(messages, "settings.entry." + definition.key().configPath() + ".description", definition.description());
+    }
+
+    static String localizedOr(MessageService messages, String key, String fallback) {
+        MessageKey messageKey = MessageKey.of(key);
+        return messages.has(messageKey) ? messages.get(messageKey) : fallback;
     }
 
     public static String sectionOf(SettingDefinition<?> definition) {

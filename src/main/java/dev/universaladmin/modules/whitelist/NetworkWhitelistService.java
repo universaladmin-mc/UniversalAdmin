@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -93,12 +94,22 @@ public final class NetworkWhitelistService implements WhitelistService, NetworkL
         }
         long generation = writes.get();
         return state.load(ScopeKeys.NETWORK).thenCombine(entries.findAll(), (on, all) -> {
-            if (writes.get() == generation) {
-                enabled = on.orElse(false);
-                members = index(all);
+            synchronized (this) {
+                if (writes.get() == generation) {
+                    enabled = on.orElse(false);
+                    members = index(all);
+                }
             }
             return null;
         });
+    }
+
+    /** One change at a time - two players added at once must both be in the copy. */
+    private synchronized void change(Consumer<Map<UUID, WhitelistEntry>> change) {
+        Map<UUID, WhitelistEntry> updated = new HashMap<>(members);
+        change.accept(updated);
+        members = Map.copyOf(updated);
+        writes.incrementAndGet();
     }
 
     @Override
@@ -146,10 +157,7 @@ public final class NetworkWhitelistService implements WhitelistService, NetworkL
                 actor.playerId(), actor.displayName(), Instant.now(), blankToNull(reason), blankToNull(notes), expiresAt);
         writes.incrementAndGet();
         return entries.save(entry).thenApply(saved -> {
-            Map<UUID, WhitelistEntry> updated = new HashMap<>(members);
-            updated.put(saved.playerId(), saved);
-            members = Map.copyOf(updated);
-            writes.incrementAndGet();
+            change(copy -> copy.put(saved.playerId(), saved));
             announce();
             return saved;
         });
@@ -162,10 +170,7 @@ public final class NetworkWhitelistService implements WhitelistService, NetworkL
         }
         writes.incrementAndGet();
         return entries.deleteById(playerId).thenRun(() -> {
-            Map<UUID, WhitelistEntry> updated = new HashMap<>(members);
-            updated.remove(playerId);
-            members = Map.copyOf(updated);
-            writes.incrementAndGet();
+            change(copy -> copy.remove(playerId));
             announce();
         });
     }

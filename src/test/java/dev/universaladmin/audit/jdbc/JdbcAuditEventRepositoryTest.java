@@ -187,6 +187,63 @@ class JdbcAuditEventRepositoryTest {
         assertTrue(lastPage.hasPrevious());
     }
 
+    /** Several entries of one bulk action share a millisecond - without a second order they could swap pages. */
+    @Test
+    void entriesOfTheSameMillisecondAreNewestFirstAcrossPages(@TempDir Path dir) throws Exception {
+        JdbcAuditEventRepository repository = repository(dir, "same-time.db");
+        Instant now = Instant.now();
+        for (int i = 0; i < 6; i++) {
+            insertAt(repository, now);
+        }
+
+        List<Long> ids = new ArrayList<>();
+        for (int page = 0; page < 3; page++) {
+            repository.query(AuditQuery.builder().pageSize(2).page(page).build()).join().items().forEach(entry -> ids.add(entry.id()));
+        }
+
+        assertEquals(List.of(6L, 5L, 4L, 3L, 2L, 1L), ids);
+        assertEquals(6L, repository.recent(1).join().getFirst().id());
+    }
+
+    @Test
+    void aPageFarBehindTheEndIsEmptyAndNotTheFirstOne(@TempDir Path dir) throws Exception {
+        JdbcAuditEventRepository repository = repository(dir, "far.db");
+        repository.save(entry("players", Source.COMMAND, true)).join();
+
+        assertTrue(repository.query(AuditQuery.builder().pageSize(10).page(Integer.MAX_VALUE).build()).join().items().isEmpty());
+    }
+
+    /** MySQL answers "Data too long for column" and the entry is gone. */
+    @Test
+    void valuesAreCutToTheColumnsWidth(@TempDir Path dir) throws Exception {
+        JdbcAuditEventRepository repository = repository(dir, "long.db");
+        String text = "x".repeat(1022) + "\ud83d\ude00".repeat(20_000);
+        AuditEvent saved = repository.save(AuditEvent.builder(AuditEventType.core("t"), Actor.console(), Source.COMMAND, text)
+                .reason(text).newValue(text).correlationId(text).module("m").build()).join();
+
+        AuditEvent stored = repository.findById(saved.id()).join().orElseThrow();
+        assertEquals("x".repeat(1022) + "\u2026", stored.summary(), "never half an emoji");
+        assertEquals(stored.summary(), stored.reason());
+        assertTrue(stored.newValue().getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 65_535);
+        assertEquals(64, stored.correlationId().length());
+        assertEquals("m", stored.module());
+    }
+
+    /** Written by a newer version - before a downgrade, or on another server of the network. */
+    @Test
+    void anEntryWithUnknownConstantsIsStillReadable(@TempDir Path dir) throws Exception {
+        JdbcAuditEventRepository repository = repository(dir, "newer.db");
+        repository.save(entry("players", Source.COMMAND, true)).join();
+        try (var connection = openDataSources.getLast().getConnection(); var statement = connection.createStatement()) {
+            statement.execute("UPDATE audit_log SET source = 'DISCORD', actor_type = 'ROBOT', metadata = '{\"tps\":NaN}'");
+        }
+
+        AuditEvent stored = repository.recent(10).join().getFirst();
+
+        assertEquals(Source.SYSTEM, stored.source());
+        assertEquals("test entry", stored.summary());
+    }
+
     @Test
     void deleteOlderThanRemovesOnlyExpiredEntries(@TempDir Path dir) throws Exception {
         JdbcAuditEventRepository repository = repository(dir, "retention.db");

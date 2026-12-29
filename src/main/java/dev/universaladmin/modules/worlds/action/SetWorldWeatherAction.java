@@ -8,8 +8,6 @@ import dev.universaladmin.localization.MessageKey;
 import java.util.Locale;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.concurrent.CompletableFuture;
-import org.bukkit.Bukkit;
-import org.bukkit.World;
 
 public final class SetWorldWeatherAction implements Action<SetWorldWeatherInput, Void> {
 
@@ -28,17 +26,10 @@ public final class SetWorldWeatherAction implements Action<SetWorldWeatherInput,
 
     @Override
     public CompletableFuture<ActionResult<Void>> execute(ActionContext context, SetWorldWeatherInput input) {
-        CompletableFuture<ActionResult<Void>> future = new CompletableFuture<>();
-        scheduler.runOnMainThread(() -> {
-            World world = Bukkit.getWorld(input.worldName());
-            if (world == null) {
-                future.complete(WorldActionSupport.worldNotFound());
-                return;
-            }
+        return WorldActionSupport.change(scheduler, input.worldName(), world -> {
             input.state().applyTo(world);
-            future.complete(ActionResult.success(null, MessageKey.of("worlds.result.weather-set"),
-                    world.getName(), MessageKey.of("worlds.gui.weather." + input.state().name().toLowerCase(Locale.ROOT))));
+            return ActionResult.success(null, MessageKey.of("worlds.result.weather-set"),
+                    world.getName(), MessageKey.of("worlds.gui.weather." + input.state().name().toLowerCase(Locale.ROOT)));
         });
-        return future;
     }
 }

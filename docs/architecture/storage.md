@@ -150,6 +150,13 @@ across the whole database, not per module:
   at startup. Migrations of the shared numbering run first, so an
   extension's migrations can build on UniversalAdmin's tables.
 
+A failing migration of UniversalAdmin's own numbering ends the start. On
+SQLite they run in one transaction, so an interrupted first start leaves
+nothing half done; MySQL commits every `CREATE`/`ALTER` on its own, there a
+migration that was cut off has to be repaired by hand. A failing migration
+of an *extension* is reported to that extension only and not tried again
+until the next start (or until the extension is loaded anew).
+
 Used versions: 1-2 audit, 3 network tables (`ua_network_servers`,
 `ua_network_players`, `ua_network_messages`), 4 `ua_network_players.vanished`, 1000-1001 players, 1002-1003
 punishments, 1004 vanish state, 1005 staff-mode snapshots, 1006
@@ -161,8 +168,8 @@ maintenance state, 1007 whitelist, 1008 `ua_player_notes`, 1009
 `ua_whitelist_state` (see [ADR 0019](decisions/0019-network-whitelist-and-vanish.md)), 1015
 `ua_player_addresses` and `ua_alt_key` (see [ADR 0020](decisions/0020-alt-detection.md)), 1016
 `punishments.mute_kind` (see [ADR 0022](decisions/0022-mute-kinds-and-voice-chat.md)), 1017
-`ua_nicks` (see [ADR 0025](decisions/0025-nick-system.md)), 1032
-`ua_schedule_tasks` and `ua_schedule_state` (see [ADR 0032](decisions/0032-schedule.md)).
+`ua_nicks` (see [ADR 0025](decisions/0025-nick-system.md)), 1020
+`ua_staff_snapshots` (replaces `staff_mode_snapshots`, with a scope per server).
 
 A migration registered after the start-up run - from a module's
 `onEnable` rather than its `onLoad` - runs right away when it is

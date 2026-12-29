@@ -11,9 +11,10 @@ scoreboards, tab lists, chat formats, holograms.
 1. Install PlaceholderAPI.
 2. Put `universaladmin-placeholderapi-<version>.jar` from the
    [GitHub releases](https://github.com/universaladmin-mc/universaladmin-placeholders/releases) into
-   `plugins/` (version 1.3 needs UniversalAdmin 1.3 or newer).
+   `plugins/` (needs UniversalAdmin 1.3 or newer).
 3. Restart. `/papi parse me %universaladmin_online%` shows the number of
-   visible players. No `/papi ecloud download` needed.
+   visible players. No `/papi ecloud download` needed;
+   `/papi info universaladmin` lists every placeholder.
 
 ## Placeholders
 
@@ -26,6 +27,9 @@ About the player the placeholder is shown to:
 | `%universaladmin_frozen%` | yes/no |
 | `%universaladmin_godmode%` | yes/no |
 | `%universaladmin_muted%` | yes/no |
+| `%universaladmin_chat_muted%`, `%universaladmin_voice_muted%` | yes/no, for a mute of only one of them (UniversalAdmin 1.5 or newer) |
+| `%universaladmin_nicked%` | yes/no (UniversalAdmin 1.7 or newer) |
+| `%universaladmin_nick%` | the nick, empty without one |
 | `%universaladmin_mute_reason%` | the reason, empty if not muted |
 | `%universaladmin_mute_remaining%` | `2h 15m`, `permanent` (translated), empty if not muted |
 | `%universaladmin_warnings%` | warnings in force |
@@ -55,7 +59,8 @@ Network mode ([network.md](../user/network.md)):
 - All values come from memory - safe for scoreboards that update every
   tick. Mutes, warnings and punishment counts are loaded when a player
   joins and refreshed after every moderation action; changes made on
-  another server of a network show up within a minute.
+  another server of a network show up within a minute. For players who are
+  offline they are empty.
 - A placeholder whose module is switched off (e.g. Reports) shows an empty
   text.
 - Developers: the same values are available without PlaceholderAPI through

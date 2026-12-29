@@ -227,7 +227,8 @@ final class PaperTaskOperations implements TaskOperations {
                     if (movedTo == null) {
                         lifecycle.cancel();
                     } else {
-                        lifecycle.cancel(text(shutdown.restart() ? "schedule.broadcast.restart-moved" : "schedule.broadcast.stop-moved",
+                        lifecycle.cancel(() -> messages.get(MessageKey.of(
+                                shutdown.restart() ? "schedule.broadcast.restart-moved" : "schedule.broadcast.stop-moved"),
                                 texts.clock(movedTo, zone.get())));
                     }
                 });

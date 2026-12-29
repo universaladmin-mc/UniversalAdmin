@@ -30,6 +30,11 @@ for: every database call gets its own cheap thread instead of sharing a
 small fixed pool - without any repository code having to do anything
 async-specific beyond calling a blocking JDBC method inside a lambda.
 
+`close()` - the last thing before the storage closes - waits up to ten
+seconds for what is still running, including follow-up work that work
+submits: the audit entry of the last kick, a final inventory save. What is
+not finished by then is interrupted, with a warning in the log.
+
 ## The Way Back to the Main Thread
 
 `runOnMainThread` uses Bukkit's own scheduler

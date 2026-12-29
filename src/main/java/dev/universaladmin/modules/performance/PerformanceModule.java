@@ -14,6 +14,7 @@ import dev.universaladmin.module.ModuleContext;
 import dev.universaladmin.module.ModuleDescriptor;
 import dev.universaladmin.module.ModuleId;
 import dev.universaladmin.modules.performance.action.ClearEntitiesAction;
+import dev.universaladmin.modules.performance.action.ClearEntitiesInput;
 import dev.universaladmin.modules.performance.command.PerformanceCommands;
 import dev.universaladmin.modules.performance.gui.PerformanceEntityByTypePage;
 import dev.universaladmin.modules.performance.gui.PerformanceEntityOverviewPage;
@@ -81,7 +82,7 @@ public final class PerformanceModule implements Module {
         context.platform().services().register(PerformanceSamplingService.class, samplingService);
 
         scheduleSampling(context, plugin, settings, samplingService);
-        registerActions(context.platform().actions(), scheduler, settings, context.logger());
+        registerActions(context.platform().actions(), scheduler, settings, context.logger(), samplingService::sample);
         registerGui(context, samplingService);
         PerformanceCommands.all(samplingService).forEach(context::registerCommand);
     }
@@ -95,20 +96,22 @@ public final class PerformanceModule implements Module {
     }
 
     /** Package-private (not {@code private}) so {@code PerformanceActionsWiringTest} can exercise it without a full {@link ModuleContext} - same reasoning as {@code ModerationModule#registerActions}. */
-    static void registerActions(ActionRegistry actions, TaskScheduler scheduler, SettingsService settings, Logger logger) {
+    static void registerActions(
+            ActionRegistry actions, TaskScheduler scheduler, SettingsService settings, Logger logger, Runnable afterClear) {
         actions.register(ActionDefinition.builder(
-                        new ClearEntitiesAction(scheduler, settings, logger))
+                        new ClearEntitiesAction(scheduler, settings, logger, afterClear))
                 .permission(PerformancePermissions.ENTITY_CLEAR)
                 .module(ID.key().name())
                 .validator((actionContext, input) -> input.entityTypes().isEmpty()
                         ? Optional.of(ValidationError.of(
                                 ActionResult.FailureReason.VALIDATION, MessageKey.of("performance.action.no-types-selected")))
                         : Optional.empty())
-                .auditArgs(input -> List.of(input.entityTypes().stream().map(type -> type.name().toLowerCase(Locale.ROOT)).sorted()
-                        .collect(Collectors.joining(", ")), input.worldName() == null ? "text:performance.audit.all-worlds" : input.worldName()))
-                .auditSummary(input -> "Cleared entities ("
-                        + input.entityTypes().stream().map(Enum::name).sorted().collect(Collectors.joining(", "))
-                        + ") in " + (input.worldName() == null ? "all worlds" : input.worldName()))
+                .auditArgs(input -> List.of(
+                        EntityClearFilter.isEverything(input.entityTypes()) ? "text:performance.audit.all-types"
+                                : typeNames(input).toLowerCase(Locale.ROOT),
+                        input.worldName() == null ? "text:performance.audit.all-worlds" : input.worldName()))
+                .auditSummary(input -> "Cleared entities (" + typeNames(input) + ") in "
+                        + (input.worldName() == null ? "all worlds" : input.worldName()))
                 .auditDetails((input, result) -> AuditDetails.builder()
                         .newValue(result instanceof ActionResult.Success<Integer> success ? "removed=" + success.value() : null)
                         .world(input.worldName())
@@ -117,9 +120,15 @@ public final class PerformanceModule implements Module {
                         // (see MetadataJson.encodeValue) - a List value threw
                         // and silently dropped the audit entry for every
                         // entity-clear action.
-                        .metadata(Map.of("types", input.entityTypes().stream().map(Enum::name).sorted().collect(Collectors.joining(", "))))
+                        .metadata(Map.of("types", typeNames(input)))
                         .build())
                 .build());
+    }
+
+    /** The selected types; {@code all} for all of them - their names alone would be longer than the summary's column, and the entry lost. */
+    private static String typeNames(ClearEntitiesInput input) {
+        return EntityClearFilter.isEverything(input.entityTypes()) ? "all"
+                : input.entityTypes().stream().map(Enum::name).sorted().collect(Collectors.joining(", "));
     }
 
     private void registerGui(ModuleContext context, PerformanceSamplingService samplingService) {

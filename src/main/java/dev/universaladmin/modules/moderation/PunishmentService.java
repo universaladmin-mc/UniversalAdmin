@@ -18,6 +18,8 @@ import java.util.function.Predicate;
  */
 public final class PunishmentService {
 
+    private static final Set<PunishmentType> BANS = Set.of(PunishmentType.BAN, PunishmentType.TEMP_BAN, PunishmentType.IP_BAN);
+
     private final PunishmentRepository repository;
 
     public PunishmentService(PunishmentRepository repository) {
@@ -77,6 +79,11 @@ public final class PunishmentService {
         return repository.findActiveIpBan(ip, Instant.now());
     }
 
+    /** The ban in force that was issued to {@code targetId}, an IP ban included - for "is this player banned?", not for the join check. */
+    public CompletableFuture<Optional<Punishment>> activeBanOfAnyKind(UUID targetId) {
+        return repository.findByQuery(new PunishmentQuery(targetId, BANS, true, 1)).thenApply(bans -> bans.stream().findFirst());
+    }
+
     /** The currently-in-force mute for {@code targetId} of any kind, if any. */
     public CompletableFuture<Optional<Punishment>> activeMute(UUID targetId) {
         return repository.findActiveMute(targetId, Instant.now());
@@ -111,8 +118,7 @@ public final class PunishmentService {
 
     /** Revokes every currently-active BAN/TEMP_BAN/IP_BAN row for {@code targetId}. */
     public CompletableFuture<List<Punishment>> unban(UUID targetId, String revokedBy) {
-        return repository.revokeActiveByTarget(
-                targetId, Set.of(PunishmentType.BAN, PunishmentType.TEMP_BAN, PunishmentType.IP_BAN), Instant.now(), revokedBy);
+        return repository.revokeActiveByTarget(targetId, BANS, Instant.now(), revokedBy);
     }
 
     /** Revokes every currently-active MUTE/TEMP_MUTE row for {@code targetId}. */

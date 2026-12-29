@@ -1,21 +1,22 @@
 package dev.universaladmin.modules.server;
 
-import dev.universaladmin.localization.ComponentMessages;
-import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.module.ModuleResources;
+import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.NavigableSet;
 import java.util.TreeSet;
 import java.util.function.LongSupplier;
-import net.kyori.adventure.text.Component;
+import java.util.function.Supplier;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -117,11 +118,15 @@ public final class ServerLifecycleService {
 
     /** Cancels whichever countdown is active. Returns {@code false} if none was pending. */
     public synchronized boolean cancel() {
-        return cancel(text("server.action.countdown-cancelled", label(pending)));
+        PendingAction cancelled = pending;
+        return cancel(() -> text("server.action.countdown-cancelled", cancelled));
     }
 
-    /** Like {@link #cancel()}, but tells players {@code notice} instead - e.g. the new time of a postponed restart. */
-    public synchronized boolean cancel(Component notice) {
+    /**
+     * Like {@link #cancel()}, but tells players {@code notice} instead - e.g.
+     * the new time of a postponed restart. Built once per player, in their language.
+     */
+    public synchronized boolean cancel(Supplier<String> notice) {
         if (pending == PendingAction.NONE) {
             return false;
         }
@@ -130,7 +135,7 @@ public final class ServerLifecycleService {
             task.cancel();
         }
         CountdownListener watcher = listener;
-        notifications.broadcast(notice);
+        broadcast(notice);
         reset();
         watcher.cancelled();
         return true;
@@ -182,15 +187,15 @@ public final class ServerLifecycleService {
         Integer due = openWarnings.ceiling(remainingSeconds);
         if (due != null) {
             openWarnings = openWarnings.headSet(due, false);
-            notifications.broadcast(due >= 60 && due % 60 == 0
-                    ? text("server.action.countdown-warning-minutes", label(action), due / 60)
-                    : text("server.action.countdown-warning", label(action), due));
+            broadcast(() -> due >= 60 && due % 60 == 0
+                    ? text("server.action.countdown-warning-minutes", action, Integer.toString(due / 60))
+                    : text("server.action.countdown-warning", action, Integer.toString(due)));
             listener.warned(due);
         }
     }
 
     private void execute(PendingAction action) {
-        notifications.broadcast(text("server.action.executing-now", label(action)));
+        broadcast(() -> text("server.action.executing-now", action));
         reset();
         switch (action) {
             case SHUTDOWN -> Bukkit.shutdown();
@@ -208,13 +213,19 @@ public final class ServerLifecycleService {
         listener = NO_LISTENER;
     }
 
-    private String label(PendingAction action) {
-        return LocaleScope.call(null, () -> messages.get(
-                MessageKey.of(action == PendingAction.RESTART ? "server.action.label-restart" : "server.action.label-shutdown")));
+    /** {@code {0}} is the action's name, {@code {1}} the time left where the text has it. */
+    private String text(String key, PendingAction action, String... timeLeft) {
+        MessageKey label = MessageKey.of(action == PendingAction.RESTART ? "server.action.label-restart" : "server.action.label-shutdown");
+        List<Object> args = new ArrayList<>(List.of(messages.get(label)));
+        args.addAll(List.of(timeLeft));
+        return messages.get(MessageKey.of(key), args.toArray());
     }
 
-    /** For everyone, so in the server's language - whoever cancels the countdown may play in another one. */
-    private Component text(String key, Object... args) {
-        return ComponentMessages.render(LocaleScope.call(null, () -> messages.get(MessageKey.of(key), args)));
+    /** To every player in their own language - not in the one of whoever started or cancelled the countdown. */
+    private void broadcast(Supplier<String> text) {
+        Notification notification = Notification.localized(text);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            notifications.notifyPlayer(player.getUniqueId(), notification);
+        }
     }
 }

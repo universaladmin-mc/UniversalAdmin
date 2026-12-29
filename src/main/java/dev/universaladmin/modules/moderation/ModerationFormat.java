@@ -1,5 +1,7 @@
 package dev.universaladmin.modules.moderation;
 
+import dev.universaladmin.core.time.DurationParseException;
+import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.settings.SettingsService;
@@ -25,6 +27,18 @@ import java.util.Locale;
 public final class ModerationFormat {
 
     private ModerationFormat() {
+    }
+
+    /** {@code presets} without "permanent" - for a temporary punishment, which refuses it. */
+    public static List<String> temporary(List<String> presets) {
+        return presets.stream().filter(preset -> {
+            try {
+                return DurationParser.parse(preset).isPresent();
+            } catch (DurationParseException e) {
+                // A typo in the config is told apart where the duration is used.
+                return true;
+            }
+        }).toList();
     }
 
     /** A single absolute timestamp (e.g. "created at"), or {@code "-"} for {@code null}. */
