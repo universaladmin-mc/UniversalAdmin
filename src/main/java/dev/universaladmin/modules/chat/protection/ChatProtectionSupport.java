@@ -66,12 +66,13 @@ public final class ChatProtectionSupport {
         context.registerListener(new ProtectionListener(
                 protection, violations, platform.messages(), platform.settings(), platform.services(), chat));
         ProtectionTexts texts = new ProtectionTexts(platform.messages(), platform.settings(), words);
+        TextTrial trial = new TextTrial(protection, texts, platform.messages());
         ProtectionGuiContext gui = new ProtectionGuiContext(platform.guiFramework(), platform.messages(), platform.scheduler(),
-                platform.actionExecutor(), platform.settings(), platform.services(), violations, words, texts);
+                platform.actionExecutor(), platform.settings(), platform.services(), violations, words, texts, trial);
         context.registerPage(new ProtectionPage(gui));
         context.registerPage(new ViolationListPage(gui, null));
         context.registerPlayerMenuEntry(new ViolationsPlayerMenuEntry(gui));
-        context.registerCommand(new FilterCommand(protection, words, texts, platform.settings()));
+        context.registerCommand(new FilterCommand(protection, trial, words, texts, platform.settings()));
         context.resources().task(platform.plugin().getServer().getScheduler().runTaskTimer(
                 platform.plugin(), () -> sweep(protection, violations, context.logger()), SWEEP_TICKS, SWEEP_TICKS));
     }

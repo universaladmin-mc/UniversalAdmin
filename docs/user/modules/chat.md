@@ -44,8 +44,8 @@ Checks what players write, so that staff do not have to watch the chat.
 updated** has it switched off, so that an update never changes what your
 players may write: the console says so once, and `/admin` → **Chat** shows
 it. A click there shows the main switch and the rules; `/admin filter on` and
-`off` do the same, and `/admin filter test <text>` says what the rules would
-do.
+`off` do the same. **Try a text** on that page, or `/admin filter test <text>`,
+says what the rules would do with it - nobody else sees the text.
 
 Every rule can be changed or switched off in `/admin` → **Chat** → **Chat
 protection** (a click on the rule opens all its settings in one form, the dye

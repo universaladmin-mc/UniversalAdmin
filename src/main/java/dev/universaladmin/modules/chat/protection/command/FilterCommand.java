@@ -3,20 +3,17 @@ package dev.universaladmin.modules.chat.protection.command;
 import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.localization.MessageKey;
-import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.chat.protection.BlockedWordsFile;
 import dev.universaladmin.modules.chat.protection.ChatProtection;
-import dev.universaladmin.modules.chat.protection.ProtectionListener;
 import dev.universaladmin.modules.chat.protection.ProtectionPermissions;
 import dev.universaladmin.modules.chat.protection.ProtectionRule;
 import dev.universaladmin.modules.chat.protection.ProtectionSettings;
 import dev.universaladmin.modules.chat.protection.ProtectionTexts;
-import dev.universaladmin.modules.chat.protection.Reaction;
+import dev.universaladmin.modules.chat.protection.TextTrial;
 import dev.universaladmin.modules.chat.protection.action.ProtectionActions;
 import dev.universaladmin.settings.SettingsService;
 import java.util.List;
 import java.util.Locale;
-import org.bukkit.Bukkit;
 
 /** {@code /admin filter <on|off|status|test <text>|add <word>|remove <word>|list>}. */
 public final class FilterCommand extends BaseAdminCommand {
@@ -27,13 +24,15 @@ public final class FilterCommand extends BaseAdminCommand {
     private static final int LISTED = 100;
 
     private final ChatProtection protection;
+    private final TextTrial trial;
     private final BlockedWordsFile words;
     private final ProtectionTexts texts;
     private final SettingsService settings;
 
-    public FilterCommand(ChatProtection protection, BlockedWordsFile words, ProtectionTexts texts, SettingsService settings) {
+    public FilterCommand(ChatProtection protection, TextTrial trial, BlockedWordsFile words, ProtectionTexts texts, SettingsService settings) {
         super("filter", ProtectionPermissions.VIEW, MessageKey.of("commands.filter.usage"), MessageKey.of("commands.filter.description"));
         this.protection = protection;
+        this.trial = trial;
         this.words = words;
         this.texts = texts;
         this.settings = settings;
@@ -81,27 +80,10 @@ public final class FilterCommand extends BaseAdminCommand {
         }
     }
 
-    /** What would happen to a message with this text, from a player who has to follow every rule. */
     private void test(CommandInvocation invocation, String text) {
-        List<ChatProtection.Explanation> explanations = protection.explain(text, ProtectionListener.onlineNames(Bukkit.getOnlinePlayers()));
-        if (explanations.isEmpty()) {
-            invocation.reply("commands.filter.test-nothing");
-        } else {
-            invocation.reply("commands.filter.test", text);
-        }
-        for (ChatProtection.Explanation explanation : explanations) {
-            Object found = MessageService.markup(invocation.messages().get(
-                    MessageKey.of("chat.protection.rule." + explanation.rule().id() + ".found"), explanation.detail()));
-            invocation.line(explanation.enabled() ? "commands.filter.test-hit" : "commands.filter.test-hit-off",
-                    texts.name(explanation.rule()), found, texts.reaction(explanation.rule()));
-            if (explanation.enabled() && explanation.reaction() == Reaction.REPLACE) {
-                invocation.line("commands.filter.test-result", explanation.result());
-            }
-        }
-        if (!protection.enabled() && !explanations.isEmpty()) {
-            invocation.line("commands.filter.test-off");
-        }
-        invocation.line("commands.filter.test-history", texts.name(ProtectionRule.REPEAT), texts.name(ProtectionRule.FLOOD));
+        List<TextTrial.Line> lines = trial.of(text);
+        invocation.reply(lines.getFirst().key(), lines.getFirst().args().toArray());
+        lines.stream().skip(1).forEach(line -> invocation.line(line.key(), line.args().toArray()));
     }
 
     @Override

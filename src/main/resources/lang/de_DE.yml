@@ -3892,6 +3892,9 @@ chat:
       punish_template: "Bestrafen mit"
       word: "Wort"
       word-help: "<gray>wort: nur für sich <dark_gray>-</dark_gray> wort*: auch mit Endung <dark_gray>-</dark_gray> *wort*: auch in anderen Wörtern\n!wort: nie verboten <dark_gray>-</dark_gray> regex:...: regulärer Ausdruck"
+      try-help: "\"<gray>Schreib etwas so, wie es ein Spieler in den Chat schreiben würde.\""
+      try-text: "\"Text\""
+      try-submit: "\"Ausprobieren\""
     gui:
       title: "<gold><bold>Chatschutz"
       rules: "<aqua>Regeln"
@@ -3950,6 +3953,8 @@ chat:
       violations-empty-filtered: "<gray>Keine von dieser Regel. Der Trichter unten zeigt eine andere."
       violations-empty-of: "<gray>Von {0} hat der Chatschutz nichts gefunden."
       profile-button-lore: "<gray>Nachrichten, die der Chatschutz gestoppt hat"
+      try: "\"<aqua>Text ausprobieren\""
+      try-hint: "\"<gray>Sagt, was die Regeln damit machen würden. Niemand sonst sieht ihn.\""
   # Was der Zeitplan mit diesem Modul tun kann.
   task:
     name: "Chat leeren"

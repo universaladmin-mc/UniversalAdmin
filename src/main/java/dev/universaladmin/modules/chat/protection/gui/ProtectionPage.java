@@ -26,8 +26,8 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /**
- * {@code /admin} → Chat → Chat protection: the main switch, the word list and
- * the last violations; then every rule with what it reacts to and what it does
+ * {@code /admin} → Chat → Chat protection: the main switch, the word list,
+ * the last violations and a text to try; then every rule with what it reacts to and what it does
  * then - a click opens its settings, the dye below it switches it on or off;
  * and where else is checked. Whoever may only look sees the same without the
  * hints what a click does.
@@ -64,7 +64,9 @@ public final class ProtectionPage extends AbstractGuiPage {
                         ProtectionPermissions.VIEW, click -> click.open(new BlockedWordsPage(ctx, mayChange))),
                 new GuiButton(GuiItem.of(Material.BELL, text("chat.protection.gui.violations"),
                                 List.of(text("chat.protection.gui.violations-hint"), text("gui.hint.open"))),
-                        ProtectionPermissions.VIOLATIONS, click -> click.open(new ViolationListPage(ctx, null)))));
+                        ProtectionPermissions.VIOLATIONS, click -> click.open(new ViolationListPage(ctx, null))),
+                new GuiButton(GuiItem.of(Material.SPYGLASS, text("chat.protection.gui.try"), wrapped("chat.protection.gui.try-hint")),
+                        ProtectionPermissions.VIEW, click -> new TrialForm(ctx, click.viewer(), () -> this.open(click.viewer())).open())));
 
         List<GuiButton> rules = new ArrayList<>();
         int column = 1;

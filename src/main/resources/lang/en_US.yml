@@ -3895,6 +3895,9 @@ chat:
       punish_template: "Punish with"
       word: "Word"
       word-help: "<gray>word: only on its own <dark_gray>-</dark_gray> word*: also with an ending <dark_gray>-</dark_gray> *word*: also inside others\n!word: never blocked <dark_gray>-</dark_gray> regex:...: regular expression"
+      try-help: "\"<gray>Write something as a player would write it in the chat.\""
+      try-text: "\"Text\""
+      try-submit: "\"Try it\""
     gui:
       title: "<gold><bold>Chat protection"
       rules: "<aqua>Rules"
@@ -3953,6 +3956,8 @@ chat:
       violations-empty-filtered: "<gray>None of this rule. The hopper below switches to another one."
       violations-empty-of: "<gray>The chat protection found nothing from {0}."
       profile-button-lore: "<gray>Messages the chat protection stopped"
+      try: "\"<aqua>Try a text\""
+      try-hint: "\"<gray>Says what the rules would do with it. Nobody else sees it.\""
   # What the schedule can do with this module.
   task:
     name: "Clear chat"
