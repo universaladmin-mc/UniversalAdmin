@@ -93,13 +93,13 @@ class ServerTaskHostTest {
 
     @Test
     void whoMayNotPostponeGetsNoButtonForIt() {
-        host.tellStaff(restart, LocalTime.of(4, 0), Duration.ofMinutes(15));
+        host.tellStaff(restart, Instant.ofEpochSecond(1_781_056_800), LocalTime.of(4, 0), Duration.ofMinutes(15));
 
         String text = "[Schedule] Nightly restart: Restart at 04:00 (in 15 min). [Skip]";
         assertEquals(List.of(text + " [+30 min] [+1 h]"), texts("Admin"));
-        assertEquals(List.of("/admin schedule skip #7", "/admin schedule postpone #7 30m", "/admin schedule postpone #7 1h"), buttons("Admin"));
+        assertEquals(List.of("/admin schedule skip #7 @1781056800", "/admin schedule postpone #7 30m @1781056800", "/admin schedule postpone #7 1h @1781056800"), buttons("Admin"));
         assertEquals(List.of(text), texts("Builder"));
-        assertEquals(List.of("/admin schedule skip #7"), buttons("Builder"));
+        assertEquals(List.of("/admin schedule skip #7 @1781056800"), buttons("Builder"));
         assertEquals(List.of(), texts("Guest"));
     }
 
@@ -108,7 +108,7 @@ class ServerTaskHostTest {
     void whoMayNotDecideAboutOtherServersGetsNoButtons() {
         when(network.enabled()).thenReturn(true);
         when(network.serverName()).thenReturn("build");
-        host.tellStaff(restart, LocalTime.of(4, 0), Duration.ofMinutes(15));
+        host.tellStaff(restart, Instant.ofEpochSecond(1_781_056_800), LocalTime.of(4, 0), Duration.ofMinutes(15));
 
         assertEquals(List.of("[Schedule] Nightly restart: Restart at 04:00 (in 15 min)."), texts("Admin"));
         assertEquals(List.of(), buttons("Admin"));

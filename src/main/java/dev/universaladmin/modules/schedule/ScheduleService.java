@@ -18,8 +18,10 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -75,6 +77,19 @@ public final class ScheduleService {
     /** The same for a run without a countdown: a backup may take hours. */
     private static final Duration LONGEST_RUN = Duration.ofDays(1);
 
+    /** How far apart two times of the same run can be. */
+    private static final Duration SAME_RUN = Duration.ofSeconds(30);
+    private static final int SETTLED_KEPT = 10;
+
+    /**
+     * A run staff called off or moved, for whoever clicks on the same button after them.
+     *
+     * @param run     when it should have been
+     * @param movedTo when it is instead, or {@code null} if it was called off
+     */
+    public record Settled(Instant run, Instant movedTo, String by) {
+    }
+
     /** Begins a planned run - as an audited action or, for frequent announcements, without an audit entry. */
     @FunctionalInterface
     public interface PlannedRun {
@@ -121,6 +136,8 @@ public final class ScheduleService {
         /** The failure staff was told about last, and when. */
         private MessageKey toldFailure;
         private Instant toldAt;
+        /** What staff did with the last runs, the newest first. After a restart nobody clicks on a button from before. */
+        private final Deque<Settled> settled = new ArrayDeque<>();
 
         private Entry(ScheduledTask task, TaskState state) {
             this.task = task;
@@ -137,6 +154,13 @@ public final class ScheduleService {
 
         private Instant dueAt() {
             return countingDown() ? run.due : null;
+        }
+
+        private void settled(Instant run, Instant movedTo, String by) {
+            settled.addFirst(new Settled(run, movedTo, by));
+            if (settled.size() > SETTLED_KEPT) {
+                settled.removeLast();
+            }
         }
     }
 
@@ -383,6 +407,7 @@ public final class ScheduleService {
             }
             entry.state = entry.state.skipped(entry.plan(), left);
         }
+        entry.settled(left, null, by);
         plan(entry, now);
         settleOverlapped(entry, now);
         store(entry);
@@ -412,9 +437,20 @@ public final class ScheduleService {
         }
         callOff(entry, until);
         entry.state = entry.state.deferred(entry.plan(), until);
+        entry.settled(from, until, by);
         plan(entry, now);
         store(entry);
         return Optional.of(until);
+    }
+
+    /** What staff already did with that run on this server, if it was not long ago. */
+    public Optional<Settled> settled(long id, Instant run) {
+        Entry entry = entries.get(id);
+        return entry == null ? Optional.empty() : entry.settled.stream().filter(settled -> sameRun(settled.run(), run)).findFirst();
+    }
+
+    static boolean sameRun(Instant one, Instant other) {
+        return Duration.between(one, other).abs().compareTo(SAME_RUN) < 0;
     }
 
     /** @param movedTo when it happens instead, or {@code null} */
@@ -695,7 +731,7 @@ public final class ScheduleService {
 
         @Override
         public void tellStaff(Duration left) {
-            scheduler.runOnMainThread(() -> host.tellStaff(task, at(), left));
+            scheduler.runOnMainThread(() -> host.tellStaff(task, due, at(), left));
         }
 
         @Override

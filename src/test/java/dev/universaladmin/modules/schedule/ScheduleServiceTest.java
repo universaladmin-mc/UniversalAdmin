@@ -541,7 +541,7 @@ class ScheduleServiceTest extends ScheduleBench {
         server.operations.last.tellStaff(Duration.ofMinutes(5));
 
         assertEquals(LocalTime.of(20, 0), server.operations.last.at());
-        verify(server.operations.host).tellStaff(server.only().task(), LocalTime.of(20, 0), Duration.ofMinutes(5));
+        verify(server.operations.host).tellStaff(server.only().task(), server.only().dueAt(), LocalTime.of(20, 0), Duration.ofMinutes(5));
     }
 
     @Test

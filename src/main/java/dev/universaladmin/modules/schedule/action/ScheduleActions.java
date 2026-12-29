@@ -59,7 +59,15 @@ public final class ScheduleActions {
         }
     }
 
-    public record PostponeInput(long id, String name, Duration by) {
+    /**
+     * @param run the run that is meant, as somebody saw it in a message or a menu; {@code null} for whatever is next.
+     *            Otherwise two people clicking on the same "skip" would skip two runs
+     */
+    public record SkipInput(long id, String name, Instant run) {
+    }
+
+    /** @param run as for {@link SkipInput} */
+    public record PostponeInput(long id, String name, Duration by, Instant run) {
     }
 
     private ScheduleActions() {
@@ -274,7 +282,7 @@ public final class ScheduleActions {
         }
     }
 
-    public static final class Skip extends ScheduleAction<TaskInput, Instant> {
+    public static final class Skip extends ScheduleAction<SkipInput, Instant> {
 
         private final TaskRules rules;
         private final ScheduleTexts texts;
@@ -286,12 +294,13 @@ public final class ScheduleActions {
         }
 
         @Override
-        protected CompletableFuture<ActionResult<Instant>> onMainThread(ActionContext context, TaskInput input) {
+        protected CompletableFuture<ActionResult<Instant>> onMainThread(ActionContext context, SkipInput input) {
             Optional<TaskView> task = schedule.task(input.id());
             if (task.isEmpty()) {
                 return unknown(input.id());
             }
-            Optional<ValidationError> refusal = rules.checkServer(task.get().task().server(), context.actor()::hasPermission);
+            Optional<ValidationError> refusal = rules.checkServer(task.get().task().server(), context.actor()::hasPermission)
+                    .or(() -> outdated(task.get(), input.run(), schedule, texts));
             if (refusal.isPresent()) {
                 return refused(refusal.get());
             }
@@ -332,6 +341,7 @@ public final class ScheduleActions {
                     ? rules.checkServer(task.get().task().server(), context.actor()::hasPermission)
                     : rules.checkPermissions(task.get().kind(), task.get().task().options(), task.get().task().server(),
                             context.actor()::hasPermission);
+            refusal = refusal.or(() -> outdated(task.get(), input.run(), schedule, texts));
             if (refusal.isPresent()) {
                 return refused(refusal.get());
             }
@@ -340,6 +350,21 @@ public final class ScheduleActions {
                             texts.moment(until, schedule.now(), schedule.zone())))
                     .orElseGet(() -> notMoved(task.get())));
         }
+    }
+
+    /** Why a run somebody saw cannot be skipped or moved any more: a colleague was faster, or it is over. */
+    private static Optional<ValidationError> outdated(TaskView task, Instant run, ScheduleService schedule, ScheduleTexts texts) {
+        if (run == null || task.isNextRun(run)) {
+            return Optional.empty();
+        }
+        String name = task.task().name();
+        return Optional.of(schedule.settled(task.task().id(), run)
+                .map(settled -> settled.movedTo() == null
+                        ? ValidationError.of(ActionResult.FailureReason.CONFLICT, MessageKey.of("schedule.error.already-skipped"),
+                                name, settled.by())
+                        : ValidationError.of(ActionResult.FailureReason.CONFLICT, MessageKey.of("schedule.error.already-postponed"),
+                                name, settled.by(), texts.moment(settled.movedTo(), schedule.now(), schedule.zone())))
+                .orElseGet(() -> ValidationError.of(ActionResult.FailureReason.CONFLICT, MessageKey.of("schedule.error.run-over"), name)));
     }
 
     /** Why the next run could not be skipped or moved: there is none, or it is further away than that is possible. */

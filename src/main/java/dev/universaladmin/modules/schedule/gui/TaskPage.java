@@ -146,10 +146,11 @@ final class TaskPage extends AbstractGuiPage {
         if (view.countingDown() || view.next() != null) {
             buttons.add(new GuiButton(GuiItem.of(Material.FEATHER,
                     text(view.countingDown() ? "schedule.gui.call-off" : "schedule.gui.skip"), here(task, text("schedule.gui.skip-hint"))),
-                    SchedulePermissions.MANAGE, ctx -> run(ctx, ScheduleActions.SKIP, ScheduleActions.TaskInput.of(task))));
+                    SchedulePermissions.MANAGE, ctx -> run(ctx, ScheduleActions.SKIP,
+                            new ScheduleActions.SkipInput(task.id(), task.name(), view.nextRun()))));
             if (view.kind() != null && gui.rules().checkPermissions(view.kind(), task.options(), task.server(), node -> viewer.hasPermission(node.value())).isEmpty()) {
-                buttons.add(postpone(task, Duration.ofMinutes(30)));
-                buttons.add(postpone(task, Duration.ofHours(1)));
+                buttons.add(postpone(view, Duration.ofMinutes(30)));
+                buttons.add(postpone(view, Duration.ofHours(1)));
             }
         }
         return buttons;
@@ -161,11 +162,13 @@ final class TaskPage extends AbstractGuiPage {
                 ? List.of(hint, text("schedule.gui.only-here", gui.network().serverName())) : List.of(hint);
     }
 
-    private GuiButton postpone(ScheduledTask task, Duration by) {
+    private GuiButton postpone(TaskView view, Duration by) {
+        ScheduledTask task = view.task();
         return new GuiButton(GuiItem.of(Material.REPEATER, text("schedule.gui.postpone", gui.texts().duration(by)),
                 here(task, text("schedule.gui.postpone-hint"))),
                 SchedulePermissions.MANAGE,
-                ctx -> run(ctx, ScheduleActions.POSTPONE, new ScheduleActions.PostponeInput(task.id(), task.name(), by)));
+                ctx -> run(ctx, ScheduleActions.POSTPONE, new ScheduleActions.PostponeInput(
+                        task.id(), task.name(), by, view.nextRun())));
     }
 
     private Component runHint(TaskView view) {

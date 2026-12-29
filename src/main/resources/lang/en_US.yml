@@ -2833,10 +2833,10 @@ schedule:
     error: "unexpected error - the details are in the server log"
   # To staff who may manage the schedule, during a countdown: {1} is the kind of task, e.g. Restart.
   notify: "<gold>[Schedule]</gold> <white>{0}</white><gray>: {1} at <white>{2}</white> (in {3}).</gray>"
-  # Added for those who may change this task.
-  notify-skip: " <click:run_command:''/admin schedule skip #{0}''><hover:show_text:''<gray>Leave it out this time''><red>[Skip]</red></hover></click>"
+  # Added for those who may change this task. {1} says which run is meant: the second click must not skip the next one, too.
+  notify-skip: " <click:run_command:''/admin schedule skip #{0} @{1}''><hover:show_text:''<gray>Leave it out this time''><red>[Skip]</red></hover></click>"
   # Added for those who may plan such a task themselves.
-  notify-postpone: " <click:run_command:''/admin schedule postpone #{0} 30m''><hover:show_text:''<gray>Move it, the countdown starts again''><yellow>[+30 min]</yellow></hover></click> <click:run_command:''/admin schedule postpone #{0} 1h''><hover:show_text:''<gray>Move it, the countdown starts again''><yellow>[+1 h]</yellow></hover></click>"
+  notify-postpone: " <click:run_command:''/admin schedule postpone #{0} 30m @{1}''><hover:show_text:''<gray>Move it, the countdown starts again''><yellow>[+30 min]</yellow></hover></click> <click:run_command:''/admin schedule postpone #{0} 1h @{1}''><hover:show_text:''<gray>Move it, the countdown starts again''><yellow>[+1 h]</yellow></hover></click>"
   # To the same staff, when a task failed that nobody was waiting for: {1} says why.
   failed: "<gold>[Schedule]</gold> <white>{0}</white> <red>failed: {1}</red>"
   failed-show: " <click:run_command:''/admin schedule info #{0}''><hover:show_text:''<gray>What it does, and when it runs next''><aqua>[Show]</aqua></hover></click>"
@@ -2861,6 +2861,9 @@ schedule:
     still-running: "<red>The last run of <white>{0}</white> is not done yet."
     too-far-ahead: "<red><white>{0}</white>: more than {1} days ahead nothing can be skipped or postponed. Please switch the task off instead."
     nothing-planned: "<red><white>{0}</white> has no planned run."
+    already-skipped: "<yellow><white>{1}</white> already called off this run of <white>{0}</white>."
+    already-postponed: "<yellow><white>{1}</white> already postponed this run of <white>{0}</white>. New time: <aqua>{2}</aqua>."
+    run-over: "<yellow>This run of <white>{0}</white> is not planned any more."
     other-server: "<red>This task belongs to the server <white>{0}</white>."
     not-allowed: "<red>This needs the permission <white>{0}</white>."
     other-servers: "<red>Other servers of the network are affected, too. This needs the permission <white>{0}</white>."

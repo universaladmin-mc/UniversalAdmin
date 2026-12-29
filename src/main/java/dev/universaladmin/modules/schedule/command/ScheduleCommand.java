@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 /**
  * {@code /admin schedule [list|info|run|enable|disable|skip|postpone|delete]}.
@@ -29,6 +30,7 @@ public final class ScheduleCommand extends BaseAdminCommand {
 
     private static final List<String> SUBCOMMANDS =
             List.of("list", "info", "run", "enable", "disable", "skip", "postpone", "delete");
+    private static final Pattern SEEN_RUN = Pattern.compile("@\\d{1,11}");
     private static final Duration LONGEST_POSTPONEMENT = Duration.ofDays(1);
 
     private final ScheduleService schedule;
@@ -58,7 +60,8 @@ public final class ScheduleCommand extends BaseAdminCommand {
             case "run" -> withTask(invocation, task -> invocation.run(ScheduleActions.RUN, ScheduleActions.RunInput.byHand(task.task())));
             case "enable" -> withTask(invocation, task -> invocation.run(ScheduleActions.ENABLE, ScheduleActions.TaskInput.of(task.task())));
             case "disable" -> withTask(invocation, task -> invocation.run(ScheduleActions.DISABLE, ScheduleActions.TaskInput.of(task.task())));
-            case "skip" -> withTask(invocation, task -> invocation.run(ScheduleActions.SKIP, ScheduleActions.TaskInput.of(task.task())));
+            case "skip" -> withTask(invocation, task -> invocation.run(ScheduleActions.SKIP,
+                    new ScheduleActions.SkipInput(task.task().id(), task.task().name(), seen(invocation, 2))));
             case "postpone" -> withTask(invocation, task -> postpone(invocation, task.task()));
             case "delete" -> withTask(invocation, task -> delete(invocation, task.task()));
             default -> invocation.usage(this);
@@ -120,7 +123,14 @@ public final class ScheduleCommand extends BaseAdminCommand {
             invocation.reply("commands.schedule.postpone-usage", task.slug());
             return;
         }
-        invocation.run(ScheduleActions.POSTPONE, new ScheduleActions.PostponeInput(task.id(), task.name(), by.get()));
+        invocation.run(ScheduleActions.POSTPONE, new ScheduleActions.PostponeInput(
+                task.id(), task.name(), by.get(), seen(invocation, 3)));
+    }
+
+    /** The run a button in the chat belongs to, {@code @} and the seconds since 1970; nobody types that. */
+    private static Instant seen(CommandInvocation invocation, int index) {
+        return invocation.arg(index).filter(arg -> SEEN_RUN.matcher(arg).matches())
+                .map(arg -> Instant.ofEpochSecond(Long.parseLong(arg.substring(1)))).orElse(null);
     }
 
     private void delete(CommandInvocation invocation, ScheduledTask task) {

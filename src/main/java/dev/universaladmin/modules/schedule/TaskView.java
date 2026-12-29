@@ -22,6 +22,20 @@ public record TaskView(ScheduledTask task, TaskKind kind, TaskState state, boole
         return dueAt != null;
     }
 
+    /** The time of the run that skipping or postponing is about, or {@code null}. */
+    public Instant nextRun() {
+        return countingDown() ? dueAt : next;
+    }
+
+    /**
+     * Whether that is still the run somebody saw in a message or a menu.
+     * Half a minute apart at most is the same one: a countdown that begins
+     * late ends late, and no two runs are closer than a minute.
+     */
+    public boolean isNextRun(Instant run) {
+        return nextRun() != null && ScheduleService.sameRun(nextRun(), run);
+    }
+
     /** A one-time task that has had its time. */
     public boolean over() {
         return kind != null && here && task.enabled() && next == null && dueAt == null && !running;

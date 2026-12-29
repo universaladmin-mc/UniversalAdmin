@@ -15,10 +15,12 @@ import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.modules.schedule.action.ScheduleActions;
 import dev.universaladmin.modules.schedule.action.ScheduleActions.EditInput;
 import dev.universaladmin.modules.schedule.action.ScheduleActions.PostponeInput;
+import dev.universaladmin.modules.schedule.action.ScheduleActions.SkipInput;
 import dev.universaladmin.modules.schedule.action.ScheduleActions.TaskInput;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.schedule.TaskOptions;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
@@ -49,8 +51,12 @@ class ScheduleActionsTest extends ScheduleBench {
     }
 
     private static ActionContext staff(PermissionNode... permissions) {
+        return staff("Mod", permissions);
+    }
+
+    private static ActionContext staff(String name, PermissionNode... permissions) {
         Actor actor = mock(Actor.class);
-        when(actor.displayName()).thenReturn("Mod");
+        when(actor.displayName()).thenReturn(name);
         when(actor.hasPermission(any())).thenAnswer(call -> Set.of(permissions).contains(call.<PermissionNode>getArgument(0)));
         return new ActionContext(actor, Source.GUI);
     }
@@ -71,7 +77,7 @@ class ScheduleActionsTest extends ScheduleBench {
     void postponingTakesTheRightToWhatTheTaskDoesSkippingDoesNot() {
         long id = server.create("Restart", daily("20:00"), new What("guarded", 0));
         ScheduleActions.Postpone postpone = new ScheduleActions.Postpone(server.service, rules, texts, INLINE);
-        PostponeInput hour = new PostponeInput(id, "Restart", Duration.ofHours(1));
+        PostponeInput hour = new PostponeInput(id, "Restart", Duration.ofHours(1), null);
 
         Answer refused = run(postpone, staff(SchedulePermissions.MANAGE), hour);
         assertEquals(FailureReason.NOT_PERMITTED, refused.reason());
@@ -81,7 +87,7 @@ class ScheduleActionsTest extends ScheduleBench {
         assertEquals(berlin("2026-06-10T21:00"), server.only().next());
 
         Answer skipped = run(new ScheduleActions.Skip(server.service, rules, texts, INLINE), staff(SchedulePermissions.MANAGE),
-                new TaskInput(id, "Restart"));
+                new SkipInput(id, "Restart", null));
         assertEquals("schedule.done.skipped", skipped.text());
         assertEquals(List.of("Restart", "today at 21:00", "tomorrow at 20:00"), skipped.args());
     }
@@ -91,9 +97,45 @@ class ScheduleActionsTest extends ScheduleBench {
         long id = server.create("Event", new SchedulePlan.Once(LocalDateTime.parse("2026-06-10T20:00")), MESSAGE);
 
         assertEquals("schedule.done.skipped-last", run(new ScheduleActions.Skip(server.service, rules, texts, INLINE), staff(),
-                new TaskInput(id, "Event")).text());
+                new SkipInput(id, "Event", null)).text());
         assertEquals("schedule.error.nothing-planned", run(new ScheduleActions.Skip(server.service, rules, texts, INLINE), staff(),
-                new TaskInput(id, "Event")).text());
+                new SkipInput(id, "Event", null)).text());
+    }
+
+    /** Everybody on the team has the button: Anna clicks on it, and Ben two seconds later. Tomorrow night was not meant. */
+    @Test
+    void theSecondClickOnAButtonDoesNotSkipTheNextRunToo() {
+        long id = server.create("Restart", daily("20:00"), new What("guarded", 900));
+        server.pass(Duration.ofMinutes(7 * 60 + 50));
+        Instant tonight = server.only().dueAt();
+        assertEquals(berlin("2026-06-10T20:00"), tonight);
+        ScheduleActions.Skip skip = new ScheduleActions.Skip(server.service, rules, texts, INLINE);
+
+        assertEquals("schedule.done.skipped", run(skip, staff("Anna"), new SkipInput(id, "Restart", tonight)).text());
+        Answer ben = run(skip, staff("Ben"), new SkipInput(id, "Restart", tonight));
+
+        assertEquals("schedule.error.already-skipped", ben.text());
+        assertEquals(List.of("Restart", "Anna"), ben.args());
+        assertEquals(berlin("2026-06-11T20:00"), server.only().next());
+    }
+
+    @Test
+    void theSecondClickDoesNotPostponeForTwoHours() {
+        long id = server.create("Restart", daily("20:00"), new What("guarded", 0));
+        Instant tonight = server.only().next();
+        ScheduleActions.Postpone postpone = new ScheduleActions.Postpone(server.service, rules, texts, INLINE);
+
+        run(postpone, staff("Anna", RESTART_SERVER), new PostponeInput(id, "Restart", Duration.ofHours(1), tonight));
+        Answer ben = run(postpone, staff("Ben", RESTART_SERVER), new PostponeInput(id, "Restart", Duration.ofHours(1), tonight));
+
+        assertEquals("schedule.error.already-postponed", ben.text());
+        assertEquals(List.of("Restart", "Anna", "today at 21:00"), ben.args());
+        assertEquals(berlin("2026-06-10T21:00"), server.only().next());
+
+        // The button of a run that is long over.
+        server.pass(Duration.ofHours(10));
+        assertEquals("schedule.error.run-over", run(postpone, staff(RESTART_SERVER),
+                new PostponeInput(id, "Restart", Duration.ofHours(1), berlin("2026-06-10T21:00"))).text());
     }
 
     @Test
@@ -102,7 +144,7 @@ class ScheduleActionsTest extends ScheduleBench {
         ScheduleActions.Skip skip = new ScheduleActions.Skip(server.service, rules, texts, INLINE);
         Answer last = null;
         for (int i = 0; i <= ScheduleService.DAYS_AHEAD; i++) {
-            last = run(skip, staff(), new TaskInput(id, "Tips"));
+            last = run(skip, staff(), new SkipInput(id, "Tips", null));
         }
 
         assertEquals("schedule.error.too-far-ahead", last.text());

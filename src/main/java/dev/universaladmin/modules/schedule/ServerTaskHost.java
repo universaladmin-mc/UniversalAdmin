@@ -17,6 +17,7 @@ import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.schedule.TaskKind;
 import dev.universaladmin.schedule.TaskOutcome;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalTime;
 import java.util.Map;
 import java.util.Optional;
@@ -64,7 +65,7 @@ final class ServerTaskHost implements TaskHost, NetworkListener {
      * the task runs on other servers as well.
      */
     @Override
-    public void tellStaff(ScheduledTask task, LocalTime at, Duration remaining) {
+    public void tellStaff(ScheduledTask task, Instant run, LocalTime at, Duration remaining) {
         Optional<TaskKind> kind = rules.kind(task.kind());
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!player.hasPermission(SchedulePermissions.MANAGE.value())) {
@@ -76,10 +77,11 @@ final class ServerTaskHost implements TaskHost, NetworkListener {
                     && rules.checkPermissions(kind.get(), task.options(), task.server(), permissions).isEmpty();
             notifications.notifyPlayer(player.getUniqueId(), Notification.localized(() -> {
                 String id = String.valueOf(task.id());
+                String seen = String.valueOf(run.getEpochSecond());
                 String text = messages.get(MessageKey.of("schedule.notify"), task.name(), texts.kind(task.kind()), at.toString(),
                         texts.duration(remaining));
-                return text + (maySkip ? messages.get(MessageKey.of("schedule.notify-skip"), id) : "")
-                        + (mayPostpone ? messages.get(MessageKey.of("schedule.notify-postpone"), id) : "");
+                return text + (maySkip ? messages.get(MessageKey.of("schedule.notify-skip"), id, seen) : "")
+                        + (mayPostpone ? messages.get(MessageKey.of("schedule.notify-postpone"), id, seen) : "");
             }));
         }
     }

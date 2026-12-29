@@ -122,7 +122,9 @@ happen twice, and a network of servers sharing one database.
   leave the server without any.
 - **Staff gets the buttons they may use.** The message at the start of a
   countdown goes to everyone with `schedule.manage`, "postpone" only to those
-  who could plan such a task.
+  who could plan such a task. The commands behind the buttons carry the
+  planned time (`@<seconds>`): everybody on the team has the same buttons, and
+  a second click on "skip" would otherwise leave out tomorrow's restart, too.
 - **A failure is told to those nobody else tells.** A planned run, or a
   countdown whose end nobody waits for, that fails is reported to staff with
   `schedule.manage`, through the topic `core.schedule.failed` on every server

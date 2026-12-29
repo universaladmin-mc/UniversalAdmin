@@ -4,6 +4,7 @@ import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.schedule.TaskOutcome;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalTime;
 import java.util.concurrent.CompletableFuture;
 
@@ -17,8 +18,8 @@ public interface TaskHost {
     /** Runs an action as the plugin itself. */
     <I, R> CompletableFuture<ActionResult<R>> run(ActionId action, I input);
 
-    /** Tells staff what is coming at {@code at}, with buttons to skip or postpone it. */
-    void tellStaff(ScheduledTask task, LocalTime at, Duration remaining);
+    /** Tells staff what is coming at {@code at}, with buttons to skip or postpone it - {@code run}, no later one. */
+    void tellStaff(ScheduledTask task, Instant run, LocalTime at, Duration remaining);
 
     /** Tells staff, on every server of a network, that a run failed. */
     void tellFailure(ScheduledTask task, TaskOutcome outcome);

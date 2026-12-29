@@ -147,7 +147,12 @@ public final class ScheduleModule implements Module {
         context.registerAction(byName(new ScheduleActions.Delete(service, rules, scheduler), "Deleted the scheduled task "));
         context.registerAction(byName(new ScheduleActions.Toggle(true, service, rules, scheduler), "Switched on the scheduled task "));
         context.registerAction(byName(new ScheduleActions.Toggle(false, service, rules, scheduler), "Switched off the scheduled task "));
-        context.registerAction(byName(new ScheduleActions.Skip(service, rules, texts, scheduler), "Skipped the next run of the scheduled task "));
+        context.registerAction(ActionDefinition.builder(new ScheduleActions.Skip(service, rules, texts, scheduler))
+                .permission(SchedulePermissions.MANAGE)
+                .module(module)
+                .target(input -> target(input.id(), input.name()))
+                .auditSummary(input -> "Skipped the next run of the scheduled task " + input.name())
+                .build());
         context.registerAction(ActionDefinition.builder(new ScheduleActions.Postpone(service, rules, texts, scheduler))
                 .permission(SchedulePermissions.MANAGE)
                 .module(module)

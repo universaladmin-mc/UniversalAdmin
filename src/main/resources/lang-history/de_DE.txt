@@ -1460,7 +1460,9 @@ schedule.done.enabled	efeb7df216e2d78f
 schedule.done.postponed	11c5b362e789593b
 schedule.done.skipped	a300153b825efc7f
 schedule.done.skipped-last	5914d6b0a2780d26
+schedule.error.already-postponed	637ed38a132c1724
 schedule.error.already-running	189b03e152dedbef
+schedule.error.already-skipped	f80e8047f09232dc
 schedule.error.date-unreadable	bf02e60b63721617
 schedule.error.gone	e96f7a7094e7a8cb
 schedule.error.interval-unreadable	af571dee9bab8463
@@ -1474,6 +1476,7 @@ schedule.error.not-allowed	ed91c01ef945d72a
 schedule.error.nothing-planned	ff8c468aeb363095
 schedule.error.other-server	0ccd3a0e1f2faace
 schedule.error.other-servers	3db407cc7c7b9b49
+schedule.error.run-over	897d2f280d4157bf
 schedule.error.still-running	a3c28ccfb89c2969
 schedule.error.time-past	61b6fb6cbe4aa1ad
 schedule.error.times-unreadable	456988c6be018a34
@@ -1600,8 +1603,8 @@ schedule.kind-broken	c22d8bd5e9bb63a1
 schedule.kind-nameless	ff1ed7b81bd90861
 schedule.kind-unknown	099beb34fe69cf09
 schedule.notify	cadbdd97593c5116
-schedule.notify-postpone	d11279a2a135619b
-schedule.notify-skip	e7240efb71bf1650
+schedule.notify-postpone	cbf96a19fc086e6a
+schedule.notify-skip	288cbef9f10cae54
 schedule.plan.daily	5a93e8f76fbb6cfe
 schedule.plan.every-hour	388274ab33dad508
 schedule.plan.every-hours	208546897f3aa960

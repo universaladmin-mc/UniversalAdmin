@@ -122,7 +122,9 @@ longest warning is the length of the countdown.
 When a countdown of a minute or more begins, staff with
 `universaladmin.schedule.manage` get a message with buttons: **[Skip]**,
 **[+30 min]** and **[+1 h]** - the last two only for those who may restart the
-server themselves (`universaladmin.server.restart`). Postponed, the countdown
+server themselves (`universaladmin.server.restart`). The buttons belong to
+this one run: whoever clicks second reads that it was already called off or
+postponed, and by whom. Postponed, the countdown
 stops and starts again before the new time. `/admin server cancel` works as well.
 
 If the server is restarted by hand during the countdown, that was the

@@ -18,6 +18,7 @@ import dev.universaladmin.modules.schedule.action.ScheduleActions;
 import dev.universaladmin.modules.schedule.action.ScheduleActions.EditInput;
 import dev.universaladmin.modules.schedule.action.ScheduleActions.PostponeInput;
 import dev.universaladmin.modules.schedule.action.ScheduleActions.RunInput;
+import dev.universaladmin.modules.schedule.action.ScheduleActions.SkipInput;
 import dev.universaladmin.modules.schedule.action.ScheduleActions.TaskInput;
 import dev.universaladmin.permission.PermissionDefault;
 import dev.universaladmin.permission.PermissionDefinition;
@@ -125,12 +126,13 @@ class OtherServersTest extends ScheduleBench {
             for (Action<TaskInput, ?> action : List.<Action<TaskInput, ?>>of(
                     new ScheduleActions.Toggle(true, build.service, rules, INLINE),
                     new ScheduleActions.Toggle(false, build.service, rules, INLINE),
-                    new ScheduleActions.Skip(build.service, rules, texts, INLINE),
                     new ScheduleActions.Delete(build.service, rules, INLINE))) {
                 refused(SchedulePermissions.NETWORK, action, builder(), task);
             }
             refused(SchedulePermissions.NETWORK, new ScheduleActions.Postpone(build.service, rules, texts, INLINE), builder(),
-                    new PostponeInput(id, task.name(), Duration.ofHours(1)));
+                    new PostponeInput(id, task.name(), Duration.ofHours(1), null));
+            refused(SchedulePermissions.NETWORK, new ScheduleActions.Skip(build.service, rules, texts, INLINE), builder(),
+                    new SkipInput(id, task.name(), null));
             // Neither taking it over nor handing one's own to somebody else.
             refused(SchedulePermissions.NETWORK, edit, builder(), new EditInput(id, STOP.draft(task.name(), "build", daily("12:30"))));
         }
