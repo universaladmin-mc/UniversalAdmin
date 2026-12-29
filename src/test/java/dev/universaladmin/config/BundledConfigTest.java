@@ -90,6 +90,24 @@ class BundledConfigTest {
         }
     }
 
+    /**
+     * The first setting changed in the menu writes the whole file anew. A
+     * blank line between two comments makes that shift the second one.
+     */
+    @Test
+    void everyCommentStaysAboveItsOptionWhenTheFileIsSaved() throws Exception {
+        String[] lines = bundled().saveToString().split("\n");
+        for (int i = 0; i + 1 < lines.length; i++) {
+            if (lines[i].stripLeading().startsWith("#") && !lines[i + 1].isBlank()) {
+                assertEquals(indentation(lines[i + 1]), indentation(lines[i]), lines[i]);
+            }
+        }
+    }
+
+    private static int indentation(String line) {
+        return line.length() - line.stripLeading().length();
+    }
+
     private static String read(Path file) throws IOException {
         return Files.readString(file, StandardCharsets.UTF_8);
     }
