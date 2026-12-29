@@ -5,6 +5,7 @@ import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
+import dev.universaladmin.config.ConfigFileException;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.chat.protection.BlockedWordsFile;
 import dev.universaladmin.modules.chat.protection.ProtectionSettings;
@@ -103,6 +104,9 @@ public final class ProtectionActions {
                         changes.add(settings.set(value.getKey(), value.getValue()));
                     } catch (SettingParseException e) {
                         return invalid(value.getKey(), e);
+                    } catch (ConfigFileException e) {
+                        return ActionResult.failure(FailureReason.INTERNAL_ERROR,
+                                MessageKey.of("settings.action.not-saved"), value.getKey(), e.getMessage());
                     }
                 }
                 if (values.containsKey(ProtectionSettings.ENABLED.configPath())) {

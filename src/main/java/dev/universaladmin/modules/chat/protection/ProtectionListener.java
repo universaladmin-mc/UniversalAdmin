@@ -48,8 +48,8 @@ import org.bukkit.inventory.meta.ItemMeta;
  * locked chat and slow mode have cancelled their messages by then, so they
  * are neither checked nor counted. Before plugins that format the chat or
  * send it elsewhere (Discord, usually NORMAL and later), so none of them gets
- * the text that was replaced. And before the mute check at HIGH, which looks
- * into the database - a muted player's message is recognised here from memory
+ * the text that was replaced. And before the mute check at HIGH, which may ask
+ * the database - a muted player's message is recognised here from memory
  * and left to it.
  *
  * <p>A chat message is only touched if a rule changed it. An unchanged one
