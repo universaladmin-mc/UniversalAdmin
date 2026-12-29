@@ -68,11 +68,13 @@ final class TaskPage extends AbstractGuiPage {
                 GuiButton.display(GuiItem.of(Material.PAPER, text("schedule.gui.info-last"), List.of(gui.last(view)))),
                 GuiButton.display(GuiItem.of(Material.NAME_TAG, text("schedule.gui.info-about"), about(task)))));
         GuiRows.place(context.view(), viewer, 1, 0, GuiGlass.LIME, text("schedule.gui.row-do"), actions(view));
-        GuiRows.place(context.view(), viewer, 2, 0, GuiGlass.BLUE, text("schedule.gui.row-change"), List.of(
-                new GuiButton(GuiItem.of(Material.WRITABLE_BOOK, text("schedule.gui.edit-what"), List.of(text("schedule.gui.edit-what-hint"))),
-                        SchedulePermissions.MANAGE, ctx -> edit(ctx, task, forms -> forms.editTask(TaskDraft.of(task)))),
-                new GuiButton(GuiItem.of(Material.CLOCK, text("schedule.gui.edit-when"), List.of(text("schedule.gui.edit-when-hint"))),
-                        SchedulePermissions.MANAGE, ctx -> edit(ctx, task, forms -> forms.editPlan(TaskDraft.of(task))))));
+        if (view.kind() != null) {
+            GuiRows.place(context.view(), viewer, 2, 0, GuiGlass.BLUE, text("schedule.gui.row-change"), List.of(
+                    new GuiButton(GuiItem.of(Material.WRITABLE_BOOK, text("schedule.gui.edit-what"), List.of(text("schedule.gui.edit-what-hint"))),
+                            SchedulePermissions.MANAGE, ctx -> edit(ctx, task, forms -> forms.editTask(TaskDraft.of(task)))),
+                    new GuiButton(GuiItem.of(Material.CLOCK, text("schedule.gui.edit-when"), List.of(text("schedule.gui.edit-when-hint"))),
+                            SchedulePermissions.MANAGE, ctx -> edit(ctx, task, forms -> forms.editPlan(TaskDraft.of(task))))));
+        }
         GuiRows.place(context.view(), viewer, 3, 0, GuiGlass.RED, text("schedule.gui.row-danger"), List.of(
                 new GuiButton(GuiItem.of(Material.BARRIER, text("schedule.gui.delete")), SchedulePermissions.MANAGE,
                         ctx -> confirmDelete(ctx, task))));

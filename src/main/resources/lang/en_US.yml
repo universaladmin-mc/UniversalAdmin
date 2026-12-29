@@ -2400,7 +2400,7 @@ schedule:
     other-server: "<red>This task belongs to the server <white>{0}</white>."
     not-allowed: "<red>This needs the permission <white>{0}</white>."
     kind-unknown: "<red>What this task does (<white>{0}</white>) is not available here: its module or extension is switched off or gone."
-    too-often: "<red>This may happen every {0} at most."
+    too-often: "<red>There must be at least {0} between two runs."
     name-missing: "<red>Please enter a name."
     name-too-long: "<red>The name is too long (at most {0} characters)."
     name-taken: "<red>There already is a task called <white>{0}</white>."

@@ -1465,7 +1465,7 @@ schedule.error.nothing-planned	14f3e1cf7880aa4d
 schedule.error.other-server	1c3876d2f7804dd1
 schedule.error.time-past	055ed1d8923c305c
 schedule.error.times-unreadable	15ec5d687453a8d4
-schedule.error.too-often	ccedecbf9f38a14e
+schedule.error.too-often	4726e41cfde105d6
 schedule.error.unknown	d7cf6d9fba849434
 schedule.error.warning-too-long	fd702680a9fa87d5
 schedule.form.all-servers	8809046d6a888218

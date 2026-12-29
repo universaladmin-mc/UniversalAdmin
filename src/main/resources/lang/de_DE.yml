@@ -2397,7 +2397,7 @@ schedule:
     other-server: "<red>Diese Aufgabe gehört zum Server <white>{0}</white>."
     not-allowed: "<red>Dafür brauchst Du das Recht <white>{0}</white>."
     kind-unknown: "<red>Was diese Aufgabe tut (<white>{0}</white>), gibt es hier nicht: Das Modul oder die Erweiterung dafür ist ausgeschaltet oder weg."
-    too-often: "<red>Das darf höchstens alle {0} passieren."
+    too-often: "<red>Zwischen zwei Läufen müssen mindestens {0} liegen."
     name-missing: "<red>Bitte gib einen Namen ein."
     name-too-long: "<red>Der Name ist zu lang (höchstens {0} Zeichen)."
     name-taken: "<red>Es gibt schon eine Aufgabe namens <white>{0}</white>."
