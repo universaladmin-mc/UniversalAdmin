@@ -282,8 +282,9 @@ public final class AddressDetector {
         /** Whether a port, a path or the first part says that this is an address, whatever the sentence around it. */
         private boolean proven(Endings.Kind kind, Dot dot, int start, int end) {
             String name = labels.get(end - 1).text();
+            boolean word = kind != Endings.Kind.CLEAR && kind != Endings.Kind.COUNTRY;
             // "a. com:25565" and "a,com/shop" still are; "yes. no/maybe" and "1.team/2.team" are not.
-            if ((dot == Dot.SENTENCE || dot == Dot.COMMA) && kind != Endings.Kind.CLEAR || labels.get(end - 1).number() && name.length() < 3) {
+            if ((dot == Dot.SENTENCE || dot == Dot.COMMA) && word || labels.get(end - 1).number() && name.length() < 3) {
                 return false;
             }
             String first = labels.get(start).text();
@@ -292,7 +293,7 @@ public final class AddressDetector {
             }
             if (ChatWords.ordinary(name)) {
                 // "nice.gg/wp", "base.at:1200" - but "play.shop.com" is one.
-                return end - start >= 2 && kind == Endings.Kind.CLEAR && SERVER_PREFIXES.contains(first);
+                return end - start >= 2 && !word && SERVER_PREFIXES.contains(first);
             }
             return portAfter(end) || pathAfter(end) && !(onlyCodesAfter(end) && (dot == Dot.SENTENCE || dot == Dot.COMMA))
                     || end - start >= 2 && SERVER_PREFIXES.contains(first);
@@ -303,7 +304,7 @@ public final class AddressDetector {
             Label ending = labels.get(end);
             String word = name.text();
             if (name.number() || word.startsWith("-") || word.endsWith("-") || dot != Dot.DISGUISED && ChatWords.ordinary(word)
-                    || kind != Endings.Kind.CLEAR && (ChatWords.ANNOUNCING.contains(word) || name.umlauts())) {
+                    || kind != Endings.Kind.CLEAR && kind != Endings.Kind.COUNTRY && (ChatWords.ANNOUNCING.contains(word) || name.umlauts())) {
                 return false;
             }
             boolean spelledOut = name.spelled() && word.length() >= 3 && ending.spelled();
@@ -313,25 +314,47 @@ public final class AddressDetector {
             boolean certain = Endings.isUnmistakable(ending.text());
             return switch (dot) {
                 case PLAIN -> !ChatWords.FILES.contains(word + "." + ending.text()) && switch (kind) {
-                    case CLEAR -> (word.length() >= 2 || ending.text().equals("com")) && !deInAnotherLanguage(end);
-                    case SHORT_WORD -> word.length() >= 3 && (endsThere(end) || ChatWords.namesAServer(word) || announced(start) && !goesOn(end));
+                    case CLEAR -> (word.length() >= 2 || ending.text().equals("com")) && !endingIsAWord(end);
+                    case COUNTRY -> word.length() >= 2 && (end - start >= 2 || pointedAt(start, end));
+                    case SHORT_WORD -> word.length() >= 3 && (end - start >= 2 && endsThere(end) || pointedAt(start, end));
                     case WORDLIKE -> announced(start) && !goesOn(end);
                     case COMMON_WORD -> announced(start) && endsThere(end);
                 };
                 case SPACED, WORD -> word.length() >= 3 && (dot == Dot.SPACED || !ARTICLES.contains(word)) && switch (kind) {
-                    case CLEAR -> certain || announced(start) || announcedAfter(end) || endsThere(end) && !ending.text().equals("net");
+                    case CLEAR, COUNTRY -> certain || announced(start) || announcedAfter(end) || endsThere(end) && !ending.text().equals("net");
                     case SHORT_WORD, WORDLIKE -> (announced(start) || announcedAfter(end)) && !goesOn(end);
                     case COMMON_WORD -> dot == Dot.SPACED && announced(start) && endsThere(end);
                 };
                 case SENTENCE -> word.length() >= 3 && certain && endsThere(end);
-                case COMMA -> word.length() >= 3 && kind == Endings.Kind.CLEAR && endsThere(end) && announced(start);
+                case COMMA -> word.length() >= 3 && (kind == Endings.Kind.CLEAR || kind == Endings.Kind.COUNTRY) && endsThere(end)
+                        && announced(start);
                 case DISGUISED -> true;
             };
         }
 
-        /** "gracias.de nada", "merci.de rien". */
-        private boolean deInAnotherLanguage(int end) {
-            return labels.get(end).text().equals("de") && end + 1 < labels.size() && ChatWords.AFTER_DE.contains(labels.get(end + 1).text());
+        /** "gracias.de nada", "merci.de rien", "gefällt mir.net schlecht". */
+        private boolean endingIsAWord(int end) {
+            if (end + 1 >= labels.size() || ChatWords.namesAServer(labels.get(end - 1).text())) {
+                return false;
+            }
+            String next = labels.get(end + 1).text();
+            return switch (labels.get(end).text()) {
+                case "de" -> ChatWords.AFTER_DE.contains(next);
+                case "net" -> ChatWords.AFTER_NET.contains(next);
+                default -> false;
+            };
+        }
+
+        /** Whether a name with an ending that may as well be a word is meant as an address: by itself, by what it is called, or by the words next to it. */
+        private boolean pointedAt(int start, int end) {
+            return alone(start, end) || ChatWords.namesAServer(labels.get(end - 1).text())
+                    || start > 0 && sameSentence(start - 1) && ChatWords.SERVERS.contains(labels.get(start - 1).text())
+                    || (announced(start) || announcedAfter(end)) && !goesOn(end);
+        }
+
+        /** Whether the message is nothing but labels {@code start} to {@code end}. */
+        private boolean alone(int start, int end) {
+            return start == 0 && end == labels.size() - 1;
         }
 
         /** The first label of an IPv4 address that ends with label {@code end}, after reporting it; -1 if there is none. */
@@ -357,16 +380,30 @@ public final class AddressDetector {
             if (longer || dot == Dot.SENTENCE || !isPublic(octets)) {
                 return -1;
             }
-            boolean link = portAfter(end) || scheme(start);
+            boolean link = portAfter(end) || scheme(start) || dot == Dot.DISGUISED;
             // Minecraft for phones and consoles: 1.21.60.10, 26.10.132.3. Nobody has a server at one of these.
             boolean bedrock = octets[0] == 1 || octets[0] == 26;
             boolean looksLikeVersion = octets[0] < 32 && octets[1] < 32 && octets[2] < 32 && octets[3] < 32
                     || start > 0 && VERSION_WORDS.contains(labels.get(start - 1).text());
-            if (!link && (bedrock || (looksLikeVersion || dot == Dot.COMMA) && !announced(start))) {
+            // "koords 100.64.200.70", "kaufe 100.200.50.25 stück": numbers alone say nothing.
+            boolean meant = announced(start) || !looksLikeVersion && dot != Dot.COMMA && (alone(start, end) || besideAServer(start, end));
+            if (!link && (bedrock || !meant)) {
                 return -1;
             }
             report(start, end, octets[0] + "." + octets[1] + "." + octets[2] + "." + octets[3]);
             return start;
+        }
+
+        /** Whether one of the {@link #MAX_BETWEEN} words before or the two behind has to do with a server. */
+        private boolean besideAServer(int start, int end) {
+            for (int i = Math.max(0, start - MAX_BETWEEN); i <= Math.min(labels.size() - 1, end + 2); i++) {
+                String word = labels.get(i).text();
+                if ((i < start || i > end) && (ChatWords.SERVERS.contains(word) || ChatWords.AROUND_NUMBERS.contains(word)
+                        || ChatWords.ANNOUNCING.contains(word))) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** This network and private ones are of no use to anybody else. */

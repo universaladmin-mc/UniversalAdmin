@@ -39,12 +39,17 @@ sets limits and lists, not expressions. What makes them careful:
 
 - An address needs a known ending. A name that is written apart from its
   ending ("example . com") needs a stronger sign than one that is not. Half
-  of the short endings are words in some language ("ok.si vamos", "merci.de
-  rien", "kaputt.li ist auch"): they only count where the sentence ends or
-  "join", "ip" and the like stand right before the name, and never after an
-  ordinary word ("spawn.shop", "ok.de"). A path or a port alone proves
-  nothing either ("nice.gg/wp", "base.at: 1200 64 300"). Decimal numbers and
-  versions never are addresses. In doubt the message is sent: an advert that
+  of the short endings are words in some language ("ok.si vamos", "das tat
+  weh.au"), others are what people call a country ("where are you
+  from.uk?"). A bare name with one of them only counts if the message is
+  nothing else, if the name says that it is a server ("examplecraft.eu"), or
+  if "join", "ip", "server" and the like stand right next to it - and never
+  after an ordinary word ("spawn.shop", "ok.de"). `.de` and `.net` always
+  count, except before the words that make them "de nada" or "net so gut". A
+  path or a port alone proves nothing either ("nice.gg/wp", "base.at: 1200
+  64 300"). Decimal numbers and versions never are addresses, and four
+  numbers ("koords 100.64.200.70") only with a port, such a word next to
+  them, or if they are the whole message. In doubt the message is sent: an advert that
   slips through costs less than a player who may not say an ordinary
   sentence.
 - A blocked word is a whole word unless the entry says otherwise with `*`,
