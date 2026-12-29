@@ -110,7 +110,7 @@ suite('staff-mode', ({ server, scenario }) => {
     const before = await server.equip('DeadStaff')
     await server.query('kill @e[type=minecraft:item]')
     await enter(staff)
-    await die(staff)
+    await staff.die()
     assert.equal(await server.droppedItems(), 0, 'tools are lying on the ground')
     assert.match(await server.query('execute if entity @e[type=minecraft:experience_orb]'), /failed/i, 'experience is lying on the ground')
     await until(() => tools(staff).length === 9, { message: 'the nine tools to be there again' })
@@ -125,7 +125,7 @@ suite('staff-mode', ({ server, scenario }) => {
     const before = await server.equip('GraveStaff')
     await enter(staff)
     staff.bot.respawn = () => {}
-    await die(staff, { respawn: false })
+    await staff.die({ respawn: false })
     staff = await staff.rejoin()
     await until(async () => parseFloat(await server.nbt('GraveStaff', 'Health')) > 0, { message: 'the player to be alive again' })
     await assertBelongings('GraveStaff', before)
@@ -185,11 +185,4 @@ suite('staff-mode', ({ server, scenario }) => {
   }
 
   function tools (staff) { return staff.bot.inventory.slots.slice(36, 45).filter(item => item?.customName) }
-
-  async function die (player, { respawn = true } = {}) {
-    const events = respawn ? ['death', 'spawn'] : ['death']
-    const seen = Promise.all(events.map(event => new Promise(resolve => player.bot.once(event, resolve))))
-    await server.query(`kill ${player.name}`)
-    await seen
-  }
 })
