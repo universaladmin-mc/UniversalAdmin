@@ -337,6 +337,7 @@ public final class ScheduleService {
         }
         if (stopped || other) {
             entry.beforeRun = null;
+            entry.toldFailure = null; // whoever repairs a task wants to know if it fails again
         }
         if (!entry.state.equals(stateBefore)) {
             store(entry);

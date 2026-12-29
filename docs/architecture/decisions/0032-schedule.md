@@ -101,6 +101,21 @@ happen twice, and a network of servers sharing one database.
 - **Kinds come from extensions, so the schedule asks them through `Kinds`.**
   Every answer that is missing or an exception is replaced by one that does
   no harm and logged once, not every second.
+- **Staff gets the buttons they may use.** The message at the start of a
+  countdown goes to everyone with `schedule.manage`, "postpone" only to those
+  who could plan such a task.
+- **A failure is told to those nobody else tells.** A planned run, or a
+  countdown whose end nobody waits for, that fails is reported to staff with
+  `schedule.manage`, through the topic `core.schedule.failed` on every server
+  of a network. The outcome travels as text key and values, so everyone reads
+  it in their language. The same reason is repeated after an hour at the
+  earliest: a task every minute must not fill the chat. A run by hand answers
+  whoever started it.
+- **The last ten runs are part of the state**, one JSON column of the same
+  row. They are only shown, never searched or counted, are written together
+  with everything else about a run, and need no cleaning up; the audit log
+  is the place for more. "The countdown began" and how it ended are one run,
+  and a night of "nobody online" is one, too.
 - **Console commands are off** until `schedule.console-commands` is set in
   config.yml. The setting is sensitive: the menu shows it but cannot change
   it, so nobody can go from "may edit settings" to "has the console". It is
@@ -125,7 +140,7 @@ happen twice, and a network of servers sharing one database.
 ## Consequences
 
 - One list shows what the server does on its own, when it does it next, and
-  how it went the last time.
+  how it went the last ten times.
 - The `ua_schedule_state` row is written once per run - for a message every
   minute one small write per minute. A run that was left out because nobody
   was online is written only when that is news.

@@ -40,7 +40,9 @@ on as soon as the module or extension is back.
 
 An announcement nobody would see - nobody online, or fewer players than you
 asked for - is left out, and the next one says the text that was due.
-Vanished staff do not count.
+Vanished staff do not count. Announcements come from the server: a locked
+chat, slow mode and the [chat protection](chat.md#chat-protection) do not
+stop them, and your own Discord address in one is no advertising.
 
 ## When
 
@@ -74,8 +76,10 @@ again at 04:00.
 
 ## The page of a task
 
-A click on a task shows what it does, when it runs next, when it ran last and
-how that went - with the reason if it failed. From there:
+A click on a task shows what it does, when it runs next, and the last ten
+runs on this server: when each of them was and how it went - with the reason
+if it failed or was left out. Runs left out one after the other for the same
+reason, because nobody was online, are one line. From there:
 
 - **On / Off** - pause a task without losing it (also with a right click in
   the list)
@@ -93,8 +97,19 @@ and starts it again by its new settings: tonight's run is not lost. Switched
 off or deleted, it stops at once.
 
 If a run takes longer than the time to the next one - a backup every hour that
-needs 70 minutes - the next one is left out. A task that fails never stops the
-others.
+needs 70 minutes - the next one is left out.
+
+## When a task fails
+
+It never stops the others, and it runs again at its next time - planned for
+**once**, it is over. Staff with
+`universaladmin.schedule.manage` who are online read which task failed and
+why, in a network on every server and with the name of the one it happened
+on. A task that keeps failing for the same reason says so about once an hour,
+not every minute. Whoever clicked **Run now** gets the reason as the answer,
+and nobody else is told.
+
+Who was not online finds it in the list, in red.
 
 ## Restarts
 
@@ -104,8 +119,9 @@ longest warning is the length of the countdown.
 
 When a countdown of a minute or more begins, staff with
 `universaladmin.schedule.manage` get a message with buttons: **[Skip]**,
-**[+30 min]** and **[+1 h]**. Postponed, the countdown stops and starts again
-before the new time. `/admin server cancel` works as well.
+**[+30 min]** and **[+1 h]** - the last two only for those who may restart the
+server themselves (`universaladmin.server.restart`). Postponed, the countdown
+stops and starts again before the new time. `/admin server cancel` works as well.
 
 If the server is restarted by hand during the countdown, that was the
 restart of that night - it is not done a second time.
@@ -154,7 +170,7 @@ changed in the menu only.
 | Node | Default | Meaning |
 |---|---|---|
 | `universaladmin.schedule.view` | op | See the tasks |
-| `universaladmin.schedule.manage` | op | Switch off, delete and skip tasks, everything else together with the permission below; the message about a coming restart |
+| `universaladmin.schedule.manage` | op | Switch off, delete and skip tasks, everything else together with the permission below; the messages about a coming restart and about a task that failed |
 | `universaladmin.schedule.commands` | op | Tasks that run console commands (also needs the setting) |
 
 Creating, changing, switching on, postponing and running a task also needs

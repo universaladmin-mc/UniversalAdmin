@@ -143,7 +143,7 @@ universaladmin.*
 | `universaladmin.backups.teleport` | op | Teleport to where a backup was taken |
 | **Schedule** | | |
 | `universaladmin.schedule.view` | op | See the scheduled tasks |
-| `universaladmin.schedule.manage` | op | Manage tasks - creating, changing, switching on, postponing and running one also needs the permission of what it does; the message about a coming restart |
+| `universaladmin.schedule.manage` | op | Manage tasks - creating, changing, switching on, postponing and running one also needs the permission of what it does; the messages about a coming restart and about a task that failed |
 | `universaladmin.schedule.commands` | op | Tasks that run console commands (also needs `schedule.console-commands`) |
 | **Server** | | |
 | `universaladmin.server.view` | op | Server dashboard, `/admin server status` |
