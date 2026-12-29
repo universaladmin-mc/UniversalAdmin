@@ -3,8 +3,6 @@ package dev.universaladmin.modules.performance;
 import dev.universaladmin.core.PluginStatus;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
-import dev.universaladmin.notification.AlertKind;
-import dev.universaladmin.notification.CoreAlert;
 import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.settings.SettingsService;
@@ -21,7 +19,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -47,9 +44,6 @@ import org.bukkit.entity.Player;
  * misleading about what's actually contributing to entity-related lag.
  */
 public final class PerformanceSamplingService {
-
-    /** Too many ticks lost or too little memory left - the switch in {@code /admin alerts}. */
-    public static final AlertKind ALERT = CoreAlert.of("performance", PerformancePermissions.VIEW, Material.REDSTONE_TORCH);
 
     private final Supplier<PluginStatus> statusSupplier;
     private final NotificationService notifications;
@@ -200,7 +194,7 @@ public final class PerformanceSamplingService {
         state.lastFired = now;
         String limit = format(threshold);
         String value = format(current);
-        notifications.notifyStaff(ALERT, Notification.localized(() -> messages.get(MessageKey.of(messageKey), limit, value)));
+        notifications.notifyStaff(PerformanceAlerts.SLOW, Notification.localized(() -> messages.get(MessageKey.of(messageKey), limit, value)));
     }
 
     private String format(double value) {

@@ -62,6 +62,9 @@ public final class PunishmentEnforcer {
         }
         // What the target sees, in their language - not the language of the staff member punishing them.
         LocaleScope.run(messages.localeOf(target), () -> notify(target, punishment));
+        if (punishment.type() == PunishmentType.WARN) {
+            warned.accept(punishment);
+        }
     }
 
     /**
@@ -89,10 +92,7 @@ public final class PunishmentEnforcer {
             case KICK -> network.disconnect(target, kickScreen(punishment));
             case BAN, TEMP_BAN, IP_BAN -> network.disconnect(target, banScreen(punishment));
             case MUTE, TEMP_MUTE -> target.sendMessage(muteNotice(punishment));
-            case WARN -> {
-                target.sendMessage(render("moderation.enforcement.warned", reason(punishment)));
-                warned.accept(punishment);
-            }
+            case WARN -> target.sendMessage(render("moderation.enforcement.warned", reason(punishment)));
             case FREEZE -> {
                 if (settings.get(ModerationSettings.FREEZE_BLOCK_MOVEMENT)) {
                     // A boat or horse would carry them on.

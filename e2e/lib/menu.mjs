@@ -165,10 +165,10 @@ export class Form {
 }
 
 /**
- * The answer to a dialog as the game sends it. The client library knows the packet, but writes "there is a
+ * The answer to a dialog, or the click on a text with an answer of its own, as the game sends it. The client library knows the packet, but writes "there is a
  * payload" (one byte) where the game writes the payload's length.
  */
-function clickAction (version, id, payload) {
+export function clickAction (version, id, payload) {
   const packet = createSerializer({ state: 'play', isServer: false, version })
     .createPacketBuffer({ name: 'custom_click_action', params: { id, nbt: undefined } })
   const content = nbt.writeUncompressed(payload)

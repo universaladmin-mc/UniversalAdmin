@@ -1,8 +1,9 @@
 // A Minecraft client: everything a scenario needs to act and to see what a real player would see.
 
 import mineflayer from 'mineflayer'
-import { plainText } from './component.mjs'
-import { Form, Menu, windowClick } from './menu.mjs'
+import nbt from 'prismarine-nbt'
+import { clickIn, plainText } from './component.mjs'
+import { clickAction, Form, Menu, windowClick } from './menu.mjs'
 import { appearsIn } from './texts.mjs'
 import { until } from './wait.mjs'
 
@@ -12,7 +13,7 @@ export class Player {
     this.logStart = server.log.length
     this.name = name
     this.language = language
-    /** Everything shown to the player: {position: 'chat' | 'system' | 'actionbar' | 'title' | 'subtitle', text} */
+    /** Everything shown to the player: {position: 'chat' | 'system' | 'actionbar' | 'title' | 'subtitle', text, component} */
     this.messages = []
     this.menu = new Menu(this)
     this.form = null
@@ -38,7 +39,8 @@ export class Player {
     bot.once('inject_allowed', () => { bot.settings.locale = this.language })
     bot.on('message', (message, position) => {
       // A message the server changed comes with the original its writer signed; the game shows the changed one.
-      if (position !== 'game_info') this.messages.push({ position, text: (message.unsigned ?? message).toString() })
+      const shown = message.unsigned ?? message
+      if (position !== 'game_info') this.messages.push({ position, text: shown.toString(), component: shown.json })
     })
     const client = bot._client
     this.menu.listen(client)
@@ -90,6 +92,20 @@ export class Player {
   /** Whether something with `expected` in it was shown since `since` (see now()). */
   saw (expected, since = 0, position) {
     return this.messages.slice(since).some(message => (!position || message.position === position) && appearsIn(expected, message.text))
+  }
+
+  /** Clicks the text with `expected` in it in the newest chat message that has one: runs its command, or tells the server. */
+  async clickText (expected) {
+    const click = await until(
+      () => this.messages.findLast(message => clickIn(message.component, text => appearsIn(expected, text))),
+      { message: () => `a clickable "${expected}" for ${this.name}. Last seen:\n${this.transcript(-10)}` })
+      .then(message => clickIn(message.component, text => appearsIn(expected, text)))
+    if (click.action === 'run_command') return this.say(click.command ?? click.value)
+    if (click.action !== 'custom') throw new Error(`A click on "${expected}" does ${JSON.stringify(click)}`)
+    const client = this.bot._client
+    // Paper knows the click by a UUID: four numbers in the packet, which the client library hands out as hex digits.
+    const uuid = click.payload.id.replaceAll('-', '').match(/.{8}/g).map(part => Number.parseInt(part, 16) | 0)
+    client.writeRaw(clickAction(client.version, click.id, nbt.comp({ id: nbt.intArray(uuid) })))
   }
 
   /** The current end of the messages, to look only at later ones with sees() and saw(). */

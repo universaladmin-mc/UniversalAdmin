@@ -406,6 +406,11 @@ survival.
       servers.
 - [ ] Staff chat, staff notifications and a `/report` on survival appear on
       lobby with `[survival]`; `/admin alert hello` appears on both.
+- [ ] Player leaves; [A] on lobby: `/warn Player spam` → Player joins survival
+      and walks → "You were warned ... ago: spam" there; then switches to
+      lobby → not told again.
+- [ ] [A] on lobby: `/admin alerts punishments off` → a punishment on lobby
+      and, after switching, one on survival are not announced to Admin.
 - [ ] Audit log on lobby shows survival's entries with the server tag.
 - [ ] [A] on survival: `/admin maintenance on kick test` → Player is moved
       to lobby; `/server survival` is refused with the maintenance message;

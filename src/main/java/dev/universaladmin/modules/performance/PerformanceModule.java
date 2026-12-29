@@ -66,7 +66,7 @@ public final class PerformanceModule implements Module {
     public void onEnable(ModuleContext context) {
         PerformanceSettings.registerAll(context.platform().settingRegistry());
         PerformancePermissions.registerAll(context.platform().permissions());
-        context.registerAlert(PerformanceSamplingService.ALERT);
+        context.registerAlert(PerformanceAlerts.SLOW);
 
         SettingsService settings = context.platform().settings();
         TaskScheduler scheduler = context.platform().scheduler();
