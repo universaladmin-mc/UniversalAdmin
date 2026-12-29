@@ -118,8 +118,8 @@ in there is the whole console. The servers listen on 127.0.0.1 only, run in
 offline mode and send no usage statistics. One run at a time.
 
 The [CI](../../.github/workflows/e2e.yml) runs them for every pull request on
-the oldest and the newest Minecraft version a client exists for, and attaches
-the server logs if something fails.
+Minecraft 1.21.7, the oldest supported version, and 1.21.11 - by hand on any
+other - and attaches the server logs if something fails.
 
 ### Adding a Scenario
 
