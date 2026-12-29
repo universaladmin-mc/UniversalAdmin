@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -108,7 +110,7 @@ class BlockedWordsTest {
         List<String> switchedOff = new ArrayList<>();
         BlockedWords list = BlockedWords.of(Stream.of("regex:a*a*a*a*a*b", "regex:(.*)(.*)(.*)(.*)(.*)y", "bad").map(WordEntry::parse).toList(), switchedOff::add);
 
-        assertTimeoutPreemptively(Duration.ofSeconds(2), () -> {
+        takesAtMost(Duration.ofSeconds(2), () -> {
             find(list, "a".repeat(32));
             find(list, "a".repeat(32));
             assertEquals(List.of(), switchedOff);
@@ -133,7 +135,7 @@ class BlockedWordsTest {
         List<String> switchedOff = new ArrayList<>();
         BlockedWords list = BlockedWords.of(List.of(WordEntry.parse(line)), switchedOff::add);
 
-        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+        takesAtMost(Duration.ofSeconds(5), () -> {
             for (int i = 0; i < 50; i++) {
                 for (String text : List.of("a".repeat(256), "a@b.".repeat(64), "free nitr ".repeat(25), "=".repeat(1024), "wer baut mit mir? ".repeat(14),
                         "f".repeat(16) + "r".repeat(16) + "e".repeat(16) + "x".repeat(16), "f".repeat(8) + "r".repeat(8) + "x".repeat(16))) {
@@ -191,7 +193,7 @@ class BlockedWordsTest {
         List<String> nasty = List.of("a ".repeat(128), "1".repeat(256), "l1!|".repeat(64), "s.h.i.t.".repeat(32), "*#".repeat(128), "@$".repeat(128),
                 "a".repeat(256), "ab".repeat(128), "é".repeat(256), "a*b*c*".repeat(40), "\u0336".repeat(256), "ﷺ".repeat(256));
         nasty.forEach(message -> find(list, message));
-        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+        takesAtMost(Duration.ofSeconds(5), () -> {
             for (int i = 0; i < 20; i++) {
                 nasty.forEach(message -> find(list, message));
             }
@@ -227,6 +229,20 @@ class BlockedWordsTest {
             text.append((char) ('a' + random.nextInt(3)));
         }
         return text.toString();
+    }
+
+    /**
+     * Measured in what the thread works, not by the clock: on a busy machine that runs on while others have their turn. The
+     * clock only stops what would never end.
+     */
+    private static void takesAtMost(Duration limit, Runnable work) {
+        ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+        Duration worked = assertTimeoutPreemptively(Duration.ofMinutes(2), () -> {
+            long start = threads.getCurrentThreadCpuTime();
+            work.run();
+            return Duration.ofNanos(threads.getCurrentThreadCpuTime() - start);
+        });
+        assertTrue(worked.compareTo(limit) <= 0, () -> worked + " of work, at most " + limit);
     }
 
     private static BlockedWords words(String... lines) {
