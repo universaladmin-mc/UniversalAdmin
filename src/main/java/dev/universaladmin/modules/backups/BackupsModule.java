@@ -57,6 +57,7 @@ public final class BackupsModule implements Module {
     private static final long CLEANUP_TICKS = 20L * 60 * 60;
     private static final long FIRST_CLEANUP_TICKS = 20L * 60;
     /** How long stopping the server waits for the last backups. */
+    private static final long BYTES_PER_MEGABYTE = 1024 * 1024;
     private static final Duration STOP_TIMEOUT = Duration.ofSeconds(10);
 
     private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Inventory backups")
@@ -91,19 +92,19 @@ public final class BackupsModule implements Module {
         BukkitPlayerInventories players = new BukkitPlayerInventories(platform.services(), platform.network());
         backups = new BackupService(new JdbcBackupRepository(platform.storage().dataSource(), platform.scheduler()),
                 new InventoryPacker(new PaperItemCodec(), context.logger()), cause -> settings.get(BackupsSettings.keep(cause)),
-                platform.scheduler(), context.logger());
+                () -> settings.get(BackupsSettings.KEEP_MEGABYTES) * BYTES_PER_MEGABYTE, platform.scheduler(), context.logger());
         RestoreService restores = new RestoreService(backups,
                 new JdbcRestoreOrderRepository(platform.storage().dataSource(), platform.scheduler()),
-                players, platform.network(), platform.scheduler(), context.logger());
+                players, platform.network(), () -> settings.get(BackupsSettings.JOIN_DELAY), platform.scheduler(), context.logger());
         taker = new BackupTaker(backups, players, () -> settings.get(BackupsSettings.INTERVAL), context.logger());
 
         registerActions(context, players, restores);
 
         BackupsGuiContext guiContext = new BackupsGuiContext(platform.guiFramework(), platform.messages(), platform.scheduler(),
-                platform.actionExecutor(), settings, backups, restores);
+                platform.actionExecutor(), settings, backups, restores, platform.network());
         context.registerPage(new BackupListPage(guiContext));
         context.registerPlayerMenuEntry(new BackupsPlayerMenuEntry(guiContext));
-        BackupCommands.all(backups, restores, new BackupsGui(guiContext)).forEach(context::registerCommand);
+        BackupCommands.all(backups, restores, new BackupsGui(guiContext), platform.network()).forEach(context::registerCommand);
 
         context.registerListener(new BackupListener(taker, restores));
         context.registerService(InventoryBackups.class, taker);
@@ -119,7 +120,8 @@ public final class BackupsModule implements Module {
         }, SECOND_TICKS, SECOND_TICKS));
         context.resources().task(timer.runTaskTimer(plugin, () -> cleanUp(context, settings), FIRST_CLEANUP_TICKS, CLEANUP_TICKS));
         // Already online: UniversalAdmin was reloaded.
-        plugin.getServer().getOnlinePlayers().forEach(player -> restores.onJoin(player.getUniqueId()));
+        List<UUID> online = plugin.getServer().getOnlinePlayers().stream().map(Player::getUniqueId).toList();
+        restores.resume().thenRun(() -> online.forEach(restores::onJoin));
     }
 
     /**

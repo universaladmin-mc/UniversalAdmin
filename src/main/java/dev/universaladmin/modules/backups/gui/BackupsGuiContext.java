@@ -5,6 +5,7 @@ import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.backups.BackupService;
 import dev.universaladmin.modules.backups.RestoreService;
+import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
 
@@ -16,7 +17,8 @@ public record BackupsGuiContext(
         ActionExecutor actionExecutor,
         SettingsService settings,
         BackupService backups,
-        RestoreService restores) {
+        RestoreService restores,
+        NetworkService network) {
 
     BackupTexts texts() {
         return new BackupTexts(messages);

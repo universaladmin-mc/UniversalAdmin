@@ -241,6 +241,16 @@ backups:
   interval: 0s
   # Delete backups after this many days. 0 = only the limits above count.
   keep-days: 30
+  # How many MB all backups of one player may take together. Beyond that the
+  # oldest are deleted, whatever their kind. An ordinary backup takes a few
+  # KB - this is for players who carry boxes full of written books. 0 = no
+  # limit.
+  keep-megabytes: 50
+  restore:
+    # A restore for somebody who is offline waits until they join, and then
+    # this long. Raise it if a plugin shares inventories between your servers
+    # and needs longer to load them - it would overwrite what was restored.
+    join-delay: 2s
 
 server:
   countdown:

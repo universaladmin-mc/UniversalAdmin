@@ -10,8 +10,10 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.backups.BackupCause;
 import dev.universaladmin.modules.backups.BackupService;
 import dev.universaladmin.modules.backups.BackupSummary;
+import dev.universaladmin.modules.backups.InventoryCapture;
 import dev.universaladmin.modules.backups.PlayerInventories;
 import dev.universaladmin.scheduler.TaskScheduler;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 /** Takes a backup of an online player by hand. */
@@ -34,10 +36,20 @@ public final class CreateBackupAction implements Action<PlayerRef, BackupSummary
 
     @Override
     public CompletableFuture<ActionResult<BackupSummary>> execute(ActionContext context, PlayerRef target) {
-        return scheduler.supplyOnMainThread(() -> players.capture(target.id(), BackupCause.MANUAL, context.actor().displayName())
-                .map(capture -> backups.save(capture).thenApply(saved -> result(saved, target)))
-                .orElseGet(() -> CompletableFuture.completedFuture(BackupFailures.notReady(players.state(target.id()), target.name()))))
-                .thenCompose(result -> result);
+        return scheduler.supplyOnMainThread(() -> create(context, target)).thenCompose(result -> result);
+    }
+
+    private CompletableFuture<ActionResult<BackupSummary>> create(ActionContext context, PlayerRef target) {
+        PlayerInventories.State state = players.state(target.id(), context.actor().playerId());
+        if (state == PlayerInventories.State.READY) {
+            // What they just put into an anvil or a crafting table is theirs, too.
+            players.closeWindow(target.id());
+            Optional<InventoryCapture> capture = players.capture(target.id(), BackupCause.MANUAL, context.actor().displayName());
+            if (capture.isPresent()) {
+                return backups.save(capture.get()).thenApply(saved -> result(saved, target));
+            }
+        }
+        return CompletableFuture.completedFuture(BackupFailures.notReady(state, target.name(), backups));
     }
 
     private static ActionResult<BackupSummary> result(BackupService.Saved saved, PlayerRef target) {

@@ -7,6 +7,7 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.backups.BackupSummary;
 import dev.universaladmin.modules.backups.RestoreOutcome;
 import dev.universaladmin.modules.backups.RestoreScope;
 import dev.universaladmin.modules.backups.RestoreService;
@@ -21,8 +22,15 @@ public final class RestoreBackupAction implements Action<RestoreBackupAction.Inp
      * @param onThisServer     give it back here although it was taken on another server of the network
      * @param expectedRestores how often it had been restored when the staff member decided - if somebody restored it
      *                         since, nothing happens
+     * @param expectedHandouts the same for single items given out of it
      */
-    public record Input(UUID playerId, String playerName, long backupId, RestoreScope scope, boolean onThisServer, int expectedRestores) {
+    public record Input(UUID playerId, String playerName, long backupId, RestoreScope scope, boolean onThisServer,
+            int expectedRestores, int expectedHandouts) {
+
+        /** Of {@code backup} as the staff member sees it. */
+        public static Input of(BackupSummary backup, RestoreScope scope, boolean onThisServer) {
+            return new Input(backup.playerId(), backup.playerName(), backup.id(), scope, onThisServer, backup.restores(), backup.handedOut());
+        }
     }
 
     private final RestoreService restores;
@@ -45,7 +53,8 @@ public final class RestoreBackupAction implements Action<RestoreBackupAction.Inp
     @Override
     public CompletableFuture<ActionResult<RestoreOutcome>> execute(ActionContext context, Input input) {
         RestoreService.Request request = new RestoreService.Request(input.playerId(), input.playerName(), input.backupId(),
-                input.scope(), input.onThisServer(), input.expectedRestores(), context.actor().displayName(), context.actor().playerId());
+                input.scope(), input.onThisServer(), input.expectedRestores(), input.expectedHandouts(),
+                context.actor().displayName(), context.actor().playerId());
         return restores.restore(request).thenApply(outcome -> {
             if (outcome instanceof RestoreOutcome.Applied applied) {
                 boolean themself = input.playerId().equals(context.actor().playerId());
@@ -78,14 +87,17 @@ public final class RestoreBackupAction implements Action<RestoreBackupAction.Inp
             case RestoreOutcome.NotFound ignored -> BackupFailures.notFound(input.backupId());
             case RestoreOutcome.Unreadable ignored ->
                     ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("backups.action.unreadable"), id);
-            case RestoreOutcome.AlreadyWaiting other -> ActionResult.failure(FailureReason.CONFLICT,
-                    MessageKey.of("backups.action.already-waiting"), name, String.valueOf(other.order().backupId()), other.order().requestedBy());
-            case RestoreOutcome.RestoredMeanwhile now -> ActionResult.failure(FailureReason.CONFLICT,
-                    MessageKey.of("backups.action.restored-meanwhile"), id, now.backup().restoredBy() == null ? "?" : now.backup().restoredBy());
+            case RestoreOutcome.AlreadyWaiting other -> BackupFailures.alreadyWaiting(other.order(), name);
+            case RestoreOutcome.RestoredMeanwhile now -> BackupFailures.usedMeanwhile(now.backup(), input.expectedRestores());
             case RestoreOutcome.Busy ignored ->
                     ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("backups.action.busy"), name);
-            case RestoreOutcome.Unsteady ignored ->
-                    ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("backups.action.unsteady"), name);
+            case RestoreOutcome.Unsteady ignored -> unsteady(name);
+            // Only a waiting restore is given up, never the one somebody just asked for.
+            case RestoreOutcome.GivenUp ignored -> unsteady(name);
         };
+    }
+
+    private static ActionResult<RestoreOutcome> unsteady(String name) {
+        return ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("backups.action.unsteady"), name);
     }
 }

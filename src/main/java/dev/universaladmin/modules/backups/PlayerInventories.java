@@ -37,16 +37,37 @@ public interface PlayerInventories {
 
     State state(UUID playerId);
 
-    /** What the player carries right now; empty unless {@link State#READY}. */
+    /**
+     * Whether the player is vanished for the staff member {@code viewerId},
+     * here or on another server of the network. {@code null} is the console,
+     * which sees everyone.
+     */
+    boolean hidden(UUID playerId, UUID viewerId);
+
+    /** What {@code viewerId} may know of {@link #state(UUID)}: whom they cannot see is offline to them. */
+    default State state(UUID playerId, UUID viewerId) {
+        return hidden(playerId, viewerId) ? State.OFFLINE : state(playerId);
+    }
+
+    /** What the player carries right now; empty unless {@link State#READY}. Leaves the window they look at open. */
     Optional<InventoryCapture> capture(UUID playerId, BackupCause cause, String takenBy);
+
+    /** Closes the window the player looks at: what they put into an anvil or a crafting table comes back into the inventory. */
+    void closeWindow(UUID playerId);
 
     /**
      * Replaces what the player carries by {@code contents}, all in one tick -
      * but only if they still carry exactly what {@code expected} (the backup
      * taken right before) holds. Otherwise something they moved meanwhile
-     * would exist twice or be lost.
+     * would exist twice or be lost. The player is saved right away.
+     *
+     * @param waited the waiting order this carries out, or {@code null}. It is noted in the player's own data, which is
+     *               saved together with the items: after a crash {@link #received} knows for sure.
      */
-    Replaced replace(InventoryCapture expected, BackupService.Loaded backup, RestoreScope scope);
+    Replaced replace(InventoryCapture expected, BackupService.Loaded backup, RestoreScope scope, RestoreOrder waited);
+
+    /** Whether the player has got {@code order} already - the server stopped before that was noted in the database. */
+    boolean received(RestoreOrder order);
 
     /** Puts {@code item} into the player's inventory, completely or not at all. */
     Given give(UUID playerId, ItemStack item);

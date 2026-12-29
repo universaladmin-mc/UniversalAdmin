@@ -10,11 +10,17 @@ import java.util.UUID;
  * @param death      only for {@link BackupCause#DEATH}, otherwise {@code null}
  * @param takenBy    the staff member behind it (by hand, clear, restore), or {@code null}
  * @param restores   how often it was restored; {@code restoredAt}/{@code restoredBy} describe the last time
+ * @param handedOut  how often single items were given out of it - see {@link Handout}
  */
 public record BackupSummary(
         long id, UUID playerId, String playerName, BackupCause cause, Instant createdAt,
         Place place, Vitals vitals, Counts counts, Death death, String takenBy,
-        int restores, Instant restoredAt, String restoredBy) {
+        int restores, Instant restoredAt, String restoredBy, int handedOut) {
+
+    /** Whether something of it was given back before, so doing it again gives it out twice. */
+    public boolean usedBefore() {
+        return restores > 0 || handedOut > 0;
+    }
 
     /**
      * Where the player was. {@code server} is {@code null} outside a network,
