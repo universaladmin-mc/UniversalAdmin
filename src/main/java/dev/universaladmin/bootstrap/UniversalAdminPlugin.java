@@ -397,6 +397,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                             }
                         }, getLogger()))
                 .permission(PermissionNode.core("update.apply"))
+                .auditDetails((input, result) -> ApplyUpdateAction.auditDetails(result))
                 .build());
         guiPages.register(new MainMenuPage(guiFramework, messages, moduleRegistry, guiPages, platform.statusToggles(),
                 services, platform.network()));

@@ -3,7 +3,7 @@
 ## Repository Pattern
 
 Every bit of persistence goes through a `Repository<T, ID>`
-([`src/main/java/dev/universaladmin/storage/Repository.java`](../../src/main/java/dev/universaladmin/storage/Repository.java)):
+([`src/main/java/dev/universaladmin/storage/Repository.java`](../../api/src/main/java/dev/universaladmin/storage/Repository.java)):
 
 ```java
 public interface Repository<T, ID> {

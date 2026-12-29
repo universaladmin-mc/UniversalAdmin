@@ -39,7 +39,7 @@ scene later.
     first decides: someone who had it open meanwhile is told it is closed,
   - **Teleport to the reported player** (if online) or **to the report location**,
   - every profile button for the reported player (Moderate, Staff notes, ...)
-    is right on the report page.
+    is right on the report page; their head opens the whole profile.
 - **Profile:** every player profile has a **Reports** button listing all
   reports about that player.
 - **Chat/console:** `/admin reports [open|all|view <id>|claim <id>|resolve <id> [note]|reject <id> [note]]`.

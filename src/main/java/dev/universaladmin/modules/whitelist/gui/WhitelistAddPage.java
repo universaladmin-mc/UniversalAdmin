@@ -133,7 +133,7 @@ public final class WhitelistAddPage extends AbstractGuiPage {
                 try {
                     expiresAt = Instant.now().plus(SettingTypes.DURATION.parse(expiration));
                 } catch (SettingParseException e) {
-                    WhitelistGuiActions.notifyError(viewer, messages);
+                    viewer.sendMessage(text("command.error.invalid-duration", expiration));
                     this.open(viewer);
                     return;
                 }

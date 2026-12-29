@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Instant;
@@ -109,6 +110,26 @@ class PlayerServiceTest {
 
             assertFalse(snapshot.online());
             assertEquals(joined, snapshot.lastSeen());
+        }
+    }
+
+    /** The list and the profile named two different days for somebody who came from another server of the network. */
+    @Test
+    void theEarlierFirstJoinCounts() {
+        UUID regular = UUID.randomUUID();
+        UUID newcomer = UUID.randomUUID();
+        Instant here = Instant.parse("2026-12-29T03:00:00Z");
+        Instant elsewhere = Instant.parse("2026-06-14T12:00:00Z");
+        store.put(regular, new PlayerProfile(regular, "Notch", elsewhere, here));
+        OfflinePlayer known = mock(OfflinePlayer.class);
+        when(known.hasPlayedBefore()).thenReturn(true);
+        when(known.getFirstPlayed()).thenReturn(here.toEpochMilli());
+        when(known.getLastSeen()).thenReturn(here.toEpochMilli());
+        try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
+            bukkit.when(() -> Bukkit.getOfflinePlayer(any(UUID.class))).thenReturn(known);
+
+            assertEquals(elsewhere, service.snapshot(regular, null).join().orElseThrow().firstJoin());
+            assertEquals(here, service.snapshot(newcomer, null).join().orElseThrow().firstJoin());
         }
     }
 

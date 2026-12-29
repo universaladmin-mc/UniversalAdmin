@@ -34,6 +34,19 @@ What a player lost can be given back.
 - The staff mode teleport tools say so when the Players module is switched
   off.
 - A failed action names its cause in the server log.
+- `/admin update` no longer shows up as "installed an update" in the audit log
+  when everything was up to date; the entry names what was installed.
+- The page of a report offers every button of the reported player's profile -
+  with all modules on, notes, alts or the inventory were missing - and no
+  longer "Online on ?" for somebody who is on this server. Their head opens
+  the profile.
+- "Frozen Players" lists who is frozen now, not every freeze there ever was.
+- "Back" on a list of choices (weather, time, effects, punishment templates,
+  settings, ...) leads to the page it was opened from instead of skipping it.
+- In a network the profile shows when somebody first joined any server, like
+  the player list does - not only this one.
+- A wrong duration or number in a form is named instead of "Something went
+  wrong", and the punishment form comes back with what was typed.
 
 ### For extension developers
 
