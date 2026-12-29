@@ -79,6 +79,10 @@ template - see
   asked. Whatever changes a player without an action asks
   `ActionExecutor#objection` first - see
   [ADR 0035](../architecture/decisions/0035-guards-in-the-action-pipeline.md).
+- **The rights of a staff rank are closed.** A new permission is never added to
+  `RankRights`: servers update on their own, and an update must not give anybody
+  a right. It goes on the list in `RankRightsTest` - see
+  [ADR 0036](../architecture/decisions/0036-staff-ranks.md).
 - **No module builds its own audit logging.** `ActionExecutor` produces the
   `AuditEvent` for every action automatically from
   `ActionDefinition`/`ActionContext`/`ActionResult`; a module supplies at

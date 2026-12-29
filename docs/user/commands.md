@@ -28,6 +28,8 @@ permission listed is checked by the action itself, not just by the command.
 | `/admin status` | - | `universaladmin.status` | Version, uptime, modules, database |
 | `/admin modules` | - | `universaladmin.status` | Every module and extension with its state |
 | `/admin reload` | - | `universaladmin.reload` | Reloads `config.yml` and the language files (never Bukkit's `/reload`) |
+| `/admin ranks` | - | `universaladmin.ranks.view` | Who has which [staff rank](team.md), since when, and how to give one |
+| `/admin ranks forget <player>` | - | `universaladmin.ranks.forget` | Remove somebody from that list who lost their rank while offline |
 | `/admin update` | - | `universaladmin.update.apply` | Downloads the newest release of UniversalAdmin and every official extension; applied on the next restart |
 | `/admin settings [list [section] \| get <path> \| set <path> <value> \| reset <path>]` | - | `universaladmin.settings.manage` | Settings GUI, or read/change settings from chat |
 

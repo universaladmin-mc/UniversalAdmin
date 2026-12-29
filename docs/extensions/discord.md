@@ -76,6 +76,10 @@ moderator role with `universaladmin.moderation.mute` but not
 a listed role can do nothing. In the audit log and in game they appear as
 `Discord:<display name> (<account>)`.
 
+Against your team, members count as helpers, whatever their role may do - also
+with `*`. List a [staff rank](../user/team.md#discord) such as
+`uarank.moderator` with the nodes of a role to give it a higher one.
+
 ### Slash commands
 
 | Command | Runs | Needs |

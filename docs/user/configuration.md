@@ -128,6 +128,15 @@ database - the setup is in [network.md](network.md).
 | `network.poll-interval` | duration | `1s` | How often messages from the other servers are fetched (250ms - 10s). Restart required. |
 | `network.list-other-servers` | boolean | `true` | Also list servers without UniversalAdmin, as the proxy reports them. |
 
+## `ranks`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `ranks.protect-operators` | boolean | `true` | Staff who are not operators cannot act against operators. Can only be changed in this file. Reloadable live. |
+
+There is nothing to switch on for the staff ranks: they are permissions, see
+[Setting up your team](team.md).
+
 ## Module sections
 
 Each module keeps its settings in its own section - `players.*`,

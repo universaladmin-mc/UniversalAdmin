@@ -243,8 +243,14 @@ settings, issue some bans, then upgrade):
 ## 16. Permissions (LuckPerms)
 
 - [ ] `/lp editor` lists `universaladmin.*` nodes including reports/chat.
-- [ ] Apply the Helper template from docs/user/permissions.md → [H] can do
-      exactly that: kick/mute/warn yes, ban no (also hidden in GUI and help).
+- [ ] `/lp user <H> permission set uarank.helper` → [H] can do what
+      docs/user/team.md lists: kick/mute/warn yes, ban no (also hidden in GUI
+      and help).
+- [ ] [H] `/kick`s an operator and somebody with `uarank.moderator` → refused
+      with the reason, also while they are offline (`/warn`) and after a
+      restart; on their profile the buttons are grey.
+- [ ] `/admin ranks` lists both; `/lp user <H> permission unset uarank.helper`
+      → gone from the list within 15 seconds.
 - [ ] [P] (default) can `/report`, nothing else.
 
 ## 17. Discord extension

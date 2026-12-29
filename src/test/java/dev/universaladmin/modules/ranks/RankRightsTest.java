@@ -12,12 +12,14 @@ import dev.universaladmin.permission.PermissionNode;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import org.bukkit.Bukkit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -43,6 +45,19 @@ class RankRightsTest {
         }
         try (InputStream file = RankRightsTest.class.getResourceAsStream("/ranks/rights-2.1.txt")) {
             assertEquals(new String(file.readAllBytes(), StandardCharsets.UTF_8).lines().toList(), now);
+        }
+    }
+
+    @Test
+    void theDocsListTheSame() throws IOException {
+        String page = Files.readString(Path.of("docs/user/team.md"));
+        List<PermissionNode> lower = List.of();
+        for (StaffRank rank : StaffRank.values()) {
+            String added = rank.rights().subList(lower.size(), rank.rights().size()).stream().map(PermissionNode::value)
+                    .collect(Collectors.joining("\n"));
+            String name = rank.name().charAt(0) + rank.name().substring(1).toLowerCase(Locale.ROOT);
+            assertTrue(page.contains("**" + name + "**\n\n```\n" + added + "\n```"), rank.name());
+            lower = rank.rights();
         }
     }
 
