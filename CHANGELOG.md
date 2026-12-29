@@ -98,6 +98,8 @@ There is a doctor in the house.
 - Staff mode: the action bar and the tools mean the player your crosshair is
   on. With somebody standing further behind, they could name, and freeze, the
   wrong one.
+- Staff mode: whoever left the server while flying, a moment after a teleport,
+  could fall to their death when they came back.
 - Vanished players are no longer counted or named in the server list, not even
   in the seconds after they leave.
 - The text for network maintenance stays when MiniMOTD runs on the Velocity or

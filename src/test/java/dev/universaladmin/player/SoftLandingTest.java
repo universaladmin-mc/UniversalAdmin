@@ -16,6 +16,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
@@ -23,6 +24,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.BoundingBox;
 import org.junit.jupiter.api.Test;
 
 /** One fall without damage for whom UniversalAdmin took the flight in the air. */
@@ -76,12 +78,25 @@ class SoftLandingTest {
     void whoLeftInTheAirLandsSoftlyWhenTheyAreBack() {
         SoftLanding.after(player, () -> player.setFlying(false));
 
-        join(Duration.ofHours(5), false);
+        join(Duration.ofHours(5), 40, false);
         assertTrue(damaged(DamageCause.FALL, Duration.ofHours(5).plusSeconds(6)));
 
         SoftLanding.after(player, () -> player.setFlying(false));
-        join(Duration.ofHours(6), true);
+        join(Duration.ofHours(6), 0, true);
         assertEquals(null, mark, "already on the ground");
+    }
+
+    /** "On the ground" is saved with the player as their client said it last - or as the game's /tp did, wherever it led. */
+    @Test
+    void whoLeftInTheAirLandsSoftlyAlsoWhenTheyAreSavedAsOnTheGround() {
+        SoftLanding.after(player, () -> player.setFlying(false));
+
+        join(Duration.ofHours(5), 40, true);
+        assertTrue(damaged(DamageCause.FALL, Duration.ofHours(5).plusSeconds(6)));
+
+        SoftLanding.after(player, () -> player.setFlying(false));
+        join(Duration.ofHours(6), 0, false);
+        assertEquals(null, mark, "on the ground, whatever is saved");
     }
 
     @Test
@@ -100,8 +115,12 @@ class SoftLandingTest {
         listener(later).onQuit(event);
     }
 
-    private void join(Duration later, boolean onGround) {
-        when(((org.bukkit.entity.Entity) player).isOnGround()).thenReturn(onGround);
+    /** Joins {@code height} blocks above the only block around, with {@code savedOnGround} in the player's file. */
+    private void join(Duration later, double height, boolean savedOnGround) {
+        BoundingBox block = new BoundingBox(0, 0, 0, 1, 1, 1);
+        when(((Entity) player).isOnGround()).thenReturn(savedOnGround);
+        when(player.getBoundingBox()).thenReturn(new BoundingBox(0.2, 1 + height, 0.2, 0.8, 2.8 + height, 0.8));
+        doAnswer(call -> call.<BoundingBox>getArgument(0).overlaps(block)).when(player).wouldCollideUsing(any());
         PlayerJoinEvent event = mock(PlayerJoinEvent.class);
         when(event.getPlayer()).thenReturn(player);
         listener(later).onJoin(event);
