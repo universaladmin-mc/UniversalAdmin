@@ -4,9 +4,12 @@
 to do about it. In game it opens a menu page, which is also behind the
 **Doctor** button on the [Server page](modules/server.md). From the console it
 prints the same as text. A remote console (RCON) hangs up before the checks
-are done, so there the result goes into the server log. You need the permission
-`universaladmin.doctor`. Operators have it. No [staff rank](team.md) brings it, so give it to those who
-look after the server.
+are done, so there the result goes into the server log.
+
+You need the permission `universaladmin.doctor`. Operators have it, and so do
+the [staff ranks](team.md) admin and owner - after an update from an older
+version only once `ranks.rights-version` is `"2.5"`, see
+[Give more, or less](team.md#give-more-or-less).
 
 It only looks. Nothing is changed, and nothing is sent anywhere.
 

@@ -290,6 +290,9 @@ settings, issue some bans, then upgrade):
       ranks have the permissions of 2.3, `/admin ranks` and the menu page say
       it, `config.yml` has `ranks.rights-version: "2.3"`, and `uarank.moderator`
       does not see the schedule. With `"2.4"` and a restart it does.
+- [ ] Server updated from 2.4: `config.yml` still has `"2.4"`, `/admin ranks`
+      and the menu page say what came later, and `uarank.admin` cannot use
+      `/admin doctor`. With `"2.5"` and a restart it can.
 - [ ] [H] cannot delete a note an admin wrote about [H]; the audit entry of a
       deleted note has its text.
 - [ ] [P] (default) can `/report`, nothing else.
@@ -567,3 +570,20 @@ survival.
       tasks of other servers, but can neither change nor delete them, by command
       either.
 - [ ] Network: a task on `lobby` fails → staff on `survival` are told, too.
+
+## 31. Doctor
+
+- [ ] A healthy server: every line in one green pane, `/admin doctor` in the
+      console says the same.
+- [ ] Bedrock client: the page, the report button and the link to it work.
+- [ ] MySQL/MariaDB: green. Stop the database server → red within five seconds,
+      the page still opens; start it again → green.
+- [ ] MySQL/MariaDB with a user that may only `SELECT` → red.
+- [ ] Velocity with modern forwarding: green. BungeeCord mode: yellow; with
+      BungeeGuard on proxy and server: green.
+- [ ] `online-mode=true` behind Velocity with forwarding → red, and nobody gets
+      in.
+- [ ] Network: kill one server (not `/stop`) → yellow on the others after 30
+      seconds. Stop it normally → no line.
+- [ ] `/admin doctor report`: no address, password, server or player name in
+      the file.

@@ -79,6 +79,9 @@ broken: the database hangs, an extension throws. It must work then.
   is in the config of the proxy, so no line claims it. BungeeCord mode is
   yellow: the server believes the name of everybody who reaches its port, and
   it cannot see the firewall in front of it.
+- **Admins and owners may see it** among the staff ranks, from
+  `ranks.rights-version: "2.5"` on ([ADR 0036](0036-staff-ranks.md)). It names
+  servers, plugins and error messages, which helpers and moderators do not need.
 - `ModuleManager` keeps why a module failed (`ModuleFailure`).
 
 ## Consequences
