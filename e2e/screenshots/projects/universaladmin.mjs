@@ -10,15 +10,15 @@ const shots = [
     async take ({ menu, client, shot }) {
       await menu('/admin', 'UniversalAdmin')
       await client.hover('Inventory backups')
-      await shot('Everything in one menu', 'Type /admin to get to players, moderation, reports, worlds, the server and the settings.', { featured: true })
+      await shot('Everything in one menu', 'Type /admin: players, reports, inventory backups, the server and the settings are one click away.', { featured: true })
     }
   },
   {
     name: '02-profile',
     async take ({ menu, client, shot }) {
       await menu('/admin player TomTom42', 'TomTom42')
-      await client.hover('Inventory backups')
-      await shot('Players at a glance', 'Status, playtime, punishments, notes and every action for a player on one page.')
+      await client.hover('Bring to Me')
+      await shot('Players at a glance', 'History, notes, inventory, punishments and help for one player, all on one page.')
     }
   },
   {
@@ -30,7 +30,7 @@ const shots = [
       await client.choose('Reason', 'Griefing')
       await client.choose('Duration', '7 days')
       await client.away()
-      await shot('Punish with one form', 'Kind, reason and duration together - or everything in one command.')
+      await shot('Punish with one form', 'Reason and duration together: choose from the list or write your own.')
     }
   },
   {
@@ -39,7 +39,7 @@ const shots = [
       await path('Moderation', 'All punishments')
       // The last one in its row: the text hides none of the others.
       await client.hover(17)
-      await shot('Find every punishment', 'One list back to the very first one, with a filter and a search for a player, a reason or a number.')
+      await shot('Find every punishment', 'Bans, mutes, kicks and warnings in one list, each with its number, reason and who gave it. Filter and search are below.')
     }
   },
   {
@@ -50,7 +50,7 @@ const shots = [
       await client.click('BlockBaron')
       await client.screen('Report #')
       await client.hover('Resolve')
-      await shot('One page per report', 'Look at both players, go there, punish and close the report without leaving the page.')
+      await shot('One page per report', 'Both players, the way to them, punishing and closing the report - all on one page.')
     }
   },
   {
@@ -85,7 +85,7 @@ const shots = [
       await client.screen('#')
       // What is known about it.
       await client.hover('Death')
-      await shot('Give lost items back', 'Inventories are saved on death and more: look into a backup and restore all of it, or a part.')
+      await shot('Give lost items back', 'What somebody carried when they died, with the time, the place and the cause - and the buttons that restore it.')
     }
   },
   {
@@ -97,7 +97,7 @@ const shots = [
       try {
         await path('Server', 'Doctor')
         await client.hover(10)
-        await shot('There is a doctor in the house', 'Says what is wrong with your server and what to do about it, the worst first.')
+        await shot('A doctor for the server', 'Says what is wrong with your server and what to do about it, the worst first.')
       } finally {
         server.configure({ 'reports.cooldown': '0s' })
         await server.run('admin reload')
@@ -110,7 +110,7 @@ const shots = [
       await path('Chat', 'Chat protection')
       // A little to the left, for a gap between the text and the edge of the screen.
       await client.ask({ do: 'point', slot: await client.slot('Capital letters'), aside: -7 })
-      await shot('Chat protection', 'Rules against advertising, spam, capital letters and blocked words, each with its own reaction.')
+      await shot('Chat protection', 'Rules against advertising, spam, capital letters and blocked words. Each can be switched, and says how it reacts.')
     }
   },
   {
@@ -119,7 +119,7 @@ const shots = [
       await server.run(`admin ban ${VIEWER} 3d Took the chests out of a farm`)
       try {
         await client.screen(['Disconnected', 'Connection Lost'])
-        await shot('A ban with a number', 'The ban screen says why, until when and where to appeal - staff find the ban by its number.')
+        await shot('A ban with a number', 'The ban screen says why and until when, with the number of the ban and a line of your own.')
       } finally {
         await server.run(`admin unban ${VIEWER}`)
       }
@@ -131,7 +131,7 @@ const shots = [
       await server.run('admin maintenance on New arena')
       try {
         await client.servers('Oakhaven')
-        await shot('Maintenance, seen from outside', 'The server list tells players about it before they try to join, with your own text.')
+        await shot('Maintenance, seen from outside', 'The server list tells players about it before they try to join, with a text of your own.')
       } finally {
         await server.run('admin maintenance off')
       }
