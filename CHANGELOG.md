@@ -53,6 +53,11 @@ There is a doctor in the house.
   Everything stays on until you switch it off. See
   [Alerts for staff](docs/user/alerts.md).
 
+- A server without a proxy shows maintenance in the server list: its message,
+  and "Maintenance" instead of the player count. Off with
+  `maintenance.show-in-server-list: false`. See
+  [Maintenance mode](docs/user/modules/server.md#maintenance-mode).
+
 ### Changed
 
 - A performance alert that nobody receives is written to the console.
@@ -82,10 +87,15 @@ There is a doctor in the house.
 - Staff mode: the action bar and the tools mean the player your crosshair is
   on. With somebody standing further behind, they could name, and freeze, the
   wrong one.
+- Vanished players are no longer counted or named in the server list, not even
+  in the seconds after they leave.
+- The text for network maintenance stays when MiniMOTD runs on the Velocity or
+  BungeeCord proxy.
 - Player heads in menus and in staff mode no longer ask Mojang for a skin with
   every refresh, which also filled the log on servers in offline mode.
 - `/staff` right after joining on a slow database said staff mode was "still
-  switching"; now it says that your inventory is still being checked.
+  switching"; now it says that your inventory is still being checked. The same
+  goes for `/staff recover`.
 - The punishment list showed the address of imported IP bans to staff without
   `universaladmin.players.ip`.
 
