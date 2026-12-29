@@ -45,6 +45,30 @@ suite('chat-protection', ({ server, scenario }) => {
     assert.ok(!listener.saw(ADVERT))
   })
 
+  scenario('saving the form of a rule without a change keeps its list of addresses, however long it is', async () => {
+    const path = 'chat.protection.advertising.allowed'
+    const changed = t('settings.changed', t(`settings.entry.${path}.name`), ANY, ANY)
+    const admin = await server.join('FormAdmin', { op: true })
+    const rule = t('chat.protection.rule.advertising.name')
+    const saveAndCompare = async addresses => {
+      await openProtection(admin)
+      await admin.menu.click(new RegExp(`^${rule.pattern}: `))
+      const form = await admin.asked(rule)
+      const since = admin.now()
+      form.submit()
+      await admin.sees(t('chat.protection.unchanged'), { since })
+      await server.command(`admin settings get ${path}`, t('commands.settings.value', path, addresses.join(', '), ANY, ANY))
+      await admin.menu.find(t('chat.protection.gui.try'))
+    }
+    // The usual list has more lines than the form shows at once.
+    await saveAndCompare(server.config(path))
+    // And this one more letters than may be typed into it.
+    const many = Array.from({ length: 150 }, (_, i) => `shop-${i}.example.org`)
+    await server.command(`admin settings set ${path} ${many.join(', ')}`, changed)
+    await saveAndCompare(many)
+    await server.command(`admin settings reset ${path}`, changed)
+  })
+
   scenario('the same message goes through three times, "gg" as often as you like', async () => {
     const listener = await server.join('RepeatListener')
     const writer = await server.join('RepeatWriter')
