@@ -158,7 +158,7 @@ public final class WhitelistModule implements Module {
                 .auditSummary(in -> "Disabled the whitelist")
                 .build());
 
-        actions.register(ActionDefinition.builder(new AddWhitelistEntryAction(whitelistService, WhitelistScope.SERVER))
+        actions.register(ActionDefinition.builder(new AddWhitelistEntryAction(whitelistService, WhitelistScope.SERVER, Bukkit::hasWhitelist))
                 .permission(WhitelistPermissions.ADD)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.playerId(), in.playerName())))
@@ -191,7 +191,7 @@ public final class WhitelistModule implements Module {
                 .validator(networkAllowed(network))
                 .auditSummary(in -> "Disabled the network whitelist")
                 .build());
-        actions.register(ActionDefinition.builder(new AddWhitelistEntryAction(networkWhitelist, WhitelistScope.NETWORK))
+        actions.register(ActionDefinition.builder(new AddWhitelistEntryAction(networkWhitelist, WhitelistScope.NETWORK, networkWhitelist::enabled))
                 .permission(WhitelistPermissions.ADD)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.playerId(), in.playerName())))

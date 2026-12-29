@@ -5,18 +5,18 @@ import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
+import dev.universaladmin.gui.GuiLore;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.gui.Question;
+import dev.universaladmin.localization.Dates;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.whitelist.WhitelistEntry;
 import dev.universaladmin.modules.whitelist.WhitelistMemberView;
 import dev.universaladmin.modules.whitelist.WhitelistPermissions;
 import dev.universaladmin.modules.whitelist.WhitelistScope;
 import dev.universaladmin.modules.whitelist.action.WhitelistActionIds;
-import dev.universaladmin.settings.CoreSettings;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -30,8 +30,6 @@ import org.bukkit.entity.Player;
 public final class WhitelistMemberDetailPage extends AbstractGuiPage {
 
     public static final GuiPageId ID = GuiPageId.core("whitelist.member");
-
-    private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
     private final WhitelistGuiContext ctx;
     private final WhitelistMemberView member;
@@ -64,43 +62,38 @@ public final class WhitelistMemberDetailPage extends AbstractGuiPage {
         Optional<WhitelistEntry> managed = member.managedEntry();
         if (managed.isPresent()) {
             WhitelistEntry entry = managed.get();
-            fields.add(field("whitelist.gui.member.added-by", entry.addedByName()));
-            fields.add(field("whitelist.gui.member.added-at", TIMESTAMP.format(entry.addedAt())));
+            fields.add(field(Material.WRITABLE_BOOK, "whitelist.gui.member.added-by", entry.addedByName()));
+            fields.add(field(Material.PAPER, "whitelist.gui.member.added-at", Dates.dateTime(messages, entry.addedAt())));
+            fields.add(field(Material.CLOCK, "whitelist.gui.member.expires", entry.expiresAt() != null
+                    ? Dates.dateTime(messages, entry.expiresAt()) : messages.get(MessageKey.of("whitelist.gui.member.permanent"))));
             if (entry.reason() != null) {
-                fields.add(field("whitelist.gui.member.reason", entry.reason()));
+                fields.add(longField(Material.BOOK, "whitelist.gui.member.reason", entry.reason()));
             }
             if (entry.notes() != null) {
-                fields.add(field("whitelist.gui.member.notes", entry.notes()));
+                fields.add(longField(Material.BOOK, "whitelist.gui.member.notes", entry.notes()));
             }
-            fields.add(field("whitelist.gui.member.expires",
-                    entry.expiresAt() != null
-                            ? TIMESTAMP.format(entry.expiresAt())
-                            : messages.get(MessageKey.of("whitelist.gui.member.permanent"))));
         } else {
-            fields.add(field("whitelist.gui.member.source", messages.get(MessageKey.of("whitelist.gui.members.external"))));
+            fields.add(GuiItem.of(Material.PAPER, text("whitelist.gui.member.source").colorIfAbsent(NamedTextColor.GRAY),
+                    wrapped("whitelist.gui.members.external")));
         }
-
-        for (int i = 0; i < fields.size() && i < GuiLayout.contentSize() - 1; i++) {
+        for (int i = 0; i < fields.size(); i++) {
             view.place(GuiLayout.contentSlot(i), fields.get(i));
         }
-
-        view.place(GuiLayout.CONTENT_END_SLOT, new GuiButton(GuiItem.of(Material.BARRIER, text("whitelist.gui.member.remove")),
+        view.place(GuiLayout.contentSlot(GuiLayout.COLUMNS), new GuiButton(GuiItem.of(Material.RED_DYE, text("whitelist.gui.member.remove")),
                 WhitelistPermissions.REMOVE, clickCtx -> confirmRemove(clickCtx.viewer())), viewer);
     }
 
     private void confirmRemove(Player viewer) {
-        // Reopens the Members list rather than "back" (ConfirmationDialog.back()
-        // would replay this exact now-stale page) since the member is gone.
-        Runnable apply = () -> WhitelistGuiActions.runAction(ctx, viewer,
-                scope == WhitelistScope.NETWORK ? WhitelistActionIds.NETWORK_REMOVE : WhitelistActionIds.REMOVE, member.playerId(),
-                () -> new WhitelistMembersListPage(ctx, scope).open(viewer));
-        if (!ctx.settings().get(CoreSettings.GUI_CONFIRMATIONS)) {
-            apply.run();
-            return;
-        }
-        ConfirmationDialog.open(viewer, framework, messages, text("whitelist.gui.member.remove"),
-                List.of(text("whitelist.gui.member.confirm-remove", member.playerName())), ConfirmationDialog.DangerLevel.WARNING,
-                confirmCtx -> apply.run(), confirmCtx -> confirmCtx.back());
+        // Reopens the list rather than this page, which shows somebody who is no longer on it.
+        Question.ask(viewer, framework, messages, ctx.settings(),
+                ConfirmationDialog.ask(text("whitelist.gui.member.remove-title", member.playerName()))
+                        .icon(Material.RED_DYE)
+                        .danger(ConfirmationDialog.DangerLevel.WARNING)
+                        .line(text("whitelist.gui.member.confirm-remove", member.playerName()))
+                        .confirmLabel(text("whitelist.gui.member.remove")),
+                () -> WhitelistGuiActions.runAction(ctx, viewer,
+                        scope == WhitelistScope.NETWORK ? WhitelistActionIds.NETWORK_REMOVE : WhitelistActionIds.REMOVE, member.playerId(),
+                        () -> new WhitelistMembersListPage(ctx, scope).open(viewer)));
     }
 
     private GuiItem header() {
@@ -112,7 +105,14 @@ public final class WhitelistMemberDetailPage extends AbstractGuiPage {
         return GuiItem.of(Material.SKELETON_SKULL, name, lore);
     }
 
-    private GuiItem field(String labelKey, String value) {
-        return GuiItem.of(Material.PAPER, text(labelKey), List.of(Component.text(value, NamedTextColor.GRAY)));
+    /** What it is and its value in the name - readable without hovering. */
+    private GuiItem field(Material material, String labelKey, String value) {
+        return GuiItem.of(material, text(labelKey).colorIfAbsent(NamedTextColor.GRAY)
+                .append(Component.text(": ", NamedTextColor.DARK_GRAY)).append(Component.text(value, NamedTextColor.WHITE)));
+    }
+
+    private GuiItem longField(Material material, String labelKey, String value) {
+        return GuiItem.of(material, text(labelKey).colorIfAbsent(NamedTextColor.GRAY),
+                GuiLore.wrap(Component.text(value, NamedTextColor.WHITE)));
     }
 }

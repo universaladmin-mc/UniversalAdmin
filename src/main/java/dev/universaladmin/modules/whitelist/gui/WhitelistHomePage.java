@@ -1,15 +1,20 @@
 package dev.universaladmin.modules.whitelist.gui;
 
 import dev.universaladmin.gui.AbstractGuiPage;
+import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiButton;
+import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.gui.GuiItem;
-import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
-import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.gui.GuiRows;
+import dev.universaladmin.gui.GuiSwitch;
+import dev.universaladmin.gui.Question;
 import dev.universaladmin.modules.whitelist.WhitelistPermissions;
 import dev.universaladmin.modules.whitelist.WhitelistScope;
 import dev.universaladmin.modules.whitelist.action.WhitelistActionIds;
+import dev.universaladmin.permission.PermissionNode;
+import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -17,10 +22,9 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /**
- * {@code whitelist.home} - status tile + toggle, and navigation into the
- * Members list and the Add wizard, registered by {@code WhitelistModule} in
- * place of the {@code PlaceholderGuiPage} {@code UniversalAdminPlugin} used
- * to register for this id.
+ * {@code whitelist.home} - one row for this server's whitelist and, in a
+ * network, one for the whitelist of every server: is it on, who is on it, and
+ * adding somebody.
  */
 public final class WhitelistHomePage extends AbstractGuiPage {
 
@@ -40,51 +44,59 @@ public final class WhitelistHomePage extends AbstractGuiPage {
 
     @Override
     protected void renderContent(GuiRenderContext context) {
-        GuiView view = context.view();
         Player viewer = context.viewer();
-        boolean enabled = Bukkit.hasWhitelist();
-
-        view.place(GuiLayout.CONTENT_START_SLOT, GuiItem.of(enabled ? Material.LIME_WOOL : Material.RED_WOOL,
-                text(enabled ? "whitelist.gui.home.status-on" : "whitelist.gui.home.status-off")));
-
-        view.place(GuiLayout.CONTENT_START_SLOT + 1, new GuiButton(
-                GuiItem.of(enabled ? Material.RED_DYE : Material.LIME_DYE,
-                        text(enabled ? "whitelist.gui.home.disable" : "whitelist.gui.home.enable")),
-                WhitelistPermissions.TOGGLE,
-                clickCtx -> WhitelistGuiActions.<Void>runAction(ctx, clickCtx.viewer(),
-                        enabled ? WhitelistActionIds.DISABLE : WhitelistActionIds.ENABLE, null, () -> this.open(clickCtx.viewer()))),
-                viewer);
-
-        view.place(GuiLayout.CONTENT_START_SLOT + 3, new GuiButton(GuiItem.of(Material.BOOK, text("whitelist.gui.home.members"),
-                List.of(text("whitelist.gui.home.members-lore"))),
-                WhitelistPermissions.VIEW, clickCtx -> clickCtx.open(new WhitelistMembersListPage(ctx, WhitelistScope.SERVER))), viewer);
-
-        view.place(GuiLayout.CONTENT_START_SLOT + 4, new GuiButton(GuiItem.of(Material.NAME_TAG, text("whitelist.gui.home.add"),
-                List.of(text("whitelist.gui.home.add-lore"))),
-                WhitelistPermissions.ADD, clickCtx -> clickCtx.open(new WhitelistAddPage(ctx, WhitelistScope.SERVER))), viewer);
-
+        GuiRows.place(context.view(), viewer, 0, 0, GuiGlass.WHITE, text("whitelist.gui.row.server"),
+                buttons(viewer, WhitelistScope.SERVER, Bukkit.hasWhitelist(), Bukkit.getWhitelistedPlayers().size()));
         if (ctx.networkWhitelist().available()) {
-            renderNetworkRow(view, viewer, GuiLayout.CONTENT_START_SLOT + GuiLayout.COLUMNS);
+            GuiRows.place(context.view(), viewer, 1, 0, GuiGlass.CYAN, text("whitelist.gui.row.network"),
+                    buttons(viewer, WhitelistScope.NETWORK, ctx.networkWhitelist().enabled(), ctx.networkWhitelist().size()));
         }
     }
 
-    /** The network whitelist: status, switch, members and add - like the row above, for every server at once. */
-    private void renderNetworkRow(GuiView view, Player viewer, int slot) {
-        boolean enabled = ctx.networkWhitelist().enabled();
-        view.place(slot, GuiItem.of(enabled ? Material.LIME_WOOL : Material.RED_WOOL,
-                text(enabled ? "whitelist.gui.home.network-status-on" : "whitelist.gui.home.network-status-off"),
-                List.of(text("whitelist.gui.home.network-lore", ctx.networkWhitelist().size()))));
-        view.place(slot + 1, new GuiButton(
-                GuiItem.of(enabled ? Material.RED_DYE : Material.LIME_DYE,
-                        text(enabled ? "whitelist.gui.home.network-disable" : "whitelist.gui.home.network-enable")),
-                WhitelistPermissions.NETWORK,
-                clickCtx -> WhitelistGuiActions.<Void>runAction(ctx, clickCtx.viewer(),
-                        enabled ? WhitelistActionIds.NETWORK_DISABLE : WhitelistActionIds.NETWORK_ENABLE, null,
-                        () -> this.open(clickCtx.viewer()))),
-                viewer);
-        view.place(slot + 3, new GuiButton(GuiItem.of(Material.BOOK, text("whitelist.gui.home.network-members")),
-                WhitelistPermissions.VIEW, clickCtx -> clickCtx.open(new WhitelistMembersListPage(ctx, WhitelistScope.NETWORK))), viewer);
-        view.place(slot + 4, new GuiButton(GuiItem.of(Material.NAME_TAG, text("whitelist.gui.home.network-add")),
-                WhitelistPermissions.NETWORK, clickCtx -> clickCtx.open(new WhitelistAddPage(ctx, WhitelistScope.NETWORK))), viewer);
+    private List<GuiButton> buttons(Player viewer, WhitelistScope scope, boolean on, int listed) {
+        boolean network = scope == WhitelistScope.NETWORK;
+        List<Component> lore = new ArrayList<>(wrapped(on
+                ? (network ? "whitelist.gui.home.network-on-lore" : "whitelist.gui.home.on-lore") : "whitelist.gui.home.off-lore"));
+        Component label = text(network ? "whitelist.gui.home.network-switch" : "whitelist.gui.home.switch");
+        List<GuiButton> buttons = new ArrayList<>();
+        if (may(viewer, scope, WhitelistPermissions.TOGGLE)) {
+            lore.add(text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"));
+            buttons.add(GuiButton.of(GuiSwitch.item(messages, on, label, lore), clickCtx -> askSwitch(clickCtx.viewer(), scope, !on, listed)));
+        } else {
+            buttons.add(GuiButton.display(GuiSwitch.item(messages, on, label, lore)));
+        }
+        buttons.add(new GuiButton(GuiItem.of(Material.BOOK, text("whitelist.gui.home.members", listed),
+                List.of(text("whitelist.gui.home.members-lore"), text("gui.hint.open"))),
+                WhitelistPermissions.VIEW, clickCtx -> clickCtx.open(new WhitelistMembersListPage(ctx, scope))));
+        if (may(viewer, scope, WhitelistPermissions.ADD)) {
+            buttons.add(GuiButton.of(GuiItem.of(Material.NAME_TAG, text("whitelist.gui.home.add"), wrapped("whitelist.gui.home.add-lore")),
+                    clickCtx -> new WhitelistAddForm(ctx, scope, this).open(clickCtx.viewer())));
+        }
+        return buttons;
+    }
+
+    /** The network whitelist needs its own permission on top of the one for the change. */
+    private static boolean may(Player viewer, WhitelistScope scope, PermissionNode change) {
+        return viewer.hasPermission(change.value())
+                && (scope == WhitelistScope.SERVER || viewer.hasPermission(WhitelistPermissions.NETWORK.value()));
+    }
+
+    /** Either way everybody who wants to join feels it at once - and nobody of them sees this menu. */
+    private void askSwitch(Player viewer, WhitelistScope scope, boolean on, int listed) {
+        boolean network = scope == WhitelistScope.NETWORK;
+        ConfirmationDialog.Builder question = ConfirmationDialog
+                .ask(text(network ? (on ? "whitelist.gui.switch.network-on" : "whitelist.gui.switch.network-off")
+                        : (on ? "whitelist.gui.switch.on" : "whitelist.gui.switch.off")))
+                .icon(Material.NAME_TAG)
+                .danger(ConfirmationDialog.DangerLevel.WARNING)
+                .line(on ? text("whitelist.gui.switch.on-effect", listed) : text("whitelist.gui.switch.off-effect"))
+                .confirmLabel(text(on ? "whitelist.gui.switch.confirm-on" : "whitelist.gui.switch.confirm-off"));
+        if (on && listed == 0) {
+            question.line(text("whitelist.gui.switch.nobody"));
+        }
+        Question.ask(viewer, framework, messages, ctx.settings(), question, () -> WhitelistGuiActions.<Void>runAction(ctx, viewer,
+                network ? (on ? WhitelistActionIds.NETWORK_ENABLE : WhitelistActionIds.NETWORK_DISABLE)
+                        : (on ? WhitelistActionIds.ENABLE : WhitelistActionIds.DISABLE),
+                null, () -> this.open(viewer)));
     }
 }

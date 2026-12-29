@@ -1,6 +1,5 @@
 package dev.universaladmin.modules.whitelist.command;
 
-import com.destroystokyo.paper.profile.PlayerProfile;
 import dev.universaladmin.command.AdminCommand;
 import dev.universaladmin.command.Arguments;
 import dev.universaladmin.command.BaseAdminCommand;
@@ -13,6 +12,7 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.whitelist.NetworkWhitelistService;
 import dev.universaladmin.modules.whitelist.WhitelistMemberView;
 import dev.universaladmin.modules.whitelist.WhitelistPermissions;
+import dev.universaladmin.modules.whitelist.WhitelistPlayers;
 import dev.universaladmin.modules.whitelist.WhitelistService;
 import dev.universaladmin.modules.whitelist.action.AddWhitelistEntryInput;
 import dev.universaladmin.modules.whitelist.action.WhitelistActionIds;
@@ -23,7 +23,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import org.bukkit.Bukkit;
 
@@ -107,7 +106,7 @@ public final class WhitelistCommands {
             String reason = invocation.joinArgs(reasonIndex).trim();
             Instant expiry = expiresAt;
             String name = invocation.args().get(first + 1);
-            resolve(name).whenComplete((player, error) -> {
+            WhitelistPlayers.resolve(name).whenComplete((player, error) -> {
                 if (error != null || player.isEmpty()) {
                     invocation.reply("command.error.player-not-found", name);
                     return;
@@ -155,24 +154,6 @@ public final class WhitelistCommands {
                             .collect(Collectors.joining(", ")));
                 }
             });
-        }
-
-        /** A known player first; otherwise a Mojang profile lookup, completed asynchronously by Paper. */
-        private static CompletableFuture<Optional<PlayerRef>> resolve(String name) {
-            Optional<PlayerRef> known = Arguments.knownPlayer(name);
-            if (known.isPresent()) {
-                return CompletableFuture.completedFuture(known);
-            }
-            PlayerProfile profile;
-            try {
-                profile = Bukkit.createProfile(name);
-            } catch (IllegalArgumentException e) {
-                // Too long, or characters no account has.
-                return CompletableFuture.completedFuture(Optional.empty());
-            }
-            return profile.update().thenApply(completed -> completed.getId() == null || completed.getName() == null
-                    ? Optional.<PlayerRef>empty()
-                    : Optional.of(new PlayerRef(completed.getId(), completed.getName())));
         }
 
         @Override
