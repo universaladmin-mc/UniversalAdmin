@@ -27,9 +27,10 @@ for a death the death message and the killer.
   level are compared with the player's newest backup. A death is stored
   anyway.
 - **Nothing carried, no backup** - except for a death.
-- **The oldest go** when there are more than the limit of their cause, and
-  all after `backups.keep-days`. A backup that is waiting to be restored
-  stays.
+- **The oldest go** when there are more than the limit of their cause, when
+  all backups of a player take more than `backups.keep-megabytes`, and after
+  `backups.keep-days`. A player's newest backup is never deleted for its
+  size, and one that is waiting to be restored stays in any case.
 
 ## Commands
 
@@ -43,8 +44,9 @@ for a death the death message and the killer.
 | `/admin restore <player> <id\|last\|death> <all\|inventory\|enderchest\|xp>` | Restore only that part |
 
 `/invbackups` is a shortcut for `/admin backups` while `commands.shortcuts`
-is on. A backup that was restored before needs `confirm` at the end, so
-nobody hands it out a second time by accident.
+is on. A backup that was restored before, or that single items were given out
+of, needs `confirm` at the end, so nobody hands it out a second time by
+accident.
 
 ## In the menu
 
@@ -58,28 +60,46 @@ chest on its own page.
   and experience. Health and food only go up.
 - **Restore a part...** - only the inventory, only the ender chest or only
   the experience.
-- **Click an item** to give the player - not you - a copy of it.
+- **Click an item** to give the player - not you - a copy of it. The backup
+  remembers it: the item shows who gave it out and when, and giving it once
+  more asks first - always, also with `gui.confirmations` off. If two of you
+  click at the same time, the player gets it once.
 - **Teleport there** leads to where the backup was taken.
 
 What the player carries is backed up right before a restore, so a wrong
-restore is undone by restoring that backup.
+restore is undone by restoring that backup. A restore that did not happen
+leaves none behind.
 
 Warnings on a backup are there to keep things from existing twice: the
 player kept their inventory at that death (`keepInventory`), another plugin
-took the drops (a grave?), it was creative mode, or it was restored before -
-by whom and when.
+took the drops (a grave?), it was creative mode, it was restored before - by
+whom and when - or single items were given out of it. The dialog also says if
+the player is in another world now than back then: with a plugin that gives
+every world its own inventory, the items would land in the wrong one.
 
 ## Offline, dead, in staff mode
 
 If the player cannot get it right now, the restore waits:
 
-- **Offline:** it happens about two seconds after they join. The
-  player's page shows that a restore is waiting, for which backup and from
-  whom; a click cancels it.
+- **Offline:** it happens two seconds after they join
+  (`backups.restore.join-delay`). The player's page shows that a restore is
+  waiting, for which backup and from whom; a click cancels it.
 - **On the death screen:** when they respawn.
 - **In staff mode:** when they leave it.
 
-One restore can wait per player.
+One restore can wait per player. While it does, no single items can be given
+out: the restore would replace them.
+
+**If it does not work out** - an item of another plugin changes all the time,
+or the database does not answer - it is tried three times, ten seconds apart.
+Then everybody online with `backups.restore` is told once. The restore stays
+stored and is tried again when the player joins the next time.
+
+**Vanished players** are offline for staff who cannot see them, here as
+everywhere: no **Back up now**, no items, and a restore says "when they join"
+and waits until then. Backups taken since a vanished player came online are not
+shown to them either until the player has left. Whoever has
+`universaladmin.bypass.vanish` sees and does everything as usual.
 
 ## In a network
 
@@ -113,6 +133,14 @@ that belongs to a server nobody knows. (**on this server** restores it, too.)
 - **Items the player still has** are not taken into account: a restore
   replaces, it does not add. But what they put into a chest since then, or
   what still lies where they died, stays there.
+- **If the server crashes** in the middle of a restore that was waiting, it is
+  neither lost nor given twice: the player's own data remembers that they got
+  it. After a crash in the middle of any other restore the backup can say that
+  it was restored although the player has their old things - look at what they
+  carry, and restore it again.
+- **Enormous items** - shulker boxes full of written books - can make a backup
+  larger than a MySQL server takes in one go (`max_allowed_packet`, 4 MB
+  before MySQL 8). It is not stored then, and the log says so.
 - **Other plugins** that clear or replace inventories are not asked. Their
   world changes, deaths and joins are covered: the backup is taken before
   they act.
@@ -124,6 +152,8 @@ that belongs to a server nobody knows. (**on this server** restores it, too.)
 | `backups.keep.<cause>` | see above | How many backups of this cause are kept per player; `0` = none are taken |
 | `backups.interval` | `0s` | Also back up everybody online this often, if something changed; `0s` = off, otherwise at least `1m` |
 | `backups.keep-days` | `30` | Delete backups after this many days; `0` = never |
+| `backups.keep-megabytes` | `50` | How many MB all backups of one player may take together, the oldest go first; `0` = no limit. An ordinary backup takes a few KB |
+| `backups.restore.join-delay` | `2s` | How long a waiting restore leaves a player alone who just joined, up to `5m`. Raise it if a plugin shares inventories between your servers and needs longer to load them - it would overwrite what was restored |
 | `modules.backups` | `true` | Switch the whole module off (restart) |
 
 The causes are `death`, `quit`, `join`, `world-change`, `interval`,
@@ -136,7 +166,7 @@ set to `0` keeps the backups it already has until they are too old.
 |---|---|---|
 | `universaladmin.backups.view` | op | See the backups and what is in them |
 | `universaladmin.backups.create` | op | Take a backup by hand |
-| `universaladmin.backups.restore` | op | Restore a backup or a part of it, cancel a waiting restore |
+| `universaladmin.backups.restore` | op | Restore a backup or a part of it, cancel a waiting restore, hear when one did not work out |
 | `universaladmin.backups.take` | op | Give a player single items out of a backup |
 | `universaladmin.backups.teleport` | op | Teleport to where a backup was taken |
 

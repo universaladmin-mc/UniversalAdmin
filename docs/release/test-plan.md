@@ -471,9 +471,20 @@ survival.
       asks for `confirm`.
 - [ ] Click a single item → Player gets a copy, Admin does not. With a full
       inventory → refused.
+- [ ] The item now says who gave it out; a second click asks first, also with
+      `gui.confirmations` off. **Restore everything** warns about it, the
+      command asks for `confirm`. Two admins clicking the same item → once.
 - [ ] Player offline: restore → "when they join"; the page shows it waiting,
       a click cancels it. Restore again, Player joins → the items arrive
       after about two seconds, once.
+- [ ] A plugin item that changes every tick in the inventory, a restore
+      waiting → three rounds, then one message to staff; windows stay open, no
+      "Before a restore" is left behind, the restore still waits.
+- [ ] Kill the server process while a restore is waiting and right after it
+      arrived → after the restart Player has everything exactly once.
+- [ ] Player vanished, Helper without `bypass.vanish` → no **Back up now**, no
+      backup newer than the join, a restore says "when they join" and does not
+      happen before that.
 - [ ] `/admin clearinv Player confirm` → "Before the inventory was cleared"
       is there and brings everything back.
 - [ ] Admin enters staff mode → "Before staff mode" shows the real
