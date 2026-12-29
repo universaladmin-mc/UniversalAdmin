@@ -1785,6 +1785,7 @@ settings:
       enabled:
         name: "Audit-Log"
         description: "Aufzeichnen, wer was gemacht hat."
+        warning-off: "Ab dann kann niemand mehr nachsehen, wer was gemacht hat. Was schon aufgezeichnet ist, bleibt."
       retention-days:
         name: "Audit-Log behalten"
         description: "Tage, die das Audit-Log behält. 0: für immer."
@@ -2047,6 +2048,7 @@ settings:
       type:
         name: "Datenbank"
         description: "sqlite (eine Datei, nichts einzurichten) oder mysql (auch MariaDB, nötig fürs Netzwerk)."
+        warning: "Braucht einen eingerichteten MySQL- oder MariaDB-Server. Die andere Datenbank fängt leer an: Bans, Notizen, Meldungen und alles andere werden nicht mitgenommen."
       username:
         name: "Datenbank-Benutzer"
         description: "Der Benutzer, mit dem sich UniversalAdmin anmeldet."
@@ -2167,40 +2169,40 @@ settings:
     modules:
       audit:
         name: "Modul: Audit-Log"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie kann niemand das Protokoll ansehen. Geschrieben wird es weiter."
       backups:
         name: "Modul: Inventar-Sicherungen"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie werden keine Inventare aufgehoben, und verlorene Items lassen sich nicht zurückgeben."
       chat:
         name: "Modul: Chat"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie gibt es keinen Team-Chat, keine Chatsperre, keinen Langsam-Modus und keinen Chatschutz."
       moderation:
         name: "Modul: Moderation"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie kann niemand bestraft werden, und bestehende Bans und Mutes gelten nicht mehr. Auch Vanish, Staff-Modus und Godmode fehlen dann."
       nick:
         name: "Modul: Nick"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie kann niemand unter einem anderen Namen spielen."
       performance:
         name: "Modul: Performance"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie gibt es keine Werte zu TPS und Arbeitsspeicher, keine Warnungen fürs Team und kein Aufräumen von Entities."
       players:
         name: "Modul: Spieler"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie gibt es keine Spielerlisten und keine Profile: kein Teleportieren, kein Heilen, kein Blick ins Inventar."
       reports:
         name: "Modul: Meldungen"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie können Spieler niemanden melden."
       server:
         name: "Modul: Server"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie gibt es keine Wartung, keinen Neustart aus dem Menü und keine Nachricht an alle."
       settings:
         name: "Modul: Einstellungen"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Dieses Menü und /admin settings. Lässt sich nur in der config.yml ausschalten."
       whitelist:
         name: "Modul: Whitelist"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie hat das Menü keine Whitelist, und befristete Einträge laufen nicht mehr ab. Die Whitelist selbst gilt weiter."
       worlds:
         name: "Modul: Welten"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie gibt es keine Seiten für Welten, Spielregeln und die Weltgrenze."
     network:
       enabled:
         name: "Netzwerk"
@@ -2318,6 +2320,7 @@ settings:
     sensitive: "<red><white>{0}</white> kann nur in der config.yml geändert werden."
     invalid: "<red>Ungültiger Wert für <white>{0}</white>: {1}"
     not-saved: "<red><white>{0}</white> wurde nicht geändert: {1}"
+    locks-out: "<red>Ohne die Einstellungen könntest du sie von hier aus nicht wieder einschalten. Wenn du es wirklich willst: <white>{0}</white> in der config.yml ändern."
   gui:
     home:
       title: "<gold><bold>Einstellungen"
@@ -2342,6 +2345,11 @@ settings:
     reset:
       title: "<yellow>Auf Standard zurücksetzen?"
       body: "<gray><white>{0}</white> auf <white>{1}</white> zurücksetzen?"
+    warning:
+      "off": "<dark_red>Ausschalten: {0}?"
+      change: "<dark_red>{0}: {1}?"
+      confirm: "<gold>Ändern"
+      confirm-off: "<gold>Ausschalten"
   changed-restart: "<gray>Einstellung <white>{0}</white> gespeichert: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua> <yellow>- wirkt nach dem nächsten Neustart."
 
 reports:
@@ -2906,3 +2914,6 @@ network:
     profile:
       on-server: "<light_purple>Online auf {0}"
       click: "<gray>Klick: zu <white>{0}</white> auf diesen Server teleportieren"
+format:
+  date: "dd.MM.yyyy"
+  date-time: "dd.MM.yyyy HH:mm"

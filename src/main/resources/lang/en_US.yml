@@ -1788,6 +1788,7 @@ settings:
       enabled:
         name: "Audit log"
         description: "Record who did what."
+        warning-off: "From then on nobody can look up who did what. What is recorded already stays."
       retention-days:
         name: "Keep audit log for"
         description: "Days of audit log to keep. 0: forever."
@@ -2050,6 +2051,7 @@ settings:
       type:
         name: "Database"
         description: "sqlite (a file, nothing to set up) or mysql (also MariaDB, needed for networks)."
+        warning: "Needs a MySQL or MariaDB server that is set up. The other database starts empty: bans, notes, reports and everything else are not taken along."
       username:
         name: "Database user"
         description: "The user UniversalAdmin logs in with."
@@ -2170,40 +2172,40 @@ settings:
     modules:
       audit:
         name: "Module: Audit log"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it the audit log cannot be looked at. It is still written."
       backups:
         name: "Module: Inventory backups"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it no inventories are kept, and lost items cannot be given back."
       chat:
         name: "Module: Chat"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it there is no staff chat, no chat lock, no slow mode and no chat protection."
       moderation:
         name: "Module: Moderation"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it nobody can be punished, and existing bans and mutes no longer count. Vanish, staff mode and godmode are gone, too."
       nick:
         name: "Module: Nick"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it nobody can play under another name."
       performance:
         name: "Module: Performance"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it there are no values for TPS and memory, no warnings for staff and no clearing of entities."
       players:
         name: "Module: Players"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it there are no player lists and no profiles: no teleporting, no healing, no look into inventories."
       reports:
         name: "Module: Reports"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it players cannot report anyone."
       server:
         name: "Module: Server"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it there is no maintenance, no restart from the menu and no message to everyone."
       settings:
         name: "Module: Settings"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "This menu and /admin settings. Can only be switched off in config.yml."
       whitelist:
         name: "Module: Whitelist"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it the menu has no whitelist, and entries with an end no longer end. The whitelist itself goes on."
       worlds:
         name: "Module: Worlds"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it there are no pages for worlds, game rules and the world border."
     network:
       enabled:
         name: "Network"
@@ -2321,6 +2323,7 @@ settings:
     sensitive: "<red><white>{0}</white> can only be changed in config.yml."
     invalid: "<red>Invalid value for <white>{0}</white>: {1}"
     not-saved: "<red><white>{0}</white> was not changed: {1}"
+    locks-out: "<red>Without the settings you could not switch them on again from here. Set <white>{0}</white> in config.yml if you really mean it."
   gui:
     home:
       title: "<gold><bold>Settings"
@@ -2345,6 +2348,11 @@ settings:
     reset:
       title: "<yellow>Reset to default?"
       body: "<gray>Reset <white>{0}</white> to <white>{1}</white>?"
+    warning:
+      "off": "<dark_red>Switch off: {0}?"
+      change: "<dark_red>{0}: {1}?"
+      confirm: "<gold>Change it"
+      confirm-off: "<gold>Switch off"
   changed-restart: "<gray>Setting <white>{0}</white> saved: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua> <yellow>- takes effect after the next restart."
 
 reports:
@@ -2909,3 +2917,6 @@ network:
     profile:
       on-server: "<light_purple>Online on {0}"
       click: "<gray>Click: teleport to <white>{0}</white> on that server"
+format:
+  date: "yyyy-MM-dd"
+  date-time: "yyyy-MM-dd HH:mm"

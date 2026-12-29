@@ -8,16 +8,15 @@ import dev.universaladmin.gui.GuiClickType;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiTextInput;
+import dev.universaladmin.gui.Question;
 import dev.universaladmin.gui.SelectionDialog;
-import dev.universaladmin.localization.ComponentMessages;
-import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.settings.SetSettingAction;
-import dev.universaladmin.settings.SettingChange;
 import dev.universaladmin.settings.SettingDefinition;
 import dev.universaladmin.settings.SettingTypes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -106,7 +105,7 @@ final class SettingsSectionPage extends AbstractListGuiPage<SettingDefinition<?>
         }
         if (isBoolean(definition)) {
             boolean current = Boolean.parseBoolean(ctx.settings().display(definition));
-            apply(viewer, path, String.valueOf(!current));
+            change(viewer, definition, String.valueOf(!current));
             return;
         }
         List<String> options = definition.type().suggestions();
@@ -114,13 +113,36 @@ final class SettingsSectionPage extends AbstractListGuiPage<SettingDefinition<?>
             SelectionDialog.open(viewer, framework, messages, ctx.scheduler(), text("settings.gui.choose.title", path), options,
                     option -> GuiItem.of(option.equals(ctx.settings().display(definition)) ? Material.LIME_DYE : Material.GRAY_DYE,
                             Component.text(option, NamedTextColor.WHITE)),
-                    (selectCtx, option) -> apply(viewer, path, option));
+                    (selectCtx, option) -> change(viewer, definition, option));
             return;
         }
         GuiTextInput.request(viewer, text("settings.gui.edit.title"), text("settings.gui.edit.label", path, definition.type().describe()),
                 ctx.settings().display(definition), text("gui.confirm"), text("gui.cancel"),
-                typed -> apply(viewer, path, typed),
+                typed -> change(viewer, definition, typed),
                 () -> this.open(viewer));
+    }
+
+    /** Asks first where a click does more than the setting's name says - see {@link SettingWarnings}. */
+    private void change(Player viewer, SettingDefinition<?> definition, String value) {
+        String path = definition.key().configPath();
+        Optional<String> warning = Objects.equals(value, ctx.settings().display(definition))
+                ? Optional.empty() : SettingWarnings.before(messages, path, value);
+        if (warning.isEmpty()) {
+            apply(viewer, path, value);
+            return;
+        }
+        String name = SettingsGuiContext.localizedOr(messages, "settings.entry." + path + ".name", path);
+        ConfirmationDialog.Builder question = ConfirmationDialog
+                .ask("false".equals(value) ? text("settings.gui.warning.off", name) : text("settings.gui.warning.change", name, value))
+                .icon(iconFor(definition))
+                .danger(ConfirmationDialog.DangerLevel.WARNING)
+                .line(Component.text(warning.get(), NamedTextColor.GRAY));
+        if (definition.requiresRestart()) {
+            question.line(text("settings.gui.section.restart"));
+        }
+        Question.ask(viewer, framework, messages, ctx.settings(), question
+                .confirmLabel(text("false".equals(value) ? "settings.gui.warning.confirm-off" : "settings.gui.warning.confirm")),
+                () -> apply(viewer, path, value));
     }
 
     private void apply(Player viewer, String path, String value) {
