@@ -169,7 +169,7 @@ class AuditEntriesTest {
             if (title.equals(definition.id().toString())) {
                 problems.add(where + "no title");
             }
-            if (sentence.equals("STORED SUMMARY")) {
+            if (sentence.endsWith("STORED SUMMARY")) {
                 problems.add(where + "no sentence, or one that asks for more than " + args + " and target " + target);
             }
             if (sentence.contains("lang:") || sentence.contains("text:") || sentence.contains("null")) {

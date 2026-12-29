@@ -18,7 +18,7 @@ import net.kyori.adventure.text.TranslatableComponent;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.Test;
 
-/** The audit log reads in the server's language - and falls back to what was stored when it cannot. */
+/** The audit log reads in the reader's language - and falls back to what was stored when it cannot. */
 class AuditTextsTest {
 
     private static final Map<String, String> TEXTS = Map.of(
@@ -74,7 +74,7 @@ class AuditTextsTest {
     void anOldEntryWithoutItsValuesKeepsItsStoredSummary() {
         AuditEvent kick = event("moderation.kick", null, Map.of(), "Kicked Notch: Spam");
 
-        assertEquals("Kicked Notch: Spam", plain(AuditTexts.sentence(MESSAGES, kick)));
+        assertEquals("Admin: Kicked Notch: Spam", plain(AuditTexts.sentence(MESSAGES, kick)));
     }
 
     @Test
@@ -102,6 +102,6 @@ class AuditTextsTest {
         AuditEvent other = event("something.else", null, Map.of(), "Did something");
 
         assertEquals("core:something.else", plain(AuditTexts.title(MESSAGES, other)));
-        assertEquals("Did something", plain(AuditTexts.sentence(MESSAGES, other)));
+        assertEquals("Admin: Did something", plain(AuditTexts.sentence(MESSAGES, other)));
     }
 }
