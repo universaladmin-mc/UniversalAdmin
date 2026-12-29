@@ -132,6 +132,21 @@ class GuiActionsStillThereTest {
         assertEquals(1, opened);
     }
 
+    /** The next page is drawn into the same window, and the teleport closes that one. */
+    @Test
+    void aTeleportThatClosesAnotherPageDoesNotBringBackTheEarlierOne() {
+        GuiWindow window = window(page);
+        showing(window);
+        Runnable next = next();
+        GuiView mainMenu = new GuiView(mock(GuiPage.class), window);
+        when(window.current()).thenReturn(mainMenu);
+        nothingOpen();
+
+        next.run();
+
+        assertEquals(0, opened);
+    }
+
     @Test
     void theAnswerOfAFormComesBackUnlessSomethingElseIsOpenByThen() {
         nothingOpen();
