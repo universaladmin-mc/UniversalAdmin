@@ -19,8 +19,8 @@ import org.bukkit.Material;
  * server it happens is the schedule's business, so are the task's name, the
  * menus, the commands and the audit log.
  *
- * <p>A kind that only runs an action needs little more than its id, its texts
- * and {@link #start}:
+ * <p>A kind that only runs an action needs little more than its id, its texts,
+ * the {@link #permissions permission} of that action and {@link #start}:
  *
  * <pre>{@code
  * public TaskRun start(TaskStart start) {
@@ -35,11 +35,17 @@ import org.bukkit.Material;
  * with options that make no sense: they were typed by someone, or stored by
  * another version.
  *
+ * <p>The schedule never depends on a kind behaving well. A method that throws
+ * or returns {@code null} is written to the server log and gets the answer of
+ * its default here - except {@link #permissions}, {@link #check} and {@link
+ * #unavailable}, where nobody may plan or run it, and {@link #skip} and
+ * {@link #start}, where that run counts as failed.
+ *
  * @since 2.4
  */
 public interface TaskKind {
 
-    /** Stored with every task of this kind - it can never change. */
+    /** Stored with every task of this kind - it can never change, and neither can the names of its options. */
     Key id();
 
     /** Its name, e.g. "Restart" - plain text. */
@@ -48,6 +54,7 @@ public interface TaskKind {
     /** One line about it, below the name in the menu. */
     MessageKey description();
 
+    /** Shown in the menu - an item, not something that is only a block, such as water. */
     Material icon();
 
     // --- What is entered ----------------------------------------------------------
@@ -68,7 +75,11 @@ public interface TaskKind {
     default void form(GuiForm.Builder form, TaskOptions values) {
     }
 
-    /** What was entered, unchecked: {@link #check} says what is wrong with it, and the form comes back with it. */
+    /**
+     * What was entered, unchecked: {@link #check} says what is wrong with
+     * it, and the form comes back with it. A kind with a {@link #form} has
+     * to have this as well, or nothing that was entered is kept.
+     */
     default TaskOptions read(GuiForm.Response response) {
         return TaskOptions.NONE;
     }
@@ -80,7 +91,7 @@ public interface TaskKind {
 
     // --- What people read -----------------------------------------------------------
 
-    /** What such a task does, in one line of plain text: "Restart, with warnings 15 min and 1 min before". */
+    /** What such a task does, in one line of plain text without colours: "Restart, with warnings 15 min and 1 min before". */
     String summary(TaskOptions options);
 
     /** More lines for the task's page, e.g. the texts of an announcement. */
@@ -92,19 +103,25 @@ public interface TaskKind {
 
     /**
      * What staff needs, besides the right to manage the schedule, to create,
-     * change, switch on or start such a task: the permissions of what it
-     * does. Otherwise the schedule would be a way around them.
+     * change, switch on, postpone or start such a task: the permissions of
+     * what it does. Otherwise the schedule would be a way around them -
+     * {@link TaskStart#run} asks for none. An empty list lets everybody plan
+     * it who may manage the schedule.
+     *
+     * <p>Only staff is asked, at that moment: a task goes on when the one
+     * who created it has lost the permission or left.
      */
-    default List<PermissionNode> permissions(TaskOptions options) {
-        return List.of();
-    }
+    List<PermissionNode> permissions(TaskOptions options);
 
     /** Why nothing of this kind runs at the moment although it is registered - switched off in a setting, for example. */
     default Optional<MessageKey> unavailable() {
         return Optional.empty();
     }
 
-    /** No plan may repeat it more often than this. */
+    /**
+     * No plan may repeat it more often than this: one is refused if any two
+     * of its runs would be closer together.
+     */
     default Duration shortestInterval() {
         return Duration.ZERO;
     }
@@ -118,22 +135,39 @@ public interface TaskKind {
         return false;
     }
 
+    /**
+     * Whether the server goes down with it, like a restart. Such a run is
+     * never made up for, and none is planned for the first five minutes after
+     * a start - otherwise a server that comes back at 03:59 would go down
+     * again at 04:00.
+     */
+    default boolean stopsServer() {
+        return false;
+    }
+
     // --- Running ------------------------------------------------------------------------
 
     /**
      * How long before the planned moment {@link #start} is called - for
      * something that is announced or counted down first, the time that
-     * takes. The thing itself then happens at the planned moment.
+     * takes. The thing itself then happens at the planned moment. At most a
+     * day, and less than the time between two runs; what is longer is cut.
      */
     default Duration lead(TaskOptions options) {
         return Duration.ZERO;
     }
 
-    /** A reason to leave out a planned run, e.g. a message nobody would read. Runs by hand are not asked. */
+    /** A reason to leave out the planned run that is about to start, e.g. a message nobody would read. Runs by hand are not asked. */
     default Optional<TaskOutcome> skip(TaskOptions options) {
         return Optional.empty();
     }
 
-    /** Does it. An exception counts as "unexpected error"; for anything foreseeable return a failed {@link TaskOutcome}. */
+    /**
+     * Does it - or begins to: what takes longer goes on in the background and
+     * completes {@link TaskRun#outcome} when it is done. Until then no other
+     * run of the same task starts; one that would be due is left out. For
+     * anything foreseeable return a failed {@link TaskOutcome}, an exception
+     * is shown as "unexpected error".
+     */
     TaskRun start(TaskStart start);
 }

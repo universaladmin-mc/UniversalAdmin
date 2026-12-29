@@ -96,6 +96,11 @@ public final class ScheduleActions {
                     ActionResult.FailureReason.NOT_FOUND, MessageKey.of("schedule.error.unknown"), String.valueOf(id)));
         }
 
+        /** Deleted by somebody else, perhaps on another server, while this was on its way. */
+        protected static <R> ActionResult<R> gone(String name) {
+            return ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("schedule.error.gone"), name);
+        }
+
         protected final CompletableFuture<ActionResult<R>> refused(ValidationError error) {
             return CompletableFuture.completedFuture(ActionResult.failure(
                     error.reason(), error.messageKey(), error.messageArgs().toArray()));
@@ -128,11 +133,9 @@ public final class ScheduleActions {
                             ActionResult.FailureReason.CONFLICT, MessageKey.of("schedule.error.name-taken"), draft.name())));
         }
 
-        protected final CompletableFuture<ActionResult<ScheduledTask>> saved(CompletableFuture<ScheduledTask> saving, String key) {
+        protected final ActionResult<ScheduledTask> saved(ScheduledTask task, String key, String locale) {
             // The database answers on its own thread, which does not know who asked in which language.
-            String locale = LocaleScope.current();
-            return saving.thenApply(task -> ActionResult.success(task, MessageKey.of(key), task.name(),
-                    LocaleScope.call(locale, () -> texts.plan(task.plan()))));
+            return ActionResult.success(task, MessageKey.of(key), task.name(), LocaleScope.call(locale, () -> texts.plan(task.plan())));
         }
     }
 
@@ -144,8 +147,9 @@ public final class ScheduleActions {
 
         @Override
         protected CompletableFuture<ActionResult<ScheduledTask>> onMainThread(ActionContext context, TaskDraft draft) {
-            return check(context, draft, 0, null).map(this::refused)
-                    .orElseGet(() -> saved(schedule.create(draft, context.actor().displayName()), "schedule.done.created"));
+            String locale = LocaleScope.current();
+            return check(context, draft, 0, null).map(this::refused).orElseGet(() -> schedule.create(draft, context.actor().displayName())
+                    .thenApply(task -> saved(task, "schedule.done.created", locale)));
         }
     }
 
@@ -161,8 +165,11 @@ public final class ScheduleActions {
             if (found.isEmpty()) {
                 return unknown(input.id());
             }
+            String locale = LocaleScope.current();
             return check(context, input.draft(), input.id(), found.get().task().plan()).map(this::refused)
-                    .orElseGet(() -> saved(schedule.edit(input.id(), input.draft()), "schedule.done.edited"));
+                    .orElseGet(() -> schedule.edit(input.id(), input.draft())
+                            .thenApply(task -> task.map(changed -> saved(changed, "schedule.done.edited", locale))
+                                    .orElseGet(() -> gone(input.draft().name()))));
         }
     }
 
@@ -207,8 +214,9 @@ public final class ScheduleActions {
             if (refusal.isPresent()) {
                 return refused(refusal.get());
             }
-            return schedule.setEnabled(input.id(), on).thenApply(task -> ActionResult.success(
-                    task, MessageKey.of(on ? "schedule.done.enabled" : "schedule.done.disabled"), task.name()));
+            return schedule.setEnabled(input.id(), on).thenApply(changed -> changed.map(task -> ActionResult.success(
+                            task, MessageKey.of(on ? "schedule.done.enabled" : "schedule.done.disabled"), task.name()))
+                    .orElseGet(() -> gone(input.name())));
         }
     }
 
@@ -259,18 +267,28 @@ public final class ScheduleActions {
                 return unknown(input.id());
             }
             return CompletableFuture.completedFuture(schedule.skip(input.id(), context.actor().displayName())
-                    .map(left -> ActionResult.success(left, MessageKey.of("schedule.done.skipped"), task.get().task().name(),
-                            texts.moment(left, schedule.now(), schedule.zone())))
-                    .orElseGet(() -> nothingPlanned(task.get())));
+                    .map(left -> skipped(task.get().task(), left))
+                    .orElseGet(() -> notMoved(task.get())));
+        }
+
+        /** Together with what comes instead, so that a second click on "skip" is no surprise. */
+        private ActionResult<Instant> skipped(ScheduledTask task, Instant left) {
+            String time = texts.moment(left, schedule.now(), schedule.zone());
+            Instant next = schedule.task(task.id()).map(TaskView::next).orElse(null);
+            return next == null ? ActionResult.success(left, MessageKey.of("schedule.done.skipped-last"), task.name(), time)
+                    : ActionResult.success(left, MessageKey.of("schedule.done.skipped"), task.name(), time,
+                            texts.moment(next, schedule.now(), schedule.zone()));
         }
     }
 
     public static final class Postpone extends ScheduleAction<PostponeInput, Instant> {
 
+        private final TaskRules rules;
         private final ScheduleTexts texts;
 
-        public Postpone(ScheduleService schedule, ScheduleTexts texts, TaskScheduler scheduler) {
+        public Postpone(ScheduleService schedule, TaskRules rules, ScheduleTexts texts, TaskScheduler scheduler) {
             super(POSTPONE, schedule, scheduler);
+            this.rules = rules;
             this.texts = texts;
         }
 
@@ -280,14 +298,24 @@ public final class ScheduleActions {
             if (task.isEmpty()) {
                 return unknown(input.id());
             }
+            // The restart of 04:00 at 20:00 is another restart: as much as planning it.
+            Optional<ValidationError> refusal = task.get().kind() == null ? Optional.empty() : rules.checkPermissions(
+                    task.get().kind(), task.get().task().options(), context.actor()::hasPermission);
+            if (refusal.isPresent()) {
+                return refused(refusal.get());
+            }
             return CompletableFuture.completedFuture(schedule.postpone(input.id(), input.by(), context.actor().displayName())
                     .map(until -> ActionResult.success(until, MessageKey.of("schedule.done.postponed"), task.get().task().name(),
                             texts.moment(until, schedule.now(), schedule.zone())))
-                    .orElseGet(() -> nothingPlanned(task.get())));
+                    .orElseGet(() -> notMoved(task.get())));
         }
     }
 
-    private static <R> ActionResult<R> nothingPlanned(TaskView task) {
-        return ActionResult.failure(ActionResult.FailureReason.CONFLICT, MessageKey.of("schedule.error.nothing-planned"), task.task().name());
+    /** Why the next run could not be skipped or moved: there is none, or it is further away than that is possible. */
+    private static <R> ActionResult<R> notMoved(TaskView task) {
+        boolean tooFar = task.next() != null || task.countingDown();
+        return ActionResult.failure(ActionResult.FailureReason.CONFLICT,
+                MessageKey.of(tooFar ? "schedule.error.too-far-ahead" : "schedule.error.nothing-planned"),
+                task.task().name(), String.valueOf(ScheduleService.DAYS_AHEAD));
     }
 }

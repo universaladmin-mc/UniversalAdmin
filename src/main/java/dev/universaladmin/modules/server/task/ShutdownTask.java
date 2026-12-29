@@ -111,6 +111,11 @@ public final class ShutdownTask extends CoreTaskKind {
         return SHORTEST_INTERVAL;
     }
 
+    @Override
+    public boolean stopsServer() {
+        return true;
+    }
+
     // --- Running ----------------------------------------------------------------------------
 
     /** The countdown begins with the first warning, so that the restart itself is on time. */

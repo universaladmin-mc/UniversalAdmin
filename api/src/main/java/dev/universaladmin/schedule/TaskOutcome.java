@@ -60,7 +60,7 @@ public record TaskOutcome(Status status, MessageKey key, List<String> args) {
         };
     }
 
-    /** In the reader's language; the bare key if its text is gone with the extension it came from. */
+    /** In the reader's language, with its colours if it has any; the bare key if its text is gone with the extension it came from. */
     public String text(MessageService messages) {
         return messages.has(key) ? messages.get(key, args.toArray()) : key.value();
     }

@@ -62,19 +62,35 @@ public record ScheduleGui(
 
     // --- A task in words --------------------------------------------------------------
 
-    /** When, next, last - the lines under a task in the list and on its page. */
+    /** Next and last - the lines under a task in the list. */
     List<Component> status(TaskView view) {
+        List<Component> lines = state(view);
+        lines.add(last(view));
+        return lines;
+    }
+
+    /** When it runs next, or why it does not. */
+    List<Component> state(TaskView view) {
         List<Component> lines = new ArrayList<>();
         if (!view.task().enabled()) {
             lines.add(text("schedule.gui.state-off"));
         } else if (!view.here()) {
             lines.add(text("schedule.gui.state-elsewhere", view.task().server()));
+            if (!network.serverNameKnown()) {
+                // Perhaps it is this one.
+                lines.add(text("schedule.gui.name-unknown-1"));
+                lines.add(text("schedule.gui.name-unknown-2"));
+            }
         } else if (view.kind() == null) {
             lines.add(text("schedule.gui.state-unknown", view.task().kind().toString()));
         } else {
-            lines.add(next(view));
+            if (view.running()) {
+                lines.add(text("schedule.gui.running"));
+            }
+            if (!view.running() || view.next() != null) {
+                lines.add(next(view));
+            }
         }
-        lines.add(last(view));
         return lines;
     }
 

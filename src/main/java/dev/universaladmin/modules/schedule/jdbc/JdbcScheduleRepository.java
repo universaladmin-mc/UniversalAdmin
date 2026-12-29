@@ -86,7 +86,22 @@ public final class JdbcScheduleRepository implements ScheduleRepository {
     public CompletableFuture<ScheduledTask> save(ScheduledTask task) {
         return scheduler.supplyAsync(() -> {
             try (Connection connection = dataSource.getConnection()) {
-                return task.id() == 0 ? insert(connection, task) : update(connection, task);
+                if (task.id() == 0) {
+                    return insert(connection, task);
+                }
+                update(connection, task);
+                return task;
+            } catch (SQLException e) {
+                throw new StorageException("Failed to save the scheduled task " + task.name(), e);
+            }
+        });
+    }
+
+    @Override
+    public CompletableFuture<Boolean> update(ScheduledTask task) {
+        return scheduler.supplyAsync(() -> {
+            try (Connection connection = dataSource.getConnection()) {
+                return update(connection, task);
             } catch (SQLException e) {
                 throw new StorageException("Failed to save the scheduled task " + task.name(), e);
             }
@@ -183,7 +198,7 @@ public final class JdbcScheduleRepository implements ScheduleRepository {
         }
     }
 
-    private static ScheduledTask update(Connection connection, ScheduledTask task) throws SQLException {
+    private static boolean update(Connection connection, ScheduledTask task) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
                 UPDATE ua_schedule_tasks SET name = ?, server = ?, enabled = ?, time_plan = ?, task_kind = ?, task_options = ?,
                     created_by = ?, created_at = ?, updated_at = ?
@@ -191,8 +206,7 @@ public final class JdbcScheduleRepository implements ScheduleRepository {
                 """)) {
             bind(statement, task);
             statement.setLong(10, task.id());
-            statement.executeUpdate();
-            return task;
+            return statement.executeUpdate() > 0;
         }
     }
 

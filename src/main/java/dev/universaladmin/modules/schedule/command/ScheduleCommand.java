@@ -83,8 +83,9 @@ public final class ScheduleCommand extends BaseAdminCommand {
         Instant due = task.countingDown() ? task.dueAt() : task.next();
         if (due == null) {
             return invocationText(!task.task().enabled() ? "commands.schedule.off"
-                    : !task.here() ? "commands.schedule.elsewhere"
-                    : task.kind() == null ? "commands.schedule.unknown-kind" : "commands.schedule.over", task.task().server());
+                    : !task.here() ? (gui.network().serverNameKnown() ? "commands.schedule.elsewhere" : "commands.schedule.name-unknown")
+                    : task.kind() == null ? "commands.schedule.unknown-kind"
+                    : task.running() ? "commands.schedule.running" : "commands.schedule.over", task.task().server());
         }
         Duration left = Duration.between(schedule.now(), due);
         return invocationText("commands.schedule.next", texts.duration(left.isNegative() ? Duration.ZERO : left));

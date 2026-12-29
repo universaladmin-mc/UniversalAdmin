@@ -52,6 +52,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -253,6 +254,8 @@ class GuardedActionsTest {
             return Duration.ofSeconds(1);
         } else if (type == Set.class) {
             return Set.of();
+        } else if (type == Map.class) {
+            return Map.of();
         } else if (type == Key.class) {
             return Key.core("sample");
         } else if (type.isEnum()) {

@@ -7,7 +7,6 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.network.ScopeKeys;
 import dev.universaladmin.schedule.TaskKind;
-import dev.universaladmin.schedule.TaskKindRegistry;
 import dev.universaladmin.schedule.TaskOptions;
 import dev.universaladmin.schedule.TaskOutcome;
 import dev.universaladmin.schedule.TaskRun;
@@ -25,6 +24,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -44,6 +44,10 @@ import java.util.logging.Logger;
  * their results come back to it. The planned time of a run is stored before
  * the run begins, so a restart in the middle of a countdown does not lead to
  * a second one.
+ *
+ * <p>What {@link #skip} and {@link #postpone} answer is what happens: after
+ * them no run is earlier than they said, however often and in which order
+ * they are used.
  */
 public final class ScheduleService {
 
@@ -52,11 +56,21 @@ public final class ScheduleService {
 
     /** A run this late (the server was frozen, the clock jumped) is left out instead of made up for. */
     static final Duration LATE = Duration.ofSeconds(60);
-    /** A one-time run may be a few minutes late - also when the server was down at its time. */
+    /** A one-time run may be a few minutes late - also when the server was down at its time, unless it stops the server. */
     static final Duration LATE_ONCE = Duration.ofMinutes(5);
+    /** A server that has only just started is not stopped or restarted by a plan. */
+    static final Duration QUIET_AFTER_START = Duration.ofMinutes(5);
+    /** How many days ahead staff can skip or postpone. */
+    public static final long DAYS_AHEAD = PlanCalculator.MOVED_AHEAD.toDays();
     /** A countdown that begins too late for its warnings is still at least this long. */
     static final Duration SHORTEST_COUNTDOWN = Duration.ofSeconds(10);
     private static final Duration CLOCK_SET_BACK = Duration.ofSeconds(1);
+    private static final Duration SAME_DAY = Duration.ofDays(1);
+    private static final MessageKey CHANGED = MessageKey.of("schedule.result.changed");
+    /** A countdown that has not said it is over this long after its moment never will. */
+    private static final Duration COUNTDOWN_OVERDUE = Duration.ofMinutes(5);
+    /** The same for a run without a countdown: a backup may take hours. */
+    private static final Duration LONGEST_RUN = Duration.ofDays(1);
 
     /** Begins a planned run - as an audited action or, for frequent announcements, without an audit entry. */
     @FunctionalInterface
@@ -65,7 +79,7 @@ public final class ScheduleService {
     }
 
     private final ScheduleRepository repository;
-    private final TaskKindRegistry kinds;
+    private final Kinds kinds;
     private final TaskHost host;
     private final NetworkService network;
     private final TaskScheduler scheduler;
@@ -79,6 +93,9 @@ public final class ScheduleService {
     private String loadedKey;
     private ZoneId usedZone;
     private Instant lastTick;
+    private Instant startedAt;
+    /** The name of this server the tasks were asked for last - the first time by {@link #tick}, then once a minute. */
+    private String askedKey;
     /** Counts local changes: a list read from the database before one of them is out of date. */
     private int changes;
     private CompletableFuture<Void> stateWrites = CompletableFuture.completedFuture(null);
@@ -90,8 +107,14 @@ public final class ScheduleService {
         private TaskKind kind;
         private Duration lead = Duration.ZERO;
         private Instant next;
-        private TaskRun.Countdown countdown;
-        private Instant dueAt;
+        /** What is going on right now, or {@code null}. */
+        private Run run;
+        /** The state before the planned run whose countdown is going on, to plan it again if the task is changed. */
+        private TaskState beforeRun;
+        /** More than 0 while it is being switched off or deleted: nothing begins any more, however long the database takes. */
+        private int held;
+        /** Changes are stored one after the other, each on top of the one before. */
+        private CompletableFuture<?> changing = CompletableFuture.completedFuture(null);
 
         private Entry(ScheduledTask task, TaskState state) {
             this.task = task;
@@ -101,9 +124,17 @@ public final class ScheduleService {
         private String plan() {
             return task.plan().encode();
         }
+
+        private boolean countingDown() {
+            return run != null && run.countdown != null;
+        }
+
+        private Instant dueAt() {
+            return countingDown() ? run.due : null;
+        }
     }
 
-    public ScheduleService(ScheduleRepository repository, TaskKindRegistry kinds, TaskHost host, NetworkService network, TaskScheduler scheduler,
+    public ScheduleService(ScheduleRepository repository, Kinds kinds, TaskHost host, NetworkService network, TaskScheduler scheduler,
             Clock clock, Supplier<ZoneId> zone, Logger logger) {
         this.repository = repository;
         this.kinds = kinds;
@@ -113,6 +144,7 @@ public final class ScheduleService {
         this.clock = clock;
         this.zone = zone;
         this.logger = logger;
+        this.startedAt = clock.instant();
     }
 
     /** How planned runs begin, set once while the module starts - the action needs this service, and the service the action. */
@@ -175,7 +207,8 @@ public final class ScheduleService {
     private TaskView view(Entry entry) {
         boolean here = entry.task.runsOn(network.serverName());
         return new TaskView(entry.task, entry.kind, entry.state, here, entry.next,
-                entry.next != null && entry.next.equals(entry.state.deferredUntil()), entry.dueAt);
+                entry.next != null && entry.next.equals(entry.state.deferredUntil()), entry.dueAt(),
+                entry.run != null && !entry.countingDown(), entry.lead);
     }
 
     // --- Changing -------------------------------------------------------------
@@ -191,34 +224,90 @@ public final class ScheduleService {
         });
     }
 
-    /** Changes a task. A countdown that is running for its old settings is called off. */
-    public CompletableFuture<ScheduledTask> edit(long id, TaskDraft draft) {
-        return change(id, task -> task.with(draft, clock.instant()));
+    /**
+     * Changes a task. A countdown for its old settings is called off; the run
+     * it belonged to is still due and gets a new one by the new settings.
+     *
+     * @return empty if the task no longer exists
+     */
+    public CompletableFuture<Optional<ScheduledTask>> edit(long id, TaskDraft draft) {
+        Entry entry = entries.get(id);
+        return entry == null ? CompletableFuture.completedFuture(Optional.empty())
+                : change(entry, task -> task.with(draft, clock.instant()));
     }
 
-    public CompletableFuture<ScheduledTask> setEnabled(long id, boolean on) {
-        return change(id, task -> task.withEnabled(on, clock.instant()));
-    }
-
-    private CompletableFuture<ScheduledTask> change(long id, UnaryOperator<ScheduledTask> change) {
+    /**
+     * Switches a task on or off. Off, a countdown stops at once and not only
+     * when the database has answered.
+     *
+     * @return empty if the task no longer exists
+     */
+    public CompletableFuture<Optional<ScheduledTask>> setEnabled(long id, boolean on) {
         Entry entry = entries.get(id);
         if (entry == null) {
-            return CompletableFuture.failedFuture(new IllegalArgumentException("No scheduled task " + id));
+            return CompletableFuture.completedFuture(Optional.empty());
         }
-        changes++;
-        return onMain(repository.save(change.apply(entry.task)), stored -> {
-            put(stored);
-            tellNetwork();
-            return stored;
+        UnaryOperator<ScheduledTask> change = task -> task.withEnabled(on, clock.instant());
+        return on ? change(entry, change) : holding(entry, () -> change(entry, change));
+    }
+
+    /** Deletes a task, on every server. Like switching it off, this stops a countdown at once. */
+    public CompletableFuture<Void> delete(long id) {
+        Entry entry = entries.get(id);
+        if (entry == null) {
+            return CompletableFuture.completedFuture(null);
+        }
+        return holding(entry, () -> afterOthers(entry, () -> {
+            changes++;
+            return onMain(repository.deleteById(id), done -> {
+                remove(id);
+                tellNetwork();
+                return null;
+            });
+        }));
+    }
+
+    private CompletableFuture<Optional<ScheduledTask>> change(Entry entry, UnaryOperator<ScheduledTask> change) {
+        return afterOthers(entry, () -> {
+            ScheduledTask changed = change.apply(entry.task);
+            if (entries.get(changed.id()) != entry) {
+                return CompletableFuture.completedFuture(Optional.empty());
+            }
+            changes++;
+            return onMain(repository.update(changed), found -> {
+                if (!found) {
+                    remove(changed.id());
+                    return Optional.empty();
+                }
+                put(changed);
+                tellNetwork();
+                return Optional.of(changed);
+            });
         });
     }
 
-    public CompletableFuture<Void> delete(long id) {
-        changes++;
-        return onMain(repository.deleteById(id), done -> {
-            remove(id);
-            tellNetwork();
-            return null;
+    /** Two changes of one task at the same time: the second one is made to what the first one left. */
+    private static <T> CompletableFuture<T> afterOthers(Entry entry, Supplier<CompletableFuture<T>> change) {
+        CompletableFuture<T> result = entry.changing.handle((done, error) -> null).thenCompose(ignored -> change.get());
+        entry.changing = result;
+        return result;
+    }
+
+    /**
+     * Stops the task before {@code change} is stored. If that fails, it goes
+     * on with its next run - the one staff just stopped stays stopped.
+     */
+    private <T> CompletableFuture<T> holding(Entry entry, Supplier<CompletableFuture<T>> change) {
+        TaskState beforeRun = entry.beforeRun;
+        if (entry.countingDown()) {
+            callOff(entry, null);
+            finished(entry, TaskOutcome.skipped(CHANGED));
+            entry.beforeRun = beforeRun;
+        }
+        entry.held++;
+        return change.get().whenComplete((done, error) -> {
+            entry.held--;
+            entry.beforeRun = null;
         });
     }
 
@@ -226,12 +315,26 @@ public final class ScheduleService {
         changes++;
         Entry entry = entries.computeIfAbsent(task.id(), id -> new Entry(task, TaskState.fresh(id, serverKey())));
         ScheduledTask before = entry.task;
+        TaskState stateBefore = entry.state;
+        Instant now = clock.instant();
         entry.task = task;
-        if (!task.enabled() || !task.runsOn(network.serverName())
-                || !before.plan().equals(task.plan()) || !before.kind().equals(task.kind()) || !before.options().equals(task.options())) {
-            callOff(entry, null);
+        boolean stopped = !task.enabled() || !task.runsOn(network.serverName());
+        boolean other = !before.plan().equals(task.plan()) || !before.kind().equals(task.kind()) || !before.options().equals(task.options());
+        if (entry.beforeRun != null && (stopped || other)) {
+            // Tonight's run did not take place yet. By the new settings it may still be due tonight.
+            entry.state = entry.state.plannedAs(entry.beforeRun);
         }
-        plan(entry, clock.instant());
+        plan(entry, now);
+        if (entry.countingDown() && (stopped || other)) {
+            callOff(entry, stopped || entry.beforeRun == null ? null : entry.next);
+            entry.state = entry.state.withOutcome(TaskOutcome.skipped(CHANGED));
+        }
+        if (stopped || other) {
+            entry.beforeRun = null;
+        }
+        if (!entry.state.equals(stateBefore)) {
+            store(entry);
+        }
     }
 
     private void remove(long id) {
@@ -246,43 +349,53 @@ public final class ScheduleService {
 
     /**
      * Leaves out the next run on this server - or calls off the one whose
-     * countdown is running.
+     * countdown is running. The one after it is later than that, always.
      *
-     * @return the time that is left out; empty if nothing is planned
+     * @return the time that is left out; empty if nothing is planned, or if so many runs are skipped already that the
+     *         next one is further away than staff can skip ({@link PlanCalculator#MOVED_AHEAD})
      */
     public Optional<Instant> skip(long id, String by) {
         Entry entry = entries.get(id);
-        if (entry == null || (entry.dueAt == null && entry.next == null)) {
+        if (entry == null || (!entry.countingDown() && entry.next == null)) {
             return Optional.empty();
         }
-        Instant left = entry.dueAt;
+        Instant now = clock.instant();
+        Instant left = entry.dueAt();
         if (left != null) {
             callOff(entry, null);
             entry.state = entry.state.withOutcome(TaskOutcome.skipped(MessageKey.of("schedule.result.called-off"), by));
         } else {
             left = entry.next;
+            if (left.isAfter(PlanCalculator.furthest(entry.task.plan(), now, zone.get()))) {
+                return Optional.empty();
+            }
             entry.state = entry.state.skipped(entry.plan(), left);
         }
-        plan(entry, clock.instant());
+        plan(entry, now);
+        settleOverlapped(entry, now);
         store(entry);
         return Optional.of(left);
     }
 
     /**
      * Moves the next run on this server, or the one whose countdown is
-     * running; the warnings start again before the new time.
+     * running; the warnings start again before the new time. Runs planned in
+     * between are left out.
      *
-     * @return the new time; empty if nothing is planned
+     * @return the new time; empty if nothing is planned, or if it is too far away ({@link PlanCalculator#furthest})
      */
     public Optional<Instant> postpone(long id, Duration duration, String by) {
         Entry entry = entries.get(id);
-        if (entry == null || (entry.dueAt == null && entry.next == null)) {
+        if (entry == null || (!entry.countingDown() && entry.next == null)) {
             return Optional.empty();
         }
         Instant now = clock.instant();
-        Instant from = entry.dueAt != null ? entry.dueAt : entry.next;
+        Instant from = entry.countingDown() ? entry.dueAt() : entry.next;
         Instant until = (from.isAfter(now) ? from : now).plus(duration);
-        if (entry.dueAt != null) {
+        if (until.isAfter(PlanCalculator.furthest(entry.task.plan(), now, zone.get()))) {
+            return Optional.empty();
+        }
+        if (entry.countingDown()) {
             entry.state = entry.state.withOutcome(TaskOutcome.skipped(MessageKey.of("schedule.result.postponed"), by));
         }
         callOff(entry, until);
@@ -292,15 +405,18 @@ public final class ScheduleService {
         return Optional.of(until);
     }
 
+    /** @param movedTo when it happens instead, or {@code null} */
     private void callOff(Entry entry, Instant movedTo) {
-        TaskRun.Countdown countdown = entry.countdown;
-        entry.countdown = null;
-        entry.dueAt = null;
+        TaskRun.Countdown countdown = entry.countingDown() ? entry.run.countdown : null;
         if (countdown == null) {
             return;
         }
+        entry.run = null;
+        entry.beforeRun = null;
+        // A time of day says nothing about a run in a week.
+        LocalTime time = movedTo == null || movedTo.isAfter(clock.instant().plus(SAME_DAY)) ? null : time(movedTo);
         try {
-            LocaleScope.run(null, () -> countdown.cancel(movedTo == null ? null : time(movedTo)));
+            LocaleScope.run(null, () -> countdown.cancel(time));
         } catch (RuntimeException | LinkageError e) {
             // It may belong to an extension that is gone already.
             logger.log(Level.WARNING, e, () -> "Could not call off the countdown of the scheduled task \"" + entry.task.name() + "\"");
@@ -317,10 +433,18 @@ public final class ScheduleService {
         Instant now = clock.instant();
         boolean setBack = lastTick != null && now.isBefore(lastTick.minus(CLOCK_SET_BACK));
         lastTick = now;
+        if (startedAt.isAfter(now)) {
+            startedAt = now;
+        }
         ZoneId currentZone = zone.get();
         if (setBack || !currentZone.equals(usedZone)) {
             usedZone = currentZone;
             entries.values().forEach(entry -> plan(entry, now));
+        }
+        String key = serverKey();
+        if (!key.equals(loadedKey) && !key.equals(askedKey)) {
+            askedKey = key;
+            onNetworkChange(); // the proxy just told this server its name
         }
         for (Entry entry : List.copyOf(entries.values())) {
             try {
@@ -338,25 +462,34 @@ public final class ScheduleService {
         if (entry.kind != kinds.get(entry.task.kind()).orElse(null)) {
             kindChanged(entry, now);
         }
+        if (entry.run != null && --entry.run.patience <= 0) {
+            giveUp(entry, now);
+        }
         Instant planned = entry.next;
-        if (planned == null || entry.countdown != null || now.isBefore(planned.minus(entry.lead))) {
+        if (planned == null || entry.held > 0 || entry.countingDown() || now.isBefore(planned.minus(entry.lead))) {
             return;
         }
         if (Duration.between(planned, now).compareTo(allowedDelay(entry)) > 0) {
             plan(entry, now);
+            noteMissed(entry);
             return;
         }
+        if (entry.run != null) {
+            // The last run is not done yet; two at a time is nothing a kind has to cope with.
+            entry.state = entry.state.settled(entry.plan(), planned);
+            plan(entry, now);
+            leftOut(entry, TaskOutcome.skipped(MessageKey.of("schedule.result.still-running")));
+            return;
+        }
+        TaskState before = entry.state;
         entry.state = entry.state.begun(entry.plan(), planned, now);
         plan(entry, now);
         Optional<TaskOutcome> skip = entry.kind.skip(entry.task.options());
         if (skip.isPresent()) {
-            boolean news = !skip.get().equals(entry.state.outcome());
-            entry.state = entry.state.withOutcome(skip.get());
-            if (news) {
-                store(entry);
-            }
+            leftOut(entry, skip.get());
             return;
         }
+        entry.beforeRun = before;
         store(entry);
         Duration left = Duration.between(now, planned);
         Duration shortest = entry.lead.compareTo(SHORTEST_COUNTDOWN) < 0 ? entry.lead : SHORTEST_COUNTDOWN;
@@ -366,14 +499,34 @@ public final class ScheduleService {
         });
     }
 
+    /** Stored only if it is news: a message every minute while nobody is online is nothing to write down each time. */
+    private void leftOut(Entry entry, TaskOutcome why) {
+        boolean news = !why.equals(entry.state.outcome());
+        entry.state = entry.state.withOutcome(why);
+        if (news) {
+            store(entry);
+        }
+    }
+
     /** What does it was switched off or on, or an extension was reloaded: the old one is not asked any more. */
     private void kindChanged(Entry entry, Instant now) {
-        if (entry.countdown != null) {
+        if (entry.run != null) {
+            if (entry.beforeRun != null && entry.countingDown()) {
+                // Reloaded in the middle of the countdown, the new one goes on with it.
+                entry.state = entry.state.plannedAs(entry.beforeRun);
+            }
             callOff(entry, null);
+            entry.run = null;
             finished(entry, TaskOutcome.skipped(MessageKey.of("schedule.result.kind-gone")));
         }
         plan(entry, now);
-        noteMissed(entry, now);
+        noteMissed(entry);
+    }
+
+    /** It never said how it went - and nothing else runs until it does. */
+    private void giveUp(Entry entry, Instant now) {
+        logger.warning(() -> "The scheduled task \"" + entry.task.name() + "\" (" + entry.task.kind() + ") never said how its last run went.");
+        ended(entry, TaskOutcome.failed(MessageKey.of("schedule.result.no-answer")), now);
     }
 
     /**
@@ -386,44 +539,61 @@ public final class ScheduleService {
         if (entry == null) {
             return CompletableFuture.completedFuture(TaskOutcome.failed(MessageKey.of("schedule.error.unknown"), String.valueOf(id)));
         }
-        if (entry.countdown != null) {
-            return CompletableFuture.completedFuture(TaskOutcome.failed(MessageKey.of("schedule.error.already-running"), entry.task.name()));
+        if (entry.run != null) {
+            return CompletableFuture.completedFuture(TaskOutcome.failed(
+                    MessageKey.of(entry.countingDown() ? "schedule.error.already-running" : "schedule.error.still-running"), entry.task.name()));
         }
         if (entry.kind == null) {
             return CompletableFuture.completedFuture(TaskOutcome.failed(MessageKey.of("schedule.error.kind-unknown"), entry.task.kind()));
         }
+        if (remaining != null && (entry.held > 0 || !entry.task.enabled())) {
+            // Switched off in the moment between being due and beginning.
+            return CompletableFuture.completedFuture(TaskOutcome.skipped(CHANGED));
+        }
         Instant now = clock.instant();
         if (remaining == null) {
+            entry.beforeRun = null;
             entry.state = entry.state.begunByHand(now);
         }
         Optional<MessageKey> unavailable = entry.kind.unavailable();
         if (unavailable.isPresent()) {
-            TaskOutcome failed = TaskOutcome.failed(unavailable.get());
-            finished(entry, failed);
-            return CompletableFuture.completedFuture(failed);
+            return notStarted(entry, TaskOutcome.failed(unavailable.get()));
         }
         Duration left = remaining == null ? entry.lead : remaining;
         Run run = new Run(entry, left, now.plus(left));
+        entry.run = run;
         TaskRun started;
         try {
             // What everyone reads is in the server's language, not in that of the staff member who clicked "Run now".
             started = LocaleScope.call(null, () -> entry.kind.start(run));
         } catch (RuntimeException | LinkageError e) {
             logger.log(Level.SEVERE, e, () -> "The scheduled task \"" + entry.task.name() + "\" failed");
-            TaskOutcome failed = TaskOutcome.failed(MessageKey.of("schedule.result.error"));
-            finished(entry, failed);
-            return CompletableFuture.completedFuture(failed);
+            return notStarted(entry, TaskOutcome.failed(MessageKey.of("schedule.result.error")));
         }
-        run.countdown = started.countdown();
-        entry.countdown = started.countdown();
-        entry.dueAt = started.countdown() == null ? null : run.due;
-        return onMain(started.outcome().exceptionally(error -> {
-            logger.log(Level.SEVERE, error, () -> "The scheduled task \"" + entry.task.name() + "\" failed");
+        run.started(started.countdown());
+        return onMain(started.outcome().handle((answer, error) -> {
+            if (answer != null) {
+                return answer;
+            }
+            logger.log(Level.SEVERE, error, () -> "The scheduled task \"" + entry.task.name() + "\" failed"
+                    + (error == null ? ": it has no outcome" : ""));
             return TaskOutcome.failed(MessageKey.of("schedule.result.error"));
         }), outcome -> {
-            finished(entry, outcome);
+            if (entry.run == run) { // otherwise it is over already, and how that went is recorded
+                if (run.countdown == null) {
+                    entry.run = null;
+                }
+                finished(entry, outcome);
+            }
             return outcome;
         });
+    }
+
+    private CompletableFuture<TaskOutcome> notStarted(Entry entry, TaskOutcome why) {
+        entry.run = null;
+        entry.beforeRun = null;
+        finished(entry, why);
+        return CompletableFuture.completedFuture(why);
     }
 
     /** One run as its kind sees it. */
@@ -433,13 +603,33 @@ public final class ScheduleService {
         private final ScheduledTask task;
         private final Duration remaining;
         private final Instant due;
+        private volatile int memory;
         private TaskRun.Countdown countdown;
+        private boolean started;
+        /** Told before {@link TaskKind#start} even returned. */
+        private TaskOutcome early;
+        /** Seconds until it is given up. Counted, not compared with the clock: a clock that is set must not end a countdown. */
+        private long patience = LONGEST_RUN.toSeconds();
 
         private Run(Entry entry, Duration remaining, Instant due) {
             this.entry = entry;
             this.task = entry.task;
             this.remaining = remaining;
             this.due = due;
+            this.memory = entry.state.memory();
+        }
+
+        private void started(TaskRun.Countdown begun) {
+            started = true;
+            countdown = begun;
+            if (begun == null) {
+                entry.beforeRun = null;
+                return;
+            }
+            patience = remaining.plus(COUNTDOWN_OVERDUE).toSeconds();
+            if (early != null) {
+                ended(entry, early, clock.instant());
+            }
         }
 
         @Override
@@ -469,29 +659,58 @@ public final class ScheduleService {
 
         @Override
         public int memory() {
-            return entry.state.memory();
+            return memory;
         }
 
         @Override
         public void remember(int value) {
-            entry.state = entry.state.remembering(value);
+            memory = value;
+            scheduler.runOnMainThread(() -> {
+                entry.state = entry.state.remembering(value);
+                if (entry.run != this) {
+                    store(entry); // after its end, which stores everything else
+                }
+            });
         }
 
         @Override
         public void tellStaff(Duration left) {
-            host.tellStaff(task, at(), left);
+            scheduler.runOnMainThread(() -> host.tellStaff(task, at(), left));
         }
 
         @Override
         public void finished(TaskOutcome outcome) {
+            Objects.requireNonNull(outcome, "outcome");
             scheduler.runOnMainThread(() -> {
-                // Called off here already: that outcome is recorded where it was called off.
-                if (countdown != null && entry.countdown == countdown) {
-                    entry.countdown = null;
-                    entry.dueAt = null;
-                    ScheduleService.this.finished(entry, outcome);
+                if (entry.run != this) {
+                    return; // called off here already: that outcome is recorded where it was called off
+                }
+                if (!started) {
+                    early = outcome;
+                } else if (countdown != null) {
+                    ended(entry, outcome, clock.instant());
                 }
             });
+        }
+    }
+
+    /** What was going on is over. */
+    private void ended(Entry entry, TaskOutcome outcome, Instant now) {
+        entry.run = null;
+        entry.beforeRun = null;
+        settleOverlapped(entry, now);
+        finished(entry, outcome);
+    }
+
+    /**
+     * After a countdown by hand: the planned run whose own countdown should
+     * have begun in the meantime was this one. Otherwise it would begin a
+     * second after staff called this one off.
+     */
+    private void settleOverlapped(Entry entry, Instant now) {
+        if (entry.next != null && entry.lead.isPositive() && now.isAfter(entry.next.minus(entry.lead))) {
+            entry.state = entry.state.settled(entry.plan(), entry.next);
+            plan(entry, now);
         }
     }
 
@@ -513,33 +732,41 @@ public final class ScheduleService {
         entry.next = entry.kind != null && entry.task.enabled() && entry.task.runsOn(network.serverName()) ? next(entry, now) : null;
     }
 
-    private Duration lead(Entry entry) {
-        try {
-            return entry.kind == null ? Duration.ZERO : entry.kind.lead(entry.task.options());
-        } catch (RuntimeException | LinkageError e) {
-            logger.log(Level.WARNING, e, () -> "Could not ask how early the scheduled task \"" + entry.task.name() + "\" begins");
+    /** Never as long as the time between two runs, whatever the kind says: each of them would begin before the last one was done. */
+    private static Duration lead(Entry entry) {
+        if (entry.kind == null) {
             return Duration.ZERO;
         }
+        Duration wanted = entry.kind.lead(entry.task.options());
+        Duration longest = entry.task.plan().longestLead();
+        return wanted.compareTo(longest) < 0 ? wanted : longest;
     }
 
     private Instant next(Entry entry, Instant now) {
         TaskState state = entry.state;
-        if (state.deferredUntil() != null && Duration.between(state.deferredUntil(), now).compareTo(LATE) <= 0) {
-            return state.deferredUntil();
+        SchedulePlan plan = entry.task.plan();
+        Instant earliest = now.minus(allowedDelay(entry));
+        if (entry.kind.stopsServer() && earliest.isBefore(startedAt.plus(QUIET_AFTER_START))) {
+            earliest = startedAt.plus(QUIET_AFTER_START);
         }
-        if (entry.task.plan() instanceof SchedulePlan.Once once) {
-            Instant at = once.at().atZone(zone.get()).toInstant();
-            boolean settled = at.equals(state.skipUntil())
-                    || (state.lastPlanned() != null && !state.lastPlanned().isBefore(at));
-            return settled || Duration.between(at, now).compareTo(LATE_ONCE) > 0 ? null : at;
+        Instant moved = state.deferredUntil();
+        if (moved != null && !moved.isBefore(earliest) && !moved.isAfter(PlanCalculator.furthest(plan, now, zone.get()))) {
+            return moved;
         }
-        return PlanCalculator.next(entry.task.plan(),
-                PlanCalculator.baseline(entry.task.plan(), now, state.lastPlanned(), state.skipUntil()), zone.get()).orElse(null);
+        if (plan instanceof SchedulePlan.Once once) {
+            // Done, missed or skipped is done, also if its date is another moment since the time zone was changed.
+            boolean settled = state.lastPlanned() != null || state.skipUntil() != null;
+            Instant at = PlanCalculator.at(once, zone.get());
+            return settled || at.isBefore(earliest) ? null : at;
+        }
+        Instant after = PlanCalculator.baseline(plan, now, state.lastPlanned(), state.skipUntil());
+        return PlanCalculator.next(plan, after.isBefore(earliest) ? earliest : after, zone.get()).orElse(null);
     }
 
-    private Duration allowedDelay(Entry entry) {
+    /** How late a run may begin because the server was busy, or - only once, only what does not stop it - was not running. */
+    private static Duration allowedDelay(Entry entry) {
         return switch (entry.task.plan()) {
-            case SchedulePlan.Once once when !entry.next.equals(entry.state.deferredUntil()) -> LATE_ONCE;
+            case SchedulePlan.Once once when !entry.kind.stopsServer() -> LATE_ONCE;
             // Late by half an interval, the next run is as close as this one.
             case SchedulePlan.Every every when every.minutes() * 30L < LATE.toSeconds() -> Duration.ofSeconds(every.minutes() * 30L);
             default -> LATE;
@@ -554,11 +781,11 @@ public final class ScheduleService {
      * it already knows stays as it is in memory - nobody else writes that.
      */
     public CompletableFuture<Void> reload() {
-        int startedAt = changes;
+        int before = changes;
         String key = serverKey();
         return repository.findAll().thenCompose(tasks -> repository.findStates(key)
                 .thenCompose(states -> onMain(CompletableFuture.completedFuture(tasks), list -> {
-                    if (startedAt != changes) {
+                    if (before != changes) {
                         // Someone changed a task in the meantime; the list may be from before that.
                         return reload();
                     }
@@ -569,8 +796,8 @@ public final class ScheduleService {
 
     private void apply(String key, List<ScheduledTask> tasks, Collection<TaskState> states) {
         Instant now = clock.instant();
-        // The proxy may tell a network server its real name only after it started.
-        boolean otherServer = !key.equals(loadedKey);
+        // The proxy tells a new network server its name when the first player joins.
+        boolean renamed = !key.equals(loadedKey);
         loadedKey = key;
         usedZone = zone.get();
         Map<Long, TaskState> stored = new HashMap<>();
@@ -579,39 +806,51 @@ public final class ScheduleService {
         List.copyOf(entries.keySet()).stream().filter(id -> !known.contains(id)).forEach(this::remove);
         for (ScheduledTask task : tasks) {
             Entry entry = entries.get(task.id());
-            if (entry == null || otherServer) {
-                TaskState state = stored.getOrDefault(task.id(), TaskState.fresh(task.id(), key));
-                if (entry == null) {
-                    entry = new Entry(task, state);
-                    entries.put(task.id(), entry);
-                } else {
-                    entry.state = state;
-                }
+            TaskState state = stored.get(task.id());
+            boolean unknown = entry == null || renamed;
+            if (entry == null) {
+                entry = new Entry(task, state == null ? TaskState.fresh(task.id(), key) : state);
+                entries.put(task.id(), entry);
+            } else if (renamed && state != null && !entry.state.isNewerThan(state)) {
+                entry.state = state;
+            } else if (renamed) {
+                // What ran under the old name was this server, too.
+                entry.state = entry.state.on(key);
+                store(entry);
             }
             if (!entry.task.equals(task)) {
                 put(task);
             }
             plan(entry, now);
-            noteMissed(entry, now);
+            if (unknown) {
+                noteMissed(entry);
+            }
         }
         loaded = true;
     }
 
-    /** A one-time task whose time passed while the server was down says so instead of "never ran". */
-    private void noteMissed(Entry entry, Instant now) {
-        TaskOutcome missed = TaskOutcome.skipped(MessageKey.of("schedule.result.missed"));
-        if (entry.kind != null && entry.next == null && entry.task.enabled() && entry.task.runsOn(network.serverName()) && entry.countdown == null
-                && entry.task.plan() instanceof SchedulePlan.Once once && entry.state.lastPlanned() == null
-                && entry.state.skipUntil() == null && !missed.equals(entry.state.outcome())
-                && once.at().atZone(zone.get()).toInstant().isBefore(now)) {
-            finished(entry, missed);
+    /**
+     * A one-time task whose time passed while the server was down, asleep or
+     * had only just started says so instead of "never ran" - and is done with
+     * it, whatever the time zone is changed to.
+     */
+    private void noteMissed(Entry entry) {
+        if (entry.kind == null || entry.next != null || entry.run != null || !entry.task.enabled() || !entry.task.runsOn(network.serverName())
+                || !(entry.task.plan() instanceof SchedulePlan.Once once)) {
+            return;
+        }
+        boolean settled = entry.state.lastPlanned() != null || entry.state.skipUntil() != null;
+        // Moved, and the new time passed as well.
+        if (!settled || entry.state.deferredUntil() != null) {
+            entry.state = entry.state.settled(entry.plan(), PlanCalculator.at(once, zone.get()));
+            finished(entry, TaskOutcome.skipped(MessageKey.of("schedule.result.missed")));
         }
     }
 
-    /** Another server changed a task. */
+    /** Another server changed a task, or this one got another name. */
     public void onNetworkChange() {
         reload().exceptionally(error -> {
-            logger.log(Level.WARNING, "Could not read the scheduled tasks again after a change on another server", error);
+            logger.log(Level.WARNING, "Could not read the scheduled tasks again after a change in the network", error);
             return null;
         });
     }
@@ -637,19 +876,18 @@ public final class ScheduleService {
 
     private <T, R> CompletableFuture<R> onMain(CompletableFuture<T> future, Function<T, R> then) {
         CompletableFuture<R> result = new CompletableFuture<>();
-        future.whenComplete((value, error) -> {
+        // A failure as well: whoever waits for it goes on with the tasks.
+        future.whenComplete((value, error) -> scheduler.runOnMainThread(() -> {
             if (error != null) {
                 result.completeExceptionally(error);
                 return;
             }
-            scheduler.runOnMainThread(() -> {
-                try {
-                    result.complete(then.apply(value));
-                } catch (RuntimeException e) {
-                    result.completeExceptionally(e);
-                }
-            });
-        });
+            try {
+                result.complete(then.apply(value));
+            } catch (RuntimeException e) {
+                result.completeExceptionally(e);
+            }
+        }));
         return result;
     }
 }

@@ -1833,6 +1833,8 @@ commands:
     "off": "off"
     over: "done"
     elsewhere: "on {0}"
+    name-unknown: "on {0} - this server does not know its own name yet"
+    running: "running right now"
     info-name: "<gold>{1}</gold> <dark_gray>#{0} - {2}"
     info-what: "<gray>What: <white>{0}"
     info-when: "<gray>When: <white>{0}</white> - <aqua>{1}"
@@ -2555,6 +2557,9 @@ words:
 schedule:
   # In place of what a task does, if no module or extension offers its kind ({0}).
   kind-unknown: "Not available here ({0})"
+  # A kind of task from an extension that has a mistake in it.
+  kind-nameless: "Nameless kind of task"
+  kind-broken: "<red>Something is wrong with this kind of task - the details are in the server log."
   # The kind of task that runs console commands.
   commands:
     name: "Console commands"
@@ -2589,7 +2594,10 @@ schedule:
   result:
     called-off: "called off by {0}"
     postponed: "postponed by {0}"
-    missed: "missed - the server was not running"
+    changed: "called off - the task was changed"
+    still-running: "left out - the run before it was not done yet"
+    no-answer: "no answer - nobody knows how it went"
+    missed: "missed - the server was off or had only just started"
     kind-gone: "called off - its module or extension was switched off"
     # Instead of what an extension said about the run, once the extension is gone.
     no-details: "only the missing extension knows the details"
@@ -2603,21 +2611,26 @@ schedule:
     deleted: "<gray>Deleted <white>{0}</white>."
     enabled: "<gray><white>{0}</white> is now <green>on</green>."
     disabled: "<gray><white>{0}</white> is now <red>off</red>."
-    skipped: "<gray><white>{0}</white> will not run <aqua>{1}</aqua>."
+    skipped: "<gray><white>{0}</white> will not run <aqua>{1}</aqua>. Next run: <aqua>{2}</aqua>."
+    skipped-last: "<gray><white>{0}</white> will not run <aqua>{1}</aqua>, and there is no later run."
     postponed: "<gray><white>{0}</white> will run <aqua>{1}</aqua>."
   error:
     unknown: "<red>There is no task <white>{0}</white>. <gray>/admin schedule list"
+    gone: "<red><white>{0}</white> no longer exists."
     already-running: "<red>The countdown of <white>{0}</white> is already running."
+    still-running: "<red>The last run of <white>{0}</white> is not done yet."
+    too-far-ahead: "<red><white>{0}</white>: more than {1} days ahead nothing can be skipped or postponed. Please switch the task off instead."
     nothing-planned: "<red><white>{0}</white> has no planned run."
     other-server: "<red>This task belongs to the server <white>{0}</white>."
     not-allowed: "<red>This needs the permission <white>{0}</white>."
     kind-unknown: "<red>What this task does (<white>{0}</white>) is not available here: its module or extension is switched off or gone."
     too-often: "<red>There must be at least {0} between two runs."
+    uneven-interval: "<red>This interval does not divide the day: the last run before midnight and the first one after it would be only {0} apart. Please choose one that does, such as 1, 2, 3, 4, 6, 8 or 12 hours."
     name-missing: "<red>Please enter a name."
     name-too-long: "<red>The name is too long (at most {0} characters)."
     name-taken: "<red>There already is a task called <white>{0}</white>."
     time-past: "<red>That time has already passed."
-    warning-too-long: "<red>The first warning would come before the run before it. Please shorten the warnings or run it less often."
+    warning-too-long: "<red>The first warning would come before the previous run. Please shorten the warnings or run it less often."
     interval-unreadable: "<red>Please enter a whole number - at most 24 hours."
     times-unreadable: "<red>Please enter the time like <white>04:00</white> - several with a comma."
     date-unreadable: "<red>Please enter the date like <white>2026-12-31</white>."
@@ -2631,7 +2644,7 @@ schedule:
       name: "Tips for players"
       description: "<gray>Every 20 minutes one of three tips in the chat"
       text:
-        "1": "<gold>[Tip]</gold> <gray>Someone breaks the rules? Tell us with <white>/report</white>."
+        "1": "<gold>[Tip]</gold> <gray>Is someone breaking the rules? Tell us with <white>/report</white>."
         "2": "<gold>[Tip]</gold> <gray>Be kind to each other - everyone was new here once."
         "3": "<gold>[Tip]</gold> <gray>Join our Discord: <white>discord.gg/example</white>"
     lag:
@@ -2678,9 +2691,13 @@ schedule:
     next: "<gray>Next: <white>in {0}</white> <dark_gray>({1})"
     next-postponed: "<gray>Postponed: <white>in {0}</white> <dark_gray>({1})"
     counting-down: "<yellow>Countdown running: <white>{0}</white> left"
+    running: "<yellow>Running right now"
     over: "<gray>Done - will not run again"
     state-off: "<red>Switched off"
     state-elsewhere: "<gray>Runs on the server <white>{0}"
+    # If this server never had a name in the network: the task may be its own.
+    name-unknown-1: "<yellow>This server does not know its own name yet: a player"
+    name-unknown-2: "<yellow>has to join once, or set <white>network.server-name"
     state-unknown: "<red>Does not run: <white>{0}</white> is not available here"
     unknown-1: "<gray>The module or extension it belongs to is switched off"
     unknown-2: "<gray>or gone. The task waits until it is back."
@@ -2724,6 +2741,8 @@ schedule:
     skip: "<yellow>Skip the next run"
     call-off: "<red>Stop the countdown"
     skip-hint: "<gray>Only this time"
+    # In a network, for a task of every server: {0} is this one.
+    only-here: "<gray>Only on this server: <white>{0}"
     postpone: "<yellow>Postpone by {0}"
     postpone-hint: "<gray>Only the next run, with its warnings"
     edit-what: "<blue>What happens"

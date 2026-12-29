@@ -35,8 +35,9 @@ class ScheduleTextsTest {
         LOGGER.setLevel(Level.OFF);
     }
 
-    private final TaskKindRegistry kinds = new TaskKindRegistry();
-    private final ScheduleTexts texts = new ScheduleTexts(RealMessages.load("en_US"), kinds, () -> "en_US", LOGGER);
+    private final TaskKindRegistry registry = new TaskKindRegistry();
+    private final Kinds kinds = new Kinds(registry, LOGGER);
+    private final ScheduleTexts texts = new ScheduleTexts(RealMessages.load("en_US"), kinds, () -> "en_US");
 
     @Test
     void plansInWords() {
@@ -72,7 +73,7 @@ class ScheduleTextsTest {
         when(kind.id()).thenReturn(backup.kind());
         when(kind.name()).thenReturn(MessageKey.of("server.task.restart.name"));
         when(kind.summary(backup.options())).thenReturn("Back up the world");
-        kinds.register(kind);
+        registry.register(kind);
 
         assertEquals("Neustart", LocaleScope.call("de_DE", () -> texts.kind(backup.kind())));
         assertEquals("Back up the world", texts.summary(backup));
@@ -86,7 +87,7 @@ class ScheduleTextsTest {
         when(broken.name()).thenReturn(MessageKey.of("server.task.restart.name"));
         when(broken.summary(TaskOptions.NONE)).thenThrow(new NoSuchMethodError("built for another version"));
         when(broken.details(TaskOptions.NONE)).thenThrow(new IllegalStateException());
-        kinds.register(broken);
+        registry.register(broken);
         ScheduledTask task = new ScheduledTask(1, "Backup", null, true, new SchedulePlan.Every(60), broken.id(), TaskOptions.NONE,
                 "Admin", Instant.EPOCH, Instant.EPOCH);
 

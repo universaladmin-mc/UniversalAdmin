@@ -4,6 +4,7 @@ import dev.universaladmin.core.id.Key;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -17,9 +18,13 @@ public final class TaskKindRegistry {
 
     private final Map<Key, TaskKind> kinds = new LinkedHashMap<>();
 
-    /** @throws IllegalStateException if a kind with the same id is already registered */
+    /**
+     * Extensions use {@code ModuleContext#registerTaskKind}, which takes it out again when they are switched off.
+     *
+     * @throws IllegalStateException if a kind with the same id is already registered
+     */
     public synchronized void register(TaskKind kind) {
-        if (kinds.putIfAbsent(kind.id(), kind) != null) {
+        if (kinds.putIfAbsent(Objects.requireNonNull(kind.id(), "id"), kind) != null) {
             throw new IllegalStateException("Task kind already registered: " + kind.id());
         }
     }

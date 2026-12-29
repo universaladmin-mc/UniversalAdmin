@@ -39,14 +39,15 @@ class TaskRulesTest {
 
     private final MessageService messages = RealMessages.load("en_US");
     private final SettingsService settings = mock(SettingsService.class);
-    private final TaskKindRegistry kinds = new TaskKindRegistry();
-    private final TaskRules rules = new TaskRules(kinds, new ScheduleTexts(messages, kinds, () -> "en_US", LOGGER));
+    private final TaskKindRegistry registry = new TaskKindRegistry();
+    private final Kinds kinds = new Kinds(registry, LOGGER);
+    private final TaskRules rules = new TaskRules(kinds, new ScheduleTexts(messages, kinds, () -> "en_US"));
     private final TaskKind commands = new CommandsTask(messages, settings, LOGGER);
 
     @BeforeEach
     void setUp() {
         when(settings.get(ScheduleSettings.CONSOLE_COMMANDS)).thenReturn(true);
-        kinds.register(commands);
+        registry.register(commands);
     }
 
     @Test
@@ -68,7 +69,7 @@ class TaskRulesTest {
 
     @Test
     void aKindThatIsGoneCannotBeUsed() {
-        kinds.unregister(COMMANDS);
+        registry.unregister(COMMANDS);
 
         assertEquals("schedule.error.kind-unknown", rules.checkUse(COMMANDS, SAVE, node -> true).orElseThrow().messageKey().value());
         assertEquals(Optional.empty(), rules.kind(COMMANDS));
@@ -103,8 +104,8 @@ class TaskRulesTest {
 
     @Test
     void twoKindsCannotShareAnId() {
-        assertThrows(IllegalStateException.class, () -> kinds.register(new CommandsTask(messages, settings, LOGGER)));
-        assertEquals(List.of(commands), rules.kinds());
+        assertThrows(IllegalStateException.class, () -> registry.register(new CommandsTask(messages, settings, LOGGER)));
+        assertEquals(List.of(COMMANDS), rules.kinds().stream().map(TaskKind::id).toList());
     }
 
     private Optional<ValidationError> plan(SchedulePlan plan, TaskKind kind) {

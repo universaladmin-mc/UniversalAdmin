@@ -12,6 +12,7 @@ import dev.universaladmin.modules.schedule.TaskDraft;
 import dev.universaladmin.modules.schedule.action.ScheduleActions;
 import dev.universaladmin.network.NetworkServer;
 import dev.universaladmin.schedule.TaskKind;
+import dev.universaladmin.schedule.TaskOptions;
 import dev.universaladmin.settings.CoreSettings;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
@@ -140,15 +142,21 @@ final class TaskForms {
             form.message(error);
         }
         form.text(NAME, text("schedule.form.name"), draft.name(), NAME_LENGTH);
-        kind.form(form, draft.options());
+        if (!answers(kind, () -> kind.form(form, draft.options()))) {
+            return;
+        }
         if (gui.network().enabled()) {
             form.choice(SERVER, text("schedule.form.server"), servers(draft.server()), draft.server());
         }
         form.open(viewer, text(draft.plan() == null ? "schedule.form.next" : taskId == 0 ? "schedule.form.next-when" : "schedule.form.save"),
                 text("gui.cancel"), response -> {
+                    AtomicReference<TaskOptions> options = new AtomicReference<>();
+                    if (!answers(kind, () -> options.set(kind.read(response)))) {
+                        return;
+                    }
                     TaskDraft entered = new TaskDraft(response.text(NAME).trim(),
                             gui.network().enabled() ? orNull(response.choice(SERVER)) : draft.server(),
-                            draft.plan(), draft.kind(), kind.read(response));
+                            draft.plan(), draft.kind(), options.get());
                     Optional<ValidationError> problem = problem(entered, kind);
                     if (problem.isPresent()) {
                         askTask(entered, gui.error(problem.get()), then);
@@ -156,6 +164,18 @@ final class TaskForms {
                         then.accept(entered);
                     }
                 }, this::cancel);
+    }
+
+    /** Whether the kind managed to do that. If not, nothing is changed: without its options the task would lose them. */
+    private boolean answers(TaskKind kind, Runnable question) {
+        try {
+            question.run();
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            viewer.sendMessage(text("schedule.kind-broken"));
+            cancel();
+            return false;
+        }
     }
 
     private Optional<ValidationError> problem(TaskDraft entered, TaskKind kind) {

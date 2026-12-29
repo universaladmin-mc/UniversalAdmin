@@ -24,8 +24,11 @@ import java.util.stream.Collectors;
  */
 public sealed interface SchedulePlan {
 
+    int MINUTES_A_DAY = 24 * 60;
     /** The longest interval - anything rarer is a time of the day. */
-    int MAX_INTERVAL_MINUTES = 24 * 60;
+    int MAX_INTERVAL_MINUTES = MINUTES_A_DAY;
+    /** A countdown is never longer than this. */
+    Duration LONGEST_LEAD = Duration.ofDays(1);
     /** More times a day than this is an interval. */
     int MAX_TIMES = 24;
 
@@ -42,6 +45,11 @@ public sealed interface SchedulePlan {
             if (minutes < 1 || minutes > MAX_INTERVAL_MINUTES) {
                 throw new IllegalArgumentException("Interval out of range: " + minutes + " minutes");
             }
+        }
+
+        /** Whether the day is a multiple of it, so that all runs are equally far apart. */
+        public boolean even() {
+            return MINUTES_A_DAY % minutes == 0;
         }
 
         @Override
@@ -94,21 +102,36 @@ public sealed interface SchedulePlan {
         }
     }
 
-    /** The shortest time between two runs - what a countdown has to fit into. */
+    /**
+     * The shortest time between two runs, on a day without a clock change.
+     * An interval that does not divide the day has a shorter one before
+     * midnight, where it starts over.
+     */
     default Duration shortestGap() {
         return switch (this) {
-            case Every every -> Duration.ofMinutes(every.minutes());
-            case Daily daily -> shortestGap(daily.times());
-            case Weekly weekly -> shortestGap(weekly.times());
-            case Once once -> Duration.ofDays(1);
+            case Every every -> Duration.ofMinutes(every.even() ? every.minutes() : MINUTES_A_DAY % every.minutes());
+            case Daily daily -> shortestGap(MINUTES_A_DAY, daily.times().stream().map(SchedulePlan::minuteOfDay).toList());
+            case Weekly weekly -> shortestGap(7 * MINUTES_A_DAY, weekly.days().stream().sorted()
+                    .flatMap(day -> weekly.times().stream().map(time -> day.ordinal() * MINUTES_A_DAY + minuteOfDay(time))).toList());
+            case Once once -> ChronoUnit.FOREVER.getDuration();
         };
     }
 
-    private static Duration shortestGap(List<LocalTime> times) {
-        int shortest = MAX_INTERVAL_MINUTES;
-        for (int i = 0; i < times.size(); i++) {
-            int next = i + 1 < times.size() ? minuteOfDay(times.get(i + 1)) : minuteOfDay(times.get(0)) + MAX_INTERVAL_MINUTES;
-            shortest = Math.min(shortest, next - minuteOfDay(times.get(i)));
+    /**
+     * How long before a run its countdown can begin at most: a day, and later
+     * than the run before it.
+     */
+    default Duration longestLead() {
+        Duration gap = shortestGap().minusSeconds(1);
+        return gap.compareTo(LONGEST_LEAD) < 0 ? gap : LONGEST_LEAD;
+    }
+
+    /** @param minutes the runs of one round, in order */
+    private static Duration shortestGap(int round, List<Integer> minutes) {
+        int shortest = round;
+        for (int i = 0; i < minutes.size(); i++) {
+            int next = i + 1 < minutes.size() ? minutes.get(i + 1) : minutes.getFirst() + round;
+            shortest = Math.min(shortest, next - minutes.get(i));
         }
         return Duration.ofMinutes(shortest);
     }

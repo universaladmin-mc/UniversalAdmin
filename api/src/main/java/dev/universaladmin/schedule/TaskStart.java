@@ -7,7 +7,8 @@ import java.time.LocalTime;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * One run of a task, handed to {@link TaskKind#start}.
+ * One run of a task, handed to {@link TaskKind#start}. May be kept until the
+ * run is over, and used on any thread.
  *
  * @since 2.4
  */
@@ -18,10 +19,14 @@ public interface TaskStart {
 
     TaskOptions options();
 
-    /** Until the planned moment: at most {@link TaskKind#lead}, less if the server started in the middle of it. */
+    /**
+     * How long until it should happen: {@link TaskKind#lead} as a rule -
+     * also if staff started it by hand -, less if the server was started in
+     * the middle of it, and zero for a kind without a lead.
+     */
     Duration remaining();
 
-    /** The planned moment, to the minute. */
+    /** When it should happen: now and {@link #remaining}, to the minute, in the time zone of the schedule. */
     LocalTime at();
 
     /**
@@ -34,6 +39,7 @@ public interface TaskStart {
     /** The number the last run on this server left with {@link #remember}, e.g. which text was shown; {@code -1} before the first. */
     int memory();
 
+    /** Keeps a number for the next run of this task on this server, also across restarts. */
     void remember(int value);
 
     /**
@@ -42,6 +48,11 @@ public interface TaskStart {
      */
     void tellStaff(Duration remaining);
 
-    /** A {@link TaskRun.Countdown countdown} came to its end, or something else called it off. */
+    /**
+     * A {@link TaskRun.Countdown countdown} came to its end, or something
+     * else than the schedule called it off. Only the first call counts, and
+     * none after the countdown was {@link TaskRun.Countdown#cancel cancelled};
+     * a run without a countdown says how it went with {@link TaskRun#outcome}.
+     */
     void finished(TaskOutcome outcome);
 }

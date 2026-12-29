@@ -22,7 +22,6 @@ import dev.universaladmin.modules.schedule.gui.ScheduleHomePage;
 import dev.universaladmin.modules.schedule.jdbc.JdbcScheduleRepository;
 import dev.universaladmin.network.NetworkListener;
 import dev.universaladmin.schedule.TaskKind;
-import dev.universaladmin.schedule.TaskKindRegistry;
 import dev.universaladmin.schedule.TaskOutcome;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
@@ -78,8 +77,8 @@ public final class ScheduleModule implements Module {
 
         Clock clock = Clock.systemUTC();
         Supplier<ZoneId> zone = () -> ScheduleSettings.zone(settings);
-        TaskKindRegistry kinds = platform.taskKinds();
-        ScheduleTexts texts = new ScheduleTexts(platform.messages(), kinds, () -> settings.get(CoreSettings.LANGUAGE), context.logger());
+        Kinds kinds = new Kinds(platform.taskKinds(), context.logger());
+        ScheduleTexts texts = new ScheduleTexts(platform.messages(), kinds, () -> settings.get(CoreSettings.LANGUAGE));
         TaskRules rules = new TaskRules(kinds, texts);
         ScheduleService service = new ScheduleService(
                 new JdbcScheduleRepository(platform.storage().dataSource(), scheduler, context.logger()),
@@ -95,7 +94,7 @@ public final class ScheduleModule implements Module {
         // The other kinds come from the modules that do the work, and from extensions.
         context.registerTaskKind(new CommandsTask(platform.messages(), settings, context.logger()));
 
-        registerActions(context, service, rules, texts, scheduler);
+        registerActions(context, service, kinds, rules, texts, scheduler);
 
         ScheduleGui gui = new ScheduleGui(platform.guiFramework(), platform.messages(), service, rules, texts, settings,
                 platform.network(), platform.actionExecutor(), scheduler);
@@ -120,13 +119,13 @@ public final class ScheduleModule implements Module {
     }
 
     private static void registerActions(
-            ModuleContext context, ScheduleService service, TaskRules rules, ScheduleTexts texts, TaskScheduler scheduler) {
+            ModuleContext context, ScheduleService service, Kinds kinds, TaskRules rules, ScheduleTexts texts, TaskScheduler scheduler) {
         String module = ID.key().name();
         context.registerAction(ActionDefinition.builder(new ScheduleActions.Create(service, rules, texts, scheduler))
                 .permission(SchedulePermissions.MANAGE)
                 .module(module)
                 .target(draft -> target("new", draft.name()))
-                .auditArgs(draft -> List.of(kind(context, draft.kind())))
+                .auditArgs(draft -> List.of(kind(kinds, draft.kind())))
                 .auditSummary(draft -> "Created the scheduled task " + draft.name() + " (" + draft.plan().encode() + ")")
                 .auditDetails((draft, result) -> AuditDetails.builder().newValue(draft.plan().encode()).build())
                 .build());
@@ -134,7 +133,7 @@ public final class ScheduleModule implements Module {
                 .permission(SchedulePermissions.MANAGE)
                 .module(module)
                 .target(input -> target(input.id(), input.draft().name()))
-                .auditArgs(input -> List.of(kind(context, input.draft().kind())))
+                .auditArgs(input -> List.of(kind(kinds, input.draft().kind())))
                 .auditSummary(input -> "Changed the scheduled task " + input.draft().name() + " (" + input.draft().plan().encode() + ")")
                 .auditDetails((input, result) -> AuditDetails.builder().newValue(input.draft().plan().encode()).build())
                 .build());
@@ -142,7 +141,7 @@ public final class ScheduleModule implements Module {
         context.registerAction(byName(new ScheduleActions.Toggle(true, service, rules, scheduler), "Switched on the scheduled task "));
         context.registerAction(byName(new ScheduleActions.Toggle(false, service, rules, scheduler), "Switched off the scheduled task "));
         context.registerAction(byName(new ScheduleActions.Skip(service, texts, scheduler), "Skipped the next run of the scheduled task "));
-        context.registerAction(ActionDefinition.builder(new ScheduleActions.Postpone(service, texts, scheduler))
+        context.registerAction(ActionDefinition.builder(new ScheduleActions.Postpone(service, rules, texts, scheduler))
                 .permission(SchedulePermissions.MANAGE)
                 .module(module)
                 .target(input -> target(input.id(), input.name()))
@@ -177,7 +176,7 @@ public final class ScheduleModule implements Module {
     }
 
     /** What the task does, as an audit value in the reader's language. */
-    private static String kind(ModuleContext context, Key id) {
-        return context.platform().taskKinds().get(id).map(kind -> "text:" + kind.name().value()).orElseGet(id::toString);
+    private static String kind(Kinds kinds, Key id) {
+        return kinds.get(id).map(kind -> "text:" + kind.name().value()).orElseGet(id::toString);
     }
 }

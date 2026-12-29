@@ -13,7 +13,7 @@ import java.time.Instant;
  *                      was changed the old run says nothing about the new times
  * @param lastPlanned   the planned time of the last run - stored before it begins, so a restart in the
  *                      middle of a countdown does not repeat it
- * @param skipUntil     the planned time of a run staff skipped
+ * @param skipUntil     the planned time of the last run staff skipped; that of a one-time task settles it for good
  * @param deferredUntil the time staff moved the next run to
  * @param lastRun       when the last run began
  * @param outcome       how it went, or {@code null} if it never ran
@@ -32,6 +32,27 @@ public record TaskState(
         return new TaskState(taskId, serverKey, currentPlan, planned, null, null, now, outcome, memory);
     }
 
+    /** The run planned for {@code planned} will not take place: missed, or another one took its place. */
+    TaskState settled(String currentPlan, Instant planned) {
+        return new TaskState(taskId, serverKey, currentPlan, planned, skipUntil, null, lastRun, outcome, memory);
+    }
+
+    /** Which runs are done, skipped and moved as in {@code before}: the one that began since then is due again. */
+    TaskState plannedAs(TaskState before) {
+        return new TaskState(taskId, serverKey, before.plan, before.lastPlanned, before.skipUntil, before.deferredUntil,
+                lastRun, outcome, memory);
+    }
+
+    /** The same server under another name. */
+    TaskState on(String newServerKey) {
+        return new TaskState(taskId, newServerKey, plan, lastPlanned, skipUntil, deferredUntil, lastRun, outcome, memory);
+    }
+
+    /** Whether this one knows of a later run than {@code other}. */
+    boolean isNewerThan(TaskState other) {
+        return lastRun != null && (other.lastRun == null || lastRun.isAfter(other.lastRun));
+    }
+
     /** A run by hand begins; the planned ones stay as they are. */
     TaskState begunByHand(Instant now) {
         return new TaskState(taskId, serverKey, plan, lastPlanned, skipUntil, deferredUntil, now, outcome, memory);
@@ -43,7 +64,8 @@ public record TaskState(
     }
 
     TaskState deferred(String currentPlan, Instant until) {
-        return new TaskState(taskId, serverKey, currentPlan, currentPlan.equals(plan) ? lastPlanned : null, null, until,
+        boolean same = currentPlan.equals(plan);
+        return new TaskState(taskId, serverKey, currentPlan, same ? lastPlanned : null, same ? skipUntil : null, until,
                 lastRun, outcome, memory);
     }
 

@@ -27,10 +27,14 @@ public final class PlanCalculator {
 
     /** A weekday comes back after seven days; one more for the zone, one more for a day a zone left out. */
     private static final int DAYS_AHEAD = 9;
-    /** How far ahead of the clock a run can lie that is already done. */
-    private static final Duration DONE_AHEAD = Duration.ofHours(12);
-    /** The next run of a weekly plan can be skipped a week ahead. */
-    private static final Duration SKIPPED_AHEAD = Duration.ofDays(DAYS_AHEAD);
+    /** How far ahead of the clock a run can lie that is already done: as long as the longest countdown. */
+    private static final Duration DONE_AHEAD = SchedulePlan.LONGEST_LEAD;
+    /**
+     * How far ahead staff can skip or postpone. One generous limit for every
+     * plan: a tighter one, taken from the interval, forgot the first of two
+     * skipped runs. What lies further ahead comes from a clock that was wrong.
+     */
+    static final Duration MOVED_AHEAD = Duration.ofDays(60);
 
     private PlanCalculator() {
     }
@@ -38,7 +42,7 @@ public final class PlanCalculator {
     /** The first time {@code plan} is due strictly after {@code after}; empty once a {@code Once} plan is over. */
     public static Optional<Instant> next(SchedulePlan plan, Instant after, ZoneId zone) {
         return switch (plan) {
-            case SchedulePlan.Once once -> Optional.of(once.at().atZone(zone).toInstant()).filter(at -> at.isAfter(after));
+            case SchedulePlan.Once once -> Optional.of(at(once, zone)).filter(at -> at.isAfter(after));
             case SchedulePlan.Every every -> firstDay(after, zone, day -> interval(day, every.minutes(), zone));
             case SchedulePlan.Daily daily -> firstDay(after, zone, day -> times(day, daily.times(), zone));
             case SchedulePlan.Weekly weekly -> firstDay(after, zone,
@@ -82,18 +86,29 @@ public final class PlanCalculator {
     /**
      * What the next run is counted from: now, or a run that was already done
      * although its time lies a little ahead - its countdown began early, or
-     * the clock was set back - or one staff skipped. A time further ahead
-     * than {@code plan} can explain comes from a clock that was wrong and is
-     * ignored, so a task never waits for the year the clock once showed.
+     * the clock was set back - or the last one staff skipped. A time further
+     * ahead than that comes from a clock that was wrong and is ignored, so a
+     * task never waits for the year the clock once showed.
      *
      * @param lastPlanned the planned time of the last run, or {@code null}
-     * @param skipUntil the planned time of the run staff skipped, or {@code null}
+     * @param skipUntil the planned time of the last run staff skipped, or {@code null}
      */
     static Instant baseline(SchedulePlan plan, Instant now, Instant lastPlanned, Instant skipUntil) {
-        Duration interval = plan instanceof SchedulePlan.Every every ? Duration.ofMinutes(every.minutes()) : null;
-        Instant done = within(now, lastPlanned, interval != null ? interval : DONE_AHEAD);
-        Instant skipped = within(now, skipUntil, interval != null ? interval : SKIPPED_AHEAD);
+        Instant done = within(now, lastPlanned,
+                plan instanceof SchedulePlan.Every every ? Duration.ofMinutes(every.minutes()) : DONE_AHEAD);
+        Instant skipped = within(now, skipUntil, MOVED_AHEAD);
         return done.isAfter(skipped) ? done : skipped;
+    }
+
+    /** The latest time staff can move the next run to: for a one-time task some time after its date, which may be next year. */
+    static Instant furthest(SchedulePlan plan, Instant now, ZoneId zone) {
+        Instant from = plan instanceof SchedulePlan.Once once && at(once, zone).isAfter(now) ? at(once, zone) : now;
+        return from.plus(MOVED_AHEAD);
+    }
+
+    /** The one time of a one-time plan. */
+    static Instant at(SchedulePlan.Once once, ZoneId zone) {
+        return once.at().atZone(zone).toInstant();
     }
 
     private static Instant within(Instant now, Instant time, Duration limit) {

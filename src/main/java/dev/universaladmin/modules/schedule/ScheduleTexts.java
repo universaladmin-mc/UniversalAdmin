@@ -6,7 +6,6 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.Words;
 import dev.universaladmin.schedule.TaskKind;
-import dev.universaladmin.schedule.TaskKindRegistry;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,10 +20,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 
 /**
@@ -38,17 +36,15 @@ public final class ScheduleTexts {
 
     private final MessageService messages;
     private final Words words;
-    private final TaskKindRegistry kinds;
+    private final Kinds kinds;
     private final Supplier<String> serverLanguage;
-    private final Logger logger;
 
     /** @param serverLanguage the language outside a {@link LocaleScope}, e.g. {@code de_DE} */
-    public ScheduleTexts(MessageService messages, TaskKindRegistry kinds, Supplier<String> serverLanguage, Logger logger) {
+    public ScheduleTexts(MessageService messages, Kinds kinds, Supplier<String> serverLanguage) {
         this.messages = messages;
         this.words = new Words(messages);
         this.kinds = kinds;
         this.serverLanguage = serverLanguage;
-        this.logger = logger;
     }
 
     /** "every 30 minutes", "every day at 04:00 and 16:00", "Mon, Wed and Fri at 04:00", "once on 31 Dec 2026 at 23:59". */
@@ -140,23 +136,17 @@ public final class ScheduleTexts {
 
     /** What a task does, in one line: "Restart, with warnings 15 min and 1 min before". */
     public String summary(ScheduledTask task) {
-        return kinds.get(task.kind()).map(kind -> ask(kind, () -> kind.summary(task.options()), kind(kind.id())))
-                .orElseGet(() -> text("schedule.kind-unknown", task.kind().toString()));
+        Optional<TaskKind> kind = kinds.get(task.kind());
+        if (kind.isEmpty()) {
+            return text("schedule.kind-unknown", task.kind().toString());
+        }
+        String summary = kind.get().summary(task.options());
+        return summary == null ? kind(task.kind()) : summary;
     }
 
     /** More about what a task does, for its page. */
     public List<Component> details(ScheduledTask task) {
-        return kinds.get(task.kind()).map(kind -> ask(kind, () -> kind.details(task.options()), List.<Component>of())).orElse(List.of());
-    }
-
-    /** An extension whose kind fails must not take the list of all tasks with it. */
-    private <T> T ask(TaskKind kind, Supplier<T> question, T otherwise) {
-        try {
-            return question.get();
-        } catch (RuntimeException | LinkageError e) {
-            logger.log(Level.WARNING, e, () -> "The kind of scheduled task " + kind.id() + " could not describe a task");
-            return otherwise;
-        }
+        return kinds.get(task.kind()).map(kind -> kind.details(task.options())).orElse(List.of());
     }
 
     private Locale locale() {

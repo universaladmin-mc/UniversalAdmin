@@ -662,7 +662,7 @@ server:
       orders:
         in-turn: "der Reihe nach"
         random: "zufällig"
-      min-players: "Nur ab so vielen Spielern"
+      min-players: "Mindestzahl an Spielern"
       sound: "Ton"
       sounds:
         none: "keiner"
@@ -684,7 +684,7 @@ server:
     restart:
       name: "Neustart"
       description: "<gray>Startet den Server nach einem Countdown neu"
-      hint: "<gray>Der Neustart passiert zur geplanten Zeit, die Warnungen kommen davor."
+      hint: "<gray>Neu gestartet wird zur geplanten Zeit, die Warnungen kommen davor."
       no-script: "<yellow>Hinweis: Es gibt kein Neustart-Skript (<white>{0}</white>, siehe spigot.yml), ein Neustart stoppt den Server also nur. Das passt, wenn Dein Hoster oder Dein Startskript ihn wieder startet."
       no-script-1: "<yellow>Kein Neustart-Skript: Der Server stoppt hier nur,"
       no-script-2: "<yellow>außer Dein Hoster startet ihn wieder. <dark_gray>({0}, spigot.yml)"
@@ -995,7 +995,7 @@ performance:
     warn-seconds: "Spieler so viele Sekunden vorher warnen (0: gar nicht)"
     warned-before: "<gray>Spieler werden <white>{0}</white> vorher gewarnt"
     what: "Entfernen: {0} ({1})"
-    announced: "Spieler gewarnt, entfernt wird um {0}"
+    announced: "Spieler gewarnt, aufgeräumt wird um {0}"
     done: "{0} entfernt"
     soon: "<yellow>Aufräumen in <white>{1}</white>: {0} werden entfernt."
     cancelled: "<yellow>Das Aufräumen wurde abgesagt."
@@ -1830,6 +1830,8 @@ commands:
     "off": "aus"
     over: "erledigt"
     elsewhere: "auf {0}"
+    name-unknown: "auf {0} - dieser Server kennt seinen eigenen Namen noch nicht"
+    running: "läuft gerade"
     info-name: "<gold>{1}</gold> <dark_gray>#{0} - {2}"
     info-what: "<gray>Was: <white>{0}"
     info-when: "<gray>Wann: <white>{0}</white> - <aqua>{1}"
@@ -2552,6 +2554,9 @@ words:
 schedule:
   # Anstelle dessen, was eine Aufgabe tut, wenn kein Modul und keine Erweiterung ihre Art ({0}) anbietet.
   kind-unknown: "Hier nicht verfügbar ({0})"
+  # Eine Art von Aufgabe aus einer Erweiterung, in der ein Fehler steckt.
+  kind-nameless: "Aufgabe ohne Namen"
+  kind-broken: "<red>Mit dieser Art von Aufgabe stimmt etwas nicht - Details stehen im Server-Log."
   # Die Art von Aufgabe, die Konsolenbefehle ausführt.
   commands:
     name: "Konsolenbefehle"
@@ -2586,7 +2591,10 @@ schedule:
   result:
     called-off: "von {0} abgesagt"
     postponed: "von {0} verschoben"
-    missed: "verpasst - der Server lief nicht"
+    changed: "abgesagt - die Aufgabe wurde geändert"
+    still-running: "ausgelassen - der Lauf davor war noch nicht fertig"
+    no-answer: "keine Rückmeldung - wie es ausging, weiß niemand"
+    missed: "verpasst - der Server war aus oder gerade erst gestartet"
     kind-gone: "abgesagt - das Modul oder die Erweiterung dafür wurde ausgeschaltet"
     # Anstelle dessen, was eine Erweiterung über den Lauf sagte, wenn die Erweiterung weg ist.
     no-details: "Einzelheiten kennt nur die fehlende Erweiterung"
@@ -2600,16 +2608,21 @@ schedule:
     deleted: "<gray><white>{0}</white> gelöscht."
     enabled: "<gray><white>{0}</white> ist jetzt <green>an</green>."
     disabled: "<gray><white>{0}</white> ist jetzt <red>aus</red>."
-    skipped: "<gray><white>{0}</white> läuft <aqua>{1}</aqua> nicht."
-    postponed: "<gray><white>{0}</white> läuft jetzt <aqua>{1}</aqua>."
+    skipped: "<gray><white>{0}</white> läuft <aqua>{1}</aqua> nicht. Nächster Lauf: <aqua>{2}</aqua>."
+    skipped-last: "<gray><white>{0}</white> läuft <aqua>{1}</aqua> nicht, und ein späterer Lauf ist nicht geplant."
+    postponed: "<gray>Nächster Lauf von <white>{0}</white>: <aqua>{1}</aqua>."
   error:
     unknown: "<red>Es gibt keine Aufgabe <white>{0}</white>. <gray>/admin schedule list"
+    gone: "<red><white>{0}</white> gibt es nicht mehr."
     already-running: "<red>Der Countdown von <white>{0}</white> läuft bereits."
+    still-running: "<red>Der letzte Lauf von <white>{0}</white> ist noch nicht fertig."
+    too-far-ahead: "<red><white>{0}</white>: Mehr als {1} Tage im Voraus lässt sich nichts auslassen oder verschieben. Bitte schalte die Aufgabe stattdessen aus."
     nothing-planned: "<red>Für <white>{0}</white> ist nichts geplant."
     other-server: "<red>Diese Aufgabe gehört zum Server <white>{0}</white>."
     not-allowed: "<red>Dafür brauchst Du das Recht <white>{0}</white>."
     kind-unknown: "<red>Was diese Aufgabe tut (<white>{0}</white>), gibt es hier nicht: Das Modul oder die Erweiterung dafür ist ausgeschaltet oder weg."
     too-often: "<red>Zwischen zwei Läufen müssen mindestens {0} liegen."
+    uneven-interval: "<red>Dieser Abstand geht im Tag nicht auf: Zwischen dem letzten Lauf vor Mitternacht und dem ersten danach lägen nur {0}. Bitte nimm einen, der aufgeht, zum Beispiel 1, 2, 3, 4, 6, 8 oder 12 Stunden."
     name-missing: "<red>Bitte gib einen Namen ein."
     name-too-long: "<red>Der Name ist zu lang (höchstens {0} Zeichen)."
     name-taken: "<red>Es gibt schon eine Aufgabe namens <white>{0}</white>."
@@ -2675,12 +2688,16 @@ schedule:
     next: "<gray>Nächstes Mal: <white>in {0}</white> <dark_gray>({1})"
     next-postponed: "<gray>Verschoben: <white>in {0}</white> <dark_gray>({1})"
     counting-down: "<yellow>Countdown läuft: noch <white>{0}"
+    running: "<yellow>Läuft gerade"
     over: "<gray>Erledigt - läuft nicht noch einmal"
     state-off: "<red>Ausgeschaltet"
     state-elsewhere: "<gray>Läuft auf dem Server <white>{0}"
+    # Wenn dieser Server im Netzwerk noch nie einen Namen hatte: Die Aufgabe kann seine sein.
+    name-unknown-1: "<yellow>Dieser Server kennt seinen eigenen Namen noch nicht: Es muss"
+    name-unknown-2: "<yellow>einmal ein Spieler beitreten, oder setze <white>network.server-name"
     state-unknown: "<red>Läuft nicht: <white>{0}</white> gibt es hier nicht"
     unknown-1: "<gray>Das Modul oder die Erweiterung dafür ist ausgeschaltet"
-    unknown-2: "<gray>oder weg. Die Aufgabe wartet, bis es wieder da ist."
+    unknown-2: "<gray>oder weg. Die Aufgabe wartet, bis beides wieder verfügbar ist."
     never-ran: "<dark_gray>Lief noch nie"
     last-done: "<gray>Zuletzt: <white>{0}</white> <dark_gray>-</dark_gray> <green>{1}"
     last-done-only: "<gray>Zuletzt: <green>{0}"
@@ -2698,7 +2715,7 @@ schedule:
     suggestion: "<green>{0}"
     suggestion-hint: "<yellow>Klick: ansehen und anlegen"
     row-info: "<aqua>Diese Aufgabe"
-    row-do: "<green>Tun"
+    row-do: "<green>Aktionen"
     row-change: "<blue>Ändern"
     row-danger: "<red>Löschen"
     info-what: "<gold>Was"
@@ -2721,6 +2738,8 @@ schedule:
     skip: "<yellow>Nächstes Mal auslassen"
     call-off: "<red>Countdown abbrechen"
     skip-hint: "<gray>Nur dieses eine Mal"
+    # Im Netzwerk, bei einer Aufgabe für alle Server: {0} ist dieser hier.
+    only-here: "<gray>Nur auf diesem Server: <white>{0}"
     postpone: "<yellow>Um {0} verschieben"
     postpone-hint: "<gray>Nur das nächste Mal, mit Warnungen"
     edit-what: "<blue>Was passiert"

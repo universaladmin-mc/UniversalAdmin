@@ -6,8 +6,8 @@ import dev.universaladmin.core.id.Key;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.schedule.TaskKind;
-import dev.universaladmin.schedule.TaskKindRegistry;
 import dev.universaladmin.schedule.TaskOptions;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
@@ -21,16 +21,16 @@ import java.util.function.Predicate;
  */
 public final class TaskRules {
 
-    private final TaskKindRegistry kinds;
+    private final Kinds kinds;
     private final ScheduleTexts texts;
 
-    public TaskRules(TaskKindRegistry kinds, ScheduleTexts texts) {
+    public TaskRules(Kinds kinds, ScheduleTexts texts) {
         this.kinds = kinds;
         this.texts = texts;
     }
 
     public List<TaskKind> kinds() {
-        return kinds.kinds();
+        return kinds.all();
     }
 
     public Optional<TaskKind> kind(Key id) {
@@ -39,7 +39,18 @@ public final class TaskRules {
 
     /** Whether someone with {@code permissions} may plan the usual task of this kind. */
     public boolean mayUse(TaskKind kind, Predicate<PermissionNode> permissions) {
-        return kind.permissions(kind.usual()).stream().allMatch(permissions);
+        return checkPermissions(kind, kind.usual(), permissions).isEmpty();
+    }
+
+    /** What {@code permissions} lack for a task with these options, if anything. */
+    public Optional<ValidationError> checkPermissions(TaskKind kind, TaskOptions options, Predicate<PermissionNode> permissions) {
+        List<PermissionNode> needed = kind.permissions(options);
+        if (needed == null) {
+            // Nobody knows what it takes, so nobody has it.
+            return Optional.of(ValidationError.of(FailureReason.CONFLICT, Kinds.BROKEN));
+        }
+        return needed.stream().filter(permissions.negate()).findFirst()
+                .flatMap(missing -> error(FailureReason.NOT_PERMITTED, "schedule.error.not-allowed", missing.value()));
     }
 
     /** Why such a task cannot be planned or started by someone with {@code permissions}, if so. */
@@ -50,8 +61,7 @@ public final class TaskRules {
         }
         TaskKind kind = found.get();
         return kind.unavailable().map(reason -> ValidationError.of(FailureReason.CONFLICT, reason))
-                .or(() -> kind.permissions(options).stream().filter(permissions.negate()).findFirst()
-                        .flatMap(missing -> error(FailureReason.NOT_PERMITTED, "schedule.error.not-allowed", missing.value())));
+                .or(() -> checkPermissions(kind, options, permissions));
     }
 
     /** What is wrong with the first form - the name and what should happen. */
@@ -68,10 +78,21 @@ public final class TaskRules {
         if (plan instanceof SchedulePlan.Once && PlanCalculator.next(plan, now, zone).isEmpty()) {
             return invalid("schedule.error.time-past");
         }
-        if (plan.shortestGap().compareTo(kind.shortestInterval()) < 0) {
-            return invalid("schedule.error.too-often", texts.duration(kind.shortestInterval()));
+        Duration interval = kind.shortestInterval();
+        Duration lead = kind.lead(options);
+        boolean tooOften = plan.shortestGap().compareTo(interval) < 0;
+        boolean tooLong = lead.compareTo(plan.longestLead()) > 0;
+        if (!tooOften && !tooLong) {
+            return Optional.empty();
         }
-        return kind.lead(options).compareTo(plan.shortestGap()) >= 0 ? invalid("schedule.error.warning-too-long") : Optional.empty();
+        if (plan instanceof SchedulePlan.Every every && !every.even()) {
+            Duration usually = Duration.ofMinutes(every.minutes());
+            if (usually.compareTo(interval) >= 0 && lead.compareTo(usually) < 0) {
+                // Every 61 minutes is fine for a restart; 23:23 and then 00:00 is not.
+                return invalid("schedule.error.uneven-interval", texts.duration(plan.shortestGap()));
+            }
+        }
+        return tooOften ? invalid("schedule.error.too-often", texts.duration(interval)) : invalid("schedule.error.warning-too-long");
     }
 
     private static Optional<ValidationError> invalid(String key, Object... args) {
