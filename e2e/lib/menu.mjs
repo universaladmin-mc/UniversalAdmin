@@ -8,20 +8,29 @@ import { sleep, until } from './wait.mjs'
 
 const { createSerializer } = minecraft
 
-/** The plugin swallows a second click on the same page within this time (its double-click guard). */
+/**
+ * The plugin swallows a second click within 150 ms of the one before (its double-click guard), counted from when the
+ * server got to that one. On a server that hung for a moment this is long after the click was sent: the pause counts
+ * from the last answer, too.
+ */
 const BETWEEN_CLICKS = 200
 
 export class Menu {
   constructor (player) {
     this.player = player
     this.clicked = 0
+    this.answered = 0
     this.filled = false
   }
 
   /** The title of a page comes first, its items in a packet of their own. */
   listen (client) {
     client.on('open_window', () => { this.filled = false })
-    client.on('window_items', ({ windowId }) => { if (windowId !== 0) this.filled = true })
+    client.on('window_items', ({ windowId }) => {
+      if (windowId === 0) return
+      this.filled = true
+      this.answered = Date.now()
+    })
   }
 
   get #window () { return this.player.online ? this.player.bot.currentWindow : null }
@@ -83,7 +92,7 @@ export class Menu {
    * `hurry` leaves out the pause the plugin's buttons need between two clicks.
    */
   async clickSlot (slot, { right = false, shift = false, mode = shift ? 1 : 0, hurry = false } = {}) {
-    if (!hurry) await sleep(Math.max(0, this.clicked + BETWEEN_CLICKS - Date.now()))
+    if (!hurry) await sleep(Math.max(0, Math.max(this.clicked, this.answered) + BETWEEN_CLICKS - Date.now()))
     this.clicked = Date.now()
     this.player.bot._client.write('window_click', windowClick(this.#window.id, slot, right, mode))
   }
