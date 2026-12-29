@@ -191,6 +191,21 @@ export class Client {
     await sleep(6_000)
   }
 
+  /** Leaves the server and shows it in the list of servers, once it has answered. */
+  async servers (name) {
+    const order = { do: 'servers', name, address: `127.0.0.1:${this.port}` }
+    await this.ask(order)
+    // Asked again when the viewer is no longer counted: the server keeps its answer for five seconds.
+    await sleep(7_000)
+    await this.ask(order)
+    let state
+    await until(async () => !['INITIAL', 'PINGING'].includes((state = await this.state()).server ?? 'INITIAL'),
+      { timeout: 20_000, message: () => `the server in the list. There is: ${JSON.stringify(state)}` })
+    // The bars for the connection are drawn one after the other.
+    await sleep(1_500)
+    return state
+  }
+
   /** Waits for a menu whose title has `title` in it, and for its contents. */
   async screen (title) {
     let state

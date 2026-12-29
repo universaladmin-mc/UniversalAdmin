@@ -23,13 +23,18 @@ import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.main.Main;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.ServerList;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import org.lwjgl.sdl.SDLVideo;
 
@@ -131,6 +136,7 @@ public final class Stage {
                 case "slot" -> client.player.getInventory().setSelectedSlot(order.get("slot").getAsInt());
                 case "hud" -> hud(client, order.get("shown").getAsBoolean());
                 case "talk" -> talk();
+                case "servers" -> servers(client, order.get("name").getAsString(), order.get("address").getAsString());
                 case "players" -> players(client, order.get("shown").getAsBoolean());
                 case "clear-chat" -> client.gui.hud.getChat().clearMessages(true);
                 default -> throw new IllegalArgumentException(what);
@@ -191,6 +197,11 @@ public final class Stage {
             }
             state.add("slots", slots);
             state.add("panes", panes);
+        }
+        if (screen instanceof JoinMultiplayerScreen list && list.getServers().size() > 0) {
+            // Whether the server has answered.
+            ServerData server = list.getServers().get(0);
+            state.addProperty("server", server.state().name());
         }
         JsonArray widgets = new JsonArray();
         widgets(screen, widget -> {
@@ -255,10 +266,28 @@ public final class Stage {
     /** The list of players, as long as Tab is held down. */
     private static void players(Minecraft client, boolean shown) throws ReflectiveOperationException {
         // With the faces, as on every server that asks Mojang who somebody is.
-        Field online = ClientPacketListener.class.getDeclaredField("onlineMode");
-        online.setAccessible(true);
-        online.setBoolean(client.getConnection(), true);
+        if (client.getConnection() != null) {
+            Field online = ClientPacketListener.class.getDeclaredField("onlineMode");
+            online.setAccessible(true);
+            online.setBoolean(client.getConnection(), true);
+        }
         client.options.keyPlayerList.setDown(shown);
+    }
+
+    /** Leaves the server and opens the list of servers, with only this one in it. */
+    private static void servers(Minecraft client, String name, String address) {
+        if (client.level != null) {
+            client.level.disconnect(Component.literal(""));
+            client.disconnect(new TitleScreen(), false);
+        }
+        ServerList servers = new ServerList(client);
+        servers.load();
+        while (servers.size() > 0) {
+            servers.remove(servers.get(0));
+        }
+        servers.add(new ServerData(name, address, ServerData.Type.OTHER), false);
+        servers.save();
+        client.gui.setScreen(new JoinMultiplayerScreen(new TitleScreen()));
     }
 
     /** Half a second of silence through the voice chat mod: what it sends while somebody talks. */

@@ -45,6 +45,8 @@ export class StageServer extends Server {
     } else {
       rmSync(join(this.folder, 'plugins', 'UniversalAdmin.jar'))
     }
+    // Cut out of one of the pictures.
+    copyFileSync(join(E2E, 'screenshots', 'server-icon.png'), join(this.folder, 'server-icon.png'))
     copyFileSync(process.env.E2E_STAGE_JAR, join(this.folder, 'plugins', 'E2EStage.jar'))
     // The heap the server class asks for is made for the tests; this one is read last and wins.
     // Dates are written with their time zone: that of whoever takes the pictures is nobody's business.
