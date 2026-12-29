@@ -255,8 +255,8 @@ update:
   # Requires a restart.
   check-interval: 6h
   # Download a new release on its own into plugins/update/ - applied at the
-  # next restart. Only within the same major version; a new major version
-  # waits for /admin update.
+  # next restart. A major version with breaking changes waits for
+  # /admin update.
   auto-download: true
 
 web:

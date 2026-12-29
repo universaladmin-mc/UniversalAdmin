@@ -520,8 +520,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
 
     /**
      * Starts the background "is a newer UniversalAdmin release out" check -
-     * see {@link UpdateCheckBootstrap} for the two possible outcomes (checks
-     * disabled entirely vs. a periodic background timer) and {@code
+     * see {@link UpdateCheckBootstrap} for the background timer and {@code
      * ApplyUpdateAction} (registered in {@link #bootstrapCore}) for what
      * {@code /admin update} itself does. Wrapped the same way {@link
      * #startTelemetry} is: this must never be able to affect a server that
@@ -534,7 +533,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                     platform.notifications(), platform.messages(), UPDATE_NOTIFY_PERMISSION, randomGenerator(),
                     getLogger());
             getServer().getPluginManager().registerEvents(new UpdateJoinListener(this,
-                    () -> updateChecks == null ? null : updateChecks.service(), UPDATE_NOTIFY_PERMISSION), this);
+                    () -> updateChecks == null ? null : updateChecks.service(), UPDATE_NOTIFY_PERMISSION,
+                    platform.messages()), this);
         } catch (RuntimeException e) {
             getLogger().log(Level.WARNING,
                     "Update checks could not be started. The server is unaffected; "

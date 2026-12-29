@@ -104,7 +104,9 @@ jobs:
 
       # Attached next to the plugin jar: the Velocity and BungeeCord plugins
       # for network mode, and the extension API for developers (binary,
-      # sources, javadoc). The plugin jar and the proxy jars also go to
+      # sources, javadoc). For a major version without breaking changes also
+      # auto-update-from-<version>.txt, which the update check looks for - see
+      # docs/release/releasing.md. The plugin jar and the proxy jars also go to
       # Modrinth (below). The official extensions are released from their own
       # repositories (github.com/universaladmin-mc).
       - name: Collect proxy and API artifacts
@@ -136,6 +138,9 @@ jobs:
             echo "$API"
             echo "api/build/libs/universaladmin-api-${VERSION}-sources.jar"
             echo "api/build/libs/universaladmin-api-${VERSION}-javadoc.jar"
+            # Only there when this major version may replace an older one on
+            # its own (autoUpdateFrom.<major> in gradle.properties).
+            find build/auto-update -name 'auto-update-from-*.txt'
             echo "FILES_EOF"
           } >> "$GITHUB_OUTPUT"
           echo "velocity=$VELOCITY" >> "$GITHUB_OUTPUT"

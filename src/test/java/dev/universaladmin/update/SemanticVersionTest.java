@@ -29,6 +29,24 @@ class SemanticVersionTest {
         assertFalse(SemanticVersion.isNewer("v1.0.0", "1.0.0"));
     }
 
+    /** An extension with "1.2" as its version was never downloaded on its own, and offered an older release. */
+    @Test
+    void thePatchMayBeLeftOut() {
+        assertTrue(SemanticVersion.isNewer("1.3", "1.2"));
+        assertFalse(SemanticVersion.isNewer("1.2", "1.3"));
+        assertFalse(SemanticVersion.isNewer("1.2", "1.2.0"));
+        assertTrue(SemanticVersion.sameMajor("1.3", "1.2"));
+    }
+
+    @Test
+    void dateVersionsAreTooLongForAnIntAndStillCompare() {
+        assertTrue(SemanticVersion.isNewer("1.0.20261206120000", "1.0.20261205120000"));
+        assertTrue(SemanticVersion.isNewer("1.0.0-alpha.99999999999999999999", "1.0.0-alpha.9"));
+        assertTrue(SemanticVersion.isNewer("1.0.0-alpha..1", "1.0.0-alpha"));
+        // Longer than that is not a number we compare - it must not throw either.
+        assertTrue(SemanticVersion.isNewer("1.0.99999999999999999999", "1.0.0"));
+    }
+
     @Test
     void unparsableVersionsFallBackToInequality() {
         assertTrue(SemanticVersion.isNewer("nightly", "1.0.0"));

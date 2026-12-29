@@ -8,13 +8,14 @@ import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -23,9 +24,10 @@ import java.util.logging.Logger;
  * Checks whether newer releases exist - of UniversalAdmin and of every
  * extension that registered an update source ({@link UpdateTargets}) - and
  * tells staff and the console about them. With {@code update.auto-download}
- * a newer release within the same major version is downloaded into
- * {@code plugins/update/} right away and applied at the next restart. The
- * <i>what</i>; {@link UpdateCheckScheduler} owns the <i>when</i>, same split
+ * a newer release that may install itself
+ * ({@link GitHubRelease#installsOnItsOwnOver}: the same major version, or one
+ * the release declares safe) is downloaded into {@code plugins/update/} right
+ * away and applied at the next restart. The <i>what</i>; {@link UpdateCheckScheduler} owns the <i>when</i>, same split
  * as {@code telemetry.TelemetryService}/{@code TelemetryScheduler}.
  *
  * <p>Only a release that is actually newer by SemVer ordering counts (see
@@ -50,7 +52,8 @@ public final class UpdateCheckService {
     private final Map<String, GitHubRelease> latestKnown = new ConcurrentHashMap<>();
     /** The version already downloaded into plugins/update/ per target name. */
     private final Map<String, String> staged = new ConcurrentHashMap<>();
-    private final AtomicBoolean failureAlreadyWarned = new AtomicBoolean();
+    /** Targets whose check fails since the last success - warned about once. */
+    private final Set<String> failing = ConcurrentHashMap.newKeySet();
 
     /**
      * @param clients one release client per repository ({@code "owner/name"})
@@ -101,11 +104,11 @@ public final class UpdateCheckService {
         try {
             GitHubRelease release = clients.apply(target.repository()).fetchLatest();
             latestKnown.put(target.name(), release);
-            failureAlreadyWarned.set(false);
+            failing.remove(target.name());
             if (!SemanticVersion.isNewer(release.version(), target.currentVersion())) {
                 return true;
             }
-            if (isAutoDownload() && SemanticVersion.sameMajor(release.version(), target.currentVersion())
+            if (isAutoDownload() && release.installsOnItsOwnOver(target.currentVersion())
                     && !release.version().equals(staged.get(target.name()))) {
                 download(target, release);
             }
@@ -126,7 +129,7 @@ public final class UpdateCheckService {
             staged.put(target.name(), release.version());
             logger.info(() -> target.name() + " " + release.version() + " was downloaded into plugins/update/ and is "
                     + "applied at the next restart.");
-        } catch (java.io.IOException e) {
+        } catch (IOException | RuntimeException e) {
             logger.warning(() -> "Could not download " + target.name() + " " + release.version() + " automatically ("
                     + e.getMessage() + "). Run /admin update to try again.");
         }
@@ -182,7 +185,7 @@ public final class UpdateCheckService {
     }
 
     /**
-     * One warning per run of failures, everything after it at {@code FINE} -
+     * One warning per plugin and run of failures, everything after it at {@code FINE} -
      * same reasoning as {@code TelemetryService#reportFailure}: a GitHub
      * outage or rate limit is not the server owner's problem to fix, and
      * must not fill the log with a repeating warning every interval. Reset
@@ -190,7 +193,7 @@ public final class UpdateCheckService {
      * once of its own.
      */
     private void reportFailure(UpdateTarget target, Exception e) {
-        if (failureAlreadyWarned.compareAndSet(false, true)) {
+        if (failing.add(target.name())) {
             logger.warning(() -> "Could not check for a new version of " + target.name() + " ("
                     + e.getClass().getSimpleName() + ": " + e.getMessage()
                     + "). This does not affect the server; further occurrences are logged at FINE. "
