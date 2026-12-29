@@ -7,11 +7,11 @@ import { CACHE, MINECRAFT_VERSION, pluginJar } from '../lib/config.mjs'
 import { helperPlugin, paper } from '../lib/downloads.mjs'
 import { findJdk, requiredJava } from '../lib/java.mjs'
 import { findClient, prepareClient } from './client.mjs'
-import { stagePlugin } from './server.mjs'
+import { groupsPlugin, stagePlugin } from './server.mjs'
 
 /**
- * @param {{launcher: string, paper?: string, jars?: string, project: {plugins?: string[], mods?: string[]}}} options `paper` is a
- *        jar to use instead of the newest build from PaperMC, `jars` the folder with the plugins and mods of the project
+ * @param {{launcher: string, paper?: string, jars?: string, project: {plugins?: string[], mods?: string[], groups?: boolean}}} options
+ *        `paper` is a jar to use instead of the newest build from PaperMC, `jars` the folder with the plugins and mods of the project
  */
 export async function prepare ({ launcher, paper: paperJar, jars: folder, project }) {
   const plugins = (project.plugins ?? []).map(name => jarNamed(name, folder))
@@ -20,6 +20,7 @@ export async function prepare ({ launcher, paper: paperJar, jars: folder, projec
   const jar = pluginJar()
   const files = prepareClient(jdk, findClient(launcher, MINECRAFT_VERSION, mods))
   const server = paperJar ? unpacked(jdk, resolve(paperJar)) : await paper(MINECRAFT_VERSION, jdk)
+  if (project.groups) plugins.push(groupsPlugin(jdk, server.repository, jarNamed('Vault', folder)))
   Object.assign(process.env, {
     E2E_RUNNER: String(process.pid),
     E2E_JAVA: jdk.java,

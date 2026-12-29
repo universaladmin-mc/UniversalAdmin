@@ -1,0 +1,6 @@
+name: E2EGroups
+version: '1'
+main: dev.universaladmin.e2e.groups.GroupsPlugin
+api-version: '1.21'
+description: Tells Vault the groups of the invented players in the screenshots.
+depend: [Vault]

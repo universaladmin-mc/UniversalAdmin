@@ -122,6 +122,14 @@ export function stagePlugin (jdk, repository, pluginJar) {
     ['--release', '21'], ['-C', source, 'plugin.yml'])
 }
 
+/** Compiles groups/, which stands in for a permission plugin behind Vault. */
+export function groupsPlugin (jdk, repository, vaultJar) {
+  const source = join(E2E, 'screenshots', 'groups')
+  const code = join(source, 'src', 'dev', 'universaladmin', 'e2e', 'groups', 'GroupsPlugin.java')
+  return compile(jdk, 'groups-plugin', [code, join(source, 'plugin.yml'), vaultJar], [code], [vaultJar, ...jarsBelow(join(repository, 'libraries'))],
+    ['--release', '21'], ['-C', source, 'plugin.yml'])
+}
+
 /** A jar of `sources`, compiled again only if one of `inputs` changed. */
 export function compile (jdk, name, inputs, sources, classPath, options, extras = [], manifest) {
   const hash = createHash('sha256')

@@ -1,7 +1,7 @@
 // withfriends: a server for friends, without UniversalAdmin.
 
 import { sleep, until } from '../../lib/wait.mjs'
-import { HOURS, VIEW, VIEWER, equip, offlineId, only, put } from '../content.mjs'
+import { HOURS, VIEW, VIEWER, equip, lookDown, offlineId, only, put } from '../content.mjs'
 
 const DEATHS = { Alex: 14, Willow_K: 9, Finley: 22, TomTom42: 31, Juniper_B: 6, BlockBaron: 17, Hazel99: 3 }
 
@@ -40,12 +40,6 @@ async function travel (server, name, there) {
   await server.run(`execute in ${dimension} run fill ${x - 1} ${y - 1} ${z - 1} ${+x + 1} ${+y + 2} ${+z + 1} air`,
     `execute in ${dimension} run fill ${x - 1} ${y - 1} ${z - 1} ${+x + 1} ${y - 1} ${+z + 1} obsidian`,
     `execute in ${dimension} run tp ${name} ${x} ${y} ${z}`)
-}
-
-/** Grass and earth behind the grey text of a dialog, not the sky, and nobody. */
-async function lookDown (server) {
-  await only(server)
-  await server.query(`execute as ${VIEWER} at @s run tp @s ~ ~2 ~ 105 38`)
 }
 
 const shots = [

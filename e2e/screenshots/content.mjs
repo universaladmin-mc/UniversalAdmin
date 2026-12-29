@@ -223,6 +223,12 @@ export async function only (server, ...names) {
   for (const [name, place] of Object.entries(PLACES)) await put(server, name, names.includes(name) ? place : [-336.5, 946.5, 0, 0])
 }
 
+/** Grass and earth behind the grey text of a dialog, not the sky, and nobody. */
+export async function lookDown (server) {
+  await only(server)
+  await server.query(`execute as ${VIEWER} at @s run tp @s ~ ~2 ~ 105 38`)
+}
+
 export async function put (server, name, [x, z, yaw, pitch]) {
   await server.query(`execute positioned ${x} 0 ${z} positioned over motion_blocking_no_leaves run tp ${name} ~ ~ ~ ${yaw} ${pitch}`)
 }
