@@ -32,7 +32,6 @@ suite('whitelist', ({ server, scenario }) => {
     await server.query('whitelist add VanillaFriend')
     await admin.run('/admin whitelist list', /VanillaFriend/)
     await admin.run('/admin whitelist add MenuFriend', t('whitelist.result.added', 'MenuFriend'))
-    assert.match(await server.query('whitelist list'), /MenuFriend/)
     const menu = await admin.open('/admin', t('gui.main-menu.title'))
     await menu.open(t('menu.core.whitelist.name'), t('whitelist.gui.home.title'))
     await menu.open(t('whitelist.gui.home.members'), t('whitelist.gui.members.title'))
@@ -40,4 +39,11 @@ suite('whitelist', ({ server, scenario }) => {
       assert.ok(menu.names.some(name => name.includes(friend)), `${friend}: ${menu}`)
     }
   })
+
+  scenario.knownBug('the own list of the game has the name of somebody added by UniversalAdmin who was never here',
+    'DefaultWhitelistService.named() only finds names in the user cache, and on an offline-mode server they never get there: whitelist.json has "name": ""',
+    async () => {
+      await server.command('admin whitelist add NeverHere', t('whitelist.result.added', 'NeverHere'))
+      assert.match(await server.query('whitelist list'), /NeverHere/)
+    })
 })

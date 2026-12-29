@@ -41,7 +41,7 @@ suite('language', ({ server, scenario }) => {
     }, { message: 'the reply to be German' })
   })
 
-  scenario('with one language for all, the game\\'s language does not matter', async () => {
+  scenario('with one language for all, the one of the game does not matter', async () => {
     server.configure({ 'general.language': 'de_DE', 'general.per-player-language': false })
     await server.command('admin reload', /./)
     const english = await server.join('OneForAll', { op: true })

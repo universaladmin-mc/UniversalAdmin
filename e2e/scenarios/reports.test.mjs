@@ -19,7 +19,7 @@ suite('reports', { config: { 'reports.cooldown': '0s' } }, ({ server, scenario }
     await helper.run(`/admin reports resolve ${id} rebuilt it`, t('reports.resolved', id, 'Griefer'))
     await guest.sees(t('reports.notify.reporter-resolved', 'Griefer'), { since: before })
     await helper.run(`/admin reports reject ${id}`, t('reports.action.already-closed', id))
-    await late.run(`/admin reports resolve ${id}`, t('command.error.no-permission'))
+    await late.run(`/admin reports resolve ${id}`, t('error.no-permission'))
     await helper.run('/admin reports open', t('commands.reports.none-open'))
   })
 
@@ -46,7 +46,7 @@ suite('reports', { config: { 'reports.cooldown': '0s' } }, ({ server, scenario }
   scenario('limits: not oneself, not without a reason, not too many', async () => {
     const guest = await server.join('LimitGuest')
     await server.join('LimitTarget')
-    await guest.run('/report LimitGuest I did it', t('reports.action.self'))
+    await guest.run('/report LimitGuest I did it', t('command.error.self-target'))
     await guest.run('/report LimitTarget no', t('reports.action.reason-too-short', 3))
     for (let i = 1; i <= 3; i++) await guest.run(`/report LimitTarget reason number ${i}`, t('reports.filed', 'LimitTarget'))
     await guest.run('/report LimitTarget one more', t('reports.action.too-many', 3))
@@ -62,7 +62,7 @@ suite('reports', { config: { 'reports.cooldown': '0s' } }, ({ server, scenario }
     guest = await guest.rejoin()
     await helper.sees(t('moderation.notes.join-alert', 'NoteGuest', 1), { since })
     assert.ok(!guest.saw('was warned about caps'))
-    await guest.run('/admin notes NoteGuest', t('command.error.no-permission'))
+    await guest.run('/admin notes NoteGuest', t('error.no-permission'))
     await helper.run(`/admin notes remove ${id}`, t('moderation.notes.removed', id, 'NoteGuest'))
     await helper.run('/admin notes NoteGuest', t('moderation.notes.none', 'NoteGuest'))
   })

@@ -22,24 +22,33 @@ suite('maintenance', { config: { 'maintenance.kick-message': '§cBack §lsoon§r
     await server.join('MaintOther')
   })
 
-  scenario('"on kick" disconnects everybody without access, with the reason given', async () => {
+  scenario('"on kick" disconnects everybody without access, and keeps the reason among the staff', async () => {
     const admin = await server.join('KickAdmin', { op: true })
     const guest = await server.join('KickedGuest')
-    // From the console: the game itself refuses "§" in the chat line.
-    await server.command('admin maintenance on kick §4New §eworld, back at 8', t('server.result.maintenance-on-kick', ANY, ANY))
-    assert.match(await guest.kicked(), /^\s*New world, back at 8\s*$/)
-    assert.match((await server.tryJoin('KickedGuest')).refused, /^\s*New world, back at 8\s*$/)
+    await admin.run('/admin maintenance on kick new world', t('server.result.maintenance-on-kick', 'new world', ANY))
+    assert.equal((await guest.kicked()).trim(), 'Back soon, promised')
     assert.ok(admin.online)
+    await admin.run('/admin maintenance status', t('commands.maintenance.status-on', 'new world', ANY))
+    await admin.run('/admin maintenance off', t('server.result.maintenance-off'))
   })
 
-  scenario('maintenance is still on after a restart, until it is switched off', async () => {
+  scenario('a message of its own, entered in the menu, is shown instead - also after a restart', async () => {
+    const admin = await server.join('FormAdmin', { op: true })
+    const guest = await server.join('FormGuest')
+    const menu = await admin.open('/admin', t('gui.main-menu.title'))
+    await menu.open(t('menu.core.server.name'), t('server.gui.home.title'))
+    await menu.open(t('server.gui.home.maintenance-off'), t('server.gui.maintenance.title'))
+    await menu.click(t('server.gui.maintenance.enable'))
+    const form = await admin.asked(t('server.gui.maintenance.enable'))
+    form.submit({ reason: 'update', message: '§4New <yellow>world, back at 8', kick: true })
+    await menu.find(t('gui.confirm'))
+    const since = admin.now()
+    await menu.click(t('gui.confirm'))
+    await admin.sees(t('server.result.maintenance-on-kick', 'update', ANY), { since })
+    assert.equal((await guest.kicked()).trim(), 'New world, back at 8')
     await server.restart()
-    assert.match((await server.tryJoin('KickedGuest')).refused, /New world, back at 8/)
+    assert.equal((await server.tryJoin('FormGuest')).refused?.trim(), 'New world, back at 8')
     await server.command('admin maintenance off', t('server.result.maintenance-off'))
-    await server.join('KickedGuest')
-    await server.command('admin maintenance on', t('server.result.maintenance-on', ANY, ANY))
-    // The reason belonged to the time before.
-    assert.equal((await server.tryJoin('LaterGuest')).refused?.trim(), 'Back soon, promised')
-    await server.command('admin maintenance off', t('server.result.maintenance-off'))
+    await server.join('FormGuest')
   })
 })
