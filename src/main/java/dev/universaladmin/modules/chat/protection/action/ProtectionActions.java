@@ -7,6 +7,7 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
 import dev.universaladmin.config.ConfigFileException;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.chat.protection.BlockedWordsFile;
 import dev.universaladmin.modules.chat.protection.ProtectionSettings;
 import dev.universaladmin.modules.chat.protection.detect.InvalidEntryException;
@@ -15,6 +16,7 @@ import dev.universaladmin.settings.SettingChange;
 import dev.universaladmin.settings.SettingDefinition;
 import dev.universaladmin.settings.SettingKey;
 import dev.universaladmin.settings.SettingParseException;
+import dev.universaladmin.settings.SettingTexts;
 import dev.universaladmin.settings.SettingValue;
 import dev.universaladmin.settings.SettingsService;
 import java.io.IOException;
@@ -65,10 +67,13 @@ public final class ProtectionActions {
 
         private final SettingsService settings;
         private final TaskScheduler scheduler;
+        private final MessageService messages;
 
-        public ChangeSettings(SettingsService settings, TaskScheduler scheduler) {
+        /** @param messages to know which settings have a name */
+        public ChangeSettings(SettingsService settings, TaskScheduler scheduler, MessageService messages) {
             this.settings = settings;
             this.scheduler = scheduler;
+            this.messages = messages;
         }
 
         @Override
@@ -106,7 +111,7 @@ public final class ProtectionActions {
                         return invalid(value.getKey(), e);
                     } catch (ConfigFileException e) {
                         return ActionResult.failure(FailureReason.INTERNAL_ERROR,
-                                MessageKey.of("settings.action.not-saved"), value.getKey(), e.getMessage());
+                                MessageKey.of("settings.action.not-saved"), SettingTexts.label(messages, value.getKey()), e.getMessage());
                     }
                 }
                 if (values.containsKey(ProtectionSettings.ENABLED.configPath())) {
@@ -127,8 +132,9 @@ public final class ProtectionActions {
             return !wanted.equals(current.value());
         }
 
-        private static ActionResult<List<SettingChange>> invalid(String path, SettingParseException problem) {
-            return ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("settings.action.invalid"), path, problem.getMessage());
+        private ActionResult<List<SettingChange>> invalid(String path, SettingParseException problem) {
+            return ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("settings.action.invalid"),
+                    SettingTexts.label(messages, path), problem.getMessage());
         }
     }
 

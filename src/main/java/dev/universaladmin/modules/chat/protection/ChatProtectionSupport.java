@@ -81,7 +81,8 @@ public final class ChatProtectionSupport {
 
     private static void registerActions(ModuleContext context, String module, BlockedWordsFile words) {
         var platform = context.platform();
-        context.registerAction(ActionDefinition.builder(new ProtectionActions.ChangeSettings(platform.settings(), platform.scheduler()))
+        context.registerAction(ActionDefinition.builder(new ProtectionActions.ChangeSettings(
+                        platform.settings(), platform.scheduler(), platform.messages()))
                 .permission(ProtectionPermissions.MANAGE)
                 .module(module)
                 .auditArgs(change -> List.of("text:" + change.subject().value()))

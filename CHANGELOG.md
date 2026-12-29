@@ -48,6 +48,8 @@ dated, versioned section below it (see
   again by adding somebody to the list of allowed players. Now both count.
 - The number of entities of a world counted vanished players, also for staff who do
   not see them.
+- If a value of the chat protection cannot be saved, the message names the setting as
+  the menu does, not with its path in `config.yml`.
 - A database outage is really only two lines in the log now: the connection pool
   no longer adds stack traces and the misleading advice to shorten
   `maxLifetime`. What it says outside an outage is still there, see
