@@ -45,6 +45,8 @@ export function offlineId (name) {
 
 /** First visit to the server: everything that ends up in the database. The server is stopped afterwards. */
 export async function fill (server) {
+  // Before anybody joins, for good: slimes killed the clients, whose menus closed.
+  await peaceful(server)
   const now = Date.now()
   await sql(server, 'before.sql', [
     ...OFFLINE.map((name, index) => 'INSERT INTO player_profiles (id, last_known_name, first_join, last_seen) VALUES ' +
@@ -153,8 +155,8 @@ export async function populate (server) {
   for (const name of ONLINE) players[name] = await server.join(name, { op: STAFF.includes(name) })
   const run = async (...commands) => { for (const command of commands) await server.query(command) }
   const alina = 'Alina_B'
+  await peaceful(server)
   await run(
-    'gamerule spawn_mobs false',
     ...['helmet', 'chestplate', 'leggings', 'boots'].map((piece, index) => `item replace entity ${alina} armor.${['head', 'chest', 'legs', 'feet'][index]} with diamond_${piece}`),
     `item replace entity ${alina} hotbar.0 with diamond_sword[custom_name={"text":"Farm Defender","color":"aqua"},enchantments={sharpness:4,looting:3}]`,
     `item replace entity ${alina} hotbar.1 with diamond_pickaxe[enchantments={efficiency:5,unbreaking:3}]`,
@@ -215,6 +217,12 @@ export async function switchOff (server) {
   await server.gallery('visitor', 'nobody')
   await run(server, await server.join(VIEWER, { op: true }), 'nick off', 'admin chat unlock', 'admin maintenance off', 'admin whitelist off',
     'admin whitelist network off', 'vanish')
+}
+
+/** Nothing spawns by itself. The rule is one of each world. */
+async function peaceful (server) {
+  for (const world of ['overworld', 'the_nether', 'the_end']) await server.query(`execute in minecraft:${world} run gamerule spawn_mobs false`)
+  await server.query('kill @e[type=slime]')
 }
 
 async function run (server, player, ...commands) {
