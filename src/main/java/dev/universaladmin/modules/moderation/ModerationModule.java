@@ -19,6 +19,7 @@ import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.login.LoginGuard;
+import dev.universaladmin.moderation.ModerationPolicy;
 import dev.universaladmin.module.GuiIcon;
 import dev.universaladmin.module.MenuGroup;
 import dev.universaladmin.module.Module;
@@ -188,15 +189,7 @@ public final class ModerationModule implements Module {
         PunishmentService punishmentService = new PunishmentService(repository);
         services.register(PunishmentService.class, punishmentService);
 
-        // See ModerationPolicy's javadoc: pick up a policy a dependency module
-        // already registered (a future rank/hierarchy extension), or publish
-        // the no-op default - either way, every punishing action below reads
-        // whatever ends up registered here.
-        Optional<ModerationPolicy> existingPolicy = services.get(ModerationPolicy.class);
-        ModerationPolicy policy = existingPolicy.orElseGet(ModerationPolicy::allowAll);
-        if (existingPolicy.isEmpty()) {
-            services.register(ModerationPolicy.class, policy);
-        }
+        ModerationPolicy policy = new RegisteredModerationPolicy(services);
         Optional<VanishVisibilityPolicy> existingVisibilityPolicy = services.get(VanishVisibilityPolicy.class);
         VanishVisibilityPolicy visibilityPolicy = existingVisibilityPolicy.orElseGet(VanishVisibilityPolicy::bypassPermissionOnly);
         if (existingVisibilityPolicy.isEmpty()) {

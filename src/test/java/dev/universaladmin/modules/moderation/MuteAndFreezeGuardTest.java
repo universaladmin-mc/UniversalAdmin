@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.moderation.PunishmentType;
 import dev.universaladmin.settings.SettingsService;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import java.util.List;

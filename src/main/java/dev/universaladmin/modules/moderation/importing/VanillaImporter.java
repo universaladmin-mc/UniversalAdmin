@@ -5,7 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
-import dev.universaladmin.modules.moderation.PunishmentType;
+import dev.universaladmin.moderation.PunishmentType;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;

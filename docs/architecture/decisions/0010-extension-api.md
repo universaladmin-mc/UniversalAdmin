@@ -64,3 +64,19 @@ registered through its `ModuleContext`.
 - **Renaming API packages to `dev.universaladmin.api.*`.** Rejected: a large
   churn for no runtime benefit, and every existing link in the docs would
   have changed.
+
+## Amendment (2.0.0): What an Extension Provides Is Looked Up When It Is Needed
+
+`ModerationPolicy` - who may punish whom - was documented as open to
+extensions and was not: it was not in the API, and the moderation module read
+it once in its `onEnable` and registered the default itself, before any
+extension can start. Registering one would have failed with "already
+registered".
+
+- The interface is in the API (`dev.universaladmin.moderation`), with
+  `PunishmentType`, which its signature needs.
+- The core asks `ServiceRegistry` at every punishment and registers no
+  default: nothing registered means everything is allowed. The registry stays
+  "one service per type"; there is no ranking of several policies.
+- The same goes for every service an extension may provide (`VoiceChat`
+  already works that way): never read it once at start.

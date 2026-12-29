@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.login.LoginGuard;
+import dev.universaladmin.moderation.PunishmentType;
 import dev.universaladmin.settings.SettingsService;
 import java.net.InetAddress;
 import java.util.Optional;

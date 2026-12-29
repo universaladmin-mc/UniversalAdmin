@@ -196,6 +196,8 @@ public final class TicketsModule implements Module {
   `MessageService#get(player, key, args)` for a message to one player,
   `Notification#localized(() -> ...)` for a notification built in each
   recipient's language. Work on your own threads: `LocaleScope#wrap`.
+- Staff ranks (2.0): a `ModerationPolicy` service decides who may punish
+  whom - see [below](#7-example-who-may-punish-whom).
 - `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
   in a later version. From 2.0 on the API has the version of UniversalAdmin.
   Do not compare the constant `API_VERSION` yourself: the compiler copies it
@@ -210,6 +212,30 @@ public final class TicketsModule implements Module {
   hub rows, live pages, audit values and migration namespaces are 1.8 -
   UniversalAdmin 1.9; the language scope is 1.9 - UniversalAdmin 1.10; from
   here on both have the same number).
+
+## 7. Example: who may punish whom
+
+UniversalAdmin has no ranks - whoever has the permission may punish anyone.
+Your extension can add the rule by registering a `ModerationPolicy` (since
+2.0) in your module's `onEnable`:
+
+```java
+context.registerService(ModerationPolicy.class, (actor, type, targetId) ->
+        actor.playerId() == null                            // console, Discord
+                || ranks.of(actor.playerId()) > ranks.of(targetId));
+```
+
+- It is asked before every kick, ban, IP ban, mute, warning and freeze, from
+  menus, commands, templates and the Discord bot alike, on top of the
+  permission. `type` (`PunishmentType`) is what is about to happen.
+- Return `false` and the staff member reads that they may not punish that
+  player. If it throws, nobody is punished.
+- It is often called on the main thread, and the target may be offline: keep
+  the ranks in memory, do not load them here.
+- A server has one policy. If another extension already registered one,
+  `registerService` throws and your module does not start.
+- When your plugin is disabled, the rule is gone, and permissions alone
+  decide again.
 
 ## Reference
 

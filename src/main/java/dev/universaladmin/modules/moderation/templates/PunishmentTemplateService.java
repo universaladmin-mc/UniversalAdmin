@@ -1,8 +1,8 @@
 package dev.universaladmin.modules.moderation.templates;
 
+import dev.universaladmin.moderation.PunishmentType;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentService;
-import dev.universaladmin.modules.moderation.PunishmentType;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

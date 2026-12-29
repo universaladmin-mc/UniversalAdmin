@@ -279,6 +279,9 @@ behavior for built-ins that an extension couldn't also take - see
 - Cross-module access goes through `ServiceRegistry` or a registry
   (`PlayerMenuRegistry` for profile buttons, `ModuleDescriptor#menu` for the
   main menu), never through an import of another module's package.
+- A service an extension may provide (`ModerationPolicy`, `VoiceChat`) is
+  looked up every time it is needed, never once in `onEnable`: extensions
+  start after the built-in modules and can stop before them.
 - Commands are frontends like GUI click handlers: parse, then
   `CommandInvocation#run(actionId, input, ...)`. No logic in commands.
 - New database tables carry a prefix (`ua_` for UniversalAdmin, the

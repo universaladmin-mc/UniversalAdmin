@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.moderation;
 
+import dev.universaladmin.moderation.PunishmentType;
 import dev.universaladmin.status.MuteKind;
 import java.time.Instant;
 import java.util.Map;

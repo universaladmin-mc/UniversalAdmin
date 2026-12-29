@@ -2,6 +2,7 @@ package dev.universaladmin.modules.moderation;
 
 import dev.universaladmin.action.ActionEvent;
 import dev.universaladmin.action.ActionEventListener;
+import dev.universaladmin.moderation.PunishmentType;
 import dev.universaladmin.modules.moderation.importing.ImportSummary;
 import dev.universaladmin.status.MuteKind;
 import dev.universaladmin.status.PlayerStatus;
