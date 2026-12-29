@@ -160,6 +160,12 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
     await until(() => back.ended, { message: 'the ban' })
     await mod.run(`/history ${NICK}`, NICK)
     await mod.run(`/report ${NICK} was here again`, NICK)
+    await mod.open('/admin', t('gui.main-menu.title'))
+    await mod.menu.click(t('gui.find-player.button'))
+    const search = await mod.asked(t('gui.find-player.title'))
+    search.submit({ [search.inputs[0].key]: NICK })
+    await mod.menu.shown(NICK)
+    await closeMenu(mod)
     await mod.run(`/unban ${NICK}`, NICK)
     assertUnknown(REAL, everything)
 

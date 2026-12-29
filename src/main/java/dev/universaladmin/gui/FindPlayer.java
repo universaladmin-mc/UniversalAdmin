@@ -93,20 +93,23 @@ public final class FindPlayer {
                         viewer.sendMessage(text("gui.error"));
                         onCancel.run();
                     } else {
-                        found.addAll(nicked(viewer, typed, found, services.get(Nicks.class).map(Nicks::active).orElse(List.of()),
+                        found.addAll(nicked(viewer, typed, found, services.get(Nicks.class).map(Nicks::allKept).orElse(List.of()),
                                 UniversalAdminProvider.find().map(UniversalAdmin::network).orElse(null)));
                         show(viewer, typed, found, onCancel);
                     }
                 }))));
     }
 
-    /** Who is shown under a nick with {@code typed} in it - the directory knows real names only. */
+    /**
+     * Who is shown under a nick with {@code typed} in it - the directory knows real names only. Whoever is not here is
+     * found by the whole nick only, as in the commands: after a ban it is all that some staff know.
+     */
     static List<PlayerRef> nicked(Player viewer, String typed, Collection<PlayerRef> found, Collection<Nicks.Nick> nicks, NetworkService network) {
         String part = typed.toLowerCase(Locale.ROOT);
         return nicks.stream()
                 .filter(nick -> nick.name().toLowerCase(Locale.ROOT).contains(part))
                 .map(nick -> new PlayerRef(nick.playerId(), nick.name()))
-                .filter(player -> Whereabouts.here(viewer, player).isPresent()
+                .filter(player -> player.name().equalsIgnoreCase(typed) || Whereabouts.here(viewer, player).isPresent()
                         || network != null && Whereabouts.inNetwork(viewer, network, player).isPresent())
                 // Whoever may look behind the nick has them in the list already, if the real name fits as well.
                 .filter(player -> found.stream().noneMatch(known -> known.id().equals(player.id()) && !PlayerNames.isBehindNick(viewer, known)))
