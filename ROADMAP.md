@@ -191,13 +191,14 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
 - [x] **CoreProtect** as an official extension: block lookups from the player
       profile and from reports, and rollbacks with a preview, also after a ban
       for griefing ([docs](docs/extensions/coreprotect.md))
+- [x] **WorldGuard** as an official extension: the regions at a player's
+      position on the profile, who may do what there and why, and regions with
+      their flags in the menu ([docs](docs/extensions/worldguard.md))
 
 ## Next - 2.x
 
 New features release by release, no breaking changes.
 
-- [ ] **WorldGuard** as an official extension: the regions at a player's
-      position on the profile, regions and their flags in the menu
 - [ ] Forms for whole settings sections (checkboxes, sliders, option lists)
 - [ ] Ticket/support system as an official extension built on the API
 - [ ] More languages (community translations - `lang/<locale>.yml` is all it

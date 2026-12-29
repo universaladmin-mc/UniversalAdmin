@@ -30,8 +30,9 @@ from the [GitHub releases](https://github.com/universaladmin-mc/UniversalAdmin/r
   [Simple Voice Chat](extensions/voicechat.md),
   [TAB](extensions/tab.md),
   [Vault](extensions/vault.md),
-  [MiniMOTD](extensions/minimotd.md) and
-  [CoreProtect](extensions/coreprotect.md) - or
+  [MiniMOTD](extensions/minimotd.md),
+  [CoreProtect](extensions/coreprotect.md) and
+  [WorldGuard](extensions/worldguard.md) - or
   [write your own](extensions/getting-started.md).
 - **Contributing?** [Development setup](development/setup.md) and the
   [rules every change follows](development/architecture-rules.md).

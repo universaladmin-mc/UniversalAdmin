@@ -139,8 +139,9 @@ The official extensions have repositories of their own in the
 [Voice Chat](https://github.com/universaladmin-mc/universaladmin-voicechat),
 [TAB](https://github.com/universaladmin-mc/universaladmin-tab),
 [Vault](https://github.com/universaladmin-mc/universaladmin-vault),
-[MiniMOTD](https://github.com/universaladmin-mc/universaladmin-minimotd) and
-[CoreProtect](https://github.com/universaladmin-mc/universaladmin-coreprotect) - built against the published
+[MiniMOTD](https://github.com/universaladmin-mc/universaladmin-minimotd),
+[CoreProtect](https://github.com/universaladmin-mc/universaladmin-coreprotect) and
+[WorldGuard](https://github.com/universaladmin-mc/universaladmin-worldguard) - built against the published
 API like any third-party extension
 ([ADR 0024](docs/architecture/decisions/0024-updates-and-repositories.md)).
 

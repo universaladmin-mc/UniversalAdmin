@@ -70,7 +70,7 @@ to be the one admin plugin your server needs.
 | **Switching** | `/admin import` brings bans, mutes, warnings and kicks over from LiteBans, AdvancedBan, the vanilla ban lists and EssentialsX - preview first, repeatable. |
 | **Network** | Velocity/BungeeCord: every server and its players in one menu, `/admin find`, cross-server teleports and `/admin send`, network-wide bans, staff chat, alerts and audit log. Optional Velocity plugin that keeps banned players out at the proxy. |
 | **Settings** | Edit every setting in-game - validated, saved with comments intact. |
-| **Extensions** | A public API for other plugins - see below. Official: **Discord** (log, two-way staff chat, moderation from Discord, report buttons), **PlaceholderAPI placeholders**, **Simple Voice Chat**, **TAB**, **Vault**, **MiniMOTD**, **CoreProtect**. |
+| **Extensions** | A public API for other plugins - see below. Official: **Discord** (log, two-way staff chat, moderation from Discord, report buttons), **PlaceholderAPI placeholders**, **Simple Voice Chat**, **TAB**, **Vault**, **MiniMOTD**, **CoreProtect**, **WorldGuard**. |
 
 ## Requirements
 
@@ -214,6 +214,10 @@ Also official, to download from GitHub:
   what, from the profile or the place of a report, and rolls back after a
   preview: [docs/extensions/coreprotect.md](docs/extensions/coreprotect.md) ·
   [source](https://github.com/universaladmin-mc/universaladmin-coreprotect).
+- **UniversalAdmin WorldGuard** puts the regions into the menu and says on the
+  profile who may build where, and because of which flag:
+  [docs/extensions/worldguard.md](docs/extensions/worldguard.md) ·
+  [source](https://github.com/universaladmin-mc/universaladmin-worldguard).
 
 ## Anonymous statistics
 

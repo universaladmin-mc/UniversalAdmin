@@ -26,8 +26,10 @@ and publishes:
   project. Each needs the `MODRINTH_TOKEN` secret (an organization secret
   covers all of them) - see [Modrinth](#modrinth).
   [Vault](https://github.com/universaladmin-mc/universaladmin-vault),
-  [MiniMOTD](https://github.com/universaladmin-mc/universaladmin-minimotd) and
+  [MiniMOTD](https://github.com/universaladmin-mc/universaladmin-minimotd),
   [CoreProtect](https://github.com/universaladmin-mc/universaladmin-coreprotect)
+  and
+  [WorldGuard](https://github.com/universaladmin-mc/universaladmin-worldguard)
   have no Modrinth project: a `v*` tag there only makes the GitHub release.
 
 Nothing is published if a single test fails.

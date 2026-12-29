@@ -112,5 +112,9 @@ API like any third-party extension
   ([repository](https://github.com/universaladmin-mc/universaladmin-coreprotect)) -
   block lookups from the profile and from reports, rollbacks with a preview.
   User docs: [docs/extensions/coreprotect.md](../extensions/coreprotect.md).
+- **UniversalAdmin WorldGuard**
+  ([repository](https://github.com/universaladmin-mc/universaladmin-worldguard)) -
+  regions in the menu, who may do what where. User docs:
+  [docs/extensions/worldguard.md](../extensions/worldguard.md).
 - **Example extension** (`examples/example-extension`) - not for production;
   a complete, commented template that uses every extension point above.
