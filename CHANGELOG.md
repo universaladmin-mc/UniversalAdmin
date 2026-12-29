@@ -84,6 +84,10 @@ There is a doctor in the house.
   `UniversalAdmin#alerts` (`StaffAlerts`) answers who gets which alert.
 - `SettingsService#waitingForRestart`: the settings that were changed but only
   apply after a restart.
+- `ComponentMessages#renderScreen` for texts on a disconnect screen,
+  `AbstractListGuiPage#render(item, viewer)` for a list that does not show
+  everybody the same, and `AuditDetails.NUMBER` for a number behind the sentence
+  of an audit entry.
 
 ## [2.4.0] - 2026-12-29
 
