@@ -22,10 +22,17 @@ import org.bukkit.GameMode;
  * {@code ua_staff_snapshots} rows of this server. The scope is asked for on
  * every call: an unnamed network server's own key changes once the proxy
  * tells its real name. A {@code local} row counts here as well - from before
- * the snapshots were kept per server, or from before network mode was
- * switched on.
+ * network mode was switched on.
+ *
+ * <p>So does one in {@code staff_mode_snapshots}, the table up to 1.10, which
+ * never says whose server it is from. Nothing is written there any more, but a
+ * server of the network that still runs 1.10 does, and its staff must find
+ * their inventory after its update.
  */
 public final class JdbcStaffModeSnapshotRepository implements StaffModeSnapshotRepository {
+
+    private static final String COLUMNS =
+            "player_id, inventory_data, gamemode, exp, level, allow_flight, flying, created_at";
 
     private final DataSource dataSource;
     private final TaskScheduler scheduler;
@@ -43,13 +50,17 @@ public final class JdbcStaffModeSnapshotRepository implements StaffModeSnapshotR
         return scheduler.supplyAsync(() -> {
             try (Connection connection = dataSource.getConnection();
                     PreparedStatement statement = connection.prepareStatement("""
-                            SELECT * FROM ua_staff_snapshots WHERE player_id = ? AND scope IN (?, ?)
-                            ORDER BY CASE WHEN scope = ? THEN 0 ELSE 1 END
-                            """)) {
-                statement.setString(1, id.toString());
-                statement.setString(2, key);
-                statement.setString(3, ScopeKeys.LOCAL);
-                statement.setString(4, key);
+                            SELECT %1$s, CASE WHEN scope = ? THEN 0 ELSE 1 END AS preference
+                            FROM ua_staff_snapshots WHERE player_id = ? AND scope IN (?, ?)
+                            UNION ALL
+                            SELECT %1$s, 2 AS preference FROM staff_mode_snapshots WHERE player_id = ?
+                            ORDER BY preference
+                            """.formatted(COLUMNS))) {
+                statement.setString(1, key);
+                statement.setString(2, id.toString());
+                statement.setString(3, key);
+                statement.setString(4, ScopeKeys.LOCAL);
+                statement.setString(5, id.toString());
                 try (ResultSet resultSet = statement.executeQuery()) {
                     return resultSet.next() ? Optional.of(map(resultSet)) : Optional.empty();
                 }
@@ -64,8 +75,11 @@ public final class JdbcStaffModeSnapshotRepository implements StaffModeSnapshotR
         String key = scope.get();
         return scheduler.supplyAsync(() -> {
             try (Connection connection = dataSource.getConnection();
-                    PreparedStatement statement = connection.prepareStatement(
-                            "SELECT * FROM ua_staff_snapshots WHERE scope IN (?, ?)")) {
+                    PreparedStatement statement = connection.prepareStatement("""
+                            SELECT %1$s FROM ua_staff_snapshots WHERE scope IN (?, ?)
+                            UNION ALL
+                            SELECT %1$s FROM staff_mode_snapshots
+                            """.formatted(COLUMNS))) {
                 statement.setString(1, key);
                 statement.setString(2, ScopeKeys.LOCAL);
                 try (ResultSet resultSet = statement.executeQuery()) {
@@ -133,12 +147,15 @@ public final class JdbcStaffModeSnapshotRepository implements StaffModeSnapshotR
     @Override
     public CompletableFuture<Void> delete(StaffModeSnapshot snapshot) {
         return scheduler.supplyAsync(() -> {
-            try (Connection connection = dataSource.getConnection();
-                    PreparedStatement statement = connection.prepareStatement(
-                            "DELETE FROM ua_staff_snapshots WHERE player_id = ? AND created_at = ?")) {
-                statement.setString(1, snapshot.playerId().toString());
-                statement.setLong(2, snapshot.createdAt().toEpochMilli());
-                statement.executeUpdate();
+            try (Connection connection = dataSource.getConnection()) {
+                for (String table : List.of("ua_staff_snapshots", "staff_mode_snapshots")) {
+                    try (PreparedStatement statement = connection.prepareStatement(
+                            "DELETE FROM " + table + " WHERE player_id = ? AND created_at = ?")) {
+                        statement.setString(1, snapshot.playerId().toString());
+                        statement.setLong(2, snapshot.createdAt().toEpochMilli());
+                        statement.executeUpdate();
+                    }
+                }
                 return null;
             } catch (SQLException e) {
                 throw new StaffModeStorageException("Failed to delete staff-mode snapshot for " + snapshot.playerId(), e);
@@ -152,11 +169,14 @@ public final class JdbcStaffModeSnapshotRepository implements StaffModeSnapshotR
         return scheduler.supplyAsync(() -> {
             try (Connection connection = dataSource.getConnection();
                     PreparedStatement statement = connection.prepareStatement(
-                            "DELETE FROM ua_staff_snapshots WHERE player_id = ? AND scope IN (?, ?)")) {
+                            "DELETE FROM ua_staff_snapshots WHERE player_id = ? AND scope IN (?, ?)");
+                    PreparedStatement old = connection.prepareStatement("DELETE FROM staff_mode_snapshots WHERE player_id = ?")) {
                 statement.setString(1, id.toString());
                 statement.setString(2, key);
                 statement.setString(3, ScopeKeys.LOCAL);
                 statement.executeUpdate();
+                old.setString(1, id.toString());
+                old.executeUpdate();
                 return null;
             } catch (SQLException e) {
                 throw new StaffModeStorageException("Failed to delete staff-mode snapshot for " + id, e);

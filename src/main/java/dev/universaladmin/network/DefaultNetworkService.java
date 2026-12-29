@@ -625,7 +625,10 @@ public final class DefaultNetworkService implements NetworkService {
 
     private void prune() {
         readClock().thenCompose(ignored -> repository.pruneMessages(networkNow().minus(MESSAGE_LIFETIME)))
-                .thenCompose(ignored -> repository.latestMessageId()).thenAccept(cursor::noticeReset).exceptionally(error -> null);
+                .thenCompose(ignored -> {
+                    long seen = cursor.newest();
+                    return repository.latestMessageId().thenAccept(latest -> cursor.noticeReset(latest, seen));
+                }).exceptionally(error -> null);
         arrivals.values().removeIf(arrival -> arrival.expiresAt().isBefore(Instant.now()));
     }
 

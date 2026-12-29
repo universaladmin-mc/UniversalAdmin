@@ -25,9 +25,13 @@ happens to install an update.
   written only when the copy is complete or not wanted.
 - **The database is copied with `VACUUM INTO`** over a connection of its own:
   one consistent state including the `-wal` file, also while it is in use.
+- **A `config.yml` with a mistake in it** is copied with everything else; where
+  the database is comes from the defaults then. The migrations run on that
+  start, too, so it needs its copy just as much.
 - **A failed copy does not stop the start.** It is logged as a warning, and
   the next start tries again. Staying offline because a disk is full would be
-  worse than an update without a copy. 200 MB are always left free.
+  worse than an update without a copy. 200 MB are always left free, and what a
+  start that was cut off left behind goes before the next copy.
 - **Five copies are kept** (`update.backups`, 0 switches it off). Only folders
   the plugin named itself are ever deleted.
 - **MySQL/MariaDB is not copied.** The plugin cannot do that well from
