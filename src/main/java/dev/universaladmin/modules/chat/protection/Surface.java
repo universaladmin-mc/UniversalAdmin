@@ -21,4 +21,14 @@ public enum Surface {
     public String id() {
         return name().toLowerCase(Locale.ROOT);
     }
+
+    /** The surface with this {@link #id}, {@link #CHAT} for one this version does not know. */
+    public static Surface byId(String id) {
+        for (Surface surface : values()) {
+            if (surface.id().equals(id)) {
+                return surface;
+            }
+        }
+        return CHAT;
+    }
 }

@@ -15,4 +15,14 @@ public enum Reaction {
     public String id() {
         return name().toLowerCase(Locale.ROOT);
     }
+
+    /** The reaction with this {@link #id}, {@link #BLOCK} for one this version does not know. */
+    public static Reaction byId(String id) {
+        for (Reaction reaction : values()) {
+            if (reaction.id().equals(id)) {
+                return reaction;
+            }
+        }
+        return BLOCK;
+    }
 }

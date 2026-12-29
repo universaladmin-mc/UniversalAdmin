@@ -89,12 +89,21 @@ public final class BlockedWordsFile {
     }
 
     private static Optional<Integer> find(List<String> lines, String entry) {
-        for (int i = 0; i < lines.size(); i++) {
-            if (lines.get(i).trim().equalsIgnoreCase(entry) && !entry.startsWith(COMMENT)) {
+        if (entry.isEmpty() || entry.startsWith(COMMENT)) {
+            return Optional.empty();
+        }
+        Optional<Integer> ignoringCapitals = Optional.empty();
+        for (int i = lines.size() - 1; i >= 0; i--) {
+            String line = lines.get(i).trim();
+            if (line.equals(entry)) {
                 return Optional.of(i);
             }
+            // Capitals mean something in an expression: \\S is not \\s.
+            if (line.equalsIgnoreCase(entry) && !entry.startsWith(WordEntry.REGEX)) {
+                ignoringCapitals = Optional.of(i);
+            }
         }
-        return Optional.empty();
+        return ignoringCapitals;
     }
 
     /** Through a temporary file, so that a crash cannot leave half a list. */

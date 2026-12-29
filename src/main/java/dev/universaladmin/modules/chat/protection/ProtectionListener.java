@@ -1,0 +1,251 @@
+package dev.universaladmin.modules.chat.protection;
+
+import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.ServiceRegistry;
+import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.settings.SettingsService;
+import dev.universaladmin.status.PlayerStatus;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.SignChangeEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerEditBookEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BookMeta;
+import org.bukkit.inventory.meta.ItemMeta;
+
+/**
+ * Brings everything players write to {@link ChatProtection} and does what it
+ * says: leaves the message alone, changes its text, or cancels it and tells
+ * the player why.
+ *
+ * <p>Everything runs at LOW, for three reasons. After the Chat module's own
+ * listener, which is registered first at the same priority: staff chat, a
+ * locked chat and slow mode have cancelled their messages by then, so they
+ * are neither checked nor counted. Before plugins that format the chat or
+ * send it elsewhere (Discord, usually NORMAL and later), so none of them gets
+ * the text that was replaced. And before the mute check at HIGH, which looks
+ * into the database - a muted player's message is recognised here from memory
+ * and left to it.
+ *
+ * <p>A chat message is only touched if a rule changed it. An unchanged one
+ * keeps its signature; Paper sends a changed one as changed by the server.
+ */
+public final class ProtectionListener implements Listener {
+
+    private static final int ANVIL_RESULT = 2;
+
+    private final ChatProtection protection;
+    private final ViolationService violations;
+    private final MessageService messages;
+    private final SettingsService settings;
+    private final ServiceRegistry services;
+
+    /** The command list together with its parsed form; rebuilt when the setting changes. */
+    private List<String> commandLines = List.of();
+    private CheckedCommands commands = new CheckedCommands(List.of());
+
+    public ProtectionListener(ChatProtection protection, ViolationService violations, MessageService messages, SettingsService settings,
+            ServiceRegistry services) {
+        this.protection = protection;
+        this.violations = violations;
+        this.messages = messages;
+        this.settings = settings;
+        this.services = services;
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onChat(AsyncChatEvent event) {
+        Player player = event.getPlayer();
+        if (!protection.checks(Surface.CHAT)
+                || services.get(PlayerStatus.class).flatMap(status -> status.chatMute(player.getUniqueId())).isPresent()) {
+            return;
+        }
+        String text = MessageComponents.plain(event.message());
+        ChatProtection.Verdict verdict = check(player, Surface.CHAT, text);
+        if (verdict.blocked()) {
+            event.setCancelled(true);
+            explain(player, verdict, text);
+        } else if (verdict.changed()) {
+            event.message(MessageComponents.apply(event.message(), verdict.edits()));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onCommand(PlayerCommandPreprocessEvent event) {
+        if (!protection.checks(Surface.COMMAND)) {
+            return;
+        }
+        String line = event.getMessage();
+        checkedCommands().find(line, ProtectionListener::otherNames).ifPresent(command -> {
+            Player player = event.getPlayer();
+            ChatProtection.Verdict verdict = check(player, Surface.COMMAND, command.text());
+            if (verdict.blocked()) {
+                event.setCancelled(true);
+                explain(player, verdict, line);
+            } else if (verdict.changed()) {
+                event.setMessage(command.prefix() + verdict.text());
+            }
+        });
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onSign(SignChangeEvent event) {
+        List<Component> lines = event.lines();
+        // As one text, or an address could be spread over two lines.
+        String text = String.join("\n", lines.stream().map(MessageComponents::plain).toList());
+        ChatProtection.Verdict verdict = check(event.getPlayer(), Surface.SIGN, text);
+        if (verdict.blocked()) {
+            event.setCancelled(true);
+            explain(event.getPlayer(), verdict, null);
+        } else if (verdict.changed()) {
+            String[] changed = verdict.text().split("\n", -1);
+            for (int i = 0; i < lines.size() && i < changed.length; i++) {
+                if (!changed[i].equals(MessageComponents.plain(lines.get(i)))) {
+                    event.line(i, Component.text(changed[i], lines.get(i).style()));
+                }
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBook(PlayerEditBookEvent event) {
+        Player player = event.getPlayer();
+        BookMeta book = event.getNewBookMeta();
+        boolean changed = false;
+        if (event.isSigning() && book.title() != null) {
+            ChatProtection.Verdict verdict = check(player, Surface.BOOK, MessageComponents.plain(book.title()));
+            if (verdict.blocked()) {
+                refuse(event, verdict);
+                return;
+            }
+            if (verdict.changed()) {
+                book.title(MessageComponents.apply(book.title(), verdict.edits()));
+                changed = true;
+            }
+        }
+        List<Component> pages = new ArrayList<>(book.pages());
+        for (int i = 0; i < pages.size(); i++) {
+            ChatProtection.Verdict verdict = check(player, Surface.BOOK, MessageComponents.plain(pages.get(i)));
+            if (verdict.blocked()) {
+                refuse(event, verdict);
+                return;
+            }
+            if (verdict.changed()) {
+                pages.set(i, MessageComponents.apply(pages.get(i), verdict.edits()));
+                changed = true;
+            }
+        }
+        if (changed) {
+            book.pages(pages);
+            event.setNewBookMeta(book);
+        }
+    }
+
+    private void refuse(PlayerEditBookEvent event, ChatProtection.Verdict verdict) {
+        event.setCancelled(true);
+        // The client already shows the new text; the server still has the old one.
+        event.getPlayer().updateInventory();
+        explain(event.getPlayer(), verdict, null);
+    }
+
+    /** Taking the renamed item out of the anvil - before that, the name is still being typed. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onAnvil(InventoryClickEvent event) {
+        if (event.getView().getTopInventory().getType() != InventoryType.ANVIL || event.getRawSlot() != ANVIL_RESULT
+                || !(event.getWhoClicked() instanceof Player player)) {
+            return;
+        }
+        ItemStack result = event.getCurrentItem();
+        Component name = nameOf(result);
+        if (name == null || name.equals(nameOf(event.getView().getTopInventory().getItem(0)))) {
+            return;
+        }
+        ChatProtection.Verdict verdict = check(player, Surface.ANVIL, MessageComponents.plain(name));
+        if (verdict.blocked()) {
+            event.setCancelled(true);
+            explain(player, verdict, null);
+        } else if (verdict.changed()) {
+            ItemStack renamed = result.clone();
+            ItemMeta meta = renamed.getItemMeta();
+            meta.displayName(MessageComponents.apply(name, verdict.edits()));
+            renamed.setItemMeta(meta);
+            event.setCurrentItem(renamed);
+        }
+    }
+
+    private static Component nameOf(ItemStack item) {
+        return item != null && item.hasItemMeta() && item.getItemMeta().hasDisplayName() ? item.getItemMeta().displayName() : null;
+    }
+
+    private ChatProtection.Verdict check(Player player, Surface surface, String text) {
+        ChatProtection.Verdict verdict = protection.check(new ChatProtection.Message(player.getUniqueId(), text, surface,
+                ProtectionPermissions.exemptions(player), onlineNames(Bukkit.getOnlinePlayers())));
+        if (!verdict.hits().isEmpty()) {
+            violations.report(new ViolationService.Offender(player.getUniqueId(), PlayerNames.real(player), player.getName()),
+                    surface, text, verdict.hits());
+        }
+        return verdict;
+    }
+
+    /** Both names of nicked players: neither is the writer's fault. */
+    static Set<String> onlineNames(Collection<? extends Player> players) {
+        Set<String> names = new HashSet<>();
+        for (Player player : players) {
+            names.add(player.getName().toLowerCase(Locale.ROOT));
+            names.add(PlayerNames.real(player).toLowerCase(Locale.ROOT));
+        }
+        return names;
+    }
+
+    /** Tells the player why nothing was sent; {@code typed} (if not {@code null}) comes back into the chat box with one click. */
+    private void explain(Player player, ChatProtection.Verdict verdict, String typed) {
+        ChatProtection.Hit hit = verdict.blockedBy();
+        Component reason = ComponentMessages.render(messages.get(player,
+                MessageKey.of("chat.protection.rule." + hit.rule().id() + ".blocked"), hit.detail()));
+        if (typed != null) {
+            reason = reason.append(Component.space()).append(ComponentMessages.render(
+                    messages.get(player, MessageKey.of("chat.protection.edit"))).clickEvent(ClickEvent.suggestCommand(typed)));
+        }
+        player.sendMessage(reason);
+    }
+
+    private synchronized CheckedCommands checkedCommands() {
+        List<String> lines = settings.get(ProtectionSettings.COMMAND_LIST);
+        if (lines != commandLines) {
+            commands = new CheckedCommands(lines);
+            commandLines = lines;
+        }
+        return commands;
+    }
+
+    /** The own name and the aliases of the command that {@code label} runs. */
+    private static List<String> otherNames(String label) {
+        Map<String, Command> known = Bukkit.getCommandMap().getKnownCommands();
+        Command command = known.get(label);
+        if (command == null) {
+            return List.of();
+        }
+        List<String> names = new ArrayList<>(command.getAliases());
+        names.add(command.getName());
+        return CheckedCommands.bare(names.toArray(String[]::new));
+    }
+}
