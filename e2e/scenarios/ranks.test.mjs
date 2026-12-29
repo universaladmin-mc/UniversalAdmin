@@ -1,9 +1,11 @@
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { ANY, appearsIn, assert, stays, suite, t, until } from '../lib/harness.mjs'
 
 /** Everything a click could do to somebody in "Moderate". */
 const PUNISHMENTS = ['kick', 'warn', 'mute', 'freeze']
 
-suite('ranks', ({ server, scenario }) => {
+suite('ranks', { config: { 'ranks.protect-operators': true } }, ({ server, scenario }) => {
   /** One line, like /lp user <name> permission set uarank.<rank>. */
   const rank = (name, rank, value = true) => server.query(`e2e permission ${name} uarank.${rank} ${value}`)
   const staff = async (name, itsRank) => {
@@ -53,6 +55,62 @@ suite('ranks', ({ server, scenario }) => {
     await owner.kicked()
     await server.command('kick OpOther bye', t('moderation.result.kick', 'OpOther', 'bye'))
     await other.kicked()
+  })
+
+  scenario('an operator with a rank is what the rank says, and the list points it out', async () => {
+    await rank('AlexOp', 'admin')
+    const alex = await server.join('AlexOp', { op: true })
+    const colleague = await staff('AlexAdmin', 'admin')
+    await colleague.run('/kick AlexOp bye', t('ranks.refused.equal', 'AlexOp'))
+    await alex.run('/kick AlexAdmin bye', t('ranks.refused.equal', 'AlexAdmin'))
+
+    const list = async () => {
+      const since = alex.now()
+      await alex.run('/admin ranks', t('ranks.list.how', ANY))
+      return expected => alex.saw(expected, since)
+    }
+    const heldDown = t('ranks.advice.operator', 'AlexOp', t('ranks.standing.admin'))
+    const before = await list()
+    assert.ok(before(heldDown) && before(t('ranks.advice.no-owner')) && before(t('ranks.advice.owner-instead')), alex.transcript(0))
+    assert.ok(before(t('ranks.list.how-owner', 'uarank.owner')))
+
+    // What the list recommends helps.
+    await rank('AlexOp', 'owner')
+    await until(async () => {
+      const after = await list()
+      return !after(heldDown) && !after(t('ranks.advice.no-owner'))
+    }, { timeout: 15_000, message: 'the advice to be gone' })
+    await alex.run('/kick AlexAdmin bye', t('moderation.result.kick', 'AlexAdmin', 'bye'))
+    await colleague.kicked()
+  })
+
+  scenario('the note an admin wrote about a helper is not deleted by the helper', async () => {
+    const admin = await staff('NoteAdmin', 'admin')
+    const helper = await staff('NoteHelper', 'helper')
+    const added = await admin.run('/admin notes NoteHelper add gives items to friends', t('moderation.notes.added', 'NoteHelper', ANY))
+    const id = /#(\d+)/.exec(added)[1]
+    await helper.run(`/admin notes remove ${id}`, t('ranks.refused.undo', 'NoteAdmin'))
+    await admin.run('/admin notes NoteHelper', t('moderation.notes.entry', id, 'gives items to friends', 'NoteAdmin', ANY))
+    await admin.run(`/admin notes remove ${id}`, t('moderation.notes.removed', id, 'NoteHelper'))
+    await until(() => server.readDatabase(database => database.prepare(
+      'SELECT old_value FROM audit_log WHERE old_value IS NOT NULL').all())
+      .some(entry => entry.old_value === 'gives items to friends'), { message: 'the text in the audit log' })
+  })
+
+  scenario('a refusal does not tell who plays under a nick', async () => {
+    await rank('HiddenBoss', 'owner')
+    const owner = await server.join('HiddenBoss', { op: true })
+    const helper = await staff('NickHelper', 'helper')
+    await owner.run('/nick Moonlight own', t('nick.set-own-skin', 'Moonlight'))
+    await until(() => helper.lists('Moonlight'), { message: 'the nick' })
+    const since = helper.now()
+    const refused = t('ranks.refused.higher', t('ranks.refused.somebody'))
+    await helper.run('/warn Moonlight bye', refused)
+    assert.ok(!helper.saw('HiddenBoss', since), helper.transcript(since))
+    const typed = helper.now()
+    await helper.run('/warn HiddenBoss bye', /./)
+    assert.ok(!helper.saw('Moonlight', typed), helper.transcript(typed))
+    await owner.run('/unnick', t('nick.cleared', 'Moonlight'))
   })
 
   scenario('a rank counts while its owner is offline, also after a restart', async () => {
@@ -170,5 +228,76 @@ suite('ranks', ({ server, scenario }) => {
     }, { timeout: 15_000, message: 'LostMod to leave the list' })
     await former.quit()
     await helper.run('/warn LostMod bye', t('moderation.result.warn', 'LostMod', 'bye'))
+  })
+})
+
+// What another server of a network wrote down, on a server that was updated: operators are not protected there.
+suite('ranks-elsewhere', { config: { 'ranks.protect-operators': false } }, ({ server, scenario }) => {
+  const rank = (name, rank) => server.query(`e2e permission ${name} uarank.${rank} true`)
+  const staff = async (name, itsRank) => {
+    await rank(name, itsRank)
+    return server.join(name)
+  }
+
+  /** As if `name` had been seen on the server "survival" as `standing`. */
+  function seenOnSurvival (name, standing) {
+    const database = new DatabaseSync(join(server.folder, 'plugins', 'UniversalAdmin', 'data.db'), { timeout: 10_000 })
+    try {
+      const known = database.prepare('SELECT * FROM ua_staff_ranks WHERE name = ?').get(name)
+      const row = { ...known, server: 'server:survival', standing }
+      const columns = Object.keys(row)
+      database.prepare(`INSERT INTO ua_staff_ranks (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`)
+        .run(...Object.values(row))
+    } finally {
+      database.close()
+    }
+  }
+
+  scenario('an admin who is an operator on another server keeps the protection of the rank', async () => {
+    await (await staff('BothAdmin', 'admin')).quit()
+    await (await staff('FormerAdmin', 'helper')).quit()
+    await server.stop()
+    seenOnSurvival('BothAdmin', 'OPERATOR')
+    seenOnSurvival('FormerAdmin', 'ADMIN')
+    await server.start()
+
+    const moderator = await staff('BothMod', 'moderator')
+    await moderator.run('/warn BothAdmin bye', t('ranks.refused.higher', 'BothAdmin'))
+    const admin = await staff('BothAdmin', 'admin')
+    await moderator.run('/kick BothAdmin bye', t('ranks.refused.higher', 'BothAdmin'))
+    await stays(() => admin.online, { message: 'the admin to stay' })
+  })
+
+  scenario('what another server still has written down about a former admin can be struck off', async () => {
+    const helper = await staff('FormerAdmin', 'helper')
+    const admin = await staff('OtherAdmin', 'admin')
+    const operator = await server.join('PlainOp', { op: true })
+    await admin.run('/kick FormerAdmin bye', t('ranks.refused.equal', 'FormerAdmin'))
+    await admin.run('/admin ranks forget FormerAdmin', t('ranks.refused.equal', 'FormerAdmin'))
+    await server.command('admin ranks forget FormerAdmin', t('ranks.forget.done-others', 'FormerAdmin'))
+    await server.command('admin ranks forget FormerAdmin', t('ranks.forget.current', 'FormerAdmin'))
+    await admin.run('/kick FormerAdmin bye', t('moderation.result.kick', 'FormerAdmin', 'bye'))
+    await helper.kicked()
+    // An operator without a rank is not protected here.
+    await admin.run('/kick PlainOp bye', t('moderation.result.kick', 'PlainOp', 'bye'))
+    await operator.kicked()
+  })
+
+  scenario('if the ranks cannot start, the console and /admin ranks say that nobody is protected', async () => {
+    await server.stop()
+    const database = new DatabaseSync(join(server.folder, 'plugins', 'UniversalAdmin', 'data.db'))
+    // Its table can neither be read nor created: the name is taken by something else.
+    database.exec("DROP TABLE ua_staff_ranks; DELETE FROM ua_extension_migrations WHERE namespace = 'core:ranks'")
+    database.exec('CREATE INDEX ua_staff_ranks ON ua_extension_migrations (applied_at)')
+    database.close()
+    server.allowError(/ranks|ua_staff_ranks|STAFF RANKS/i)
+    const since = server.log.length
+    await server.start()
+    await server.logged('THE STAFF RANKS ARE NOT RUNNING', { since })
+    const operator = await server.join('BrokenOp', { op: true })
+    await operator.run('/admin ranks', t('ranks.not-running'))
+    // Everything else works.
+    await server.join('BrokenGuest')
+    await operator.run('/warn BrokenGuest spam', t('moderation.result.warn', 'BrokenGuest', 'spam'))
   })
 })
