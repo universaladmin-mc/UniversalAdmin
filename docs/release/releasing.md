@@ -48,8 +48,12 @@ What a version number promises from 1.0 on:
 - **minor** (`1.1.0`): new features, fully backwards compatible - including
   the extension API (`universaladmin-api`) and `config.yml` (old files are
   migrated automatically);
-- **major** (`2.0.0`): may contain breaking changes, documented under
+- **major** (`3.0.0`): may contain breaking changes, documented under
   "Upgrading" in the changelog.
+
+The minor number stops at 9: after `2.9.x` comes `3.0.0`, whether or not it
+breaks anything, because `1.10` reads like a step back from `1.9`. 2.0.0 was
+the first such case - it follows 1.10.0 and is compatible with it.
 
 ## Releasing a stable version
 

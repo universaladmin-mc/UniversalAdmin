@@ -10,7 +10,7 @@ group = "dev.universaladmin"
 // breaking change without a major version - see
 // docs/architecture/decisions/0010-extension-api.md. The api/ and extension
 // projects take this same version.
-version = "1.10.0"
+version = "2.0.0"
 description = "UniversalAdmin - a universal admin platform for Paper servers"
 
 java {
@@ -152,9 +152,10 @@ val verifyShadedJarDrivers = tasks.register<JavaExec>("verifyShadedJarDrivers") 
 // Adventure 5 (Paper 26) compiles and then fails with NoSuchMethodError on
 // the other one - 1.8.0's player profile did exactly that on 1.21. This
 // checks every API member the built jar uses against the oldest supported
-// version, the last 1.21 and the one compiled against
+// version, the last 1.21, the one compiled against and the newest there is
 // (gradle/binary-check/BinCheck.java).
-val binaryCompatibilityApis = listOf("1.21.7-R0.1-SNAPSHOT", "1.21.11-R0.1-SNAPSHOT", property("paperApiVersion").toString()).distinct()
+val binaryCompatibilityApis = listOf("1.21.7-R0.1-SNAPSHOT", "1.21.11-R0.1-SNAPSHOT",
+        property("paperApiVersion").toString(), property("paperApiNewest").toString()).distinct()
 val binaryCompatibility = tasks.register("binaryCompatibility") {
     group = "verification"
     description = "Checks every Paper/Adventure member the plugin jar uses against the oldest and newest supported Paper API."

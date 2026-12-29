@@ -4,7 +4,7 @@
 
 | UniversalAdmin | Server | Java |
 |---|---|---|
-| 1.1.x | **Paper 1.21.7 - 1.21.11, 26.1.1 - 26.3** (and Purpur on those) | 21+ (26.x needs 25, like Paper itself) |
+| 1.1 and newer | **Paper 1.21.7 - 1.21.11, 26.1.1 - 26.4.1** (and Purpur on those) | 21+ (26.x needs 25, like Paper itself) |
 
 One jar for all of them. It is Java 21 bytecode with `api-version: '1.21.7'`
 and only uses API that exists on every listed version (the build compiles
@@ -14,8 +14,9 @@ smoke test before it is listed. The exact list is
 same.
 
 **New Paper versions** are picked up automatically: a weekly workflow tests
-every new Paper version (no pre-releases or release candidates) and, if UniversalAdmin runs on it, adds it to
-the current release on Modrinth right away (see
+every new Minecraft version on Paper (no pre-releases or release candidates)
+and, if UniversalAdmin runs on it, adds it to the current release on Modrinth
+right away (see
 [docs/release/releasing.md](../release/releasing.md#compatibility)).
 
 Below 1.21.7 the dialog API the menus' text input uses does not exist, so
