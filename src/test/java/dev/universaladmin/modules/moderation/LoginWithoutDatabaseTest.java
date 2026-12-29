@@ -11,7 +11,6 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.login.LoginGuard;
 import dev.universaladmin.login.UncheckedLogin;
-import dev.universaladmin.moderation.PunishmentType;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;

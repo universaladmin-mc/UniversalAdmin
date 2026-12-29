@@ -5,13 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.universaladmin.moderation.PunishmentType;
 import dev.universaladmin.modules.moderation.ModerationPunishmentIndexMigration;
 import dev.universaladmin.modules.moderation.ModerationPunishmentMigration;
 import dev.universaladmin.modules.moderation.MuteKindMigration;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentQuery;
 import dev.universaladmin.modules.moderation.PunishmentTemplateMigration;
+import dev.universaladmin.modules.moderation.PunishmentType;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.status.MuteKind;
 import dev.universaladmin.storage.DatabaseConfig;

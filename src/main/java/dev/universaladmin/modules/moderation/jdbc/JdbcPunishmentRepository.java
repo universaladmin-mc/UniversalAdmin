@@ -1,9 +1,9 @@
 package dev.universaladmin.modules.moderation.jdbc;
 
-import dev.universaladmin.moderation.PunishmentType;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentQuery;
 import dev.universaladmin.modules.moderation.PunishmentRepository;
+import dev.universaladmin.modules.moderation.PunishmentType;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.status.MuteKind;
 import dev.universaladmin.storage.Transactions;

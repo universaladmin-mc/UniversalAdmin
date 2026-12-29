@@ -1,6 +1,5 @@
 package dev.universaladmin.modules.moderation;
 
-import dev.universaladmin.moderation.PunishmentType;
 import java.util.Set;
 import java.util.UUID;
 

@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.universaladmin.moderation.PunishmentType;
 import dev.universaladmin.status.MuteKind;
 import java.time.Instant;
 import java.util.ArrayList;

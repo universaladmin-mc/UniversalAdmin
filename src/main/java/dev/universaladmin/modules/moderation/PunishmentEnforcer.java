@@ -4,7 +4,6 @@ import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
-import dev.universaladmin.moderation.PunishmentType;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.settings.SettingsService;
 import java.net.InetSocketAddress;

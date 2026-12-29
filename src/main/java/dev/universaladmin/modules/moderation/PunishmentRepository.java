@@ -1,6 +1,5 @@
 package dev.universaladmin.modules.moderation;
 
-import dev.universaladmin.moderation.PunishmentType;
 import dev.universaladmin.storage.Repository;
 import java.time.Instant;
 import java.util.List;

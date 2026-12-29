@@ -6,12 +6,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import dev.universaladmin.moderation.PunishmentType;
 import dev.universaladmin.modules.moderation.ModerationSettings;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentQuery;
 import dev.universaladmin.modules.moderation.PunishmentRepository;
 import dev.universaladmin.modules.moderation.PunishmentService;
+import dev.universaladmin.modules.moderation.PunishmentType;
 import dev.universaladmin.modules.moderation.jdbc.JdbcAltRepository;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.ConfigReloadResult;

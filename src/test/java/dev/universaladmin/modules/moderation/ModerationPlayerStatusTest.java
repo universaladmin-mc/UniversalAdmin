@@ -12,7 +12,6 @@ import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionEvent;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
-import dev.universaladmin.moderation.PunishmentType;
 import dev.universaladmin.modules.moderation.importing.ImportSummary;
 import java.time.Instant;
 import java.util.List;

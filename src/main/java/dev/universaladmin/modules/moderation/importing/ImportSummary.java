@@ -1,6 +1,6 @@
 package dev.universaladmin.modules.moderation.importing;
 
-import dev.universaladmin.moderation.PunishmentType;
+import dev.universaladmin.modules.moderation.PunishmentType;
 import java.time.Duration;
 import java.util.EnumMap;
 import java.util.Map;

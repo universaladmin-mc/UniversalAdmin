@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.core.PlayerDirectory;
 import dev.universaladmin.core.PlayerRef;
-import dev.universaladmin.moderation.PunishmentType;
+import dev.universaladmin.modules.moderation.PunishmentType;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;

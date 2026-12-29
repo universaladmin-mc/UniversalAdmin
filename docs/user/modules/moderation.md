@@ -281,16 +281,14 @@ disabled, the button simply isn't there.
 
 ## Policy hook (staff hierarchy)
 
-UniversalAdmin has no ranks: whoever has the permission may punish anyone
-but themselves. An extension can add a rule ("a moderator cannot ban an
-admin"): every kick, ban, IP ban, mute, warning and freeze asks its
-`ModerationPolicy` first, whether it comes from a menu, a command, a
-template or Discord. If the answer is no, the staff member reads "You are not
-allowed to punish that player" and nothing happens. Lifting a punishment is
-not asked about.
-
-How to write one:
-[Writing an extension](../../extensions/getting-started.md#7-example-who-may-punish-whom).
+There is no rank/hierarchy system in UniversalAdmin today, and this module
+does not build one - but every punishing action checks a `ModerationPolicy`
+(`canPunish(actor, type, targetId)`) before persisting anything. The
+default implementation allows everything; `ModerationModule` looks up
+`ServiceRegistry` for an existing `ModerationPolicy` before falling back to
+that default, so a future rank/hierarchy extension (declaring a dependency
+on this module) can register its own policy and every action here picks it
+up automatically, with zero hierarchy logic shipped in this module itself.
 
 ## Permissions
 

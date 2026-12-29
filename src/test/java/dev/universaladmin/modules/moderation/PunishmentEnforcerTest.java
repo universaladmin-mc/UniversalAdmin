@@ -8,7 +8,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.universaladmin.localization.MessageService;
-import dev.universaladmin.moderation.PunishmentType;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.settings.SettingsService;
 import java.net.InetAddress;

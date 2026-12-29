@@ -3,8 +3,8 @@ package dev.universaladmin.modules.moderation.templates;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.universaladmin.moderation.PunishmentType;
 import dev.universaladmin.modules.moderation.Punishment;
+import dev.universaladmin.modules.moderation.PunishmentType;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
