@@ -15,6 +15,7 @@ import dev.universaladmin.modules.ranks.gui.RanksPage;
 import dev.universaladmin.modules.ranks.jdbc.JdbcStaffRepository;
 import dev.universaladmin.network.NetworkListener;
 import dev.universaladmin.status.Nicks;
+import dev.universaladmin.status.StaffRanks;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
@@ -70,6 +71,7 @@ public final class RanksModule implements Module {
                 server, platform.network(), Clock.systemUTC(), context.logger());
         // The guard first: until the ranks have been read it says no to what it cannot judge.
         context.registerGuard(new RankGuard(staff, platform.settings(), platform.network(), () -> platform.services().get(Nicks.class)));
+        context.registerService(StaffRanks.class, new StaffRanksView(staff));
         staff.load();
         NetworkListener remoteChange = staff::onNetworkChange;
         platform.network().subscribe(StaffDirectory.NETWORK_TOPIC, remoteChange);

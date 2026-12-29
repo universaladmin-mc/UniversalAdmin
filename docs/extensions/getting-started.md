@@ -205,6 +205,9 @@ public final class TicketsModule implements Module {
 - What a mute stops besides the chat (2.2): `PlayerStatus#muteBlocksCommand`
   and `#muteBlocksWriting` - for a plugin that looks at commands, signs or
   books before the mute does.
+- Staff ranks (2.4): `StaffRanks` says who has which [rank](../user/team.md)
+  and what it is called, for tab lists, name tags and lists of the staff. It
+  answers from memory, also for players who are offline or on another server.
 - `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
   in a later version. From 2.0 on the API has the version of UniversalAdmin.
   Do not compare the constant `API_VERSION` yourself: the compiler copies it
