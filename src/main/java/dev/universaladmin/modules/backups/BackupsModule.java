@@ -202,7 +202,7 @@ public final class BackupsModule implements Module {
                 .module(module)
                 .target(input -> Optional.of(ActionTarget.player(input.playerId(), input.playerName())))
                 .auditArgs(input -> List.of(String.valueOf(input.backupId()), String.valueOf(input.amount()), "lang:" + input.itemKey()))
-                .auditSummary(input -> "Gave " + input.playerName() + " " + input.amount() + "x " + input.itemKey()
+                .auditSummary(input -> "Gave " + input.playerName() + " " + input.amount() + "x " + input.itemKey().substring(input.itemKey().lastIndexOf('.') + 1)
                         + " from inventory backup #" + input.backupId())
                 .auditDetails((input, result) -> AuditDetails.builder().correlationId(correlation(input.backupId())).build())
                 .build());
