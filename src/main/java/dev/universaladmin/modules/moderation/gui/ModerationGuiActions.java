@@ -3,14 +3,11 @@ package dev.universaladmin.modules.moderation.gui;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
-import dev.universaladmin.action.Actor;
-import dev.universaladmin.action.Source;
-import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
-import dev.universaladmin.permission.bukkit.PermissiblePermissionEvaluator;
 import org.bukkit.entity.Player;
 
 /**
@@ -25,15 +22,15 @@ final class ModerationGuiActions {
     private ModerationGuiActions() {
     }
 
-    static ActionContext contextFor(Player viewer) {
-        Actor actor = Actor.player(viewer.getUniqueId(), PlayerNames.real(viewer), new PermissiblePermissionEvaluator(viewer));
-        return new ActionContext(actor, Source.GUI);
-    }
-
     /** Runs {@code id} with {@code input}, notifies {@code viewer} of the outcome, then runs {@code onDone} back on the main thread. */
     static <I> void runAction(ModerationGuiContext ctx, Player viewer, ActionId id, I input, Runnable onDone) {
+        runAction(ctx, viewer, null, id, input, onDone);
+    }
+
+    /** @param target the player as the page was opened for them, {@code null} if it is about nobody in particular */
+    static <I> void runAction(ModerationGuiContext ctx, Player viewer, PlayerRef target, ActionId id, I input, Runnable onDone) {
         Runnable next = GuiActions.ifStillThere(viewer, onDone);
-        ctx.actionExecutor().<I, Object>execute(id, contextFor(viewer), input)
+        ctx.actionExecutor().<I, Object>execute(id, GuiActions.contextFor(viewer, target), input)
                 .whenComplete((result, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!viewer.isOnline()) {
                         return;

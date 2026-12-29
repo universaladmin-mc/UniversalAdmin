@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.reports.gui;
 
+import dev.universaladmin.command.Arguments;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiActions;
@@ -15,6 +16,7 @@ import dev.universaladmin.gui.PlayerTools;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.reports.Report;
+import dev.universaladmin.modules.reports.ReportNames;
 import dev.universaladmin.modules.reports.ReportsPermissions;
 import dev.universaladmin.modules.reports.action.ReportActionIds;
 import dev.universaladmin.modules.reports.action.TeleportToReportAction;
@@ -46,11 +48,18 @@ final class ReportDetailPage extends AbstractGuiPage {
 
     private final ReportsGuiContext ctx;
     private final long reportId;
+    /** Whose reports this is one of, {@code null} if it was opened from those about everybody. */
+    private final PlayerRef asked;
 
     ReportDetailPage(ReportsGuiContext ctx, long reportId) {
+        this(ctx, reportId, null);
+    }
+
+    ReportDetailPage(ReportsGuiContext ctx, long reportId, PlayerRef asked) {
         super(ID, ctx.framework(), ctx.messages());
         this.ctx = ctx;
         this.reportId = reportId;
+        this.asked = asked;
     }
 
     @Override
@@ -78,7 +87,8 @@ final class ReportDetailPage extends AbstractGuiPage {
     }
 
     private void render(GuiView view, Player viewer, Report report) {
-        PlayerRef target = new PlayerRef(report.targetId(), report.targetName());
+        PlayerRef target = new PlayerRef(report.targetId(), ReportNames.target(report, viewer, asked));
+        boolean targetOnline = Arguments.onlinePlayer(viewer, target).isPresent();
         view.place(GuiLayout.contentSlot(4), header(viewer, report, target), viewer);
 
         List<GuiButton> actions = new ArrayList<>();
@@ -90,13 +100,13 @@ final class ReportDetailPage extends AbstractGuiPage {
             actions.add(new GuiButton(GuiItem.of(Material.RED_CONCRETE, text("reports.gui.detail.reject")), ReportsPermissions.MANAGE,
                     ctx2 -> promptNote(ctx2.viewer(), UpdateReportAction.Kind.REJECT)));
         }
-        if (Bukkit.getPlayer(report.targetId()) != null) {
+        if (targetOnline) {
             actions.add(new GuiButton(GuiItem.of(Material.ENDER_PEARL, text("reports.gui.detail.teleport-target")), ReportsPermissions.MANAGE,
-                    ctx2 -> teleport(ctx2.viewer(), true)));
+                    ctx2 -> teleport(ctx2.viewer(), target, true)));
         }
         if (report.hasLocation()) {
             actions.add(new GuiButton(GuiItem.of(Material.COMPASS, text("reports.gui.detail.teleport-location")), ReportsPermissions.MANAGE,
-                    ctx2 -> teleport(ctx2.viewer(), false)));
+                    ctx2 -> teleport(ctx2.viewer(), target, false)));
         }
         int slot = GuiLayout.contentSlot(FIRST_ACTION);
         for (GuiButton button : actions) {
@@ -107,7 +117,6 @@ final class ReportDetailPage extends AbstractGuiPage {
 
         // Everything other modules offer for the reported player - Moderate,
         // Notes, an extension's own page - without importing any of them.
-        boolean targetOnline = Bukkit.getPlayer(report.targetId()) != null;
         int menuSlot = GuiLayout.contentSlot(FIRST_PROFILE_BUTTON);
         for (PlayerMenuEntry entry : offered(ctx.playerMenu().entries(), viewer, target, targetOnline)) {
             if (menuSlot > GuiLayout.CONTENT_END_SLOT) {
@@ -129,7 +138,7 @@ final class ReportDetailPage extends AbstractGuiPage {
     private GuiButton header(Player viewer, Report report, PlayerRef target) {
         List<Component> lore = new ArrayList<>();
         lore.add(text("reports.gui.field.reason", report.reason()));
-        lore.add(text("reports.gui.field.reporter", report.reporterName()));
+        lore.add(text("reports.gui.field.reporter", ReportNames.reporter(report, viewer)));
         lore.add(text("reports.gui.field.created", ReportsGuiContext.formatTime(report.createdAt()), ReportsGuiContext.age(report)));
         lore.add(text("reports.gui.status." + report.status().name().toLowerCase(Locale.ROOT)));
         if (report.handlerName() != null) {
@@ -150,7 +159,7 @@ final class ReportDetailPage extends AbstractGuiPage {
             lore.add(text("reports.gui.detail.open-profile"));
         }
         GuiItem head = GuiItem.playerHead(Bukkit.getOfflinePlayer(report.targetId()),
-                Component.text(report.targetName(), NamedTextColor.GOLD), lore);
+                Component.text(target.name(), NamedTextColor.GOLD), lore);
         return GuiButton.of(head, click -> profiles.ifPresent(tools -> tools.openProfile(click.viewer(), target)));
     }
 
@@ -167,13 +176,13 @@ final class ReportDetailPage extends AbstractGuiPage {
             case RESOLVE -> ReportActionIds.RESOLVE;
             case REJECT -> ReportActionIds.REJECT;
         };
-        GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, viewer, id,
+        GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, viewer, asked, id,
                 new UpdateReportAction.Input(reportId, note), null, () -> this.open(viewer));
     }
 
-    private void teleport(Player viewer, boolean toTarget) {
+    private void teleport(Player viewer, PlayerRef target, boolean toTarget) {
         viewer.closeInventory();
-        GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, viewer,
+        GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, viewer, target,
                 ReportActionIds.TELEPORT, new TeleportToReportAction.Input(reportId, toTarget), null, () -> { });
     }
 

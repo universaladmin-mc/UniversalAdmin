@@ -83,6 +83,7 @@ import dev.universaladmin.permission.PermissionDefinition;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.permission.PermissionRegistry;
 import dev.universaladmin.player.SoftLanding;
+import dev.universaladmin.player.VanillaWhispers;
 import dev.universaladmin.schedule.TaskKindRegistry;
 import dev.universaladmin.scheduler.PaperTaskScheduler;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -260,6 +261,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         registerCommand(platform);
         getServer().getPluginManager().registerEvents(new StartupSummaryListener(platform), this);
         getServer().getPluginManager().registerEvents(new SoftLanding(), this);
+        getServer().getPluginManager().registerEvents(new VanillaWhispers(platform.services()), this);
 
         getServer().getScheduler().runTaskTimer(this,
                 new StatusLine(getServer(), platform.statusToggles(), platform.settings(), platform.messages(), getLogger()), 20L, 20L);

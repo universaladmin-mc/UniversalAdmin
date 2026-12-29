@@ -34,6 +34,8 @@ scene later.
   (`reports.notify-sound`). Click **[View]** to open the report. Whoever does
   not want them switches them off for themselves: `/admin alerts reports off`
   ([Alerts for staff](../alerts.md)).
+  Staff without `universaladmin.nick.see` read the [nick](nick.md) of a player who
+  has one, whether that player was reported or wrote the report.
 - **On join:** staff are reminded how many reports are open
   (`reports.remind-staff-on-join`).
 - **GUI:** `/admin` → **Reports** - open reports by default, the hopper in

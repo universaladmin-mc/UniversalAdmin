@@ -1,5 +1,7 @@
 package dev.universaladmin.modules.backups.gui;
 
+import dev.universaladmin.command.Arguments;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiClickContext;
@@ -8,7 +10,6 @@ import dev.universaladmin.modules.backups.BackupCause;
 import dev.universaladmin.modules.backups.BackupService;
 import dev.universaladmin.modules.backups.BackupSummary;
 import dev.universaladmin.modules.backups.BackupsSettings;
-import dev.universaladmin.modules.backups.HiddenPlayers;
 import dev.universaladmin.modules.backups.RestoreScope;
 import dev.universaladmin.modules.backups.action.BackupActionIds;
 import dev.universaladmin.modules.backups.action.RestoreBackupAction;
@@ -71,13 +72,18 @@ final class RestoreDialog {
                 confirmed -> restore(confirmed.viewer(), scope, onThisServer), GuiClickContext::back);
     }
 
+    /** By the name the page shows. */
+    private PlayerRef player() {
+        return new PlayerRef(backup.summary().playerId(), backup.summary().playerName());
+    }
+
     /** At once, at the next join, or on the server it belongs to. */
     private Component when(Player viewer, boolean onThisServer) {
         BackupSummary summary = backup.summary();
         if (!onThisServer && !ctx.restores().here(summary.place().server())) {
             return ctx.texts().text("backups.gui.restore.when-server", summary.place().server());
         }
-        return ctx.texts().text(HiddenPlayers.visible(viewer, summary.playerId()).isPresent()
+        return ctx.texts().text(Arguments.onlinePlayer(viewer, player()).isPresent()
                 ? "backups.gui.restore.when-now" : "backups.gui.restore.when-join");
     }
 
@@ -87,7 +93,7 @@ final class RestoreDialog {
         if (place.world() == null || !ctx.restores().here(place.server())) {
             return Optional.empty();
         }
-        return HiddenPlayers.visible(viewer, backup.summary().playerId())
+        return Arguments.onlinePlayer(viewer, player())
                 .map(player -> player.getWorld().getName())
                 .filter(now -> !withoutDimension(now).equals(withoutDimension(place.world())))
                 .map(now -> ctx.texts().text("backups.gui.restore.other-world", place.world(), now));

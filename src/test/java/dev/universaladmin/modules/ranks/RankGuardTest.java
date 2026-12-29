@@ -33,6 +33,7 @@ import org.bukkit.Bukkit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 
 /** Who may do something to whom, and whose punishments they may lift. */
 class RankGuardTest {
@@ -44,7 +45,7 @@ class RankGuardTest {
     private final FakeServer server = new FakeServer(null);
     private final StaffRepository repository = mock(StaffRepository.class);
     private final SettingsService settings = mock(SettingsService.class);
-    private final Nicks nicks = mock(Nicks.class);
+    private final Nicks nicks = mock(Nicks.class, Mockito.CALLS_REAL_METHODS);
     private StaffDirectory staff;
     private RankGuard guard;
 

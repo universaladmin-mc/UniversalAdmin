@@ -190,6 +190,10 @@ gives it back.
   `menu.find(...)` - never for a fixed time.
 - **Clicking** goes by the text: `menu.click(...)` in a menu,
   `player.clickText(...)` in the chat.
+- **What a player must not know**: `player.packets.holding('RealName')` searches
+  everything the server sent to that client, also what the game does not show,
+  such as hover texts, the commands behind buttons and the data of a skin
+  (`nick-leaks.test.mjs`).
 - **Names of their own**: players leave after each scenario, but what is in
   the database stays.
 - **The chat protection is on**, as on every new server: a sixth message

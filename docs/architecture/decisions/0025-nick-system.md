@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (1.7.0)
+Accepted (1.7.0), amended in 2.6.0: staff who may not see real names are not
+told them, and the game's whispers know nicks - see the end of the decision.
 
 ## Context
 
@@ -52,7 +53,6 @@ The rules forbid packet hacks and NMS in the core.
 - **Who sees through it.** Staff with `universaladmin.nick.see` see the real
   name next to the nick in UniversalAdmin's player lists, on the profile and
   in `/admin nick list`; everyone else sees a nicked player like any other.
-  Commands find a nicked player by the nick and by the real name.
 - **Names.** A nick is a valid Minecraft name that nobody is shown under
   right now (online here, online elsewhere in the network, another nick)
   and - unless `nick.allow-known-names` - that no player who has played here
@@ -74,17 +74,48 @@ The rules forbid packet hacks and NMS in the core.
   also sets the `vanished` player metadata every vanish plugin sets, so
   other plugins (TAB, map plugins) recognise UniversalAdmin's vanish.
 
+- **Who may not know (2.6).** A real name in an answer gives a nick away as
+  much as a list does, and so does an answer that connects the two names. So
+  whoever lacks `universaladmin.nick.see` is told **the name they used
+  themselves**, and never the other one:
+  - Asked for by the nick, a player is called by the nick, also after they have
+    left (`Nicks#kept`): whoever is banned is gone at once, and the staff still
+    have to find the ban.
+  - Asked for by the real name, a nicked player **is not online**
+    (`PlayerNames#hiddenFrom`), with the same words and, on the profile, the same
+    last seen as before they joined. A punishment by the real name still works:
+    it is meant for the account.
+  - Lists and announcements about many players say the nick, each reader for
+    themselves (`PlayerNames#shownTo`, `Notification#personal`). Lists of accounts
+    - whitelist, ranks, offline players - keep the real name and show no nick.
+  - The name that was asked for travels with the action (`ActionContext#asked`)
+    and never into a record: what is stored and audited is the real name.
+- **The game's whispers (2.6).** `/msg`, `/tell` and `/w` are the only commands of
+  the game that everybody may use and that take a player's name. `VanillaWhispers`
+  replaces the name in the line, right before the game reads it: a nick by the
+  name the game knows, the name of somebody the sender may not know to be online
+  by one nobody can have. The game answers itself, in its own words and in the
+  same tick. A command of that name from another plugin is not touched.
+
 ## Consequences
 
 - Paper finds online players by the name they joined with
-  (`Bukkit#getPlayerExact`, vanilla commands such as `/msg`) and does not
+  (`Bukkit#getPlayerExact`, vanilla commands such as `/tp`) and does not
   update that index when the profile changes: other plugins' and vanilla
   commands keep finding a nicked player by their real name, and not by the
-  nick (UniversalAdmin's own commands find both). To keep that index right,
+  nick (UniversalAdmin's own commands and the game's whispers aside). To keep
+  that index right,
   the real profile is given back while the player quits (hidden first, so
   nobody sees the name flash). After a respawn Paper also knows the nick;
   then the nick stays on at the quit, and Paper keeps the real name pointing
   at the departed player until they join again.
+- A whisper whose name was replaced arrives unsigned: the signature covers the
+  text of the command, and Paper drops it when a plugin changes the line.
+- The signed data of a skin contains the name of its account. A nick with the
+  player's own skin hands it to every client, and nothing can be done about it:
+  a client does not show a skin whose data was changed.
+- The nick somebody has now is what staff who may not know read in old records,
+  too: when it starts or ends, the name in the entry changes for them.
 - The UUID stays the player's own - a client mod that shows UUIDs, or the
   UUID hover of a name in chat, leads to the real account. Death messages
   lose that hover for nicked players; other messages built by vanilla or

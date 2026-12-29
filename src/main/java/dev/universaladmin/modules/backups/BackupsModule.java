@@ -8,6 +8,7 @@ import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.action.Source;
 import dev.universaladmin.backup.InventoryBackups;
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.UniversalAdmin;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.module.GuiIcon;
@@ -166,8 +167,8 @@ public final class BackupsModule implements Module {
         context.registerAction(ActionDefinition.builder(new CreateBackupAction(backups, players, platform.scheduler()))
                 .permission(BackupsPermissions.CREATE)
                 .module(module)
-                .target(target -> Optional.of(ActionTarget.player(target.id(), target.name())))
-                .auditSummary(target -> "Backed up the inventory of " + target.name())
+                .target(target -> Optional.of(player(target.id(), target.name())))
+                .auditSummary(target -> "Backed up the inventory of " + PlayerNames.real(target.id(), target.name()))
                 .auditDetails((target, result) -> result instanceof ActionResult.Success<BackupSummary> success
                         ? AuditDetails.builder().correlationId(correlation(success.value().id())).build()
                         : AuditDetails.EMPTY)
@@ -175,9 +176,10 @@ public final class BackupsModule implements Module {
         context.registerAction(ActionDefinition.builder(new RestoreBackupAction(restores, notices, platform.messages(), platform.scheduler()))
                 .permission(BackupsPermissions.RESTORE)
                 .module(module)
-                .target(input -> Optional.of(ActionTarget.player(input.playerId(), input.playerName())))
+                .target(input -> Optional.of(player(input.playerId(), input.playerName())))
                 .auditArgs(input -> List.of(String.valueOf(input.backupId()), "text:backups.scope." + input.scope().key()))
-                .auditSummary(input -> "Restored inventory backup #" + input.backupId() + " (" + input.scope().word() + ") of " + input.playerName())
+                .auditSummary(input -> "Restored inventory backup #" + input.backupId() + " (" + input.scope().word() + ") of "
+                        + PlayerNames.real(input.playerId(), input.playerName()))
                 .auditDetails((input, result) -> AuditDetails.builder().correlationId(correlation(input.backupId()))
                         .newValue(result instanceof ActionResult.Success<RestoreOutcome> success
                                 && success.value() instanceof RestoreOutcome.Waiting ? "waiting" : null)
@@ -186,26 +188,27 @@ public final class BackupsModule implements Module {
         context.registerAction(ActionDefinition.builder(new ApplyWaitingRestoreAction(restores, notices, platform.scheduler()))
                 .permission(BackupsPermissions.RESTORE)
                 .module(module)
-                .target(order -> Optional.of(ActionTarget.player(order.playerId(), order.playerName())))
+                .target(order -> Optional.of(player(order.playerId(), order.playerName())))
                 .auditArgs(order -> List.of(String.valueOf(order.backupId()), "text:backups.scope." + order.scope().key(), order.requestedBy()))
                 .auditSummary(order -> "Inventory backup #" + order.backupId() + " (" + order.scope().word() + ") reached "
-                        + order.playerName() + ", restored by " + order.requestedBy())
+                        + PlayerNames.real(order.playerId(), order.playerName()) + ", restored by " + order.requestedBy())
                 .auditDetails((order, result) -> AuditDetails.builder().correlationId(correlation(order.backupId())).build())
                 .build());
         context.registerAction(ActionDefinition.builder(new CancelRestoreAction(restores))
                 .permission(BackupsPermissions.RESTORE)
                 .module(module)
-                .target(order -> Optional.of(ActionTarget.player(order.playerId(), order.playerName())))
+                .target(order -> Optional.of(player(order.playerId(), order.playerName())))
                 .auditArgs(order -> List.of(String.valueOf(order.backupId())))
-                .auditSummary(order -> "Called off restoring inventory backup #" + order.backupId() + " of " + order.playerName())
+                .auditSummary(order -> "Called off restoring inventory backup #" + order.backupId() + " of "
+                        + PlayerNames.real(order.playerId(), order.playerName()))
                 .auditDetails((order, result) -> AuditDetails.builder().correlationId(correlation(order.backupId())).build())
                 .build());
         context.registerAction(ActionDefinition.builder(new TakeBackupItemAction(backups, restores, players, platform.scheduler()))
                 .permission(BackupsPermissions.TAKE)
                 .module(module)
-                .target(input -> Optional.of(ActionTarget.player(input.playerId(), input.playerName())))
+                .target(input -> Optional.of(player(input.playerId(), input.playerName())))
                 .auditArgs(input -> List.of(String.valueOf(input.backupId()), String.valueOf(input.amount()), "lang:" + input.itemKey()))
-                .auditSummary(input -> "Gave " + input.playerName() + " " + input.amount() + "x " + input.itemKey().substring(input.itemKey().lastIndexOf('.') + 1)
+                .auditSummary(input -> "Gave " + PlayerNames.real(input.playerId(), input.playerName()) + " " + input.amount() + "x " + input.itemKey().substring(input.itemKey().lastIndexOf('.') + 1)
                         + " from inventory backup #" + input.backupId())
                 .auditDetails((input, result) -> AuditDetails.builder().correlationId(correlation(input.backupId())).build())
                 .build());
@@ -213,12 +216,18 @@ public final class BackupsModule implements Module {
                         new TeleportToBackupAction(backups, restores, platform.scheduler(), platform.network()))
                 .permission(BackupsPermissions.TELEPORT)
                 .module(module)
-                .target(input -> Optional.of(ActionTarget.player(input.playerId(), input.playerName())))
+                .target(input -> Optional.of(player(input.playerId(), input.playerName())))
                 .affectsNobody()
                 .auditArgs(input -> List.of(String.valueOf(input.backupId())))
-                .auditSummary(input -> "Teleported to where inventory backup #" + input.backupId() + " of " + input.playerName() + " was taken")
+                .auditSummary(input -> "Teleported to where inventory backup #" + input.backupId() + " of "
+                        + PlayerNames.real(input.playerId(), input.playerName()) + " was taken")
                 .auditDetails((input, result) -> AuditDetails.builder().correlationId(correlation(input.backupId())).build())
                 .build());
+    }
+
+    /** The input names them as whoever runs it knows them, the audit log by the real name. */
+    private static ActionTarget player(UUID id, String name) {
+        return ActionTarget.player(id, PlayerNames.real(id, name));
     }
 
     private static String correlation(long backupId) {

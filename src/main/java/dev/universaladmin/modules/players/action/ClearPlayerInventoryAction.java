@@ -48,7 +48,7 @@ public final class ClearPlayerInventoryAction implements Action<PlayerTargetInpu
         CompletableFuture<ActionResult<InventoryChangeSummary>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
             Player player = Bukkit.getPlayer(input.targetId());
-            if (player == null) {
+            if (player == null || context.hides(input.targetId())) {
                 future.complete(ActionResult.failure(
                         ActionResult.FailureReason.NOT_FOUND, MessageKey.of("players.action.offline")));
                 return;

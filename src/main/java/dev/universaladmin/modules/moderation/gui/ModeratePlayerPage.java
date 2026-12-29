@@ -2,6 +2,7 @@ package dev.universaladmin.modules.moderation.gui;
 
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionTarget;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.AbstractGuiPage;
@@ -160,7 +161,7 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
                     clickCtx -> onTypeSelected(clickCtx, type)).against(type.actionId, target()));
         }
         buttons.add(new GuiButton(GuiItem.of(Material.WRITTEN_BOOK, text("moderation.gui.moderate.history")), ModerationPermissions.VIEW,
-                clickCtx -> clickCtx.open(PunishmentListPage.forTarget(ctx, targetId))));
+                clickCtx -> clickCtx.open(PunishmentListPage.forTarget(ctx, asked()))));
 
         int slot = GuiLayout.CONTENT_START_SLOT;
         for (GuiButton button : buttons) {
@@ -172,16 +173,21 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
         return ActionTarget.player(targetId, targetName);
     }
 
+    /** The player by the name this page was opened with - what every answer calls them. */
+    private PlayerRef asked() {
+        return new PlayerRef(targetId, targetName);
+    }
+
     private void onTypeSelected(GuiClickContext clickCtx, WizardType type) {
         Player viewer = clickCtx.viewer();
         switch (type) {
-            case UNBAN -> ModerationGuiActions.runAction(ctx, viewer, ModerationActionIds.UNBAN, new UnbanInput(targetId), () -> back(viewer));
-            case UNMUTE -> ModerationGuiActions.runAction(ctx, viewer, ModerationActionIds.UNMUTE, new UnmuteInput(targetId), () -> back(viewer));
-            case UNFREEZE -> ModerationGuiActions.runAction(ctx, viewer, ModerationActionIds.UNFREEZE, new UnfreezeInput(targetId), () -> back(viewer));
+            case UNBAN -> ModerationGuiActions.runAction(ctx, viewer, asked(), ModerationActionIds.UNBAN, new UnbanInput(targetId), () -> back(viewer));
+            case UNMUTE -> ModerationGuiActions.runAction(ctx, viewer, asked(), ModerationActionIds.UNMUTE, new UnmuteInput(targetId), () -> back(viewer));
+            case UNFREEZE -> ModerationGuiActions.runAction(ctx, viewer, asked(), ModerationActionIds.UNFREEZE, new UnfreezeInput(targetId), () -> back(viewer));
             // REMOVE_WARN removes one specific warning at a time - route to
             // the target's warnings list, where PunishmentDetailPage's own
             // revoke button (gated on the same permission) does the removal.
-            case REMOVE_WARN -> clickCtx.open(PunishmentListPage.warningsForTarget(ctx, targetId));
+            case REMOVE_WARN -> clickCtx.open(PunishmentListPage.warningsForTarget(ctx, asked()));
             default -> promptDetails(viewer, type);
         }
     }
@@ -208,7 +214,7 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
     }
 
     private void confirmTemplate(Player viewer, PunishmentTemplateService.Choice choice) {
-        Runnable apply = () -> ModerationGuiActions.runAction(ctx, viewer, ModerationActionIds.PUNISH,
+        Runnable apply = () -> ModerationGuiActions.runAction(ctx, viewer, asked(), ModerationActionIds.PUNISH,
                 new TemplateInput(targetId, choice.template().id(), null), () -> back(viewer));
         if (!ctx.settings().get(CoreSettings.GUI_CONFIRMATIONS)) {
             apply.run();
@@ -368,7 +374,7 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
             case FREEZE -> new FreezeInput(targetId, reason);
             case UNBAN, UNMUTE, UNFREEZE, REMOVE_WARN -> throw new IllegalStateException("Unreachable: " + type);
         };
-        ModerationGuiActions.runAction(ctx, viewer, actionId, input, () -> back(viewer));
+        ModerationGuiActions.runAction(ctx, viewer, asked(), actionId, input, () -> back(viewer));
     }
 
     /** One entry per wizard type; REMOVE_WARN is handled entirely by {@link #onTypeSelected} routing to a picker instead. */

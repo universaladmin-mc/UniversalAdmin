@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.whitelist.gui;
 
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
@@ -47,10 +48,15 @@ public final class WhitelistMembersListPage extends AbstractListGuiPage<Whitelis
 
     @Override
     protected GuiItem render(WhitelistMemberView member) {
+        throw new UnsupportedOperationException("Not everybody may know who is online");
+    }
+
+    @Override
+    protected GuiItem render(WhitelistMemberView member, Player viewer) {
         Component managedLine = text(member.managedByUniversalAdmin() ? "whitelist.gui.members.managed" : "whitelist.gui.members.external");
         Component name = Component.text(member.playerName(), NamedTextColor.GOLD);
-        if (member.online()) {
-            return GuiItem.playerHead(Bukkit.getOfflinePlayer(member.playerId()), name, List.of(managedLine));
+        if (WhitelistGuiActions.online(viewer, member)) {
+            return GuiItem.playerHead(viewer, new PlayerRef(member.playerId(), member.playerName()), name, List.of(managedLine));
         }
         return GuiItem.of(Material.SKELETON_SKULL, name, List.of(managedLine));
     }

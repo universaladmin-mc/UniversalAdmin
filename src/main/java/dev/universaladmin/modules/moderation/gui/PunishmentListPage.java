@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.moderation.gui;
 
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
@@ -14,7 +15,6 @@ import dev.universaladmin.modules.moderation.PunishmentType;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -46,12 +46,19 @@ public final class PunishmentListPage extends AbstractListGuiPage<Punishment> {
     private final ModerationGuiContext ctx;
     private final String titleKey;
     private final PunishmentQuery query;
+    /** Whose punishments these are, {@code null} for those of everybody. */
+    private final PlayerRef target;
 
     public PunishmentListPage(ModerationGuiContext ctx, GuiPageId id, String titleKey, PunishmentQuery query) {
+        this(ctx, id, titleKey, query, null);
+    }
+
+    private PunishmentListPage(ModerationGuiContext ctx, GuiPageId id, String titleKey, PunishmentQuery query, PlayerRef target) {
         super(id, ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
         this.titleKey = titleKey;
         this.query = query;
+        this.target = target;
     }
 
     public static PunishmentListPage active(ModerationGuiContext ctx) {
@@ -82,13 +89,14 @@ public final class PunishmentListPage extends AbstractListGuiPage<Punishment> {
                 new PunishmentQuery(null, Set.of(PunishmentType.FREEZE), true, BATCH_LIMIT));
     }
 
-    public static PunishmentListPage forTarget(ModerationGuiContext ctx, UUID targetId) {
-        return new PunishmentListPage(ctx, TARGET_HISTORY_ID, "moderation.gui.list.target-title", PunishmentQuery.forTarget(targetId, BATCH_LIMIT));
+    public static PunishmentListPage forTarget(ModerationGuiContext ctx, PlayerRef target) {
+        return new PunishmentListPage(ctx, TARGET_HISTORY_ID, "moderation.gui.list.target-title",
+                PunishmentQuery.forTarget(target.id(), BATCH_LIMIT), target);
     }
 
-    public static PunishmentListPage warningsForTarget(ModerationGuiContext ctx, UUID targetId) {
+    public static PunishmentListPage warningsForTarget(ModerationGuiContext ctx, PlayerRef target) {
         return new PunishmentListPage(ctx, TARGET_WARNINGS_ID, "moderation.gui.list.target-warnings-title",
-                new PunishmentQuery(targetId, Set.of(PunishmentType.WARN), null, BATCH_LIMIT));
+                new PunishmentQuery(target.id(), Set.of(PunishmentType.WARN), null, BATCH_LIMIT), target);
     }
 
     @Override
@@ -103,20 +111,17 @@ public final class PunishmentListPage extends AbstractListGuiPage<Punishment> {
 
     @Override
     protected GuiItem render(Punishment punishment) {
-        return render(punishment, false);
+        throw new UnsupportedOperationException("Not everybody may read the same name");
     }
 
     @Override
     protected GuiItem render(Punishment punishment, Player viewer) {
-        return render(punishment, viewer.hasPermission(ModerationPermissions.ADDRESSES.value()));
-    }
-
-    private GuiItem render(Punishment punishment, boolean seesAddresses) {
         Material material = materialFor(punishment.type());
         boolean inForce = punishment.isActiveAt(Instant.now());
         Component name = Component.text(
                 ModerationFormat.typeName(punishment, messages) + PunishmentNumbers.suffix(punishment) + " - "
-                        + ModerationFormat.targetName(punishment, seesAddresses, messages),
+                        + ModerationFormat.targetName(punishment, viewer, target,
+                                viewer.hasPermission(ModerationPermissions.ADDRESSES.value()), messages),
                 inForce ? NamedTextColor.RED : NamedTextColor.GRAY);
         String reason = punishment.reason() == null || punishment.reason().isBlank()
                 ? messages.get(MessageKey.of("common.none"))
@@ -133,7 +138,7 @@ public final class PunishmentListPage extends AbstractListGuiPage<Punishment> {
     @Override
     protected void onSelect(GuiClickContext context, Punishment punishment) {
         if (context.viewer().hasPermission(ModerationPermissions.VIEW.value())) {
-            context.open(new PunishmentDetailPage(ctx, punishment));
+            context.open(new PunishmentDetailPage(ctx, punishment, target));
         }
     }
 

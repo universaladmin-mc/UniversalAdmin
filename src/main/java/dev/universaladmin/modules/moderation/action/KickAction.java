@@ -46,8 +46,10 @@ public final class KickAction implements Action<KickInput, Punishment> {
 
     @Override
     public CompletableFuture<ActionResult<Punishment>> execute(ActionContext context, KickInput input) {
+        boolean hidden = context.hides(input.targetId());
         return scheduler.supplyOnMainThread(() -> Optional.ofNullable(Bukkit.getPlayer(input.targetId())).map(PlayerNames::real))
-                .thenCompose(here -> here.isPresent() ? CompletableFuture.completedFuture(here) : nameElsewhere(input.targetId()))
+                .thenCompose(here -> here.isPresent() && !hidden ? CompletableFuture.completedFuture(here) : nameElsewhere(input.targetId()))
+                .thenApply(name -> name.filter(found -> !hidden))
                 .thenCompose(name -> name.isPresent() ? kick(context, input, name.get()) : CompletableFuture.completedFuture(
                         ActionResult.<Punishment>failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.offline"))))
                 .exceptionally(ActionResult::internalError);
@@ -64,7 +66,7 @@ public final class KickAction implements Action<KickInput, Punishment> {
                         input.template())
                 .thenApply(punishment -> {
                     scheduler.runOnMainThread(() -> enforcer.enforce(punishment));
-                    return ModerationResults.issued(punishment);
+                    return ModerationResults.issued(context, punishment);
                 });
     }
 }

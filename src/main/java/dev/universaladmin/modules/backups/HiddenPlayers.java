@@ -1,5 +1,7 @@
 package dev.universaladmin.modules.backups;
 
+import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.network.NetworkVisibility;
@@ -8,7 +10,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -31,6 +32,20 @@ public final class HiddenPlayers {
         return from(viewer, Bukkit.getOnlinePlayers(), network);
     }
 
+    /** For the backups of {@code target}, who is hidden, too, if the viewer asked for a nicked player by the real name. */
+    public static HiddenPlayers from(Player viewer, NetworkService network, PlayerRef target) {
+        HiddenPlayers hidden = from(viewer, network);
+        if (PlayerNames.hiddenFrom(viewer, target)) {
+            Player here = Bukkit.getPlayer(target.id());
+            Instant since = here != null ? Instant.ofEpochMilli(here.getLastLogin())
+                    : network.player(target.id()).map(NetworkPlayer::since).orElse(null);
+            if (since != null) {
+                hidden.since.put(target.id(), since);
+            }
+        }
+        return hidden;
+    }
+
     static HiddenPlayers from(Player viewer, Collection<? extends Player> online, NetworkService network) {
         Map<UUID, Instant> since = new HashMap<>();
         if (network.enabled()) {
@@ -49,17 +64,15 @@ public final class HiddenPlayers {
         return new HiddenPlayers(since);
     }
 
-    /** {@code playerId} if they are on this server and {@code viewer} may know it. */
-    public static Optional<Player> visible(Player viewer, UUID playerId) {
-        return Optional.ofNullable(Bukkit.getPlayer(playerId)).filter(player -> !hidden(viewer, player));
-    }
-
-    static boolean hidden(Player viewer, UUID playerId, NetworkService network) {
-        Player here = Bukkit.getPlayer(playerId);
+    static boolean hidden(Player viewer, PlayerRef target, NetworkService network) {
+        if (PlayerNames.hiddenFrom(viewer, target)) {
+            return true;
+        }
+        Player here = Bukkit.getPlayer(target.id());
         if (here != null) {
             return hidden(viewer, here);
         }
-        return network.enabled() && network.player(playerId).filter(player -> !NetworkVisibility.canSee(viewer, network, player)).isPresent();
+        return network.enabled() && network.player(target.id()).filter(player -> !NetworkVisibility.canSee(viewer, network, player)).isPresent();
     }
 
     private static boolean hidden(Player viewer, Player player) {

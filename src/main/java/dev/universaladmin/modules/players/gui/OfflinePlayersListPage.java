@@ -1,5 +1,7 @@
 package dev.universaladmin.modules.players.gui;
 
+import dev.universaladmin.command.Arguments;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiItem;
@@ -17,7 +19,6 @@ import dev.universaladmin.modules.players.PlayersSettings;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -66,16 +67,19 @@ public final class OfflinePlayersListPage extends AbstractGuiPage {
                         renderPlaceholder(context.view(), framework.icons().error(), text("gui.error"));
                         return;
                     }
-                    renderList(context, query.isBlank() ? offlineTo(context.viewer(), profiles) : profiles, query, sort);
+                    List<PlayerProfile> readable = ctx.playerService().readableBy(context.viewer(), profiles, sort);
+                    renderList(context, query.isBlank() ? offlineTo(context.viewer(), readable) : readable, query, sort);
                 }));
     }
 
-    /** Without those the viewer sees online. Somebody vanished stays in the list: missing here, they would be online. */
+    /**
+     * Without those the viewer sees online. Somebody vanished stays in the
+     * list, and so does a nicked player for whoever may not know their real
+     * name: missing here, they would be online.
+     */
     private static List<PlayerProfile> offlineTo(Player viewer, List<PlayerProfile> profiles) {
-        return profiles.stream().filter(profile -> {
-            Player online = Bukkit.getPlayer(profile.id());
-            return online == null || !online.equals(viewer) && !viewer.canSee(online);
-        }).toList();
+        return profiles.stream()
+                .filter(profile -> Arguments.onlinePlayer(viewer, new PlayerRef(profile.id(), profile.lastKnownName())).isEmpty()).toList();
     }
 
     private void renderList(GuiRenderContext context, List<PlayerProfile> profiles, String query, PlayerSort sort) {
@@ -99,7 +103,7 @@ public final class OfflinePlayersListPage extends AbstractGuiPage {
         for (int i = 0; i < pageItems.size(); i++) {
             PlayerProfile profile = pageItems.get(i);
             view.place(GuiLayout.contentSlot(i),
-                    GuiButton.of(PlayerGuiItems.offlineProfileItem(messages, profile),
+                    GuiButton.of(PlayerGuiItems.offlineProfileItem(messages, viewer, profile),
                             clickCtx -> clickCtx.open(new PlayerProfilePage(ctx, profile.id(), profile.lastKnownName()))),
                     viewer);
         }

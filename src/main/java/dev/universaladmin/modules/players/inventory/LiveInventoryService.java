@@ -124,7 +124,8 @@ public final class LiveInventoryService implements Listener {
             viewer.closeInventory();
             if (targetLeft) {
                 viewer.sendMessage(ComponentMessages.render(messages.get(viewer, MessageKey.of("command.prefix"))
-                        + messages.get(viewer, MessageKey.of("players.gui.inventory.target-left"), session.targetName())));
+                        + messages.get(viewer, MessageKey.of("players.gui.inventory.target-left"),
+                                PlayerNames.shownTo(viewer, session.targetId(), session.targetName()))));
             }
         }
         finish(session, viewer);

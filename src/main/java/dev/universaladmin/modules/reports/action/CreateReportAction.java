@@ -3,18 +3,20 @@ package dev.universaladmin.modules.reports.action;
 import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
-import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
+import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.reports.Report;
-import dev.universaladmin.modules.reports.ReportService;
+import dev.universaladmin.modules.reports.ReportNames;
 import dev.universaladmin.modules.reports.ReportService.CreateResult;
+import dev.universaladmin.modules.reports.ReportService;
 import dev.universaladmin.modules.reports.ReportsAlerts;
 import dev.universaladmin.modules.reports.ReportsPermissions;
 import dev.universaladmin.modules.reports.ReportsSettings;
+import dev.universaladmin.network.NetworkMessage;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
@@ -26,9 +28,11 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Sound;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /**
@@ -95,10 +99,14 @@ public final class CreateReportAction implements Action<CreateReportAction.Input
                 .thenApply(result -> switch (result) {
                     case CreateResult.Created created -> {
                         Report report = created.report();
-                        announce(report.reporterName(), report.targetName(), report.reason(), report.id(), null);
+                        // The reporter sees the name they reported in every answer - the nick, if the target is nicked.
+                        announce(reader -> ReportNames.reporter(report, reader),
+                                reader -> reader instanceof Player player && player.getUniqueId().equals(reporterId)
+                                        ? input.targetName() : ReportNames.target(report, reader),
+                                report.reason(), report.id(), null);
                         network.publish(NETWORK_TOPIC, Map.of("id", Long.toString(report.id()), "reporter", report.reporterName(),
-                                "target", report.targetName(), "reason", report.reason()));
-                        // The reporter sees the name they reported - the nick, if the target is nicked.
+                                "reporter-id", report.reporterId().toString(), "target", report.targetName(),
+                                "target-id", report.targetId().toString(), "reason", report.reason()));
                         yield ActionResult.success(created.report(), MessageKey.of("reports.filed"), input.targetName());
                     }
                     case CreateResult.Rejected rejected -> rejection(rejected);
@@ -125,15 +133,30 @@ public final class CreateReportAction implements Action<CreateReportAction.Input
         };
     }
 
+    /** A report was filed on another server of the network. */
+    public void onNetworkMessage(NetworkMessage message) {
+        announce(named(message, "reporter"), named(message, "target"),
+                message.get("reason", ""), Long.parseLong(message.get("id", "0")), message.source());
+    }
+
+    /** A player in a message from another server; one before 2.6 does not say whose name it is. */
+    private static Function<CommandSender, String> named(NetworkMessage message, String role) {
+        String name = message.get(role, "?");
+        String id = message.get(role + "-id", "");
+        return id.isEmpty() ? reader -> name : reader -> PlayerNames.shownTo(reader, UUID.fromString(id), name);
+    }
+
     /**
      * The clickable alert for the staff online here - {@code /admin reports
      * view <id>} works on every server, the database is shared.
      *
      * @param server where it was filed, {@code null} for this server
      */
-    public void announce(String reporter, String target, String reason, long id, String server) {
-        Notification alert = Notification.localized(() -> (server == null ? "" : messages.get(MessageKey.of("reports.notify.from-server"), server))
-                + messages.get(MessageKey.of("reports.notify.new"), reporter, target, reason, Long.toString(id)));
+    private void announce(
+            Function<CommandSender, String> reporter, Function<CommandSender, String> target, String reason, long id, String server) {
+        Notification alert = Notification.personal(
+                reader -> (server == null ? "" : messages.get(MessageKey.of("reports.notify.from-server"), server))
+                        + messages.get(MessageKey.of("reports.notify.new"), reporter.apply(reader), target.apply(reader), reason, Long.toString(id)));
         boolean sound = settings.get(ReportsSettings.NOTIFY_SOUND);
         scheduler.runOnMainThread(() -> {
             notifications.notifyStaff(ReportsAlerts.NEW, alert);

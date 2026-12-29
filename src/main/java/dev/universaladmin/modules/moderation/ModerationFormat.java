@@ -1,5 +1,7 @@
 package dev.universaladmin.modules.moderation;
 
+import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.localization.MessageKey;
@@ -14,6 +16,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import org.bukkit.command.CommandSender;
 
 /**
  * Pure presentation formatting shared by the enforcement messages and the
@@ -59,14 +62,18 @@ public final class ModerationFormat {
     }
 
     /**
-     * Who was punished. An IP ban without a player
+     * Who was punished, as {@code reader} may know them
+     * ({@link PlayerNames#shownTo}) - or as they asked for them. An IP ban without a player
      * ({@link Punishment#withoutPlayer()}) is stored under its address, which
      * only {@code seesAddresses} ({@link ModerationPermissions#ADDRESSES}) may
      * read.
+     *
+     * @param asked the player whose punishments these are, {@code null} if they are those of everybody
      */
-    public static String targetName(Punishment punishment, boolean seesAddresses, MessageService messages) {
+    public static String targetName(
+            Punishment punishment, CommandSender reader, PlayerRef asked, boolean seesAddresses, MessageService messages) {
         if (!punishment.withoutPlayer()) {
-            return punishment.targetLastKnownName();
+            return PlayerNames.shownTo(reader, asked, punishment.targetId(), punishment.targetLastKnownName());
         }
         return seesAddresses && punishment.targetIp() != null ? punishment.targetIp() : messages.get(IP_ADDRESS);
     }

@@ -7,6 +7,35 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+### Changed
+
+- **Private messages work with nicks.** `/msg`, `/tell` and `/w` of the game reach
+  a player by the nick. The `/msg` of another plugin, such as EssentialsX, is left
+  alone.
+- **Staff without `universaladmin.nick.see` read the nick everywhere**: in the
+  answers of commands, the announcements to staff, reports, punishments, notes,
+  backups and menus. They find the player by the nick, also after a ban or a kick.
+  With the permission everything is as before, and the audit log keeps the real
+  names.
+- [What a nick does not hide](docs/user/modules/nick.md#what-a-nick-does-not-hide)
+  now says so openly. The most important point: with your own skin
+  (`/nick <name> own`) a client mod can read your real name.
+- For extensions: `PlayerNames.shownTo`, `ActionContext.nameFor`,
+  `Notification.personal` and a few more give every reader the right name. See
+  [the example](docs/extensions/getting-started.md#10-example-the-right-name-for-every-reader).
+
+### Fixed
+
+- `/msg <real name>` answered with the nick and gave it away. For everybody
+  without `universaladmin.nick.see` it now finds nobody.
+- `/msg` told whether a vanished player is online. It now finds nobody, unless you
+  can see that player.
+- `/admin ban <nick>` and many other commands answered staff who may not know with
+  the real name, or answered the real name with the nick.
+- The profile of a vanished player said "last seen" a moment ago to staff who
+  cannot see them.
+- Whoever was banned or kicked under a nick could not be found by it afterwards.
+
 ## [2.5.0] - 2026-12-29
 
 There is a doctor in the house.

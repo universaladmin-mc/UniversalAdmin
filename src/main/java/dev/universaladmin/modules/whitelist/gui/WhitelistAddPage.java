@@ -1,5 +1,7 @@
 package dev.universaladmin.modules.whitelist.gui;
 
+import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiActions;
@@ -27,8 +29,9 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
+import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -96,33 +99,44 @@ public final class WhitelistAddPage extends AbstractGuiPage {
         // GuiTextInput's submit callback), so the snapshot is captured here
         // and only the CPU-only filter/sort/limit below runs off-thread.
         OfflinePlayer[] snapshot = Bukkit.getOfflinePlayers();
-        Consumer<List<OfflinePlayer>> next = GuiActions.ifStillThere(viewer, matches -> selectPlayer(viewer, matches));
+        Consumer<List<PlayerRef>> next = GuiActions.ifStillThere(viewer, matches -> selectPlayer(viewer, matches));
         ctx.scheduler().supplyAsync(() -> {
             int max = ctx.settings().get(WhitelistSettings.SEARCH_MAX_RESULTS);
             String needle = query.toLowerCase(Locale.ROOT);
             return Arrays.stream(snapshot)
-                    .filter(op -> op.getName() != null && op.getName().toLowerCase(Locale.ROOT).contains(needle))
-                    .sorted(Comparator.comparing(OfflinePlayer::getName, String.CASE_INSENSITIVE_ORDER))
+                    .flatMap(player -> foundAs(player, needle).stream())
+                    .sorted(Comparator.comparing(PlayerRef::name, String.CASE_INSENSITIVE_ORDER))
                     .limit(max)
                     .toList();
         }).thenAccept(matches -> ctx.scheduler().runOnMainThread(() -> next.accept(matches)));
     }
 
-    private void selectPlayer(Player viewer, List<OfflinePlayer> matches) {
+    /** By the name that was looked for: whoever finds a nicked player by one name does not learn the other one here. */
+    private static Optional<PlayerRef> foundAs(OfflinePlayer player, String needle) {
+        String name = player.getName();
+        if (name == null) {
+            return Optional.empty();
+        }
+        return Stream.of(PlayerNames.real(player.getUniqueId(), name), name)
+                .filter(candidate -> candidate.toLowerCase(Locale.ROOT).contains(needle))
+                .findFirst().map(found -> new PlayerRef(player.getUniqueId(), found));
+    }
+
+    private void selectPlayer(Player viewer, List<PlayerRef> matches) {
         if (matches.isEmpty()) {
             viewer.sendMessage(ComponentMessages.render(messages.get(viewer, MessageKey.of("whitelist.gui.add.no-matches"))));
             this.open(viewer);
             return;
         }
         SelectionDialog.open(viewer, framework, messages, ctx.scheduler(), text("whitelist.gui.add.select-player"), matches,
-                op -> GuiItem.playerHead(op, Component.text(op.getName()), List.of()),
-                (selectCtx, op) -> promptDetails(viewer, op.getUniqueId(), op.getName()));
+                found -> GuiItem.playerHead(viewer, found, Component.text(found.name()), List.of()),
+                (selectCtx, found) -> promptDetails(viewer, found));
     }
 
     /** Reason, notes and - with the permission for it - an expiry in one form (ADR 0023). */
-    private void promptDetails(Player viewer, UUID targetId, String targetName) {
+    private void promptDetails(Player viewer, PlayerRef target) {
         boolean temporary = viewer.hasPermission(WhitelistPermissions.TEMPORARY.value());
-        GuiForm.Builder form = GuiForm.builder(text("whitelist.gui.add.title", targetName))
+        GuiForm.Builder form = GuiForm.builder(text("whitelist.gui.add.title", target.name()))
                 .text("reason", text("whitelist.gui.add.prompt-reason"), "", 255)
                 .multilineText("notes", text("whitelist.gui.add.prompt-notes"), "", 255, 3);
         if (temporary) {
@@ -140,21 +154,22 @@ public final class WhitelistAddPage extends AbstractGuiPage {
                     return;
                 }
             }
-            confirmAdd(viewer, targetId, targetName, response.textOrNull("reason"), response.textOrNull("notes"), expiresAt);
+            confirmAdd(viewer, target, response.textOrNull("reason"), response.textOrNull("notes"), expiresAt);
         }, () -> this.open(viewer));
     }
 
-    private void confirmAdd(Player viewer, UUID targetId, String targetName, String reason, String notes, Instant expiresAt) {
-        AddWhitelistEntryInput input = new AddWhitelistEntryInput(targetId, targetName, reason, notes, expiresAt);
-        Runnable apply = () -> WhitelistGuiActions.runAction(ctx, viewer,
+    private void confirmAdd(Player viewer, PlayerRef target, String reason, String notes, Instant expiresAt) {
+        AddWhitelistEntryInput input = new AddWhitelistEntryInput(
+                target.id(), PlayerNames.real(target.id(), target.name()), reason, notes, expiresAt);
+        Runnable apply = () -> WhitelistGuiActions.runAction(ctx, viewer, target,
                 scope == WhitelistScope.NETWORK ? WhitelistActionIds.NETWORK_ADD : WhitelistActionIds.ADD, input,
                 () -> new WhitelistMembersListPage(ctx, scope).open(viewer));
         if (!ctx.settings().get(CoreSettings.GUI_CONFIRMATIONS)) {
             apply.run();
             return;
         }
-        ConfirmationDialog.open(viewer, framework, messages, text("whitelist.gui.add.title", targetName),
-                List.of(text("whitelist.gui.add.confirm", targetName)), ConfirmationDialog.DangerLevel.NORMAL,
+        ConfirmationDialog.open(viewer, framework, messages, text("whitelist.gui.add.title", target.name()),
+                List.of(text("whitelist.gui.add.confirm", target.name())), ConfirmationDialog.DangerLevel.NORMAL,
                 confirmCtx -> apply.run(), confirmCtx -> confirmCtx.back());
     }
 }

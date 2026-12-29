@@ -53,6 +53,7 @@ class PlayerItemsPageTest {
         when(viewer.getUniqueId()).thenReturn(UUID.randomUUID());
         when(viewer.getName()).thenReturn("Helper");
         when(viewer.hasPermission(anyString())).thenReturn(true);
+        when(viewer.canSee(target)).thenReturn(true);
         MessageService messages = mock(MessageService.class, call -> call.getMethod().getReturnType() == String.class
                 ? call.getArguments()[0].toString() : null);
         context = new PlayerGuiContext(mock(GuiFramework.class, RETURNS_DEEP_STUBS), messages, null, null, executor, null, null, live, null);

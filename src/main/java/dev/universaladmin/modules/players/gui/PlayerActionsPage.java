@@ -2,6 +2,8 @@ package dev.universaladmin.modules.players.gui;
 
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionTarget;
+import dev.universaladmin.command.Arguments;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
@@ -68,6 +70,11 @@ public final class PlayerActionsPage extends AbstractGuiPage {
         this.targetName = targetName;
     }
 
+    /** The player by the name this page was opened with. */
+    private PlayerRef asked() {
+        return new PlayerRef(targetId, targetName);
+    }
+
     @Override
     protected boolean refreshable() {
         return false;
@@ -82,7 +89,7 @@ public final class PlayerActionsPage extends AbstractGuiPage {
     protected void renderContent(GuiRenderContext context) {
         GuiView view = context.view();
         Player viewer = context.viewer();
-        Player target = Bukkit.getPlayer(targetId);
+        Player target = Arguments.onlinePlayer(viewer, asked()).orElse(null);
         List<GuiButton> buttons = new ArrayList<>();
 
         buttons.add(button(Material.GOLDEN_APPLE, "players.gui.actions.heal", PlayerPermissions.HEAL, PlayerActionIds.HEAL,
@@ -111,16 +118,16 @@ public final class PlayerActionsPage extends AbstractGuiPage {
         buttons.add(gamemodeButton(Material.ENDER_EYE, GameMode.SPECTATOR));
 
         buttons.add(button(Material.REDSTONE, "players.gui.actions.set-health", PlayerPermissions.SET_HEALTH, PlayerActionIds.SET_HEALTH,
-                clickCtx -> promptSlider(clickCtx.viewer(), "players.gui.actions.prompt-health", 0, maxHealth(), 0.5f,
-                        current(p -> (float) p.getHealth(), 20),
+                clickCtx -> promptSlider(clickCtx.viewer(), "players.gui.actions.prompt-health", 0, maxHealth(clickCtx.viewer()), 0.5f,
+                        current(clickCtx.viewer(), p -> (float) p.getHealth(), 20),
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.SET_HEALTH, new SetDoubleValueInput(targetId, v)))));
         buttons.add(button(Material.BREAD, "players.gui.actions.set-food", PlayerPermissions.SET_FOOD, PlayerActionIds.SET_FOOD,
                 clickCtx -> promptSlider(clickCtx.viewer(), "players.gui.actions.prompt-food", 0, 20, 1,
-                        current(p -> (float) p.getFoodLevel(), 20),
+                        current(clickCtx.viewer(), p -> (float) p.getFoodLevel(), 20),
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.SET_FOOD, new SetIntValueInput(targetId, (int) Math.round(v))))));
         buttons.add(button(Material.EXPERIENCE_BOTTLE, "players.gui.actions.set-xp", PlayerPermissions.SET_XP, PlayerActionIds.SET_XP,
                 clickCtx -> promptSlider(clickCtx.viewer(), "players.gui.actions.prompt-xp", 0, 100, 1,
-                        current(p -> p.getExp() * 100, 0),
+                        current(clickCtx.viewer(), p -> p.getExp() * 100, 0),
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.SET_XP, new SetFloatValueInput(targetId, (float) (v / 100.0))))));
         buttons.add(button(Material.ENCHANTED_BOOK, "players.gui.actions.set-level", PlayerPermissions.SET_LEVEL, PlayerActionIds.SET_LEVEL,
                 clickCtx -> promptWholeNumber(clickCtx.viewer(), "players.gui.actions.prompt-level",
@@ -131,11 +138,11 @@ public final class PlayerActionsPage extends AbstractGuiPage {
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.FLY_TOGGLE, new PlayerTargetInput(targetId))));
         buttons.add(button(Material.SUGAR, "players.gui.actions.fly-speed", PlayerPermissions.FLY_SPEED, PlayerActionIds.FLY_SPEED,
                 clickCtx -> promptSlider(clickCtx.viewer(), "players.gui.actions.prompt-fly-speed", -1, 1, 0.05f,
-                        current(p -> p.getFlySpeed(), 0.1f),
+                        current(clickCtx.viewer(), p -> p.getFlySpeed(), 0.1f),
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.FLY_SPEED, new SetFloatValueInput(targetId, (float) v)))));
         buttons.add(button(Material.SUGAR, "players.gui.actions.walk-speed", PlayerPermissions.WALK_SPEED, PlayerActionIds.WALK_SPEED,
                 clickCtx -> promptSlider(clickCtx.viewer(), "players.gui.actions.prompt-walk-speed", -1, 1, 0.05f,
-                        current(p -> p.getWalkSpeed(), 0.2f),
+                        current(clickCtx.viewer(), p -> p.getWalkSpeed(), 0.2f),
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.WALK_SPEED, new SetFloatValueInput(targetId, (float) v)))));
 
         buttons.add(toggleButton(Material.GLOWSTONE_DUST, "players.gui.actions.toggle-glow", PlayerPermissions.GLOW, PlayerActionIds.GLOW_TOGGLE,
@@ -215,7 +222,7 @@ public final class PlayerActionsPage extends AbstractGuiPage {
      * with where the player is now - or the viewer, if the player is not here.
      */
     private void promptCoordinates(Player viewer) {
-        Player target = Bukkit.getPlayer(targetId);
+        Player target = Arguments.onlinePlayer(viewer, asked()).orElse(null);
         Location from = target != null ? target.getLocation() : viewer.getLocation();
         List<GuiForm.Option> worlds = Bukkit.getWorlds().stream()
                 .map(world -> new GuiForm.Option(world.getName(), Component.text(world.getName())))
@@ -252,14 +259,14 @@ public final class PlayerActionsPage extends AbstractGuiPage {
     }
 
     /** The player's current value, or {@code fallback} if they are not on this server. */
-    private float current(java.util.function.Function<Player, Float> value, float fallback) {
-        Player target = Bukkit.getPlayer(targetId);
+    private float current(Player viewer, java.util.function.Function<Player, Float> value, float fallback) {
+        Player target = Arguments.onlinePlayer(viewer, asked()).orElse(null);
         return target == null ? fallback : value.apply(target);
     }
 
     /** The player's maximum health - attributes can raise it above 20. */
-    private float maxHealth() {
-        Player target = Bukkit.getPlayer(targetId);
+    private float maxHealth(Player viewer) {
+        Player target = Arguments.onlinePlayer(viewer, asked()).orElse(null);
         if (target == null) {
             return 20;
         }
@@ -283,7 +290,7 @@ public final class PlayerActionsPage extends AbstractGuiPage {
 
     private <I> void runAction(Player viewer, ActionId id, I input) {
         Runnable next = GuiActions.ifStillThere(viewer, () -> (returnTo != null ? returnTo : this).open(viewer));
-        ctx.actionExecutor().<I, Object>execute(id, PlayerGuiActions.contextFor(viewer), input)
+        ctx.actionExecutor().<I, Object>execute(id, GuiActions.contextFor(viewer, asked()), input)
                 .whenComplete((result, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!viewer.isOnline()) {
                         return;

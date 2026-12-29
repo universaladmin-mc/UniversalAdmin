@@ -1,5 +1,7 @@
 package dev.universaladmin.modules.backups;
 
+import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.network.ScopeKeys;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -56,6 +58,11 @@ public final class RestoreService {
      */
     public record Request(UUID playerId, String playerName, long backupId, RestoreScope scope, boolean onThisServer,
             int expectedRestores, int expectedHandouts, String by, UUID byId) {
+
+        /** By the name whoever asks for it knows them by. */
+        private PlayerRef player() {
+            return new PlayerRef(playerId, playerName);
+        }
     }
 
     private final BackupService backups;
@@ -140,27 +147,27 @@ public final class RestoreService {
             return done(new RestoreOutcome.RestoredMeanwhile(summary));
         }
         String server = !network.enabled() ? null : request.onThisServer() ? network.serverName() : summary.place().server();
-        RestoreOrder order = new RestoreOrder(request.playerId(), request.playerName(), summary.id(), request.scope(), server,
+        RestoreOrder order = new RestoreOrder(request.playerId(), PlayerNames.real(request.playerId(), request.playerName()), summary.id(), request.scope(), server,
                 request.by(), request.byId(), Instant.now().truncatedTo(ChronoUnit.MILLIS));
         if (!here(server)) {
             // The server it was taken on can read it for sure; whether this one can does not matter.
-            return queue(order, RestoreOutcome.Until.OTHER_SERVER);
+            return queue(request.player(), order, RestoreOutcome.Until.OTHER_SERVER);
         }
         if (!backup.contents().readable(request.scope())) {
             return done(new RestoreOutcome.Unreadable());
         }
-        return scheduler.supplyOnMainThread(() -> players.state(request.playerId(), request.byId())).thenCompose(state -> {
+        return scheduler.supplyOnMainThread(() -> players.state(request.player(), request.byId())).thenCompose(state -> {
             if (state != PlayerInventories.State.READY) {
-                return queue(order, until(state));
+                return queue(request.player(), order, until(state));
             }
             return backups.markRestored(summary, order.requestedBy()).thenCompose(mine -> mine
-                    ? restoreNow(order, backup)
+                    ? restoreNow(request.player(), order, backup)
                     : backups.find(summary.id()).thenApply(now -> new RestoreOutcome.RestoredMeanwhile(now.orElse(summary))));
         });
     }
 
     /** The backup counts this restore already - unless it does not happen. */
-    private CompletableFuture<RestoreOutcome> restoreNow(RestoreOrder order, BackupService.Loaded backup) {
+    private CompletableFuture<RestoreOutcome> restoreNow(PlayerRef asked, RestoreOrder order, BackupService.Loaded backup) {
         return give(order, backup, false).handle((outcome, error) -> {
             if (outcome instanceof RestoreOutcome.Applied) {
                 return done(outcome);
@@ -170,7 +177,7 @@ public final class RestoreService {
                 return uncounted.handle((ignored, second) -> CompletableFuture.<RestoreOutcome>failedFuture(error)).thenCompose(failed -> failed);
             }
             return uncounted.thenCompose(ignored -> outcome instanceof RestoreOutcome.Waiting later
-                    ? queue(order, later.until()) : done(outcome));
+                    ? queue(asked, order, later.until()) : done(outcome));
         }).thenCompose(next -> next);
     }
 
@@ -355,7 +362,7 @@ public final class RestoreService {
         return before != null && before.id() == restored.summary().id() ? null : before;
     }
 
-    private CompletableFuture<RestoreOutcome> queue(RestoreOrder order, RestoreOutcome.Until until) {
+    private CompletableFuture<RestoreOutcome> queue(PlayerRef asked, RestoreOrder order, RestoreOutcome.Until until) {
         return orders.add(order).thenCompose(added -> {
             if (!added) {
                 return orders.find(order.playerId())
@@ -363,7 +370,7 @@ public final class RestoreService {
             }
             return scheduler.supplyOnMainThread(() -> {
                 // Whom the staff member does not see is offline to them: it happens when they really join.
-                boolean hidden = players.hidden(order.playerId(), order.requestedById());
+                boolean hidden = players.hidden(asked, order.requestedById());
                 if (network.enabled() && !hidden && (until == RestoreOutcome.Until.JOIN || until == RestoreOutcome.Until.OTHER_SERVER)) {
                     network.publish(NETWORK_TOPIC, Map.of("player", order.playerId().toString()));
                 }
@@ -383,7 +390,7 @@ public final class RestoreService {
         if (!here(order.server())) {
             return RestoreOutcome.Until.OTHER_SERVER;
         }
-        return until(players.hidden(order.playerId(), viewer) ? PlayerInventories.State.OFFLINE : players.state(order.playerId()));
+        return until(players.hidden(new PlayerRef(order.playerId(), order.playerName()), viewer) ? PlayerInventories.State.OFFLINE : players.state(order.playerId()));
     }
 
     private static RestoreOutcome.Until until(PlayerInventories.State state) {

@@ -163,7 +163,8 @@ public final class NotesSupport {
             ctx.notes().countByTarget(player.getUniqueId()).thenAccept(count -> {
                 if (count > 0) {
                     String name = PlayerNames.real(player);
-                    Notification alert = Notification.localized(() -> ctx.messages().get(MessageKey.of("moderation.notes.join-alert"), name, count));
+                    Notification alert = Notification.personal(reader -> ctx.messages().get(MessageKey.of("moderation.notes.join-alert"),
+                            PlayerNames.shownTo(reader, player.getUniqueId(), name), count));
                     ctx.scheduler().runOnMainThread(() -> ctx.notifications().notifyStaff(ModerationAlerts.NOTES, alert));
                 }
             });

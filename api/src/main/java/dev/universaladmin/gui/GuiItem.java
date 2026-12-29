@@ -1,14 +1,20 @@
 package dev.universaladmin.gui;
 
+import dev.universaladmin.command.Arguments;
+import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -101,6 +107,28 @@ public record GuiItem(ItemStack itemStack) {
         stack.setData(DataComponentTypes.PROFILE, player instanceof Player online
                 ? ResolvableProfile.resolvableProfile(online.getPlayerProfile())
                 : ResolvableProfile.resolvableProfile().uuid(player.getUniqueId()).build());
+        return new GuiItem(stack);
+    }
+
+    /**
+     * The head of a player {@code viewer} reads about under the name
+     * {@code shown}. Like {@link #playerHead(OfflinePlayer, Component, List)},
+     * but it does not give away more than the name does: a player's profile
+     * names a nick, so somebody who may not know that they are here gets the
+     * head of an offline player, and one who left under a nick has no skin.
+     *
+     * @param shown the player with the name the viewer reads, see {@link PlayerNames#shownTo(CommandSender, UUID, String)}
+     * @since 2.6
+     */
+    public static GuiItem playerHead(Player viewer, PlayerRef shown, Component name, List<Component> lore) {
+        Optional<Player> here = Arguments.onlinePlayer(viewer, shown);
+        if (here.isPresent()) {
+            return playerHead(here.get(), name, lore);
+        }
+        ItemStack stack = of(Material.PLAYER_HEAD, name, lore).itemStack();
+        if (!PlayerNames.isNickTo(viewer, shown)) {
+            stack.setData(DataComponentTypes.PROFILE, ResolvableProfile.resolvableProfile().uuid(shown.id()).build());
+        }
         return new GuiItem(stack);
     }
 

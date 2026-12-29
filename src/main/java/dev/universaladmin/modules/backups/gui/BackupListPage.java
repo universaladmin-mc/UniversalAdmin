@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.backups.gui;
 
 import dev.universaladmin.action.ActionTarget;
+import dev.universaladmin.command.Arguments;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.GuiActions;
@@ -72,7 +73,7 @@ public final class BackupListPage extends AbstractListGuiPage<BackupSummary> {
         if (target == null) {
             return;
         }
-        if (HiddenPlayers.visible(viewer, target.id()).isPresent()) {
+        if (Arguments.onlinePlayer(viewer, target).isPresent()) {
             context.view().place(CREATE_SLOT, new GuiButton(GuiItem.of(Material.WRITABLE_BOOK, text("backups.gui.list.create"),
                     List.of(text("backups.gui.list.create-hint", target.name()))), BackupsPermissions.CREATE,
                     click -> GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, click.viewer(),
@@ -81,7 +82,7 @@ public final class BackupListPage extends AbstractListGuiPage<BackupSummary> {
         }
         ctx.restores().waitingFor(target.id()).thenAccept(order -> order.ifPresent(waiting -> ctx.scheduler().runOnMainThread(() -> {
             if (context.view().isOpenFor(viewer)) {
-                context.view().place(WAITING_SLOT, WaitingRestoreButton.of(ctx, viewer, waiting, this), viewer);
+                context.view().place(WAITING_SLOT, WaitingRestoreButton.of(ctx, viewer, BackupTexts.readableBy(viewer, target, waiting), this), viewer);
             }
         })));
     }
@@ -112,14 +113,21 @@ public final class BackupListPage extends AbstractListGuiPage<BackupSummary> {
     @Override
     protected CompletableFuture<List<BackupSummary>> loadItems(Player viewer) {
         BackupCause shown = filter(ctx.framework().sessions().sessionFor(viewer.getUniqueId()));
-        HiddenPlayers hidden = HiddenPlayers.from(viewer, ctx.network());
+        HiddenPlayers hidden = target == null ? HiddenPlayers.from(viewer, ctx.network()) : HiddenPlayers.from(viewer, ctx.network(), target);
         return (target == null ? ctx.backups().recent(shown, LIMIT_EVERYBODY) : ctx.backups().of(target.id(), shown, LIMIT))
-                .thenApply(hidden::without);
+                .thenApply(hidden::without)
+                .thenCompose(found -> ctx.scheduler().supplyOnMainThread(() ->
+                        found.stream().map(backup -> BackupTexts.readableBy(viewer, target, backup)).toList()));
     }
 
     @Override
     protected GuiItem render(BackupSummary backup) {
-        List<Component> lore = new ArrayList<>(ctx.texts().describe(backup));
+        throw new UnsupportedOperationException("Not everybody may read the same names");
+    }
+
+    @Override
+    protected GuiItem render(BackupSummary backup, Player viewer) {
+        List<Component> lore = new ArrayList<>(ctx.texts().describe(viewer, backup));
         lore.add(text("backups.gui.list.open-hint"));
         Component cause = ctx.texts().cause(backup.cause());
         String id = String.valueOf(backup.id());

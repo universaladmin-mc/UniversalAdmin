@@ -35,14 +35,14 @@ public final class RecoverStaffSnapshotAction implements Action<UUID, StaffModeS
     @Override
     public CompletableFuture<ActionResult<StaffModeService.RecoveryOutcome>> execute(ActionContext context, UUID targetId) {
         return staffModeService.recover(targetId).thenApply(outcome -> switch (outcome) {
-            case RECOVERED -> ActionResult.success(outcome, MessageKey.of("moderation.result.staff-recovered"), PlayerNames.of(targetId));
+            case RECOVERED -> ActionResult.success(outcome, MessageKey.of("moderation.result.staff-recovered"), context.nameFor(targetId, PlayerNames.of(targetId)));
             case NOT_ONLINE -> ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.offline"));
             case NO_SNAPSHOT -> ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.staffmode-no-snapshot"));
             case BUSY -> ActionResult.failure(ActionResult.FailureReason.CONFLICT, MessageKey.of("moderation.action.staffmode-busy"));
             case RECOVERING -> targetId.equals(context.actor().playerId())
                     ? ActionResult.failure(ActionResult.FailureReason.CONFLICT, MessageKey.of("moderation.action.staffmode-recovering"))
                     : ActionResult.failure(ActionResult.FailureReason.CONFLICT,
-                            MessageKey.of("moderation.action.staffmode-recovering-other"), PlayerNames.of(targetId));
+                            MessageKey.of("moderation.action.staffmode-recovering-other"), context.nameFor(targetId, PlayerNames.of(targetId)));
         });
     }
 }

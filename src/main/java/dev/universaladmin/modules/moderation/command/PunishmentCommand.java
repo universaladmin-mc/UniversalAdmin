@@ -3,6 +3,7 @@ package dev.universaladmin.modules.moderation.command;
 import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.command.CommandMessages;
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.PlayerTools;
 import dev.universaladmin.localization.ComponentMessages;
@@ -146,7 +147,8 @@ public final class PunishmentCommand extends BaseAdminCommand {
         }
         deps.services().get(PlayerTools.class).ifPresentOrElse(
                 players -> invocation.environment().scheduler().runOnMainThread(() -> players.openProfile(viewer.get(),
-                        new PlayerRef(punishment.targetId(), punishment.targetLastKnownName()))),
+                        new PlayerRef(punishment.targetId(), PlayerNames.shownTo(
+                                viewer.get(), punishment.targetId(), punishment.targetLastKnownName())))),
                 () -> invocation.reply(CommandMessages.DISABLED));
     }
 
@@ -182,7 +184,7 @@ public final class PunishmentCommand extends BaseAdminCommand {
         MessageService messages = invocation.messages();
         String seen = WarningNotices.describe(receipt, punishment, "commands.history.seen", messages, deps.settings());
         invocation.line("moderation.punishment.header", ModerationFormat.typeName(punishment, messages), Long.toString(punishment.id()),
-                ModerationFormat.targetName(punishment, invocation.hasPermission(ModerationPermissions.ADDRESSES), messages),
+                ModerationFormat.targetName(punishment, invocation.sender(), null, invocation.hasPermission(ModerationPermissions.ADDRESSES), messages),
                 MessageService.markup(ModerationCommands.status(messages, punishment) + (seen.isEmpty() ? "" : " " + seen)));
         invocation.line("moderation.punishment.reason", punishment.reason() == null || punishment.reason().isBlank()
                 ? messages.get(MessageKey.of("common.none")) : punishment.reason());

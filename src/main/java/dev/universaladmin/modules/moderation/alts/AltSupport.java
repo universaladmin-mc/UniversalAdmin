@@ -125,7 +125,7 @@ public final class AltSupport {
             }
             invocation.withPlayer(0, target -> {
                 PlayerRef player = target;
-                AltActions.Target input = new AltActions.Target(player.id(), player.name());
+                AltActions.Target input = new AltActions.Target(player.id(), PlayerNames.real(player.id(), player.name()));
                 if (invocation.argCount() > 1 && invocation.args().get(1).equalsIgnoreCase("forget")) {
                     invocation.run(AltActions.FORGET, input);
                     return;
@@ -205,14 +205,14 @@ public final class AltSupport {
             pending.remove(player.getUniqueId());
             event.disallow(PlayerLoginEvent.Result.KICK_BANNED,
                     ComponentMessages.renderScreen(ctx.messages().get(MessageKey.of("moderation.alts.refused"))));
-            announce(PlayerNames.real(player), banned);
+            announce(player, banned);
         }
 
         @EventHandler(priority = EventPriority.MONITOR)
         public void onJoin(PlayerJoinEvent event) {
             List<AltMatch> banned = pending.remove(event.getPlayer().getUniqueId());
             if (banned != null) {
-                announce(PlayerNames.real(event.getPlayer()), banned);
+                announce(event.getPlayer(), banned);
             }
         }
 
@@ -221,23 +221,30 @@ public final class AltSupport {
         @Override
         public void onMessage(NetworkMessage message) {
             if (ctx.settings().get(ModerationSettings.ALTS_NOTIFY)) {
-                notifyStaff(message.get("player", "?"), message.get("alts", "?"), message.source());
+                String id = message.get("player-id", "");
+                // Without it from a server before 2.6.
+                notifyStaff(id.isEmpty() ? null : UUID.fromString(id), message.get("player", "?"), message.get("alts", "?"), message.source());
             }
         }
 
-        private void announce(String player, List<AltMatch> banned) {
+        private void announce(Player player, List<AltMatch> banned) {
             if (!ctx.settings().get(ModerationSettings.ALTS_NOTIFY)) {
                 return;
             }
             String names = banned.stream().map(AltMatch::name).collect(Collectors.joining(", "));
-            notifyStaff(player, names, null);
-            ctx.network().publish(NETWORK_TOPIC, Map.of("player", player, "alts", names));
+            String name = PlayerNames.real(player);
+            notifyStaff(player.getUniqueId(), name, names, null);
+            ctx.network().publish(NETWORK_TOPIC, Map.of("player", name, "player-id", player.getUniqueId().toString(), "alts", names));
         }
 
-        private void notifyStaff(String player, String names, String server) {
-            Notification alert = Notification.localized(() -> server == null
-                    ? ctx.messages().get(MessageKey.of("moderation.alts.join-alert"), player, names)
-                    : ctx.messages().get(MessageKey.of("moderation.alts.join-alert-network"), player, names, server));
+        /** @param playerId {@code null} if another server only sent the name */
+        private void notifyStaff(UUID playerId, String realName, String names, String server) {
+            Notification alert = Notification.personal(reader -> {
+                String player = playerId == null ? realName : PlayerNames.shownTo(reader, playerId, realName);
+                return server == null
+                        ? ctx.messages().get(MessageKey.of("moderation.alts.join-alert"), player, names)
+                        : ctx.messages().get(MessageKey.of("moderation.alts.join-alert-network"), player, names, server);
+            });
             ctx.scheduler().runOnMainThread(() -> ctx.notifications().notifyStaff(ModerationAlerts.ALTS, alert));
         }
     }

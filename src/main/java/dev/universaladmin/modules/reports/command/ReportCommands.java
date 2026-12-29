@@ -7,6 +7,7 @@ import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.reports.Report;
+import dev.universaladmin.modules.reports.ReportNames;
 import dev.universaladmin.modules.reports.ReportService;
 import dev.universaladmin.modules.reports.ReportsPermissions;
 import dev.universaladmin.modules.reports.action.CreateReportAction;
@@ -108,8 +109,9 @@ public final class ReportCommands {
                     return;
                 }
                 invocation.line(all ? "commands.reports.header-all" : "commands.reports.header-open", list.size());
-                list.forEach(report -> invocation.line("commands.reports.entry", String.valueOf(report.id()), report.targetName(),
-                        report.reporterName(), report.reason(), report.status().name().toLowerCase(Locale.ROOT)));
+                list.forEach(report -> invocation.line("commands.reports.entry", String.valueOf(report.id()),
+                        ReportNames.target(report, invocation.sender()), ReportNames.reporter(report, invocation.sender()), report.reason(),
+                        report.status().name().toLowerCase(Locale.ROOT)));
             });
         }
 
@@ -120,7 +122,8 @@ public final class ReportCommands {
                     return;
                 }
                 Report report = found.get();
-                invocation.line("commands.reports.detail", String.valueOf(report.id()), report.targetName(), report.reporterName(),
+                invocation.line("commands.reports.detail", String.valueOf(report.id()),
+                        ReportNames.target(report, invocation.sender()), ReportNames.reporter(report, invocation.sender()),
                         report.reason(), report.status().name().toLowerCase(Locale.ROOT),
                         report.handlerName() == null ? "-" : report.handlerName());
             });

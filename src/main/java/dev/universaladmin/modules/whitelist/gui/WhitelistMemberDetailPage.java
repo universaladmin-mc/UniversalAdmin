@@ -2,6 +2,7 @@ package dev.universaladmin.modules.whitelist.gui;
 
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionTarget;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiButton;
@@ -24,7 +25,6 @@ import java.util.List;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -62,7 +62,7 @@ public final class WhitelistMemberDetailPage extends AbstractGuiPage {
         Player viewer = context.viewer();
 
         List<GuiItem> fields = new ArrayList<>();
-        fields.add(header());
+        fields.add(head(viewer));
         Optional<WhitelistEntry> managed = member.managedEntry();
         if (managed.isPresent()) {
             WhitelistEntry entry = managed.get();
@@ -98,7 +98,7 @@ public final class WhitelistMemberDetailPage extends AbstractGuiPage {
     private void confirmRemove(Player viewer) {
         // Reopens the Members list rather than "back" (ConfirmationDialog.back()
         // would replay this exact now-stale page) since the member is gone.
-        Runnable apply = () -> WhitelistGuiActions.runAction(ctx, viewer, removal(), member.playerId(),
+        Runnable apply = () -> WhitelistGuiActions.runAction(ctx, viewer, new PlayerRef(member.playerId(), member.playerName()), removal(), member.playerId(),
                 () -> new WhitelistMembersListPage(ctx, scope).open(viewer));
         if (!ctx.settings().get(CoreSettings.GUI_CONFIRMATIONS)) {
             apply.run();
@@ -109,11 +109,11 @@ public final class WhitelistMemberDetailPage extends AbstractGuiPage {
                 confirmCtx -> apply.run(), confirmCtx -> confirmCtx.back());
     }
 
-    private GuiItem header() {
+    private GuiItem head(Player viewer) {
         Component name = Component.text(member.playerName(), NamedTextColor.GOLD);
         List<Component> lore = List.of(Component.text(member.playerId().toString(), NamedTextColor.DARK_GRAY));
-        if (member.online()) {
-            return GuiItem.playerHead(Bukkit.getOfflinePlayer(member.playerId()), name, lore);
+        if (WhitelistGuiActions.online(viewer, member)) {
+            return GuiItem.playerHead(viewer, new PlayerRef(member.playerId(), member.playerName()), name, lore);
         }
         return GuiItem.of(Material.SKELETON_SKULL, name, lore);
     }

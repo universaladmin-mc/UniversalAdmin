@@ -32,9 +32,9 @@ public final class AddWhitelistEntryAction implements Action<AddWhitelistEntryIn
     public CompletableFuture<ActionResult<WhitelistEntry>> execute(ActionContext context, AddWhitelistEntryInput input) {
         return whitelistService.add(input.playerId(), input.playerName(), context.actor(), input.reason(), input.notes(), input.expiresAt())
                 .thenApply(entry -> entry.expiresAt() == null
-                        ? ActionResult.success(entry, MessageKey.of(key("added")), entry.playerName())
+                        ? ActionResult.success(entry, MessageKey.of(key("added")), context.nameFor(entry.playerId(), entry.playerName()))
                         : ActionResult.success(entry, MessageKey.of(key("added-temporary")),
-                                entry.playerName(), DurationParser.formatRemaining(entry.expiresAt())));
+                                context.nameFor(entry.playerId(), entry.playerName()), DurationParser.formatRemaining(entry.expiresAt())));
     }
 
     private String key(String name) {

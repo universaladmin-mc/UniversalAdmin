@@ -17,6 +17,12 @@ public record BackupSummary(
         Place place, Vitals vitals, Counts counts, Death death, String takenBy,
         int restores, Instant restoredAt, String restoredBy, int handedOut) {
 
+    /** The same with the player called {@code shown}, as somebody may read it. */
+    public BackupSummary named(String shown) {
+        return new BackupSummary(id, playerId, shown, cause, createdAt, place, vitals, counts, death, takenBy,
+                restores, restoredAt, restoredBy, handedOut);
+    }
+
     /** Whether something of it was given back before, so doing it again gives it out twice. */
     public boolean usedBefore() {
         return restores > 0 || handedOut > 0;

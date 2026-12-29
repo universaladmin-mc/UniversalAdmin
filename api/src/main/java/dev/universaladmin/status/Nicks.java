@@ -32,6 +32,25 @@ public interface Nicks {
     /** The nicked player shown under {@code name} right now (case-insensitive) - not someone who is really called that. */
     Optional<Nick> byName(String name);
 
+    /**
+     * The nick the player is shown under, or was shown under when they left
+     * and still has: whoever knew them as that has no other name for them.
+     *
+     * @since 2.6
+     */
+    default Optional<Nick> kept(UUID playerId) {
+        return nick(playerId);
+    }
+
+    /**
+     * {@link #byName}, or the player who left under that nick and still has it.
+     *
+     * @since 2.6
+     */
+    default Optional<Nick> keptByName(String name) {
+        return byName(name);
+    }
+
     /** Every nick shown right now. */
     List<Nick> active();
 

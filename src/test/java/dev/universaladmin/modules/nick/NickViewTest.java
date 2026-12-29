@@ -39,6 +39,12 @@ class NickViewTest {
         assertEquals(Optional.of(new Nicks.Nick(here, "Notch", "Admin", null, "lobby")), view.nick(here));
         assertEquals("survival", view.nick(elsewhere).orElseThrow().server());
         assertTrue(view.nick(offline).isEmpty(), "an offline player's stored nick is not shown anywhere");
+        assertEquals(Optional.of(new Nicks.Nick(offline, "Alice", "Helper", null, null)), view.kept(offline), "but they come back with it");
+        assertEquals("survival", view.kept(elsewhere).orElseThrow().server());
+        assertEquals(offline, view.keptByName("ALICE").orElseThrow().playerId());
+        assertEquals(here, view.keptByName("Notch").orElseThrow().playerId());
+        assertTrue(view.keptByName("Helper").isEmpty());
+        assertTrue(view.kept(UUID.randomUUID()).isEmpty());
         assertEquals(elsewhere, view.byName("bob").orElseThrow().playerId());
         assertTrue(view.byName("Alice").isEmpty());
         assertTrue(view.byName("Admin").isEmpty(), "only nicks, not the real names behind them");

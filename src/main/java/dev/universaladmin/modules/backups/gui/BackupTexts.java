@@ -1,5 +1,7 @@
 package dev.universaladmin.modules.backups.gui;
 
+import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -10,10 +12,12 @@ import dev.universaladmin.modules.backups.DeathDrops;
 import dev.universaladmin.modules.backups.RestoreOrder;
 import dev.universaladmin.modules.backups.RestoreOutcome;
 import dev.universaladmin.modules.backups.RestoreScope;
+import dev.universaladmin.status.Nicks;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
+import org.bukkit.entity.Player;
 
 /** How a backup is described on every page - its icon, its name and the lines below. */
 final class BackupTexts {
@@ -42,8 +46,17 @@ final class BackupTexts {
         return text("backups.cause." + cause.key());
     }
 
+    /** What {@code viewer} may read a backup of {@code asked} as, or of whoever it is of if that is {@code null}. */
+    static BackupSummary readableBy(Player viewer, PlayerRef asked, BackupSummary backup) {
+        return backup.named(PlayerNames.shownTo(viewer, asked, backup.playerId(), backup.playerName()));
+    }
+
+    static RestoreOrder readableBy(Player viewer, PlayerRef asked, RestoreOrder order) {
+        return order.named(PlayerNames.shownTo(viewer, asked, order.playerId(), order.playerName()));
+    }
+
     /** What was in it, where, when and why - the same everywhere. */
-    List<Component> describe(BackupSummary backup) {
+    List<Component> describe(Player viewer, BackupSummary backup) {
         List<Component> lines = new ArrayList<>();
         lines.add(text("backups.gui.field.time", BackupTimes.age(backup.createdAt()), BackupTimes.date(backup.createdAt())));
         BackupSummary.Place place = backup.place();
@@ -62,10 +75,13 @@ final class BackupTexts {
         lines.add(text("backups.gui.field.level", String.valueOf(backup.vitals().level())));
         BackupSummary.Death death = backup.death();
         if (death != null) {
-            if (death.message() != null) {
+            // The message names everybody as they were called then, the killer is on record by the real name.
+            boolean mayKnow = viewer.hasPermission(Nicks.SEE_REAL_NAME.value());
+            boolean told = death.message() != null && (mayKnow || death.message().contains(backup.playerName()));
+            if (told) {
                 lines.add(text("backups.gui.field.death", death.message()));
             }
-            if (death.killer() != null) {
+            if (death.killer() != null && (mayKnow || told && death.message().contains(death.killer()))) {
                 lines.add(text("backups.gui.field.killer", death.killer()));
             }
         }

@@ -12,7 +12,7 @@ import java.util.UUID;
  * The {@link Nicks} service: the nicks active on this server, plus - in
  * network mode - the stored nicks of players the network lists on another
  * server. A stored nick of a player who is offline is not shown anywhere,
- * so it is not active.
+ * so it is not active - but it is kept, and the only name some know them by.
  */
 final class NickView implements Nicks {
 
@@ -42,6 +42,17 @@ final class NickView implements Nicks {
             return Optional.empty();
         }
         return active().stream().filter(nick -> nick.name().equalsIgnoreCase(name)).findFirst();
+    }
+
+    @Override
+    public Optional<Nick> kept(UUID playerId) {
+        return playerId == null ? Optional.empty() : nick(playerId).or(() -> state.stored(playerId).map(nick -> nick(nick, null)));
+    }
+
+    @Override
+    public Optional<Nick> keptByName(String name) {
+        return name == null ? Optional.empty() : byName(name).or(() -> state.allStored().stream()
+                .filter(nick -> nick.name().equalsIgnoreCase(name)).findFirst().map(nick -> nick(nick, null)));
     }
 
     @Override

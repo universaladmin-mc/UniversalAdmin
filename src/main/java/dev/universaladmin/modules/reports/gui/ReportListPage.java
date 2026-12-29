@@ -9,6 +9,7 @@ import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.modules.reports.Report;
+import dev.universaladmin.modules.reports.ReportNames;
 import dev.universaladmin.modules.reports.ReportStatus;
 import java.util.ArrayList;
 import java.util.List;
@@ -78,9 +79,14 @@ public final class ReportListPage extends AbstractListGuiPage<Report> {
 
     @Override
     protected GuiItem render(Report report) {
+        throw new UnsupportedOperationException("Not everybody may read the same name");
+    }
+
+    @Override
+    protected GuiItem render(Report report, Player viewer) {
         List<Component> lore = new ArrayList<>();
         lore.add(text("reports.gui.field.reason", report.reason()));
-        lore.add(text("reports.gui.field.reporter", report.reporterName()));
+        lore.add(text("reports.gui.field.reporter", ReportNames.reporter(report, viewer)));
         lore.add(text("reports.gui.field.age", ReportsGuiContext.age(report)));
         lore.add(text("reports.gui.status." + report.status().name().toLowerCase(Locale.ROOT)));
         if (report.handlerName() != null) {
@@ -88,12 +94,12 @@ public final class ReportListPage extends AbstractListGuiPage<Report> {
         }
         lore.add(text("reports.gui.list.open-hint"));
         return GuiItem.of(iconFor(report.status()),
-                Component.text("#" + report.id() + " " + report.targetName(), NamedTextColor.GOLD), lore);
+                Component.text("#" + report.id() + " " + ReportNames.target(report, viewer, target), NamedTextColor.GOLD), lore);
     }
 
     @Override
     protected void onSelect(GuiClickContext context, Report report) {
-        context.open(new ReportDetailPage(ctx, report.id()));
+        context.open(new ReportDetailPage(ctx, report.id(), target));
     }
 
     static Material iconFor(ReportStatus status) {

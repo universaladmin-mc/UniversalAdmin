@@ -234,6 +234,8 @@ public final class TicketsModule implements Module {
 - Alerts (2.5): `ModuleContext#registerAlert` gives something you tell staff
   a switch in `/admin alerts` ([example](#9-example-an-alert-with-a-switch)).
   `notifyStaff` with a permission works as before and has no switch.
+- Names of players with a nick (2.6): not everybody may read the real name, see
+  [below](#10-example-the-right-name-for-every-reader).
 - `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
   in a later version. From 2.0 on the API has the version of UniversalAdmin.
   Do not compare the constant `API_VERSION` yourself: the compiler copies it
@@ -375,6 +377,36 @@ who has it.
 An extension that also runs on versions before 2.5 asks
 `UniversalAdminProvider.supports("2.5")` first, and keeps everything that
 mentions `AlertKind` in a class of its own.
+
+## 10. Example: the right name for every reader
+
+A player can have a [nick](../user/modules/nick.md), and staff without
+`universaladmin.nick.see` must not learn who it is. Store the real name
+(`PlayerNames.real(id, name)`), and ask for the name to show when somebody reads
+it (since 2.6):
+
+```java
+// An answer, a line in a list, the lore of an item
+String name = PlayerNames.shownTo(reader, ticket.playerId(), ticket.playerName());
+
+// The result of an action: the name the staff member asked for
+return ActionResult.success(ticket, MessageKey.of("tickets.opened"),
+        context.nameFor(ticket.playerId(), ticket.playerName()));
+
+// An alert that is not the same for everybody
+platform.notifications().notifyStaff(NEW_TICKET, Notification.personal(reader ->
+        messages.get(MessageKey.of("tickets.alert.new.text"),
+                PlayerNames.shownTo(reader, ticket.playerId(), ticket.playerName()))));
+```
+
+- An online player from a command: `invocation.onlinePlayer(0)` or
+  `Arguments.onlinePlayer(sender, name)`. Both find a player by the nick, and by
+  the real name only for those who may know it. `Bukkit.getPlayer(name)` does not
+  make that difference.
+- An action that needs the player to be online: treat
+  `context.hides(playerId)` like somebody who is not there.
+- A head in a menu: `GuiItem.playerHead(viewer, player, name, lore)`. The head of
+  an online player contains the name of the profile.
 
 ## Reference
 

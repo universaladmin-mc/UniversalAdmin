@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.backups;
 
+import dev.universaladmin.core.PlayerRef;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,7 +33,7 @@ final class Steve implements PlayerInventories {
     }
 
     @Override
-    public boolean hidden(UUID playerId, UUID viewerId) {
+    public boolean hidden(PlayerRef player, UUID viewerId) {
         return hidden && viewerId != null;
     }
 

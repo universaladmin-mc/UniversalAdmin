@@ -2,6 +2,7 @@ package dev.universaladmin.modules.auditlog.gui;
 
 import dev.universaladmin.action.ActorType;
 import dev.universaladmin.audit.AuditEvent;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiFramework;
@@ -20,7 +21,6 @@ import java.util.Locale;
 import java.util.Map;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -65,7 +65,7 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
                 AuditTexts.title(messages, event).colorIfAbsent(NamedTextColor.WHITE),
                 List.of(AuditTexts.sentence(messages, event).colorIfAbsent(NamedTextColor.GRAY),
                         Component.text(event.type().toString(), NamedTextColor.DARK_GRAY)))));
-        entry.add(GuiButton.display(actorField()));
+        entry.add(GuiButton.display(actorField(viewer)));
         if (event.target() != null) {
             entry.add(GuiButton.display(field(Material.TARGET, "audit.gui.field.target",
                     event.target().displayName() + " (" + event.target().type() + ": " + event.target().id() + ")")));
@@ -137,10 +137,11 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
         return String.format(Locale.ROOT, "%.1f, %.1f, %.1f", position.x(), position.y(), position.z());
     }
 
-    private GuiItem actorField() {
+    private GuiItem actorField(Player viewer) {
         Component value = Component.text(event.actor().displayName() + " (" + event.actor().type() + ")", NamedTextColor.GRAY);
         if (event.actor().type() == ActorType.PLAYER && event.actor().playerId() != null) {
-            return GuiItem.playerHead(Bukkit.getOfflinePlayer(event.actor().playerId()), text("audit.gui.field.actor"), List.of(value));
+            return GuiItem.playerHead(viewer, new PlayerRef(event.actor().playerId(), event.actor().displayName()),
+                    text("audit.gui.field.actor"), List.of(value));
         }
         return field(Material.PLAYER_HEAD, "audit.gui.field.actor", value);
     }

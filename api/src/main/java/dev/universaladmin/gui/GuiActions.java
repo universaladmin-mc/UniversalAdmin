@@ -7,6 +7,7 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.Source;
 import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
@@ -43,8 +44,18 @@ public final class GuiActions {
 
     /** The {@link ActionContext} for an action a player triggered from a GUI. */
     public static ActionContext contextFor(Player viewer) {
+        return contextFor(viewer, null);
+    }
+
+    /**
+     * {@link #contextFor(Player)} from a page about one player.
+     *
+     * @param about the player as the page was opened for them, see {@link ActionContext#asked}
+     * @since 2.6
+     */
+    public static ActionContext contextFor(Player viewer, PlayerRef about) {
         Actor actor = Actor.player(viewer.getUniqueId(), PlayerNames.real(viewer), new PermissiblePermissionEvaluator(viewer));
-        return new ActionContext(actor, Source.GUI);
+        return new ActionContext(actor, Source.GUI, about);
     }
 
     /**
@@ -82,8 +93,21 @@ public final class GuiActions {
     public static <I> void runAndReport(
             ActionExecutor executor, TaskScheduler scheduler, MessageService messages,
             Player viewer, ActionId id, I input, MessageKey successFallback, Runnable afterwards) {
+        runAndReport(executor, scheduler, messages, viewer, null, id, input, successFallback, afterwards);
+    }
+
+    /**
+     * {@link #runAndReport(ActionExecutor, TaskScheduler, MessageService, Player, ActionId, Object, MessageKey, Runnable)}
+     * from a page about one player.
+     *
+     * @param about the player as the page was opened for them, see {@link ActionContext#asked}
+     * @since 2.6
+     */
+    public static <I> void runAndReport(
+            ActionExecutor executor, TaskScheduler scheduler, MessageService messages,
+            Player viewer, PlayerRef about, ActionId id, I input, MessageKey successFallback, Runnable afterwards) {
         Runnable next = ifStillThere(viewer, afterwards);
-        executor.<I, Object>execute(id, contextFor(viewer), input).whenComplete((result, error) -> scheduler.runOnMainThread(() -> {
+        executor.<I, Object>execute(id, contextFor(viewer, about), input).whenComplete((result, error) -> scheduler.runOnMainThread(() -> {
             if (!viewer.isOnline()) {
                 return;
             }

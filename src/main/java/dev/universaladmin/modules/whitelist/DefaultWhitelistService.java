@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.whitelist;
 
 import dev.universaladmin.action.Actor;
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -30,7 +31,7 @@ public final class DefaultWhitelistService implements WhitelistService {
         // (main) thread - the repository half below runs on the storage
         // executor and must never touch Bukkit itself.
         List<NativeMember> natives = Bukkit.getWhitelistedPlayers().stream()
-                .map(op -> new NativeMember(op.getUniqueId(), op.getName(), op.isOnline()))
+                .map(op -> new NativeMember(op.getUniqueId(), PlayerNames.real(op.getUniqueId(), op.getName()), op.isOnline()))
                 .toList();
         return repository.findAll().thenApply(entries -> merge(natives, entries));
     }

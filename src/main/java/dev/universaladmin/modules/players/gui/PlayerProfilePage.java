@@ -1,8 +1,11 @@
 package dev.universaladmin.modules.players.gui;
 
 import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.command.Arguments;
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
+import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.gui.GuiItem;
@@ -70,6 +73,11 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         this.targetName = targetName;
     }
 
+    /** The player by the name this page was opened with. */
+    private PlayerRef asked() {
+        return new PlayerRef(targetId, targetName);
+    }
+
     @Override
     protected Component title(Player viewer) {
         return Component.text(targetName);
@@ -80,7 +88,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         renderPlaceholder(context.view(), framework.icons().loading(), text("gui.loading"));
         Player viewer = context.viewer();
 
-        ctx.playerService().snapshot(targetId, viewer)
+        ctx.playerService().snapshot(asked(), viewer)
                 .thenCompose(snapshot -> fetchIpIfPermitted(viewer, snapshot))
                 .whenComplete((result, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!stillOpen(context)) {
@@ -104,7 +112,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
             return CompletableFuture.completedFuture(new Result(snapshot, null));
         }
         return ctx.actionExecutor()
-                .<PlayerTargetInput, String>execute(GetPlayerIpAddressAction.ID, PlayerGuiActions.contextFor(viewer), new PlayerTargetInput(targetId))
+                .<PlayerTargetInput, String>execute(GetPlayerIpAddressAction.ID, GuiActions.contextFor(viewer, asked()), new PlayerTargetInput(targetId))
                 .thenApply(ipResult -> new Result(snapshot, ipResult instanceof ActionResult.Success<String> success ? success.value() : null));
     }
 
@@ -158,7 +166,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         groups.get(PlayerMenuGroup.HELP).add(GuiButton.of(GuiItem.of(Material.COMMAND_BLOCK, text("players.gui.profile.actions")),
                 clickCtx -> clickCtx.open(new PlayerActionsPage(ctx, targetId, targetName))));
 
-        PlayerRef target = new PlayerRef(targetId, targetName);
+        PlayerRef target = asked();
         for (PlayerMenuEntry entry : ctx.playerMenu().entries()) {
             if (entry.requiresOnline() && !snapshot.online() || !entry.visible(viewer, target)) {
                 continue;
@@ -206,7 +214,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         online.sort(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER));
         int index = -1;
         for (int i = 0; i < online.size(); i++) {
-            if (online.get(i).getUniqueId().equals(targetId)) {
+            if (online.get(i).getUniqueId().equals(targetId) && !PlayerNames.hiddenFrom(viewer, asked())) {
                 index = i;
             }
         }
@@ -227,7 +235,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
 
     /** Where the player is, if they are online on another server of the network - and the viewer may see them there. */
     private Optional<NetworkPlayer> elsewhere(Player viewer) {
-        if (!ctx.network().enabled()) {
+        if (!ctx.network().enabled() || PlayerNames.hiddenFrom(viewer, asked())) {
             return Optional.empty();
         }
         return ctx.network().player(targetId)
@@ -240,12 +248,12 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         if (elsewhere.isPresent()) {
             List<Component> lore = List.of(text("players.gui.field.status-elsewhere", elsewhere.get().server()),
                     Component.text(snapshot.id().toString(), NamedTextColor.DARK_GRAY));
-            return GuiItem.playerHead(Bukkit.getOfflinePlayer(snapshot.id()), Component.text(targetName, NamedTextColor.GOLD), lore);
+            return GuiItem.playerHead(viewer, asked(), Component.text(targetName, NamedTextColor.GOLD), lore);
         }
         Component statusKey = text(snapshot.online() ? "players.gui.field.status-online" : "players.gui.field.status-offline");
         List<Component> lore = List.of(statusKey, Component.text(snapshot.id().toString(), NamedTextColor.DARK_GRAY));
         if (snapshot.online()) {
-            return GuiItem.playerHead(Bukkit.getOfflinePlayer(snapshot.id()), Component.text(targetName, NamedTextColor.GOLD), lore);
+            return GuiItem.playerHead(viewer, asked(), Component.text(targetName, NamedTextColor.GOLD), lore);
         }
         return GuiItem.of(Material.SKELETON_SKULL, Component.text(targetName, NamedTextColor.GOLD), lore);
     }

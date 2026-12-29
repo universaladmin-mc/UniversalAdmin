@@ -2,6 +2,7 @@ package dev.universaladmin.modules.moderation.gui;
 
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionTarget;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiClickContext;
@@ -50,11 +51,14 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
 
     private final ModerationGuiContext ctx;
     private final Punishment punishment;
+    /** Whose punishments this is one of, {@code null} if it was opened from those of everybody. */
+    private final PlayerRef target;
 
-    public PunishmentDetailPage(ModerationGuiContext ctx, Punishment punishment) {
+    PunishmentDetailPage(ModerationGuiContext ctx, Punishment punishment, PlayerRef target) {
         super(ID, ctx.framework(), ctx.messages(), 3);
         this.ctx = ctx;
         this.punishment = punishment;
+        this.target = target;
     }
 
     @Override
@@ -113,7 +117,7 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
                 .map(PunishmentTemplate::name).orElse(punishment.template());
         return List.of(
                 text("moderation.gui.detail.field-target", ModerationFormat.targetName(
-                        punishment, viewer.hasPermission(ModerationPermissions.ADDRESSES.value()), messages)),
+                        punishment, viewer, target, viewer.hasPermission(ModerationPermissions.ADDRESSES.value()), messages)),
                 text("moderation.gui.detail.field-reason", reason),
                 template == null ? Component.empty() : text("moderation.gui.detail.field-template", template),
                 text("moderation.gui.detail.field-actor", punishment.actorName()),
@@ -131,7 +135,7 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
             return;
         }
         Player viewer = clickCtx.viewer();
-        ModerationGuiActions.runAction(ctx, viewer, revoke.actionId, revoke.input, () -> clickCtx.back());
+        ModerationGuiActions.runAction(ctx, viewer, target, revoke.actionId, revoke.input, () -> clickCtx.back());
     }
 
     private RevokeAction revokeActionFor() {

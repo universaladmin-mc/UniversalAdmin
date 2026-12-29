@@ -1,9 +1,13 @@
 package dev.universaladmin.modules.players;
 
+import dev.universaladmin.command.Arguments;
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -17,6 +21,7 @@ import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Statistic;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 
@@ -78,6 +83,31 @@ public final class PlayerService {
         return repository.findByName(name);
     }
 
+    /**
+     * {@code profiles} as {@code viewer} may read them: the list is one of
+     * accounts, by their real names, and does not say of anybody that they
+     * are online who is not to the viewer (see {@link #snapshot}). Main
+     * thread only.
+     */
+    public List<PlayerProfile> readableBy(Player viewer, List<PlayerProfile> profiles, PlayerSort sort) {
+        List<PlayerProfile> readable = new ArrayList<>();
+        boolean changed = false;
+        for (PlayerProfile profile : profiles) {
+            Optional<Instant> seen = Bukkit.getPlayer(profile.id()) == null
+                    || Arguments.onlinePlayer(viewer, new PlayerRef(profile.id(), profile.lastKnownName())).isPresent()
+                    ? Optional.empty()
+                    : sessionTracker.before(profile.id()).map(PlayerSessionTracker.Before::seen);
+            readable.add(seen.map(before -> new PlayerProfile(profile.id(), profile.lastKnownName(), profile.firstJoin(), before)).orElse(profile));
+            changed |= seen.isPresent();
+        }
+        if (changed && sort == PlayerSort.LAST_SEEN_DESC) {
+            readable.sort(Comparator.comparing(PlayerProfile::lastSeen).reversed());
+        } else if (changed && sort == PlayerSort.LAST_SEEN_ASC) {
+            readable.sort(Comparator.comparing(PlayerProfile::lastSeen));
+        }
+        return readable;
+    }
+
     /** Bounded/filtered/sorted profile lookup backing the Offline/Search/Recently-Seen GUI lists. */
     public CompletableFuture<List<PlayerProfile>> search(PlayerSearchQuery query) {
         return repository.search(query);
@@ -90,22 +120,26 @@ public final class PlayerService {
      * database does - from another server of the network or an import - gets
      * one with the few things a {@link PlayerProfile} holds.
      *
-     * @param viewer who gets to see it: somebody vanished they may not see is
-     *               offline to them, last seen when they joined; {@code null}
+     * @param target by the name the viewer asked for or was shown
+     * @param viewer who gets to see it: somebody they may not know to be here
+     *               ({@link Arguments#onlinePlayer(CommandSender, PlayerRef)}: vanished, or nicked and asked for
+     *               by the real name) is offline to them, with what was known before they joined; {@code null}
      *               for the console, which sees everyone
      */
-    public CompletableFuture<Optional<PlayerSnapshot>> snapshot(UUID playerId, Player viewer) {
+    public CompletableFuture<Optional<PlayerSnapshot>> snapshot(PlayerRef target, Player viewer) {
+        UUID playerId = target.id();
         CompletableFuture<Optional<PlayerSnapshot>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
             Player online = Bukkit.getPlayer(playerId);
-            boolean hidden = online != null && viewer != null && !viewer.equals(online) && !viewer.canSee(online);
+            boolean hidden = online != null && viewer != null && Arguments.onlinePlayer(viewer, target).isEmpty();
+            boolean named = viewer == null || PlayerNames.mayKnow(viewer, playerId);
             if (online != null && !hidden) {
                 withStoredFirstJoin(buildOnlineSnapshot(online)).thenAccept(snapshot -> future.complete(Optional.of(snapshot)));
                 return;
             }
             // Of somebody hidden the server itself would say "last seen now".
             CompletableFuture<Optional<PlayerSnapshot>> known = hidden
-                    ? CompletableFuture.completedFuture(Optional.empty())
+                    ? CompletableFuture.completedFuture(sessionTracker.before(playerId).map(before -> hiddenSnapshot(online, before)))
                     : scheduler.supplyAsync(() -> buildOfflineSnapshot(playerId));
             known.thenCompose(snapshot -> snapshot.isPresent()
                     ? withStoredFirstJoin(snapshot.get()).thenApply(Optional::of)
@@ -114,7 +148,7 @@ public final class PlayerService {
                 if (error != null) {
                     future.completeExceptionally(error);
                 } else {
-                    future.complete(snapshot);
+                    future.complete(named ? snapshot : snapshot.map(found -> found.withName(target.name())));
                 }
             });
         });
@@ -145,9 +179,7 @@ public final class PlayerService {
                 true,
                 firstPlayed > 0 ? Instant.ofEpochMilli(firstPlayed) : null,
                 Instant.now(),
-                // Despite its name, PLAY_ONE_MINUTE is tracked in ticks (1/20s),
-                // same unit as every other Bukkit tick-based statistic.
-                Duration.ofSeconds(player.getStatistic(Statistic.PLAY_ONE_MINUTE) / 20L),
+                playtime(player),
                 sessionTracker.sessionDuration(player.getUniqueId()).orElse(null),
                 location.getWorld() != null ? location.getWorld().getName() : null,
                 location.getX(),
@@ -179,8 +211,24 @@ public final class PlayerService {
                 offline.getName() != null ? offline.getName() : playerId.toString(),
                 firstPlayed > 0 ? Instant.ofEpochMilli(firstPlayed) : null,
                 lastSeen > 0 ? Instant.ofEpochMilli(lastSeen) : null,
-                Duration.ofSeconds(offline.getStatistic(Statistic.PLAY_ONE_MINUTE) / 20L),
+                playtime(offline),
                 respawn != null ? formatLocation(respawn) : null));
+    }
+
+    /** Somebody who is here, as the server would describe them if they were not. */
+    private static PlayerSnapshot hiddenSnapshot(Player player, PlayerSessionTracker.Before before) {
+        long firstPlayed = player.getFirstPlayed();
+        Location respawn = player.getRespawnLocation();
+        Instant firstJoin = firstPlayed > 0 ? Instant.ofEpochMilli(firstPlayed) : null;
+        return offlineSnapshot(player.getUniqueId(), PlayerNames.real(player),
+                firstJoin, before.seen() != null ? before.seen() : firstJoin, before.playtime(),
+                respawn != null ? formatLocation(respawn) : null);
+    }
+
+    static Duration playtime(OfflinePlayer player) {
+        // Despite its name, PLAY_ONE_MINUTE is tracked in ticks (1/20s),
+        // same unit as every other Bukkit tick-based statistic.
+        return Duration.ofSeconds(player.getStatistic(Statistic.PLAY_ONE_MINUTE) / 20L);
     }
 
     private static PlayerSnapshot storedSnapshot(PlayerProfile profile) {

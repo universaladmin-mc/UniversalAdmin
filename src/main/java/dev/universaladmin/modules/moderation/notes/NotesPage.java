@@ -85,7 +85,7 @@ public final class NotesPage extends AbstractListGuiPage<PlayerNote> {
         Player viewer = context.viewer();
         ConfirmationDialog.open(viewer, framework, messages, text("moderation.notes.gui.delete-title"),
                 List.of(Component.text(note.text(), NamedTextColor.GRAY)), ConfirmationDialog.DangerLevel.WARNING,
-                confirm -> GuiActions.runAndReport(actions, scheduler, messages, viewer, NoteActions.REMOVE, note.id(),
+                confirm -> GuiActions.runAndReport(actions, scheduler, messages, viewer, target, NoteActions.REMOVE, note.id(),
                         null, () -> this.open(viewer)),
                 GuiClickContext::back);
     }
@@ -98,7 +98,7 @@ public final class NotesPage extends AbstractListGuiPage<PlayerNote> {
                         this.open(viewer);
                         return;
                     }
-                    GuiActions.runAndReport(actions, scheduler, messages, viewer, NoteActions.ADD,
+                    GuiActions.runAndReport(actions, scheduler, messages, viewer, target, NoteActions.ADD,
                             new NoteActions.AddInput(target.id(), target.name(), typed), null, () -> this.open(viewer));
                 },
                 () -> this.open(viewer));

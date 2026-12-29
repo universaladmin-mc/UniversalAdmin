@@ -3,6 +3,8 @@ package dev.universaladmin.modules.network.command;
 import dev.universaladmin.command.AdminCommand;
 import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
+import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -123,7 +125,7 @@ public final class NetworkCommands {
                 return;
             }
             String name = invocation.args().get(0);
-            if (network.player(name).isPresent()) {
+            if (player(invocation, name).isPresent()) {
                 // Right away: somebody asking through RCON reads only what is said while the command runs.
                 answer(invocation, name);
                 return;
@@ -132,8 +134,14 @@ public final class NetworkCommands {
                     invocation.environment().scheduler().runOnMainThread(() -> answer(invocation, name)));
         }
 
+        /** Somebody the sender may know to be online, and by that name. */
+        private Optional<NetworkPlayer> player(CommandInvocation invocation, String name) {
+            return network.player(name).filter(player -> NetworkVisibility.canSee(invocation.sender(), network, player))
+                    .filter(player -> player.id() == null || !PlayerNames.hiddenFrom(invocation.sender(), new PlayerRef(player.id(), name)));
+        }
+
         private void answer(CommandInvocation invocation, String name) {
-            network.player(name).filter(player -> NetworkVisibility.canSee(invocation.sender(), network, player)).ifPresentOrElse(
+            player(invocation, name).ifPresentOrElse(
                     player -> invocation.reply(player.since() == null ? "network.find.found" : "network.find.found-since",
                             player.name(), player.server(), since(player.since())),
                     () -> invocation.reply("network.action.player-not-found", name));
