@@ -172,7 +172,9 @@ plus [gui-framework.md](gui-framework.md).
 
 - **Main menu:** declare it in the descriptor -
   `.menu(MyHomePage.ID, MyPermissions.VIEW).menuOrder(45)` - and register the
-  page with `context.registerPage(...)`. Add `menu.core.<module>.name` and
+  page with `context.registerPage(...)`. If parts of the page have permissions
+  of their own, use `.menuForAnyOf(MyHomePage.ID, first, others...)`, so that
+  whoever holds only one of them finds it. Add `menu.core.<module>.name` and
   `.description` to both language files for a translated button.
 - **Profile buttons:** implement `PlayerMenuEntry` and
   `context.registerPlayerMenuEntry(...)` - the Players module renders it on

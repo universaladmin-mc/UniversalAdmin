@@ -3,7 +3,7 @@
 import mineflayer from 'mineflayer'
 import nbt from 'prismarine-nbt'
 import { clickIn, plainText } from './component.mjs'
-import { clickAction, Form, Menu, windowClick } from './menu.mjs'
+import { Form, Menu, sendClickAction, windowClick } from './menu.mjs'
 import { appearsIn, t } from './texts.mjs'
 import { sleep, until } from './wait.mjs'
 
@@ -110,10 +110,7 @@ export class Player {
       .then(message => clickIn(message.component, text => appearsIn(expected, text)))
     if (click.action === 'run_command') return this.say(click.command ?? click.value)
     if (click.action !== 'custom') throw new Error(`A click on "${expected}" does ${JSON.stringify(click)}`)
-    const client = this.bot._client
-    // Paper knows the click by a UUID: four numbers in the packet, which the client library hands out as hex digits.
-    const uuid = click.payload.id.replaceAll('-', '').match(/.{8}/g).map(part => Number.parseInt(part, 16) | 0)
-    client.writeRaw(clickAction(client.version, click.id, nbt.comp({ id: nbt.intArray(uuid) })))
+    this.answer(click)
   }
 
   /**
@@ -136,6 +133,20 @@ export class Player {
   async offered (expected, { since = this.messages.length, timeout } = {}) {
     await this.sees(expected, { since, timeout })
     return commandsIn(this.messages.slice(since).find(message => message.component && appearsIn(expected, message.text)).component)
+  }
+
+  /** Waits like sees(), and clicks the button of that message that runs no command, such as [Undo]. */
+  async press (expected, { since = this.messages.length, timeout } = {}) {
+    await this.sees(expected, { since, timeout })
+    this.answer(this.messages.slice(since).filter(message => message.component && appearsIn(expected, message.text))
+      .flatMap(message => clicksIn(message.component)).find(click => click.action === 'custom'))
+  }
+
+  /** Tells the server that a text only it knows the meaning of was clicked. */
+  answer (click) {
+    // Paper knows the click by a UUID: four numbers in the packet, which the client library hands out as hex digits.
+    const uuid = click.payload.id.replaceAll('-', '').match(/.{8}/g).map(part => Number.parseInt(part, 16) | 0)
+    sendClickAction(this.bot._client, click.id, { id: nbt.intArray(uuid) })
   }
 
   /** The current end of the messages, to look only at later ones with sees() and saw(). */
@@ -301,8 +312,13 @@ export class Player {
 }
 
 function commandsIn (component) {
-  if (Array.isArray(component)) return component.flatMap(commandsIn)
+  return clicksIn(component).filter(click => click.action === 'run_command').map(click => click.command ?? click.value)
+}
+
+/** What the buttons of a message do, from left to right. */
+function clicksIn (component) {
+  if (Array.isArray(component)) return component.flatMap(clicksIn)
   if (!component || typeof component !== 'object') return []
   const click = component.click_event ?? component.clickEvent
-  return [...(click?.action === 'run_command' ? [click.command ?? click.value] : []), ...commandsIn(component.extra)]
+  return [...(click ? [click] : []), ...clicksIn(component.extra)]
 }

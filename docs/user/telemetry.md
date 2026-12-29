@@ -79,9 +79,8 @@ nothing more:
 Technically unavoidable, as with any HTTP request: the sending server's IP
 address is known to the receiving endpoint at the transport layer. It is
 **not part of the payload**, is not used as an identifier, and is not stored
-with a heartbeat - see "Open Items" below for what the service does with it. The
-request's
-`User-Agent` header repeats `pluginId` and says nothing else.
+with a heartbeat - see "Open Items" below for what the service does with it.
+The request's `User-Agent` header repeats `pluginId` and says nothing else.
 
 ### Official Extensions
 
@@ -215,7 +214,8 @@ Then `/admin reload` (or a server restart). With `enabled: false`:
 
 `telemetry.enabled` is read fresh from configuration on **every** heartbeat.
 An `/admin reload` with `enabled: false` stops statistics immediately, no
-restart needed.
+restart needed. If the server was started with them off, switching them on needs
+one.
 
 The full settings overview is in [configuration.md](configuration.md).
 
@@ -275,8 +275,9 @@ Stated honestly rather than claiming compliance:
   deletes an installation 90 days after its last one. The history consists of
   totals per plugin and hour, in which no single installation can be found.
   Addresses are not stored, and there is no access log. The service keeps them in
-  memory for a moment, so that nobody can flood it, and the web server in front
-  of it writes one into its error log if a request fails. The numbers are public:
+  memory for about a minute, so that nobody can flood it, and the web server in
+  front of it may write one into its error log if a request fails. The numbers are
+  public:
   [telemetry.0nicki.de](https://telemetry.0nicki.de/?plugin=universaladmin).
 - **Opt-in instead of opt-out** was deliberately not chosen - the default is
   `enabled: true`, so a fresh install reports to `nicki41-telemetry` unless

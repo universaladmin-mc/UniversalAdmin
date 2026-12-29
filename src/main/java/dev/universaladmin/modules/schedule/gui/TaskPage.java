@@ -1,7 +1,7 @@
 package dev.universaladmin.modules.schedule.gui;
 
 import dev.universaladmin.action.ActionId;
-import dev.universaladmin.action.ValidationError;
+import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiButton;
@@ -12,17 +12,18 @@ import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
+import dev.universaladmin.gui.GuiSwitch;
+import dev.universaladmin.gui.Question;
 import dev.universaladmin.modules.schedule.SchedulePermissions;
 import dev.universaladmin.modules.schedule.ScheduledTask;
 import dev.universaladmin.modules.schedule.TaskDraft;
 import dev.universaladmin.modules.schedule.TaskView;
 import dev.universaladmin.modules.schedule.action.ScheduleActions;
+import dev.universaladmin.schedule.TaskOutcome;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Consumer;
-import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -31,6 +32,8 @@ import org.bukkit.entity.Player;
 final class TaskPage extends AbstractGuiPage {
 
     private static final GuiPageId ID = GuiPageId.core("schedule.task");
+
+    private static final List<Duration> POSTPONE_BY = List.of(Duration.ofMinutes(30), Duration.ofHours(1));
 
     private final ScheduleGui gui;
     private final long taskId;
@@ -58,27 +61,23 @@ final class TaskPage extends AbstractGuiPage {
                 GuiItem.of(Material.CLOCK, text("schedule.gui.all-tasks")), ctx -> gui.openHome(ctx.viewer())), viewer);
         Optional<TaskView> found = gui.schedule().task(taskId);
         if (found.isEmpty()) {
-            context.view().place(GuiLayout.contentSlot(13), GuiItem.of(framework.icons().empty(), text("schedule.gui.gone")));
+            context.view().place(GuiLayout.CENTER_SLOT, nothingHere(text("schedule.gui.gone"), text("schedule.gui.gone-hint")));
             return;
         }
         TaskView view = found.get();
         ScheduledTask task = view.task();
         GuiRows.place(context.view(), viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("schedule.gui.row-info"), List.of(
-                GuiButton.display(GuiItem.of(view.kind() == null ? Material.BARRIER : view.kind().icon(), text("schedule.gui.info-what"), what(view))),
-                GuiButton.display(GuiItem.of(Material.CLOCK, text("schedule.gui.info-when"), when(view))),
-                GuiButton.display(GuiItem.of(Material.PAPER, text("schedule.gui.info-last"), runs(view))),
+                GuiButton.display(gui.fact(view.kind() == null ? Material.BARRIER : view.kind().icon(), "schedule.gui.info-what",
+                        "schedule.gui.what", gui.texts().summary(task), what(view))),
+                GuiButton.display(gui.fact(Material.CLOCK, "schedule.gui.info-when", "schedule.gui.when", gui.texts().plan(task.plan()), when(view))),
+                GuiButton.display(GuiItem.of(Material.PAPER, text(lastFailed(view) ? "schedule.gui.info-last-failed" : "schedule.gui.info-last"),
+                        runs(view))),
                 GuiButton.display(GuiItem.of(Material.NAME_TAG, text("schedule.gui.info-about"), about(task, viewer)))));
         if (!gui.mayUseServer(viewer, task.server())) {
             return;
         }
         GuiRows.place(context.view(), viewer, 1, 0, GuiGlass.LIME, text("schedule.gui.row-do"), actions(view, viewer));
-        if (view.kind() != null) {
-            GuiRows.place(context.view(), viewer, 2, 0, GuiGlass.BLUE, text("schedule.gui.row-change"), List.of(
-                    new GuiButton(GuiItem.of(Material.WRITABLE_BOOK, text("schedule.gui.edit-what"), List.of(text("schedule.gui.edit-what-hint"))),
-                            SchedulePermissions.MANAGE, ctx -> edit(ctx, task, forms -> forms.editTask(TaskDraft.of(task)))),
-                    new GuiButton(GuiItem.of(Material.CLOCK, text("schedule.gui.edit-when"), List.of(text("schedule.gui.edit-when-hint"))),
-                            SchedulePermissions.MANAGE, ctx -> edit(ctx, task, forms -> forms.editPlan(TaskDraft.of(task))))));
-        }
+        GuiRows.place(context.view(), viewer, 2, 0, GuiGlass.BLUE, text("schedule.gui.row-change"), changes(task, viewer));
         GuiRows.place(context.view(), viewer, 3, 0, GuiGlass.RED, text("schedule.gui.row-danger"), List.of(
                 new GuiButton(GuiItem.of(Material.BARRIER, text("schedule.gui.delete")), SchedulePermissions.MANAGE,
                         ctx -> confirmDelete(ctx, task))));
@@ -87,23 +86,17 @@ final class TaskPage extends AbstractGuiPage {
     // --- Information ------------------------------------------------------------------
 
     private List<Component> what(TaskView view) {
-        List<Component> lines = new ArrayList<>();
-        lines.add(text("schedule.gui.what", gui.texts().summary(view.task())));
-        if (view.kind() == null) {
-            lines.add(text("schedule.gui.unknown-1"));
-            lines.add(text("schedule.gui.unknown-2"));
-        } else {
-            lines.addAll(gui.texts().details(view.task()));
-        }
-        return lines;
+        return view.kind() == null ? List.of(text("schedule.gui.unknown")) : gui.texts().details(view.task());
     }
 
     private List<Component> when(TaskView view) {
-        List<Component> lines = new ArrayList<>();
-        lines.add(text("schedule.gui.when", gui.texts().plan(view.task().plan())));
-        lines.addAll(gui.state(view));
+        List<Component> lines = new ArrayList<>(gui.state(view));
         lines.add(text("schedule.gui.header-zone", gui.texts().clock(gui.schedule().now(), gui.schedule().zone()), gui.schedule().zone().getId()));
         return lines;
+    }
+
+    private static boolean lastFailed(TaskView view) {
+        return view.state().outcome() != null && view.state().outcome().status() == TaskOutcome.Status.FAILED;
     }
 
     private List<Component> runs(TaskView view) {
@@ -122,7 +115,7 @@ final class TaskPage extends AbstractGuiPage {
         if (gui.network().enabled()) {
             lines.add(task.server() == null ? text("schedule.gui.about-all-servers") : text("schedule.gui.about-server", task.server()));
         }
-        lines.addAll(gui.sharedHint(task.server()));
+        gui.sharedHint(task.server()).ifPresent(lines::add);
         if (gui.mayManage(viewer) && !gui.mayUseServer(viewer, task.server())) {
             lines.add(text("schedule.gui.about-not-yours-1"));
             lines.add(text("schedule.gui.about-not-yours-2", SchedulePermissions.NETWORK.value()));
@@ -132,29 +125,55 @@ final class TaskPage extends AbstractGuiPage {
 
     // --- What can be done ----------------------------------------------------------------
 
+    /** Each keeps its place. What does not work right now says why. */
     private List<GuiButton> actions(TaskView view, Player viewer) {
         ScheduledTask task = view.task();
         List<GuiButton> buttons = new ArrayList<>();
-        buttons.add(new GuiButton(task.enabled()
-                ? GuiItem.glass(GuiGlass.LIME, text("schedule.gui.is-on"), List.of(text("schedule.gui.is-on-hint")))
-                : GuiItem.glass(GuiGlass.RED, text("schedule.gui.is-off"), List.of(text("schedule.gui.is-off-hint"))),
-                SchedulePermissions.MANAGE, ctx -> run(ctx, task.enabled() ? ScheduleActions.DISABLE : ScheduleActions.ENABLE,
-                        ScheduleActions.TaskInput.of(task))));
-        if (view.here() && view.kind() != null && !view.countingDown() && !view.running()) {
-            buttons.add(new GuiButton(GuiItem.of(Material.LIME_DYE, text("schedule.gui.run"), here(task, runHint(view))),
-                    SchedulePermissions.MANAGE, ctx -> runNow(ctx, view)));
+        buttons.add(onOff(task, viewer));
+        if (mayDoIt(task, viewer)) {
+            GuiButton run = new GuiButton(GuiItem.of(Material.LIME_DYE, text("schedule.gui.run"), here(task, runHint(view))),
+                    SchedulePermissions.MANAGE, ctx -> runNow(ctx, view));
+            buttons.add(gui.whyNotStart(view).or(() -> gui.refusal(viewer, task).map(gui::error)).map(run::unavailable).orElse(run));
         }
-        if (view.countingDown() || view.next() != null) {
-            buttons.add(new GuiButton(GuiItem.of(Material.FEATHER,
-                    text(view.countingDown() ? "schedule.gui.call-off" : "schedule.gui.skip"), here(task, text("schedule.gui.skip-hint"))),
-                    SchedulePermissions.MANAGE, ctx -> run(ctx, ScheduleActions.SKIP,
-                            new ScheduleActions.SkipInput(task.id(), task.name(), view.nextRun()))));
-            if (view.kind() != null && gui.rules().checkPermissions(view.kind(), task.options(), task.server(), node -> viewer.hasPermission(node.value())).isEmpty()) {
-                buttons.add(postpone(view, Duration.ofMinutes(30)));
-                buttons.add(postpone(view, Duration.ofHours(1)));
+        Optional<Component> noNextRun = gui.whyNoNextRun(view);
+        GuiButton skip = new GuiButton(GuiItem.of(Material.FEATHER,
+                text(view.countingDown() ? "schedule.gui.call-off" : "schedule.gui.skip"), here(task, text("schedule.gui.skip-hint"))),
+                SchedulePermissions.MANAGE, ctx -> skip(ctx, view));
+        buttons.add(noNextRun.map(skip::unavailable).orElse(skip));
+        if (mayDoIt(task, viewer)) {
+            for (Duration by : POSTPONE_BY) {
+                GuiButton postpone = postpone(view, by);
+                buttons.add(noNextRun.map(postpone::unavailable).orElse(postpone));
             }
         }
         return buttons;
+    }
+
+    /** Whether they hold the permission for what the task does; it may still be impossible at the moment. */
+    private boolean mayDoIt(ScheduledTask task, Player viewer) {
+        return gui.refusal(viewer, task).filter(refusal -> refusal.reason() == ActionResult.FailureReason.NOT_PERMITTED).isEmpty();
+    }
+
+    private GuiButton onOff(ScheduledTask task, Player viewer) {
+        boolean on = task.enabled();
+        if (gui.mayManage(viewer) && !gui.mayToggle(viewer, task)) {
+            return GuiButton.display(GuiSwitch.item(messages, on, text("schedule.gui.switch"),
+                    gui.refusal(viewer, task).map(gui::error).map(List::of).orElse(List.of())));
+        }
+        return new GuiButton(GuiSwitch.item(messages, on, text("schedule.gui.switch"), List.of(text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"))),
+                SchedulePermissions.MANAGE, ctx -> gui.toggle(ctx.viewer(), task, () -> this.open(ctx.viewer())));
+    }
+
+    private List<GuiButton> changes(ScheduledTask task, Player viewer) {
+        if (!mayDoIt(task, viewer)) {
+            return List.of();
+        }
+        GuiButton what = new GuiButton(GuiItem.of(Material.WRITABLE_BOOK, text("schedule.gui.edit-what"), List.of(text("schedule.gui.edit-what-hint"))),
+                SchedulePermissions.MANAGE, ctx -> new TaskForms(gui, ctx.viewer(), task.id()).editTask(TaskDraft.of(task)));
+        GuiButton when = new GuiButton(GuiItem.of(Material.CLOCK, text("schedule.gui.edit-when"), List.of(text("schedule.gui.edit-when-hint"))),
+                SchedulePermissions.MANAGE, ctx -> new TaskForms(gui, ctx.viewer(), task.id()).editPlan(TaskDraft.of(task)));
+        Optional<Component> impossible = gui.refusal(viewer, task).map(gui::error);
+        return List.of(impossible.map(what::unavailable).orElse(what), impossible.map(when::unavailable).orElse(when));
     }
 
     /** Runs are the business of each server: one of a task for all of them is started, skipped or moved here only. */
@@ -183,32 +202,38 @@ final class TaskPage extends AbstractGuiPage {
             run(ctx, ScheduleActions.RUN, ScheduleActions.RunInput.byHand(task));
             return;
         }
-        ConfirmationDialog.open(ctx.viewer(), framework, messages, text("schedule.gui.run-title", task.name()),
-                Stream.concat(Stream.of(text("schedule.gui.what", gui.texts().summary(task))), here(task, runHint(view)).stream()).toList(),
-                ConfirmationDialog.DangerLevel.WARNING,
-                confirm -> {
-                    // Not after the run: a backup takes minutes, and the question would stay open all the time.
-                    this.open(confirm.viewer());
-                    run(confirm, ScheduleActions.RUN, ScheduleActions.RunInput.byHand(task));
-                }, GuiClickContext::back);
+        ConfirmationDialog.Builder question = ConfirmationDialog.ask(text("schedule.gui.run-title", task.name()))
+                .icon(view.kind().icon()).confirmLabel(text("schedule.gui.run"))
+                .line(text("schedule.gui.what", gui.texts().summary(task)));
+        here(task, runHint(view)).forEach(question::line);
+        Question.ask(ctx.viewer(), framework, messages, gui.settings(), question, () -> {
+            // Not after the run: a backup takes minutes, and the question would stay open all the time.
+            this.open(ctx.viewer());
+            run(ctx, ScheduleActions.RUN, ScheduleActions.RunInput.byHand(task));
+        });
     }
 
-    private void edit(GuiClickContext ctx, ScheduledTask task, Consumer<TaskForms> open) {
-        Optional<ValidationError> refusal = gui.rules().checkUse(task.kind(), task.options(), task.server(), node -> ctx.viewer().hasPermission(node.value()));
-        if (refusal.isPresent()) {
-            ctx.viewer().sendMessage(gui.error(refusal.get()));
+    /** Stopping a countdown is urgent and harmless. A run that is left out does not come back, so that is asked first. */
+    private void skip(GuiClickContext ctx, TaskView view) {
+        ScheduledTask task = view.task();
+        Runnable skip = () -> run(ctx, ScheduleActions.SKIP, new ScheduleActions.SkipInput(task.id(), task.name(), view.nextRun()));
+        if (view.countingDown()) {
+            skip.run();
             return;
         }
-        open.accept(new TaskForms(gui, ctx.viewer(), task.id()));
+        ConfirmationDialog.Builder question = ConfirmationDialog.ask(text("schedule.gui.skip-title", task.name()))
+                .icon(Material.FEATHER).confirmLabel(text("schedule.gui.skip"));
+        here(task, text("schedule.gui.skip-line", gui.texts().moment(view.next(), gui.schedule().now(), gui.schedule().zone())))
+                .forEach(question::line);
+        Question.ask(ctx.viewer(), framework, messages, gui.settings(), question, skip);
     }
 
     private void confirmDelete(GuiClickContext ctx, ScheduledTask task) {
-        ConfirmationDialog.open(ctx.viewer(), framework, messages, text("schedule.gui.delete-title", task.name()),
-                List.of(text("schedule.gui.when", gui.texts().plan(task.plan())), text("schedule.gui.delete-hint")),
-                ConfirmationDialog.DangerLevel.DANGEROUS,
-                confirm -> gui.run(confirm.viewer(), ScheduleActions.DELETE, ScheduleActions.TaskInput.of(task),
-                        () -> gui.openHome(confirm.viewer())),
-                GuiClickContext::back);
+        ConfirmationDialog.ask(text("schedule.gui.delete-title", task.name()))
+                .line(text("schedule.gui.when", gui.texts().plan(task.plan()))).line(text("schedule.gui.delete-hint"))
+                .danger(ConfirmationDialog.DangerLevel.DANGEROUS).confirmLabel(text("schedule.gui.delete"))
+                .open(ctx.viewer(), framework, messages, confirm -> gui.run(confirm.viewer(), ScheduleActions.DELETE,
+                        ScheduleActions.TaskInput.of(task), () -> gui.openHome(confirm.viewer())));
     }
 
     private <I> void run(GuiClickContext ctx, ActionId action, I input) {

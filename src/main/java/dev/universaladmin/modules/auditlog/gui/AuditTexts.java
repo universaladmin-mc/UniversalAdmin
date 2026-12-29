@@ -3,12 +3,15 @@ package dev.universaladmin.modules.auditlog.gui;
 import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.audit.AuditEvent;
+import dev.universaladmin.gui.GuiSwitch;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.settings.SettingTexts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -36,21 +39,22 @@ public final class AuditTexts {
     /** Last parts of a text key that say nothing about what it names. */
     private static final Set<String> GENERIC = Set.of("name", "title", "label", "text");
 
-    /** Longer lines of a value are broken. */
-    private static final int LINE = 60;
-
     private AuditTexts() {
     }
 
+    /** With "on" or "off" behind it if the action was a switch and the entry knows which way it went. */
     public static Component title(MessageService messages, AuditEvent event) {
         MessageKey key = MessageKey.of(base(event) + ".title");
-        return messages.has(key) ? ComponentMessages.render(messages.get(key)) : Component.text(event.type().toString());
+        Component title = !messages.has(key) ? Component.text(event.type().toString())
+                : PLACEHOLDER.matcher(messages.get(key)).find() ? filled(messages, key, event).orElseGet(() -> Component.text(event.type().toString()))
+                : ComponentMessages.render(messages.get(key));
+        return switched(messages, event).isPresent() ? GuiSwitch.name(messages, "on".equals(state(event)), title) : title;
     }
 
     public static Component sentence(MessageService messages, AuditEvent event) {
-        Component about = filled(messages, event, ".text-number");
-        if (about != null) {
-            return about;
+        Optional<Component> about = filled(messages, MessageKey.of(base(event) + ".text-number"), event);
+        if (about.isPresent()) {
+            return about.get();
         }
         Component sentence = withoutNumber(messages, event);
         Object number = event.metadata().get(AuditDetails.NUMBER);
@@ -62,47 +66,40 @@ public final class AuditTexts {
     }
 
     private static Component withoutNumber(MessageService messages, AuditEvent event) {
-        Component sentence = filled(messages, event, ".text");
-        return sentence != null ? sentence : Component.text(event.actor().displayName() + ": " + event.summary());
+        MessageKey key = switched(messages, event).orElseGet(() -> MessageKey.of(base(event) + ".text"));
+        return filled(messages, key, event).orElseGet(() -> Component.text(event.actor().displayName() + ": " + event.summary()));
     }
 
-    /** The sentence below {@code suffix} with the entry's values, {@code null} if there is none or it needs one the entry does not have. */
-    private static Component filled(MessageService messages, AuditEvent event, String suffix) {
-        MessageKey key = MessageKey.of(base(event) + suffix);
+    /** The text with who, whom and the entry's values in it - empty if there is no such text or a value is missing. */
+    private static Optional<Component> filled(MessageService messages, MessageKey key, AuditEvent event) {
         if (!messages.has(key)) {
-            return null;
+            return Optional.empty();
         }
         List<Object> args = new ArrayList<>();
         args.add(event.actor().displayName());
         args.add(event.target() == null ? null : event.target().displayName());
         for (int i = 0; event.metadata().containsKey(ActionExecutor.AUDIT_ARG_PREFIX + i); i++) {
-            args.add(arg(messages, String.valueOf(event.metadata().get(ActionExecutor.AUDIT_ARG_PREFIX + i))));
+            args.add(arg(messages, event, String.valueOf(event.metadata().get(ActionExecutor.AUDIT_ARG_PREFIX + i))));
         }
-        return fits(messages.get(key), args) ? ComponentMessages.render(messages.get(key, args.toArray())) : null;
+        return fits(messages.get(key), args) ? Optional.of(ComponentMessages.render(messages.get(key, args.toArray()))) : Optional.empty();
     }
 
-    /**
-     * A stored value as lines of an item's description, with its own line
-     * breaks. What was planned can be twenty commands long.
-     */
-    static List<String> lines(String value) {
-        List<String> lines = new ArrayList<>();
-        for (String part : value.split("\\R")) {
-            String rest = part;
-            while (rest.length() > LINE) {
-                int space = rest.lastIndexOf(' ', LINE);
-                int end = space <= 0 ? LINE : space;
-                lines.add(rest.substring(0, end));
-                rest = rest.substring(end).stripLeading();
-            }
-            lines.add(rest);
-        }
-        return lines;
+    /** The sentence that says which way it was switched: {@code .text-on} or {@code .text-off}. */
+    private static Optional<MessageKey> switched(MessageService messages, AuditEvent event) {
+        String state = state(event);
+        return Optional.ofNullable(state).map(now -> MessageKey.of(base(event) + ".text-" + now)).filter(messages::has);
     }
 
-    /** Whether the stored metadata key is one of the sentence's values - not shown again among the details. */
+    /** {@code on}, {@code off}, or {@code null} if the action switched nothing or the entry is from before 2.5. */
+    private static String state(AuditEvent event) {
+        Object state = event.metadata().get(ActionExecutor.AUDIT_STATE);
+        return "on".equals(state) || "off".equals(state) ? state.toString() : null;
+    }
+
+    /** Whether the sentence says it already - then it is not shown again among the details. */
     static boolean isArg(String metadataKey) {
-        return metadataKey.startsWith(ActionExecutor.AUDIT_ARG_PREFIX) || metadataKey.equals(AuditDetails.NUMBER);
+        return metadataKey.startsWith(ActionExecutor.AUDIT_ARG_PREFIX) || metadataKey.equals(ActionExecutor.AUDIT_STATE)
+                || metadataKey.equals(AuditDetails.NUMBER);
     }
 
     private static String base(AuditEvent event) {
@@ -119,6 +116,12 @@ public final class AuditTexts {
             }
         }
         return true;
+    }
+
+    private static Object arg(MessageService messages, AuditEvent event, String value) {
+        // A setting is stored by its path, which is what it is called in config.yml - not in the menu.
+        boolean setting = event.target() != null && AuditValues.SETTING.equals(event.target().type()) && value.equals(event.target().id());
+        return setting ? SettingTexts.name(messages, value) : arg(messages, value);
     }
 
     /** {@code lang:<key>} becomes the client's translation, {@code text:<key>} a text from the language files. */

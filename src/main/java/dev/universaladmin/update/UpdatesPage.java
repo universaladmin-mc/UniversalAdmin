@@ -12,13 +12,13 @@ import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiPageId;
+import dev.universaladmin.gui.Question;
 import dev.universaladmin.gui.TextLines;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.scheduler.TaskScheduler;
-import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
 import java.util.ArrayList;
 import java.util.List;
@@ -82,9 +82,8 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
         }
         UpdateEntry entry = row.entry();
         List<Component> lore = new ArrayList<>();
-        lore.add(text("update.gui.installed", entry.installed()));
-        if (entry.status() != UpdateEntry.Status.CURRENT && entry.release() != null) {
-            lore.add(text("update.gui.newest", entry.newest()));
+        if (entry.status() != UpdateEntry.Status.CURRENT && entry.status() != UpdateEntry.Status.AVAILABLE) {
+            lore.add(text("update.gui.installed", entry.installed()));
         }
         if (entry.newMajor()) {
             lore.add(text("update.gui.major"));
@@ -102,10 +101,7 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
             lore.addAll(stops(row.list().stopped()));
         }
         GuiGlass colour = switch (entry.status()) {
-            case CURRENT -> {
-                lore.add(text("update.gui.current"));
-                yield GuiGlass.LIME;
-            }
+            case CURRENT -> GuiGlass.LIME;
             case AVAILABLE -> {
                 lore.add(text(entry.withCore() ? "update.gui.click-install-both" : "update.gui.click-install"));
                 yield GuiGlass.YELLOW;
@@ -114,21 +110,26 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
                 lore.add(text("update.gui.waiting"));
                 yield GuiGlass.LIGHT_BLUE;
             }
-            case BLOCKED -> {
-                lore.add(text("update.gui.blocked"));
-                lore.addAll(reason(entry));
-                yield GuiGlass.RED;
-            }
-            case UNKNOWN -> {
-                lore.add(text("update.gui.unknown"));
+            case BLOCKED, UNKNOWN -> {
                 lore.addAll(reason(entry));
                 yield GuiGlass.RED;
             }
         };
         if (hasNews(entry)) {
-            lore.add(text("update.gui.click-notes"));
+            lore.add(text(entry.status() == UpdateEntry.Status.AVAILABLE ? "update.gui.right-click-notes" : "update.gui.click-notes"));
         }
-        return GuiItem.glass(colour, text("update.gui.name", entry.name()), lore);
+        return GuiItem.glass(colour, name(entry), lore);
+    }
+
+    /** The state is in the name, where it is read without hovering over every pane and without telling colours apart. */
+    Component name(UpdateEntry entry) {
+        return text(switch (entry.status()) {
+            case CURRENT -> "update.gui.name-current";
+            case AVAILABLE -> "update.gui.name-available";
+            case WAITING -> "update.gui.name-waiting";
+            case BLOCKED -> "update.gui.name-blocked";
+            case UNKNOWN -> "update.gui.name-unknown";
+        }, entry.name(), entry.installed(), entry.newest());
     }
 
     /** What the new UniversalAdmin would switch off, two lines each. */
@@ -163,13 +164,16 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
         Player viewer = context.viewer();
         UpdateEntry entry = row.entry();
         if (entry == null) {
-            confirm(viewer, null, changes(row));
-        } else if (context.clickType() == GuiClickType.RIGHT) {
-            if (hasNews(entry)) {
-                viewer.sendMessage(text("update.gui.notes", entry.name(), entry.newest(), entry.releaseNotes().orElseThrow()));
-            }
-        } else if (entry.status() == UpdateEntry.Status.AVAILABLE) {
-            confirm(viewer, entry.name(), changes(row));
+            confirm(viewer, row);
+            return;
+        }
+        // Also with a left click: not everybody has a right one, and the link is worth reading before the question is answered.
+        if (hasNews(entry)) {
+            viewer.sendMessage(text("update.gui.notes", entry.name(), entry.newest(), entry.releaseNotes().orElseThrow()));
+        }
+        boolean onlyNotes = context.clickType() == GuiClickType.RIGHT || context.clickType() == GuiClickType.SHIFT_RIGHT;
+        if (!onlyNotes && entry.status() == UpdateEntry.Status.AVAILABLE) {
+            confirm(viewer, row);
         }
     }
 
@@ -196,15 +200,19 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
         return text(entry.newMajor() ? "update.gui.change-major" : "update.gui.change", entry.name(), entry.installed(), entry.newest());
     }
 
-    private void confirm(Player viewer, String plugin, List<Component> changes) {
-        if (!settings.get(CoreSettings.GUI_CONFIRMATIONS)) {
-            install(viewer, plugin);
-            return;
+    private void confirm(Player viewer, Row row) {
+        String plugin = row.entry() == null ? null : row.entry().name();
+        ConfirmationDialog.Builder question = ConfirmationDialog
+                .ask(plugin == null ? text("update.gui.confirm-all") : text("update.gui.confirm", plugin))
+                .icon(Material.NETHER_STAR)
+                .danger(ConfirmationDialog.DangerLevel.WARNING)
+                .confirmLabel(plugin == null ? text("update.gui.all", row.list().installable().size()) : text("update.gui.install", plugin));
+        changes(row).forEach(question::line);
+        if (row.entry() != null && hasNews(row.entry())) {
+            question.line(text("update.gui.notes-in-chat"));
         }
-        List<Component> description = new ArrayList<>(changes);
-        description.add(text("update.gui.all-lore"));
-        ConfirmationDialog.open(viewer, framework, messages, text("update.gui.confirm"), description,
-                ConfirmationDialog.DangerLevel.WARNING, confirmed -> install(viewer, plugin), GuiClickContext::back);
+        question.line(text("update.gui.all-lore"));
+        Question.ask(viewer, framework, messages, settings, question, () -> install(viewer, plugin));
     }
 
     /** A new release or an old list changes what is on this page, so it is opened again whatever comes back. */

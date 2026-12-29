@@ -41,11 +41,12 @@ public final class SelectionDialog {
             Function<T, GuiItem> renderer,
             BiConsumer<GuiClickContext, T> onSelect) {
         GuiSession session = framework.sessions().sessionFor(viewer.getUniqueId());
+        GuiPageId callerId = ConfirmationDialog.callerId(viewer);
         Runnable backToCaller = ConfirmationDialog.callerReopener(viewer);
         if (backToCaller != null) {
             session.pushHistory(backToCaller);
         }
-        GuiPage dialog = new SelectionPage<>(framework, messages, scheduler, title, options, renderer,
+        GuiPage dialog = new SelectionPage<>(framework, messages, scheduler, callerId, title, options, renderer,
                 leaving(session, backToCaller, onSelect));
         dialog.open(viewer);
     }
@@ -63,6 +64,7 @@ public final class SelectionDialog {
 
     private static final class SelectionPage<T> extends AbstractListGuiPage<T> {
 
+        private final GuiPageId callerId;
         private final Component title;
         private final List<T> options;
         private final Function<T, GuiItem> renderer;
@@ -72,11 +74,13 @@ public final class SelectionDialog {
                 GuiFramework framework,
                 MessageService messages,
                 TaskScheduler scheduler,
+                GuiPageId callerId,
                 Component title,
                 List<T> options,
                 Function<T, GuiItem> renderer,
                 BiConsumer<GuiClickContext, T> onSelect) {
             super(GuiPageId.core("internal.selection"), framework, messages, scheduler);
+            this.callerId = callerId;
             this.title = title;
             this.options = List.copyOf(options);
             this.renderer = renderer;
@@ -86,6 +90,16 @@ public final class SelectionDialog {
         @Override
         protected Component title(Player viewer) {
             return title;
+        }
+
+        @Override
+        protected GuiGlass accent() {
+            return callerId == null ? super.accent() : framework.style().accent(callerId);
+        }
+
+        @Override
+        protected GuiItem header(Player viewer) {
+            return callerId == null ? super.header(viewer) : GuiItem.of(framework.style().icon(callerId), title);
         }
 
         @Override

@@ -7,9 +7,56 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+### Added
+
+- **Updates with a look first.** `/admin update` shows the installed and the newest
+  version of UniversalAdmin and of every extension, with a link to what is new, and
+  installs nothing yet. **[Install all]** or **[Only this one]** does, in the console
+  `/admin update confirm` or `/admin update confirm <plugin>`. There is a page for it,
+  too: `/admin` → Server → Updates. See [Updating](docs/user/installation.md#updating).
+- The list says beforehand what would go wrong: a new major version, an extension
+  that needs a newer UniversalAdmin (the two are then installed together), and an
+  official extension that would not run any more with the new UniversalAdmin.
+- An official extension that switched itself off at the start is in the list as well
+  and can be updated there. The log says what it is missing.
+- **Anonymous usage statistics count the official extensions, too**, with the same few
+  values as UniversalAdmin and a random id of its own for each. The same switch,
+  `telemetry.enabled: false`, turns all of it off. What is sent, and what this cannot
+  hide, is in [Usage statistics](docs/user/telemetry.md#official-extensions).
+
+### Changed
+
+- `/admin update` no longer installs right away. If you have it in a script, use
+  `update.auto-download`: the console has to look before it may confirm.
+- The audit log says which versions were installed, which could not be and why, and
+  what `update.auto-download` downloaded.
+- An update whose jar says another version than its release is refused. It would have
+  been offered again after every restart.
+
+### Fixed
+
+- If the server was stopped in the middle of a download, it could install the unfinished
+  file, called `update-<number>.jar.tmp`, next to the old jar. Downloads are written to
+  a place of their own now, and leftovers are removed at the next start.
+- With `settings.update-folder: ''` in `bukkit.yml`, an update replaced the jar that
+  was running. It is refused now, because the server does not install updates then.
+- With another name in `settings.update-folder`, the log still said `plugins/update/`.
+- With a second jar of the same plugin in the update folder, the server installed one
+  now and the other one restart later. An update waits now until you have moved yours.
+- A download that stalls ends after ten minutes instead of never, and files of an
+  absurd size are not read into the memory.
+- A version such as "3" is understood as 3.0.0. Before, any other version was taken for
+  a newer one.
+
+### For extension developers
+
+- A release with the file `needs-universaladmin-<version>.txt` is only installed with or
+  after that UniversalAdmin. The version in your `plugin.yml` has to be that of the
+  release. See [Writing an extension](docs/extensions/getting-started.md).
+
 ## [2.5.0] - 2026-12-29
 
-There is a doctor in the house.
+There is a doctor in the house, and every menu says what it does.
 
 ### Added
 
@@ -52,10 +99,33 @@ There is a doctor in the house.
   example reports, punishments, performance, updates or scheduled tasks.
   Everything stays on until you switch it off. See
   [Alerts for staff](docs/user/alerts.md).
-- A server without a proxy shows maintenance in the server list: its message,
-  and "Maintenance" instead of the player count. Off with
+- A server without a proxy shows maintenance in the server list: the message
+  you have set for it, and "Maintenance" instead of the player count. Off with
   `maintenance.show-in-server-list: false`. See
   [Maintenance mode](docs/user/modules/server.md#maintenance-mode).
+- **Punishments are found again**: one list with a filter and a search for a
+  player, a reason or a number, back to the very first one. See
+  [The punishment list](docs/user/modules/moderation.md#the-punishment-list).
+- The audit log goes back to its first entry, too, with one filter for who, whom,
+  what and when.
+- **Reports**: write comments for each other, give a report to somebody or put it
+  back. The page of a report shows what is in force against the player, and
+  after closing one the next open report comes. See
+  [For staff](docs/user/modules/reports.md#for-staff).
+- **Entities**: where the most of them are, a click takes you there, and items,
+  monsters, animals and empty minecarts can be cleared separately. The staff
+  ranks admin and owner may teleport there from `ranks.rights-version: "2.5"`
+  on. See [Entities](docs/user/modules/performance.md#entities).
+- **Try a text** on the chat protection page says what would happen to it,
+  without anybody being punished.
+- Restart now or in 1, 5 or 10 minutes, with a reason players can read below the
+  countdown. The form says when your server has no restart script and would
+  stay off.
+- The audit log can record commands of the game that hand out power or things,
+  such as `/op`, `/give` or `/gamemode`, when staff type them:
+  `audit.staff-commands`, on for a new server, off after an update.
+- The main menu searches for a player, and **Staff & rights** there says what each
+  rank may do and how to give it.
 - **New official extensions**, to download from GitHub:
   [Vault](docs/extensions/vault.md) (a player's money and group on the profile, and changing it),
   [MiniMOTD](docs/extensions/minimotd.md) (your own maintenance text in the server list),
@@ -64,6 +134,24 @@ There is a doctor in the house.
 
 ### Changed
 
+- **Every menu was reworked.** A button keeps its place, and if it does not work
+  right now it is grey and says why. What is on says so and glints. Numbers and
+  states are in the name of a button, what a click does is below it, and an
+  empty page says what would be there.
+- **One form punishes**: kind, reason and duration together, nothing chosen
+  beforehand. What does not fit is said in the form, and what you typed stays.
+- The profile and the page of a report have what you need first: what is in
+  force, punish, help, go there.
+- Clicks with a big effect ask first and say what will happen. Many others can
+  be taken back with **[Undo]** in the chat.
+- Settings are sorted by topic and have names instead of paths. What waits for a
+  restart is listed.
+- A report about yourself has to be handled by somebody else. Owners and
+  operators are excepted.
+- The IP address of a player is one click further, no longer on the profile for
+  everybody who looks over your shoulder.
+- One permission of a module is enough for its page in the main menu, which then
+  shows that part only.
 - A performance alert that nobody receives is written to the console.
 
 ### Fixed
@@ -111,6 +199,13 @@ There is a doctor in the house.
 - `/staff` right after joining on a slow database said staff mode was "still
   switching"; now it says that your inventory is still being checked. The same
   goes for `/admin staff recover`.
+- A button of an extension that fails no longer takes the whole profile or main
+  menu away. It is grey, and the reason is in the log once.
+- Icons no longer show the game's own lines, such as "6 Attack Damage", and
+  titles can be read on the chest.
+- Forms had two **Cancel** buttons.
+- Removing a kind of entity keeps minecarts and boats with anybody in them, for
+  example a villager, not only those with a monster.
 - The punishment list showed the address of imported IP bans to staff without
   `universaladmin.players.ip`.
 
@@ -123,6 +218,14 @@ There is a doctor in the house.
   `/admin alerts`, see
   [the example](docs/extensions/getting-started.md#9-example-an-alert-with-a-switch).
   `UniversalAdmin#alerts` (`StaffAlerts`) answers who gets which alert.
+- Menus of extensions get the new look without a change: wrapped lines, readable
+  titles, icons without the game's lines. New for them: `GuiButton#unavailable`
+  (grey, with the reason), `GuiSwitch` (on and off), `ConfirmationDialog.ask`,
+  `AbstractGuiPage#nothingHere` and `AbstractListGuiPage#emptyItem`,
+  `GuiRows#label`, `GuiLore`, `PlayerMenuEntry#detailedIcon` for a number that is
+  looked up, and `ModuleDescriptor.Builder#menuForAnyOf`. The rules behind it
+  are in
+  [ADR 0037](docs/architecture/decisions/0037-menus-that-answer.md).
 - `SettingsService#waitingForRestart`: the settings that were changed but only
   apply after a restart.
 - `ComponentMessages#renderScreen` for texts on a disconnect screen,

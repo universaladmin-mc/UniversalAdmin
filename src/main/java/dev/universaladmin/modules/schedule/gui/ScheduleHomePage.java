@@ -12,7 +12,6 @@ import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.Pagination;
 import dev.universaladmin.modules.schedule.SchedulePermissions;
 import dev.universaladmin.modules.schedule.TaskView;
-import dev.universaladmin.modules.schedule.action.ScheduleActions;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
@@ -60,7 +59,7 @@ public final class ScheduleHomePage extends AbstractGuiPage {
         GuiView view = context.view();
         Player viewer = context.viewer();
         if (!gui.schedule().loaded()) {
-            view.place(GuiLayout.contentSlot(13), GuiItem.of(framework.icons().empty(), text("schedule.gui.loading")));
+            view.place(GuiLayout.CENTER_SLOT, GuiItem.of(framework.icons().loading(), text("schedule.gui.loading")));
             return;
         }
         view.place(GuiLayout.TOOL_LEFT_1, new GuiButton(
@@ -82,9 +81,12 @@ public final class ScheduleHomePage extends AbstractGuiPage {
     }
 
     private void renderEmpty(GuiView view, Player viewer) {
-        view.place(GuiLayout.contentSlot(4), GuiItem.of(framework.icons().empty(), text("schedule.gui.empty"),
-                List.of(text("schedule.gui.empty-hint"))));
         List<GuiButton> suggestions = Suggestion.buttons(gui, viewer);
+        if (suggestions.isEmpty()) {
+            view.place(GuiLayout.CENTER_SLOT, nothingHere(text("schedule.gui.empty"), text("schedule.gui.empty-hint-view")));
+            return;
+        }
+        view.place(GuiLayout.contentSlot(4), nothingHere(text("schedule.gui.empty"), text("schedule.gui.empty-hint")));
         int first = 22 - (suggestions.size() - 1);
         for (int i = 0; i < suggestions.size(); i++) {
             view.place(GuiLayout.contentSlot(first + 2 * i), suggestions.get(i), viewer);
@@ -92,24 +94,24 @@ public final class ScheduleHomePage extends AbstractGuiPage {
     }
 
     private GuiButton entry(TaskView task, Player viewer) {
-        boolean manage = gui.mayManage(viewer) && gui.mayUseServer(viewer, task.task().server());
+        boolean toggle = gui.mayToggle(viewer, task.task());
         List<Component> lore = new ArrayList<>();
         lore.add(text("schedule.gui.when", gui.texts().plan(task.task().plan())));
         lore.addAll(gui.status(task));
         lore.add(Component.empty());
-        lore.add(text("schedule.gui.click-open"));
-        if (manage) {
+        lore.add(text("gui.hint.open"));
+        if (toggle) {
             lore.add(text(task.task().enabled() ? "schedule.gui.click-off" : "schedule.gui.click-on"));
         }
         Component name = text(task.task().enabled() ? "schedule.gui.entry-on" : "schedule.gui.entry-off", task.task().name());
         Material icon = task.kind() == null ? Material.BARRIER : task.task().enabled() ? task.kind().icon() : Material.GRAY_DYE;
-        return new GuiButton(GuiItem.of(icon, name, lore), SchedulePermissions.VIEW, ctx -> click(ctx, task, manage));
+        return new GuiButton(GuiItem.of(icon, name, lore), SchedulePermissions.VIEW, ctx -> click(ctx, task, toggle));
     }
 
-    private void click(GuiClickContext ctx, TaskView task, boolean manage) {
-        if (manage && (ctx.clickType() == GuiClickType.RIGHT || ctx.clickType() == GuiClickType.SHIFT_RIGHT)) {
-            gui.run(ctx.viewer(), task.task().enabled() ? ScheduleActions.DISABLE : ScheduleActions.ENABLE,
-                    ScheduleActions.TaskInput.of(task.task()), () -> this.open(ctx.viewer()));
+    /** The right click is a shortcut: the page of the task has the same switch. */
+    private void click(GuiClickContext ctx, TaskView task, boolean toggle) {
+        if (toggle && (ctx.clickType() == GuiClickType.RIGHT || ctx.clickType() == GuiClickType.SHIFT_RIGHT)) {
+            gui.toggle(ctx.viewer(), task.task(), () -> this.open(ctx.viewer()));
             return;
         }
         ctx.open(new TaskPage(gui, task.task().id()));

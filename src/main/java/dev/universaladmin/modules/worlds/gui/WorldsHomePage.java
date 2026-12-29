@@ -59,7 +59,7 @@ public final class WorldsHomePage extends AbstractGuiPage {
         List<World> worlds = Bukkit.getWorlds();
 
         if (worlds.isEmpty()) {
-            view.place(GuiLayout.contentSlot(GuiLayout.contentSize() / 2), GuiItem.of(framework.icons().empty(), text("gui.empty")));
+            view.place(GuiLayout.CENTER_SLOT, GuiItem.of(framework.icons().empty(), text("gui.empty")));
             return;
         }
 

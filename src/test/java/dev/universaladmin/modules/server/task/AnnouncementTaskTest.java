@@ -131,7 +131,7 @@ class AnnouncementTaskTest {
         TaskOptions options = task.read(GuiForm.Response.of(Map.of("channel", "actionbar", "texts", "one\n\ntwo", "order", "in-turn",
                 "min_players", 4f, "sound", "keep")));
 
-        assertEquals("Message in the action bar (2 text(s))", task.summary(options));
+        assertEquals("Message in the action bar (texts: 2)", task.summary(options));
         assertEquals(4, options.number("min_players", 0));
         assertEquals("", options.text("sound"));
         assertTrue(task.check(options).isEmpty());

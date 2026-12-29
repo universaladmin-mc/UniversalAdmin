@@ -5,8 +5,8 @@ import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.action.ActionRegistry;
 import dev.universaladmin.audit.AuditSchemaMigration;
 import dev.universaladmin.audit.AuditSchemaMigrationV2;
-import dev.universaladmin.audit.AuditService;
 import dev.universaladmin.audit.DefaultAuditService;
+import dev.universaladmin.audit.StaffCommandListener;
 import dev.universaladmin.audit.jdbc.JdbcAuditEventRepository;
 import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.command.CommandRegistry;
@@ -28,6 +28,8 @@ import dev.universaladmin.core.UniversalAdmin;
 import dev.universaladmin.core.UniversalAdminProvider;
 import dev.universaladmin.doctor.DoctorBootstrap;
 import dev.universaladmin.doctor.DoctorService;
+import dev.universaladmin.gui.FindPlayer;
+import dev.universaladmin.gui.GuardedPlayerMenuEntry;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiListener;
 import dev.universaladmin.gui.GuiObjections;
@@ -41,6 +43,7 @@ import dev.universaladmin.gui.PlayerMenuRegistry;
 import dev.universaladmin.gui.StaffWelcome;
 import dev.universaladmin.gui.StatusLine;
 import dev.universaladmin.gui.StatusToggleRegistry;
+import dev.universaladmin.gui.TeamHelpPage;
 import dev.universaladmin.localization.LanguageFiles;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -257,6 +260,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                 new StatusLine(getServer(), platform.statusToggles(), platform.settings(), platform.messages(), getLogger()), 20L, 20L);
         getServer().getScheduler().runTaskTimer(this, new LiveRefresh(getServer(), getLogger()), 20L, 20L);
         getServer().getPluginManager().registerEvents(new StaffWelcome(this, platform.messages(), platform.settings()), this);
+        getServer().getPluginManager().registerEvents(new StaffCommandListener(platform.auditService(), platform.settings()), this);
         DoctorBootstrap.tellStaff(platform, doctor);
         startTelemetry(platform);
         startUpdateChecks(platform);
@@ -377,7 +381,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
 
         UniversalAdmin platform = new UniversalAdminPlatform(
                 this, getPluginMeta().getVersion(), startedAt, getLogger(), settingRegistry, settingsService,
-                scheduler, storage, services, actions, actionExecutor, guiPages, guiFramework, new PlayerMenuRegistry(), statusToggles,
+                scheduler, storage, services, actions, actionExecutor, guiPages, guiFramework,
+                new PlayerMenuRegistry(entry -> new GuardedPlayerMenuEntry(entry, messages, getLogger())), statusToggles,
                 new TaskKindRegistry(), new CommandRegistry(), extensions, permissions, moduleRegistry, auditService, messages, notifications, alerts,
                 network);
 
@@ -416,8 +421,9 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         platform.permissions().register(new PermissionDefinition(
                 CorePermissions.UPDATE_APPLY, "See the newest releases of UniversalAdmin and its extensions and install them via /admin update",
                 dev.universaladmin.permission.PermissionDefault.OP));
+        guiPages.register(new TeamHelpPage(guiFramework, messages, guiPages));
         guiPages.register(new MainMenuPage(guiFramework, messages, moduleRegistry, guiPages, platform.statusToggles(),
-                services, platform.network()));
+                services, platform.network(), new FindPlayer(guiFramework, messages, scheduler, services)));
         registerCoreCommands(platform);
         updates.register(platform);
         doctor = DoctorBootstrap.install(platform, new DoctorBootstrap.Sources(configFile, settingsService::unusableValues,

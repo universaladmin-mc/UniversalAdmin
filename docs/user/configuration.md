@@ -184,8 +184,8 @@ Duration values accept a bare number of seconds, or a suffix: `30s`, `5m`,
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `maintenance.enabled` | boolean | `false` | Initial maintenance state on a fresh install; afterwards `/admin maintenance on\|off` and its stored state win. |
-| `maintenance.kick-message` | string (MiniMessage) | `<red>Server is currently under maintenance.` | Default message for players who cannot join. Reloadable live. |
-| `maintenance.show-in-server-list` | boolean | `true` | Show [maintenance in the server list](modules/server.md#maintenance-mode): the first two lines of the message, and "Maintenance" instead of the player count. Not behind a proxy, which answers the server list itself. Reloadable live. |
+| `maintenance.kick-message` | string (MiniMessage) | empty | Default message for players who cannot join; empty shows the text of the language file (`server.maintenance.at-the-door`). Reloadable live. |
+| `maintenance.show-in-server-list` | boolean | `true` | Show [maintenance in the server list](modules/server.md#maintenance-mode): the first two lines of the message once you have set one, and "Maintenance" instead of the player count. Not behind a proxy, which answers the server list itself. Reloadable live. |
 
 ## `update`
 
@@ -206,7 +206,7 @@ and nothing is collected that isn't in it.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `telemetry.enabled` | boolean | `true` | `false` means no request of any kind, for the extensions neither, no installation id, no timer. Re-read on **every** heartbeat, so `/admin reload` applies a change immediately - no restart needed. The endpoint itself is not configurable - see [telemetry.md](telemetry.md). |
+| `telemetry.enabled` | boolean | `true` | `false` means no request of any kind, for the extensions neither, no installation id, no timer. Re-read on **every** heartbeat, so `/admin reload` switches it off immediately; switching it on needs a restart if the server was started without it. The endpoint itself is not configurable - see [telemetry.md](telemetry.md). |
 | `telemetry.interval` | duration, 5m-24h | `30m` | Time between heartbeats; a random extra of up to half this value is added to each wait. The first heartbeat additionally waits ~5-7 minutes after startup. Restart required. |
 
 ## `web`

@@ -73,7 +73,8 @@ public interface IconProvider {
         };
     }
 
+    /** Grey wool since 2.5: a barrier is "close", and red is the dangerous choice, not the harmless one. */
     default Material cancel() {
-        return Material.BARRIER;
+        return Material.GRAY_WOOL;
     }
 }

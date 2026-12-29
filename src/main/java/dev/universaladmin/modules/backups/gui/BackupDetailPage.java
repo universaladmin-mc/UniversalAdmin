@@ -23,6 +23,8 @@ import dev.universaladmin.modules.backups.RestoreScope;
 import dev.universaladmin.modules.backups.action.BackupActionIds;
 import dev.universaladmin.modules.backups.action.TakeBackupItemAction;
 import dev.universaladmin.modules.backups.action.TeleportToBackupAction;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.ItemLore;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -232,11 +234,11 @@ final class BackupDetailPage extends AbstractGuiPage {
         }
         ItemStack shown = stored.clone();
         if (!hints.isEmpty()) {
-            shown.editMeta(meta -> {
-                List<Component> lore = meta.lore() == null ? new ArrayList<>() : new ArrayList<>(meta.lore());
-                hints.forEach(hint -> lore.add(hint.decoration(TextDecoration.ITALIC, false)));
-                meta.lore(lore);
-            });
+            ItemLore own = shown.getData(DataComponentTypes.LORE);
+            List<Component> lore = own == null ? new ArrayList<>() : new ArrayList<>(own.lines());
+            hints.forEach(hint -> lore.add(hint.decoration(TextDecoration.ITALIC, false)));
+            // Not through the meta: a player's head among the items would be looked up at Mojang, see GuiItem#playerHead.
+            shown.setData(DataComponentTypes.LORE, ItemLore.lore(lore));
         }
         view.place(slot, mayTake ? new GuiButton(new GuiItem(shown), BackupsPermissions.TAKE,
                 click -> take(click.viewer(), items.backup(), index, stored, given)) : GuiButton.display(new GuiItem(shown)), viewer);

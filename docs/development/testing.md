@@ -200,7 +200,7 @@ gives it back.
   ([`lib/extension.mjs`](../../e2e/lib/extension.mjs)), also as one of the
   official ones or switched off.
 - **More than three minutes** for one scenario have to be asked for:
-  `scenario(title, run, { minutes: 10 })`.
+  `scenario(title, run, { times: 3 })` is up to nine.
 - **Names of their own**: players leave after each scenario, but what is in
   the database stays.
 - **The chat protection is on**, as on every new server: a sixth message

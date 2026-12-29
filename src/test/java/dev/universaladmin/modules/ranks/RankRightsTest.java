@@ -63,12 +63,11 @@ class RankRightsTest {
         assertEquals(List.of("schedule.view", "schedule.manage", "schedule.commands", "schedule.network"),
                 added(StaffRank.OWNER, RankRights.FIRST, schedule));
 
-        RightsVersion doctor = new RightsVersion(2, 5);
-        assertEquals(List.of(), added(StaffRank.HELPER, schedule, doctor));
-        assertEquals(List.of(), added(StaffRank.MODERATOR, schedule, doctor));
-        assertEquals(List.of("doctor"), added(StaffRank.ADMIN, schedule, doctor));
-        assertEquals(List.of("doctor"), added(StaffRank.OWNER, schedule, doctor));
-
+        RightsVersion menus = new RightsVersion(2, 5);
+        assertEquals(List.of(), added(StaffRank.HELPER, schedule, menus));
+        assertEquals(List.of(), added(StaffRank.MODERATOR, schedule, menus));
+        assertEquals(List.of("performance.teleport", "doctor"), added(StaffRank.ADMIN, schedule, menus));
+        assertEquals(List.of("performance.teleport", "doctor"), added(StaffRank.OWNER, schedule, menus));
         for (StaffRank rank : StaffRank.values()) {
             assertEquals(rank.rights(), rank.rights(RankRights.NEWEST));
         }

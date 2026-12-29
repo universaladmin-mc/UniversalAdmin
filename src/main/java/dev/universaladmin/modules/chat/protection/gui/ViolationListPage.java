@@ -8,7 +8,6 @@ import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiClickType;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
-import dev.universaladmin.gui.GuiPage;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiSession;
@@ -16,6 +15,7 @@ import dev.universaladmin.gui.PlayerTools;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.chat.protection.ProtectionRule;
+import dev.universaladmin.modules.chat.protection.ProtectionSettings;
 import dev.universaladmin.modules.chat.protection.Violation;
 import dev.universaladmin.status.Nicks;
 import java.time.Duration;
@@ -33,9 +33,9 @@ import org.bukkit.entity.Player;
  * wanted, or one player's from their profile. A click opens the player's
  * profile.
  */
-final class ViolationListPage extends AbstractListGuiPage<Violation> {
+public final class ViolationListPage extends AbstractListGuiPage<Violation> {
 
-    private static final GuiPageId ID = GuiPageId.core("chat.protection.violations");
+    public static final GuiPageId ID = GuiPageId.core("chat.protection.violations");
     private static final GuiPageId PROFILE = GuiPageId.core("chat.protection.profile");
     private static final String FILTER = ID + ".rule";
     private static final int LIMIT = 500;
@@ -46,7 +46,7 @@ final class ViolationListPage extends AbstractListGuiPage<Violation> {
     private final PlayerRef player;
 
     /** @param player only this player's violations, or {@code null} for everybody's */
-    ViolationListPage(ProtectionGuiContext ctx, PlayerRef player) {
+    public ViolationListPage(ProtectionGuiContext ctx, PlayerRef player) {
         super(player == null ? ID : GuiPageId.core("chat.protection.violations-of"), ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
         this.player = player;
@@ -102,6 +102,16 @@ final class ViolationListPage extends AbstractListGuiPage<Violation> {
     }
 
     @Override
+    protected GuiItem emptyItem(Player viewer) {
+        if (player != null) {
+            return nothingHere(text("chat.protection.gui.violations-empty"), text("chat.protection.gui.violations-empty-of", player.name()));
+        }
+        boolean filtered = filter(ctx.framework().sessions().sessionFor(viewer.getUniqueId())) != null;
+        return nothingHere(text("chat.protection.gui.violations-empty"), text(filtered ? "chat.protection.gui.violations-empty-filtered"
+                : ctx.settings().get(ProtectionSettings.ENABLED) ? "chat.protection.gui.violations-empty-hint" : "chat.protection.gui.violations-empty-off"));
+    }
+
+    @Override
     protected GuiItem render(Violation violation) {
         List<Component> lore = new ArrayList<>();
         for (String line : wrapped(violation.text())) {
@@ -128,18 +138,8 @@ final class ViolationListPage extends AbstractListGuiPage<Violation> {
         if (player != null) {
             return;
         }
-        // Opened as a page of its own, so that "back" leads here again.
-        ctx.services().get(PlayerTools.class).ifPresent(players -> context.open(new GuiPage() {
-            @Override
-            public GuiPageId id() {
-                return PROFILE;
-            }
-
-            @Override
-            public void open(Player viewer) {
-                players.openProfile(viewer, new PlayerRef(violation.playerId(), violation.playerName()));
-            }
-        }));
+        ctx.services().get(PlayerTools.class).ifPresent(players ->
+                players.openProfile(context, new PlayerRef(violation.playerId(), violation.playerName())));
     }
 
     private static String age(Instant at) {

@@ -31,6 +31,7 @@ class ReportDetailPageTest {
 
     private static PlayerMenuEntry entry(boolean requiresOnline, boolean visible) {
         PlayerMenuEntry entry = mock(PlayerMenuEntry.class);
+        when(entry.id()).thenReturn("myextension:button");
         when(entry.requiresOnline()).thenReturn(requiresOnline);
         when(entry.visible(any(), any())).thenReturn(visible);
         return entry;

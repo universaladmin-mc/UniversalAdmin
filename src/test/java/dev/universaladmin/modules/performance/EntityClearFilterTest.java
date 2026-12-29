@@ -20,8 +20,10 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Hoglin;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Minecart;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
+import org.bukkit.entity.Villager;
 import org.bukkit.entity.Zombie;
 import org.bukkit.entity.ZombieVillager;
 import org.bukkit.entity.minecart.StorageMinecart;
@@ -80,6 +82,18 @@ class EntityClearFilterTest {
         when(tamedWolf.isTamed()).thenReturn(true);
 
         assertFalse(EntityClearFilter.isClearable(tamedWolf, Set.of(EntityType.WOLF)));
+    }
+
+    /** Villagers are kept and moved in minecarts and boats - without it they run off. */
+    @Test
+    void aMinecartWithAVillagerInItStays() {
+        Minecart cart = mock(Minecart.class);
+        when(cart.getType()).thenReturn(EntityType.MINECART);
+        when(cart.getPassengers()).thenReturn(List.of());
+        assertTrue(EntityClearFilter.isClearable(cart, Set.of(EntityType.MINECART)));
+
+        when(cart.getPassengers()).thenReturn(List.of(mock(Villager.class)));
+        assertFalse(EntityClearFilter.isClearable(cart, Set.of(EntityType.MINECART)));
     }
 
     @Test
@@ -209,6 +223,8 @@ class EntityClearFilterTest {
         when(boat.getPassengers()).thenReturn(List.of(zombie));
         assertFalse(EntityClearFilter.isClearable(boat, Set.of(EntityType.OAK_BOAT)));
         when(boat.getPassengers()).thenReturn(List.of(chicken));
+        assertFalse(EntityClearFilter.isClearable(boat, Set.of(EntityType.OAK_BOAT)), "somebody is moving a chicken");
+        when(boat.getPassengers()).thenReturn(List.of());
         assertTrue(EntityClearFilter.isClearable(boat, Set.of(EntityType.OAK_BOAT)));
     }
 

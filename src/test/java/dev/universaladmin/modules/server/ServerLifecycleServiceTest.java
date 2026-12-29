@@ -90,7 +90,7 @@ class ServerLifecycleServiceTest {
         assertTrue(service.scheduleRestart("update"));
         tick.run();
 
-        assertEquals(List.of("<yellow>Restart in 2 second(s)."), toEnglish);
+        assertEquals(List.of("<yellow>Restart in 2 seconds."), toEnglish);
         assertEquals(1, toGerman.size());
         assertTrue(toGerman.get(0).contains("Neustart"), toGerman.get(0));
     }
@@ -161,8 +161,8 @@ class ServerLifecycleServiceTest {
         }
 
         assertEquals(List.of("120", "90", "60", "10"), heard);
-        assertEquals(List.of("<yellow>Restart in 2 minute(s).", "<yellow>Restart in 90 second(s).", "<yellow>Restart in 1 minute(s).",
-                "<yellow>Restart in 10 second(s)."), toEnglish);
+        assertEquals(List.of("<yellow>Restart in 2 minutes.", "<yellow>Restart in 90 seconds.", "<yellow>Restart in one minute.",
+                "<yellow>Restart in 10 seconds."), toEnglish);
         assertEquals(5, service.pending().remainingSeconds());
     }
 

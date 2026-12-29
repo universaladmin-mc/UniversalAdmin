@@ -98,6 +98,11 @@ audit:
   # Record every admin action in the audit log. Extensions that forward them,
   # like Discord, work either way.
   enabled: true
+  # Also record commands of the game and other plugins that hand out power or
+  # things or stop the server, when somebody of the team types them: /op, /give,
+  # /item, /gamemode, /effect, /kill, /lp, /stop and a few more. Never what may
+  # contain a password (/login, /register, ...).
+  staff-commands: true
   # Days of audit history to keep. 0 = keep forever. Cleanup runs hourly.
   retention-days: 0
 
@@ -151,13 +156,15 @@ moderation:
     # Shared homes, schools and mobile networks share addresses too.
     refuse-banned-alts: false
   reasons:
-    # Reasons offered in the moderation GUI (plus a custom option).
-    presets: [Cheating, Griefing, Spam, Advertising, Harassment, Bug Abuse, Other]
+    # Your own list of reasons offered for a punishment, e.g. [Spam, X-Ray].
+    # Empty: the ones of the language file (moderation.reasons).
+    presets: []
   durations:
     # Durations offered for temporary punishments (plus a custom option).
     presets: [10m, 30m, 1h, 6h, 1d, 3d, 7d, 30d, permanent]
   expiry:
-    # Date format for punishment times (Java DateTimeFormatter pattern).
+    # Date format for punishment times in chat and on the ban screen (Java
+    # DateTimeFormatter pattern). Menus write dates the way the language does.
     date-pattern: "yyyy-MM-dd HH:mm"
     show-timezone: true
   vanish:
@@ -388,7 +395,8 @@ ranks:
   # enter that version here and restart. docs/user/team.md lists them.
   # "2.4": moderators see the schedule, admins plan tasks, owners also plan
   # console commands and tasks for other servers of a network.
-  # "2.5": admins and owners can use /admin doctor.
+  # "2.5": admins and owners can use /admin doctor and teleport to the places
+  # with the most entities.
   rights-version: "2.5"
 
 backups:
@@ -472,11 +480,12 @@ maintenance:
   # in the database across restarts.
   enabled: false
   # Shown to players who cannot join during maintenance (MiniMessage),
-  # unless a custom message was given when maintenance was switched on.
-  kick-message: "<red>Server is currently under maintenance."
-  # Show maintenance in the server list: the first two lines of that message,
-  # and "Maintenance" instead of the player count. Not behind a proxy, which
-  # answers the server list itself.
+  # unless a message was given when maintenance was switched on. Empty: the
+  # text of the language file (server.maintenance.at-the-door).
+  kick-message: ""
+  # Show maintenance in the server list: the first two lines of that message
+  # once you have set one, and "Maintenance" instead of the player count. Not
+  # behind a proxy, which answers the server list itself.
   show-in-server-list: true
 
 # Anonymous usage statistics of UniversalAdmin and, since 2.6, of each of its

@@ -33,6 +33,7 @@ public final class GuiView implements InventoryHolder {
     private final GuiObjections objections;
     private final Map<Integer, GuiButton> buttons = new HashMap<>();
     private final Set<Integer> frame = new HashSet<>();
+    private final Set<Integer> taken = new HashSet<>();
     private boolean editable;
     private Consumer<GuiView> onClose;
     private Consumer<GuiView> onChange;
@@ -179,6 +180,7 @@ public final class GuiView implements InventoryHolder {
         window.getInventory().setItem(slot, item.itemStack());
         buttons.remove(slot);
         frame.remove(slot);
+        taken.add(slot);
     }
 
     /**
@@ -199,6 +201,7 @@ public final class GuiView implements InventoryHolder {
         }
         window.getInventory().setItem(slot, button.item().itemStack());
         buttons.put(slot, button);
+        taken.add(slot);
     }
 
     /** Empties {@code slot} - in a menu that means the black pane of unused space, in an editable view a real empty slot. */
@@ -209,6 +212,7 @@ public final class GuiView implements InventoryHolder {
         window.getInventory().setItem(slot, editable ? null : GuiItem.pane(GuiGlass.BLACK).itemStack());
         buttons.remove(slot);
         frame.remove(slot);
+        taken.remove(slot);
     }
 
     /** Clears every slot in {@link GuiLayout}'s content area (rows 1-4), buttons included. */
@@ -229,6 +233,11 @@ public final class GuiView implements InventoryHolder {
                 inventory.setItem(slot, GuiItem.pane(GuiGlass.BLACK).itemStack());
             }
         }
+    }
+
+    /** Whether the page drew something into {@code slot} - the black pane of unused space does not count. */
+    boolean isTaken(int slot) {
+        return taken.contains(slot);
     }
 
     Optional<GuiButton> buttonAt(int slot) {

@@ -3,13 +3,13 @@ package dev.universaladmin.modules.reports.action;
 import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
-import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
+import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.reports.Report;
-import dev.universaladmin.modules.reports.ReportService;
 import dev.universaladmin.modules.reports.ReportService.UpdateResult;
+import dev.universaladmin.modules.reports.ReportService;
 import dev.universaladmin.modules.reports.ReportStatus;
 import dev.universaladmin.modules.reports.ReporterNotices;
 import dev.universaladmin.modules.reports.ReportsSettings;
@@ -109,6 +109,10 @@ public final class UpdateReportAction implements Action<UpdateReportAction.Input
                     FailureReason.NOT_FOUND, MessageKey.of("reports.action.not-found"), String.valueOf(input.reportId()));
             case UpdateResult.AlreadyClosed closed -> ActionResult.failure(
                     FailureReason.CONFLICT, MessageKey.of("reports.action.already-closed"), String.valueOf(input.reportId()));
+            case UpdateResult.AboutThemselves own -> ActionResult.failure(
+                    FailureReason.NOT_PERMITTED, MessageKey.of("reports.action.about-yourself"), String.valueOf(input.reportId()));
+            case UpdateResult.AboutReceiver receiver -> throw new IllegalStateException("Nobody receives a report here");
+            case UpdateResult.NotTheirs other -> throw new IllegalStateException("Anybody may do this to any report");
         });
     }
 

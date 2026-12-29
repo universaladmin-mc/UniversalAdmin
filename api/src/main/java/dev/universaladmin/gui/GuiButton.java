@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiFunction;
+import java.util.function.UnaryOperator;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 
@@ -115,6 +116,33 @@ public final class GuiButton {
             return;
         }
         onClick.handle(context);
+    }
+
+    /**
+     * This button while it cannot work - the player is offline, nothing is
+     * running: it keeps its place, grey, and says why instead of doing
+     * nothing. Whoever lacks its permission still does not see it.
+     *
+     * @since 2.5
+     */
+    public GuiButton unavailable(net.kyori.adventure.text.Component reason) {
+        return new GuiButton(item.unavailable(reason), permission, context -> {
+        });
+    }
+
+    /**
+     * This button with another icon - the same permission, the same click.
+     * For one whose name gets a number once it is loaded.
+     *
+     * @since 2.5
+     */
+    public GuiButton withItem(GuiItem item) {
+        return new GuiButton(item, permission, onClick, questions);
+    }
+
+    /** This button with {@code around} its click handler in place of the handler. */
+    GuiButton around(UnaryOperator<ClickHandler> around) {
+        return new GuiButton(item, permission, around.apply(onClick), questions);
     }
 
     @FunctionalInterface

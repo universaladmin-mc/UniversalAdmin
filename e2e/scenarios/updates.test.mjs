@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { after } from 'node:test'
 import { extensionJar, OTHER, official } from '../lib/extension.mjs'
 import { GitHub } from '../lib/github.mjs'
-import { appearsIn, assert, suite, t, until } from '../lib/harness.mjs'
+import { ANY, appearsIn, assert, suite, t, until } from '../lib/harness.mjs'
 
 const github = new GitHub()
 const VAULT = official('vault', 'UniversalAdminVault')
@@ -93,10 +93,10 @@ suite('updates', { start: false, config: { 'update.check-for-updates': true } },
     const menu = await admin.open('/admin', t('gui.main-menu.title'))
     await menu.open(t('menu.core.server.name'), t('server.gui.home.title'))
     await menu.open(t('server.gui.home.updates'), t('update.gui.title'))
-    const plugin = await menu.find(t('update.gui.name', 'E2EExtension'))
-    assert.ok(plugin.lore.some(line => appearsIn(t('update.gui.newest', '1.4.0'), line)), String(menu))
-    await menu.click(t('update.gui.name', 'E2EExtension'))
-    await menu.click(t('gui.confirm'))
+    const since = admin.now()
+    await menu.click(t('update.gui.name-available', 'E2EExtension', '1.3.0', '1.4.0'))
+    await admin.sees('releases/tag/v1.4.0', { since })
+    await menu.click(t('update.gui.install', 'E2EExtension'))
     await admin.sees(t('update.result.failed', 'E2EExtension', '1.4.0', t('update.problem.wrong-checksum', 'e2e-extension-1.4.0.jar')))
     assert.deepEqual(staged(), [])
   })
@@ -178,7 +178,7 @@ suite('updates', { start: false, config: { 'update.check-for-updates': true } },
     const menu = await admin.open('/admin', t('gui.main-menu.title'))
     await menu.open(t('menu.core.server.name'), t('server.gui.home.title'))
     await menu.open(t('server.gui.home.updates'), t('update.gui.title'))
-    const core = await menu.find(t('update.gui.name', 'UniversalAdmin'))
+    const core = await menu.find(t('update.gui.name-available', 'UniversalAdmin', ANY, ANY))
     assert.ok(core.lore.some(line => appearsIn(t('update.gui.stops', 'UniversalAdminVault', '1.1.0'), line)), String(menu))
   })
 
@@ -194,5 +194,5 @@ suite('updates', { start: false, config: { 'update.check-for-updates': true } },
     const entry = await audited('core:update.download')
     assert.deepEqual([entry.actor_type, entry.actor_name, entry.old_value, entry.new_value], ['SYSTEM', 'UniversalAdmin', '1.3.0', '1.4.1'])
     await server.command('admin update', t('update.list.waiting', 'E2EExtension', '1.3.0', '1.4.1'))
-  }, { minutes: 6 })
+  }, { times: 2 })
 })

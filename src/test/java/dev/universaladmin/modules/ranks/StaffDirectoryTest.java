@@ -193,6 +193,21 @@ class StaffDirectoryTest {
         assertEquals(Standing.OWNER, staff.standing(mia));
     }
 
+    /** Whoever makes an exception for "nobody is above them" means these - an operator with a rank is below others. */
+    @Test
+    void atTheTopAreOwnersAndOperatorsWithoutARank() {
+        FakeServer server = new FakeServer(null);
+        StaffDirectory staff = start(server);
+        for (Standing standing : Standing.values()) {
+            server.online.put(mia, standing);
+            assertEquals(Set.of(Standing.OWNER, Standing.OPERATOR, Standing.ALL_PERMISSIONS).contains(standing), staff.top(mia), standing.name());
+        }
+        server.online.clear();
+        assertFalse(staff.top(mia));
+        server.operators.put(mia, "Mia");
+        assertTrue(staff.top(mia));
+    }
+
     @Test
     void inANetworkTheHighestRankCounts() {
         FakeServer lobby = new FakeServer("lobby");

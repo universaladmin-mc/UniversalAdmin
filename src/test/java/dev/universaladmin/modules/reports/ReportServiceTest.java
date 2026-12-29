@@ -2,10 +2,12 @@ package dev.universaladmin.modules.reports;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.modules.reports.ReportService.CreateResult;
+import dev.universaladmin.modules.reports.ReportService.HandedOver;
 import dev.universaladmin.modules.reports.ReportService.UpdateResult;
 import java.time.Clock;
 import java.time.Duration;
@@ -13,6 +15,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,6 +25,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class ReportServiceTest {
@@ -32,7 +37,8 @@ class ReportServiceTest {
 
     private final MutableClock clock = new MutableClock(Instant.parse("2026-10-01T12:00:00Z"));
     private final FakeReportRepository repository = new FakeReportRepository();
-    private final ReportService service = new ReportService(repository, clock);
+    private final Set<UUID> topStaff = new HashSet<>();
+    private final ReportService service = new ReportService(repository, clock, topStaff::contains);
 
     @Test
     void acceptsAReportAndStoresItAsOpen() {
@@ -107,6 +113,38 @@ class ReportServiceTest {
         assertInstanceOf(UpdateResult.AlreadyClosed.class, service.close(report.id(), ReportStatus.RESOLVED, STAFF, "Mod", null).join());
     }
 
+    /** A helper could reject the report about themselves, and nobody would have seen it. */
+    @Test
+    void aReportAboutOneselfIsForSomebodyElse() {
+        Report report = ((CreateResult.Created) service.create(draft(REPORTER, STAFF), Duration.ZERO, 0).join()).report();
+
+        assertTrue(service.isTheirOwn(report, STAFF));
+        assertInstanceOf(UpdateResult.AboutThemselves.class, service.claim(report.id(), STAFF, "Mod").join());
+        assertInstanceOf(UpdateResult.AboutThemselves.class, service.close(report.id(), ReportStatus.REJECTED, STAFF, "Mod", null).join());
+        assertEquals(ReportStatus.OPEN, service.find(report.id()).join().orElseThrow().status());
+
+        assertInstanceOf(UpdateResult.Updated.class, service.claim(report.id(), UUID.randomUUID(), "Alex").join());
+        assertInstanceOf(UpdateResult.AboutThemselves.class, service.close(report.id(), ReportStatus.RESOLVED, STAFF, "Mod", null).join());
+    }
+
+    /** With nobody above them, nobody else could ever handle it. */
+    @Test
+    void anOwnerHandlesAReportAboutThemselves() {
+        topStaff.add(STAFF);
+        Report report = ((CreateResult.Created) service.create(draft(REPORTER, STAFF), Duration.ZERO, 0).join()).report();
+
+        assertInstanceOf(UpdateResult.Updated.class, service.claim(report.id(), STAFF, "Owner").join());
+        assertInstanceOf(UpdateResult.Updated.class, service.close(report.id(), ReportStatus.REJECTED, STAFF, "Owner", null).join());
+    }
+
+    /** The console and Discord have no player id, so no report is about them. */
+    @Test
+    void somebodyWithoutAPlayerHandlesEveryReport() {
+        Report report = ((CreateResult.Created) service.create(draft(REPORTER, TARGET), Duration.ZERO, 0).join()).report();
+
+        assertInstanceOf(UpdateResult.Updated.class, service.close(report.id(), ReportStatus.RESOLVED, null, "CONSOLE", null).join());
+    }
+
     /** Read as open, closed by someone else a moment later: the claim must not open it again. */
     @Test
     void whoClosesFirstDecides() {
@@ -139,6 +177,66 @@ class ReportServiceTest {
 
         repository.openCount = null;
         assertInstanceOf(CreateResult.Created.class, service.create(draft(REPORTER, TARGET), Duration.ofSeconds(60), 3).join());
+    }
+
+    /** Whoever worked on it went on working on it, and both wrote to the player. */
+    @Test
+    void takingOverTellsTheOneItIsTakenFrom() {
+        List<HandedOver> told = new ArrayList<>();
+        service.onHandedOver(told::add);
+        Report report = file(TARGET);
+        UUID alex = UUID.randomUUID();
+
+        service.claim(report.id(), STAFF, "Mod").join();
+        assertEquals(List.of(), told);
+
+        service.claim(report.id(), alex, "Alex").join();
+        assertEquals(1, told.size());
+        assertEquals(STAFF, told.get(0).from());
+        assertEquals("Alex", told.get(0).report().handlerName());
+    }
+
+    @Test
+    void whoeverGetsAReportHandlesItAndIsTold() {
+        List<HandedOver> told = new ArrayList<>();
+        service.onHandedOver(told::add);
+        Report report = file(TARGET);
+        UUID alex = UUID.randomUUID();
+
+        Report given = assertInstanceOf(UpdateResult.Updated.class, service.assign(report.id(), alex, "Alex", STAFF, "Mod").join()).report();
+
+        assertEquals(alex, given.handlerId());
+        assertEquals(ReportStatus.CLAIMED, given.status());
+        assertEquals(List.of(new HandedOver(given, null, STAFF, "Mod")), told);
+    }
+
+    /** Otherwise a friend could give a helper the report about themselves - or they could pass it on to a friend. */
+    @Test
+    void nobodyIsGivenOrPassesOnAReportAboutThemselves() {
+        Report report = file(STAFF);
+        UUID alex = UUID.randomUUID();
+
+        assertInstanceOf(UpdateResult.AboutReceiver.class, service.assign(report.id(), STAFF, "Mod", alex, "Alex").join());
+        assertInstanceOf(UpdateResult.AboutThemselves.class, service.assign(report.id(), alex, "Alex", STAFF, "Mod").join());
+        assertEquals(ReportStatus.OPEN, service.find(report.id()).join().orElseThrow().status());
+    }
+
+    @Test
+    void onlyWhoeverTookAReportPutsItBack() {
+        Report report = file(TARGET);
+        assertInstanceOf(UpdateResult.NotTheirs.class, service.release(report.id(), STAFF).join());
+        service.claim(report.id(), STAFF, "Mod").join();
+        assertInstanceOf(UpdateResult.NotTheirs.class, service.release(report.id(), UUID.randomUUID()).join());
+
+        Report released = assertInstanceOf(UpdateResult.Updated.class, service.release(report.id(), STAFF).join()).report();
+
+        assertEquals(ReportStatus.OPEN, released.status());
+        assertNull(released.handlerId());
+        assertNull(released.handlerName());
+    }
+
+    private Report file(UUID target) {
+        return ((CreateResult.Created) service.create(draft(REPORTER, target), Duration.ZERO, 0).join()).report();
     }
 
     @Test
@@ -231,6 +329,12 @@ class ReportServiceTest {
         }
 
         @Override
+        public CompletableFuture<List<Report>> findWaiting(int limit) {
+            return CompletableFuture.completedFuture(reports.values().stream().filter(report -> report.status().isOpen())
+                    .sorted(Comparator.comparing(Report::createdAt)).limit(limit).toList());
+        }
+
+        @Override
         public CompletableFuture<List<Report>> findByTarget(UUID targetId, int limit) {
             return CompletableFuture.completedFuture(sorted(reports.values().stream()
                     .filter(report -> report.targetId().equals(targetId)).limit(limit).toList()));
@@ -249,6 +353,21 @@ class ReportServiceTest {
         public CompletableFuture<Integer> countByStatus(Set<ReportStatus> statuses) {
             return CompletableFuture.completedFuture((int) reports.values().stream()
                     .filter(report -> statuses.contains(report.status())).count());
+        }
+
+        @Override
+        public CompletableFuture<Map<ReportStatus, Integer>> countsAbout(UUID targetId) {
+            return counts(report -> report.targetId().equals(targetId));
+        }
+
+        @Override
+        public CompletableFuture<Map<ReportStatus, Integer>> countsBy(UUID reporterId) {
+            return counts(report -> report.reporterId().equals(reporterId));
+        }
+
+        private CompletableFuture<Map<ReportStatus, Integer>> counts(Predicate<Report> which) {
+            return CompletableFuture.completedFuture(reports.values().stream().filter(which)
+                    .collect(Collectors.toMap(Report::status, report -> 1, Integer::sum)));
         }
 
         private static List<Report> sorted(List<Report> list) {

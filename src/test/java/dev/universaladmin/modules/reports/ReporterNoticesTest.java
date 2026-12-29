@@ -17,6 +17,7 @@ import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.MigrationRunner;
 import dev.universaladmin.storage.jdbc.DataSourceFactory;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -52,7 +53,7 @@ class ReporterNoticesTest {
         runner.runPending();
         repository = new JdbcReportRepository(dataSource, new ImmediateScheduler());
         services.register(PlayerNotices.class, waiting);
-        notices = new ReporterNotices(services, new ReportService(repository), settings, RealMessages.load("en_US"));
+        notices = new ReporterNotices(services, new ReportService(repository, Clock.systemUTC(), id -> false), settings, RealMessages.load("en_US"));
         when(settings.get(ReportsSettings.NOTIFY_REPORTER)).thenReturn(true);
     }
 

@@ -34,7 +34,7 @@ suite('statistics', { start: false, config: { 'telemetry.interval': '5m' } }, ({
     assert.equal(server.exists('plugins/UniversalAdmin/installation-id.yml'), false)
     assert.deepEqual((await statistics.numbers()).plugins, [])
     await server.stop()
-  }, { skip: missing, minutes: 12 })
+  }, { skip: missing, times: 4 })
 
   scenario('UniversalAdmin and each official extension are reported on their own, and counted once', async () => {
     server.configure({ 'telemetry.enabled': true })
@@ -61,5 +61,5 @@ suite('statistics', { start: false, config: { 'telemetry.interval': '5m' } }, ({
     assert.deepEqual(all.plugins.map(({ pluginId, extensionOf, servers, players }) => [pluginId, extensionOf, servers, players]).sort(),
       [['universaladmin', null, 1, 1], ['universaladmin-tab', 'universaladmin', 1, 1], ['universaladmin-vault', 'universaladmin', 1, 1]])
     assert.deepEqual((await statistics.numbers('universaladmin-vault')).total, { servers: 1, players: 1 })
-  }, { skip: missing, minutes: 16 })
+  }, { skip: missing, times: 6 })
 })

@@ -7,7 +7,9 @@ against somebody with a higher or the same rank.
 ## Give somebody a rank
 
 A rank is given where your permissions live - in your permission plugin, not
-in the game. These are the commands for LuckPerms.
+in the game. These are the commands for LuckPerms. `/admin` →
+**Staff & rights** says the same in the game and puts the command for a role into
+the chat.
 
 **1. Give yourself `uarank.owner` first**, or the group you as the owner are in:
 
@@ -147,6 +149,7 @@ than 2.3, and who gets it:
 | Since | Moderator | Admin | Owner |
 |---|---|---|---|
 | 2.4: [schedule](modules/schedule.md) | sees the tasks | creates, changes, runs, skips and postpones them - only what they may do by hand as well, so a restart, but no shutdown | also console commands (they stay off until `schedule.console-commands` is on), and tasks on other servers of a network |
+| 2.5: [the fullest places](modules/performance.md) | - | teleports to the places with the most entities | - |
 | 2.5: [doctor](doctor.md) | - | sees what is wrong with the server and can write the report file | the same |
 
 **`universaladmin.*`** gives every permission, but no rank. Whoever has only
@@ -260,8 +263,8 @@ nobody switches it off in a menu. For the same reason
 ## Every permission of each rank
 
 Each rank has the permissions of the ranks above it in this list, too. The ones
-of the schedule are there since 2.4 - [after an update](#give-more-or-less) once
-you say so.
+of the schedule are there since 2.4, `universaladmin.performance.teleport` since
+2.5 - [after an update](#give-more-or-less) once you say so.
 
 **Helper**
 
@@ -376,6 +379,7 @@ universaladmin.whitelist.temporary
 universaladmin.bypass.network-whitelist
 universaladmin.performance.view
 universaladmin.performance.entity-clear
+universaladmin.performance.teleport
 universaladmin.audit.details
 universaladmin.network.alert
 universaladmin.schedule.manage

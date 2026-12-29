@@ -165,7 +165,7 @@ public final class GuiForm {
                     .build();
             viewer.showDialog(Dialog.create(factory -> factory.empty()
                     .base(base)
-                    .type(DialogType.multiAction(List.of(submit, cancel), cancel, 2))));
+                    .type(DialogType.confirmation(submit, cancel))));
         }
 
         private TextDialogInput.Builder textInput(String key, Component label, String initial, int maxLength) {

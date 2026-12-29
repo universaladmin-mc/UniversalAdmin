@@ -21,7 +21,7 @@ public final class RestartScript {
         this(Path.of(""));
     }
 
-    RestartScript(Path folder) {
+    public RestartScript(Path folder) {
         this.folder = folder;
         // Read once: Paper itself only looks at it when it starts.
         this.script = YamlConfiguration.loadConfiguration(folder.resolve("spigot.yml").toFile())

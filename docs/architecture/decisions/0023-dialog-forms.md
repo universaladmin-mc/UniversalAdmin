@@ -20,7 +20,9 @@ checkboxes and option lists - on every supported Paper version (1.21.7+).
 - **`GuiForm` in the API** (`dev.universaladmin.gui`): a builder for one
   dialog with any number of inputs - `text` (single or multi-line, with an
   explicit maximum length), `number` (a slider with range and step),
-  `toggle` and `choice` - plus a submit and a cancel button. The submit
+  `toggle` and `choice` - plus a submit and a cancel button, side by side
+  below the inputs and always in view (since 2.5; before that the cancel
+  button was there twice). The submit
   callback gets a `GuiForm.Response` that reads each value by its key. The
   rules of `GuiTextInput` carry over: callbacks are single-use, expire after
   a few minutes, and run on the main thread.
