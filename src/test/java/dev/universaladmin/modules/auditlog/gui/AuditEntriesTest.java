@@ -18,6 +18,7 @@ import dev.universaladmin.action.Source;
 import dev.universaladmin.audit.AuditEvent;
 import dev.universaladmin.audit.AuditEventType;
 import dev.universaladmin.core.UniversalAdmin;
+import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.module.Module;
@@ -306,6 +307,8 @@ class AuditEntriesTest {
             return Duration.ofMinutes(90);
         } else if (type == Instant.class) {
             return Instant.parse("2026-01-01T12:00:00Z");
+        } else if (type == MessageKey.class) {
+            return MessageKey.of("audit.entry.core.chat-lock.title"); // any text there is
         } else if (type.isEnum()) {
             return type.getEnumConstants()[0];
         } else if (type == Set.class || type == List.class || type == Collection.class) {
