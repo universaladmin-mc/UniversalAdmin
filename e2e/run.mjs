@@ -48,6 +48,8 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 }
 
 let failed = 0
+let played = 0
+const count = event => { if (event.details?.type !== 'suite' && !event.skip) played++ }
 run({
   files: files.map(name => join(E2E, 'scenarios', name)),
   // One server at a time: each takes up to 1.5 GB.
@@ -55,8 +57,17 @@ run({
   signal: stop.signal,
   ...(names.length && { testNamePatterns: names.map(name => new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')) })
 })
-  .on('test:fail', event => { if (!event.todo && !event.skip) failed++ })
+  .on('test:pass', count)
+  .on('test:fail', event => {
+    count(event)
+    if (!event.todo && !event.skip) failed++
+  })
   .on('end', () => {
+    // Otherwise a mistyped name would look like a success.
+    if (!played) {
+      console.log(`No scenario matches ${filters.join(', ')}. Files: ${all.map(name => name.replace('.test.mjs', '')).join(', ')}`)
+      failed++
+    }
     console.log(`${failed ? 'FAILED' : 'Passed'} after ${Math.round((Date.now() - started) / 1000)} s.`)
     if (failed) process.exitCode = 1
   })
