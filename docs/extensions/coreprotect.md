@@ -41,13 +41,21 @@ server.
 **Block log** in `/admin` has forms to roll back and to restore, with player,
 time and radius.
 
-1. **The preview** says how many blocks come back and vanish, of which kinds
-   and in which area - and how many of them somebody else has changed since.
-   Nobody can start a rollback without having seen one, and a preview is good
-   for ten minutes.
-2. **The confirmation** repeats these numbers.
-3. **Afterwards** a button takes the rollback back. The menu keeps the last
-   27, also after a restart.
+1. **The preview** says how many blocks come back and vanish, of which kinds,
+   in which area and between which heights - and how many of them other players
+   have changed since. CoreProtect goes by the entries of its log alone: what
+   is rolled back already is set once more, and the preview says how much that
+   is.
+2. **The confirmation** repeats these numbers. Nobody can start a rollback
+   without having seen a preview, and a preview is good for ten minutes. If
+   more has happened there by then, nothing is changed and you get the new
+   numbers.
+3. **A second question** follows if other players would lose what they did
+   there since, and says on how many blocks. That does not come back when you
+   take the rollback back.
+4. **The way back:** a button takes the rollback back, also if the player has
+   another name by then. The menu keeps the last 27, also after a restart, and
+   also one that stopped in the middle.
 
 Only one runs at a time on the whole server. It changes the world on the main
 thread, as with CoreProtect's own command, so a very large one can be felt
@@ -82,6 +90,10 @@ They work in the game, not on the console. `/co` stays CoreProtect's own command
 [Staff ranks](../user/team.md) count here, too: whoever may not act against
 somebody cannot roll back their blocks either.
 
+A lookup shows everything the log has, with name, time and coordinates: also
+what vanished staff did, and also to those who may not teleport there. Give
+`universaladmin.coreprotect.lookup` only to staff who may know that.
+
 ## Settings
 
 In-game under `/admin` → Settings → coreprotect, or in `config.yml`:
@@ -103,6 +115,12 @@ In-game under `/admin` → Settings → coreprotect, or in `config.yml`:
   containers to other plugins. A rolled back chest comes back empty. The
   preview has a button that puts CoreProtect's own command for the items into
   your chat.
+- CoreProtect knows players by the name everybody saw at that moment. What
+  somebody did under a [nick](../user/modules/nick.md) is listed under the nick, not under their own
+  name: look up both. While somebody wears a nick, whoever may see through
+  nicks gets both at once.
+- Tried with CoreProtect 25.0 on DuckDB, its default for a new installation,
+  and on SQLite. MySQL and ClickHouse should work the same, but are not tested.
 - Chat messages, commands and the texts of signs are in CoreProtect's log,
   too, but are never shown here.
 - If CoreProtect's database is busy, the menu says that it did not answer -
