@@ -51,6 +51,8 @@ export class Server {
     mkdirSync(join(this.folder, 'plugins'), { recursive: true })
     mkdirSync(join(this.folder, 'tmp'))
     this.properties = {
+      // Anybody could join as an operator: not reachable from other machines.
+      'server-ip': '127.0.0.1',
       'online-mode': false,
       'enforce-secure-profile': false,
       'level-type': 'minecraft:flat',
