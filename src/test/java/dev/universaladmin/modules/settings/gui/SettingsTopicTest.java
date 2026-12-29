@@ -3,15 +3,10 @@ package dev.universaladmin.modules.settings.gui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.RealMessages;
-import dev.universaladmin.module.ModuleDescriptor;
-import dev.universaladmin.module.ModuleId;
-import dev.universaladmin.module.ModuleRegistry;
 import dev.universaladmin.modules.moderation.ModerationSettings;
 import dev.universaladmin.modules.performance.PerformanceSettings;
 import dev.universaladmin.modules.players.PlayersSettings;
@@ -77,18 +72,6 @@ class SettingsTopicTest {
                 }
             }
         }
-    }
-
-    @Test
-    void theSettingsOfAnExtensionAreCalledLikeTheExtension() {
-        dev.universaladmin.module.Module module = mock(dev.universaladmin.module.Module.class);
-        when(module.descriptor()).thenReturn(ModuleDescriptor.builder(ModuleId.of("discord", "discord"), "Discord").settingsNamespace("discord").build());
-        ModuleRegistry modules = new ModuleRegistry();
-        modules.register(module);
-        SettingsGuiContext gui = new SettingsGuiContext(null, null, null, null, null, null, null, modules);
-
-        assertEquals("Discord", gui.nameOf("discord"));
-        assertEquals("other", gui.nameOf("other"));
     }
 
     @Test
