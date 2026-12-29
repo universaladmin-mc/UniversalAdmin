@@ -16,6 +16,10 @@ final class ChatWords {
     static final Set<String> VERBS = Set.of("komm", "kommt", "komme", "geh", "geht", "gehe", "spiel", "spielt", "schau", "schaut",
             "go", "play", "check", "come");
     static final Set<String> PREPOSITIONS = Set.of("auf", "on", "to", "out");
+    /** Right before a name they make it a thing and not an address: "kommt auf die insel.fun mit uns". */
+    static final Set<String> OF_THINGS = Set.of("the", "a", "der", "die", "das", "den", "dem", "ein", "eine", "einen", "einem", "einer",
+            "my", "our", "your", "mein", "meine", "meinen", "meinem", "meiner", "unser", "unsere", "unseren", "unserem", "unserer", "dein", "deine",
+            "deinen", "deinem", "deiner");
     /** What may be between the announcement and the address: "ip ist example.fun", "join our server example.fun". */
     static final Set<String> BETWEEN = Set.of("ist", "is", "lautet", "heisst", "mein", "meine", "meinen", "meinem", "unser", "unsere",
             "unseren", "unserem", "my", "our", "new", "neue", "neuen", "neuer", "the", "den", "dem", "der", "die", "server", "auf", "on",

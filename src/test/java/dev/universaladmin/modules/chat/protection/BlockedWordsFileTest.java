@@ -87,7 +87,7 @@ class BlockedWordsFileTest {
     void anExpressionThatIsSwitchedOffIsReportedOnceAndAtOnce() throws IOException {
         Files.writeString(file, "regex:a*a*a*a*a*b\nregex:.*free nitro.*\n");
         words.reload();
-        for (String text : List.of("a".repeat(60), "a".repeat(60), "a".repeat(60), "a".repeat(60), "get your free nitro", "x".repeat(256))) {
+        for (String text : List.of("a".repeat(32), "a".repeat(32), "a".repeat(32), "a".repeat(32), "get your free nitro", "x".repeat(256))) {
             words.words().find(text, FoldedText.of(text), Set.of());
         }
 

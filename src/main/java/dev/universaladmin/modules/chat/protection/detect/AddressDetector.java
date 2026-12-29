@@ -476,6 +476,9 @@ public final class AddressDetector {
         /** Whether the words right before label {@code start} announce an address: "join", "ip:", "kommt auf unseren server". */
         private boolean announced(int start) {
             int i = start - 1;
+            if (i >= 0 && ChatWords.OF_THINGS.contains(labels.get(i).text())) {
+                return false;
+            }
             for (int between = 0; i >= 0 && sameSentence(i); i--) {
                 String word = labels.get(i).text();
                 if (ChatWords.ANNOUNCING.contains(word)) {

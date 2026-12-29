@@ -38,7 +38,7 @@ class AddressDetectorTest {
         "use the .net framework", "hmm.", "...", ".", "!!!.!!!", "lol.lol", "x.y", "a.b.c", "1.5.2", "50.50 chance", "gg/wp", "and/or", "w/o", "http is a protocol",
         // A sentence that goes on without a space, although it says "join", "link" or "go to" somewhere.
         "join bitte.team rot braucht leute", "link kommt gleich.game startet um 8", "kommt auf spawn.shop ist offen", "go to spawn.shop is on the left",
-        "wer kommt auf dc.live event startet", "check out my base.pink house at spawn", "kommt auf hubble.shop ist offen", "bin im discord, gg/gut gespielt",
+        "wer kommt auf dc.live event startet", "check out my base.pink house at spawn", "kommt auf hubble.shop ist offen", "kommt auf die insel.live wirds lustig", "visit my island.fun for all", "bin im discord, gg/gut gespielt",
         // Endings that are words, in several languages.
         "gracias.de nada", "merci.de rien", "ok.si vamos", "va bene.si va", "ciao.io sono marco", "salut.au revoir", "oui.il est la", "ist kaputt.li ist auch",
         "bis gleich.gl hf", "ok.gd", "wohne in köln.berlin ist mir zu groß", "sorry.tk war keine absicht", "ok.de server lagt", "das ist alles.lt wiki geht das",

@@ -109,12 +109,12 @@ class BlockedWordsTest {
         BlockedWords list = BlockedWords.of(Stream.of("regex:a*a*a*a*a*b", "regex:(.*)(.*)(.*)(.*)(.*)y", "bad").map(WordEntry::parse).toList(), switchedOff::add);
 
         assertTimeoutPreemptively(Duration.ofSeconds(2), () -> {
-            find(list, "a".repeat(40));
-            find(list, "a".repeat(40));
+            find(list, "a".repeat(32));
+            find(list, "a".repeat(32));
             assertEquals(List.of(), switchedOff);
             for (int i = 0; i < 200; i++) {
-                find(list, "a".repeat(40));
-                find(list, "x".repeat(40));
+                find(list, "a".repeat(32));
+                find(list, "x".repeat(32));
             }
         });
         assertEquals(List.of("regex:a*a*a*a*a*b", "regex:(.*)(.*)(.*)(.*)(.*)y"), switchedOff);
@@ -127,6 +127,7 @@ class BlockedWordsTest {
     @CsvSource(delimiter = '|', value = {
         "regex:.*free nitro.*|get your free nitro here", "regex:(?i)(.*)(nitro)(.*)|FREE NITRO", "regex:.+@.+\\..+|write to max@example.com",
         "regex:(.*)*=(.*)*z|a=z", "regex:.*?free.*nitro.*?|free or not, nitro", "regex:(a+)+b|aab", "regex:.*\\bfree\\b.*\\bnitro\\b.*|free the nitro",
+        "regex:f.*r.*e.*e|free",
     })
     void longMessagesNeverSwitchAnExpressionOff(String line, String blocked) {
         List<String> switchedOff = new ArrayList<>();
@@ -134,7 +135,8 @@ class BlockedWordsTest {
 
         assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
             for (int i = 0; i < 50; i++) {
-                for (String text : List.of("a".repeat(256), "a@b.".repeat(64), "free nitr ".repeat(25), "=".repeat(1024), "wer baut mit mir? ".repeat(14))) {
+                for (String text : List.of("a".repeat(256), "a@b.".repeat(64), "free nitr ".repeat(25), "=".repeat(1024), "wer baut mit mir? ".repeat(14),
+                        "f".repeat(16) + "r".repeat(16) + "e".repeat(16) + "x".repeat(16), "f".repeat(8) + "r".repeat(8) + "x".repeat(16))) {
                     find(list, text);
                 }
             }

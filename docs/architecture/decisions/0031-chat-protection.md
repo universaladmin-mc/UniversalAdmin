@@ -73,7 +73,7 @@ another thread with a timeout would leave that thread burning. The limit
 grows with the square of the length, because the usual slow expression reads
 the text again from every position, and stopping skips only that message:
 otherwise one long, harmless message would switch off a rule for everybody.
-Only an expression that fails several times with texts of up to 64
+Only an expression that fails several times with texts of up to 32
 characters - which takes an exploding one - is switched off until the next
 reload, and staff are told at once. A `.*` at the beginning or end is left
 out: a match may be anywhere, so it changes nothing but the time.

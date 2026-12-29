@@ -27,7 +27,7 @@ public final class GuardedPattern {
     /** On top, how often it may look at every character from every place it starts at. */
     private static final int PASSES = 8;
     /** Up to this length only an expression that explodes is over the budget, not one that is slow. */
-    static final int SHORT_TEXT = 64;
+    static final int SHORT_TEXT = 32;
     /** So many short texts have to be too much for it. */
     static final int OVERRUNS = 3;
     static final int MAX_LENGTH = 300;
