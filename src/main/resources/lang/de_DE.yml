@@ -619,7 +619,7 @@ server:
     executing-now: "<red>{0} jetzt."
     countdown-cancelled: "<green>{0} abgebrochen."
     network-required: "<red>Netzwerk-Wartung braucht den Netzwerkmodus (network.enabled in der config.yml)."
-  # Was die Serverliste während der Wartung zeigt. Die ersten beiden Zeilen kommen aus der Wartungs-Nachricht, soweit sie welche hat.
+  # Was die Serverliste während der Wartung zeigt. Die ersten beiden Zeilen kommen aus der Wartungs-Nachricht, sobald sie geändert wurde und soweit sie welche hat.
   server-list:
     line-1: "<red><bold>Wartung"
     line-2: "<gray>Wir sind bald wieder da."

@@ -35,9 +35,13 @@ public final class ComponentMessages {
     private static final Pattern HEX = Pattern.compile("(?i)\u00a7x((?:\u00a7[0-9a-f]){6})");
     private static final Pattern CODE = Pattern.compile("(?i)\u00a7([0-9a-fk-or])");
 
+    /** What {@code <head:...>} takes: a name, an id or the path of a texture. */
+    private static final Pattern PLAYER = Pattern.compile("[!-~&&[^/]]{1,16}|\\p{XDigit}{8}(-\\p{XDigit}{4}){3}-\\p{XDigit}{12}|.*/.*");
+
     private static final TagResolver CHECKED_LINKS = TagResolver.resolver("click", ComponentMessages::clickIfAccepted);
-    private static final TagResolver NOT_ON_SCREENS = TagResolver.resolver(
-            Set.of("click", "hover", "selector", "sel", "score", "nbt", "data"), (arguments, context) -> Tag.styling());
+    private static final TagResolver FOR_SCREENS = TagResolver.resolver(
+            TagResolver.resolver(Set.of("click", "hover", "selector", "sel", "score", "nbt", "data"), (arguments, context) -> Tag.styling()),
+            new HeadsOfNobody());
 
     private ComponentMessages() {
     }
@@ -60,12 +64,13 @@ public final class ComponentMessages {
      * be clicked there, and one tag the game does not accept would cost the
      * whole screen with the reason on it. So clicks, hovers and the tags that
      * need a running game ({@code <selector:...>}, {@code <score:...>},
-     * {@code <nbt:...>}) are left out; what is between them stays.
+     * {@code <nbt:...>}) are left out; what is between them stays. So is a
+     * {@code <head:...>} with a name no player can have.
      *
      * @since 2.5
      */
     public static Component renderScreen(String resolvedText) {
-        return deserialize(resolvedText, NOT_ON_SCREENS);
+        return deserialize(resolvedText, FOR_SCREENS);
     }
 
     private static Component deserialize(String text, TagResolver instead) {
@@ -87,6 +92,28 @@ public final class ComponentMessages {
             return "https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme);
         } catch (URISyntaxException e) {
             return false;
+        }
+    }
+
+    /**
+     * Drops a {@code <head:...>} the game refuses. All others are left to
+     * MiniMessage, which knows the tag with Minecraft 1.21.9 and newer.
+     */
+    private static final class HeadsOfNobody implements TagResolver {
+
+        @Override
+        public boolean has(String name) {
+            return "head".equals(name);
+        }
+
+        @Override
+        public Tag resolve(String name, ArgumentQueue arguments, Context context) {
+            if (!has(name) || !arguments.hasNext()) {
+                return null;
+            }
+            String player = arguments.pop().value();
+            arguments.reset();
+            return PLAYER.matcher(player).matches() ? null : Tag.styling();
         }
     }
 
