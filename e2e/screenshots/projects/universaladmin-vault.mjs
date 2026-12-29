@@ -19,7 +19,7 @@ const GROUPS = {
 }
 
 /** EssentialsX has commands with these names, too, and its own would be used instead. */
-const GAME_COMMANDS = ['tp', 'gamemode', 'clear', 'give', 'time', 'weather', 'kill', 'kick', 'ban', 'mute', 'freeze', 'vanish', 'history']
+const GAME_COMMANDS = ['tp', 'gamemode', 'clear', 'give', 'item', 'time', 'weather', 'kill', 'kick', 'ban', 'mute', 'freeze', 'vanish', 'history']
 
 const shots = [
   {
@@ -27,7 +27,7 @@ const shots = [
     async take ({ menu, client, shot }) {
       await menu('/admin player TomTom42', 'TomTom42')
       await client.hover('Money & group')
-      await shot('Money and group', 'Balance, group and prefix of a player on their profile, from whatever plugin works with Vault.', { featured: true })
+      await shot('Money and group', 'The profile shows the balance, the groups and the prefix of a player.', { featured: true })
     }
   },
   {
@@ -35,7 +35,7 @@ const shots = [
     async take ({ menu, client, shot }) {
       await menu('/admin money TomTom42', 'Money: TomTom42')
       await client.hover('by Willow_K')
-      await shot('Who gave them that?', 'The money page has the last changes by staff: who, how much, why, and the balance before and after.')
+      await shot('Who gave them that?', 'The money page lists the changes by staff: who, how much, when, why, and the balance before and after.')
     }
   },
   {
@@ -47,7 +47,7 @@ const shots = [
       await client.form()
       await client.type('250', 'Won the build contest')
       await client.away()
-      await shot('Give, take or set', 'A form with the amount and the reason. Each kind of change has a permission of its own.')
+      await shot('Amount and reason', 'One form to give money. The reason goes to the audit log.')
     }
   },
   {
@@ -57,10 +57,10 @@ const shots = [
       await client.click('Give money')
       await client.form()
       await client.type('25000', 'Won the build contest')
-      await client.press('Confirm')
+      await client.press('Give money')
       await client.screen('Change that much money?')
-      await client.hover(13)
-      await shot('Large amounts ask first', 'One zero too many? Above an amount you choose, staff see the new balance and have to confirm it.')
+      await client.hover(12)
+      await shot('Large amounts ask first', 'One zero too many? The balance now and afterwards is shown once more, before anything changes.')
     }
   },
   {
@@ -68,7 +68,7 @@ const shots = [
     async take ({ path, client, shot }) {
       await path(['Audit Log', 'Audit'])
       await client.hover('Money given')
-      await shot('Everything is written down', 'Every change of a balance is in the audit log, with the reason.')
+      await shot('Everything is written down', 'The audit log says who gave how much to whom and when, with the balance before and after.')
     }
   }
 ]

@@ -49,7 +49,7 @@ const shots = [
       await put(server, 'Willow_K', [-351, 943.4, -85, 0])
       await put(server, 'Finley', [-350.6, 939.9, -50, 0])
       // From above, so that the ground is behind the names and not the sky.
-      await server.query(`execute as ${VIEWER} at @s run tp @s ~ ~2.2 ~ 105 24`)
+      await server.query(`execute as ${VIEWER} at @s run minecraft:tp @s ~ ~2.2 ~ 105 24`)
       await onDuty(server)
       await chat(() => sleep(1_500))
       await shot('Marks above the head', 'The same marks on the name tags, so staff notice at once who only they can see.')

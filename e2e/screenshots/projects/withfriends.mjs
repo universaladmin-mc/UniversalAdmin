@@ -39,7 +39,7 @@ async function travel (server, name, there) {
   await sleep(1_000)
   await server.run(`execute in ${dimension} run fill ${x - 1} ${y - 1} ${z - 1} ${+x + 1} ${+y + 2} ${+z + 1} air`,
     `execute in ${dimension} run fill ${x - 1} ${y - 1} ${z - 1} ${+x + 1} ${y - 1} ${+z + 1} obsidian`,
-    `execute in ${dimension} run tp ${name} ${x} ${y} ${z}`)
+    `execute in ${dimension} run minecraft:tp ${name} ${x} ${y} ${z}`)
 }
 
 const shots = [

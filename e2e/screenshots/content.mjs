@@ -68,9 +68,9 @@ export async function fill (server) {
   // Inventories to look at later: before a trip, before dying in lava.
   await server.run(...belongings('Juniper_B'))
   await alex('/admin backup Juniper_B')
-  await server.run('execute in minecraft:the_nether run tp Juniper_B 8 90 8', 'item replace entity Juniper_B inventory.12 with quartz 64')
+  await server.run('execute in minecraft:the_nether run minecraft:tp Juniper_B 8 90 8', 'item replace entity Juniper_B inventory.12 with quartz 64')
   await sleep(1_000)
-  await server.run('execute in minecraft:overworld run tp Juniper_B -349 99 940', 'item replace entity Juniper_B inventory.13 with gold_ingot 11')
+  await server.run('execute in minecraft:overworld run minecraft:tp Juniper_B -349 99 940', 'item replace entity Juniper_B inventory.13 with gold_ingot 11')
   await sleep(1_000)
   await server.query('damage Juniper_B 1000 minecraft:lava')
   await sleep(1_500)
@@ -226,11 +226,11 @@ export async function only (server, ...names) {
 /** Grass and earth behind the grey text of a dialog, not the sky, and nobody. */
 export async function lookDown (server) {
   await only(server)
-  await server.query(`execute as ${VIEWER} at @s run tp @s ~ ~2 ~ 105 38`)
+  await server.query(`execute as ${VIEWER} at @s run minecraft:tp @s ~ ~2 ~ 105 38`)
 }
 
 export async function put (server, name, [x, z, yaw, pitch]) {
-  await server.query(`execute positioned ${x} 0 ${z} positioned over motion_blocking_no_leaves run tp ${name} ~ ~ ~ ${yaw} ${pitch}`)
+  await server.query(`execute positioned ${x} 0 ${z} positioned over motion_blocking_no_leaves run minecraft:tp ${name} ~ ~ ~ ${yaw} ${pitch}`)
 }
 
 async function team (server) {
