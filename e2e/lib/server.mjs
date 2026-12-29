@@ -71,8 +71,11 @@ export class Server {
       ...properties
     }
     this.write('eula.txt', 'eula=true\n')
-    // Bots of one test come and go within seconds, all from the same address.
-    this.write('bukkit.yml', 'settings:\n  allow-end: false\n  connection-throttle: -1\n')
+    // Bots of one test come and go within seconds, all from the same address. Nothing spawns on its own:
+    // a slime that kills somebody would be a different test every time.
+    this.write('bukkit.yml', 'settings:\n  allow-end: false\n  connection-throttle: -1\nspawn-limits:\n' +
+      ['monsters', 'animals', 'water-animals', 'water-ambient', 'water-underground-creature', 'axolotls', 'ambient']
+        .map(kind => `  ${kind}: 0\n`).join(''))
     // Bots type faster than anybody who is not a spammer: no command counts as spam.
     this.write('spigot.yml', "settings:\n  restart-on-crash: false\ncommands:\n  spam-exclusions: ['']\n")
     if (config !== null) {

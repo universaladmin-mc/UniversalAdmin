@@ -1,3 +1,4 @@
+import { MINECRAFT_VERSION } from '../lib/config.mjs'
 import { ANY, appearsIn, assert, de, foreignTo, sleep, suite, t, until } from '../lib/harness.mjs'
 
 const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'settings']
@@ -64,6 +65,17 @@ suite('menus', ({ server, scenario }) => {
     } finally {
       lock.release()
     }
+  }
+
+  /** Runs `step` and waits for the answer `done`, which a slow database holds back until `step` is over. */
+  async function slowly (player, done, step) {
+    const since = player.now()
+    await withSlowDatabase(async () => {
+      await step()
+      await server.tick()
+      assert.ok(!player.saw(done, since), `"${done}" already`)
+    })
+    await player.sees(done, { since })
   }
 
   scenario.knownBug('a page left while its button is still working does not come back',
@@ -140,17 +152,9 @@ suite('menus', ({ server, scenario }) => {
     assert.deepEqual(back, [], 'a page opened by itself')
   })
 
-  scenario('after a form, a choice, a confirmation or a teleport the page is there again', async () => {
+  scenario('after a form, a choice or a confirmation the page is there again', async () => {
     const admin = await server.join('BackOnPage', { op: true })
-    const forward = async (done, step) => {
-      const since = admin.now()
-      await withSlowDatabase(async () => {
-        await step()
-        await server.tick()
-        assert.ok(!admin.saw(done, since), `"${done}" already`)
-      })
-      await admin.sees(done, { since })
-    }
+    const forward = (done, step) => slowly(admin, done, step)
 
     await openWorld(admin)
     await forward(t('worlds.result.time-set', ANY, ANY, ANY), async () => {
@@ -172,13 +176,6 @@ suite('menus', ({ server, scenario }) => {
     ;(await admin.asked(t('worlds.gui.buttons.set-time'))).cancel()
     await admin.menu.shown(/^world$/)
 
-    // A teleport closes the menu of the player - which is not the player leaving it.
-    await server.query('tp BackOnPage 60.5 -60 60.5')
-    await until(() => Math.abs(admin.bot.entity.position.x - 60.5) < 1, { message: 'the teleport away' })
-    await forward(t('worlds.result.teleported-spawn', ANY, ANY), () => admin.menu.click(t('worlds.gui.buttons.teleport')))
-    await until(() => Math.abs(admin.bot.entity.position.x - 60.5) > 10, { message: 'the teleport to the spawn' })
-    await admin.menu.shown(/^world$/)
-
     await server.query('summon minecraft:pig 5 -60 5')
     await admin.open('/admin', t('gui.main-menu.title'))
     await admin.menu.open(t('menu.core.performance.name'), t('performance.gui.home.title'))
@@ -189,6 +186,22 @@ suite('menus', ({ server, scenario }) => {
     })
     await admin.menu.shown(t('performance.gui.entities.title'))
   })
+
+  // Later versions leave a menu open when its player is teleported: there this would prove nothing.
+  if (MINECRAFT_VERSION === '1.21.7') {
+    scenario('a teleport closes the menu, and afterwards the page is there again', async () => {
+      const admin = await server.join('Teleported', { op: true })
+      await server.query('tp Teleported 60.5 -60 60.5')
+      await until(() => Math.abs(admin.bot.entity.position.x - 60.5) < 1, { message: 'the teleport away' })
+      await openWorld(admin)
+      await slowly(admin, t('worlds.result.teleported-spawn', ANY, ANY), async () => {
+        await admin.menu.click(t('worlds.gui.buttons.teleport'))
+        await until(() => !admin.menu.isOpen, { message: 'the teleport to close the menu' })
+      })
+      await admin.menu.shown(/^world$/)
+      assert.ok(Math.abs(admin.bot.entity.position.x - 60.5) > 10, 'still at the old place')
+    })
+  }
 
   scenario('every page and form behind the menus opens without an error', async () => {
     await fill(server, 'en')
@@ -217,6 +230,7 @@ async function fill (server, suffix) {
   // An earlier crawl switched on what it could.
   await server.query('admin whitelist off')
   await server.query('admin chat unlock')
+  await server.query('difficulty peaceful')
   const name = `Seed_${suffix}`
   const seed = await server.join(name)
   const other = await server.join(`Other_${suffix}`)
@@ -258,6 +272,8 @@ class Crawler {
       'moderation.gui.home.staffmode-enter'
     ].map(key => texts(key))
     this.never.push(texts('gui.main-menu.toggle-off', texts('moderation.toggle.staff-mode')))
+    // The world stays peaceful: a monster that kills the crawler closes the menu.
+    this.never.push(/^options\.difficulty\.(easy|normal|hard)$/)
   }
 
   get menu () { return this.player.menu }
