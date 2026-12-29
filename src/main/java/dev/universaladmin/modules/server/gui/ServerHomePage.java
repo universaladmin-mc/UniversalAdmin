@@ -107,7 +107,7 @@ public final class ServerHomePage extends AbstractGuiPage {
                 tile(Material.BOOK, "server.gui.home.version", "v" + snapshot.pluginVersion(),
                         wrapped("server.gui.home.version-lore", snapshot.pluginVersion(), snapshot.paperVersion(),
                                 snapshot.minecraftVersion(), snapshot.javaVersion())),
-                tile(Material.CLOCK, "server.gui.home.uptime", DurationParser.format(snapshot.uptime()), List.of()),
+                tile(Material.RECOVERY_COMPASS, "server.gui.home.uptime", DurationParser.format(snapshot.uptime()), List.of()),
                 tile(Material.PLAYER_HEAD, "server.gui.home.players", Whereabouts.seen(viewer, Bukkit.getOnlinePlayers()) + " / " + snapshot.maxPlayers(), List.of()),
                 tile(Material.GRASS_BLOCK, "server.gui.home.worlds", String.valueOf(snapshot.worldCount()), List.of()),
                 tile(Material.REDSTONE, "server.gui.home.memory",

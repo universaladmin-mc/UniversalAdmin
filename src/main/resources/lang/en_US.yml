@@ -1970,11 +1970,11 @@ gui:
   not-allowed: "<red>You do not have permission to see this page."
   and-more: "<gray>and {0} more"
   names-and-more: "{0} and {1} more"
-
-error:
   changed-meanwhile: "<yellow>Changed in the meantime: <white>{0}</white> is <white>{1}</white> now. It stays that way."
   nothing-allowed: "<gray>There is nothing here for you"
   nothing-allowed-why: "<gray>What this page offers needs permissions that you do not have."
+
+error:
   no-permission: "<red>You do not have permission to do that."
 
 common:
@@ -2418,7 +2418,7 @@ menu:
       description: "<gray>Choose what you are told without asking."
     reports:
       name: "<gold>Reports"
-      description: "<gray>Player reports - claim, resolve, teleport."
+      description: "<gray>What players reported - take it, resolve or reject it, teleport there."
     backups:
       name: "<blue>Inventory backups"
       description: "<gray>Give players back what they lost."

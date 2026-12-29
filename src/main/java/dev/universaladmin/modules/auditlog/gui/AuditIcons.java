@@ -55,6 +55,7 @@ final class AuditIcons {
             case "worlds" -> Material.GRASS_BLOCK;
             case "whitelist" -> Material.FILLED_MAP;
             case "performance" -> Material.CLOCK;
+            case "schedule" -> Material.DAYLIGHT_DETECTOR;
             case "network" -> Material.ENDER_EYE;
             case "settings" -> Material.COMPARATOR;
             case StaffCommandListener.MODULE -> Material.COMMAND_BLOCK;

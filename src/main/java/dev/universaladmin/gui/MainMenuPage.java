@@ -139,7 +139,7 @@ public final class MainMenuPage extends AbstractGuiPage {
                     text(open == 0 ? "gui.main-menu.status.reports-none" : "gui.main-menu.status.reports", open), lore).glint(open > 0));
         });
         double tps = Math.min(20.0, Bukkit.getTPS()[0]);
-        tile(view, viewer, 12, module("performance"), List.of(text("gui.main-menu.status.tps-hint")), lore -> GuiItem.of(Material.CLOCK,
+        tile(view, viewer, 12, module("performance"), List.of(text("gui.main-menu.status.tps-hint")), lore -> GuiItem.of(Material.COMPARATOR,
                 text(tps >= 18.0 ? "gui.main-menu.status.tps-good" : tps >= 15.0 ? "gui.main-menu.status.tps-slow" : "gui.main-menu.status.tps-bad",
                         String.format(Locale.ROOT, "%.1f", tps)), lore));
         services.get(MaintenanceStatus.class).ifPresent(maintenance -> {

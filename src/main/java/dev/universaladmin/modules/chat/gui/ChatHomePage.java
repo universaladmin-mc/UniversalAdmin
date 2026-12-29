@@ -90,7 +90,7 @@ public final class ChatHomePage extends AbstractGuiPage {
                 ctx -> run(ctx.viewer(), locked ? ChatActions.UNLOCK : ChatActions.LOCK, null)), viewer);
 
         Duration slow = chat.slowMode();
-        view.place(22, new GuiButton(GuiItem.of(Material.CLOCK, text("chat.gui.slowmode-now", MessageService.markup(slowMode(slow))),
+        view.place(22, new GuiButton(GuiItem.of(Material.COBWEB, text("chat.gui.slowmode-now", MessageService.markup(slowMode(slow))),
                         List.of(text("chat.gui.slowmode-lore"), text("gui.hint.change"))).glint(!slow.isZero()),
                 ChatPermissions.MANAGE, ctx -> askSlowMode(ctx.viewer(), slow)), viewer);
 

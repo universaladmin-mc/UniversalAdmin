@@ -1967,11 +1967,11 @@ gui:
   not-allowed: "<red>Du hast keine Berechtigung, diese Seite zu sehen."
   and-more: "<gray>und {0} weitere"
   names-and-more: "{0} und {1} weitere"
-
-error:
   changed-meanwhile: "<yellow>Inzwischen geändert: <white>{0}</white> ist jetzt <white>{1}</white>. Dabei bleibt es."
   nothing-allowed: "<gray>Hier gibt es nichts für dich"
   nothing-allowed-why: "<gray>Für das, was es auf dieser Seite gibt, fehlen dir die Rechte."
+
+error:
   no-permission: "<red>Du hast keine Berechtigung dafür."
 
 common:
@@ -2415,7 +2415,7 @@ menu:
       description: "<gray>Wähle, was dir ungefragt gemeldet wird."
     reports:
       name: "<gold>Meldungen"
-      description: "<gray>Spieler-Meldungen - übernehmen, erledigen, hinteleportieren."
+      description: "<gray>Was Spieler gemeldet haben - übernehmen, erledigen, ablehnen, hinteleportieren."
     backups:
       name: "<blue>Inventar-Sicherungen"
       description: "<gray>Spielern zurückgeben, was sie verloren haben."
