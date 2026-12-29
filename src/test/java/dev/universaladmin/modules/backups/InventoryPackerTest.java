@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -100,7 +101,7 @@ class InventoryPackerTest {
     @Test
     void damagedBytesCostThatPartOnly() {
         StoredInventory good = packer.pack(capture(0, Items.inventory(item("sword", 1)), new ItemStack[27])).stored();
-        byte[] cut = java.util.Arrays.copyOf(good.inventory(), good.inventory().length / 2);
+        byte[] cut = Arrays.copyOf(good.inventory(), good.inventory().length / 2);
 
         for (byte[] damaged : new byte[][] {new byte[0], "nonsense".getBytes(StandardCharsets.UTF_8), cut}) {
             BackupContents contents = packer.unpack(new StoredInventory(damaged, good.enderChest()), 1);
