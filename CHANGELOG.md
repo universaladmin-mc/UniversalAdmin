@@ -81,6 +81,13 @@ There is a doctor in the house.
   option `database.trust-server-key`. The same goes for the proxy plugins, and
   the import from LiteBans and AdvancedBan has its own message. See
   [MySQL 8 without SSL](docs/user/database.md#mysql-8-without-ssl).
+- A database outage is one warning with the reason and one line when it is
+  over, instead of a stack trace from every module.
+- MySQL/MariaDB: during an outage a command says after about 10 seconds that it
+  did not work, not after 30.
+- Network: `/kick`, `/admin tp`, `tphere`, `send` and `find` work right after a
+  player changed servers, and nobody is reported as kicked who had already
+  left.
 - A wrong link or a broken tag in a text could replace a whole ban, kick,
   maintenance or whitelist screen with an error.
 - Staff mode: the action bar and the tools mean the player your crosshair is
@@ -111,8 +118,9 @@ There is a doctor in the house.
   apply after a restart.
 - `ComponentMessages#renderScreen` for texts on a disconnect screen,
   `AbstractListGuiPage#render(item, viewer)` for a list that does not show
-  everybody the same, and `AuditDetails.NUMBER` for a number behind the sentence
-  of an audit entry.
+  everybody the same, `AuditDetails.NUMBER` for a number behind the sentence of
+  an audit entry, and `NetworkService#locate` for where a player of the network
+  is right now.
 
 ## [2.4.0] - 2026-12-29
 
