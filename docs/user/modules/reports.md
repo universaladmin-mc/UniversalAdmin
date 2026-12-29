@@ -18,7 +18,11 @@ external plugin needed.
   are exempt.
 - The reason needs at least `reports.min-reason-length` characters (default 3).
 - When staff close your report you get a short thank-you message
-  (`reports.notify-reporter`) - in a network on whichever server you are.
+  (`reports.notify-reporter`) - in a network on whichever server you are. If
+  you are offline then, you read it at your next join, together with anything
+  else that waited for you (see [Warnings for somebody who is
+  offline](moderation.md#warnings-for-somebody-who-is-offline)). It quotes what
+  you wrote and never says who handled it or what staff noted.
 
 UniversalAdmin stores where the reporter stood, so staff can teleport to the
 scene later.
@@ -56,7 +60,7 @@ handled what.
 | `reports.min-reason-length` | `3` | Minimum reason length |
 | `reports.notify-sound` | `true` | Sound for staff on a new report |
 | `reports.remind-staff-on-join` | `true` | Open-report reminder on join |
-| `reports.notify-reporter` | `true` | Tell the reporter when the report was closed |
+| `reports.notify-reporter` | `true` | Tell the reporter when the report was closed, at the next join if they are offline |
 | `modules.reports` | `true` | Switch the whole module off (restart) |
 
 ## Permissions

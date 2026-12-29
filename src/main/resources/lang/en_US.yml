@@ -385,6 +385,9 @@ moderation:
     ipban-other-server: "<red>An IP ban needs the player on this server - <white>{0}</white> is on <white>{1}</white>. Use <white>/admin tp {0}</white> first, or ban by name."
     ipban-shared-address: "<red>Somebody you may not act against plays from the same address - an IP ban would lock them out, too. Ban by name instead."
     no-voice-chat: "<red>No voice chat is connected to UniversalAdmin. Install UniversalAdmin Voice Chat to mute players in Simple Voice Chat."
+  notice:
+    warned: "<yellow>You were warned {0}:</yellow> <white>{1}"
+    warned-no-reason: "<yellow>You were warned {0}."
   enforcement:
     no-reason: "No reason given."
     kicked: "<red>You have been kicked.\n<gray>Reason: {0}"
@@ -459,6 +462,10 @@ moderation:
       status-active: "<red>Status: Active"
       status-inactive: "<dark_gray>Status: Inactive"
       revoked: "<gray>Revoked {0} by {1}"
+      seen:
+        waiting: "<yellow>The player has not seen it yet"
+        shown: "<gray>Seen by the player: {0}"
+        confirmed: "<green>Read and confirmed by the player: {0}"
       field-template: "<gray>Template: {0}"
     moderate:
       title: "<gold>Moderate - {0}"
@@ -1522,6 +1529,10 @@ commands:
     status-active: "<red>[active]"
     status-expired: "<dark_gray>[expired]"
     status-revoked: "<dark_gray>[lifted by {0}]"
+    seen:
+      waiting: "<yellow>[not seen yet]"
+      shown: "<gray>[seen {0}]"
+      confirmed: "<green>[confirmed {0}]"
   check:
     usage: "<player>"
     description: "Shows whether a player is banned, muted or frozen right now."
@@ -2221,6 +2232,10 @@ settings:
       skin-of-name:
         name: "Skin of the name"
         description: "/nick <name> wears the skin of the account with that name, if there is one."
+    notices:
+      wait-for:
+        name: "Tell later"
+        description: "How long warnings and answers to reports wait for a player who was offline (0s: they are not told later)."
     performance:
       alerts:
         cooldown:
@@ -2263,7 +2278,7 @@ settings:
         description: "A report reason needs at least this many characters."
       notify-reporter:
         name: "Tell the reporter"
-        description: "The reporter learns when their report was resolved or rejected."
+        description: "The reporter learns when their report was resolved or rejected - at the next join, if they are offline."
       notify-sound:
         name: "Sound on new reports"
         description: "Staff hear a sound when a report comes in."
@@ -2359,6 +2374,8 @@ reports:
     reminder: "<gold>[Reports]</gold> <white>{0}</white> <gray>report(s) are waiting.</gray> <click:run_command:''/admin reports''><yellow><u>[Open]</u></yellow></click>"
     reporter-resolved: "<green>Your report about <white>{0}</white> was handled by the staff team. Thank you!"
     reporter-rejected: "<gray>Your report about <white>{0}</white> was reviewed - no action was needed this time. Thanks for helping!"
+    later-resolved: "<green>Your report \"<white>{1}</white>\" was handled by the staff team {0}. Thank you!"
+    later-rejected: "<gray>Your report \"<white>{1}</white>\" was reviewed {0} - no action was needed this time. Thanks for helping!"
     from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
   gui:
     profile-button: "<gold>Reports"
@@ -2396,6 +2413,21 @@ reports:
   teleported-target: "<gray>Teleported to <white>{1}</white> <dark_gray>(report #{0} · {2})</dark_gray>."
   teleported-location: "<gray>Teleported to where report <white>#{0}</white> about <white>{1}</white> was made <dark_gray>({2})</dark_gray>."
   teleported-remote: "<gray>Sending you to <aqua>{2}</aqua> for report <white>#{0}</white> about <white>{1}</white>..."
+
+notices:
+  header: "<gold>While you were away:"
+  entry: "<dark_gray>-</dark_gray> {0}"
+  more: "<gray>And {0} more, the next time you join."
+  understood: "<hover:show_text:'<gray>Lets the staff team know you have read it'><green><u>[Understood]</u></green></hover>"
+  confirmed: "<gray>Thanks, noted."
+  ago:
+    now: "just now"
+    minute: "a minute ago"
+    minutes: "{0} minutes ago"
+    hour: "an hour ago"
+    hours: "{0} hours ago"
+    day: "a day ago"
+    days: "{0} days ago"
 
 backups:
   cause:

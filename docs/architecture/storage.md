@@ -197,7 +197,10 @@ In the namespace `core:ranks`: 1 `ua_staff_ranks` (see
 Modules with a numbering of their own: `core:backups` 1
 `ua_inventory_backups`, `ua_inventory_restores` and `ua_inventory_handouts` (see
 [ADR 0030](decisions/0030-inventory-backups.md)), `core:chat` 1
-`ua_chat_violations` (see [ADR 0031](decisions/0031-chat-protection.md)).
+`ua_chat_violations` (see [ADR 0031](decisions/0031-chat-protection.md)),
+`core:notices` 1 `ua_player_notices` (what waits for a player who was offline,
+and whether they have seen it: see
+[Warnings for somebody who is offline](../user/modules/moderation.md#warnings-for-somebody-who-is-offline)).
 
 A migration registered after the start-up run - from a module's
 `onEnable` rather than its `onLoad` - runs right away when it is

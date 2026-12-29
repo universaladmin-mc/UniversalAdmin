@@ -9,6 +9,7 @@ import dev.universaladmin.settings.SettingsService;
 import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -30,12 +31,20 @@ public final class PunishmentEnforcer {
     private final SettingsService settings;
     private final NetworkService network;
     private final FreezeRuntimeState freezeState;
+    private final Consumer<Punishment> warned;
 
     public PunishmentEnforcer(MessageService messages, SettingsService settings, NetworkService network, FreezeRuntimeState freezeState) {
+        this(messages, settings, network, freezeState, warning -> { });
+    }
+
+    /** @param warned told about every warning its player was shown right away - {@link WarningNotices#told} */
+    PunishmentEnforcer(MessageService messages, SettingsService settings, NetworkService network, FreezeRuntimeState freezeState,
+            Consumer<Punishment> warned) {
         this.messages = messages;
         this.settings = settings;
         this.network = network;
         this.freezeState = freezeState;
+        this.warned = warned;
     }
 
     /** Applies {@code punishment} to its target if they are online here. */
@@ -80,7 +89,10 @@ public final class PunishmentEnforcer {
             case KICK -> network.disconnect(target, kickScreen(punishment));
             case BAN, TEMP_BAN, IP_BAN -> network.disconnect(target, banScreen(punishment));
             case MUTE, TEMP_MUTE -> target.sendMessage(muteNotice(punishment));
-            case WARN -> target.sendMessage(render("moderation.enforcement.warned", reason(punishment)));
+            case WARN -> {
+                target.sendMessage(render("moderation.enforcement.warned", reason(punishment)));
+                warned.accept(punishment);
+            }
             case FREEZE -> {
                 if (settings.get(ModerationSettings.FREEZE_BLOCK_MOVEMENT)) {
                     // A boat or horse would carry them on.

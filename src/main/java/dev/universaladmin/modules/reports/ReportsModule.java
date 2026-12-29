@@ -24,6 +24,7 @@ import dev.universaladmin.modules.reports.gui.ReportsGuiContext;
 import dev.universaladmin.modules.reports.gui.ReportsPlayerMenuEntry;
 import dev.universaladmin.modules.reports.jdbc.JdbcReportRepository;
 import dev.universaladmin.network.NetworkListener;
+import dev.universaladmin.notice.PlayerNotices;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.ReportOverview;
 import java.util.List;
@@ -106,9 +107,14 @@ public final class ReportsModule implements Module {
                         ? AuditDetails.builder().correlationId("report#" + report.id()).build()
                         : AuditDetails.EMPTY)
                 .build());
+        ReporterNotices notices = new ReporterNotices(platform.services(), reports, settings, platform.messages());
+        platform.services().get(PlayerNotices.class).ifPresent(waiting -> {
+            waiting.register(notices);
+            context.resources().closeable(() -> waiting.unregister(notices));
+        });
         for (UpdateReportAction.Kind kind : UpdateReportAction.Kind.values()) {
-            UpdateReportAction update = new UpdateReportAction(
-                    kind, reports, settings, platform.notifications(), platform.messages(), platform.scheduler(), platform.network());
+            UpdateReportAction update = new UpdateReportAction(kind, reports, settings, platform.notifications(), platform.messages(),
+                    platform.scheduler(), platform.network(), notices);
             if (kind == UpdateReportAction.Kind.RESOLVE) {
                 // One listener for both ways to close a report - the message says which.
                 NetworkListener remoteClosed = update::onNetworkMessage;

@@ -45,14 +45,14 @@ permission listed is checked by the action itself, not just by the command.
 | `/admin tempmute <player> <duration> [reason]` | `/tempmute` | `moderation.tempmute` | Temporary mute |
 | `/admin chatmute <player> [duration] [reason]` | `/chatmute` | `moderation.tempmute`; `moderation.mute` without a duration | Mute in the chat only - the voice chat stays free |
 | `/admin voicemute <player> [duration] [reason]` | `/voicemute` | `moderation.tempmute`; `moderation.mute` without a duration | Mute in the voice chat only - needs [UniversalAdmin Voice Chat](../extensions/voicechat.md) |
-| `/admin warn <player> [reason]` | `/warn` | `moderation.warn` | Warning (shown to the player, kept in history) |
+| `/admin warn <player> [reason]` | `/warn` | `moderation.warn` | Warning (shown to the player, at the next join if they are offline; kept in history) |
 | `/admin punish <player> [template] [note]` | `/punish` | `moderation.use`; applying a template `moderation.punish` + the step's own node | The next step of a punishment template - see [moderation.md](modules/moderation.md#punishment-templates). Without a template: the punishment wizard (console and Discord: what each template would do) |
 | `/admin unban <player>` | `/unban` | `moderation.unban` | Lift a ban |
 | `/admin unmute <player>` | `/unmute` | `moderation.unmute` | Lift a mute |
 | `/admin unwarn <id>` | `/unwarn` | `moderation.removewarn` | Remove a warning (id from `/history`) |
 | `/admin freeze <player> [reason]` | `/freeze` | `moderation.freeze` | Freeze in place |
 | `/admin unfreeze <player>` | `/unfreeze` | `moderation.unfreeze` | Unfreeze |
-| `/admin history <player> [page]` | `/history` | `moderation.view` | Full punishment history with ids |
+| `/admin history <player> [page]` | `/history` | `moderation.view` | Full punishment history with ids; for a warning also whether the player has seen it |
 | `/admin alts <player> [forget]` | - | `moderation.alts` (`forget`: `moderation.alts.forget`) | Possible alts - accounts from the same address (opt-in, see [moderation.md](modules/moderation.md#alt-detection)) |
 | `/admin check <player>` | `/checkban` | `moderation.view` | Banned / muted / frozen right now? |
 | `/admin moderate <player> [mute]` | - | `moderation.use` | Opens the punishment wizard GUI (also `/punish <player>`); with `mute` straight the mute form |

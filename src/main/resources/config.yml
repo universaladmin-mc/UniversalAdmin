@@ -189,8 +189,16 @@ reports:
   notify-sound: true
   # Tell staff how many reports are open when they join.
   remind-staff-on-join: true
-  # Tell the reporter when their report was handled.
+  # Tell the reporter when their report was handled - at their next join, if
+  # they are offline then (see notices.wait-for).
   notify-reporter: true
+
+# What players are told later because they were offline when it happened:
+# warnings and what came of their reports. Shown once, a moment after joining.
+notices:
+  # Not told any more after this long (0s: never told later, at most 365d).
+  # Nothing from before the update that brought this is told.
+  wait-for: 90d
 
 chat:
   staff-chat:
