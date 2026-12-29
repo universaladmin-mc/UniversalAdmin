@@ -38,7 +38,7 @@ final class InMemoryBackups implements BackupRepository, RestoreOrderRepository 
         if (broken) {
             return CompletableFuture.failedFuture(new IllegalStateException("database is gone"));
         }
-        BackupSummary saved = summary.withId(nextId++);
+        BackupSummary saved = copy(summary, nextId++, summary.restores(), summary.restoredAt(), summary.restoredBy());
         rows.put(saved.id(), new Row(saved, fingerprint, stored));
         return CompletableFuture.completedFuture(saved);
     }
@@ -85,8 +85,12 @@ final class InMemoryBackups implements BackupRepository, RestoreOrderRepository 
 
     private void put(Row row, int restores, Instant at, String by) {
         BackupSummary old = row.summary();
-        rows.put(old.id(), new Row(new BackupSummary(old.id(), old.playerId(), old.playerName(), old.cause(), old.createdAt(), old.place(),
-                old.vitals(), old.counts(), old.death(), old.takenBy(), restores, at, by), row.fingerprint(), row.stored()));
+        rows.put(old.id(), new Row(copy(old, old.id(), restores, at, by), row.fingerprint(), row.stored()));
+    }
+
+    private static BackupSummary copy(BackupSummary of, long id, int restores, Instant at, String by) {
+        return new BackupSummary(id, of.playerId(), of.playerName(), of.cause(), of.createdAt(), of.place(), of.vitals(),
+                of.counts(), of.death(), of.takenBy(), restores, at, by);
     }
 
     void delete(long id) {

@@ -50,9 +50,4 @@ public record BackupSummary(
     /** @param message plain text, {@code null} if there was none; {@code killer} a player or creature, or {@code null} */
     public record Death(String message, String killer, DeathDrops drops) {
     }
-
-    BackupSummary withId(long newId) {
-        return new BackupSummary(newId, playerId, playerName, cause, createdAt, place, vitals, counts, death, takenBy,
-                restores, restoredAt, restoredBy);
-    }
 }

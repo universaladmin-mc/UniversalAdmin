@@ -38,6 +38,8 @@ public final class InventoryPacker {
     private static final int UNPACKED = 1;
     /** The amount written for an item that exists but could not be saved. */
     private static final int LOST = -1;
+    /** Far more than an inventory has - only damaged data claims more. */
+    private static final int MOST_SLOTS = 1024;
 
     private final ItemCodec codec;
     private final Logger logger;
@@ -55,11 +57,9 @@ public final class InventoryPacker {
     }
 
     public Packed pack(InventoryCapture capture) {
-        byte[] inventory = write(capture.inventory(), capture.playerName());
-        byte[] enderChest = write(capture.enderChest(), capture.playerName());
         MessageDigest digest = sha256();
-        digest.update(inventory);
-        digest.update(enderChest);
+        byte[] inventory = write(capture.inventory(), capture.playerName(), digest);
+        byte[] enderChest = write(capture.enderChest(), capture.playerName(), digest);
         digest.update(Integer.toString(capture.vitals().level()).getBytes(StandardCharsets.UTF_8));
         int items = 0;
         int slots = 0;
@@ -83,21 +83,23 @@ public final class InventoryPacker {
         return new BackupContents(read(stored.inventory(), backupId), read(stored.enderChest(), backupId));
     }
 
-    private byte[] write(ItemStack[] items, String owner) {
+    /** @param digest gets everything that makes these items different from others */
+    private byte[] write(ItemStack[] items, String owner, MessageDigest digest) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream(1024);
         try (DataOutputStream out = new DataOutputStream(bytes)) {
             out.writeByte(VERSION);
             out.writeInt(items.length);
-            for (ItemStack item : items) {
-                writeItem(out, item, owner);
+            for (int slot = 0; slot < items.length; slot++) {
+                writeItem(out, items[slot], owner, slot, digest);
             }
+            digest.update((byte) '|');
         } catch (IOException e) {
             throw new UncheckedIOException(e); // memory only - cannot happen
         }
         return bytes.toByteArray();
     }
 
-    private void writeItem(DataOutputStream out, ItemStack item, String owner) throws IOException {
+    private void writeItem(DataOutputStream out, ItemStack item, String owner, int slot, MessageDigest digest) throws IOException {
         if (!used(item)) {
             out.writeInt(0);
             return;
@@ -109,6 +111,7 @@ public final class InventoryPacker {
             logger.log(Level.WARNING, "Inventory backup of " + owner + ": an item (" + item.getType()
                     + ") cannot be saved and is missing in it. Everything else is.", e);
             out.writeInt(LOST);
+            digest.update((slot + ":?").getBytes(StandardCharsets.UTF_8));
             return;
         }
         out.writeInt(item.getAmount());
@@ -117,6 +120,8 @@ public final class InventoryPacker {
         byte[] data = unpacked == null ? encoded : unpacked;
         out.writeInt(data.length);
         out.write(data);
+        digest.update((slot + ":" + item.getAmount() + ":").getBytes(StandardCharsets.UTF_8));
+        digest.update(CanonicalNbt.of(data));
     }
 
     private BackupContents.Part read(byte[] stored, long backupId) {
@@ -125,7 +130,11 @@ public final class InventoryPacker {
             if (version != VERSION) {
                 throw new IOException("written by a newer version of UniversalAdmin (format " + version + ")");
             }
-            ItemStack[] items = new ItemStack[in.readInt()];
+            int size = in.readInt();
+            if (size < 0 || size > MOST_SLOTS) {
+                throw new IOException("damaged (" + size + " slots)");
+            }
+            ItemStack[] items = new ItemStack[size];
             Set<Integer> unreadable = new HashSet<>();
             for (int slot = 0; slot < items.length; slot++) {
                 int amount = in.readInt();
