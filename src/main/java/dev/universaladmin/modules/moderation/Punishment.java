@@ -9,7 +9,7 @@ import java.util.UUID;
 /**
  * One row in the {@code punishments} table - every punishment type the
  * module supports (see {@link PunishmentType}), kicks and warns included, so
- * "Recent Punishments"/history has one source. {@code id == 0} for a
+ * the lists and the history have one source. {@code id == 0} for a
  * not-yet-persisted instance (see {@link PunishmentRepository#save}).
  *
  * <p>{@code targetIp} is populated only for {@link PunishmentType#IP_BAN}
@@ -86,7 +86,7 @@ public record Punishment(
     /**
      * A {@link PunishmentType#KICK} record - momentary, never "in force", so
      * unlike {@link #issue} it is persisted already inactive: it exists only
-     * for "Recent Punishments" history, never for an active-punishment query.
+     * for the history, never for an active-punishment query.
      */
     public static Punishment kick(
             UUID targetId, String targetLastKnownName, UUID actorId, String actorName, String reason, String template) {

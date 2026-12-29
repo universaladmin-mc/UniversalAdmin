@@ -12,8 +12,8 @@ and enforcement (join-time ban check, chat-time mute check) is UniversalAdmin's
 own Bukkit/Paper listeners.
 
 Open via `/admin` → **Moderation** (needs `universaladmin.moderation.use`),
-or the **Moderate** button on a player's profile page (Players module, if
-both modules are enabled - see "Cross-module link" below).
+or **All about punishing** on a player's profile (Players module, if both
+modules are enabled - see "Cross-module link" below).
 
 This module also owns Vanish, Freeze, Godmode, No-Collision, and Staff Mode
 - see [docs/user/modules/staff-tools.md](staff-tools.md) for those. Freeze

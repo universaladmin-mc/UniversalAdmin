@@ -133,7 +133,7 @@ settings, issue some bans, then upgrade):
 
 ## 6. Staff notes
 
-- [ ] Profile → Staff notes → Add → text appears; right-click → confirm →
+- [ ] Profile → Staff notes → Add → text appears; click on it → confirm →
       deleted.
 - [ ] `/admin notes Player add suspicious`, `/admin notes Player`,
       `/admin notes remove <id>`.
@@ -442,9 +442,9 @@ survival.
 
 ## 25. Forms
 
-- [ ] Punish: **Moderate → Temp Mute** opens one form (reason choice, own
-      reason, duration choice, own duration); a typed reason wins; a bad
-      duration reports an error and reopens the menu.
+- [ ] Punish: **Mute...** opens one form (reason choice, own reason, duration
+      choice, own duration); a typed reason wins; with a bad duration the form
+      is there again, says so and still has what was typed.
 - [ ] Whitelist add: reason, notes (multi-line) and expiry in one form;
       without `whitelist.temporary` no expiry field.
 - [ ] Broadcast title: title and subtitle in one form; chat broadcast keeps
