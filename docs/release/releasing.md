@@ -30,7 +30,10 @@ and publishes:
   [CoreProtect](https://github.com/universaladmin-mc/universaladmin-coreprotect)
   and
   [WorldGuard](https://github.com/universaladmin-mc/universaladmin-worldguard)
-  have no Modrinth project: a `v*` tag there only makes the GitHub release.
+  are on GitHub only for now: a `v*` tag there makes the GitHub release and
+  uploads nothing to Modrinth. Their Modrinth projects (`universaladmin-vault`,
+  `-minimotd`, `-coreprotect`, `-worldguard`) are drafts until they are
+  submitted for review; versions are uploaded there by hand.
 
 Nothing is published if a single test fails.
 
