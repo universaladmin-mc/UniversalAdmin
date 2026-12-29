@@ -70,7 +70,7 @@ to be the one admin plugin your server needs.
 | **Switching** | `/admin import` brings bans, mutes, warnings and kicks over from LiteBans, AdvancedBan, the vanilla ban lists and EssentialsX - preview first, repeatable. |
 | **Network** | Velocity/BungeeCord: every server and its players in one menu, `/admin find`, cross-server teleports and `/admin send`, network-wide bans, staff chat, alerts and audit log. Optional Velocity plugin that keeps banned players out at the proxy. |
 | **Settings** | Edit every setting in-game - validated, saved with comments intact. |
-| **Extensions** | A public API for other plugins - see below. Official: **Discord** (log, two-way staff chat, moderation from Discord, report buttons), **PlaceholderAPI placeholders**, **Simple Voice Chat**, **TAB**. |
+| **Extensions** | A public API for other plugins - see below. Official: **Discord** (log, two-way staff chat, moderation from Discord, report buttons), **PlaceholderAPI placeholders**, **Simple Voice Chat**, **TAB**, **Vault**, **MiniMOTD**, **CoreProtect**, **WorldGuard**. |
 
 ## Requirements
 
@@ -199,6 +199,25 @@ UniversalAdminProvider.get().extensions().register(this, new MyModule());
 - **UniversalAdmin TAB** makes TAB's tab list and name tags follow nicks,
   vanish and staff mode: [docs/extensions/tab.md](docs/extensions/tab.md) ·
   [source](https://github.com/universaladmin-mc/universaladmin-tab).
+
+Also official, to download from GitHub:
+
+- **UniversalAdmin Vault** shows a player's money and group on the profile;
+  staff give, take and set money, with a reason and both balances in the audit
+  log: [docs/extensions/vault.md](docs/extensions/vault.md) ·
+  [source](https://github.com/universaladmin-mc/universaladmin-vault).
+- **UniversalAdmin MiniMOTD** shows a maintenance text of your own in the
+  server list, with the expected end and an icon, and keeps vanished staff out
+  of it: [docs/extensions/minimotd.md](docs/extensions/minimotd.md) ·
+  [source](https://github.com/universaladmin-mc/universaladmin-minimotd).
+- **UniversalAdmin CoreProtect** answers who broke, placed, opened or took
+  what, from the profile or the place of a report, and rolls back after a
+  preview: [docs/extensions/coreprotect.md](docs/extensions/coreprotect.md) ·
+  [source](https://github.com/universaladmin-mc/universaladmin-coreprotect).
+- **UniversalAdmin WorldGuard** puts the regions into the menu and says on the
+  profile who may build where, and because of which flag:
+  [docs/extensions/worldguard.md](docs/extensions/worldguard.md) ·
+  [source](https://github.com/universaladmin-mc/universaladmin-worldguard).
 
 ## Anonymous statistics
 

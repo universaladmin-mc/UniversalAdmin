@@ -100,5 +100,21 @@ API like any third-party extension
 - **UniversalAdmin TAB** ([repository](https://github.com/universaladmin-mc/universaladmin-tab)) -
   TAB's tab list and name tags follow nicks, vanish and staff mode. User
   docs: [docs/extensions/tab.md](../extensions/tab.md).
+- **UniversalAdmin Vault**
+  ([repository](https://github.com/universaladmin-mc/universaladmin-vault)) -
+  money and group on the profile, audited changes. User docs:
+  [docs/extensions/vault.md](../extensions/vault.md).
+- **UniversalAdmin MiniMOTD**
+  ([repository](https://github.com/universaladmin-mc/universaladmin-minimotd)) -
+  maintenance in the server list, no vanished players in it. User docs:
+  [docs/extensions/minimotd.md](../extensions/minimotd.md).
+- **UniversalAdmin CoreProtect**
+  ([repository](https://github.com/universaladmin-mc/universaladmin-coreprotect)) -
+  block lookups from the profile and from reports, rollbacks with a preview.
+  User docs: [docs/extensions/coreprotect.md](../extensions/coreprotect.md).
+- **UniversalAdmin WorldGuard**
+  ([repository](https://github.com/universaladmin-mc/universaladmin-worldguard)) -
+  regions in the menu, who may do what where. User docs:
+  [docs/extensions/worldguard.md](../extensions/worldguard.md).
 - **Example extension** (`examples/example-extension`) - not for production;
   a complete, commented template that uses every extension point above.

@@ -232,6 +232,21 @@ like the built-ins. The official extensions - all in the
 - **UniversalAdmin TAB** - TAB's tab list and name tags follow nicks, vanish
   and staff mode.
 
+Also official, to download from GitHub:
+
+- [**UniversalAdmin Vault**](https://github.com/universaladmin-mc/universaladmin-vault) -
+  shows a player's money and group on the profile; staff give, take and set
+  money, with a reason and both balances in the audit log.
+- [**UniversalAdmin MiniMOTD**](https://github.com/universaladmin-mc/universaladmin-minimotd) -
+  shows a maintenance text of your own in the server list, with the expected
+  end and an icon, and keeps vanished staff out of it.
+- [**UniversalAdmin CoreProtect**](https://github.com/universaladmin-mc/universaladmin-coreprotect) -
+  answers who broke, placed, opened or took what, from the profile or the place
+  of a report, and rolls back after a preview.
+- [**UniversalAdmin WorldGuard**](https://github.com/universaladmin-mc/universaladmin-worldguard) -
+  puts the regions into the menu and says on the profile who may build where,
+  and because of which flag.
+
 Developers: see the
 [extension guide](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/extensions/getting-started.md).
 

@@ -314,7 +314,7 @@ hand the exception to its logger.
 **Decision: a complete DB failure at startup disables the whole plugin, no
 degraded operation.** `StorageService` is a *critical* bootstrap component
 (see
-[modules.md](modules.md#failure-isolation-whats-critical-whats-isnt)) - if
+[modules.md](modules.md#failure-isolation-whats-critical-what-isnt)) - if
 the constructor throws, `UniversalAdminPlugin#bootstrapCore` aborts and the
 plugin disables itself before any module loads. There's deliberately no
 "storage-less" mode: every built-in module assumes a working database, and
