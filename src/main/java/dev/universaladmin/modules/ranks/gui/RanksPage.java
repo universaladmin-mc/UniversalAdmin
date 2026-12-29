@@ -69,7 +69,8 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
     @Override
     protected void renderControls(GuiRenderContext context) {
         Player viewer = context.viewer();
-        List<Component> lore = new ArrayList<>(List.of(text("ranks.gui.how-1"), text("ranks.gui.how-2"), Component.empty()));
+        List<Component> lore = new ArrayList<>(List.of(text("ranks.gui.how-1"), text("ranks.gui.how-2"), Component.empty(),
+                text("ranks.gui.how-owner"), text("ranks.gui.how-why-1"), text("ranks.gui.how-why-2"), Component.empty()));
         for (StaffRank rank : StaffRank.values()) {
             lore.add(text("ranks.gui.how-rank", label(rank), rank.node().value()));
         }
@@ -78,6 +79,10 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
         context.view().place(GuiLayout.TOOL_LEFT_1,
                 GuiButton.of(GuiItem.of(Material.WRITABLE_BOOK, text("ranks.gui.how"), lore), click -> explain(click.viewer())), viewer);
         context.view().place(GuiLayout.TOOL_LEFT_2, operators());
+        List<Component> advice = RankTexts.advice(messages, staff).stream().map(ComponentMessages::render).toList();
+        if (!advice.isEmpty()) {
+            context.view().place(GuiLayout.TOOL_LEFT_3, GuiItem.of(Material.BELL, text("ranks.gui.advice"), advice));
+        }
         context.view().place(GuiLayout.TOOL_RIGHT_3, GuiItem.playerHead(viewer,
                 text("ranks.gui.own", MessageService.markup(RankTexts.standing(messages, staff.standing(viewer.getUniqueId())))), List.of()));
     }
@@ -97,7 +102,10 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
     private void explain(Player viewer) {
         viewer.closeInventory();
         viewer.sendMessage(text("ranks.how.header"));
-        for (StaffRank rank : StaffRank.values()) {
+        viewer.sendMessage(text("ranks.list.how-owner", StaffRank.OWNER.node().value()));
+        viewer.sendMessage(text("ranks.list.how-why"));
+        viewer.sendMessage(text("ranks.how.team"));
+        for (StaffRank rank : List.of(StaffRank.ADMIN, StaffRank.MODERATOR, StaffRank.HELPER)) {
             viewer.sendMessage(text("ranks.how.command", rank.node().value(), label(rank)));
         }
     }
@@ -106,7 +114,7 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
     protected CompletableFuture<List<Row>> loadItems(Player viewer) {
         boolean mayForget = viewer.hasPermission(RanksPermissions.FORGET.value());
         return CompletableFuture.completedFuture(staff.members().stream()
-                .map(member -> new Row(member, mayForget && !staff.current(member.playerId()))).toList());
+                .map(member -> new Row(member, mayForget && staff.outdated(member.playerId()) != StaffDirectory.Outdated.NOTHING)).toList());
     }
 
     @Override

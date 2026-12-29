@@ -30,10 +30,16 @@ who may act against whom. This is the first answer that comes with the plugin.
   the permission of every new feature, an update would hand out rights the owner
   has not seen. A test fails when a permission is in no rank and not on the list
   of those left out.
-- **The order** is helper, moderator, admin, operator, owner. An explicit rank
-  counts more than being an operator, or an operator could never be put below
-  another. The owner is above operators, or giving oneself the highest rank would
-  mean to be below one's own operators.
+- **The order** is helper, moderator, admin, operator, owner. The owner is above
+  operators, or giving oneself the highest rank would mean to be below one's own
+  operators.
+- **An explicit rank counts more than being an operator or having `*`**,
+  wherever either was seen, or an operator could never be put below another.
+  That is one rule in one place (`Standing#WEIGHT`), for one server and for
+  several: of all that is known the highest rank counts, and only without any
+  rank being an operator does. Comparing the levels alone would let an admin
+  who is an operator on another server lose the rank to that - and with
+  operators unprotected, all of the protection.
 - **The same rank refuses each other; operators without a rank do not.** The
   first is what people expect from ranks. The second is how it was, and nobody
   on such a server has asked for anything else.
@@ -52,16 +58,23 @@ who may act against whom. This is the first answer that comes with the plugin.
   permission plugin can be asked about an offline player through Bukkit. A rank
   counts from the moment it is seen; losing one counts when it is seen twice,
   five seconds apart, because some permission plugins are late at the join and
-  early at the quit. Operators are read from the server, not from the table.
+  early at the quit. That goes for everybody something is done to, online or
+  not; whoever does it has what they have right now. Operators are read from the
+  server, not from the table.
 - **Who lost the rank while offline stays listed** until they join or somebody
   removes them (`/admin ranks forget`). Protecting somebody too long is the
-  better mistake.
+  better mistake. In a network the same removes only the records of the other
+  servers if they count more than the rank here, which is then the newer one.
+- **A rank this version does not know counts as owner**, with a warning. It was
+  written by a newer version, on a server that was downgraded or in a network
+  that is updated server by server. To skip it would protect nobody who has it.
 - **Until the table is read, nobody offline is acted against.** It takes a
   moment after the start; guessing would be wrong exactly then.
 - **Lifting asks about the issuer's rank of today.** It is refused only if the
   issuer is higher and at least one of the two has a rank, so that nothing
   changes on a server without ranks. The same rank may lift: that is how a
-  colleague's mistake is corrected.
+  colleague's mistake is corrected. Deleting a note asks about its author the
+  same way, and the audit log keeps the text.
 - **Discord counts as a helper.** Its actors have no player and `*` in the bot's
   config means "every command", not "the owner". A role can be given a rank.
 - **In a network the highest rank of all servers counts for the target**, since
@@ -81,8 +94,16 @@ who may act against whom. This is the first answer that comes with the plugin.
 - Issuing a second, milder punishment does not weaken the first: both stay in
   force, so this is no way around the rule for lifting.
 - Somebody of a higher rank who plays under a nick is still protected, and the
-  refusal shows staff below them that this is no ordinary player. It names the
-  nick, not who it is.
+  refusal shows staff below them that this is no ordinary player. It names
+  neither the nick nor who it is, so that typing one does not tell the other.
+  Only lifting a punishment names the issuer, with the name the history shows.
+- An owner whose group inherits the admin group counts as an admin until they
+  are given `uarank.owner`: Bukkit does not tell which of two permissions was
+  meant. The docs, `/admin ranks` and the menu page start with that step, and
+  both say it when it looks as if it was forgotten.
+- If the module cannot start, nobody is protected. Refusing everything instead
+  would take away moderation because of a broken table. The log and
+  `/admin ranks` say it.
 - The ranks have no switch. Whoever does not want them does not give them.
 
 ## Alternatives

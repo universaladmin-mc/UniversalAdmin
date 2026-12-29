@@ -8,8 +8,10 @@ import static org.mockito.Mockito.when;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
@@ -60,6 +62,15 @@ final class FakeServer implements ServerStaff {
     @Override
     public Optional<Standing> online(UUID playerId) {
         return Optional.ofNullable(online.get(playerId));
+    }
+
+    /** Who has {@code *}, whatever rank they have besides. */
+    final Set<UUID> everything = new HashSet<>();
+
+    @Override
+    public Optional<Standing> power(UUID playerId) {
+        return operator(playerId) ? Optional.of(Standing.OPERATOR)
+                : everything.contains(playerId) ? Optional.of(Standing.ALL_PERMISSIONS) : Optional.empty();
     }
 
     @Override

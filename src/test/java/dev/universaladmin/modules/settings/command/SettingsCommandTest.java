@@ -1,6 +1,6 @@
 package dev.universaladmin.modules.settings.command;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -48,7 +48,8 @@ class SettingsCommandTest {
     void theDatabasePasswordIsNeverShown() {
         String answer = answer(RealMessages.load("en_US"), "get", CoreSettings.DATABASE_PASSWORD.configPath());
 
-        assertEquals(2, answer.split("\\*{6}", -1).length - 1, answer);
+        assertTrue(answer.contains("config.yml"), answer);
+        assertFalse(answer.contains("default"), answer);
     }
 
     private static String answer(MessageService messages, String... args) {

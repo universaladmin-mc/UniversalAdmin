@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.ranks;
 
 import dev.universaladmin.permission.PermissionNode;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -25,6 +26,14 @@ public enum Standing {
     /** Has the permission {@code *} - which is every rank at once and therefore none. */
     ALL_PERMISSIONS(4, false),
     OWNER(5, true);
+
+    /**
+     * What counts if somebody is more than one of these, on one server or on
+     * several: a rank they were given, however low, before being an operator
+     * or having {@code *}; of two ranks the higher one. Who may act against
+     * whom is another question, that is the {@link #level}.
+     */
+    static final Comparator<Standing> WEIGHT = Comparator.comparing(Standing::ranked).thenComparingInt(Standing::level);
 
     /** Nobody gets this one on purpose: whoever has it has {@code *} or {@code uarank.*}. */
     static final PermissionNode WILDCARD_PROBE = PermissionNode.of("uarank.every-permission");
@@ -80,7 +89,12 @@ public enum Standing {
         return highest;
     }
 
-    static Standing higher(Standing one, Standing other) {
-        return other.level > one.level ? other : one;
+    /** Whether this counts and not {@code other}, see {@link #WEIGHT}. */
+    boolean outweighs(Standing other) {
+        return WEIGHT.compare(this, other) > 0;
+    }
+
+    static Standing counting(Standing one, Standing other) {
+        return other.outweighs(one) ? other : one;
     }
 }

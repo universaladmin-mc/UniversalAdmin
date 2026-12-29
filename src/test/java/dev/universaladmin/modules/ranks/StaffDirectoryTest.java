@@ -26,9 +26,13 @@ import dev.universaladmin.storage.MigrationRunner;
 import dev.universaladmin.storage.StorageException;
 import dev.universaladmin.storage.jdbc.DataSourceFactory;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -52,6 +56,8 @@ class StaffDirectoryTest {
 
     private final UUID mia = UUID.randomUUID();
     private final Clock clock = mock(Clock.class);
+    private final List<String> warnings = new ArrayList<>();
+    private final Logger logger = Logger.getAnonymousLogger();
     private DataSource dataSource;
     private StaffRepository repository;
 
@@ -61,7 +67,11 @@ class StaffDirectoryTest {
         MigrationRunner runner = new MigrationRunner(dataSource, Logger.getAnonymousLogger());
         runner.register(new RanksMigration());
         runner.runPending();
-        repository = new JdbcStaffRepository(dataSource, FakeServer.DIRECT);
+        repository = new JdbcStaffRepository(dataSource, FakeServer.DIRECT, logger);
+        logger.setFilter(record -> {
+            warnings.add(record.getMessage());
+            return false;
+        });
         when(clock.instant()).thenReturn(MONDAY);
         when(clock.getZone()).thenReturn(ZoneOffset.UTC);
     }
@@ -90,14 +100,38 @@ class StaffDirectoryTest {
     }
 
     @Test
-    void whoIsOnlineIsAskedDirectly() {
+    void aHigherRankCountsAtOnceAndALowerOneWhenTheTrackerHasSeenItTwice() {
         FakeServer server = new FakeServer(null);
         StaffDirectory staff = start(server);
+        StaffTracker tracker = new StaffTracker(staff, server, server.network);
         staff.saw(mia, "Mia", Standing.MODERATOR, true);
 
-        server.online.put(mia, Standing.NONE);
-        assertEquals(Standing.NONE, staff.standing(mia));
         server.online.put(mia, Standing.ADMIN);
+        assertEquals(Standing.ADMIN, staff.standing(mia));
+        server.online.put(mia, Standing.HELPER);
+        assertEquals(Standing.MODERATOR, staff.standing(mia));
+        // What she may do herself is never more than she may right now.
+        assertEquals(Standing.HELPER, staff.standingHere(mia));
+
+        tracker.look(mia, "Mia", false);
+        tracker.look(mia, "Mia", false);
+        assertEquals(Standing.HELPER, staff.standing(mia));
+    }
+
+    /** The permissions come late, being an operator does not: the rank must not be overwritten in between. */
+    @Test
+    void anOperatorWhosePermissionsComeLateKeepsTheRank() {
+        FakeServer server = new FakeServer(null);
+        StaffDirectory staff = start(server);
+        StaffTracker tracker = new StaffTracker(staff, server, server.network);
+        staff.saw(mia, "Mia", Standing.ADMIN, true);
+
+        server.operators.put(mia, "Mia");
+        server.online.put(mia, Standing.OPERATOR);
+        tracker.joined(mia, "Mia");
+        tracker.look(mia, "Mia", false);
+
+        assertEquals(Standing.ADMIN, record(staff).standing());
         assertEquals(Standing.ADMIN, staff.standing(mia));
     }
 
@@ -160,7 +194,7 @@ class StaffDirectoryTest {
     }
 
     @Test
-    void inANetworkTheHighestStandingCounts() {
+    void inANetworkTheHighestRankCounts() {
         FakeServer lobby = new FakeServer("lobby");
         StaffDirectory onLobby = start(lobby);
         StaffDirectory onSurvival = start(new FakeServer("survival"));
@@ -207,7 +241,8 @@ class StaffDirectoryTest {
         StaffDirectory onSurvival = start(new FakeServer("survival"));
         onSurvival.saw(mia, "Mia", Standing.ADMIN, true);
 
-        onSurvival.forget(mia).join();
+        assertEquals(StaffDirectory.Outdated.EVERYTHING, onSurvival.outdated(mia));
+        onSurvival.forget(mia, StaffDirectory.Outdated.EVERYTHING).join();
         assertEquals(Standing.NONE, onSurvival.standing(mia));
         onLobby.onNetworkChange(changed("true"));
         assertEquals(Standing.NONE, onLobby.standing(mia));
@@ -231,6 +266,89 @@ class StaffDirectoryTest {
         server.online.clear();
         assertInstanceOf(ActionResult.Success.class, forget.execute(console, target).join());
         assertEquals(Standing.NONE, staff.standing(mia));
+    }
+
+    /** She was an admin and has not been on survival since - which still says so, on every server. */
+    @Test
+    void whatOtherServersNotedIsForgottenAndTheRankHereStays() {
+        FakeServer lobby = new FakeServer("lobby");
+        StaffDirectory onSurvival = start(new FakeServer("survival"));
+        onSurvival.saw(mia, "Mia", Standing.ADMIN, true);
+        StaffDirectory onLobby = start(lobby);
+        lobby.online.put(mia, Standing.HELPER);
+        onLobby.saw(mia, "Mia", Standing.HELPER, true);
+        assertEquals(Standing.ADMIN, onLobby.standing(mia));
+
+        ActionResult<Void> done = new RankActions.Forget(onLobby)
+                .execute(new ActionContext(Actor.console(), Source.COMMAND), new PlayerRef(mia, "Mia")).join();
+
+        assertEquals("ranks.forget.done-others", assertInstanceOf(ActionResult.Success.class, done).messageKey().value());
+        assertEquals(Standing.HELPER, onLobby.standing(mia));
+        assertEquals(List.of("server:lobby"), repository.findAll().join().stream().map(StaffRecord::server).toList());
+        onSurvival.onNetworkChange(new NetworkMessage(StaffDirectory.NETWORK_TOPIC, "lobby",
+                Map.of("player", mia.toString(), "forgotten", "true"), MONDAY));
+        assertEquals(Standing.HELPER, onSurvival.standing(mia));
+        // Now there is nothing older left.
+        assertEquals("ranks.forget.current", key(new RankActions.Forget(onLobby)
+                .execute(new ActionContext(Actor.console(), Source.COMMAND), new PlayerRef(mia, "Mia")).join()));
+    }
+
+    @Test
+    void onlyWhatCountsMoreThanTheRankHereIsOutdated() {
+        FakeServer lobby = new FakeServer("lobby");
+        StaffDirectory onSurvival = start(new FakeServer("survival"));
+        onSurvival.saw(mia, "Mia", Standing.OPERATOR, true);
+        StaffDirectory onLobby = start(lobby);
+
+        lobby.online.put(mia, Standing.MODERATOR);
+        assertEquals(StaffDirectory.Outdated.NOTHING, onLobby.outdated(mia));
+        // An operator who still has the rank of an admin somewhere counts as admin.
+        onSurvival.saw(mia, "Mia", Standing.ADMIN, true);
+        onLobby.onNetworkChange(changed("false"));
+        lobby.online.clear();
+        lobby.operators.put(mia, "Mia");
+        assertEquals(StaffDirectory.Outdated.OTHER_SERVERS, onLobby.outdated(mia));
+    }
+
+    /** Only the rank of an operator can be out of date, that they are one the server knows. */
+    @Test
+    void theFormerRankOfAnOfflineOperatorCanBeForgotten() {
+        FakeServer server = new FakeServer(null);
+        StaffDirectory staff = start(server);
+        staff.saw(mia, "Mia", Standing.HELPER, true);
+        server.operators.put(mia, "Mia");
+        assertEquals(StaffDirectory.Outdated.EVERYTHING, staff.outdated(mia));
+
+        staff.forget(mia, StaffDirectory.Outdated.EVERYTHING).join();
+
+        assertEquals(Standing.OPERATOR, staff.standing(mia));
+        staff.sawOperators(server.operators, Set.of(), true);
+        assertEquals(StaffDirectory.Outdated.NOTHING, staff.outdated(mia));
+    }
+
+    /** A fifth rank and a downgrade, or a network that is updated server by server. */
+    @Test
+    void aRankFromANewerVersionCountsAsTheHighestAndNothingElseIsLost() throws SQLException {
+        UUID alex = UUID.randomUUID();
+        start(new FakeServer(null)).saw(alex, "Alex", Standing.HELPER, true);
+        insert(mia.toString(), "TRAINEE");
+        insert("not-an-id", "HELPER");
+
+        StaffDirectory staff = start(new FakeServer(null));
+        staff.load();
+
+        assertTrue(staff.certain(mia));
+        assertEquals(Standing.OWNER, staff.standing(mia));
+        assertEquals(Standing.HELPER, staff.standing(alex));
+        assertEquals(2, warnings.size(), warnings::toString);
+        assertTrue(warnings.stream().anyMatch(line -> line.contains("TRAINEE")), warnings::toString);
+        assertTrue(warnings.stream().anyMatch(line -> line.contains("not-an-id")), warnings::toString);
+    }
+
+    private void insert(String player, String standing) throws SQLException {
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO ua_staff_ranks VALUES ('" + player + "', 'server:old', 'Mia', '" + standing + "', 1, 1)");
+        }
     }
 
     private static String key(ActionResult<Void> result) {

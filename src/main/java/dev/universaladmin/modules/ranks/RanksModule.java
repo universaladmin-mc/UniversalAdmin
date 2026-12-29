@@ -66,7 +66,7 @@ public final class RanksModule implements Module {
         context.resources().closeable(nodes);
 
         ServerStaff server = new BukkitStaff();
-        StaffDirectory staff = new StaffDirectory(new JdbcStaffRepository(platform.storage().dataSource(), platform.scheduler()),
+        StaffDirectory staff = new StaffDirectory(new JdbcStaffRepository(platform.storage().dataSource(), platform.scheduler(), context.logger()),
                 server, platform.network(), Clock.systemUTC(), context.logger());
         // The guard first: until the ranks have been read it says no to what it cannot judge.
         context.registerGuard(new RankGuard(staff, platform.settings(), platform.network(), () -> platform.services().get(Nicks.class)));

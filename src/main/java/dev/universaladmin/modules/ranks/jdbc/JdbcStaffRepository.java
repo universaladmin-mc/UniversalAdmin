@@ -12,18 +12,26 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Logger;
 import javax.sql.DataSource;
 
 public final class JdbcStaffRepository implements StaffRepository {
 
     private final DataSource dataSource;
     private final TaskScheduler scheduler;
+    private final Logger logger;
+    /** Read again every few seconds, said once. */
+    private final Set<String> warned = ConcurrentHashMap.newKeySet();
 
-    public JdbcStaffRepository(DataSource dataSource, TaskScheduler scheduler) {
+    public JdbcStaffRepository(DataSource dataSource, TaskScheduler scheduler, Logger logger) {
         this.dataSource = dataSource;
         this.scheduler = scheduler;
+        this.logger = logger;
     }
 
     @Override
@@ -44,9 +52,12 @@ public final class JdbcStaffRepository implements StaffRepository {
                 List<StaffRecord> records = new ArrayList<>();
                 try (ResultSet row = statement.executeQuery()) {
                     while (row.next()) {
-                        records.add(new StaffRecord(UUID.fromString(row.getString("player_id")), row.getString("server"),
-                                row.getString("name"), Standing.valueOf(row.getString("standing")),
-                                Instant.ofEpochMilli(row.getLong("known_since")), Instant.ofEpochMilli(row.getLong("confirmed_at"))));
+                        Optional<UUID> player = player(row.getString("player_id"));
+                        if (player.isPresent()) {
+                            records.add(new StaffRecord(player.get(), row.getString("server"), row.getString("name"),
+                                    standing(row.getString("standing")), Instant.ofEpochMilli(row.getLong("known_since")),
+                                    Instant.ofEpochMilli(row.getLong("confirmed_at"))));
+                        }
                     }
                 }
                 return records;
@@ -54,6 +65,33 @@ public final class JdbcStaffRepository implements StaffRepository {
                 throw new StorageException("Failed to read the staff ranks", e);
             }
         });
+    }
+
+    /** One line nobody can read must not keep all the others from being read. */
+    private Optional<UUID> player(String id) {
+        try {
+            return Optional.of(UUID.fromString(id));
+        } catch (RuntimeException e) {
+            warn("Skipped a line of ua_staff_ranks without a valid player id: " + id);
+            return Optional.empty();
+        }
+    }
+
+    /** What this version does not know was written by a newer one. Counted as the highest rank, or it would protect nobody. */
+    private Standing standing(String name) {
+        try {
+            return Standing.valueOf(name);
+        } catch (RuntimeException e) {
+            warn("ua_staff_ranks has the rank " + name + " this version does not know, probably from a newer version of UniversalAdmin. "
+                    + "It counts as owner until the player was here again.");
+            return Standing.OWNER;
+        }
+    }
+
+    private void warn(String problem) {
+        if (warned.add(problem)) {
+            logger.warning(problem);
+        }
     }
 
     @Override
@@ -96,6 +134,11 @@ public final class JdbcStaffRepository implements StaffRepository {
     @Override
     public CompletableFuture<Void> delete(UUID playerId, String server) {
         return update("DELETE FROM ua_staff_ranks WHERE player_id = ? AND server = ?", playerId.toString(), server);
+    }
+
+    @Override
+    public CompletableFuture<Void> deleteOthers(UUID playerId, String server) {
+        return update("DELETE FROM ua_staff_ranks WHERE player_id = ? AND server <> ?", playerId.toString(), server);
     }
 
     @Override

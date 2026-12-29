@@ -29,9 +29,9 @@ import java.util.logging.Logger;
  * {@link RankGuard} answers from. Operators are the exception - the server
  * itself knows those at any time.
  *
- * <p>In a network the highest standing on any server counts for the one
- * something is done to: a ban reaches every server, so it must not be issued
- * on the one where the owner happens to have no rank.
+ * <p>In a network the highest rank on any server counts for the one something
+ * is done to: a ban reaches every server, so it must not be issued on the one
+ * where the owner happens to have no rank.
  */
 public final class StaffDirectory {
 
@@ -61,8 +61,17 @@ public final class StaffDirectory {
         this.logger = logger;
     }
 
-    /** One member of the staff, with what each server knows; {@link #standing} is the highest of those. */
+    /** One member of the staff, with what each server knows; {@link #standing} is what counts of it. */
     public record Member(UUID playerId, String name, Standing standing, List<StaffRecord> records) {
+    }
+
+    /** Somebody whose rank makes them less than an owner, though they are {@code power} as well. */
+    public record HeldDown(Member member, Standing power) {
+    }
+
+    /** How much of what is written down about somebody is older than what this server can say about them. */
+    public enum Outdated {
+        NOTHING, OTHER_SERVERS, EVERYTHING
     }
 
     /** Reads everything once at the start, and in a network again and again what the other servers wrote. */
@@ -120,15 +129,31 @@ public final class StaffDirectory {
         return loaded;
     }
 
-    /** What {@code player} is - online or not, on whichever server it is most. */
+    /**
+     * What {@code player} is for everybody who wants to do something to them:
+     * of all that is known, on every server, what {@linkplain Standing#WEIGHT
+     * counts}. What is written down counts for somebody online here, too,
+     * until the {@link StaffTracker} has seen twice that it is over - their
+     * permission plugin may just be late.
+     */
     public Standing standing(UUID player) {
-        Standing highest = standingHere(player);
-        for (StaffRecord entry : known.getOrDefault(player, Map.of()).values()) {
-            if (!entry.server().equals(here())) {
-                highest = Standing.higher(highest, entry.standing());
+        Standing counts = seenNow(player);
+        for (StaffRecord entry : records(player)) {
+            // Who is an operator here the server knows better than the table.
+            if (entry.standing() != Standing.OPERATOR || !entry.server().equals(here())) {
+                counts = Standing.counting(counts, entry.standing());
             }
         }
-        return highest;
+        return counts;
+    }
+
+    private Collection<StaffRecord> records(UUID player) {
+        return known.getOrDefault(player, Map.of()).values();
+    }
+
+    /** What this server can say about {@code player} without looking anything up: of somebody offline only whether they are an operator. */
+    private Standing seenNow(UUID player) {
+        return server.online(player).orElseGet(() -> server.operator(player) ? Standing.OPERATOR : Standing.NONE);
     }
 
     /** What {@code player} is on this server alone: what counts for somebody who wants to do something here. */
@@ -153,19 +178,49 @@ public final class StaffDirectory {
         List<Member> members = new ArrayList<>();
         known.forEach((player, records) -> {
             List<StaffRecord> sorted = records.values().stream()
-                    .sorted(Comparator.comparingInt((StaffRecord entry) -> entry.standing().level()).reversed()
+                    .sorted(Comparator.comparing(StaffRecord::standing, Standing.WEIGHT).reversed()
                             .thenComparing(StaffRecord::server)).toList();
-            StaffRecord highest = sorted.get(0);
-            members.add(new Member(player, highest.name(), highest.standing(), sorted));
+            StaffRecord counting = sorted.get(0);
+            members.add(new Member(player, counting.name(), counting.standing(), sorted));
         });
         members.sort(Comparator.comparingInt((Member member) -> member.standing().level()).reversed()
                 .thenComparing(member -> member.name().toLowerCase(Locale.ROOT)));
         return members;
     }
 
-    /** Whether {@code player} is what the list says right now - as far as this server can tell. */
-    public boolean current(UUID player) {
-        return server.operator(player) || server.online(player).filter(standing -> standing != Standing.NONE).isPresent();
+    /**
+     * Operators and holders of {@code *} who count as less than an owner
+     * because of a rank - often an owner whose group inherits the one of the
+     * admins.
+     */
+    public List<HeldDown> heldDown() {
+        List<HeldDown> found = new ArrayList<>();
+        for (Member member : members()) {
+            if (member.standing().ranked() && member.standing() != Standing.OWNER) {
+                server.power(member.playerId())
+                        .or(() -> member.records().stream().map(StaffRecord::standing).filter(standing -> !standing.ranked()).findFirst())
+                        .ifPresent(power -> found.add(new HeldDown(member, power)));
+            }
+        }
+        return found;
+    }
+
+    /** Whether there are ranks, but nobody is known to be an owner. */
+    public boolean ownerless() {
+        List<Member> members = members();
+        return members.stream().anyMatch(member -> member.standing().ranked())
+                && members.stream().noneMatch(member -> member.standing() == Standing.OWNER);
+    }
+
+    /** What {@link #forget} would strike off: only what counts more than what this server sees itself. */
+    public Outdated outdated(UUID player) {
+        Standing now = seenNow(player);
+        boolean lostHere = server.online(player).isEmpty() && own(player).filter(entry -> entry.standing().outweighs(now)).isPresent();
+        if (now == Standing.NONE || lostHere) {
+            return records(player).isEmpty() ? Outdated.NOTHING : Outdated.EVERYTHING;
+        }
+        return records(player).stream().anyMatch(entry -> !entry.server().equals(here()) && entry.standing().outweighs(now))
+                ? Outdated.OTHER_SERVERS : Outdated.NOTHING;
     }
 
     Optional<StaffRecord> own(UUID player) {
@@ -218,10 +273,16 @@ public final class StaffDirectory {
         }
     }
 
-    /** Strikes {@code player} off on every server. */
-    public synchronized CompletableFuture<?> forget(UUID player) {
-        return write(player, () -> repository.deleteAll(player).thenRun(() -> known.remove(player)),
-                Map.of("player", player.toString(), FORGOTTEN, "true"));
+    /** Strikes {@code player} off on every server; whichever sees them with a rank writes it down again. */
+    public synchronized CompletableFuture<?> forget(UUID player, Outdated outdated) {
+        Map<String, String> message = Map.of("player", player.toString(), FORGOTTEN, "true");
+        String here = here();
+        return switch (outdated) {
+            case NOTHING -> CompletableFuture.completedFuture(null);
+            case EVERYTHING -> write(player, () -> repository.deleteAll(player).thenRun(() -> known.remove(player)), message);
+            case OTHER_SERVERS -> write(player, () -> repository.deleteOthers(player, here).thenRun(() -> known.computeIfPresent(player,
+                    (id, records) -> records.containsKey(here) ? Map.of(here, records.get(here)) : null)), message);
+        };
     }
 
     /** @param message what the other servers are told once it is in the database, {@code null} for nothing */

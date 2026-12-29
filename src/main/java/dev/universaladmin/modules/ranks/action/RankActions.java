@@ -20,8 +20,9 @@ public final class RankActions {
     }
 
     /**
-     * Strikes somebody off the list who lost their rank while they were
-     * offline and has not been back since: nobody could tell the server.
+     * Strikes off what is written down about somebody who lost their rank
+     * while they were offline and has not been back since, or not on the
+     * servers that still list it: nobody could tell them.
      */
     public static final class Forget implements Action<PlayerRef, Void> {
 
@@ -42,11 +43,13 @@ public final class RankActions {
                 return CompletableFuture.completedFuture(ActionResult.failure(FailureReason.NOT_FOUND,
                         MessageKey.of("ranks.forget.unknown"), target.name()));
             }
-            if (staff.current(target.id())) {
+            StaffDirectory.Outdated outdated = staff.outdated(target.id());
+            if (outdated == StaffDirectory.Outdated.NOTHING) {
                 return CompletableFuture.completedFuture(ActionResult.failure(FailureReason.CONFLICT,
                         MessageKey.of("ranks.forget.current"), target.name()));
             }
-            return staff.forget(target.id()).thenApply(ignored -> ActionResult.success(null, MessageKey.of("ranks.forget.done"), target.name()));
+            MessageKey done = MessageKey.of(outdated == StaffDirectory.Outdated.EVERYTHING ? "ranks.forget.done" : "ranks.forget.done-others");
+            return staff.forget(target.id(), outdated).thenApply(ignored -> ActionResult.success(null, done, target.name()));
         }
     }
 }

@@ -1,7 +1,9 @@
 package dev.universaladmin.modules.ranks;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -17,21 +19,25 @@ import dev.universaladmin.modules.ranks.command.RanksCommand;
 import dev.universaladmin.scheduler.ImmediateScheduler;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Clock;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.command.ConsoleCommandSender;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
-/** After an update nobody would notice that operators are not protected, so the list of the staff says it. */
-class OperatorsShownTest {
+/** What {@code /admin ranks} says besides who has which rank: whatever the owner would otherwise not notice. The page shows the same lines. */
+class RanksCommandTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"en_US", "de_DE"})
@@ -40,7 +46,6 @@ class OperatorsShownTest {
 
         assertTrue(shown.contains(line(language, "ranks.operators.unprotected")), shown);
         assertTrue(shown.contains("ranks.protect-operators: true"), shown);
-        assertTrue(shown.contains("uarank.owner"), shown);
     }
 
     @ParameterizedTest
@@ -57,12 +62,65 @@ class OperatorsShownTest {
                 RealMessages.load(language).get(MessageKey.of(key))));
     }
 
-    private static String shown(String language, boolean areProtected) {
-        FakeServer server = new FakeServer(null);
+    /** Groups inherit ranks, so the group of the owner often has the one of the admins. */
+    @ParameterizedTest
+    @ValueSource(strings = {"en_US", "de_DE"})
+    void whoeverSetsUpRanksHearsAboutTheirOwnFirst(String language) {
+        String shown = shown(language, true);
+
+        assertTrue(shown.contains("uarank.owner"), shown);
+        assertTrue(shown.indexOf("uarank.owner") < shown.indexOf("uarank.moderator"), shown);
+    }
+
+    @Test
+    void itSaysThatNobodyIsKnownAsOwner() {
+        String line = line("en_US", "ranks.advice.no-owner");
+        assertFalse(shown("en_US", true).contains(line), "there are no ranks yet");
+
+        UUID helper = UUID.randomUUID();
+        server.online.put(helper, Standing.HELPER);
+        ranks.put(helper, "Mia");
+        assertTrue(shown("en_US", true).contains(line));
+
+        UUID owner = UUID.randomUUID();
+        server.online.put(owner, Standing.OWNER);
+        ranks.put(owner, "Olivia");
+        assertFalse(shown("en_US", true).contains(line));
+    }
+
+    @Test
+    void itSaysWhoCountsAsLessThanTheyAreBecauseOfARank() {
+        UUID alex = UUID.randomUUID();
+        server.online.put(alex, Standing.ADMIN);
+        server.operators.put(alex, "Alex");
+        ranks.put(alex, "Alex");
+        UUID robin = UUID.randomUUID();
+        server.online.put(robin, Standing.MODERATOR);
+        server.everything.add(robin);
+        ranks.put(robin, "Robin");
+        UUID olivia = UUID.randomUUID();
+        server.online.put(olivia, Standing.OWNER);
+        server.operators.put(olivia, "Olivia");
+        ranks.put(olivia, "Olivia");
+
+        String shown = shown("en_US", true);
+
+        assertTrue(shown.contains("Alex is an operator, but counts as Admin"), shown);
+        assertTrue(shown.contains("Robin has every permission, but counts as Moderator"), shown);
+        assertFalse(shown.contains("Olivia is"), shown);
+        assertTrue(shown("de_DE", true).contains("Alex ist Operator, zählt wegen des Rangs aber als Admin"), shown);
+    }
+
+    private final FakeServer server = new FakeServer(null);
+    private final Map<UUID, String> ranks = new HashMap<>();
+
+    private String shown(String language, boolean areProtected) {
         StaffRepository repository = mock(StaffRepository.class);
         when(repository.findAll()).thenReturn(CompletableFuture.completedFuture(List.of()));
         StaffDirectory staff = new StaffDirectory(repository, server, server.network, Clock.systemUTC(), Logger.getAnonymousLogger());
         staff.load();
+        when(repository.save(any())).thenReturn(CompletableFuture.completedFuture(null));
+        ranks.forEach((player, name) -> staff.saw(player, name, server.online.get(player), true));
         SettingsService settings = mock(SettingsService.class);
         when(settings.get(RanksSettings.PROTECT_OPERATORS)).thenReturn(areProtected);
         ConsoleCommandSender console = mock(ConsoleCommandSender.class);

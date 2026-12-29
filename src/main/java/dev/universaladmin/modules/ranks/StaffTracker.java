@@ -20,8 +20,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
  * server. No event tells that somebody's permissions changed, so it looks
  * every few seconds, and when somebody joins or leaves. Main thread only.
  *
- * <p>This only matters for when they are offline: somebody online is asked
- * directly, a rank given or taken counts at once.
+ * <p>A rank somebody is given counts at once, somebody online is asked
+ * directly. One that is taken away protects until it was missing twice.
  */
 final class StaffTracker implements Listener, Runnable {
 
@@ -106,6 +106,6 @@ final class StaffTracker implements Listener, Runnable {
     }
 
     private boolean lowered(UUID player, Standing now) {
-        return staff.own(player).filter(entry -> now.level() < entry.standing().level()).isPresent();
+        return staff.own(player).filter(entry -> entry.standing().outweighs(now)).isPresent();
     }
 }

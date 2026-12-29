@@ -5,6 +5,7 @@ import dev.universaladmin.localization.MessageService;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -13,6 +14,9 @@ public final class RankTexts {
 
     /** Days only: when exactly somebody was here last would give away who is vanished. */
     private static final DateTimeFormatter DAY = DateTimeFormatter.ISO_LOCAL_DATE.withZone(ZoneId.systemDefault());
+
+    /** Enough to recognise the pattern, few enough for a tooltip. */
+    private static final int MOST_NAMED = 5;
 
     private RankTexts() {
     }
@@ -36,6 +40,26 @@ public final class RankTexts {
         return Stream.of(areProtected ? new String[] {"protected", "protected-means"}
                         : new String[] {"unprotected", "unprotected-means", "unprotected-how", "unprotected-owner"})
                 .map(line -> messages.get(MessageKey.of("ranks.operators." + line))).toList();
+    }
+
+    /** What the owner should look at: nobody is known as owner, or a rank makes somebody less than they are. Usually nothing. */
+    public static List<String> advice(MessageService messages, StaffDirectory staff) {
+        List<String> lines = new ArrayList<>();
+        if (staff.ownerless()) {
+            lines.add(messages.get(MessageKey.of("ranks.advice.no-owner")));
+        }
+        List<StaffDirectory.HeldDown> heldDown = staff.heldDown();
+        for (StaffDirectory.HeldDown entry : heldDown.subList(0, Math.min(heldDown.size(), MOST_NAMED))) {
+            lines.add(messages.get(MessageKey.of(entry.power() == Standing.OPERATOR ? "ranks.advice.operator" : "ranks.advice.all-permissions"),
+                    entry.member().name(), MessageService.markup(standing(messages, entry.member().standing()))));
+        }
+        if (heldDown.size() > MOST_NAMED) {
+            lines.add(messages.get(MessageKey.of("ranks.advice.more"), heldDown.size() - MOST_NAMED));
+        }
+        if (!heldDown.isEmpty()) {
+            lines.add(messages.get(MessageKey.of("ranks.advice.owner-instead")));
+        }
+        return lines;
     }
 
     public static String day(Instant time) {

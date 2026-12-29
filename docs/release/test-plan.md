@@ -275,6 +275,15 @@ settings, issue some bans, then upgrade):
       an operator. With `true` and `/admin reload` it is refused.
 - [ ] `/admin ranks` lists both; `/lp user <H> permission unset uarank.helper`
       → gone from the list within 15 seconds.
+- [ ] An owner group that inherits an admin group with `uarank.admin`:
+      `/admin ranks` says that nobody is known as owner and, for an operator in
+      it, that they count as admin. With `uarank.owner` on the group both lines
+      are gone.
+- [ ] Network: [A] has `uarank.admin` on one server and is an operator on
+      another → [H] cannot `/ban` them on either, with `protect-operators`
+      `true` and `false`.
+- [ ] [H] cannot delete a note an admin wrote about [H]; the audit entry of a
+      deleted note has its text.
 - [ ] [P] (default) can `/report`, nothing else.
 
 ## 17. Discord extension

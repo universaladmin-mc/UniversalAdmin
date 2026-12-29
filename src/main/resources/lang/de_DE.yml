@@ -1457,6 +1457,7 @@ commands:
     entry: "<gray>{0}: <white>{1}"
     entry-restart: "<gray>{0}: <white>{1}</white> <yellow>(Neustart)"
     value: "<gold>{0}</gold><gray> = <white>{1}</white> (Standard {2})</gray>\n<dark_gray>{3}"
+    value-hidden: "<gold>{0}</gold> <gray>ist nur in der config.yml zu sehen und zu ändern.</gray>\n<dark_gray>{1}"
   toggle:
     usage: ""
   kick:
@@ -2613,6 +2614,8 @@ ranks:
     equal: "<red><white>{0}</white> hat denselben Rang wie du."
     operator: "<red><white>{0}</white> ist Operator dieses Servers, du nicht."
     undo: "<red>Das hat <white>{0}</white> entschieden, und der Rang ist höher als deiner."
+    # Statt des Namens, wenn jemand unter einem Nick spielt, den du nicht durchschauen darfst.
+    somebody: "Dieser Spieler"
     loading: "<red>Die Team-Ränge werden noch gelesen - versuche es gleich noch einmal."
   operators:
     protected: "<green>Operatoren sind geschützt"
@@ -2621,8 +2624,16 @@ ranks:
     unprotected-means: "<gray>Auch Teammitglieder ohne OP können gegen sie vorgehen."
     unprotected-how: "<gray>So schützt du sie: <white>ranks.protect-operators: true</white> in config.yml, dann /admin reload."
     unprotected-owner: "<gray>Du bist kein Operator? Gib dir vorher <white>uarank.owner</white>."
+  advice:
+    no-owner: "<yellow>Noch ist niemand als Inhaber bekannt. Gib dir (oder deiner Inhaber-Gruppe) <white>uarank.owner</white>."
+    operator: "<yellow><white>{0}</white> ist Operator, zählt wegen des Rangs aber als {1}."
+    all-permissions: "<yellow><white>{0}</white> hat alle Rechte, zählt wegen des Rangs aber als {1}."
+    more: "<yellow>... und {0} weitere."
+    owner-instead: "<gray>Ist jemand davon Inhaber? Gib ihm (oder seiner Gruppe) <white>uarank.owner</white>."
+  not-running: "<red>Die Team-Ränge laufen nicht. <white>Niemand ist geschützt</white>, und die Ränge bringen keine Rechte. Warum, steht in der Konsole; starte den Server neu, wenn es behoben ist."
   forget:
     done: "<green><white>{0}</white> steht nicht mehr in der Team-Liste."
+    done-others: "<green>Was andere Server über den Rang von <white>{0}</white> notiert hatten, ist entfernt. Jetzt zählt der Rang auf diesem Server."
     unknown: "<red><white>{0}</white> steht nicht in der Team-Liste - <white>/admin ranks</white> zeigt sie."
     current: "<red><white>{0}</white> hat diesen Rang noch. Entziehe ihn in deinem Berechtigungs-Plugin (oder mit <white>/deop</white>), dann verschwindet der Eintrag von selbst."
   list:
@@ -2630,9 +2641,12 @@ ranks:
     header: "<gold>Team ({0}):"
     entry: "<white>{0}</white> <dark_gray>-</dark_gray> {1} <gray>seit {2} ({3})</gray><dark_gray>, zuletzt bestätigt {4}</dark_gray>"
     entry-server: "<white>{0}</white> <dark_gray>-</dark_gray> {1} <gray>auf {5} seit {2} ({3})</gray><dark_gray>, zuletzt bestätigt {4}</dark_gray>"
-    how: "<gray>Einen Rang vergibst du in deinem Berechtigungs-Plugin, mit LuckPerms: <click:suggest_command:''/lp user NAME permission set {0}''><aqua>/lp user NAME permission set {0}</aqua></click>"
+    how-owner: "<gold>1. <gray>Gib zuerst dir (oder deiner Inhaber-Gruppe) den höchsten Rang, mit LuckPerms: <click:suggest_command:''/lp user NAME permission set {0}''><aqua>/lp user NAME permission set {0}</aqua></click>"
+    how-why: "<dark_gray>    Gruppen erben Ränge: Eine Inhaber-Gruppe über der Admin-Gruppe würde als Admin zählen."
+    how: "<gold>2. <gray>Dann dein Team, zum Beispiel: <click:suggest_command:''/lp user NAME permission set {0}''><aqua>/lp user NAME permission set {0}</aqua></click>"
   how:
-    header: "<gold>Rang mit LuckPerms vergeben <gray>(Zeile anklicken, dann den Namen eintragen):"
+    header: "<gold>Ränge mit LuckPerms vergeben <gray>(Zeile anklicken, dann den Namen eintragen):"
+    team: "<gold>2. <gray>Dann dein Team:"
     command: "<click:suggest_command:''/lp user NAME permission set {0}''><aqua>/lp user NAME permission set {0}</aqua></click> <dark_gray>-</dark_gray> {1}"
   gui:
     title: "<#8a5a2b><bold>Team-Ränge"
@@ -2646,11 +2660,15 @@ ranks:
     how: "<yellow>So vergibst du einen Rang"
     how-1: "<gray>Ein Rang ist eine Berechtigung in deinem Berechtigungs-Plugin."
     how-2: "<gray>Sie bringt die üblichen Rechte mit."
+    how-owner: "<white>Zuerst du selbst (oder deine Inhaber-Gruppe): Inhaber."
+    how-why-1: "<gray>Gruppen erben Ränge: Eine Inhaber-Gruppe über"
+    how-why-2: "<gray>der Admin-Gruppe würde als Admin zählen."
+    advice: "<yellow>Bitte prüfen"
     how-rank: "{0} <dark_gray>- {1}"
     how-click: "<yellow>Klick: die Befehle für LuckPerms"
-    forget-hint: "<dark_gray>Rang verloren und nicht mehr da gewesen? Klick: entfernen"
+    forget-hint: "<dark_gray>Hat diesen Rang nicht mehr? Klick: entfernen"
     forget: "<red>{0} aus den Rängen entfernen?"
-    forget-confirm-1: "<gray>Offline ist die Person dann nicht mehr geschützt."
+    forget-confirm-1: "<gray>Was über den Rang notiert ist, schützt sie dann nicht mehr."
     forget-confirm-2: "<gray>Hat sie den Rang noch, steht sie nach dem nächsten Join wieder hier."
 chat:
   toggle:

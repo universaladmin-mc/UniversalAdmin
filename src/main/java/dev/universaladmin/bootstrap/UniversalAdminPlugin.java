@@ -56,6 +56,7 @@ import dev.universaladmin.modules.network.NetworkModule;
 import dev.universaladmin.modules.nick.NickModule;
 import dev.universaladmin.modules.performance.PerformanceModule;
 import dev.universaladmin.modules.players.PlayersModule;
+import dev.universaladmin.modules.ranks.RanksFailure;
 import dev.universaladmin.modules.ranks.RanksModule;
 import dev.universaladmin.modules.reports.ReportsModule;
 import dev.universaladmin.modules.server.ServerModule;
@@ -224,6 +225,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         moduleManager.applyMigrations();
 
         moduleManager.enableAll();
+        RanksFailure.announce(platform.moduleRegistry(), platform.commands(), getLogger());
 
         permissionSync.sync();
         // Extensions (plugins with depend: [UniversalAdmin]) enable after

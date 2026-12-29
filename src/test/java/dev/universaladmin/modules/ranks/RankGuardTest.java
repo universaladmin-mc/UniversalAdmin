@@ -9,10 +9,14 @@ import static org.mockito.Mockito.when;
 
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
+import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.Source;
 import dev.universaladmin.action.ValidationError;
+import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.localization.RealMessages;
+import dev.universaladmin.localization.ResultMessages;
 import dev.universaladmin.permission.PermissionEvaluator;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.Nicks;
@@ -130,6 +134,92 @@ class RankGuardTest {
         assertEquals("-", against(Standing.OPERATOR, Standing.ADMIN));
     }
 
+    /** {@code rank} on the lobby, where everything happens, and {@code power} on another server of the network. */
+    private RankGuard onTheLobby(Standing rank, Standing power, boolean protectOperators) {
+        when(settings.get(RanksSettings.PROTECT_OPERATORS)).thenReturn(protectOperators);
+        Instant now = Instant.now();
+        when(repository.findAll()).thenReturn(CompletableFuture.completedFuture(List.of(
+                new StaffRecord(target, "server:lobby", "Target", rank, now, now),
+                new StaffRecord(target, "server:survival", "Target", power, now, now))));
+        FakeServer lobby = new FakeServer("lobby");
+        StaffDirectory network = new StaffDirectory(repository, lobby, lobby.network, Clock.systemUTC(), Logger.getAnonymousLogger());
+        network.load();
+        server.online.forEach(lobby.online::put);
+        return new RankGuard(network, settings, lobby.network, Optional::empty);
+    }
+
+    /** An update leaves the protection of operators off, and being one somewhere must not cost anybody their rank. */
+    @Test
+    void aRankCountsAlsoForSomebodyWhoIsAnOperatorOnAnotherServer() {
+        ActionTarget admin = ActionTarget.player(target, "Target");
+        for (Standing power : List.of(Standing.OPERATOR, Standing.ALL_PERMISSIONS)) {
+            for (boolean protectOperators : List.of(true, false)) {
+                for (Standing seen : List.of(Standing.NONE, Standing.ADMIN)) {
+                    server.online.clear();
+                    if (seen != Standing.NONE) {
+                        server.online.put(target, seen);
+                    }
+                    String which = power + ", protected " + protectOperators + ", online " + seen;
+
+                    server.online.put(actor, Standing.HELPER);
+                    RankGuard forHelper = onTheLobby(Standing.ADMIN, power, protectOperators);
+                    assertEquals("ranks.refused.higher", key(forHelper.check(player(Set.of()), BAN, admin)), which);
+                    assertEquals("ranks.refused.undo", key(forHelper.checkUndo(player(Set.of()), BAN, admin)), which);
+
+                    server.online.put(actor, Standing.ADMIN);
+                    RankGuard forAdmin = onTheLobby(Standing.ADMIN, power, protectOperators);
+                    assertEquals("ranks.refused.equal", key(forAdmin.check(player(Set.of()), BAN, admin)), which);
+                    assertEquals("-", key(forAdmin.checkUndo(player(Set.of()), BAN, admin)), which);
+                }
+            }
+        }
+    }
+
+    /** "If an operator has a rank, the rank counts" - on whichever server they are one. */
+    @Test
+    void aRankIsNotRaisedByBeingAnOperatorOnAnotherServer() {
+        ActionTarget moderator = ActionTarget.player(target, "Target");
+        for (boolean protectOperators : List.of(true, false)) {
+            server.online.put(actor, Standing.ADMIN);
+            RankGuard forAdmin = onTheLobby(Standing.MODERATOR, Standing.OPERATOR, protectOperators);
+            assertEquals("-", key(forAdmin.check(player(Set.of()), BAN, moderator)));
+            assertEquals("-", key(forAdmin.checkUndo(player(Set.of()), BAN, moderator)));
+
+            server.online.put(actor, Standing.HELPER);
+            RankGuard forHelper = onTheLobby(Standing.MODERATOR, Standing.OPERATOR, protectOperators);
+            assertEquals("ranks.refused.higher", key(forHelper.check(player(Set.of()), BAN, moderator)));
+            assertEquals("ranks.refused.undo", key(forHelper.checkUndo(player(Set.of()), BAN, moderator)));
+        }
+    }
+
+    @Test
+    void ofTwoRanksTheHigherOneCountsAndWithoutOneTheOperator() {
+        ActionTarget player = ActionTarget.player(target, "Target");
+        server.online.put(actor, Standing.MODERATOR);
+
+        assertEquals("ranks.refused.higher", key(onTheLobby(Standing.HELPER, Standing.ADMIN, false).check(player(Set.of()), BAN, player)));
+        server.online.put(target, Standing.NONE);
+        assertEquals("ranks.refused.higher",
+                key(onTheLobby(Standing.OPERATOR, Standing.ALL_PERMISSIONS, true).check(player(Set.of()), BAN, player)));
+        assertEquals("-", key(onTheLobby(Standing.OPERATOR, Standing.ALL_PERMISSIONS, false).check(player(Set.of()), BAN, player)));
+    }
+
+    /** Some permission plugins hand out the permissions a moment after the join. */
+    @Test
+    void aKnownRankProtectsUntilTheServerIsSureThatItIsGone() {
+        staff.saw(target, "Target", Standing.ADMIN, true);
+        server.online.put(actor, Standing.HELPER);
+        server.online.put(target, Standing.NONE);
+        ActionTarget admin = ActionTarget.player(target, "Target");
+        StaffTracker tracker = new StaffTracker(staff, server, server.network);
+
+        tracker.look(target, "Target", false);
+        assertEquals("ranks.refused.higher", key(guard.check(player(Set.of()), BAN, admin)));
+
+        tracker.look(target, "Target", false);
+        assertEquals("-", key(guard.check(player(Set.of()), BAN, admin)));
+    }
+
     @Test
     void offlineCountsWhatTheServerSawLast() {
         staff.saw(target, "Target", Standing.MODERATOR, true);
@@ -202,14 +292,39 @@ class RankGuardTest {
         assertEquals("-", lifting(Standing.NONE, Standing.ALL_PERMISSIONS));
     }
 
+    /** Whoever types the real name must not read the nick, and the other way round. */
     @Test
-    void theRefusalNamesTheTargetButNotWhoHidesBehindANick() {
+    void theRefusalNamesNobodyWhoPlaysUnderANick() {
         server.online.put(target, Standing.OWNER);
-        ActionTarget owner = ActionTarget.player(target, "Olivia");
         when(nicks.nick(target)).thenReturn(Optional.of(new Nicks.Nick(target, "Notch", "Olivia", null, null)));
 
-        assertEquals(List.of("Notch"), guard.check(player(Set.of()), BAN, owner).orElseThrow().messageArgs());
-        assertEquals(List.of("Olivia"), guard.check(player(Set.of("universaladmin.nick.see")), BAN, owner).orElseThrow().messageArgs());
+        for (String typed : List.of("Olivia", "Notch")) {
+            ActionTarget owner = ActionTarget.player(target, typed);
+            assertEquals(List.of(MessageKey.of("ranks.refused.somebody")), guard.check(player(Set.of()), BAN, owner).orElseThrow().messageArgs());
+            assertEquals(List.of(typed), guard.check(player(Set.of("universaladmin.nick.see")), BAN, owner).orElseThrow().messageArgs());
+        }
+    }
+
+    /** The history names whoever issued it, next to the button this is written on. */
+    @Test
+    void theRefusalToLiftHasTheNameTheHistoryShows() {
+        server.online.put(target, Standing.OWNER);
+        when(nicks.nick(target)).thenReturn(Optional.of(new Nicks.Nick(target, "Notch", "Olivia", null, null)));
+
+        assertEquals(List.of("Olivia"),
+                guard.checkUndo(player(Set.of()), BAN, ActionTarget.player(target, "Olivia")).orElseThrow().messageArgs());
+    }
+
+    @Test
+    void theTextWithoutANameReadsWell() {
+        assertEquals("<red><white>This player</white> has a higher rank than you.", refusal("en_US"));
+        assertEquals("<red><white>Dieser Spieler</white> hat einen höheren Rang als du.", refusal("de_DE"));
+    }
+
+    private static String refusal(String language) {
+        ActionResult<Void> refused = ActionResult.failure(ActionResult.FailureReason.NOT_PERMITTED,
+                MessageKey.of("ranks.refused.higher"), MessageKey.of("ranks.refused.somebody"));
+        return ResultMessages.failure(RealMessages.load(language), (ActionResult.Failure<?>) refused);
     }
 
     /** Actions of extensions may know less about their target than ours do. */

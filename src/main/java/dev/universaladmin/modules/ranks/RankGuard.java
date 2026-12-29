@@ -27,6 +27,8 @@ import java.util.function.Supplier;
  *   <li>Operators are protected from everybody below them, unless
  *       {@code ranks.protect-operators} is off - but not from each other, as
  *       long as neither has a rank.</li>
+ *   <li>A rank somebody was given counts, whatever else they are on whichever
+ *       server ({@link Standing#WEIGHT}).</li>
  *   <li>What somebody of a higher rank imposed is not lifted either. The same
  *       rank may, or nobody could correct a colleague. Between people without
  *       a rank nothing changes here: an operator's ban can be lifted as
@@ -69,7 +71,7 @@ public final class RankGuard implements ActionGuard {
         }
         String reason = own.standing().level() == other.level() ? "ranks.refused.equal"
                 : other == Standing.OPERATOR && !own.ranked() ? "ranks.refused.operator" : "ranks.refused.higher";
-        return Optional.of(ValidationError.of(FailureReason.NOT_PERMITTED, MessageKey.of(reason), nameFor(context.actor(), target.get(), player)));
+        return Optional.of(ValidationError.of(FailureReason.NOT_PERMITTED, MessageKey.of(reason), nameOf(context.actor(), target.get(), player)));
     }
 
     @Override
@@ -86,8 +88,8 @@ public final class RankGuard implements ActionGuard {
         if (own.standing().level() >= other.level() || !own.ranked() && !other.ranked()) {
             return Optional.empty();
         }
-        return Optional.of(ValidationError.of(FailureReason.NOT_PERMITTED, MessageKey.of("ranks.refused.undo"),
-                nameFor(context.actor(), id.get(), issuer)));
+        // Also if they play under a nick now: by whom it is, is written next to what they decided, with this name.
+        return Optional.of(ValidationError.of(FailureReason.NOT_PERMITTED, MessageKey.of("ranks.refused.undo"), nameOf(id.get(), issuer)));
     }
 
     /** Two operators, or whoever has every permission: as before there were ranks. */
@@ -120,12 +122,16 @@ public final class RankGuard implements ActionGuard {
         return name == null ? Optional.empty() : network.player(name).map(NetworkPlayer::id).or(() -> staff.byName(name));
     }
 
-    /** Trying to kick somebody must not tell who hides behind a nick. */
-    private String nameFor(Actor actor, UUID player, ActionTarget target) {
-        Optional<Nicks.Nick> nick = nicks.get().flatMap(known -> known.nick(player));
-        if (nick.isPresent() && !actor.hasPermission(Nicks.SEE_REAL_NAME)) {
-            return nick.get().name();
-        }
+    /**
+     * Trying to kick somebody must not tell who hides behind a nick: whether
+     * they were found by the nick or by the real name, the answer has neither.
+     */
+    private Object nameOf(Actor actor, UUID player, ActionTarget target) {
+        boolean hidden = nicks.get().flatMap(known -> known.nick(player)).isPresent() && !actor.hasPermission(Nicks.SEE_REAL_NAME);
+        return hidden ? MessageKey.of("ranks.refused.somebody") : nameOf(player, target);
+    }
+
+    private static String nameOf(UUID player, ActionTarget target) {
         return target.displayName() != null ? target.displayName() : PlayerNames.of(player);
     }
 }

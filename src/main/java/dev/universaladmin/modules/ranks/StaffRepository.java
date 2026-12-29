@@ -17,6 +17,9 @@ public interface StaffRepository {
 
     CompletableFuture<Void> delete(UUID playerId, String server);
 
+    /** Deletes what every server but {@code server} knows about {@code playerId}. */
+    CompletableFuture<Void> deleteOthers(UUID playerId, String server);
+
     /** Deletes what every server knows about {@code playerId}. */
     CompletableFuture<Void> deleteAll(UUID playerId);
 }

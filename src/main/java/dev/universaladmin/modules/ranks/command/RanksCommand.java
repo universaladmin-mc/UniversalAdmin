@@ -60,11 +60,18 @@ public final class RanksCommand extends BaseAdminCommand {
         }
         RankTexts.operators(messages, settings.get(RanksSettings.PROTECT_OPERATORS))
                 .forEach(line -> invocation.send(ComponentMessages.render(line)));
+        RankTexts.advice(messages, staff).forEach(line -> invocation.send(ComponentMessages.render(line)));
+        invocation.line("ranks.list.how-owner", StaffRank.OWNER.node().value());
+        invocation.line("ranks.list.how-why");
         invocation.line("ranks.list.how", StaffRank.MODERATOR.node().value());
     }
 
     private Optional<StaffDirectory.Member> find(String name) {
         return staff.members().stream().filter(member -> member.name().equalsIgnoreCase(name)).findFirst();
+    }
+
+    private boolean outdated(StaffDirectory.Member member) {
+        return staff.outdated(member.playerId()) != StaffDirectory.Outdated.NOTHING;
     }
 
     @Override
@@ -74,7 +81,7 @@ public final class RanksCommand extends BaseAdminCommand {
         }
         return invocation.argCount() <= 1 ? List.of(FORGET)
                 : invocation.argCount() == 2 && invocation.args().get(0).equalsIgnoreCase(FORGET)
-                        ? staff.members().stream().filter(member -> !staff.current(member.playerId())).map(StaffDirectory.Member::name).toList()
+                        ? staff.members().stream().filter(this::outdated).map(StaffDirectory.Member::name).toList()
                         : List.of();
     }
 }

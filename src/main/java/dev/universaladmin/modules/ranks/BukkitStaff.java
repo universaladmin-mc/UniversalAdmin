@@ -31,6 +31,15 @@ final class BukkitStaff implements ServerStaff {
     }
 
     @Override
+    public Optional<Standing> power(UUID playerId) {
+        if (operator(playerId)) {
+            return Optional.of(Standing.OPERATOR);
+        }
+        return Optional.ofNullable(Bukkit.getPlayer(playerId)).filter(player -> player.hasPermission(Standing.WILDCARD_PROBE.value()))
+                .map(player -> Standing.ALL_PERMISSIONS);
+    }
+
+    @Override
     public boolean operator(UUID playerId) {
         return Bukkit.getOfflinePlayer(playerId).isOp();
     }
