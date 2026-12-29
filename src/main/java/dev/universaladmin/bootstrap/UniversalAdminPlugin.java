@@ -96,6 +96,7 @@ import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.DatabaseType;
 import dev.universaladmin.storage.backup.DataBackup;
 import dev.universaladmin.storage.jdbc.JdbcStorageService;
+import dev.universaladmin.telemetry.CountedExtension;
 import dev.universaladmin.telemetry.PlayerCounts;
 import dev.universaladmin.telemetry.TelemetryBootstrap;
 import dev.universaladmin.telemetry.TelemetryEnvironment;
@@ -108,6 +109,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.function.Supplier;
 import java.util.logging.Filter;
@@ -542,6 +544,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                     // Read on the main thread by TelemetryService - counts only,
                     // never player identities.
                     () -> new PlayerCounts(getServer().getOnlinePlayers().size(), getServer().getMaxPlayers()),
+                    () -> updates.targets().all().stream().map(CountedExtension::of).flatMap(Optional::stream).toList(),
                     randomGenerator(),
                     getLogger());
         } catch (RuntimeException e) {

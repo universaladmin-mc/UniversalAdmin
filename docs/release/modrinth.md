@@ -258,11 +258,13 @@ Full docs: [GitHub](https://github.com/universaladmin-mc/UniversalAdmin/tree/mai
 
 UniversalAdmin sends a small anonymous heartbeat every 30 minutes so we know
 how many servers use it: a random installation id, the UniversalAdmin,
-Minecraft and Java version, and the online/maximum player count. **Never**
-sent: IPs, server names, player names or UUIDs, chat, commands, world data,
-other plugins or hardware identifiers. The id is random and derived from
-nothing. Turn it off with `telemetry.enabled: false` in `config.yml` - then
-no request is made at all.
+Minecraft and Java version, and the online/maximum player count. Since 2.6.0
+it sends the same for each official extension you run, with the extension's
+name and version and another random id. **Never** sent: IPs, server names,
+player names or UUIDs, chat, commands, world data, any other plugin or hardware
+identifiers. The ids are random and derived from nothing. Turn all of it off
+with `telemetry.enabled: false` in `config.yml` - then no request is made at
+all.
 [Exactly what is sent](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/user/telemetry.md).
 
 ## 💬 Support

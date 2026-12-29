@@ -61,6 +61,30 @@ class InstallationIdentityStoreTest {
         assertTrue(Files.readString(file, StandardCharsets.UTF_8).contains(identity.value()));
     }
 
+    /** The file of an installation from before 2.6 keeps the id it has. */
+    @Test
+    void anExtensionGetsAnIdOfItsOwnNextToTheOneThatIsThere(@TempDir Path dataFolder) throws IOException {
+        InstallationIdentity universalAdmin = InstallationIdentity.generate();
+        Files.writeString(dataFolder.resolve(InstallationIdentityStore.FILE_NAME),
+                InstallationIdentityStore.KEY + ": " + universalAdmin.value() + "\n", StandardCharsets.UTF_8);
+
+        InstallationIdentity tab = new InstallationIdentityStore(dataFolder, LOGGER).loadOrCreate("universaladmin-tab");
+
+        assertNotEquals(universalAdmin, tab);
+        InstallationIdentityStore later = new InstallationIdentityStore(dataFolder, LOGGER);
+        assertEquals(universalAdmin, later.loadOrCreate());
+        assertEquals(tab, later.loadOrCreate("universaladmin-tab"));
+    }
+
+    /** Otherwise the backend would count a new server with every heartbeat. */
+    @Test
+    void anIdThatCannotBeWrittenStaysTheSameUntilTheRestart(@TempDir Path parent) throws IOException {
+        Path notAFolder = Files.writeString(parent.resolve("UniversalAdmin"), "");
+        InstallationIdentityStore store = new InstallationIdentityStore(notAFolder, LOGGER);
+
+        assertEquals(store.loadOrCreate("universaladmin-tab"), store.loadOrCreate("universaladmin-tab"));
+    }
+
     @Test
     void twoSeparateInstallationsGetSeparateIdentities(@TempDir Path parent) {
         InstallationIdentity one = new InstallationIdentityStore(parent.resolve("server-one"), LOGGER).loadOrCreate();

@@ -479,10 +479,12 @@ maintenance:
   # answers the server list itself.
   show-in-server-list: true
 
-# Anonymous usage statistics. Exactly what is sent (and what never is):
+# Anonymous usage statistics of UniversalAdmin and, since 2.6, of each of its
+# official extensions. Exactly what is sent (and what never is):
 # docs/user/telemetry.md
 telemetry:
-  # false sends nothing at all, and no installation id is created.
+  # false sends nothing at all, for the extensions neither, and no installation
+  # id is created.
   enabled: true
   # Time between heartbeats (5m - 24h). Requires a restart.
   interval: 30m

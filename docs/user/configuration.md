@@ -198,14 +198,15 @@ Duration values accept a bare number of seconds, or a suffix: `30s`, `5m`,
 
 ## `telemetry`
 
-Anonymous usage statistics. The full payload, the opt-out, and everything that
+Anonymous usage statistics of UniversalAdmin and, since 2.6.0, of its official
+extensions. The full payload, the opt-out, and everything that
 is deliberately never collected are documented in
 [docs/user/telemetry.md](telemetry.md) - that document is the complete list,
 and nothing is collected that isn't in it.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `telemetry.enabled` | boolean | `true` | `false` means no request of any kind, no installation id, no timer. Re-read on **every** heartbeat, so `/admin reload` applies a change immediately - no restart needed. The endpoint itself is not configurable - see [telemetry.md](telemetry.md). |
+| `telemetry.enabled` | boolean | `true` | `false` means no request of any kind, for the extensions neither, no installation id, no timer. Re-read on **every** heartbeat, so `/admin reload` applies a change immediately - no restart needed. The endpoint itself is not configurable - see [telemetry.md](telemetry.md). |
 | `telemetry.interval` | duration, 5m-24h | `30m` | Time between heartbeats; a random extra of up to half this value is added to each wait. The first heartbeat additionally waits ~5-7 minutes after startup. Restart required. |
 
 ## `web`

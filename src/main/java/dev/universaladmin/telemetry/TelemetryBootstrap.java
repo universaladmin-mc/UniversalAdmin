@@ -5,7 +5,9 @@ import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
 import java.net.URI;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
@@ -24,7 +26,8 @@ import java.util.random.RandomGenerator;
  *   <li>Enabled - installation id loaded (created on first use), an
  *       {@link HttpTelemetryClient} pointed at the fixed
  *       {@link #ENDPOINT official nicki41-telemetry instance}, and a
- *       {@link TelemetryScheduler} ticking in the background.
+ *       {@link TelemetryScheduler} ticking in the background, for the official
+ *       extensions as well ({@link ExtensionTelemetry}).
  * </ol>
  *
  * <p>The endpoint is not configurable: {@code config.yml} only ever
@@ -52,6 +55,7 @@ public final class TelemetryBootstrap implements AutoCloseable {
      * @param dataFolder   plugin data folder, where {@code installation-id.yml} lives
      * @param environment  version information captured at startup
      * @param playerCounts reads the current player counts; called on the main thread
+     * @param extensions   the official extensions that are running; called from any thread
      */
     public static TelemetryBootstrap start(
             SettingsService settings,
@@ -59,6 +63,7 @@ public final class TelemetryBootstrap implements AutoCloseable {
             Path dataFolder,
             TelemetryEnvironment environment,
             Supplier<PlayerCounts> playerCounts,
+            Supplier<List<CountedExtension>> extensions,
             RandomGenerator random,
             Logger logger) {
         Objects.requireNonNull(settings, "settings");
@@ -66,6 +71,7 @@ public final class TelemetryBootstrap implements AutoCloseable {
         Objects.requireNonNull(dataFolder, "dataFolder");
         Objects.requireNonNull(environment, "environment");
         Objects.requireNonNull(playerCounts, "playerCounts");
+        Objects.requireNonNull(extensions, "extensions");
         Objects.requireNonNull(random, "random");
         Objects.requireNonNull(logger, "logger");
 
@@ -74,16 +80,19 @@ public final class TelemetryBootstrap implements AutoCloseable {
             return inert();
         }
 
-        InstallationIdentity identity = new InstallationIdentityStore(dataFolder, logger).loadOrCreate();
+        InstallationIdentityStore identities = new InstallationIdentityStore(dataFolder, logger);
+        InstallationIdentity identity = identities.loadOrCreate();
         Duration interval = settings.get(CoreSettings.TELEMETRY_INTERVAL);
-        TelemetryClient client = new HttpTelemetryClient(ENDPOINT, environment.universalAdminVersion());
+        TelemetryClient client = new HttpTelemetryClient(ENDPOINT);
         TelemetryService service = new TelemetryService(
                 settings, taskScheduler, client, identity, environment, playerCounts, logger);
-        TelemetryScheduler scheduler = new TelemetryScheduler(service, interval, random, logger);
+        ExtensionTelemetry extensionTelemetry = new ExtensionTelemetry(
+                service, identities, environment, extensions, interval, random, Clock.systemUTC());
+        TelemetryScheduler scheduler = new TelemetryScheduler(service, extensionTelemetry::tick, interval, random, logger);
         scheduler.start();
 
-        logger.info(() -> "Anonymous usage statistics enabled: a heartbeat is sent to " + ENDPOINT
-                + " roughly every " + interval.toMinutes() + " minutes. "
+        logger.info(() -> "Anonymous usage statistics enabled: UniversalAdmin and each of its official "
+                + "extensions send a heartbeat to " + ENDPOINT + " roughly every " + interval.toMinutes() + " minutes. "
                 + "See docs/user/telemetry.md for the exact contents, or set telemetry.enabled: false to switch it off.");
         return new TelemetryBootstrap(client, service, scheduler);
     }

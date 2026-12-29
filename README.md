@@ -203,8 +203,9 @@ UniversalAdminProvider.get().extensions().register(this, new MyModule());
 ## Anonymous statistics
 
 UniversalAdmin sends a small anonymous heartbeat (random installation id,
-plugin/Minecraft/Java version, player count) so we know how many servers use
-it. **Never** any IP, server name, player name, UUID, chat or world data.
+plugin/Minecraft/Java version, player count) for itself and for each of its
+official extensions, so we know how many servers use them. **Never** any IP,
+server name, player name, UUID, chat or world data, and no other plugin.
 Switch it off with `telemetry.enabled: false` - then no request is made at
 all. Exactly what is sent: [docs/user/telemetry.md](docs/user/telemetry.md).
 

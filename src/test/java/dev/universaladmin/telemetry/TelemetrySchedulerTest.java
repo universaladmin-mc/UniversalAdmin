@@ -81,14 +81,14 @@ class TelemetrySchedulerTest {
         AtomicInteger sent = new AtomicInteger();
 
         assertThrows(IllegalArgumentException.class, () -> new TelemetryScheduler(
-                serviceThatCounts(sent), Duration.ofSeconds(30), RANDOM, LOGGER));
+                serviceThatCounts(sent), () -> { }, Duration.ofSeconds(30), RANDOM, LOGGER));
     }
 
     @Test
     void closeStopsTheTimerAndIsSafeToCallTwice() {
         AtomicInteger sent = new AtomicInteger();
         TelemetryScheduler scheduler = new TelemetryScheduler(
-                serviceThatCounts(sent), Duration.ofMinutes(30), RANDOM, LOGGER);
+                serviceThatCounts(sent), () -> { }, Duration.ofMinutes(30), RANDOM, LOGGER);
         scheduler.start();
 
         scheduler.close();
@@ -104,7 +104,7 @@ class TelemetrySchedulerTest {
     void doesNotSendAnythingDuringTheInitialDelay() throws InterruptedException {
         AtomicInteger sent = new AtomicInteger();
         TelemetryScheduler scheduler = new TelemetryScheduler(
-                serviceThatCounts(sent), Duration.ofMinutes(5), RANDOM, LOGGER);
+                serviceThatCounts(sent), () -> { }, Duration.ofMinutes(5), RANDOM, LOGGER);
 
         try {
             scheduler.start();

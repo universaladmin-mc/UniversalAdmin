@@ -75,7 +75,8 @@ These rules are set deliberately, see also the
 
 ## Telemetry and Privacy
 
-UniversalAdmin includes anonymous usage statistics. Fully documented - every
+UniversalAdmin includes anonymous usage statistics of itself and, since 2.6.0,
+of its official extensions. Fully documented - every
 single field, the interval, the opt-out, and everything explicitly not
 collected - in [docs/user/telemetry.md](docs/user/telemetry.md).
 
@@ -86,7 +87,8 @@ Security-relevant highlights:
   made, no installation id is generated, and no timer starts.
 - **No identifier that traces back to the host.** The installation id is 128
   random bits from `SecureRandom` - not derived from IP, MAC address,
-  hardware, hostname, server address, or file path.
+  hardware, hostname, server address, or file path. Every official extension
+  has another one, unrelated to the first.
 - **No personal player data.** Only counts are transmitted; never names,
   UUIDs, IP addresses, chat, or commands.
 - **The channel is one-way.** Endpoint responses are discarded, never

@@ -12,7 +12,8 @@ import java.util.logging.Logger;
 import java.util.random.RandomGenerator;
 
 /**
- * Decides <i>when</i> {@link TelemetryService#sendHeartbeat()} runs.
+ * Decides <i>when</i> {@link TelemetryService#sendHeartbeat()} runs, and
+ * wakes {@link ExtensionTelemetry} once a minute.
  *
  * <h2>Timing</h2>
  *
@@ -43,15 +44,20 @@ public final class TelemetryScheduler implements AutoCloseable {
     /** Floor for the configured interval; also mirrored by the setting's own validator. */
     public static final Duration MINIMUM_INTERVAL = Duration.ofMinutes(5);
 
+    private static final Duration MINUTE = Duration.ofMinutes(1);
+
     private final TelemetryService service;
+    private final Runnable everyMinute;
     private final Duration interval;
     private final RandomGenerator random;
     private final Logger logger;
     private final ScheduledExecutorService timer;
     private final AtomicBoolean closed = new AtomicBoolean();
 
-    public TelemetryScheduler(TelemetryService service, Duration interval, RandomGenerator random, Logger logger) {
+    public TelemetryScheduler(
+            TelemetryService service, Runnable everyMinute, Duration interval, RandomGenerator random, Logger logger) {
         this.service = Objects.requireNonNull(service, "service");
+        this.everyMinute = Objects.requireNonNull(everyMinute, "everyMinute");
         this.interval = Objects.requireNonNull(interval, "interval");
         this.random = Objects.requireNonNull(random, "random");
         this.logger = Objects.requireNonNull(logger, "logger");
@@ -63,15 +69,16 @@ public final class TelemetryScheduler implements AutoCloseable {
 
     /** Schedules the first heartbeat. Calling it on a closed scheduler does nothing. */
     public void start() {
-        schedule(jittered(INITIAL_DELAY, random));
+        schedule(this::tick, jittered(INITIAL_DELAY, random));
+        schedule(this::minute, MINUTE);
     }
 
-    private void schedule(Duration delay) {
+    private void schedule(Runnable task, Duration delay) {
         if (closed.get()) {
             return;
         }
         try {
-            timer.schedule(this::tick, delay.toMillis(), TimeUnit.MILLISECONDS);
+            timer.schedule(task, delay.toMillis(), TimeUnit.MILLISECONDS);
         } catch (java.util.concurrent.RejectedExecutionException e) {
             // Raced with close(); nothing to do and nothing worth logging above FINE.
             logger.log(Level.FINE, "Telemetry scheduler already shut down.", e);
@@ -86,7 +93,17 @@ public final class TelemetryScheduler implements AutoCloseable {
             // so a bug there can never kill the timer thread silently.
             logger.log(Level.FINE, "Telemetry heartbeat could not be started.", e);
         } finally {
-            schedule(jittered(interval, random));
+            schedule(this::tick, jittered(interval, random));
+        }
+    }
+
+    private void minute() {
+        try {
+            everyMinute.run();
+        } catch (RuntimeException e) {
+            logger.log(Level.FINE, "Telemetry heartbeat could not be started.", e);
+        } finally {
+            schedule(this::minute, MINUTE);
         }
     }
 
