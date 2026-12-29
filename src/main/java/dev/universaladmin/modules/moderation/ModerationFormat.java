@@ -46,10 +46,13 @@ public final class ModerationFormat {
         if (instant == null) {
             return "-";
         }
-        ZoneId zone = ZoneId.systemDefault();
-        DateTimeFormatter formatter = formatterFor(settings, zone);
-        String formatted = formatter.format(instant);
-        return settings.get(ModerationSettings.EXPIRY_SHOW_TIMEZONE) ? formatted + " (" + zone + ")" : formatted;
+        String formatted = shortInstant(instant, settings);
+        return settings.get(ModerationSettings.EXPIRY_SHOW_TIMEZONE) ? formatted + " (" + ZoneId.systemDefault() + ")" : formatted;
+    }
+
+    /** {@link #instant} without the time zone, for lists: there it would be behind every line. */
+    public static String shortInstant(Instant instant, SettingsService settings) {
+        return formatterFor(settings, ZoneId.systemDefault()).format(instant);
     }
 
     /** The localized type of a punishment, with the kind of a chat- or voice-only mute: "Mute (voice chat only)". */

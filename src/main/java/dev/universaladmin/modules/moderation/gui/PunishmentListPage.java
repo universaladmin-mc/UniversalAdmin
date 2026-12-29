@@ -8,6 +8,7 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.moderation.ModerationFormat;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.Punishment;
+import dev.universaladmin.modules.moderation.PunishmentNumbers;
 import dev.universaladmin.modules.moderation.PunishmentQuery;
 import dev.universaladmin.modules.moderation.PunishmentType;
 import java.time.Instant;
@@ -105,7 +106,7 @@ public final class PunishmentListPage extends AbstractListGuiPage<Punishment> {
         Material material = materialFor(punishment.type());
         boolean inForce = punishment.isActiveAt(Instant.now());
         Component name = Component.text(
-                ModerationFormat.typeName(punishment, messages) + " - " + punishment.targetLastKnownName(),
+                ModerationFormat.typeName(punishment, messages) + PunishmentNumbers.suffix(punishment) + " - " + punishment.targetLastKnownName(),
                 inForce ? NamedTextColor.RED : NamedTextColor.GRAY);
         String reason = punishment.reason() == null || punishment.reason().isBlank()
                 ? messages.get(MessageKey.of("common.none"))

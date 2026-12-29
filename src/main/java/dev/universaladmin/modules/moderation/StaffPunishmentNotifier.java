@@ -100,7 +100,7 @@ public final class StaffPunishmentNotifier implements ActionEventListener {
             if (server != null) {
                 text = messages.get(MessageKey.of("moderation.notify.from-server"), server) + text;
             }
-            return ComponentMessages.render(text);
+            return Component.textOfChildren(ComponentMessages.render(text), PunishmentNumbers.forStaff(punishment, messages));
         };
         scheduler.runOnMainThread(() -> {
             for (Player player : Bukkit.getOnlinePlayers()) {

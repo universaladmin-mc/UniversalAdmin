@@ -69,6 +69,11 @@ public final class PunishmentService {
         return repository.findWithTemplate(targetId);
     }
 
+    /** The {@code limit} newest punishment numbers, newest first. */
+    public CompletableFuture<List<Long>> newestNumbers(int limit) {
+        return repository.newestIds(limit);
+    }
+
     /** The currently-in-force ban (permanent or temp) for {@code targetId}, if any - the join-check query. */
     public CompletableFuture<Optional<Punishment>> activeBan(UUID targetId) {
         return repository.findActiveBan(targetId, Instant.now());

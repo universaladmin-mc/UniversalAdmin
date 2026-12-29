@@ -9,6 +9,7 @@ import dev.universaladmin.modules.moderation.GodmodeState;
 import dev.universaladmin.modules.moderation.PunishmentService;
 import dev.universaladmin.modules.moderation.StaffModeState;
 import dev.universaladmin.modules.moderation.VanishService;
+import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNoteRepository;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplateService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
@@ -36,7 +37,8 @@ public record ModerationGuiContext(
         CollisionState collisionState,
         StaffModeState staffModeState,
         PunishmentTemplateService templates,
-        ServiceRegistry services) {
+        ServiceRegistry services,
+        PunishmentNoteRepository punishmentNotes) {
 
     /** The voice chat an extension connected, if any - only then can a mute be limited to the chat or the voice chat. */
     public Optional<VoiceChat> voiceChat() {

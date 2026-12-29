@@ -2,6 +2,7 @@ package dev.universaladmin.modules.moderation;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -36,6 +37,7 @@ class PunishmentEnforcerTest {
     void setUp() {
         bukkit = Mockito.mockStatic(Bukkit.class);
         when(settings.get(any())).thenReturn(true);
+        doReturn("").when(settings).get(ModerationSettings.BAN_SCREEN_EXTRA_LINE);
     }
 
     @AfterEach

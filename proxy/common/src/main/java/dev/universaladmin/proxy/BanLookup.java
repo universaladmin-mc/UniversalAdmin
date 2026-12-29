@@ -17,12 +17,12 @@ import javax.sql.DataSource;
  */
 public final class BanLookup {
 
-    /** What the ban screen needs. {@code expiresAt == null} means permanent. */
-    public record Ban(String reason, Instant expiresAt) {
+    /** What the ban screen needs. {@code expiresAt == null} means permanent; {@code number} is the one the servers show. */
+    public record Ban(long number, String reason, Instant expiresAt) {
     }
 
     private static final String SQL = """
-            SELECT reason, expires_at FROM punishments
+            SELECT id, reason, expires_at FROM punishments
             WHERE ((target_id = ? AND type IN ('BAN', 'TEMP_BAN')) OR (target_ip = ? AND type = 'IP_BAN'))
               AND active = TRUE AND (expires_at IS NULL OR expires_at > ?)
             ORDER BY created_at DESC LIMIT 1""";
@@ -48,7 +48,7 @@ public final class BanLookup {
                 long expires = result.getLong("expires_at");
                 // wasNull() refers to the last column read - check it before reading the reason.
                 Instant expiresAt = result.wasNull() ? null : Instant.ofEpochMilli(expires);
-                return Optional.of(new Ban(result.getString("reason"), expiresAt));
+                return Optional.of(new Ban(result.getLong("id"), result.getString("reason"), expiresAt));
             }
         }
     }

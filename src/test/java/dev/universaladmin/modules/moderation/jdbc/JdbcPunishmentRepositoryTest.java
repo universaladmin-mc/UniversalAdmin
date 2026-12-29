@@ -92,6 +92,26 @@ class JdbcPunishmentRepositoryTest {
         }
     }
 
+    /** The number players and staff refer to: nobody may ever find another punishment under it. */
+    @Test
+    void aNumberIsNeverGivenOutAgain(@TempDir Path dir) throws Exception {
+        DataSource dataSource = openDatabase(dir, "numbers.db");
+        try {
+            JdbcPunishmentRepository repository = new JdbcPunishmentRepository(dataSource, IMMEDIATE);
+            for (int i = 0; i < 3; i++) {
+                repository.save(Punishment.kick(UUID.randomUUID(), "Steve", null, "Mod", "Spam", null)).join();
+            }
+            assertEquals(List.of(3L, 2L), repository.newestIds(2).join());
+
+            repository.deleteById(3L).join();
+
+            assertEquals(4, repository.save(Punishment.kick(UUID.randomUUID(), "Steve", null, "Mod", "Spam", null)).join().id());
+            assertEquals(List.of(4L, 2L, 1L), repository.newestIds(10).join());
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
     @Test
     void storesTheTemplateAndFindsOnlyTemplatePunishmentsOfTheTarget(@TempDir Path dir) throws Exception {
         DataSource dataSource = openDatabase(dir, "templates.db");

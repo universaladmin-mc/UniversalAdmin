@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.auditlog.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.action.Actor;
@@ -68,6 +69,16 @@ class AuditTextsTest {
 
         assertEquals("Kick", plain(AuditTexts.title(MESSAGES, kick)));
         assertEquals("Admin hat Notch gekickt: Spam", plain(AuditTexts.sentence(MESSAGES, kick)));
+    }
+
+    @Test
+    void theNumbersOfPunishmentsComeBehindTheSentence() {
+        AuditEvent kick = event("moderation.kick", null, Map.of("arg.0", "Notch", "arg.1", "Spam", "number", "12"), "Kicked Notch: Spam");
+        AuditEvent unban = event("moderation.unban", null, Map.of("number", "12,15"), "Unbanned Notch");
+
+        assertEquals("Admin hat Notch gekickt: Spam #12", plain(AuditTexts.sentence(MESSAGES, kick)));
+        assertEquals("Admin: Unbanned Notch #12, #15", plain(AuditTexts.sentence(MESSAGES, unban)));
+        assertTrue(AuditTexts.isArg("number"), "not among the details once more");
     }
 
     @Test

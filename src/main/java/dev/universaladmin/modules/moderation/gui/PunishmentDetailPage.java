@@ -12,11 +12,13 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.moderation.ModerationFormat;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.Punishment;
+import dev.universaladmin.modules.moderation.PunishmentNumbers;
 import dev.universaladmin.modules.moderation.action.ModerationActionIds;
 import dev.universaladmin.modules.moderation.action.RemoveWarnInput;
 import dev.universaladmin.modules.moderation.action.UnbanInput;
 import dev.universaladmin.modules.moderation.action.UnfreezeInput;
 import dev.universaladmin.modules.moderation.action.UnmuteInput;
+import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNotesPage;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplate;
 import dev.universaladmin.permission.PermissionNode;
 import java.time.Instant;
@@ -37,6 +39,7 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
 
     public static final GuiPageId ID = GuiPageId.core("moderation.detail");
 
+    private static final int NOTES_SLOT = 10;
     private static final int INFO_SLOT = 13;
     private static final int REVOKE_SLOT = 16;
 
@@ -63,7 +66,13 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
     protected void renderContent(GuiRenderContext context) {
         GuiView view = context.view();
         Player viewer = context.viewer();
-        view.place(INFO_SLOT, GuiItem.of(Material.PAPER, Component.text(ModerationFormat.typeName(punishment, messages), NamedTextColor.GOLD), detailLore()));
+        view.place(INFO_SLOT, GuiItem.of(Material.PAPER, Component.text(
+                ModerationFormat.typeName(punishment, messages) + PunishmentNumbers.suffix(punishment), NamedTextColor.GOLD), detailLore()));
+        if (viewer.hasPermission(ModerationPermissions.NOTES.value())) {
+            view.place(NOTES_SLOT, GuiButton.of(GuiItem.of(Material.WRITABLE_BOOK, text("moderation.punishment.gui.notes"),
+                    List.of(text("moderation.punishment.gui.notes-lore"))), click -> click.open(new PunishmentNotesPage(
+                            ctx.framework(), messages, ctx.scheduler(), ctx.punishmentNotes(), ctx.actionExecutor(), ctx.settings(), punishment))), viewer);
+        }
 
         RevokeAction revoke = revokeActionFor();
         if (revoke != null && viewer.hasPermission(revoke.permission.value())) {
@@ -101,6 +110,11 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
     }
 
     private RevokeAction revokeActionFor() {
+        return revokeActionFor(punishment);
+    }
+
+    /** What lifts {@code punishment}, {@code null} if it is not in force. */
+    public static RevokeAction revokeActionFor(Punishment punishment) {
         if (!punishment.isActiveAt(Instant.now())) {
             return null;
         }
@@ -119,6 +133,6 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
         };
     }
 
-    private record RevokeAction(ActionId actionId, Object input, PermissionNode permission, String labelKey) {
+    public record RevokeAction(ActionId actionId, Object input, PermissionNode permission, String labelKey) {
     }
 }
