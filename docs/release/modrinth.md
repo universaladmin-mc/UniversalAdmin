@@ -34,17 +34,18 @@ everything on this page (texts, gallery, links) is maintained by hand.
 
 Paste everything between the lines into Modrinth's description editor.
 
-The statistics badges go through `wsrv.nl` with `maxage=1d` on purpose:
-Modrinth sends images from hosts outside its allow-list through `wsrv.nl`
-anyway, but then with a one-year cache, so the numbers would never change.
-A `wsrv.nl` link of our own is left as it is and refreshes daily.
+The statistics badges come from `img.shields.io` on purpose: Modrinth shows
+images from there directly, so the numbers refresh every ten minutes
+(`cacheSeconds=600`). Images from hosts outside its allow-list, such as our
+own statistics server, go through `wsrv.nl` with a one-year cache, and a
+`wsrv.nl` link of our own refreshes at most daily.
 
 ---
 
 # UniversalAdmin
 
-[![Servers](https://wsrv.nl/?url=https%3A%2F%2Ftelemetry.0nicki.de%2Fv1%2Fbadge%2Fservers.svg%3Fplugin%3Duniversaladmin&maxage=1d)](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/user/telemetry.md)
-[![Players](https://wsrv.nl/?url=https%3A%2F%2Ftelemetry.0nicki.de%2Fv1%2Fbadge%2Fplayers.svg%3Fplugin%3Duniversaladmin%26color%3Dblue&maxage=1d)](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/user/telemetry.md)
+[![Servers](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ftelemetry.0nicki.de%2Fv1%2Fstats%3Fplugin%3Duniversaladmin&query=%24.total.servers&label=servers&color=brightgreen&cacheSeconds=600)](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/user/telemetry.md)
+[![Players](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ftelemetry.0nicki.de%2Fv1%2Fstats%3Fplugin%3Duniversaladmin&query=%24.total.players&label=players&color=blue&cacheSeconds=600)](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/user/telemetry.md)
 
 **The free, all-in-one admin plugin for Paper.** Everything your staff team
 needs - moderation, reports, staff mode, chat protection, inventory backups,
