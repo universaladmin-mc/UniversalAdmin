@@ -325,6 +325,14 @@ class DoctorServiceTest {
         assertThrows(CancellationException.class, () -> doctor.await(new CompletableFuture<>(), PATIENT), "nor afterwards");
     }
 
+    /** Every check "did not answer" then, and the last report is worth more than that. */
+    @Test
+    void whatWasFoundWhileTheServerStoppedReplacesNoReport() {
+        doctor.ensureRunning();
+        doctor.close();
+        assertThrows(CancellationException.class, doctor::ensureRunning);
+    }
+
     @Test
     void whatTheReportWaitsForIsHandedOn() throws Exception {
         assertEquals("answer", doctor.await(CompletableFuture.completedFuture("answer"), PATIENT));

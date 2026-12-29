@@ -54,6 +54,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
 import net.kyori.adventure.text.Component;
@@ -87,6 +88,7 @@ class DoctorBootstrapTest {
     private DataSource dataSource;
     private ActionExecutor executor;
     private ModuleManager moduleManager;
+    private DoctorService doctor;
     private MockedStatic<Bukkit> bukkit;
 
     @BeforeEach
@@ -146,7 +148,7 @@ class DoctorBootstrapTest {
 
         DefaultNetworkService network = mock(DefaultNetworkService.class);
         when(network.proxySetup()).thenReturn(new ProxySetup(false, false, false));
-        DoctorBootstrap.install(platform, new DoctorBootstrap.Sources(configFile, settings::unusableValues, Optional::empty,
+        doctor = DoctorBootstrap.install(platform, new DoctorBootstrap.Sources(configFile, settings::unusableValues, Optional::empty,
                 network, mock(NetworkRepository.class), moduleManager::failures, List::of, Map::of, Map::of));
     }
 
@@ -194,9 +196,8 @@ class DoctorBootstrapTest {
         assertFalse(String.join("\n", lines).contains("missing:"), "every check has its texts");
     }
 
-    @Test
-    void aModuleAddsItsLineUntilItIsDisabled() {
-        Module bot = new Module() {
+    private void enableBot(Supplier<HealthResult> check) {
+        moduleManager.loadAndEnable(new Module() {
             @Override
             public ModuleDescriptor descriptor() {
                 return ModuleDescriptor.builder(new ModuleId(Key.of("example", "bot")), "Bot").build();
@@ -206,11 +207,14 @@ class DoctorBootstrapTest {
             public void onEnable(ModuleContext context) {
                 context.platform().messages().registerDefaults("en_US",
                         Map.of("example.name", "Discord bot", "example.offline", "Not connected. Check the token."));
-                context.registerHealthCheck("connection", MessageKey.of("example.name"), () -> HealthResult.fail("example.offline"));
+                context.registerHealthCheck("connection", MessageKey.of("example.name"), check::get);
             }
-        };
+        }, () -> { });
+    }
 
-        moduleManager.loadAndEnable(bot, () -> { });
+    @Test
+    void aModuleAddsItsLineUntilItIsDisabled() {
+        enableBot(() -> HealthResult.fail("example.offline"));
         assertTrue(run().contains("● [Problem] Discord bot: Not connected. Check the token."), answers::toString);
 
         moduleManager.disableAll();
@@ -227,6 +231,21 @@ class DoctorBootstrapTest {
         assertTrue(report.contains("Server: Paper 1.21.11-130\n"), report);
         assertTrue(report.contains("TicketBridge: 0.3 (not running)\n"), report);
         assertFalse(report.contains("missing:"), report);
+    }
+
+    /** Once the server stops every check "did not answer" and every module is off: nobody wants that in place of the last report. */
+    @Test
+    void aReportTheServerStopsDuringIsNotWritten() throws Exception {
+        run("report");
+        Path report = folder.resolve("doctor-report.txt");
+        String last = Files.readString(report);
+        enableBot(() -> {
+            doctor.close();
+            return HealthResult.fail("example.offline");
+        });
+
+        assertEquals(List.of("[UA] The server is stopping, so no report was written."), run("report"));
+        assertEquals(last, Files.readString(report));
     }
 
     /** It hangs up as soon as the command returns - what comes later nobody reads. */

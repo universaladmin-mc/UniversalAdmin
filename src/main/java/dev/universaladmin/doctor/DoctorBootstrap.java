@@ -86,9 +86,11 @@ public final class DoctorBootstrap {
         platform.actions().register(ActionDefinition.builder(new DoctorActions.Report(platform.scheduler(),
                         () -> {
                             List<PluginFact> plugins = doctor.await(onMainThread.get(), FACTS_LIMIT).plugins();
-                            return file.write(file.text(Instant.now(), versions(platform, sources), doctor.examine(),
+                            String text = file.text(Instant.now(), versions(platform, sources), doctor.examine(),
                                     platform.moduleRegistry(), sources.moduleFailures().get(), plugins, platform.settingRegistry().all(),
-                                    sources.configFile().ownOptions(), platform.settings()));
+                                    sources.configFile().ownOptions(), platform.settings());
+                            doctor.ensureRunning();
+                            return file.write(text);
                         }))
                 .permission(CorePermissions.DOCTOR).notAudited().build());
 
