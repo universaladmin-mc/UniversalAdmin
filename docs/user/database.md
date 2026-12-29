@@ -69,6 +69,19 @@ Set a real `password` in `config.yml` before switching `type` to `mysql` -
 the shipped default is an empty string, which won't authenticate against
 most MySQL setups (and shouldn't be used even if it did).
 
+### Large entries
+
+MySQL refuses a single statement larger than its `max_allowed_packet`: 4 MB
+before MySQL 8, 64 MB since, 16 MB with MariaDB. Only an
+[inventory backup](modules/backups.md) with many full shulker boxes or written
+books comes near it. The log says so when one was too large to be stored; then
+raise it in the configuration of the database server:
+
+```ini
+[mysqld]
+max_allowed_packet = 64M
+```
+
 ### SSL
 
 `ssl: true` encrypts the connection **and** checks the server's certificate:

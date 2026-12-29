@@ -6,8 +6,9 @@ actions, settings that show up in the settings GUI, database tables. It is a
 normal Paper plugin; UniversalAdmin does the wiring.
 
 The fastest start is to copy
-[`examples/example-extension`](../../examples/example-extension) - every
-feature below is used there, in about 250 lines.
+[`examples/example-extension`](../../examples/example-extension): a command, a
+page with a main-menu button, a button on the player's profile, an audited
+action, a setting and a scheduled task, in about 300 lines.
 
 ## 1. Build setup
 
@@ -25,7 +26,7 @@ repositories {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.7-R0.1-SNAPSHOT")
-    compileOnly("com.github.universaladmin-mc.UniversalAdmin:universaladmin-api:v1.5.0")
+    compileOnly("com.github.universaladmin-mc.UniversalAdmin:universaladmin-api:v2.4.0")
 }
 ```
 
@@ -33,12 +34,14 @@ Alternatives if you prefer:
 
 - the plugin jar from Modrinth's Maven:
   `maven("https://api.modrinth.com/maven")` +
-  `compileOnly("maven.modrinth:universaladmin:1.5.0")`,
-- or `universaladmin-api-1.5.0.jar` (with sources and javadoc) from the
+  `compileOnly("maven.modrinth:universaladmin:2.4.0")`,
+- or `universaladmin-api-2.4.0.jar` (with sources and javadoc) from the
   [GitHub release](https://github.com/universaladmin-mc/UniversalAdmin/releases),
-  added via `compileOnly(files("libs/universaladmin-api-1.5.0.jar"))`.
+  added via `compileOnly(files("libs/universaladmin-api-2.4.0.jar"))`.
 
-Never shade the API into your jar.
+Take the oldest version that has everything you use: your extension then runs
+on that one and every later one of the same major version. Never shade the API
+into your jar.
 
 ## 2. plugin.yml
 

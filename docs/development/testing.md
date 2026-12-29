@@ -158,12 +158,6 @@ suite('kick', ({ server, scenario }) => {
 
 ## What's Still Missing
 
-- Tests for the eight module skeletons follow once they get real logic
-  beyond `PlayersModule`/`PlayerService` (see
-  [adding-module.md](adding-module.md)).
-- Permission tests so far only at the validation level
-  (`PermissionNodeTest`) - tests for actual authorization *decisions*
-  follow with the first action that makes one.
 - The end-to-end tests do not cover network mode (several servers, MySQL,
   the Velocity plugin), the extensions, and anything that needs Mojang's
   servers (skins, looking up players who never joined).
