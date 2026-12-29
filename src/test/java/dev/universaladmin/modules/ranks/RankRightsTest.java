@@ -31,6 +31,7 @@ class RankRightsTest {
     /** Permissions that come with no rank. */
     private static final Set<String> IN_NO_RANK = Set.of(
             "universaladmin.reports.create", // everybody has it
+            "universaladmin.doctor", // added after 2.3
             // Staff write like everybody else, unless the owner decides otherwise.
             "universaladmin.chat.protection.bypass", "universaladmin.chat.protection.bypass.advertising",
             "universaladmin.chat.protection.bypass.words", "universaladmin.chat.protection.bypass.flood",

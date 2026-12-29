@@ -81,6 +81,7 @@ nav:
       - user/import.md
       - user/database.md
       - user/audit-log.md
+      - user/doctor.md
       - user/telemetry.md
   - Extensions:
       - extensions/discord.md
@@ -143,6 +144,7 @@ nav:
           - architecture/decisions/0034-backup-before-an-update.md
           - architecture/decisions/0035-guards-in-the-action-pipeline.md
           - architecture/decisions/0036-staff-ranks.md
+          - architecture/decisions/0039-doctor.md
   - Releases:
       - release/releasing.md
       - release/licensing.md

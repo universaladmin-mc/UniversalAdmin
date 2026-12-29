@@ -394,5 +394,6 @@ universaladmin.schedule.commands
 universaladmin.schedule.network
 ```
 
-Not in any rank: `universaladmin.reports.create`, because everybody has it, and
-the permissions of extensions such as `universaladmin.discord.manage`.
+Not in any rank: `universaladmin.reports.create`, because everybody has it,
+`universaladmin.doctor`, which came later, and the permissions of extensions
+such as `universaladmin.discord.manage`.

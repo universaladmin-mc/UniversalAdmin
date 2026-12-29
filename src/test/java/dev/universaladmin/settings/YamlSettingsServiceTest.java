@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -61,6 +62,27 @@ class YamlSettingsServiceTest {
         assertEquals(45, service.get(PAGE_SIZE));
         assertFalse(result.validationErrors().isEmpty());
         assertTrue(result.validationErrors().get(0).contains("page-size"));
+    }
+
+    /** What /admin doctor lists: the warning in the log is long gone by the time somebody wonders. */
+    @Test
+    void valuesThatCannotBeUsedAreKnownWithWhatAppliesInstead() {
+        AtomicReference<YamlConfiguration> current = new AtomicReference<>(configOf("gui:\n  page-size: 30\n"));
+        SettingRegistry registry = registryWithDefaults();
+        SettingKey<Integer> port = SettingKey.of("core", "database.port");
+        SettingKey<Integer> pin = SettingKey.of("example", "example.pin");
+        registry.register(SettingDefinition.builder(port, SettingTypes.INTEGER, 3306).requiresRestart(true).build());
+        registry.register(SettingDefinition.builder(pin, SettingTypes.INTEGER, 1234).sensitive(true).build());
+        YamlSettingsService service = new YamlSettingsService(registry, current::get, Logger.getLogger("test"));
+        assertEquals(List.of(), service.unusableValues());
+
+        current.set(configOf("database:\n  port: 3307\n"));
+        service = new YamlSettingsService(registry, current::get, Logger.getLogger("test"));
+        current.set(configOf("gui:\n  page-size: 99\ndatabase:\n  port: many\nexample:\n  pin: secret\n"));
+        service.reload();
+
+        assertEquals(List.of("gui.page-size 45 45", "database.port 3307 3306", "example.pin null null"), service.unusableValues().stream()
+                .map(value -> value.definition().key().configPath() + " " + value.used() + " " + value.next()).toList());
     }
 
     @Test
@@ -162,6 +184,30 @@ class YamlSettingsServiceTest {
         org.junit.jupiter.api.Assertions.assertTrue(change.pendingRestart());
         assertEquals(3306, service.get(port));
         assertEquals(3307, config.getInt("port"));
+    }
+
+    /** The menu lists it, and a second click on the switch turns the choice around, not the value in use. */
+    @Test
+    void whatWaitsForARestartIsKnownUntilItIsTakenBack() throws SettingParseException {
+        YamlConfiguration config = configOf("database:\n  host: localhost\n");
+        SettingRegistry registry = registryWithDefaults();
+        SettingKey<String> password = SettingKey.of("core", "database.password");
+        registry.register(SettingDefinition.builder(password, SettingTypes.STRING, "").requiresRestart(true).sensitive(true).build());
+        YamlSettingsService service = new YamlSettingsService(registry, () -> config, Logger.getLogger("test"));
+        assertEquals(List.of(), service.waitingForRestart());
+
+        service.set("database.host", "db.example");
+        service.set("gui.page-size", "27");
+        SettingChange waiting = service.waitingForRestart().getFirst();
+        assertEquals(1, service.waitingForRestart().size());
+        assertEquals(List.of("database.host", "localhost", "db.example"),
+                List.of(waiting.definition().key().configPath(), waiting.oldValue(), waiting.newValue()));
+
+        service.set("database.host", "localhost");
+        assertEquals(List.of(), service.waitingForRestart());
+
+        config.set("database.password", "secret");
+        assertEquals("******", service.waitingForRestart().getFirst().newValue());
     }
 
     @Test

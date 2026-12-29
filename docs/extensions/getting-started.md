@@ -223,6 +223,9 @@ public final class TicketsModule implements Module {
   answers from memory, also for players who are offline or on another server.
   Ask `Nicks#nick(uuid)` first and show no rank for a nicked player, or the
   rank gives them away - the Placeholders extension does the same.
+- A line in `/admin doctor` (2.5): `context.registerHealthCheck(...)` tells
+  the server owner whether what your extension needs works, see
+  [below](#8-example-a-line-in-admin-doctor).
 - `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
   in a later version. From 2.0 on the API has the version of UniversalAdmin.
   Do not compare the constant `API_VERSION` yourself: the compiler copies it
@@ -280,6 +283,55 @@ context.registerGuard((who, action, player) -> {
 - Your own actions are covered if they name the player as their `target`. If
   that is not whom the action is done to, say so with
   `ActionDefinition.Builder#affects`.
+
+## 8. Example: a line in `/admin doctor`
+
+[`/admin doctor`](../user/doctor.md) says what is wrong with the server. If
+your extension depends on something that can fail - a bot that has to log in, a
+web service, a file somebody has to fill in - add a check (since 2.5) in your
+module's `onEnable`:
+
+```java
+context.registerHealthCheck("bot", MessageKey.of("mybot.doctor.name"), () -> {
+    if (!bot.connected()) {
+        return HealthResult.fail("mybot.doctor.offline");
+    }
+    return bot.queued() > 100
+            ? HealthResult.warn("mybot.doctor.queue", HealthResult.harmless(bot.queued()))
+            : HealthResult.ok("mybot.doctor.fine");
+});
+```
+
+```yaml
+mybot:
+  doctor:
+    name: "Discord bot"
+    offline: "Not connected. Check the token in config.yml, then type /admin reload."
+    queue: "{0} messages are waiting. Discord is slowing the bot down."
+    fine: "connected"
+```
+
+- `fail` is for what does not work, `warn` for what the owner should know. Say
+  what is wrong **and** what to do about it. For `ok` a few words are enough.
+  Return `null` if the check does not concern this server, for example because
+  the bot is switched off. Then there is no line.
+- The check runs whenever somebody opens the page, on a thread of its own, so
+  it may wait for a database or a file. It has five seconds, then its thread is
+  interrupted and the line says that there was no answer.
+- **An embedded database that keeps its file open** (H2, for example) can be
+  closed for everybody by that interruption. Do not ask it on the thread of the
+  check. Hand the question to a thread of your own and wait for the answer.
+- Ask Bukkit on the main thread: `scheduler.supplyOnMainThread(...).get()`.
+- Only look, do not repair anything. If the check throws, that is a yellow line
+  with the kind of the exception, and the details are in the server log.
+- Never pass a password or a token as an argument. In the
+  [report file](../user/doctor.md#the-report-file), which people post in public
+  issues, only arguments that are a `MessageKey` with a text appear. Any other
+  argument is left out, numbers included, because an id is a number, too. Mark a
+  count or a version with `HealthResult.harmless(...)` to have it in there.
+- The first argument of `ok`, `warn` and `fail` is a key from your language
+  file, not a sentence. A sentence is shown on the page, but not in the report.
+- When your module is disabled, the check is gone.
 
 ## Reference
 

@@ -89,6 +89,8 @@ class UpdateCheckServiceTest {
         assertEquals(List.of("UniversalAdmin 1.6.0"), staged, "downloaded once, not on every check");
         assertEquals(2, notifications.notified().size(), "every check repeats the notice");
         assertEquals(List.of("update.downloaded:UniversalAdmin:1.6.0"), service.pendingNotices());
+        assertEquals(Map.of("UniversalAdmin", "1.6.0"), service.waitingForRestart());
+        assertEquals(Map.of(), service.notDownloaded());
     }
 
     @Test
@@ -100,6 +102,8 @@ class UpdateCheckServiceTest {
 
         assertTrue(staged.isEmpty());
         assertEquals(List.of("update.available:UniversalAdmin:2.0.0"), service.pendingNotices());
+        assertTrue(service.waitingForRestart().isEmpty(), "nothing a restart would install");
+        assertEquals(Map.of("UniversalAdmin", "2.0.0"), service.notDownloaded());
     }
 
     private static Function<String, GitHubReleaseClient> releaseWithMarker(String tagName, String marker) {

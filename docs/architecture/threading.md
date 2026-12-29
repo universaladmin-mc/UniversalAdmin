@@ -35,6 +35,10 @@ seconds for what is still running, including follow-up work that work
 submits: the audit entry of the last kick, a final inventory save. What is
 not finished by then is interrupted, with a warning in the log.
 
+The one exception are the checks of `/admin doctor`. They run code that may
+never return, so each has its own daemon thread and a time limit, see
+[ADR 0039](decisions/0039-doctor.md).
+
 ## The Way Back to the Main Thread
 
 `runOnMainThread` uses Bukkit's own scheduler
