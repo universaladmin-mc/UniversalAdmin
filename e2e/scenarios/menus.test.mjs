@@ -251,7 +251,7 @@ suite('menus', ({ server, scenario }) => {
     assert.deepEqual(lines.filter(line => !known.test(line)), [])
   })
 
-  scenario('the profile of a player says below every button what it does', async () => {
+  scenario('the profile of a player and the actions behind it say below every button what it does', async () => {
     const admin = await server.join('ToldAdmin', { op: true })
     await server.join('ToldGuest')
     await admin.open('/punish ToldGuest', t('moderation.gui.moderate.title', 'ToldGuest'))
@@ -260,9 +260,11 @@ suite('menus', ({ server, scenario }) => {
     await admin.menu.find(t('moderation.gui.moderate.history-count', 0))
     const everywhere = ['gui.back', 'gui.home', 'gui.close', 'gui.refresh'].map(key => t(key))
     // In slot 4 is whose profile this is.
-    const silent = admin.menu.items.filter(({ slot, name, lore, type }) =>
+    const silent = () => admin.menu.items.filter(({ slot, name, lore, type }) =>
       slot !== 4 && name && lore.length === 0 && !type.endsWith('_stained_glass_pane') && !everywhere.some(text => equals(text, name)))
-    assert.deepEqual(silent.map(item => item.name), [])
+    assert.deepEqual(silent().map(item => item.name), [])
+    await admin.menu.open(t('players.gui.profile.actions'), t('players.gui.actions.title', 'ToldGuest'))
+    assert.deepEqual(silent().map(item => item.name), [])
   })
 
   scenario('an extension whose button throws does not take the profile away, and is in the log once', async () => {

@@ -177,8 +177,8 @@ the inventory is locked, so an item can never end up stranded in the menu.
 **Audit.** One entry per editing session, not one per click: when the
 editor closes, `players.inventory.edit` / `players.enderchest.edit` runs
 through `ActionExecutor` (permission check, audit, action event) and the
-staff member gets a summary ("Inventory of Steve edited: 3 slot(s)
-changed"). The entry records how many slots changed and a coarse
+staff member gets a summary ("Inventory of Steve edited. Slots changed:
+3"). The entry records how many slots changed and a coarse
 before/after occupancy ("12/41 slots occupied"), **never** the items
 themselves - see `InventoryChangeSummary`; item contents are exactly the
 kind of sensitive detail the audit log keeps out. Opening an editor

@@ -372,7 +372,7 @@ class PunishmentCommandTest {
         ArgumentCaptor<AuditEvent> entry = ArgumentCaptor.forClass(AuditEvent.class);
         verify(audit).record(entry.capture());
         assertFalse(entry.getValue().toString().contains("203.0.113.77"), entry.getValue().toString());
-        assertEquals(List.of("Unbanned IP address (1 ban(s) lifted)."), run("1", "lift"));
+        assertEquals(List.of("Unbanned IP address (bans lifted: 1)."), run("1", "lift"));
         language = "de_DE";
         assertEquals("IP-Bann #2 - 2001:db8:85a3:8d3:1319:8a2e:370:7348 [aktiv]", run(console(), "2").getFirst());
 
@@ -433,6 +433,6 @@ class PunishmentCommandTest {
         assertEquals("[Profile] [Lift]", shown.getLast());
         assertEquals(List.of("lift", "profile"), command.complete(invocation(mod, "1", "")));
         assertTrue(run("1", "note", "x").getFirst().startsWith("Notes on punishments are off"));
-        assertEquals(List.of("Unbanned Steve (1 ban(s) lifted)."), run("1", "lift"));
+        assertEquals(List.of("Unbanned Steve (bans lifted: 1)."), run("1", "lift"));
     }
 }

@@ -168,17 +168,17 @@ public final class PlayerActionsPage extends AbstractGuiPage {
     }
 
     GuiButton bring() {
-        return described(Material.FISHING_ROD, "players.gui.actions.bring", PlayerPermissions.TELEPORT, PlayerActionIds.TELEPORT,
+        return button(Material.FISHING_ROD, "players.gui.actions.bring", PlayerPermissions.TELEPORT, PlayerActionIds.TELEPORT,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.BRING_TO_ADMIN, targetId)));
     }
 
     GuiButton heal() {
-        return described(Material.GOLDEN_APPLE, "players.gui.actions.heal", PlayerPermissions.HEAL, PlayerActionIds.HEAL,
+        return button(Material.GOLDEN_APPLE, "players.gui.actions.heal", PlayerPermissions.HEAL, PlayerActionIds.HEAL,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.HEAL, new PlayerTargetInput(targetId)));
     }
 
     GuiButton feed() {
-        return described(Material.COOKED_BEEF, "players.gui.actions.feed", PlayerPermissions.FEED, PlayerActionIds.FEED,
+        return button(Material.COOKED_BEEF, "players.gui.actions.feed", PlayerPermissions.FEED, PlayerActionIds.FEED,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.FEED, new PlayerTargetInput(targetId)));
     }
 
@@ -195,13 +195,11 @@ public final class PlayerActionsPage extends AbstractGuiPage {
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.GAMEMODE, new SetGamemodeInput(targetId, gamemode)));
     }
 
-    /** Leads to {@code action} being done to the player - greyed out for somebody who may not. */
+    /**
+     * Leads to {@code action} being done to the player - greyed out for somebody who may not. What a click
+     * does is said below its name, from {@code labelKey + "-lore"}.
+     */
     private GuiButton button(Material material, String labelKey, PermissionNode permission, ActionId action, GuiButton.ClickHandler handler) {
-        return button(GuiItem.of(material, text(labelKey)), permission, action, handler);
-    }
-
-    /** The same with a line about what a click does - these are on the profile, too. */
-    private GuiButton described(Material material, String labelKey, PermissionNode permission, ActionId action, GuiButton.ClickHandler handler) {
         return button(GuiItem.of(material, text(labelKey), List.of(text(labelKey + "-lore"))), permission, action, handler);
     }
 
