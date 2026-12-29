@@ -10,6 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Clock;
@@ -20,6 +21,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -318,6 +320,19 @@ class ScheduleServiceTest {
     }
 
     @Test
+    void whatEveryoneReadsIsNotInTheLanguageOfWhoeverClicked() {
+        Server server = new Server("local");
+        long id = server.create("Restart", daily("20:00"), RESTART);
+
+        LocaleScope.run("de_DE", () -> {
+            server.service.run(id, null).join();
+            server.service.skip(id, "Admin");
+        });
+
+        assertEquals(Arrays.asList(null, null), server.operations.languages);
+    }
+
+    @Test
     void aCountdownStoppedElsewhereIsRecorded() {
         clock.set("2026-06-10T19:44:59");
         Server server = new Server("local");
@@ -479,6 +494,7 @@ class ScheduleServiceTest {
 
         private final List<Start> starts = new ArrayList<>();
         private final List<Optional<Instant>> cancelled = new ArrayList<>();
+        private final List<String> languages = new ArrayList<>();
         private Optional<RunOutcome> skip = Optional.empty();
         private Consumer<RunOutcome> later;
 
@@ -492,11 +508,15 @@ class ScheduleServiceTest {
             if (task.action() instanceof TaskAction.Commands) {
                 throw new IllegalStateException("boom");
             }
+            languages.add(LocaleScope.current());
             starts.add(new Start(task.name(), clock.instant(), remaining, rotation));
             this.later = later;
             boolean countdown = !remaining.isZero();
             return new Started(CompletableFuture.completedFuture(RunOutcome.done("done")), rotation + 1,
-                    countdown ? movedTo -> cancelled.add(Optional.ofNullable(movedTo)) : null);
+                    countdown ? movedTo -> {
+                        languages.add(LocaleScope.current());
+                        cancelled.add(Optional.ofNullable(movedTo));
+                    } : null);
         }
 
         private long count(String task) {

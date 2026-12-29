@@ -11,6 +11,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.module.ModuleResources;
@@ -20,6 +21,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Server;
@@ -106,6 +108,21 @@ class ServerLifecycleServiceTest {
         assertEquals("moved", broadcasts.getLast());
         assertEquals(List.of("60", "cancelled"), heard);
         assertEquals(ServerLifecycleService.PendingAction.NONE, service.pending().action());
+    }
+
+    @Test
+    void whatEveryoneReadsIsInTheServersLanguage() {
+        List<String> languages = new ArrayList<>();
+        start(Duration.ofSeconds(60), List.of(60)).run();
+        when(messages.get(any(MessageKey.class), any(Object[].class))).thenAnswer(call -> {
+            languages.add(LocaleScope.current());
+            return "text";
+        });
+
+        LocaleScope.run("de_DE", () -> service.cancel());
+
+        assertFalse(languages.isEmpty());
+        assertTrue(languages.stream().allMatch(Objects::isNull), languages.toString());
     }
 
     @Test

@@ -71,7 +71,7 @@ how that went - with the reason if it failed. From there:
 - **Run now** - once, right away; the plan stays as it is. A restart starts
   its countdown.
 - **Skip the next run** - for example tonight's restart, only this time
-- **Postpone** - by 10 minutes, 30 minutes or an hour, only the next run
+- **Postpone** - by 30 minutes or an hour, only the next run
 - **What happens**, **When it happens** - the two forms again
 - **Delete** - after a confirmation
 

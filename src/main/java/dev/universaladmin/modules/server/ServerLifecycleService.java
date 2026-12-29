@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.server;
 
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.module.ModuleResources;
@@ -208,10 +209,12 @@ public final class ServerLifecycleService {
     }
 
     private String label(PendingAction action) {
-        return messages.get(MessageKey.of(action == PendingAction.RESTART ? "server.action.label-restart" : "server.action.label-shutdown"));
+        return LocaleScope.call(null, () -> messages.get(
+                MessageKey.of(action == PendingAction.RESTART ? "server.action.label-restart" : "server.action.label-shutdown")));
     }
 
+    /** For everyone, so in the server's language - whoever cancels the countdown may play in another one. */
     private Component text(String key, Object... args) {
-        return ComponentMessages.render(messages.get(MessageKey.of(key), args));
+        return ComponentMessages.render(LocaleScope.call(null, () -> messages.get(MessageKey.of(key), args)));
     }
 }

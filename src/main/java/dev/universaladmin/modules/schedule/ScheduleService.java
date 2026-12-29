@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.schedule;
 
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.network.ScopeKeys;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -280,7 +281,7 @@ public final class ScheduleService {
         entry.countdown = null;
         entry.dueAt = null;
         if (countdown != null) {
-            countdown.cancel(movedTo);
+            LocaleScope.run(null, () -> countdown.cancel(movedTo));
         }
     }
 
@@ -362,14 +363,15 @@ public final class ScheduleService {
         TaskOperations.Countdown[] own = new TaskOperations.Countdown[1];
         TaskOperations.Started started;
         try {
-            started = operations.start(entry.task, entry.state.rotation(), left, outcome -> {
+            // What everyone reads is in the server's language, not in that of the staff member who clicked "Run now".
+            started = LocaleScope.call(null, () -> operations.start(entry.task, entry.state.rotation(), left, outcome -> {
                 // Called off here already: that outcome is recorded where it was called off.
                 if (own[0] != null && entry.countdown == own[0]) {
                     entry.countdown = null;
                     entry.dueAt = null;
                     finished(entry, outcome);
                 }
-            });
+            }));
         } catch (RuntimeException e) {
             logger.log(Level.SEVERE, e, () -> "The scheduled task \"" + entry.task.name() + "\" failed");
             RunOutcome failed = RunOutcome.failed("schedule.result.error");
