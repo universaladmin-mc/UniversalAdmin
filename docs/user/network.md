@@ -245,8 +245,9 @@ themselves: replace the jar and restart the proxy. Switch the notice off with
 
 - **Heartbeat.** Every 5 seconds each server writes its row (players, TPS,
   version) into `ua_network_servers` and its players into
-  `ua_network_players`; joins and quits are written immediately. Lists and
-  menus read this every 5 seconds. A kick, `/admin tp`, `tphere`, `send` and
+  `ua_network_players`; joins and quits are written immediately. A player is
+  on the server they joined last, even if the one before has not noticed yet
+  that they left. Lists and menus read this every 5 seconds. A kick, `/admin tp`, `tphere`, `send` and
   the jump to a reported player look up where somebody is at that moment, so
   they also work right after a server switch. A server without a heartbeat
   for 20 seconds shows as offline. The times are the

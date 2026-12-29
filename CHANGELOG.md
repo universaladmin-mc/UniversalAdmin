@@ -19,6 +19,10 @@ dated, versioned section below it (see
   that failed, not from the moment it gave up.
 - The proxy plugins say why they cannot log in to the database, for example
   that the password is wrong, instead of "Connection is not available".
+- Network: whoever reconnects or changes servers is there for the other servers.
+  For up to five seconds they could be "no longer online", so that `/kick` or
+  `/admin tp` did not find them. The same way somebody who had left could still
+  be listed.
 
 ## [2.5.0] - 2026-12-29
 

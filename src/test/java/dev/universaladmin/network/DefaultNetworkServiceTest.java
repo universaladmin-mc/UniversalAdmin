@@ -12,8 +12,10 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import dev.universaladmin.network.NetworkRepository.MessageRow;
 import dev.universaladmin.network.NetworkRepository.PlayerRow;
@@ -27,15 +29,19 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 import org.junit.jupiter.api.BeforeEach;
@@ -219,6 +225,45 @@ class DefaultNetworkServiceTest {
     private Map<Long, Runnable> timersOfAStartedService() {
         network.start();
         return timers;
+    }
+
+    // --- What the others are told --------------------------------------------------
+
+    /** For what happens to a single player see {@link NetworkPresenceTest}. */
+    @Test
+    void whoeverJoinsWhileAReportIsOnItsWayIsInTheNextOneAllAtOnce() {
+        CompletableFuture<Void> slow = new CompletableFuture<>();
+        when(repository.heartbeat(any(), any())).thenReturn(slow).thenReturn(CompletableFuture.completedFuture(null));
+        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+            bukkit.when(Bukkit::getTPS).thenReturn(new double[] {20});
+            network.start();
+            for (int i = 0; i < 3000; i++) {
+                Player player = mock(Player.class, withSettings().stubOnly());
+                when(player.getUniqueId()).thenReturn(new UUID(0, i));
+                when(player.getName()).thenReturn("Player" + i);
+                network.playerJoined(player);
+            }
+            slow.complete(null);
+        }
+
+        ArgumentCaptor<Collection<PlayerRow>> players = ArgumentCaptor.captor();
+        verify(repository, times(2)).heartbeat(any(), players.capture());
+        assertEquals(List.of(1, 3000), players.getAllValues().stream().map(Collection::size).toList());
+    }
+
+    @Test
+    void aServerThatStopsRemovesItselfAfterItsLastReport() {
+        List<String> written = new CopyOnWriteArrayList<>();
+        when(repository.heartbeat(any(), any())).thenAnswer(call -> CompletableFuture.runAsync(() -> written.add("report"),
+                CompletableFuture.delayedExecutor(100, TimeUnit.MILLISECONDS)));
+        when(repository.removeServer("lobby")).thenAnswer(call -> CompletableFuture.runAsync(() -> written.add("removed")));
+        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+            bukkit.when(Bukkit::getTPS).thenReturn(new double[] {20});
+            timersOfAStartedService().get(HEARTBEAT_DELAY).run();
+            network.stop();
+        }
+
+        assertEquals(List.of("report", "removed"), written);
     }
 
     // --- What the log says ----------------------------------------------------------

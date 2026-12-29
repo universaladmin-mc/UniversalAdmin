@@ -1,7 +1,13 @@
 package dev.universaladmin.network.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import dev.universaladmin.network.NetworkRepository.MessageRow;
 import dev.universaladmin.network.NetworkRepository.PlayerRow;
@@ -13,11 +19,15 @@ import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.MigrationRunner;
 import dev.universaladmin.storage.jdbc.DataSourceFactory;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.SQLTransactionRollbackException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
@@ -112,20 +122,83 @@ class JdbcNetworkRepositoryTest {
         assertEquals(List.of(false, true), players.stream().map(PlayerRow::vanished).toList()); // ordered by name
     }
 
+    private String whereIs(UUID player) {
+        List<PlayerRow> rows = repository.players().join().stream().filter(row -> row.playerId().equals(player)).toList();
+        assertTrue(rows.size() <= 1);
+        return rows.isEmpty() ? "nowhere" : rows.getFirst().server();
+    }
+
     @Test
-    void aPlayerIsOnOneServerAtATimeAndAStaleQuitDoesNotRemoveTheNewEntry() {
+    void aPlayerIsOnTheServerTheyJoinedLastWhoeverReportsLast() {
         UUID steve = UUID.randomUUID();
-        repository.playerJoined(new PlayerRow(steve, "Steve", "lobby", NOW)).join();
-        // switching servers: the new server registers before the old one sees the quit
-        repository.playerJoined(new PlayerRow(steve, "Steve", "survival", NOW)).join();
-        repository.playerLeft(steve, "lobby").join();
+        List<PlayerRow> onLobby = List.of(new PlayerRow(steve, "Steve", "lobby", NOW.minusSeconds(3)));
+        List<PlayerRow> onSurvival = List.of(new PlayerRow(steve, "Steve", "survival", NOW.minusSeconds(1)));
+        repository.heartbeat(server("lobby", 1), onLobby).join();
+        repository.heartbeat(server("survival", 1), onSurvival).join();
+        assertEquals("survival", whereIs(steve));
 
-        List<PlayerRow> players = repository.players().join();
-        assertEquals(1, players.size());
-        assertEquals("survival", players.get(0).server());
+        repository.heartbeat(server("lobby", 1), onLobby).join();
+        assertEquals("survival", whereIs(steve), "the lobby has not noticed yet that they left");
+        repository.heartbeat(server("lobby", 0), List.of()).join();
+        assertEquals("survival", whereIs(steve));
 
-        repository.playerLeft(steve, "survival").join();
-        assertTrue(repository.players().join().isEmpty());
+        repository.heartbeat(server("survival", 0), List.of()).join();
+        assertEquals("nowhere", whereIs(steve));
+    }
+
+    /** Servers before 2.6 write the time of their own clock. */
+    @Test
+    void aServerWhoseClockIsFarAheadDoesNotKeepSomebodyWhoMovedOn() {
+        UUID steve = UUID.randomUUID();
+        repository.heartbeat(server("survival", 1), List.of(new PlayerRow(steve, "Steve", "survival", NOW.plusSeconds(600)))).join();
+
+        repository.heartbeat(server("lobby", 1), List.of(new PlayerRow(steve, "Steve", "lobby", NOW))).join();
+
+        assertEquals("lobby", whereIs(steve));
+    }
+
+    /** Two servers wrote the same player at the same moment, and MySQL chose this one to give way. */
+    @Test
+    void aReportThatHadToGiveWayIsWrittenAgain() throws Exception {
+        SQLException deadlock = new SQLTransactionRollbackException("Deadlock found when trying to get lock; try restarting transaction", "40001", 1213);
+        DataSource busy = mock(DataSource.class);
+        AtomicInteger refusals = new AtomicInteger(2);
+        when(busy.getConnection()).thenAnswer(call -> {
+            Connection real = dataSource.getConnection();
+            Connection connection = mock(Connection.class, delegatesTo(real));
+            doAnswer(commit -> {
+                if (refusals.getAndDecrement() > 0) {
+                    throw deadlock;
+                }
+                real.commit();
+                return null;
+            }).when(connection).commit();
+            return connection;
+        });
+        UUID steve = UUID.randomUUID();
+        List<PlayerRow> players = List.of(new PlayerRow(steve, "Steve", "lobby", NOW));
+
+        new JdbcNetworkRepository(busy, IMMEDIATE).heartbeat(server("lobby", 1), players).join();
+        assertEquals("lobby", whereIs(steve));
+
+        refusals.set(Integer.MAX_VALUE);
+        assertSame(deadlock, assertThrows(NetworkStorageException.class,
+                () -> new JdbcNetworkRepository(busy, IMMEDIATE).heartbeat(server("lobby", 1), players)).getCause());
+        assertTrue(Integer.MAX_VALUE - refusals.get() < 10, "not forever");
+    }
+
+    @Test
+    void whatChangesAboutAPlayerIsWritten() {
+        UUID steve = UUID.randomUUID();
+        repository.heartbeat(server("lobby", 1), List.of(new PlayerRow(steve, "Steve", "lobby", NOW))).join();
+
+        PlayerRow vanished = new PlayerRow(steve, "Steve", "lobby", NOW, true);
+        repository.heartbeat(server("lobby", 0), List.of(vanished)).join();
+        assertEquals(List.of(vanished), repository.players().join());
+
+        PlayerRow again = new PlayerRow(steve, "Steve2", "lobby", NOW.plusSeconds(5));
+        repository.heartbeat(server("lobby", 1), List.of(again)).join();
+        assertEquals(List.of(again), repository.players().join());
     }
 
     @Test
