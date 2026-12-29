@@ -46,7 +46,7 @@ public final class WhitelistLookup {
             validUntil = nowMillis + maxAgeMillis;
         } catch (SQLException | RuntimeException e) {
             loaded = false;
-            lastError = e.getMessage();
+            lastError = MySqlLogin.reason(e);
             validUntil = nowMillis + Math.max(maxAgeMillis, MaintenanceLookup.RETRY_AFTER_FAILURE_MILLIS);
         }
         enabled = loaded;
@@ -66,7 +66,7 @@ public final class WhitelistLookup {
                 return result.wasNull() || expiresAt > nowMillis;
             }
         } catch (SQLException | RuntimeException e) {
-            lastError = e.getMessage();
+            lastError = MySqlLogin.reason(e);
             return true;
         }
     }

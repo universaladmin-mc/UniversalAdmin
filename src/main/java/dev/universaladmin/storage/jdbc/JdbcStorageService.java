@@ -67,6 +67,13 @@ public final class JdbcStorageService implements StorageService {
                         + "in config.yml). If the database server has no certificate or a self-signed one - most do, unless "
                         + "someone set it up - use database.ssl: false. See docs/user/database.md.");
             }
+            if (MySqlLogin.needsServerKey(e)) {
+                logger.severe("The database server at " + config.host() + " only takes the password over a protected connection "
+                        + "(caching_sha2_password, the default since MySQL 8), but database.ssl is false in config.yml. With a "
+                        + "certificate on the database server, set database.ssl: true. Otherwise set database.trust-server-key: true, "
+                        + "but only if nobody else is on the network between this server and the database: they could read the "
+                        + "password. See docs/user/database.md.");
+            }
             throw e;
         }
         this.pool = created;

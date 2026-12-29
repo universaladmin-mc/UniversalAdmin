@@ -39,6 +39,7 @@ database:
   username: universaladmin
   password: ""
   ssl: true
+  trust-server-key: false
   pool-size: 10
 ```
 
@@ -92,8 +93,32 @@ Most database servers in a home network or on the same machine have no
 certificate, or one they made themselves - the plugin then does not start
 and says so in the log. For a database on the same machine or in a private
 network, set `ssl: false`. For one that is reached over the internet, give
-the database server a real certificate instead - without `ssl: true` the
-password and everything else can be read on the way.
+the database server a real certificate instead - without `ssl: true`
+everything can be read on the way.
+
+### MySQL 8 without SSL
+
+A user made with the example above logs in with `caching_sha2_password`, the
+default since MySQL 8. Without SSL MySQL then wants the password encrypted with
+a key that it sends itself. Nobody checks whether that key is really from your
+database: whoever sits between the two machines can send one of their own and
+read the password with it. So with `ssl: false` it depends on `host`:
+
+- **The same machine** (`localhost`, `127.0.0.1`, `::1`): nobody can sit in
+  between. It works, there is nothing to do.
+- **Another machine**, which is also every other name or address, such as that
+  of a database in another container (`172.18.0.1`, `mysql`): the plugin does
+  not start, and the log says that the database server "only takes the password
+  over a protected connection". Two ways out:
+    - Give the database server a certificate and set `ssl: true` (see
+      [SSL](#ssl)).
+    - If nobody else is on the network in between - containers on one machine, a
+      private network of your own - set `trust-server-key: true`. Never over
+      the internet.
+
+MySQL remembers who has logged in until it is restarted, and asks for less then.
+So this can also show up only after the database server was restarted. MariaDB
+does not use this login method by default.
 
 ### Every character
 

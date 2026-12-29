@@ -114,6 +114,12 @@ database:
   password: "..."
 ```
 
+`ssl: true` (the default) encrypts the connection with whatever certificate the
+database server has, also the one MySQL 8 makes for itself. With `ssl: false`
+and MySQL 8 on another machine the log asks for `database.ssl: true` or
+`database.trust-server-key: true` -
+[Database](database.md#mysql-8-without-ssl) says what that is about.
+
 Restart the proxy. `/uavelocity` (permission
 `universaladmin.velocity.status`) or `/uabungee`
 (`universaladmin.bungee.status`) shows whether the checks run and how many
