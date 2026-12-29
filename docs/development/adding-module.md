@@ -27,10 +27,10 @@ public interface PlayerProfileRepository extends Repository<PlayerProfile, UUID>
 
 ## 3. Migration
 
-Creates the table. A new module returns its own id from `namespace()`
+Creates the table. A module returns its own id from `namespace()`
 (`ModuleId.core("schedule").toString()`) and counts from version 1, so it
 takes nobody's number, and a migration that fails only stops this module. The
-modules from before 2.0 go on in the shared numbering from 1000 - see
+numbers from 1000 of the modules from before 2.0 get no new ones - see
 [storage.md](../architecture/storage.md#migrations). Handle dialect differences (SQLite vs. MySQL/MariaDB) via
 `connection.getMetaData().getDatabaseProductName()`, see
 `PlayerProfileMigration`/`AuditSchemaMigration` as an example.

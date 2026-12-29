@@ -299,9 +299,9 @@ behavior for built-ins that an extension couldn't also take - see
   `CommandInvocation#run(actionId, input, ...)`. No logic in commands.
 - New database tables carry a prefix (`ua_` for UniversalAdmin, the
   extension's own for extensions) so they never collide in a shared MySQL
-  database. A new module numbers its migrations from 1 in a namespace of its
-  own (`Migration#namespace()`: the module id); only the modules from before
-  2.0 go on in the shared numbering. See
+  database. A module numbers its migrations from 1 in a namespace of its own
+  (`Migration#namespace()`: the module id); the shared numbering of the
+  modules from before 2.0 gets no new ones. See
   [storage.md](../architecture/storage.md#migrations).
 
 ## Tests

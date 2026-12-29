@@ -99,7 +99,7 @@ universaladmin.*
 | `universaladmin.players.enderchest.view` / `.enderchest.edit` | op | Ender chest editor |
 | **Moderation** | | |
 | `universaladmin.moderation.use` | op | Moderation GUI, punishment wizard |
-| `universaladmin.moderation.view` | op | Punishment history, `/check` |
+| `universaladmin.moderation.view` | op | Punishment history, `/check`, `/admin punishment <number>` |
 | `universaladmin.moderation.kick` | op | Kick |
 | `universaladmin.moderation.ban` / `.tempban` / `.ipban` | op | Bans |
 | `universaladmin.moderation.mute` / `.tempmute` | op | Mutes |
@@ -109,7 +109,7 @@ universaladmin.*
 | `universaladmin.bypass.alt-check` | op | Join although an account sharing the address is banned (with `moderation.alts.refuse-banned-alts`) |
 | `universaladmin.moderation.unban` / `.unmute` | op | Lift bans/mutes |
 | `universaladmin.moderation.freeze` / `.unfreeze` | op | Freeze |
-| `universaladmin.moderation.notes` | op | Staff notes; "player with notes joined" alert |
+| `universaladmin.moderation.notes` | op | Staff notes on players and on punishments; "player with notes joined" alert |
 | `universaladmin.moderation.import` | op | `/admin import` - import punishments from other plugins |
 | `universaladmin.moderation.notify` | op | Be told when staff punish or pardon someone |
 | `universaladmin.moderation.vanish` | op | Vanish yourself |
