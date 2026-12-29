@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.server;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -9,12 +10,16 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.destroystokyo.paper.event.server.PaperServerListPingEvent;
+import com.google.gson.Gson;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.settings.CoreSettings;
+import dev.universaladmin.settings.SettingRegistry;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
+import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.junit.jupiter.api.Test;
 
@@ -36,10 +41,57 @@ class MaintenanceServerListTest {
 
     @Test
     void theTitleOfTheScreenComesFirstAndALineOfOursBelow() {
-        inMaintenance("<red>Server is currently under maintenance.");
+        inMaintenance("<gold>New world");
 
-        assertEquals("§cServer is currently under maintenance.\n§7Back soon.", text());
+        assertEquals("§6New world\n§7Back soon.", text());
         assertEquals("Maintenance", entry.current().orElseThrow().insteadOfCount());
+    }
+
+    /** It is English in config.yml, whatever the server's language is. */
+    @Test
+    void theMessageNobodyHasChangedGivesWayToTheLanguageFile() {
+        SettingRegistry registry = new SettingRegistry();
+        CoreSettings.registerAll(registry);
+        inMaintenance(registry.get(CoreSettings.MAINTENANCE_KICK_MESSAGE).orElseThrow().defaultValue());
+
+        assertEquals("§cTitle\n§7Back soon.", text());
+    }
+
+    /** The game refuses the whole answer for some of them, and the server looks as if it was off. */
+    @Test
+    void whatCannotBeClickedInAServerListIsLeftOut() {
+        for (String tag : List.of("<click:open_file:/etc/passwd>", "<click:change_page:0>", "<click:open_url:'ftp://example.net'>",
+                "<click:open_url:'https://example.net/a b'>", "<click:open_url:'https://example.net'>",
+                "<hover:show_item:nonsense_item:1>", "<hover:show_text:Hello>", "<selector:'not one'>")) {
+            inMaintenance("<gold>" + tag + "New world");
+
+            assertEquals("§6New world\n§7Back soon.", text(), tag);
+            String sent = GsonComponentSerializer.gson().serialize(entry.current().orElseThrow().text());
+            assertFalse(sent.contains("click") || sent.contains("hover") || sent.contains("selector"), sent);
+        }
+    }
+
+    /** The game sends no more than 32,767 characters, the server's icon among them. */
+    @Test
+    void aTextThatIsTooLongForTheAnswerIsCut() {
+        for (String text : List.of("x".repeat(40_000), "\u2764".repeat(40_000), "\"<&".repeat(5_000),
+                "<gradient:red:blue><bold>" + "ab".repeat(700) + "</gradient>\n<rainbow>" + "cd".repeat(700))) {
+            inMaintenance(text);
+            when(messages.get(any(MessageKey.class))).thenReturn(text);
+
+            MaintenanceServerListEntry.Entry shown = entry.current().orElseThrow();
+            int length = new Gson().toJson(GsonComponentSerializer.gson().serializeToTree(shown.text())).length()
+                    + new Gson().toJson(shown.insteadOfCount()).length();
+            assertTrue(length <= 9_000, length + " characters for " + text.substring(0, 30));
+            assertEquals(2, text().split("\n").length);
+        }
+    }
+
+    @Test
+    void aLongTextWithColoursThatFitsKeepsThem() {
+        inMaintenance("<gradient:red:blue>" + "ab".repeat(60));
+
+        assertTrue(text().startsWith("§c"), text());
     }
 
     @Test

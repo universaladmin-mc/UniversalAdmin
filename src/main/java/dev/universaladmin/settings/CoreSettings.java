@@ -62,6 +62,8 @@ public final class CoreSettings {
 
     public static final SettingKey<Boolean> MAINTENANCE_ENABLED = SettingKey.of("core", "maintenance.enabled");
     public static final SettingKey<String> MAINTENANCE_KICK_MESSAGE = SettingKey.of("core", "maintenance.kick-message");
+    /** What {@link #MAINTENANCE_KICK_MESSAGE} is until somebody changes it. */
+    public static final String MAINTENANCE_KICK_MESSAGE_AS_SHIPPED = "<red>Server is currently under maintenance.";
     public static final SettingKey<Boolean> MAINTENANCE_SERVER_LIST = SettingKey.of("core", "maintenance.show-in-server-list");
 
     public static final SettingKey<Boolean> TELEMETRY_ENABLED = SettingKey.of("core", "telemetry.enabled");
@@ -136,7 +138,7 @@ public final class CoreSettings {
                 .description("Reject new joins with maintenance-kick-message while true.")
                 .build());
         registry.register(SettingDefinition.builder(
-                        MAINTENANCE_KICK_MESSAGE, SettingTypes.STRING, "<red>Server is currently under maintenance.")
+                        MAINTENANCE_KICK_MESSAGE, SettingTypes.STRING, MAINTENANCE_KICK_MESSAGE_AS_SHIPPED)
                 .description("MiniMessage-formatted kick message used while maintenance.enabled is true.")
                 .build());
         registry.register(SettingDefinition.builder(MAINTENANCE_SERVER_LIST, SettingTypes.BOOLEAN, true)

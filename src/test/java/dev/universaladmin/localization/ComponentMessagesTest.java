@@ -54,6 +54,17 @@ class ComponentMessagesTest {
     }
 
     @Test
+    void aHeadNobodyCanHaveDoesNotCostTheScreen() {
+        for (String name : List.of("ANameThatIsTooLong", "'Not a name'", "J\u00f6rg", "''")) {
+            assertEquals(ComponentMessages.render("Closed"), ComponentMessages.renderScreen("<head:" + name + ">Closed"), name);
+        }
+        for (String head : List.of("Notch", "069a79f4-44e9-4726-a5be-fca90e38aaf5", "entity/player/wide/steve", "Notch:false")) {
+            String text = "<red><head:" + head + ">Closed";
+            assertEquals(ComponentMessages.render(text), ComponentMessages.renderScreen(text), head);
+        }
+    }
+
+    @Test
     void otherLinksAndClicksStay() {
         for (String click : List.of("open_url:'https://example.com/appeal?ban=1#top'", "open_url:HTTP://example.com", "run_command:'/a b {0}'")) {
             String text = "<gray>Appeal: <click:" + click + ">here</click>";
