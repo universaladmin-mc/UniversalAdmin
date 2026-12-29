@@ -1392,6 +1392,9 @@ audit:
       update-apply:
         title: "Update"
         text: "{0} started an update"
+      update-download:
+        title: "Update downloaded"
+        text: "{2} {3} was downloaded automatically"
       whitelist-add:
         title: "Whitelisted"
         text: "{0} put {2} on the whitelist"
@@ -3549,6 +3552,7 @@ update:
   notice:
     available: "<gold>[Updates]</gold> <gray>New versions:</gray> <white>{0}</white>"
     waiting: "<gold>[Updates]</gold> <gray>Downloaded, in use after the next restart:</gray> <white>{0}</white>"
+    withdrawn: "<gold>[Updates]</gold> <red>One of them is not the newest version on GitHub any more and was probably withdrawn:</red> <white>{0}</white>"
     open: " <click:run_command:'/admin update'><hover:show_text:'<gray>What is new, and installing it<newline><dark_gray>To switch this message off: /admin alerts'><yellow><u>[Show]</u></yellow></hover></click>"
   # /admin update. {0}: the plugin, {1}: the installed version, {2}: the new one
   list:
@@ -3559,8 +3563,13 @@ update:
     blocked: "<red>●</red> <white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}</yellow> <dark_gray>-</dark_gray> <red>cannot be installed: {3}</red>"
     unknown: "<red>●</red> <white>{0}</white> <gray>{1}</gray> <dark_gray>-</dark_gray> <red>could not be checked: {2}</red>"
     major: " <gold><bold>NEW MAJOR VERSION</bold> (read what is new first)</gold>"
-    with-core: " <gray>- needs the new UniversalAdmin, which is installed with it</gray>"
+    # {0}: the version of UniversalAdmin that comes along. "major" can stand behind it
+    with-core: " <gray>- needs UniversalAdmin {0}, which is installed with it</gray>"
     switched-off: " <red>- switched off, the server log says why</red>"
+    # GitHub calls an older version the newest one now. {0}: the file that waits for the restart
+    withdrawn: " <gold>- probably withdrawn: the newest version on GitHub is an older one now. Delete {0} before the restart if you do not want it</gold>"
+    # {0}: the version that waits for the restart
+    replaces-withdrawn: " <gold>- replaces {0}, which waits for the restart but was probably withdrawn</gold>"
     # Below UniversalAdmin. {0}: an extension, {1}: its version, {2}: the oldest one that runs with the new UniversalAdmin
     stops: "    <red>{0} {1} will not run with it, only {2} or newer</red>"
     stops-both: "    <red>{0} {1} will not run with it: install both</red>"
@@ -3568,7 +3577,7 @@ update:
   button:
     notes: " <click:open_url:''{0}''><hover:show_text:''<gray>{0}''><aqua>[What is new]</aqua></hover></click>"
     only: " <click:run_command:''/admin update confirm {0}''><hover:show_text:''<gray>Downloads it now, the next restart uses it''><green>[Only this one]</green></hover></click>"
-    only-with-core: " <click:run_command:''/admin update confirm {0}''><hover:show_text:''<gray>Downloads this one and UniversalAdmin now, the next restart uses them''><green>[Only these two]</green></hover></click>"
+    only-with-core: " <click:run_command:''/admin update confirm {0}''><hover:show_text:''<gray>Downloads this one and UniversalAdmin {1} now, the next restart uses them''><green>[Only these two]</green></hover></click>"
     all: "<click:run_command:'/admin update confirm'><hover:show_text:'<gray>Downloads them now, the next restart uses them'><green><bold>[Install all]</bold></green></hover></click>"
     restart: " <click:suggest_command:'/admin server restart'><hover:show_text:'<gray>Puts the command into your chat line, Enter restarts after a countdown'><gold>[Restart]</gold></hover></click>"
     plan-restart: " <click:run_command:'/admin schedule'><hover:show_text:'<gray>Restart at a quiet time'><aqua>[Plan a restart]</aqua></hover></click>"
@@ -3576,12 +3585,14 @@ update:
   console:
     notes: "    <gray>What is new: {0}"
     only: "    <gray>Only this one: <white>/admin update confirm {0}"
-    only-with-core: "    <gray>Only this one and UniversalAdmin: <white>/admin update confirm {0}"
+    only-with-core: "    <gray>Only this one and UniversalAdmin {1}: <white>/admin update confirm {0}"
     all: "<gray>Install all: <white>/admin update confirm"
     restart: " <gray>(<white>/admin server restart</white>)"
   confirm:
     look-first: "<yellow>You have not seen the list in the last 10 minutes, so nothing was installed. Here it is, then confirm again."
     changed: "<yellow>There is another release of {0} by now, {1}. Nothing was installed. Here is the new list."
+    exchanged: "<yellow>The file of {0} {1} was exchanged since you saw the list. Nothing was installed. Here is the new list."
+    busy: "<yellow>Updates are being downloaded right now, so nothing was started for you. Look at /admin update in a moment to see what came of it."
     unknown: "<red>{0} is not in the list of /admin update."
     nothing: "<yellow>There is nothing to install."
     nothing-for: "<yellow>There is nothing to install for {0}."
@@ -3598,11 +3609,18 @@ update:
     no-jar: "the release has no file {0}"
     no-checksum: "the release has no checksum for {0}"
     wrong-checksum: "{0} did not arrive in one piece, its checksum is wrong"
+    too-large: "the answer is larger than {0} MB, so it was given up"
     wrong-plugin: "the file of the release is not {0}"
+    wrong-version: "the file of the release says it is version {0}"
     needs-universaladmin: "it needs UniversalAdmin {0} or newer, and that is not there"
     needs-minecraft: "it needs Minecraft {0} or newer"
     needs-java: "it needs Java {0} or newer"
     needs-plugin: "it needs the plugin {0}, which is not installed"
+    needed-newer: "{0} is already downloaded and needs a newer UniversalAdmin"
+    no-update-folder: "the server does not install updates, because settings.update-folder in bukkit.yml is empty"
+    second-jar: "the server would also find {0} and install only one of the two. Delete or move that file, then try again"
+    # {0}: the folder, {1}: what the system said
+    not-written: "the file could not be saved in {0} ({1}). Is the disk full, or may the server not write there?"
     other: "{0}"
   gui:
     title: "<dark_aqua><bold>Updates"
@@ -3610,7 +3628,11 @@ update:
     installed: "<gray>Installed: <white>{0}"
     newest: "<gray>New: <yellow>{0}"
     major: "<gold>New major version: read what is new first"
-    with-core: "<gray>Needs the new UniversalAdmin, which is installed with it"
+    # Above "change" for UniversalAdmin
+    with-core: "<gray>Needs the new UniversalAdmin, which is installed with it:"
+    withdrawn: "<gold>{0} waits for the restart, but was probably withdrawn"
+    withdrawn-delete: "<gold>If you do not want it, delete {0}"
+    withdrawn-replace: "<gold>Installing this one replaces it"
     switched-off: "<red>Switched off, the server log says why"
     stops: "<red>{0} {1} will not run with it,"
     stops-oldest: "<red>only {0} or newer"

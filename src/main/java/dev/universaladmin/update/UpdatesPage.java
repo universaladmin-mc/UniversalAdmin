@@ -26,7 +26,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -91,7 +90,10 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
             lore.add(text("update.gui.major"));
         }
         if (entry.withCore()) {
-            lore.add(text("update.gui.with-core"));
+            lore.addAll(withCore(row.list()));
+        }
+        if (entry.withdrawn() != null) {
+            lore.addAll(withdrawn(entry));
         }
         if (!entry.target().running()) {
             lore.add(text("update.gui.switched-off"));
@@ -136,9 +138,20 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
                 text("update.gui.stops-oldest", extension.oldest()))).toList();
     }
 
+    /** The UniversalAdmin that comes along, with its version: it could be a new major one, too. */
+    private List<Component> withCore(UpdateList list) {
+        return List.of(text("update.gui.with-core"), change(list.core().orElseThrow()));
+    }
+
+    /** What waits is not offered any more, and what can be done about it. */
+    private List<Component> withdrawn(UpdateEntry entry) {
+        return List.of(text("update.gui.withdrawn", entry.withdrawn().version()),
+                entry.status() == UpdateEntry.Status.WAITING ? text("update.gui.withdrawn-delete", entry.withdrawn().file().toString())
+                        : text("update.gui.withdrawn-replace"));
+    }
+
     private List<Component> reason(UpdateEntry entry) {
-        String plain = PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(entry.problem().text(messages)));
-        return TextLines.wrap(plain).stream().<Component>map(line -> Component.text(line, NamedTextColor.GRAY)).toList();
+        return TextLines.wrap(entry.problem().plainText(messages)).stream().<Component>map(line -> Component.text(line, NamedTextColor.GRAY)).toList();
     }
 
     private static boolean hasNews(UpdateEntry entry) {
@@ -150,23 +163,33 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
         Player viewer = context.viewer();
         UpdateEntry entry = row.entry();
         if (entry == null) {
-            List<Component> changes = new ArrayList<>(row.list().installable().stream().map(this::change).toList());
-            changes.addAll(stops(row.list().stopped().stream().filter(extension -> !row.list().offersNewerOf(extension)).toList()));
-            confirm(viewer, null, changes);
+            confirm(viewer, null, changes(row));
         } else if (context.clickType() == GuiClickType.RIGHT) {
             if (hasNews(entry)) {
                 viewer.sendMessage(text("update.gui.notes", entry.name(), entry.newest(), entry.releaseNotes().orElseThrow()));
             }
         } else if (entry.status() == UpdateEntry.Status.AVAILABLE) {
-            List<Component> changes = new ArrayList<>(List.of(change(entry)));
-            if (entry.withCore()) {
-                changes.add(text("update.gui.with-core"));
-            }
-            if (entry.target().isCore()) {
-                changes.addAll(stops(row.list().stopped()));
-            }
-            confirm(viewer, entry.name(), changes);
+            confirm(viewer, entry.name(), changes(row));
         }
+    }
+
+    /** What the question before the installation lists: everything that would be another version afterwards, and what would not run any more. */
+    List<Component> changes(Row row) {
+        UpdateList list = row.list();
+        UpdateEntry entry = row.entry();
+        if (entry == null) {
+            List<Component> all = new ArrayList<>(list.installable().stream().map(this::change).toList());
+            all.addAll(stops(list.stopped().stream().filter(extension -> !list.offersNewerOf(extension)).toList()));
+            return all;
+        }
+        List<Component> changes = new ArrayList<>(List.of(change(entry)));
+        if (entry.withCore()) {
+            changes.addAll(withCore(list));
+        }
+        if (entry.target().isCore() || entry.withCore()) {
+            changes.addAll(stops(list.stopped().stream().filter(extension -> !entry.name().equals(extension.name()) || !list.offersNewerOf(extension)).toList()));
+        }
+        return changes;
     }
 
     private Component change(UpdateEntry entry) {

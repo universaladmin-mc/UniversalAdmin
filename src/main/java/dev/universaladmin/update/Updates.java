@@ -1,6 +1,10 @@
 package dev.universaladmin.update;
 
+import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionDefinition;
+import dev.universaladmin.action.Actor;
+import dev.universaladmin.action.AuditDetails;
+import dev.universaladmin.action.Source;
 import dev.universaladmin.command.builtin.CorePermissions;
 import dev.universaladmin.command.builtin.UpdateCommand;
 import dev.universaladmin.core.UniversalAdmin;
@@ -8,6 +12,7 @@ import dev.universaladmin.notification.AlertKind;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.List;
 import java.util.logging.Logger;
 import java.util.random.RandomGenerator;
 import org.bukkit.Server;
@@ -25,6 +30,7 @@ public final class Updates implements AutoCloseable {
     private final UpdateCheckBootstrap.ReleaseClients clients;
     private final UpdateFinder finder;
     private final UpdateDownloader downloader;
+    private final UpdateInstaller installer;
     private final Logger logger;
     private UpdateCheckBootstrap checks;
 
@@ -40,8 +46,11 @@ public final class Updates implements AutoCloseable {
         this.state = new UpdateState(targets, clock);
         this.clients = new UpdateCheckBootstrap.ReleaseClients(version);
         this.finder = new UpdateFinder(scheduler, targets, clients, state, clock, logger);
-        this.downloader = new UpdateDownloader(() -> server.getUpdateFolderFile().toPath(), server.getMinecraftVersion(),
-                Runtime.version().feature(), name -> server.getPluginManager().getPlugin(name) != null);
+        this.downloader = new UpdateDownloader(
+                () -> UpdateDownloader.updateFolder(server.getPluginsFolder().toPath(), server.getUpdateFolderFile().toPath()),
+                server.getMinecraftVersion(), Runtime.version().feature(), name -> server.getPluginManager().getPlugin(name) != null);
+        downloader.cleanUp();
+        this.installer = new UpdateInstaller(state, downloader);
     }
 
     /** Extensions join it as they register, see {@link dev.universaladmin.extension.ExtensionManager#updatesFrom}. */
@@ -61,9 +70,16 @@ public final class Updates implements AutoCloseable {
                 .notAudited()
                 .build());
         platform.actions().register(ActionDefinition.builder(
-                        new ApplyUpdateAction(platform.scheduler(), finder, shown, state, downloader, logger))
+                        new ApplyUpdateAction(platform.scheduler(), finder, shown, state, installer, logger))
                 .permission(CorePermissions.UPDATE_APPLY)
-                .auditDetails((input, result) -> ApplyUpdateAction.auditDetails(result))
+                .auditDetails((input, result) -> ApplyUpdateAction.auditDetails(result, problem -> problem.plainText(platform.messages())))
+                .build());
+        platform.actions().register(ActionDefinition.builder(new DownloadUpdateAction(platform.scheduler(), installer))
+                .permission(CorePermissions.UPDATE_APPLY)
+                .auditArgs(download -> List.of(download.target().name(), download.release().version()))
+                .auditSummary(download -> "Downloaded " + download.target().name() + " " + download.release().version() + " automatically")
+                .auditDetails((download, result) -> AuditDetails.builder().newValue(download.release().version())
+                        .oldValue(download.target().currentVersion()).build())
                 .build());
         UpdateTexts texts = new UpdateTexts(new RestartOptions(platform.actions(), platform.commands()));
         platform.commands().register(new UpdateCommand(shown, texts));
@@ -74,7 +90,10 @@ public final class Updates implements AutoCloseable {
     /** The check in the background, and who hears about it. */
     public void start(UniversalAdmin platform, AlertKind alert, RandomGenerator random) {
         UpdateNotices notices = new UpdateNotices(state, platform.alerts(), alert, platform.messages(), platform.settings());
-        checks = UpdateCheckBootstrap.start(platform.settings(), platform.scheduler(), targets, finder, state, downloader,
+        ActionContext itself = new ActionContext(Actor.system(platform.plugin().getName()), Source.SYSTEM);
+        checks = UpdateCheckBootstrap.start(platform.settings(), platform.scheduler(), targets, finder, state,
+                (target, release) -> platform.actionExecutor().<DownloadUpdateAction.Download, String>execute(
+                        DownloadUpdateAction.ID, itself, new DownloadUpdateAction.Download(target, release)).get(),
                 notices::tellStaff, random, logger);
         platform.plugin().getServer().getPluginManager()
                 .registerEvents(new UpdateJoinListener(platform.plugin(), notices), platform.plugin());
@@ -86,5 +105,6 @@ public final class Updates implements AutoCloseable {
             checks.close();
         }
         clients.close();
+        downloader.close();
     }
 }

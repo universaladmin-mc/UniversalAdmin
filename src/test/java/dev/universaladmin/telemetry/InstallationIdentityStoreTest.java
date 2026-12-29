@@ -8,7 +8,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.logging.Logger;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -74,6 +76,26 @@ class InstallationIdentityStoreTest {
         InstallationIdentityStore later = new InstallationIdentityStore(dataFolder, LOGGER);
         assertEquals(universalAdmin, later.loadOrCreate());
         assertEquals(tab, later.loadOrCreate("universaladmin-tab"));
+    }
+
+    /** The id of the next extension was all that was left in the file. */
+    @Test
+    void aFileThatIsDamagedWhileTheServerRunsKeepsTheIdsInUse(@TempDir Path dataFolder) throws IOException {
+        Path file = dataFolder.resolve(InstallationIdentityStore.FILE_NAME);
+        InstallationIdentityStore store = new InstallationIdentityStore(dataFolder, LOGGER);
+        InstallationIdentity universalAdmin = store.loadOrCreate();
+        InstallationIdentity tab = store.loadOrCreate("universaladmin-tab");
+        Files.writeString(file, "installation-id: \"abc\n  x: [", StandardCharsets.UTF_8);
+
+        InstallationIdentity vault = store.loadOrCreate("universaladmin-vault");
+
+        InstallationIdentityStore later = new InstallationIdentityStore(dataFolder, LOGGER);
+        assertEquals(universalAdmin, later.loadOrCreate());
+        assertEquals(tab, later.loadOrCreate("universaladmin-tab"));
+        assertEquals(vault, later.loadOrCreate("universaladmin-vault"));
+        try (Stream<Path> files = Files.list(dataFolder)) {
+            assertEquals(List.of(file), files.toList());
+        }
     }
 
     /** Otherwise the backend would count a new server with every heartbeat. */

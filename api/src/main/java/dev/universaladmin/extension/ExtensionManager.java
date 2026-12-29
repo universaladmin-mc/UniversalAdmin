@@ -59,8 +59,9 @@ public interface ExtensionManager {
      * {@code assetPrefix + <version> + ".jar"} (a tag {@code v1.2.0} and
      * {@code assetPrefix} {@code "myextension-"} mean {@code myextension-1.2.0.jar});
      * a {@code <jar>.sha256} asset has to be next to it, without one the jar
-     * is not installed. The source is dropped again when {@code owner} is
-     * disabled.
+     * is not installed. Since 2.6 neither is a jar whose {@code plugin.yml}
+     * names another version than the tag. The source is dropped again when
+     * {@code owner} is disabled.
      *
      * @param repository {@code "owner/name"} on GitHub, e.g. {@code "universaladmin-mc/universaladmin-discord"}
      * @since 1.5

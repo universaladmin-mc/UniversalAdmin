@@ -100,6 +100,8 @@ version from the asset's **name** (the file is never downloaded): a server on
   see the notice about 2.x and need `/admin update` once.
 - The official extensions follow the same rule: attach
   `auto-update-from-<version>.txt` to their GitHub release.
+- One such file per release. If there are two, the stricter one counts. The same
+  goes for the two kinds below.
 
 ### Extensions that need a newer UniversalAdmin
 

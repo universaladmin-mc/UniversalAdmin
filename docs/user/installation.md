@@ -53,20 +53,23 @@ Optional:
 
 - **Automatically:** every 6 hours UniversalAdmin checks GitHub for new
   releases - of itself and of the official extensions - and downloads a new
-  one into `plugins/update/`; the server applies it at the next restart.
+  one into the server's update folder (`plugins/update/`, unless
+  `settings.update-folder` in `bukkit.yml` names another one); the server applies
+  it at the next restart.
   A new major version is only installed like this if it has no breaking
   changes; otherwise it waits for you, like everything else that needs a
   decision (see below). Switch it off with
   `update.auto-download: false`. Staff with
   `universaladmin.update.notify` are told - right away and when they join -
-  and so is the console.
+  and so is the console. The audit log says what was downloaded.
 - `/admin update`, or `/admin` → Server → Updates, shows the installed and the
   newest version of every plugin, with a link to what is new and a mark at a new
   major version. Nothing is installed yet. **[Install all]** or **[Only this
   one]** downloads them; in the console that is `/admin update confirm` or
   `/admin update confirm <plugin>`. The server uses them after the next restart.
   - Exactly what you saw is installed. If there is another release by then, or
-    you looked more than 10 minutes ago, you get the new list first.
+    another file under the same version, or you looked more than 10 minutes ago,
+    you get the new list first.
   - Some versions of an extension need a newer UniversalAdmin. The list says so
     and installs the two together, or tells you that it is not possible yet.
   - The other way round, it warns you if an official extension would not run
@@ -76,6 +79,16 @@ Optional:
     marked "switched off" and can be updated here as well. The server log says
     what it is missing. If the server did not even load an extension because
     the plugin it is made for is not installed, it is not in the list.
+  - "Probably withdrawn" stands at a version that is downloaded already, if
+    GitHub calls an older one the newest by now. The next restart still installs
+    it, unless you delete the file the list names or install the older one, which
+    the list offers if it is newer than yours and no downloaded extension needs
+    the other.
+  - Put no jar of UniversalAdmin or an extension into the update folder yourself.
+    With two of the same plugin the server installs one now and the other at the
+    restart after, so an update is refused until you have moved yours away.
+  - With an empty `settings.update-folder` the server installs no updates at all,
+    and `/admin update` says so instead of downloading anything.
   - "Could not be checked" comes with the reason. GitHub only answers 60
     questions per hour from one address; with several servers on one machine
     that can be used up, try again later.

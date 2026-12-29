@@ -38,13 +38,13 @@ public final class UpdateCheckBootstrap implements AutoCloseable {
             UpdateTargets targets,
             UpdateFinder finder,
             UpdateState state,
-            UpdateStager stager,
+            UpdateCheckService.AutomaticDownload automatic,
             Runnable tellStaff,
             RandomGenerator random,
             Logger logger) {
         Objects.requireNonNull(random, "random");
         UpdateCheckService service = new UpdateCheckService(
-                settings, taskScheduler, targets, finder, state, stager, tellStaff, logger);
+                settings, taskScheduler, targets, finder, state, automatic, tellStaff, logger);
 
         Duration interval = settings.get(CoreSettings.UPDATE_CHECK_INTERVAL);
         UpdateCheckScheduler scheduler = new UpdateCheckScheduler(service, interval, random, logger);

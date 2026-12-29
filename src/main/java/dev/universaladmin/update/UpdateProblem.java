@@ -1,11 +1,13 @@
 package dev.universaladmin.update;
 
+import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /**
  * Why a plugin could not be checked or updated - a reason with a text in the
@@ -28,12 +30,24 @@ public record UpdateProblem(Reason reason, List<String> details) {
         NO_JAR,
         NO_CHECKSUM,
         WRONG_CHECKSUM,
+        /** Larger than anything that is expected there. */
+        TOO_LARGE,
         /** The jar is not a plugin, or another one. */
         WRONG_PLUGIN,
+        /** The jar says it is another version than the release it belongs to. */
+        WRONG_VERSION,
         NEEDS_UNIVERSALADMIN,
         NEEDS_MINECRAFT,
         NEEDS_JAVA,
         NEEDS_PLUGIN,
+        /** An extension that is downloaded already needs a newer UniversalAdmin than this one. */
+        NEEDED_NEWER,
+        /** {@code settings.update-folder} in bukkit.yml is empty: the server installs no updates at all. */
+        NO_UPDATE_FOLDER,
+        /** Somebody put another jar of the same plugin there. */
+        SECOND_JAR,
+        /** The disk is full, or the server may not write there. */
+        NOT_WRITTEN,
         OTHER
     }
 
@@ -44,6 +58,14 @@ public record UpdateProblem(Reason reason, List<String> details) {
 
     static UpdateProblem of(Reason reason, String... details) {
         return new UpdateProblem(reason, List.of(details));
+    }
+
+    /** Whether the file itself is the problem: downloading it again would end the same way. */
+    boolean isAboutTheFile() {
+        return switch (reason) {
+            case TOO_LARGE, WRONG_PLUGIN, WRONG_VERSION, NEEDS_MINECRAFT, NEEDS_JAVA, NEEDS_PLUGIN -> true;
+            default -> false;
+        };
     }
 
     static UpdateProblem of(Exception error) {
@@ -57,6 +79,11 @@ public record UpdateProblem(Reason reason, List<String> details) {
     /** What the server log says about {@code error}. A refused connection has no message, only a name. */
     static String inLog(Exception error) {
         return error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
+    }
+
+    /** {@link #text} without colours. */
+    String plainText(MessageService messages) {
+        return PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(text(messages)));
     }
 
     /** The reason in the language {@code messages} answers in. */

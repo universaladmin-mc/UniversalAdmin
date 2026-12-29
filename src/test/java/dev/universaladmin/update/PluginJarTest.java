@@ -16,13 +16,13 @@ class PluginJarTest {
 
     private static final UpdateTarget TAB = new UpdateTarget("Tab", "someone/tab", "tab-", "1.0.0", Path.of("tab.jar"));
     private static final PluginJar.Host HOST = new PluginJar.Host("1.21.11", 21, Set.of("UniversalAdmin")::contains);
-    private static final String GOOD = "name: Tab\nmain: x.Main\napi-version: '1.21.7'\ndepend: [UniversalAdmin]\n";
+    private static final String GOOD = "name: Tab\nversion: 2.0.0\nmain: x.Main\napi-version: '1.21.7'\ndepend: [UniversalAdmin]\n";
 
     @Test
     void whatStartsHereIsFine() {
-        assertDoesNotThrow(() -> PluginJar.check(PluginJars.jar(GOOD, 21), TAB, HOST));
-        assertDoesNotThrow(() -> PluginJar.check(PluginJars.jar("name: Tab\nmain: x.Main\n", 17), TAB, HOST), "says nothing else");
-        assertDoesNotThrow(() -> PluginJar.check(PluginJars.jar(GOOD, 21), TAB, new PluginJar.Host("26.4.1", 25, name -> true)));
+        assertDoesNotThrow(() -> PluginJar.check(PluginJars.jar(GOOD, 21), TAB, "2.0.0", HOST));
+        assertDoesNotThrow(() -> PluginJar.check(PluginJars.jar("name: Tab\nversion: v2.0\nmain: x.Main\n", 17), TAB, "2.0.0", HOST), "says nothing else");
+        assertDoesNotThrow(() -> PluginJar.check(PluginJars.jar(GOOD, 21), TAB, "2.0.0", new PluginJar.Host("26.4.1", 25, name -> true)));
     }
 
     @Test
@@ -40,6 +40,14 @@ class PluginJarTest {
         assertEquals(UpdateProblem.of(Reason.NEEDS_PLUGIN, "Vault"), problem(GOOD.replace("[UniversalAdmin]", "[UniversalAdmin, Vault]"), 21));
     }
 
+    /** It could be older than what runs, and would be offered again after every restart. */
+    @Test
+    void aJarThatSaysItIsAnotherVersionIsNot() {
+        assertEquals(UpdateProblem.of(Reason.WRONG_VERSION, "1.9.0"), problem(GOOD.replace("2.0.0", "1.9.0"), 21));
+        assertEquals(UpdateProblem.of(Reason.WRONG_VERSION, "2.0.0-SNAPSHOT"), problem(GOOD.replace("2.0.0", "2.0.0-SNAPSHOT"), 21));
+        assertEquals(UpdateProblem.of(Reason.WRONG_VERSION, "?"), problem(GOOD.replace("version: 2.0.0\n", ""), 21));
+    }
+
     /** The server compares the names inside the jars: it would never install it, and say nothing. */
     @Test
     void anotherPluginOrNoneIsNot() {
@@ -48,10 +56,10 @@ class PluginJarTest {
         assertEquals(wrong, problem("name: [", 21));
         assertEquals(wrong, problem(GOOD.replace("x.Main", "y.Main"), 21));
         assertEquals(wrong, assertThrows(UpdateException.class,
-                () -> PluginJar.check("not a jar".getBytes(StandardCharsets.UTF_8), TAB, HOST)).problem());
+                () -> PluginJar.check("not a jar".getBytes(StandardCharsets.UTF_8), TAB, "2.0.0", HOST)).problem());
     }
 
     private static UpdateProblem problem(String description, int javaVersion) {
-        return assertThrows(UpdateException.class, () -> PluginJar.check(PluginJars.jar(description, javaVersion), TAB, HOST)).problem();
+        return assertThrows(UpdateException.class, () -> PluginJar.check(PluginJars.jar(description, javaVersion), TAB, "2.0.0", HOST)).problem();
     }
 }

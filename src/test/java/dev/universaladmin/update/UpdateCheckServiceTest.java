@@ -37,7 +37,15 @@ class UpdateCheckServiceTest {
     private final InlineTaskScheduler scheduler = new InlineTaskScheduler();
     private int notices;
     private final List<String> staged = new ArrayList<>();
-    private final UpdateStager stager = (target, release) -> staged.add(target.name() + " " + release.version());
+    /** The jar of this version is refused. */
+    private String broken = "";
+    private final UpdateStager stager = (target, release) -> {
+        staged.add(target.name() + " " + release.version());
+        if (release.version().equals(broken)) {
+            throw new UpdateException("another version", UpdateProblem.Reason.WRONG_VERSION, "1.0.0");
+        }
+        return Path.of("update", target.jarFile().toString());
+    };
     private final UpdateTargets targets = new UpdateTargets();
     private UpdateState state = new UpdateState(targets, Clock.systemUTC());
 
@@ -52,7 +60,12 @@ class UpdateCheckServiceTest {
     }
 
     private UpdateCheckService serviceWith(Function<String, GitHubReleaseClient> clients, SettingsService settings, Logger logger) {
-        return new UpdateCheckService(settings, scheduler, targets, finder(clients), state, stager, () -> notices++, logger);
+        return new UpdateCheckService(settings, scheduler, targets, finder(clients), state, automatic(), () -> notices++, logger);
+    }
+
+    private UpdateCheckService.AutomaticDownload automatic() {
+        DownloadUpdateAction action = new DownloadUpdateAction(scheduler, new UpdateInstaller(state, stager));
+        return (target, release) -> action.execute(null, new DownloadUpdateAction.Download(target, release)).join();
     }
 
     private UpdateFinder finder(Function<String, GitHubReleaseClient> clients) {
@@ -92,6 +105,40 @@ class UpdateCheckServiceTest {
         assertEquals(Map.of(), state.notDownloaded());
     }
 
+    /** 1.7.0 disappears from GitHub: nothing goes back on its own, but staff hear about it. */
+    @Test
+    void aVersionThatWasWithdrawnIsNotReplacedByAnOlderOne() {
+        core("1.5.0");
+        SettingsService settings = settings();
+        serviceWith(fixedRelease("v1.7.0"), settings).checkNow();
+        serviceWith(fixedRelease("v1.6.1"), settings).checkNow();
+
+        assertEquals(List.of("UniversalAdmin 1.7.0"), staged);
+        assertEquals(Map.of("UniversalAdmin", "1.7.0"), state.waitingForRestart());
+        assertEquals(Map.of("UniversalAdmin", "1.7.0"), UpdateState.versions(state.withdrawn()));
+        assertEquals(Map.of(), state.notDownloaded(), "an older one is not news");
+
+        serviceWith(fixedRelease("v1.7.1"), settings).checkNow();
+        assertEquals(Map.of("UniversalAdmin", "1.7.1"), state.waitingForRestart());
+        assertEquals(Map.of(), state.withdrawn());
+    }
+
+    /** A jar that says it is another version was downloaded with every check, and again after every restart. */
+    @Test
+    void aFileThatIsOfNoUseIsNotDownloadedAgain() {
+        core("1.5.0");
+        broken = "1.6.0";
+        SettingsService settings = settings();
+
+        serviceWith(fixedRelease("v1.6.0"), settings).checkNow();
+        serviceWith(fixedRelease("v1.6.0"), settings).checkNow();
+        assertEquals(List.of("UniversalAdmin 1.6.0"), staged);
+        assertEquals(Map.of("UniversalAdmin", "1.6.0"), state.notDownloaded(), "staff still see it");
+
+        serviceWith(fixedRelease("v1.6.1"), settings).checkNow();
+        assertEquals(Map.of("UniversalAdmin", "1.6.1"), state.waitingForRestart());
+    }
+
     @Test
     void aNewMajorVersionWaitsForAStaffMember() {
         core("1.5.0");
@@ -128,7 +175,7 @@ class UpdateCheckServiceTest {
         state = new UpdateState(withRecognized, Clock.systemUTC());
         UpdateFinder finder = new UpdateFinder(scheduler, withRecognized, fixedRelease("v2.1.0"), state, Clock.systemUTC(), LOGGER);
 
-        new UpdateCheckService(settings(), scheduler, withRecognized, finder, state, stager, () -> notices++, LOGGER).checkNow();
+        new UpdateCheckService(settings(), scheduler, withRecognized, finder, state, automatic(), () -> notices++, LOGGER).checkNow();
 
         assertEquals(List.of(), staged);
         assertEquals(Map.of("Tab", "2.1.0"), state.notDownloaded());
@@ -248,7 +295,7 @@ class UpdateCheckServiceTest {
         core("1.5.0");
         SettingsService settings = settings();
         try (UpdateCheckBootstrap checks = UpdateCheckBootstrap.start(settings, scheduler, targets, finder(fixedRelease("v1.6.0")),
-                state, stager, () -> notices++, new java.util.Random(1), LOGGER)) {
+                state, automatic(), () -> notices++, new java.util.Random(1), LOGGER)) {
             assertFalse(checks.service().isEnabled());
             assertTrue(checks.isTicking());
         }

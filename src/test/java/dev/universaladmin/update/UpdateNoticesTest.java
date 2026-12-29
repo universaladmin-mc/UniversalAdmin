@@ -55,6 +55,22 @@ class UpdateNoticesTest {
     }
 
     @Test
+    void aWithdrawnVersionThatWaitsIsSaid() {
+        UpdateBench bench = new UpdateBench("2.7.0");
+        bench.look();
+        bench.confirm(null);
+        bench.release(UpdateBench.CORE, "2.5.0");
+        bench.later(UpdateFinder.REMEMBERED.plusSeconds(1));
+        bench.look();
+        Player helper = player(false);
+
+        new UpdateNotices(bench.state, alerts, ALERT, messages, settings).tell(helper);
+
+        assertEquals("[Updates] Downloaded, in use after the next restart: UniversalAdmin 2.7.0\n[Updates] One of them is not the newest "
+                + "version on GitHub any more and was probably withdrawn: UniversalAdmin 2.7.0", told(helper));
+    }
+
+    @Test
     void saysNothingWhenEverythingIsUpToDate() {
         UpdateBench bench = new UpdateBench("2.5.0");
         bench.look();

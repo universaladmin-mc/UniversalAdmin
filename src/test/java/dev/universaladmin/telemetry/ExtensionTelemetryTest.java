@@ -45,6 +45,7 @@ class ExtensionTelemetryTest {
     private InstallationIdentityStore identities;
     private ExtensionTelemetry telemetry;
     private Instant now = Instant.parse("2027-01-10T12:00:00Z");
+    private Duration pause;
 
     @BeforeEach
     void start() {
@@ -76,9 +77,10 @@ class ExtensionTelemetryTest {
     /** @return when each heartbeat of {@code pluginId} was sent */
     private List<Instant> run(Duration time, String pluginId) {
         List<Instant> sent = new ArrayList<>();
-        for (Instant end = now.plus(time); now.isBefore(end); now = now.plusSeconds(60)) {
+        for (Instant end = now.plus(time); now.isBefore(end); now = now.plus(pause)) {
             int before = client.sent().size();
-            telemetry.tick();
+            pause = telemetry.tick();
+            assertTrue(pause.compareTo(ExtensionTelemetry.LONGEST_PAUSE) <= 0 && !pause.isNegative(), pause::toString);
             assertTrue(client.sent().size() <= before + 1, "never two at once");
             client.sent().stream().skip(before).filter(payload -> payload.pluginId().equals(pluginId)).forEach(payload -> sent.add(now));
         }
@@ -124,6 +126,29 @@ class ExtensionTelemetryTest {
             assertTrue(gap.toMinutes() >= 30 && gap.toMinutes() <= 47, gap::toString);
         }
         assertTrue(tab.size() >= 12, tab::toString);
+    }
+
+    /** With one timer for all of them, every heartbeat of a server came in the same second of the minute, for days. */
+    @Test
+    void theSecondOfTheMinuteDoesNotGiveThemAway() {
+        Set<Long> seconds = new HashSet<>();
+        List<Instant> tab = run(Duration.ofDays(2), "universaladmin-tab");
+        tab.forEach(sent -> seconds.add(sent.getEpochSecond() % 60));
+
+        assertTrue(tab.size() > 60, tab::toString);
+        assertTrue(seconds.size() > 30, seconds::toString);
+    }
+
+    /** Otherwise the first thing it does is to send all of them one after the other. */
+    @Test
+    void afterAPauseOfTheWholeMachineTheTimesAreDrawnAnew() {
+        run(Duration.ofHours(1), "universaladmin-tab");
+        int sent = client.sent().size();
+        now = now.plus(Duration.ofHours(8));
+
+        run(Duration.ofMinutes(5), "universaladmin-tab");
+
+        assertEquals(sent, client.sent().size());
     }
 
     @Test

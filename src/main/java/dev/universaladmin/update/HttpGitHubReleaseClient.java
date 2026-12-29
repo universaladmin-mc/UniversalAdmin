@@ -2,21 +2,23 @@ package dev.universaladmin.update;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Reads {@code GET /repos/{owner}/{repo}/releases/latest} from the public
  * GitHub REST API - unauthenticated (this plugin has no GitHub token to use,
  * and doesn't need one for a public repository's own release list), over
- * the JDK's built-in {@link HttpClient}, same reasoning as {@code
- * telemetry.HttpTelemetryClient}: no new dependency, short timeouts.
+ * the JDK's built-in HTTP client ({@link LimitedHttp}), same reasoning as
+ * {@code telemetry.HttpTelemetryClient}: no new dependency, short timeouts.
  * Redirects are followed: GitHub answers with one when a repository moved
  * (as UniversalAdmin's did to the {@code universaladmin-mc} organization),
  * and the update check should keep working after such a move.
@@ -27,21 +29,19 @@ import java.util.Objects;
  */
 public final class HttpGitHubReleaseClient implements GitHubReleaseClient {
 
-    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration COMPLETE_WITHIN = Duration.ofSeconds(30);
+    /** The longest notes GitHub allows and hundreds of files are not half of it. */
+    private static final int MOST_MEGABYTES = 8;
 
     private final URI endpoint;
     private final String userAgent;
-    private final HttpClient httpClient;
+    private final LimitedHttp http = new LimitedHttp();
 
     /** @param repository {@code "owner/name"} on GitHub */
     public HttpGitHubReleaseClient(String repository, String universalAdminVersion) {
         this.endpoint = URI.create("https://api.github.com/repos/" + repository + "/releases/latest");
         this.userAgent = "UniversalAdmin/" + Objects.requireNonNull(universalAdminVersion, "universalAdminVersion");
-        this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(CONNECT_TIMEOUT)
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .build();
     }
 
     @Override
@@ -53,12 +53,12 @@ public final class HttpGitHubReleaseClient implements GitHubReleaseClient {
                 .GET()
                 .build();
 
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<byte[]> response = http.get(request, COMPLETE_WITHIN, MOST_MEGABYTES);
         int status = response.statusCode();
         if (status < 200 || status >= 300) {
             throw failureFor(status);
         }
-        return toRelease(response.body());
+        return toRelease(new String(response.body(), StandardCharsets.UTF_8));
     }
 
     /** What a non-2xx answer of the releases endpoint means, in words a server owner can act on. */
@@ -106,9 +106,15 @@ public final class HttpGitHubReleaseClient implements GitHubReleaseClient {
             if (!(entry instanceof Map<?, ?> assetMap)) {
                 throw unreadable("Unexpected GitHub releases response shape (an asset entry is not an object).");
             }
-            assets.add(new ReleaseAsset(requireString(assetMap, "name"), requireString(assetMap, "browser_download_url")));
+            assets.add(new ReleaseAsset(requireString(assetMap, "name"), requireString(assetMap, "browser_download_url"), stamp(assetMap)));
         }
         return assets;
+    }
+
+    /** The file behind an asset cannot be changed, only deleted and uploaded again - which gives it another id. */
+    private static String stamp(Map<?, ?> asset) {
+        return Stream.of("id", "updated_at", "size", "digest").map(asset::get).filter(Objects::nonNull)
+                .map(String::valueOf).collect(Collectors.joining(" "));
     }
 
     private static String requireString(Map<?, ?> map, String key) throws IOException {
@@ -120,6 +126,6 @@ public final class HttpGitHubReleaseClient implements GitHubReleaseClient {
     }
 
     public void close() {
-        httpClient.shutdownNow();
+        http.close();
     }
 }

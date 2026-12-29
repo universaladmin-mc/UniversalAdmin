@@ -193,7 +193,7 @@ Duration values accept a bare number of seconds, or a suffix: `30s`, `5m`,
 |---|---|---|---|
 | `update.check-for-updates` | boolean | `true` | Check GitHub for newer stable releases of UniversalAdmin and its extensions and tell staff and the console. `/admin update` works either way. |
 | `update.check-interval` | duration, 1h-7d | `6h` | Restart required. |
-| `update.auto-download` | boolean | `true` | Download a newer release of UniversalAdmin or an extension into `plugins/update/` on its own - applied at the next restart. What needs a decision waits for `/admin update`: a major version with breaking changes, an extension that needs a newer UniversalAdmin than there is, one that is switched off, and a UniversalAdmin that an installed extension would not run with. |
+| `update.auto-download` | boolean | `true` | Download a newer release of UniversalAdmin or an extension into the server's update folder (`plugins/update/`) on its own - applied at the next restart, and written into the audit log. What needs a decision waits for `/admin update`: a major version with breaking changes, an extension that needs a newer UniversalAdmin than there is, one that is switched off, and a UniversalAdmin that an installed extension would not run with. |
 | `update.backups` | integer, 0-100 | `5` | Before the first start of a new version the settings and the SQLite database are copied into `backups/`; this many of these copies are kept, `0` makes none. See [Backups](database.md#backups). |
 
 ## `telemetry`

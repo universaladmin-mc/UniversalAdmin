@@ -78,9 +78,9 @@ nothing more:
 
 Technically unavoidable, as with any HTTP request: the sending server's IP
 address is known to the receiving endpoint at the transport layer. It is
-**not part of the payload**, is not used as an identifier, and how a future
-backend handles it (not logging it, or discarding it immediately) belongs in
-that backend's own privacy policy - see "Open Items" below. The request's
+**not part of the payload**, is not used as an identifier, and is not stored
+with a heartbeat - see "Open Items" below for what the service does with it. The
+request's
 `User-Agent` header repeats `pluginId` and says nothing else.
 
 ### Official Extensions
@@ -95,22 +95,28 @@ were released before 2.6.0, and one switch turns all of it off.
 **Never reported:** extensions by anybody else, and every other plugin on the
 server. There is no list of plugins in any heartbeat.
 
-The heartbeats of one server are kept apart, so that nobody can read from them
-which extensions run on the same server:
+No heartbeat says which others come from the same server:
 
 - Every plugin has a random installation id of its own. The ids are not derived
   from each other. That they belong together is only written in
   `installation-id.yml` on your server.
 - Every plugin has times of its own: the first heartbeat of an extension comes
   5 to 35 minutes after the start, the later ones every 30 to 45 minutes, drawn
-  separately for each. Two extensions are never reported in the same minute.
+  separately for each and to the millisecond.
 - A heartbeat names no other plugin, and not the version of UniversalAdmin.
 
-What this cannot hide, so that you can decide for yourself: they come from the
-same address, which is not stored (see above), and they carry the same Minecraft
-version, Java version and number of slots. If your number of slots is very
-unusual, somebody with access to the database of the backend could guess that two
-of its rows are the same server. They would still not know which server it is.
+What this cannot hide, so that you can decide for yourself:
+
+- They come from the same address (see above).
+- They carry the same Minecraft version, Java version and number of slots, and
+  about the same number of players online.
+- They begin and end together: after an update to 2.6 all of a server's
+  extensions report for the first time within half an hour, and when the server
+  is switched off, all of them stop.
+
+Somebody with access to the database of the backend could guess from that which
+of its rows are the same server, the easier the more unusual your values are.
+They would still not know which server it is.
 
 ### Two Fields Deliberately *Not* Sent
 
@@ -204,7 +210,8 @@ Then `/admin reload` (or a server restart). With `enabled: false`:
 - none for an extension either,
 - no payload is even built,
 - no installation id is generated or read,
-- no timer runs.
+- no timer runs. (After an `/admin reload` the one that is running goes on until
+  the restart, and sends nothing.)
 
 `telemetry.enabled` is read fresh from configuration on **every** heartbeat.
 An `/admin reload` with `enabled: false` stops statistics immediately, no
@@ -249,7 +256,7 @@ either.
 | `TelemetryClient` | interface; `HttpTelemetryClient` (JDK HTTP client) and `NoOpTelemetryClient` (disabled) |
 | `TelemetryService` | builds and sends a heartbeat; enforces the guarantees above |
 | `ExtensionTelemetry` / `CountedExtension` | the heartbeats of the official extensions: which, when, with which id |
-| `TelemetryScheduler` | interval, jitter, lifecycle |
+| `TelemetryScheduler` | interval, jitter, lifecycle; asks `ExtensionTelemetry` when the next extension is due |
 | `TelemetryBootstrap` | wiring at startup, two outcomes (off / active); owns the fixed endpoint constant |
 
 All under `dev.universaladmin.telemetry`, no new dependency (the HTTP client
@@ -267,7 +274,9 @@ Stated honestly rather than claiming compliance:
 - **Retention**: the service keeps the *latest* heartbeat per installation id and
   deletes an installation 90 days after its last one. The history consists of
   totals per plugin and hour, in which no single installation can be found.
-  Addresses are neither stored nor logged. The numbers are public:
+  Addresses are not stored, and there is no access log. The service keeps them in
+  memory for a moment, so that nobody can flood it, and the web server in front
+  of it writes one into its error log if a request fails. The numbers are public:
   [telemetry.0nicki.de](https://telemetry.0nicki.de/?plugin=universaladmin).
 - **Opt-in instead of opt-out** was deliberately not chosen - the default is
   `enabled: true`, so a fresh install reports to `nicki41-telemetry` unless

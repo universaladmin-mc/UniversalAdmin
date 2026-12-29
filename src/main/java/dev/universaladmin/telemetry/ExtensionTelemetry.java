@@ -20,12 +20,17 @@ import java.util.stream.Collectors;
  *
  * <p>Each one is reported on its own, so that the reports of one server do not
  * say that they belong together: with a random id of its own
- * ({@link InstallationIdentityStore#loadOrCreate(String)}), at times drawn for
- * it alone, and never two in the same minute.
+ * ({@link InstallationIdentityStore#loadOrCreate(String)}) and at times drawn
+ * for it alone, to the millisecond. A common timer would give them away: all of
+ * them would come in the same second of the minute. What still connects them is
+ * said in docs/user/telemetry.md.
  *
  * <p>{@link #tick()} runs on {@link TelemetryScheduler}'s only thread.
  */
 final class ExtensionTelemetry {
+
+    /** So soon a new extension or {@code telemetry.enabled} is noticed at the latest. */
+    static final Duration LONGEST_PAUSE = Duration.ofMinutes(1);
 
     private final TelemetryService service;
     private final InstallationIdentityStore identities;
@@ -48,14 +53,20 @@ final class ExtensionTelemetry {
         this.clock = clock;
     }
 
-    /** Once a minute. Sends at most one heartbeat. */
-    void tick() {
+    /**
+     * Sends the heartbeat that is due, at most one.
+     *
+     * @return when to call it again
+     */
+    Duration tick() {
         if (!service.isEnabled()) {
             // Switched on again, everything is drawn anew instead of being overdue at once.
             due.clear();
-            return;
+            return LONGEST_PAUSE;
         }
         Instant now = clock.instant();
+        // The machine slept. The same goes for that.
+        due.values().removeIf(at -> at.plus(LONGEST_PAUSE).isBefore(now));
         Map<String, CountedExtension> extensions = running.get().stream()
                 .collect(Collectors.toMap(CountedExtension::pluginId, extension -> extension, (one, other) -> one));
         due.keySet().retainAll(extensions.keySet());
@@ -68,6 +79,9 @@ final class ExtensionTelemetry {
             CountedExtension extension = extensions.get(id);
             service.send(players -> TelemetryPayload.of(extension, identities.loadOrCreate(id), environment, players));
         });
+        return due.values().stream().min(Comparator.naturalOrder()).map(at -> Duration.between(now, at))
+                .filter(pause -> pause.compareTo(LONGEST_PAUSE) < 0).map(pause -> pause.isNegative() ? Duration.ZERO : pause)
+                .orElse(LONGEST_PAUSE);
     }
 
     /** Anywhere within the first interval, not together with the others that were started with it. */

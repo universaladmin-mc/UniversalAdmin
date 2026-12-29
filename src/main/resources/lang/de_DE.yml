@@ -1389,6 +1389,9 @@ audit:
       update-apply:
         title: "Update"
         text: "{0} hat ein Update gestartet"
+      update-download:
+        title: "Update heruntergeladen"
+        text: "{2} {3} wurde automatisch heruntergeladen"
       whitelist-add:
         title: "Auf die Whitelist"
         text: "{0} hat {2} auf die Whitelist gesetzt"
@@ -3546,6 +3549,7 @@ update:
   notice:
     available: "<gold>[Updates]</gold> <gray>Neue Versionen:</gray> <white>{0}</white>"
     waiting: "<gold>[Updates]</gold> <gray>Heruntergeladen, läuft ab dem nächsten Neustart:</gray> <white>{0}</white>"
+    withdrawn: "<gold>[Updates]</gold> <red>Davon auf GitHub nicht mehr die neueste Version und vermutlich zurückgezogen:</red> <white>{0}</white>"
     open: " <click:run_command:'/admin update'><hover:show_text:'<gray>Was neu ist, und Installieren<newline><dark_gray>Diese Meldung abschalten: /admin alerts'><yellow><u>[Anzeigen]</u></yellow></hover></click>"
   # /admin update. {0}: das Plugin, {1}: die installierte Version, {2}: die neue
   list:
@@ -3556,8 +3560,13 @@ update:
     blocked: "<red>●</red> <white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}</yellow> <dark_gray>-</dark_gray> <red>lässt sich nicht installieren: {3}</red>"
     unknown: "<red>●</red> <white>{0}</white> <gray>{1}</gray> <dark_gray>-</dark_gray> <red>konnte nicht geprüft werden: {2}</red>"
     major: " <gold><bold>NEUE HAUPTVERSION</bold> (lies vorher, was neu ist)</gold>"
-    with-core: " <gray>- braucht das neue UniversalAdmin, das wird mit installiert</gray>"
+    # {0}: die Version von UniversalAdmin, die mitkommt. Dahinter kann "major" stehen
+    with-core: " <gray>- braucht UniversalAdmin {0}, das wird mit installiert</gray>"
     switched-off: " <red>- ausgeschaltet, warum steht im Server-Log</red>"
+    # Auf GitHub ist jetzt eine ältere Version die neueste. {0}: die Datei, die auf den Neustart wartet
+    withdrawn: " <gold>- vermutlich zurückgezogen: Die neueste Version auf GitHub ist jetzt eine ältere. Lösche {0} vor dem Neustart, wenn du sie nicht willst</gold>"
+    # {0}: die Version, die auf den Neustart wartet
+    replaces-withdrawn: " <gold>- ersetzt {0}, das auf den Neustart wartet, aber vermutlich zurückgezogen wurde</gold>"
     # Unter UniversalAdmin. {0}: eine Erweiterung, {1}: ihre Version, {2}: die älteste, die mit dem neuen UniversalAdmin läuft
     stops: "    <red>{0} {1} läuft damit nicht mehr, erst ab Version {2}</red>"
     stops-both: "    <red>{0} {1} läuft damit nicht mehr: installiere beide</red>"
@@ -3565,7 +3574,7 @@ update:
   button:
     notes: " <click:open_url:''{0}''><hover:show_text:''<gray>{0}''><aqua>[Was ist neu?]</aqua></hover></click>"
     only: " <click:run_command:''/admin update confirm {0}''><hover:show_text:''<gray>Lädt es jetzt herunter, es läuft ab dem nächsten Neustart''><green>[Nur das]</green></hover></click>"
-    only-with-core: " <click:run_command:''/admin update confirm {0}''><hover:show_text:''<gray>Lädt das und UniversalAdmin jetzt herunter, beides läuft ab dem nächsten Neustart''><green>[Nur diese beiden]</green></hover></click>"
+    only-with-core: " <click:run_command:''/admin update confirm {0}''><hover:show_text:''<gray>Lädt das und UniversalAdmin {1} jetzt herunter, beides läuft ab dem nächsten Neustart''><green>[Nur diese beiden]</green></hover></click>"
     all: "<click:run_command:'/admin update confirm'><hover:show_text:'<gray>Lädt sie jetzt herunter, sie laufen ab dem nächsten Neustart'><green><bold>[Alle installieren]</bold></green></hover></click>"
     restart: " <click:suggest_command:'/admin server restart'><hover:show_text:'<gray>Schreibt den Befehl in deine Chatzeile, Enter startet nach einem Countdown neu'><gold>[Neu starten]</gold></hover></click>"
     plan-restart: " <click:run_command:'/admin schedule'><hover:show_text:'<gray>Zu einer ruhigen Zeit neu starten'><aqua>[Neustart planen]</aqua></hover></click>"
@@ -3573,12 +3582,14 @@ update:
   console:
     notes: "    <gray>Was ist neu: {0}"
     only: "    <gray>Nur das: <white>/admin update confirm {0}"
-    only-with-core: "    <gray>Nur das und UniversalAdmin: <white>/admin update confirm {0}"
+    only-with-core: "    <gray>Nur das und UniversalAdmin {1}: <white>/admin update confirm {0}"
     all: "<gray>Alle installieren: <white>/admin update confirm"
     restart: " <gray>(<white>/admin server restart</white>)"
   confirm:
     look-first: "<yellow>Du hast die Liste in den letzten 10 Minuten nicht gesehen, deshalb wurde nichts installiert. Hier ist sie, bestätige danach noch einmal."
     changed: "<yellow>Von {0} gibt es inzwischen eine andere Version, {1}. Es wurde nichts installiert. Hier ist die neue Liste."
+    exchanged: "<yellow>Die Datei von {0} {1} wurde ausgetauscht, seit du die Liste gesehen hast. Es wurde nichts installiert. Hier ist die neue Liste."
+    busy: "<yellow>Gerade werden schon Updates heruntergeladen, deshalb wurde für dich nichts gestartet. Sieh gleich mit /admin update nach, was daraus geworden ist."
     unknown: "<red>{0} steht nicht in der Liste von /admin update."
     nothing: "<yellow>Es gibt nichts zu installieren."
     nothing-for: "<yellow>Für {0} gibt es nichts zu installieren."
@@ -3595,11 +3606,18 @@ update:
     no-jar: "in der Veröffentlichung fehlt die Datei {0}"
     no-checksum: "in der Veröffentlichung fehlt die Prüfsumme für {0}"
     wrong-checksum: "{0} ist nicht vollständig angekommen, die Prüfsumme stimmt nicht"
+    too-large: "die Antwort ist größer als {0} MB und wurde deshalb abgebrochen"
     wrong-plugin: "die Datei der Veröffentlichung ist nicht {0}"
+    wrong-version: "die Datei der Veröffentlichung ist nach eigener Angabe Version {0}"
     needs-universaladmin: "es braucht UniversalAdmin {0} oder neuer, und das ist nicht da"
     needs-minecraft: "es braucht Minecraft {0} oder neuer"
     needs-java: "es braucht Java {0} oder neuer"
     needs-plugin: "es braucht das Plugin {0}, das nicht installiert ist"
+    needed-newer: "{0} ist schon heruntergeladen und braucht ein neueres UniversalAdmin"
+    no-update-folder: "der Server installiert keine Updates, weil settings.update-folder in der bukkit.yml leer ist"
+    second-jar: "der Server fände auch {0} und würde nur eine der beiden Dateien installieren. Lösche oder verschiebe sie und versuch es noch einmal"
+    # {0}: der Ordner, {1}: was das System gemeldet hat
+    not-written: "die Datei ließ sich nicht in {0} speichern ({1}). Ist die Festplatte voll, oder darf der Server dort nicht schreiben?"
     other: "{0}"
   gui:
     title: "<dark_aqua><bold>Updates"
@@ -3607,7 +3625,11 @@ update:
     installed: "<gray>Installiert: <white>{0}"
     newest: "<gray>Neu: <yellow>{0}"
     major: "<gold>Neue Hauptversion: lies vorher, was neu ist"
-    with-core: "<gray>Braucht das neue UniversalAdmin, das wird mit installiert"
+    # Über "change" für UniversalAdmin
+    with-core: "<gray>Braucht das neue UniversalAdmin, das wird mit installiert:"
+    withdrawn: "<gold>{0} wartet auf den Neustart, wurde aber vermutlich zurückgezogen"
+    withdrawn-delete: "<gold>Wenn du das nicht willst, lösche {0}"
+    withdrawn-replace: "<gold>Diese Version hier ersetzt sie"
     switched-off: "<red>Ausgeschaltet, warum steht im Server-Log"
     stops: "<red>{0} {1} läuft damit nicht mehr,"
     stops-oldest: "<red>erst ab Version {0}"

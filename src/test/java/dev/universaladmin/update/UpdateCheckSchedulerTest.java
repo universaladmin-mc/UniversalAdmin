@@ -42,7 +42,7 @@ class UpdateCheckSchedulerTest {
         UpdateState state = new UpdateState(targets, Clock.systemUTC());
         return new UpdateCheckService(settings, inline, targets,
                 new UpdateFinder(inline, targets, repository -> counting, state, Clock.systemUTC(), LOGGER), state,
-                (target, release) -> { }, () -> { }, LOGGER);
+                (target, release) -> null, () -> { }, LOGGER);
     }
 
     @Test

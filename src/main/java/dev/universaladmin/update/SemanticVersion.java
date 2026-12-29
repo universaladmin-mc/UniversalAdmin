@@ -9,7 +9,8 @@ import java.util.regex.Pattern;
 
 /**
  * A {@code MAJOR.MINOR[.PATCH][-PRERELEASE]} version, ordered per SemVer 2.0
- * (an extension may leave the patch away - {@code 1.2} is {@code 1.2.0}):
+ * (an extension may leave the end away - {@code 1.2} is {@code 1.2.0}, and a
+ * plain {@code 3} is {@code 3.0.0}):
  * a pre-release sorts before its release ({@code 1.0.0-alpha.5 < 1.0.0}),
  * numeric pre-release identifiers compare numerically
  * ({@code alpha.2 < alpha.10}). Used so the update check only ever offers an
@@ -19,7 +20,7 @@ import java.util.regex.Pattern;
 record SemanticVersion(long major, long minor, long patch, List<String> preRelease) implements Comparable<SemanticVersion> {
 
     private static final Pattern PATTERN = Pattern.compile(
-            "^v?(\\d{1,18})\\.(\\d{1,18})(?:\\.(\\d{1,18}))?(?:-([0-9A-Za-z.-]+))?(?:\\+.*)?$");
+            "^v?(\\d{1,18})(?:\\.(\\d{1,18})(?:\\.(\\d{1,18}))?(?:-([0-9A-Za-z.-]+))?(?:\\+.*)?)?$");
 
     SemanticVersion {
         preRelease = List.copyOf(preRelease);
@@ -35,14 +36,19 @@ record SemanticVersion(long major, long minor, long patch, List<String> preRelea
             pre.addAll(List.of(matcher.group(4).split("\\.")));
         }
         return Optional.of(new SemanticVersion(
-                Long.parseLong(matcher.group(1)), Long.parseLong(matcher.group(2)),
-                matcher.group(3) == null ? 0 : Long.parseLong(matcher.group(3)), pre));
+                Long.parseLong(matcher.group(1)), numberOrZero(matcher.group(2)), numberOrZero(matcher.group(3)), pre));
+    }
+
+    private static long numberOrZero(String digits) {
+        return digits == null ? 0 : Long.parseLong(digits);
     }
 
     /**
      * Whether {@code candidate} is newer than {@code current}. If either
-     * cannot be parsed, falls back to "different means newer" - the behaviour
-     * before versions were compared at all.
+     * cannot be parsed, falls back to "different means newer": what GitHub
+     * calls the latest release usually is, and an extension that numbers its
+     * versions another way would never hear of one otherwise. Nothing is
+     * installed on its own because of that, see {@link #sameMajor}.
      */
     static boolean isNewer(String candidate, String current) {
         Optional<SemanticVersion> a = parse(candidate);
@@ -63,6 +69,13 @@ record SemanticVersion(long major, long minor, long patch, List<String> preRelea
         Optional<SemanticVersion> first = parse(a);
         Optional<SemanticVersion> second = parse(b);
         return first.isPresent() && second.isPresent() && first.get().major() == second.get().major();
+    }
+
+    /** Whether both name the same version, {@code 1.2} and {@code 1.2.0} for example. */
+    static boolean isSame(String a, String b) {
+        Optional<SemanticVersion> first = parse(a);
+        Optional<SemanticVersion> second = parse(b);
+        return first.isPresent() && second.isPresent() ? first.get().compareTo(second.get()) == 0 : a.equals(b);
     }
 
     /** Whether {@code version} is {@code minimum} or newer. {@code false} if either cannot be parsed. */

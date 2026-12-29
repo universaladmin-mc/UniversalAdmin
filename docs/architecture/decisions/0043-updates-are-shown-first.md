@@ -25,9 +25,10 @@ worked was gone.
   (`/admin` -> Server -> Updates) runs the same two actions.
 - **What was shown, or nothing.** The list is remembered per person for 10
   minutes. A confirmation asks GitHub again; if there is another release by
-  then, or no list, nothing is installed and the new list is shown. Within 5
-  minutes a second look answers from memory, because GitHub allows 60 requests
-  per hour and address, and a look costs one per plugin.
+  then, or no list, nothing is installed and the new list is shown. So it is if
+  the jar was uploaded again under the same version: GitHub gives every upload
+  another id. Within 5 minutes a second look answers from memory, because GitHub
+  allows 60 requests per hour and address, and a look costs one per plugin.
 - **A release says which UniversalAdmin it needs in the name of a file:**
   `needs-universaladmin-<version>.txt`, the same way as
   `auto-update-from-<version>.txt`. The list of files comes with the answer
@@ -35,7 +36,8 @@ worked was gone.
   downloaded. If the newest UniversalAdmin is new enough, the two are installed
   together, which the list says; otherwise the extension cannot be installed,
   with the reason. A version in that name that cannot be read counts as not
-  there. The automatic download follows the same rule.
+  there, and of two such files the stricter one. The automatic download follows
+  the same rule.
 - **A release of UniversalAdmin says which extensions it leaves behind**, the
   same way: `needs-universaladmin-tab-<version>.txt` means that older versions
   of that extension do not run with it. The list then warns whoever has one, and
@@ -53,17 +55,34 @@ worked was gone.
   own version. What UniversalAdmin only recognized is never downloaded without a
   confirmation. Extensions by others still need `updatesFrom`, which counts
   while they run.
-- **UniversalAdmin first.** An extension that needs it is only put into
-  `plugins/update/` after UniversalAdmin is there. If that download fails, the
+- **UniversalAdmin first.** An extension that needs it is only put into the
+  update folder after UniversalAdmin is there. If that download fails, the
   extension stays as it is.
+- **What waits for the restart is shown as that, whatever GitHub says by now.**
+  The restart installs it, also if its release is gone. The list, the notice for
+  staff and the console then say that it was probably withdrawn. It can be
+  replaced by the older version that is offered, but never on its own, and not if
+  an extension that waits as well needs the newer UniversalAdmin.
+- **One download at a time, with an end.** Whoever confirms meanwhile is told so
+  instead of waiting. Every request has a limit for its time and its size: the
+  timeout of the JDK's client ends with the headers of an answer.
 - **The downloaded jar is looked at before it is staged.** The server replaces
   the old version before it finds out that the new one does not start. So what
   it would refuse is asked beforehand: the plugin's name (the server goes by
   the name inside the jar), `api-version`, the Java version of the main class
-  and the plugins in `depend`.
+  and the plugins in `depend`. The version in the jar has to be that of the
+  release, or the same update would be offered again after every restart. The
+  automatic download does not fetch a jar again that it had to refuse.
+- **Only complete files lie in the update folder, and one per plugin.** The
+  server takes everything in there that is a plugin, whatever it is called. A
+  download is written in a folder below it and moved when it is complete. If
+  somebody else put a jar of the same plugin there, nothing is installed until it
+  is gone; it is not ours to delete.
 - **Failures are part of the answer.** A plugin that cannot be checked or
   downloaded does not hold back the others, and staff read why in their own
-  language.
+  language. The entry in the audit log names them, too. An automatic download is
+  an action of its own (`core:update.download`), so it is in there as well, with
+  UniversalAdmin as the actor.
 
 ## Consequences
 

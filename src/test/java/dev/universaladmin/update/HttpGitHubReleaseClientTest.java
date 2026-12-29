@@ -50,6 +50,15 @@ class HttpGitHubReleaseClientTest {
     }
 
     @Test
+    void anotherUploadUnderTheSameNameIsNoticed() throws IOException {
+        String withIds = SAMPLE_RESPONSE.replace("\"name\":", "\"id\": 4711, \"updated_at\": \"2027-01-10T12:00:00Z\", \"name\":");
+        GitHubRelease shown = HttpGitHubReleaseClient.toRelease(withIds);
+
+        assertTrue(HttpGitHubReleaseClient.toRelease(withIds).hasTheSameJarAs(shown, "universaladmin-core-"));
+        assertFalse(HttpGitHubReleaseClient.toRelease(withIds.replace("4711", "4712")).hasTheSameJarAs(shown, "universaladmin-core-"));
+    }
+
+    @Test
     void picksThePluginJarByNameNotTheFirstJar() {
         // A real release lists its assets alphabetically: the API's javadoc jar comes first.
         GitHubRelease release = new GitHubRelease("v1.6.0", "https://example.com", false, List.of(

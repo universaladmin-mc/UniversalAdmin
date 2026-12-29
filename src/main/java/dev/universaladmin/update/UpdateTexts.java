@@ -29,13 +29,22 @@ public final class UpdateTexts {
                 line.append(messages.get(MessageKey.of("update.list.major")));
             }
             if (entry.withCore()) {
-                line.append(messages.get(MessageKey.of("update.list.with-core")));
+                UpdateEntry core = list.core().orElseThrow();
+                line.append(messages.get(MessageKey.of("update.list.with-core"), core.newest()));
+                if (core.newMajor()) {
+                    line.append(messages.get(MessageKey.of("update.list.major")));
+                }
             }
             if (!entry.target().running()) {
                 line.append(messages.get(MessageKey.of("update.list.switched-off")));
             }
+            if (entry.withdrawn() != null) {
+                line.append(entry.status() == UpdateEntry.Status.WAITING
+                        ? messages.get(MessageKey.of("update.list.withdrawn"), entry.withdrawn().file())
+                        : messages.get(MessageKey.of("update.list.replaces-withdrawn"), entry.withdrawn().version()));
+            }
             List<String> stops = entry.target().isCore() ? stops(messages, list) : List.of();
-            List<String> offers = offers(messages, entry, buttons ? "update.button." : "update.console.");
+            List<String> offers = offers(messages, list, entry, buttons ? "update.button." : "update.console.");
             if (buttons) {
                 offers.forEach(line::append);
                 lines.add(line.toString());
@@ -72,13 +81,15 @@ public final class UpdateTexts {
     }
 
     /** What is new, and installing only this one. */
-    private static List<String> offers(MessageService messages, UpdateEntry entry, String keys) {
+    private static List<String> offers(MessageService messages, UpdateList list, UpdateEntry entry, String keys) {
         List<String> offers = new ArrayList<>();
         if (entry.status() != UpdateEntry.Status.CURRENT) {
             entry.releaseNotes().ifPresent(page -> offers.add(messages.get(MessageKey.of(keys + "notes"), page)));
         }
         if (entry.status() == UpdateEntry.Status.AVAILABLE) {
-            offers.add(messages.get(MessageKey.of(keys + (entry.withCore() ? "only-with-core" : "only")), entry.name()));
+            offers.add(entry.withCore()
+                    ? messages.get(MessageKey.of(keys + "only-with-core"), entry.name(), list.core().orElseThrow().newest())
+                    : messages.get(MessageKey.of(keys + "only"), entry.name()));
         }
         return offers;
     }

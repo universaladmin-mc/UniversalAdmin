@@ -1,15 +1,17 @@
 package dev.universaladmin.telemetry;
 
-import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 /**
@@ -80,16 +82,20 @@ public final class InstallationIdentityStore {
     }
 
     private synchronized InstallationIdentity identity(String key) {
-        return known.computeIfAbsent(key, missing -> {
+        InstallationIdentity identity = known.get(key);
+        if (identity == null) {
             Path file = dataFolder.resolve(FILE_NAME);
-            InstallationIdentity existing = read(file, key);
-            if (existing != null) {
-                return existing;
+            identity = read(file, key);
+            boolean created = identity == null;
+            if (created) {
+                identity = InstallationIdentity.generate();
             }
-            InstallationIdentity created = InstallationIdentity.generate();
-            write(file, key, created);
-            return created;
-        });
+            known.put(key, identity);
+            if (created) {
+                write(file);
+            }
+        }
+        return identity;
     }
 
     private InstallationIdentity read(Path file, String key) {
@@ -97,7 +103,8 @@ public final class InstallationIdentityStore {
             return null;
         }
         try {
-            YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file.toFile());
+            YamlConfiguration yaml = new YamlConfiguration();
+            yaml.load(file.toFile());
             String raw = yaml.getString(key);
             if (raw == null || raw.isBlank()) {
                 return null;
@@ -106,22 +113,33 @@ public final class InstallationIdentityStore {
         } catch (IllegalArgumentException e) {
             logger.warning(() -> FILE_NAME + " contains an invalid installation id; generating a new one.");
             return null;
-        } catch (RuntimeException e) {
+        } catch (IOException | InvalidConfigurationException | RuntimeException e) {
             logger.log(Level.WARNING, "Could not read " + FILE_NAME + "; generating a new installation id.", e);
             return null;
         }
     }
 
-    private void write(Path file, String key, InstallationIdentity identity) {
+    /** All the ids there are: those in the file, unless it cannot be read any more, and those that are in use. */
+    private void write(Path file) {
         try {
             Files.createDirectories(dataFolder);
-            // The ids that are already in there stay.
-            YamlConfiguration yaml = Files.isRegularFile(file)
-                    ? YamlConfiguration.loadConfiguration(file.toFile()) : new YamlConfiguration();
+            YamlConfiguration yaml = new YamlConfiguration();
+            if (Files.isRegularFile(file)) {
+                try {
+                    yaml.load(file.toFile());
+                } catch (InvalidConfigurationException e) {
+                    logger.warning(() -> FILE_NAME + " is damaged and written anew, with the installation ids that are in use.");
+                    yaml = new YamlConfiguration();
+                }
+            }
             yaml.options().setHeader(HEADER);
-            yaml.set(key, identity.value());
-            File target = file.toFile();
-            yaml.save(target);
+            for (Map.Entry<String, InstallationIdentity> id : known.entrySet()) {
+                yaml.set(id.getKey(), id.getValue().value());
+            }
+            // In one step: a server that dies here would leave half a file.
+            Path complete = file.resolveSibling(FILE_NAME + ".tmp");
+            Files.writeString(complete, yaml.saveToString(), StandardCharsets.UTF_8);
+            Files.move(complete, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException | RuntimeException e) {
             // Not fatal: this run just uses an in-memory identity. Logged once,
             // at start, so it can't turn into a per-heartbeat log loop.

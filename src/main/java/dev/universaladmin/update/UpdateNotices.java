@@ -56,12 +56,16 @@ public final class UpdateNotices {
         // Switched off, only /admin update looks for new versions, and only whoever typed it is told.
         String available = settings.get(CoreSettings.UPDATE_CHECK_ENABLED) ? names(state.notDownloaded()) : "";
         String waiting = names(state.waitingForRestart());
+        String withdrawn = names(UpdateState.versions(state.withdrawn()));
         StringBuilder text = new StringBuilder();
         if (!available.isEmpty()) {
             text.append(messages.get(MessageKey.of("update.notice.available"), available));
         }
         if (!waiting.isEmpty()) {
             text.append(text.isEmpty() ? "" : "<newline>").append(messages.get(MessageKey.of("update.notice.waiting"), waiting));
+        }
+        if (!withdrawn.isEmpty()) {
+            text.append("<newline>").append(messages.get(MessageKey.of("update.notice.withdrawn"), withdrawn));
         }
         if (text.isEmpty()) {
             return Optional.empty();

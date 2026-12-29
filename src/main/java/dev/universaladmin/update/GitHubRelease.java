@@ -61,7 +61,7 @@ public record GitHubRelease(String tagName, String htmlUrl, boolean prerelease, 
         if (SemanticVersion.sameMajor(version(), currentVersion)) {
             return true;
         }
-        return markers(AUTO_UPDATE_FROM_PREFIX).findFirst().filter(oldest -> SemanticVersion.isAtLeast(currentVersion, oldest)).isPresent();
+        return strictest(markers(AUTO_UPDATE_FROM_PREFIX)).filter(oldest -> SemanticVersion.isAtLeast(currentVersion, oldest)).isPresent();
     }
 
     /**
@@ -71,7 +71,7 @@ public record GitHubRelease(String tagName, String htmlUrl, boolean prerelease, 
      * it, so nothing is installed that may not start.
      */
     public Optional<String> neededUniversalAdmin() {
-        return markers(NEEDS_UNIVERSALADMIN_PREFIX).findFirst();
+        return strictest(markers(NEEDS_UNIVERSALADMIN_PREFIX));
     }
 
     /**
@@ -82,7 +82,12 @@ public record GitHubRelease(String tagName, String htmlUrl, boolean prerelease, 
      * @param extension the name of its repository, {@link OfficialExtensions#idOf}
      */
     Optional<String> oldestExtension(String extension) {
-        return markers(NEEDS_PREFIX + extension + "-").filter(version -> SemanticVersion.parse(version).isPresent()).findFirst();
+        return strictest(markers(NEEDS_PREFIX + extension + "-").filter(version -> SemanticVersion.parse(version).isPresent()));
+    }
+
+    /** There is one file of a kind. If a mistake left two, the one that is harder to meet counts: what cannot be read, or the highest. */
+    private static Optional<String> strictest(Stream<String> versions) {
+        return versions.reduce((one, other) -> SemanticVersion.isAtLeast(one, other) || SemanticVersion.parse(one).isEmpty() ? one : other);
     }
 
     /** What stands between {@code prefix} and {@code .txt} in the names of the assets. */
@@ -91,6 +96,15 @@ public record GitHubRelease(String tagName, String htmlUrl, boolean prerelease, 
                 .map(ReleaseAsset::name)
                 .filter(name -> name.startsWith(prefix) && name.endsWith(MARKER_SUFFIX))
                 .map(name -> name.substring(prefix.length(), name.length() - MARKER_SUFFIX.length()));
+    }
+
+    /**
+     * Whether what would be installed is what {@code before} said: somebody
+     * can upload another jar without giving the release another version.
+     */
+    boolean hasTheSameJarAs(GitHubRelease before, String prefix) {
+        return jarAsset(prefix).equals(before.jarAsset(prefix))
+                && jarAsset(prefix).flatMap(this::sha256Of).equals(before.jarAsset(prefix).flatMap(before::sha256Of));
     }
 
     /** The checksum file published next to {@code jar} ({@code <jar>.sha256}), if any - see {@code release.yml}. */

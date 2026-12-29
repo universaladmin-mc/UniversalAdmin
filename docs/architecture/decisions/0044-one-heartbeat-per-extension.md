@@ -23,12 +23,15 @@ that nothing is ever said about another plugin on the server.
 - **Only official ones**: extensions whose updates come from
   `universaladmin-mc/universaladmin-*` on GitHub. An extension by somebody else
   is none of our business, and its name could be private.
-- **Kept apart.** A random id per plugin, times drawn per plugin and never two
-  extensions in the same minute. The `User-Agent` is the plugin id, because
-  UniversalAdmin's version in it would be an eighth field.
+- **Kept apart.** A random id per plugin, and times drawn per plugin to the
+  millisecond. One timer that looks every minute what is due would undo that:
+  everything a server sends would come in the same second of the minute, for
+  days. The `User-Agent` is the plugin id, because UniversalAdmin's version in it
+  would be an eighth field.
 - **The documentation says what this does not hide**: the address the
-  heartbeats come from, and that they share the Minecraft version, the Java
-  version and the number of slots
+  heartbeats come from, that they share the Minecraft version, the Java version,
+  the number of slots and roughly that of the players, and that they begin and
+  end together
   ([telemetry.md](../../user/telemetry.md#official-extensions)).
 
 ## Consequences

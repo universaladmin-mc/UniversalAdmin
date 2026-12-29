@@ -46,6 +46,8 @@ export class GitHub extends Sites {
     this.#release(of.repository, version, extensionJar(of, version), needs ? [`needs-universaladmin-${needs}.txt`] : [], broken)
   }
 
+  #uploads = 0
+
   /** The names of the jars that were downloaded, oldest first. */
   get downloads () { return this.requests.map(path => path.split('/').at(-1)).filter(name => name.endsWith('.jar')) }
 
@@ -54,6 +56,8 @@ export class GitHub extends Sites {
     const content = readFileSync(jar)
     const checksum = createHash('sha256').update(broken ? 'something else' : content).digest('hex')
     this.releases.set(repository, {
+      // GitHub gives every upload another one, also under the same name.
+      id: ++this.#uploads,
       version,
       files: new Map([[name, content], [`${name}.sha256`, `${checksum}  ${name}\n`], ...notes.map(note => [note, ''])])
     })
@@ -70,7 +74,8 @@ export class GitHub extends Sites {
         tag_name: `v${release.version}`,
         html_url: `${page}/tag/v${release.version}`,
         prerelease: false,
-        assets: [...release.files.keys()].map(name => ({ name, browser_download_url: `${page}/download/v${release.version}/${name}` }))
+        assets: [...release.files.keys()].map((name, index) =>
+          ({ id: release.id * 1000 + index, name, browser_download_url: `${page}/download/v${release.version}/${name}` }))
       }))
     }
     const [, repository, version, name] = /^\/([^/]+\/[^/]+)\/releases\/download\/v([^/]+)\/([^/]+)$/.exec(request.url) ?? []

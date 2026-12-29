@@ -11,6 +11,7 @@ import dev.universaladmin.action.Actor;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.RealMessages;
+import java.nio.file.Path;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -42,9 +43,9 @@ class UpdateTextsTest {
                 "● UniversalAdmin 2.5.0 → 2.6.0",
                 "    What is new: https://github.com/universaladmin-mc/UniversalAdmin/releases/tag/v2.6.0",
                 "    Only this one: /admin update confirm UniversalAdmin",
-                "● Both 2.0.0 → 2.1.0 - needs the new UniversalAdmin, which is installed with it",
+                "● Both 2.0.0 → 2.1.0 - needs UniversalAdmin 2.6.0, which is installed with it",
                 "    What is new: https://github.com/someone/Both/releases/tag/v2.1.0",
-                "    Only this one and UniversalAdmin: /admin update confirm Both",
+                "    Only this one and UniversalAdmin 2.6.0: /admin update confirm Both",
                 "● Current 2.0.0 - up to date",
                 "● Future 2.0.0 → 2.1.0 - cannot be installed: it needs UniversalAdmin 2.7.0 or newer, and that is not there",
                 "    What is new: https://github.com/someone/Future/releases/tag/v2.1.0",
@@ -69,6 +70,35 @@ class UpdateTextsTest {
                 "    universaladmin-vault 2.0.0 will not run with it, only 2.1.0 or newer",
                 "● universaladmin-discord 2.0.0 - up to date - switched off, the server log says why"), lines.subList(2, 5));
         assertEquals(lines.subList(2, 4), plain(texts.list(ENGLISH, bench.look(), false)).subList(2, 4), "above the commands");
+    }
+
+    /** Whoever installs only the extension would not have known. */
+    @Test
+    void aNewMajorUniversalAdminThatComesAlongIsMarkedThereToo() {
+        UpdateBench bench = new UpdateBench("3.0.0").extension("Tab", "2.0.0", "2.1.0", "needs-universaladmin-3.0.0.txt");
+
+        String line = texts.list(ENGLISH, bench.look(), true).get(2);
+
+        assertEquals("● Tab 2.0.0 → 2.1.0 - needs UniversalAdmin 3.0.0, which is installed with it NEW MAJOR VERSION (read what is new first)"
+                + " [What is new] [Only these two]", plain(List.of(line)).getFirst());
+        assertTrue(line.contains("Downloads this one and UniversalAdmin 3.0.0 now"), line);
+    }
+
+    @Test
+    void aWithdrawnVersionSaysWhatCanBeDone() {
+        UpdateBench bench = new UpdateBench("2.7.0");
+        bench.look();
+        bench.confirm(null);
+        bench.release(UpdateBench.CORE, "2.5.0");
+        bench.later(UpdateFinder.REMEMBERED.plusSeconds(1));
+        assertEquals("● UniversalAdmin 2.5.0 → 2.7.0 - downloaded, in use after the next restart - probably withdrawn: the newest version "
+                + "on GitHub is an older one now. Delete " + Path.of("update", "UniversalAdmin.jar") + " before the restart if you do not want it",
+                plain(texts.list(ENGLISH, bench.look(), false)).get(1));
+
+        bench.release(UpdateBench.CORE, "2.6.1");
+        bench.later(UpdateFinder.REMEMBERED.plusSeconds(1));
+        assertEquals("● UniversalAdmin 2.5.0 → 2.6.1 - replaces 2.7.0, which waits for the restart but was probably withdrawn",
+                plain(texts.list(ENGLISH, bench.look(), false)).get(1));
     }
 
     @Test

@@ -56,14 +56,15 @@ final class UpdateBench {
     final UpdateState state = new UpdateState(targets, clock);
     final UpdateFinder finder = new UpdateFinder(scheduler, targets, repository -> () -> answer(repository), state, clock, LOGGER);
     final ShownUpdates shown = new ShownUpdates(clock);
-    final UpdateStager stager = (target, release) -> {
+    final UpdateInstaller installer = new UpdateInstaller(state, (target, release) -> {
         if (brokenDownloads.contains(target.name())) {
             throw new UpdateException("wrong checksum", UpdateProblem.Reason.WRONG_CHECKSUM, target.name() + ".jar");
         }
         downloaded.add(target.name() + " " + release.version());
-    };
+        return Path.of("update", target.jarFile().toString());
+    });
     final CheckUpdatesAction check = new CheckUpdatesAction(finder, shown);
-    final ApplyUpdateAction apply = new ApplyUpdateAction(scheduler, finder, shown, state, stager, LOGGER);
+    final ApplyUpdateAction apply = new ApplyUpdateAction(scheduler, finder, shown, state, installer, LOGGER);
 
     /** UniversalAdmin 2.5.0 runs, {@code newest} is its latest release. */
     UpdateBench(String newest) {
@@ -94,6 +95,15 @@ final class UpdateBench {
                 false, Stream.of(assets).map(asset -> new ReleaseAsset(asset, "https://example.com/" + asset)).toList()));
         return this;
     }
+
+    /** The jar of the release there is, uploaded again: another file with the same name. */
+    void uploadsAgain(String name, String version) {
+        String jar = (name.equals(CORE) ? UpdateTargets.CORE_ASSET_PREFIX : name + "-") + version + ".jar";
+        answers.put(repository(name), new GitHubRelease("v" + version, "https://github.com/" + repository(name) + "/releases/tag/v" + version,
+                false, List.of(new ReleaseAsset(jar, "https://example.com/" + jar, "upload " + ++uploads))));
+    }
+
+    private int uploads;
 
     void fails(String name, IOException error) {
         answers.put(repository(name), error);

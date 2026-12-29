@@ -2,9 +2,14 @@ package dev.universaladmin.update;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -18,6 +23,10 @@ final class PluginJar {
 
     /** Class files of Java 21 have the major version 65, those of Java 25 have 69. */
     private static final int CLASS_VERSION_OF_JAVA_0 = 44;
+    /** Where a plugin says what it is, the first one counts. */
+    private static final List<String> DESCRIPTIONS = List.of("paper-plugin.yml", "plugin.yml");
+    /** More than any description needs. */
+    private static final int LONGEST_DESCRIPTION = 1024 * 1024;
 
     /**
      * What a new version has to run on.
@@ -32,12 +41,18 @@ final class PluginJar {
     private PluginJar() {
     }
 
-    /** @throws UpdateException if {@code jar} is not a version of {@code target} that starts on {@code host} */
-    static void check(byte[] jar, UpdateTarget target, Host host) throws UpdateException {
+    /** @throws UpdateException if {@code jar} is not {@code version} of {@code target}, or does not start on {@code host} */
+    static void check(byte[] jar, UpdateTarget target, String version, Host host) throws UpdateException {
         YamlConfiguration description = description(jar, target);
         // The server looks for the name inside the jar, not for that of the file.
-        if (!target.name().equals(description.getString("name", "").replace(' ', '_'))) {
+        if (!target.name().equals(nameIn(description))) {
             throw wrongPlugin(target, null);
+        }
+        // Nobody confirmed any other. It could be older than what runs, and would be offered again after every restart.
+        String inside = description.getString("version", "?");
+        if (!SemanticVersion.isSame(inside, version)) {
+            throw new UpdateException("the file of release " + version + " says it is version " + inside + " - not staged.",
+                    UpdateProblem.Reason.WRONG_VERSION, inside);
         }
         String api = description.getString("api-version", "");
         if (SemanticVersion.parse(api).isPresent() && SemanticVersion.parse(host.minecraftVersion()).isPresent()
@@ -58,16 +73,40 @@ final class PluginJar {
         }
     }
 
+    /** The name of the plugin in {@code file}, empty if there is none in it. */
+    static Optional<String> pluginIn(Path file) {
+        try (ZipFile jar = new ZipFile(file.toFile())) {
+            for (String name : DESCRIPTIONS) {
+                ZipEntry entry = jar.getEntry(name);
+                if (entry != null) {
+                    try (InputStream content = jar.getInputStream(entry)) {
+                        return Optional.of(nameIn(parse(content.readNBytes(LONGEST_DESCRIPTION))));
+                    }
+                }
+            }
+        } catch (IOException | InvalidConfigurationException e) {
+            // Not a plugin.
+        }
+        return Optional.empty();
+    }
+
+    private static String nameIn(YamlConfiguration description) {
+        return description.getString("name", "").replace(' ', '_');
+    }
+
+    private static YamlConfiguration parse(byte[] file) throws InvalidConfigurationException {
+        YamlConfiguration description = new YamlConfiguration();
+        description.loadFromString(new String(file, StandardCharsets.UTF_8));
+        return description;
+    }
+
     private static YamlConfiguration description(byte[] jar, UpdateTarget target) throws UpdateException {
         try {
-            byte[] file = file(jar, "paper-plugin.yml", Integer.MAX_VALUE);
-            if (file == null) {
-                file = file(jar, "plugin.yml", Integer.MAX_VALUE);
-            }
-            if (file != null) {
-                YamlConfiguration description = new YamlConfiguration();
-                description.loadFromString(new String(file, StandardCharsets.UTF_8));
-                return description;
+            for (String name : DESCRIPTIONS) {
+                byte[] file = file(jar, name, LONGEST_DESCRIPTION);
+                if (file != null) {
+                    return parse(file);
+                }
             }
         } catch (IOException | InvalidConfigurationException e) {
             throw wrongPlugin(target, e);

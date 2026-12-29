@@ -2,14 +2,17 @@ package dev.universaladmin.update;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.update.UpdateEntry.Status;
 import dev.universaladmin.update.UpdateProblem.Reason;
 import java.io.IOException;
 import java.net.ConnectException;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -115,6 +118,58 @@ class UpdateFinderTest {
         assertEquals(List.of(), upToDate.look().stopped(), "this UniversalAdmin runs already");
     }
 
+    /** It was shown as up to date, and the restart installed it. */
+    @Test
+    void whatWaitsIsShownEvenIfItWasWithdrawn() {
+        UpdateBench bench = new UpdateBench("2.7.0");
+        bench.look();
+        bench.confirm(null);
+        assertNull(entry(bench.look(), UpdateBench.CORE).withdrawn());
+
+        bench.release(UpdateBench.CORE, "2.5.0");
+        bench.later(Duration.ofMinutes(6));
+        UpdateEntry waiting = entry(bench.look(), UpdateBench.CORE);
+
+        assertEquals(Status.WAITING, waiting.status());
+        assertEquals("2.7.0", waiting.newest());
+        assertEquals("2.7.0", waiting.withdrawn().version());
+        assertEquals(Path.of("update", "UniversalAdmin.jar"), waiting.withdrawn().file());
+
+        bench.fails(UpdateBench.CORE, new IOException("timeout"));
+        bench.later(Duration.ofMinutes(6));
+        assertEquals(Status.WAITING, entry(bench.look(), UpdateBench.CORE).status(), "whatever GitHub answers");
+    }
+
+    @Test
+    void aWithdrawnVersionCanBeReplacedByTheOneThatIsOffered() {
+        UpdateBench bench = new UpdateBench("2.7.0");
+        bench.look();
+        bench.confirm(null);
+        bench.release(UpdateBench.CORE, "2.6.1");
+        bench.later(Duration.ofMinutes(6));
+
+        UpdateEntry offered = entry(bench.look(), UpdateBench.CORE);
+        assertEquals(Status.AVAILABLE, offered.status());
+        assertEquals("2.6.1", offered.newest());
+        assertEquals("2.7.0", offered.withdrawn().version());
+
+        bench.confirm(null);
+        assertEquals(Map.of(UpdateBench.CORE, "2.6.1"), bench.state.waitingForRestart());
+        assertNull(entry(bench.look(), UpdateBench.CORE).withdrawn());
+    }
+
+    @Test
+    void ofTwoMarkersTheStricterOneCounts() {
+        UpdateBench bench = new UpdateBench("2.6.0")
+                .extension("Tab", "2.0.0", "2.1.0", "needs-universaladmin-2.5.0.txt", "needs-universaladmin-2.10.0.txt")
+                .extension("Odd", "2.0.0", "2.1.0", "needs-universaladmin-2.5.0.txt", "needs-universaladmin-new.txt");
+
+        UpdateList list = bench.look();
+
+        assertEquals(UpdateProblem.of(Reason.NEEDS_UNIVERSALADMIN, "2.10.0"), entry(list, "Tab").problem());
+        assertEquals(Status.BLOCKED, entry(list, "Odd").status());
+    }
+
     /** Nobody knows then whether the UniversalAdmin it needs can be had. */
     @Test
     void itCannotBeInstalledEitherWhileUniversalAdminCannotBeChecked() {
@@ -167,7 +222,7 @@ class UpdateFinderTest {
 
     private static Optional<String> notes(String page) {
         return new UpdateEntry(new UpdateBench("2.5.0").targets.all().getFirst(), Status.AVAILABLE,
-                new GitHubRelease("v3.0.0", page, false, List.of()), false, null).releaseNotes();
+                new GitHubRelease("v3.0.0", page, false, List.of()), false, null, null).releaseNotes();
     }
 
     private static UpdateEntry entry(UpdateList list, String name) {

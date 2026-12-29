@@ -85,14 +85,16 @@ public final class UpdateFinder {
     }
 
     private UpdateEntry entry(Found found, Optional<Found> core) {
+        // The next restart installs what waits, whatever GitHub says by now.
+        Optional<UpdateState.Staged> staged = state.staged(found.target());
+        if (staged.isPresent() && !replaces(found, staged.get())) {
+            return new UpdateEntry(found.target(), UpdateEntry.Status.WAITING, staged.get().release(), false, null, withdrawn(found));
+        }
         if (found.problem() != null) {
             return entry(found, UpdateEntry.Status.UNKNOWN, false, found.problem());
         }
         if (!found.isNewer()) {
             return entry(found, UpdateEntry.Status.CURRENT, false, null);
-        }
-        if (state.isStaged(found.target(), found.release().version())) {
-            return entry(found, UpdateEntry.Status.WAITING, false, null);
         }
         if (state.fitsUniversalAdmin(found.target(), found.release())) {
             return entry(found, UpdateEntry.Status.AVAILABLE, false, null);
@@ -104,7 +106,18 @@ public final class UpdateFinder {
         return entry(found, UpdateEntry.Status.BLOCKED, false, UpdateProblem.of(UpdateProblem.Reason.NEEDS_UNIVERSALADMIN, needed));
     }
 
-    private static UpdateEntry entry(Found found, UpdateEntry.Status status, boolean withCore, UpdateProblem problem) {
-        return new UpdateEntry(found.target(), status, found.release(), withCore, problem);
+    /** Whether {@code found} can be installed instead of what waits: another version, even an older one if nothing needs the newer. */
+    private boolean replaces(Found found, UpdateState.Staged staged) {
+        return found.isNewer() && !found.release().version().equals(staged.version())
+                && !(found.target().isCore() && state.neededNewerThan(found.release().version()).isPresent());
+    }
+
+    private UpdateState.Staged withdrawn(Found found) {
+        return found.release() == null ? null
+                : state.staged(found.target()).filter(staged -> staged.isWithdrawnFor(found.release())).orElse(null);
+    }
+
+    private UpdateEntry entry(Found found, UpdateEntry.Status status, boolean withCore, UpdateProblem problem) {
+        return new UpdateEntry(found.target(), status, found.release(), withCore, problem, withdrawn(found));
     }
 }
