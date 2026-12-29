@@ -28,7 +28,7 @@ everything on this page (texts, gallery, links) is maintained by hand.
 
 ## Summary
 
-> The free all-in-one admin plugin for Paper and Velocity networks: moderation, reports, staff mode, vanish, staff chat, live inventories, worlds, maintenance and a full audit log - in clean menus and commands.
+> The free all-in-one admin plugin for Paper and Velocity networks: moderation, reports, staff mode, vanish, staff chat, chat protection, inventory backups, worlds and a full audit log - in clean menus and commands.
 
 ## Description
 
@@ -47,8 +47,8 @@ A `wsrv.nl` link of our own is left as it is and refreshes daily.
 [![Players](https://wsrv.nl/?url=https%3A%2F%2Ftelemetry.0nicki.de%2Fv1%2Fbadge%2Fplayers.svg%3Fplugin%3Duniversaladmin%26color%3Dblue&maxage=1d)](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/user/telemetry.md)
 
 **The free, all-in-one admin plugin for Paper.** Everything your staff team
-needs - moderation, reports, staff mode, player tools, worlds, maintenance,
-performance and a complete audit log - in clean in-game menus *and*
+needs - moderation, reports, staff mode, chat protection, inventory backups,
+player tools, worlds, maintenance, performance and a complete audit log - in clean in-game menus *and*
 commands, on one server or a whole **Velocity/BungeeCord network**. No
 dependencies, no premium version, open source (GPL).
 
@@ -69,6 +69,11 @@ all of them, and new Minecraft versions are tested and added automatically.
 - **Nicks for staff** - `/nick Notch`: play under another name and skin,
   in the chat, the tab list and above your head. The real name stays in
   punishments and the audit log, and staff with the permission see it.
+- **Lost items come back** - what players carry is saved when they die,
+  leave or change worlds. Give it back with a click, even to a player who is
+  offline.
+- **Chat protection** - advertising, blocked words, spam and shouting are
+  caught in the chat, in private messages, on signs, in books and item names.
 - **Fine-grained permissions** - give helpers kick and mute, but not ban.
   LuckPerms role templates included.
 - **Safe** - confirmations for dangerous actions, no double clicks, player
@@ -76,6 +81,8 @@ all of them, and new Minecraft versions are tested and added automatically.
 - **Network-ready** - behind Velocity or BungeeCord, see every server and
   player in one menu, teleport across servers, and ban once for the whole
   network.
+- **Safe updates** - new versions install themselves on the next restart if
+  you want, and the settings and the SQLite database are copied first.
 - **No dependencies** - SQLite out of the box, MySQL/MariaDB optional.
 - **English & German** - every text editable.
 
@@ -93,8 +100,8 @@ and set `network.enabled: true`:
 - `/admin tp Steve` takes you to Steve's server, right next to him;
   `/admin tphere`, `/admin send`, `/admin connect`;
 - **bans, mutes, warnings, kicks and freezes apply on every server at once**;
-- staff chat, staff notifications, report alerts and `/admin alert` across
-  all servers, tagged with the server name;
+- staff chat, staff notifications, report alerts, chat protection notices
+  and `/admin alert` across all servers, tagged with the server name;
 - **maintenance and a whitelist for one server or the whole network**;
 - vanished staff stay hidden in every list and count, also when switching
   servers;
@@ -132,6 +139,24 @@ Players type `/report <player> <reason>`; staff get an instant, clickable
 alert. The reports GUI shows open reports - claim, resolve or reject them,
 teleport to the player or to where the report was made. Built-in spam
 protection.
+
+## 💬 Chat protection
+
+Catches **advertising** (addresses, links and invites, many disguised ones too)
+and **blocked words** in the chat, in `/msg`, on signs, in books and item
+names, and **spam** and **shouting** where players write to others. Each rule
+blocks, corrects or only tells your team, and can warn or mute on its own after a few times. Ordinary
+sentences are left alone, in doubt a message goes through. Try any text with
+`/admin filter test` before you switch a rule on. After an update it is off
+until you want it.
+
+## 🎒 Inventory backups
+
+A backup when a player **dies, leaves, joins or changes worlds**, and before the
+team clears an inventory. See what was in it, then give back
+everything, only the ender chest or a single item - `/admin restore Steve death`.
+For a player who is offline, it waits until they join. What was already given
+back is marked.
 
 ## 🕵️ Staff tools
 
