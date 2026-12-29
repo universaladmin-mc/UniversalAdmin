@@ -180,6 +180,8 @@ public final class StaffModeGuardListener implements Listener {
             return;
         }
         lastToolUse.put(staff.getUniqueId(), now);
+        // The actionbar can be half a second old: from now on it names whoever this click is about.
+        staff.sendActionBar(text("moderation.gui.staffmode.actionbar.target", target.getName()));
         PlayerRef ref = new PlayerRef(target.getUniqueId(), PlayerNames.real(target));
         switch (tool) {
             case PLAYER_INSPECTOR -> open(staff, ModerationPermissions.VIEW,
