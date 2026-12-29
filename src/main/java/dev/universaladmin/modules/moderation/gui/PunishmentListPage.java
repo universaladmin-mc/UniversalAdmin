@@ -78,7 +78,7 @@ public final class PunishmentListPage extends AbstractListGuiPage<Punishment> {
 
     public static PunishmentListPage frozen(ModerationGuiContext ctx) {
         return new PunishmentListPage(ctx, FROZEN_ID, "moderation.gui.list.frozen-title",
-                PunishmentQuery.ofTypes(Set.of(PunishmentType.FREEZE), BATCH_LIMIT));
+                new PunishmentQuery(null, Set.of(PunishmentType.FREEZE), true, BATCH_LIMIT));
     }
 
     public static PunishmentListPage forTarget(ModerationGuiContext ctx, UUID targetId) {

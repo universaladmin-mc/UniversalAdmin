@@ -26,6 +26,11 @@ public final class ScopeKeys {
      * ask again instead of keeping it.
      */
     public static String server(NetworkService network) {
-        return network.enabled() ? SERVER_PREFIX + network.serverName() : LOCAL;
+        return network.enabled() ? server(network.serverName()) : LOCAL;
+    }
+
+    /** The key of the network's server {@code name}. */
+    public static String server(String name) {
+        return SERVER_PREFIX + name;
     }
 }

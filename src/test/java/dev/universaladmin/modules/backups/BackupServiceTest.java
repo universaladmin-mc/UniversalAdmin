@@ -4,6 +4,7 @@ import static dev.universaladmin.modules.backups.Items.item;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.modules.backups.BackupRules.Decision;
@@ -13,6 +14,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
@@ -26,12 +28,13 @@ class BackupServiceTest {
 
     private final InMemoryBackups repository = new InMemoryBackups();
     private final Map<BackupCause, Integer> keep = new EnumMap<>(BackupCause.class);
+    private long mostBytes;
     private final Logger logger = Logger.getLogger("BackupServiceTest");
     private final BackupService service = service(new ManualScheduler());
 
     private BackupService service(TaskScheduler scheduler) {
         logger.setLevel(Level.OFF);
-        return new BackupService(repository, new InventoryPacker(new Items(), logger), cause -> keep.getOrDefault(cause, 10), scheduler, logger);
+        return new BackupService(repository, new InventoryPacker(new Items(), logger), cause -> keep.getOrDefault(cause, 10), () -> mostBytes, scheduler, logger);
     }
 
     private Decision save(BackupCause cause, ItemStack... items) {
@@ -111,6 +114,39 @@ class BackupServiceTest {
     }
 
     @Test
+    void aPlayerWithEnormousItemsKeepsTheNewestThatFit() {
+        save(BackupCause.JOIN, item("bread", 1));
+        mostBytes = repository.loadItems(1).join().orElseThrow().size() * 5 / 2; // two fit, a third does not
+        save(BackupCause.QUIT, item("bread", 2));
+        save(BackupCause.JOIN, item("bread", 3));
+
+        assertEquals(List.of(3L, 2L), repository.all().stream().map(BackupSummary::id).toList(), "the oldest goes, whatever its kind");
+        mostBytes = 1;
+        save(BackupCause.QUIT, item("bread", 4));
+        assertEquals(List.of(4L), repository.all().stream().map(BackupSummary::id).toList(), "the newest one always stays");
+    }
+
+    @Test
+    void whatTheDatabaseCannotTakeIsRefusedAndNamesTheReason() {
+        repository.largest = 10;
+
+        CompletionException error = assertThrows(CompletionException.class,
+                () -> service.save(Captures.of(BackupCause.QUIT, item("sword", 1))).join());
+
+        assertTrue(error.getCause().getMessage().contains("max_allowed_packet"), error.getCause().getMessage());
+        assertEquals(List.of(), repository.all());
+    }
+
+    /** A vanished player's backups since they are online would tell staff that they are. */
+    @Test
+    void theNewestOneMayBeOneThatIsNotShown() {
+        save(BackupCause.QUIT, item("sword", 1));
+        save(BackupCause.JOIN, item("sword", 2));
+
+        assertEquals(1, service.newest(Captures.STEVE, null, backup -> backup.cause() != BackupCause.JOIN).join().orElseThrow().id());
+    }
+
+    @Test
     void zeroDaysKeepsEverything() {
         save(BackupCause.QUIT, item("sword", 1));
 
@@ -163,7 +199,7 @@ class BackupServiceTest {
     @Test
     void aMissingBackupLoadsAsNothing() {
         assertTrue(service.load(99).join().isEmpty());
-        assertTrue(service.newest(Captures.STEVE, null).join().isEmpty());
+        assertTrue(service.newest(Captures.STEVE, null, backup -> true).join().isEmpty());
         save(BackupCause.QUIT, item("sword", 1));
         assertNull(service.load(1).join().orElseThrow().summary().restoredBy());
     }

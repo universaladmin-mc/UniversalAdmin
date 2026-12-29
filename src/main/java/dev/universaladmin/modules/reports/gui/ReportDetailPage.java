@@ -11,6 +11,7 @@ import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.PlayerMenuEntry;
+import dev.universaladmin.gui.PlayerTools;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.reports.Report;
@@ -21,6 +22,7 @@ import dev.universaladmin.modules.reports.action.UpdateReportAction;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -37,6 +39,10 @@ import org.bukkit.entity.Player;
 final class ReportDetailPage extends AbstractGuiPage {
 
     private static final GuiPageId ID = GuiPageId.core("reports.detail");
+
+    private static final int FIRST_ACTION = 10;
+    /** Two rows: with every built-in module there are more profile buttons than one row holds. */
+    private static final int FIRST_PROFILE_BUTTON = 18;
 
     private final ReportsGuiContext ctx;
     private final long reportId;
@@ -72,7 +78,8 @@ final class ReportDetailPage extends AbstractGuiPage {
     }
 
     private void render(GuiView view, Player viewer, Report report) {
-        view.place(GuiLayout.contentSlot(4), header(report));
+        PlayerRef target = new PlayerRef(report.targetId(), report.targetName());
+        view.place(GuiLayout.contentSlot(4), header(viewer, report, target), viewer);
 
         List<GuiButton> actions = new ArrayList<>();
         if (report.status().isOpen()) {
@@ -91,7 +98,7 @@ final class ReportDetailPage extends AbstractGuiPage {
             actions.add(new GuiButton(GuiItem.of(Material.COMPASS, text("reports.gui.detail.teleport-location")), ReportsPermissions.MANAGE,
                     ctx2 -> teleport(ctx2.viewer(), false)));
         }
-        int slot = GuiLayout.contentSlot(19);
+        int slot = GuiLayout.contentSlot(FIRST_ACTION);
         for (GuiButton button : actions) {
             if (button.isVisibleTo(viewer)) {
                 view.place(slot++, button, viewer);
@@ -100,12 +107,11 @@ final class ReportDetailPage extends AbstractGuiPage {
 
         // Everything other modules offer for the reported player - Moderate,
         // Notes, an extension's own page - without importing any of them.
-        PlayerRef target = new PlayerRef(report.targetId(), report.targetName());
         boolean targetOnline = Bukkit.getPlayer(report.targetId()) != null;
-        int menuSlot = GuiLayout.contentSlot(27);
-        for (PlayerMenuEntry entry : ctx.playerMenu().entries()) {
-            if (menuSlot > GuiLayout.CONTENT_END_SLOT || (entry.requiresOnline() && !targetOnline)) {
-                continue;
+        int menuSlot = GuiLayout.contentSlot(FIRST_PROFILE_BUTTON);
+        for (PlayerMenuEntry entry : offered(ctx.playerMenu().entries(), viewer, target, targetOnline)) {
+            if (menuSlot > GuiLayout.CONTENT_END_SLOT) {
+                break;
             }
             GuiButton button = new GuiButton(entry.icon(viewer, target), entry.permission(), click -> entry.onClick(click, target));
             if (button.isVisibleTo(viewer)) {
@@ -114,7 +120,13 @@ final class ReportDetailPage extends AbstractGuiPage {
         }
     }
 
-    private GuiItem header(Report report) {
+    /** The profile buttons that make sense for {@code target} right now - the same ones their profile shows. */
+    static List<PlayerMenuEntry> offered(List<PlayerMenuEntry> entries, Player viewer, PlayerRef target, boolean targetOnline) {
+        return entries.stream().filter(entry -> (targetOnline || !entry.requiresOnline()) && entry.visible(viewer, target)).toList();
+    }
+
+    /** The report itself on the reported player's head - which leads to their profile. */
+    private GuiButton header(Player viewer, Report report, PlayerRef target) {
         List<Component> lore = new ArrayList<>();
         lore.add(text("reports.gui.field.reason", report.reason()));
         lore.add(text("reports.gui.field.reporter", report.reporterName()));
@@ -133,8 +145,13 @@ final class ReportDetailPage extends AbstractGuiPage {
             lore.add(text("reports.gui.field.location", report.world(),
                     Long.toString(Math.round(report.x())), Long.toString(Math.round(report.y())), Long.toString(Math.round(report.z()))));
         }
-        return GuiItem.playerHead(Bukkit.getOfflinePlayer(report.targetId()),
+        Optional<PlayerTools> profiles = ctx.services().get(PlayerTools.class);
+        if (profiles.isPresent()) {
+            lore.add(text("reports.gui.detail.open-profile"));
+        }
+        GuiItem head = GuiItem.playerHead(Bukkit.getOfflinePlayer(report.targetId()),
                 Component.text(report.targetName(), NamedTextColor.GOLD), lore);
+        return GuiButton.of(head, click -> profiles.ifPresent(tools -> tools.openProfile(click.viewer(), target)));
     }
 
     private void promptNote(Player viewer, UpdateReportAction.Kind kind) {

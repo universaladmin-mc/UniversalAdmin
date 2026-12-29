@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
@@ -99,7 +100,7 @@ public final class PlayerService {
             Player online = Bukkit.getPlayer(playerId);
             boolean hidden = online != null && viewer != null && !viewer.equals(online) && !viewer.canSee(online);
             if (online != null && !hidden) {
-                future.complete(Optional.of(buildOnlineSnapshot(online)));
+                withStoredFirstJoin(buildOnlineSnapshot(online)).thenAccept(snapshot -> future.complete(Optional.of(snapshot)));
                 return;
             }
             // Of somebody hidden the server itself would say "last seen now".
@@ -107,7 +108,7 @@ public final class PlayerService {
                     ? CompletableFuture.completedFuture(Optional.empty())
                     : scheduler.supplyAsync(() -> buildOfflineSnapshot(playerId));
             known.thenCompose(snapshot -> snapshot.isPresent()
-                    ? CompletableFuture.completedFuture(snapshot)
+                    ? withStoredFirstJoin(snapshot.get()).thenApply(Optional::of)
                     : repository.findById(playerId).thenApply(profile -> profile.map(PlayerService::storedSnapshot)))
                     .whenComplete((snapshot, error) -> {
                 if (error != null) {
@@ -118,6 +119,19 @@ public final class PlayerService {
             });
         });
         return future;
+    }
+
+    /**
+     * Bukkit knows when somebody first joined <em>this</em> server; the
+     * database may know them longer - from another server of the network, or
+     * from before the world was reset. Never fails and never waits long: a
+     * profile without the older date is better than none.
+     */
+    private CompletableFuture<PlayerSnapshot> withStoredFirstJoin(PlayerSnapshot snapshot) {
+        return repository.findById(snapshot.id()).copy().completeOnTimeout(Optional.empty(), 2, TimeUnit.SECONDS)
+                .handle((profile, error) -> error != null ? snapshot : profile.map(PlayerProfile::firstJoin)
+                        .filter(stored -> snapshot.firstJoin() == null || stored.isBefore(snapshot.firstJoin()))
+                        .map(snapshot::withFirstJoin).orElse(snapshot));
     }
 
     private PlayerSnapshot buildOnlineSnapshot(Player player) {
