@@ -24,6 +24,7 @@ import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.permission.PermissionRegistry;
+import dev.universaladmin.schedule.TaskKindRegistry;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingRegistry;
 import dev.universaladmin.settings.SettingsService;
@@ -59,7 +60,7 @@ class ModuleManagerTest {
                 mock(ActionExecutor.class),
                 new GuiRegistry(),
                 new GuiFramework(new GuiSessionManager(), new MaterialIconProvider(Logger.getLogger("ModuleManagerTest"))),
-                new PlayerMenuRegistry(), new StatusToggleRegistry(),
+                new PlayerMenuRegistry(), new StatusToggleRegistry(), new TaskKindRegistry(),
                 new CommandRegistry(),
                 mock(ExtensionManager.class),
                 new PermissionRegistry(),

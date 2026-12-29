@@ -3,12 +3,14 @@ package dev.universaladmin.modules.schedule.jdbc;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.universaladmin.modules.schedule.RunOutcome;
+import dev.universaladmin.core.id.Key;
+import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.schedule.ScheduleMigration;
 import dev.universaladmin.modules.schedule.SchedulePlan;
 import dev.universaladmin.modules.schedule.ScheduledTask;
-import dev.universaladmin.modules.schedule.TaskAction;
 import dev.universaladmin.modules.schedule.TaskState;
+import dev.universaladmin.schedule.TaskOptions;
+import dev.universaladmin.schedule.TaskOutcome;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.MigrationRunner;
@@ -83,7 +85,7 @@ class JdbcScheduleRepositoryTest {
         assertEquals(created, repository.findById(created.id()).join().orElseThrow());
 
         ScheduledTask changed = new ScheduledTask(created.id(), "Wartung", "survival", false, new SchedulePlan.Every(90),
-                new TaskAction.Maintenance(true, false, "Grüße"), "Admin", created.createdAt(), created.updatedAt().plusSeconds(5));
+                Key.core("maintenance"), TaskOptions.NONE.with("reason", "Grüße \"x\"\nzwei").with("kick", false), "Admin", created.createdAt(), created.updatedAt().plusSeconds(5));
         repository.save(changed).join();
         assertEquals(List.of(changed), repository.findAll().join());
 
@@ -95,7 +97,7 @@ class JdbcScheduleRepositoryTest {
     void everyServerHasItsOwnState() {
         Instant planned = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         TaskState lobby = new TaskState(1, "server:lobby", "daily 04:00", planned, null, planned.plusSeconds(1800), planned.minusSeconds(900),
-                RunOutcome.done("schedule.result.restart-started", "04:00"), 2);
+                TaskOutcome.done(MessageKey.of("server.task.restart.started"), "04:00", "Grüße, \"x\""), 2);
         TaskState survival = TaskState.fresh(1, "server:survival");
         repository.saveState(lobby).join();
         repository.saveState(survival).join();
@@ -104,7 +106,7 @@ class JdbcScheduleRepositoryTest {
         assertEquals(List.of(survival), repository.findStates("server:survival").join());
 
         TaskState next = new TaskState(1, "server:lobby", "daily 04:00", planned, planned.plusSeconds(60), null, planned,
-                RunOutcome.failed("schedule.result.error"), 0);
+                TaskOutcome.failed(MessageKey.of("schedule.result.error")), 0);
         repository.saveState(next).join();
         assertEquals(List.of(next), repository.findStates("server:lobby").join());
 
@@ -113,11 +115,22 @@ class JdbcScheduleRepositoryTest {
     }
 
     @Test
-    void aTaskOfANewerVersionIsLeftOut() throws Exception {
+    void aTaskOfAnExtensionThatIsGoneIsKept() {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        ScheduledTask backup = repository.save(new ScheduledTask(0, "Backup", null, true, new SchedulePlan.Every(60),
+                Key.of("my-backup", "world.create"), TaskOptions.NONE.with("world", "world"), "Admin", now, now)).join();
+
+        assertEquals(List.of(backup), repository.findAll().join());
+    }
+
+    @Test
+    void aRowOfANewerVersionIsLeftOut() throws Exception {
         ScheduledTask known = repository.save(task("Restart", null)).join();
         ScheduledTask unknown = repository.save(task("Something new", null)).join();
+        ScheduledTask broken = repository.save(task("Edited by hand", null)).join();
         try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
-            statement.executeUpdate("UPDATE ua_schedule_tasks SET action_type = 'fireworks' WHERE id = " + unknown.id());
+            statement.executeUpdate("UPDATE ua_schedule_tasks SET time_plan = 'lunar 3' WHERE id = " + unknown.id());
+            statement.executeUpdate("UPDATE ua_schedule_tasks SET task_options = 'not json' WHERE id = " + broken.id());
         }
 
         assertEquals(List.of(known), repository.findAll().join());
@@ -126,6 +139,6 @@ class JdbcScheduleRepositoryTest {
     private static ScheduledTask task(String name, String server) {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         return new ScheduledTask(0, name, server, true, new SchedulePlan.Daily(List.of(LocalTime.of(4, 0))),
-                new TaskAction.Shutdown(true, List.of(900, 60)), "Admin", now, now);
+                Key.core("restart"), TaskOptions.NONE.with("warnings", "15m, 1m"), "Admin", now, now);
     }
 }

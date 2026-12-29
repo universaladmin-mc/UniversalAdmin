@@ -1,77 +1,74 @@
 package dev.universaladmin.modules.schedule.gui;
 
+import dev.universaladmin.core.id.Key;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.schedule.SchedulePermissions;
 import dev.universaladmin.modules.schedule.SchedulePlan;
-import dev.universaladmin.modules.schedule.TaskAction;
 import dev.universaladmin.modules.schedule.TaskDraft;
-import dev.universaladmin.modules.schedule.TaskKind;
+import dev.universaladmin.schedule.TaskKind;
+import dev.universaladmin.schedule.TaskOptions;
 import java.time.LocalTime;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.bukkit.entity.Player;
 
 /**
  * What most servers plan first, ready to be confirmed: the forms open filled
- * in, texts in the language of whoever creates it. Texts are
+ * in with the usual options of the kind. Texts are
  * {@code schedule.suggestion.<id>.*}.
  */
 enum Suggestion {
 
-    RESTART(TaskKind.RESTART) {
+    RESTART("restart", new SchedulePlan.Daily(List.of(LocalTime.of(4, 0)))),
+    TIPS("announcement", new SchedulePlan.Every(20)) {
+        /** With texts, in the language of whoever creates it. */
         @Override
-        TaskDraft draft(MessageService messages) {
-            return new TaskDraft(name(messages), null, new SchedulePlan.Daily(List.of(LocalTime.of(4, 0))),
-                    new TaskAction.Shutdown(true, TaskForms.DEFAULT_WARNINGS));
+        TaskOptions options(TaskKind kind, MessageService messages) {
+            return kind.usual().with("texts", IntStream.rangeClosed(1, 3)
+                    .mapToObj(number -> messages.get(MessageKey.of("schedule.suggestion.tips.text." + number)))
+                    .collect(Collectors.joining("\n")));
         }
     },
-    TIPS(TaskKind.ANNOUNCEMENT) {
-        @Override
-        TaskDraft draft(MessageService messages) {
-            List<String> tips = IntStream.rangeClosed(1, 3)
-                    .mapToObj(number -> messages.get(MessageKey.of("schedule.suggestion.tips.text." + number))).toList();
-            return new TaskDraft(name(messages), null, new SchedulePlan.Every(20),
-                    new TaskAction.Announcement(TaskAction.Channel.CHAT, tips, TaskAction.Order.IN_TURN, 1, null));
-        }
-    },
-    LAG(TaskKind.CLEAR_ENTITIES) {
-        @Override
-        TaskDraft draft(MessageService messages) {
-            return new TaskDraft(name(messages), null, new SchedulePlan.Every(60),
-                    new TaskAction.ClearEntities(TaskAction.EntityGroup.ITEMS, null, TaskForms.DEFAULT_CLEAR_WARNING));
-        }
-    };
+    LAG("clear-entities", new SchedulePlan.Every(60));
 
-    private final TaskKind kind;
+    private final Key kind;
+    private final SchedulePlan plan;
 
-    Suggestion(TaskKind kind) {
-        this.kind = kind;
+    Suggestion(String kind, SchedulePlan plan) {
+        this.kind = Key.core(kind);
+        this.plan = plan;
     }
 
-    abstract TaskDraft draft(MessageService messages);
+    TaskOptions options(TaskKind kind, MessageService messages) {
+        return kind.usual();
+    }
 
     private String key() {
         return "schedule.suggestion." + name().toLowerCase(Locale.ROOT);
     }
 
-    String name(MessageService messages) {
-        return messages.get(MessageKey.of(key() + ".name"));
-    }
-
     /** Those the viewer could create here. */
     static List<GuiButton> buttons(ScheduleGui gui, Player viewer) {
-        return Arrays.stream(values())
-                .filter(suggestion -> gui.rules().exists(suggestion.kind) && gui.mayUse(viewer, suggestion.kind))
-                .map(suggestion -> new GuiButton(GuiItem.of(suggestion.kind.icon(),
-                        gui.text("schedule.gui.suggestion", suggestion.name(gui.messages())),
-                        List.of(gui.text(suggestion.key() + ".description"), gui.text("schedule.gui.suggestion-hint"))),
-                        SchedulePermissions.MANAGE,
-                        ctx -> new TaskForms(gui, ctx.viewer()).create(suggestion.draft(gui.messages()))))
-                .toList();
+        List<GuiButton> buttons = new ArrayList<>();
+        for (Suggestion suggestion : values()) {
+            gui.rules().kind(suggestion.kind).filter(kind -> kind.unavailable().isEmpty() && gui.mayUse(viewer, kind))
+                    .ifPresent(kind -> buttons.add(suggestion.button(gui, kind)));
+        }
+        return buttons;
+    }
+
+    private GuiButton button(ScheduleGui gui, TaskKind offered) {
+        MessageService messages = gui.messages();
+        String name = messages.get(MessageKey.of(key() + ".name"));
+        return new GuiButton(GuiItem.of(offered.icon(), gui.text("schedule.gui.suggestion", name),
+                List.of(gui.text(key() + ".description"), gui.text("schedule.gui.suggestion-hint"))),
+                SchedulePermissions.MANAGE,
+                ctx -> new TaskForms(gui, ctx.viewer()).create(new TaskDraft(name, null, plan, kind, options(offered, messages))));
     }
 }

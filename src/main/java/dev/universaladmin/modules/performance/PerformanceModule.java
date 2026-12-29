@@ -21,6 +21,7 @@ import dev.universaladmin.modules.performance.gui.PerformanceEntityOverviewPage;
 import dev.universaladmin.modules.performance.gui.PerformanceGuiContext;
 import dev.universaladmin.modules.performance.gui.PerformanceHomePage;
 import dev.universaladmin.modules.performance.gui.PerformanceWorldsPage;
+import dev.universaladmin.modules.performance.task.ClearEntitiesTask;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
@@ -85,6 +86,8 @@ public final class PerformanceModule implements Module {
         registerActions(context.platform().actions(), scheduler, settings, context.logger(), samplingService::sample);
         registerGui(context, samplingService);
         PerformanceCommands.all(samplingService).forEach(context::registerCommand);
+        context.registerTaskKind(new ClearEntitiesTask(
+                context.platform().messages(), plugin, context.resources(), context.platform().notifications(), context.logger()));
     }
 
     private void scheduleSampling(

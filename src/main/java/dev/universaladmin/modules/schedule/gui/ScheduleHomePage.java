@@ -102,7 +102,7 @@ public final class ScheduleHomePage extends AbstractGuiPage {
             lore.add(text(task.task().enabled() ? "schedule.gui.click-off" : "schedule.gui.click-on"));
         }
         Component name = text(task.task().enabled() ? "schedule.gui.entry-on" : "schedule.gui.entry-off", task.task().name());
-        Material icon = task.task().enabled() ? task.task().action().kind().icon() : Material.GRAY_DYE;
+        Material icon = task.kind() == null ? Material.BARRIER : task.task().enabled() ? task.kind().icon() : Material.GRAY_DYE;
         return new GuiButton(GuiItem.of(icon, name, lore), SchedulePermissions.VIEW, ctx -> click(ctx, task, manage));
     }
 

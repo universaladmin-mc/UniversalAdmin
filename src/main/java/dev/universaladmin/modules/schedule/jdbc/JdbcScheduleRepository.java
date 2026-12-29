@@ -1,14 +1,19 @@
 package dev.universaladmin.modules.schedule.jdbc;
 
-import dev.universaladmin.modules.schedule.RunOutcome;
+import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
+import com.google.gson.reflect.TypeToken;
+import dev.universaladmin.core.id.Key;
+import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.schedule.SchedulePlan;
 import dev.universaladmin.modules.schedule.ScheduleRepository;
 import dev.universaladmin.modules.schedule.ScheduledTask;
-import dev.universaladmin.modules.schedule.TaskActionCodec;
-import dev.universaladmin.modules.schedule.TaskKind;
 import dev.universaladmin.modules.schedule.TaskState;
+import dev.universaladmin.schedule.TaskOptions;
+import dev.universaladmin.schedule.TaskOutcome;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.storage.StorageException;
+import java.lang.reflect.Type;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -19,6 +24,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
@@ -28,10 +34,13 @@ import javax.sql.DataSource;
 /** JDBC {@link ScheduleRepository} over {@code ua_schedule_tasks} and {@code ua_schedule_state}. */
 public final class JdbcScheduleRepository implements ScheduleRepository {
 
+    private static final Gson GSON = new Gson();
+    private static final Type VALUES = new TypeToken<Map<String, String>>() { }.getType();
+    private static final Type PARTS = new TypeToken<List<String>>() { }.getType();
     private static final String TASK_COLUMNS =
-            "name, server, enabled, time_plan, action_type, action_data, created_by, created_at, updated_at";
+            "name, server, enabled, time_plan, task_kind, task_options, created_by, created_at, updated_at";
     private static final String STATE_COLUMNS =
-            "task_id, server_key, time_plan, last_planned, skip_until, deferred_until, last_run, last_status, last_result, rotation";
+            "task_id, server_key, time_plan, last_planned, skip_until, deferred_until, last_run, last_status, last_result, task_memory";
 
     private final DataSource dataSource;
     private final TaskScheduler scheduler;
@@ -132,8 +141,8 @@ public final class JdbcScheduleRepository implements ScheduleRepository {
                 setInstant(statement, 6, state.deferredUntil());
                 setInstant(statement, 7, state.lastRun());
                 statement.setString(8, state.outcome() == null ? null : state.outcome().status().id());
-                statement.setString(9, state.outcome() == null ? null : state.outcome().encode());
-                statement.setInt(10, state.rotation());
+                statement.setString(9, state.outcome() == null ? null : encode(state.outcome()));
+                statement.setInt(10, state.memory());
                 statement.executeUpdate();
             } catch (SQLException e) {
                 throw new StorageException("Failed to save the state of the scheduled task " + state.taskId(), e);
@@ -148,14 +157,14 @@ public final class JdbcScheduleRepository implements ScheduleRepository {
                     ON CONFLICT (task_id, server_key) DO UPDATE SET time_plan = excluded.time_plan,
                         last_planned = excluded.last_planned, skip_until = excluded.skip_until,
                         deferred_until = excluded.deferred_until, last_run = excluded.last_run,
-                        last_status = excluded.last_status, last_result = excluded.last_result, rotation = excluded.rotation
+                        last_status = excluded.last_status, last_result = excluded.last_result, task_memory = excluded.task_memory
                     """;
         }
         return insert + """
                 ON DUPLICATE KEY UPDATE time_plan = VALUES(time_plan),
                     last_planned = VALUES(last_planned), skip_until = VALUES(skip_until),
                     deferred_until = VALUES(deferred_until), last_run = VALUES(last_run),
-                    last_status = VALUES(last_status), last_result = VALUES(last_result), rotation = VALUES(rotation)
+                    last_status = VALUES(last_status), last_result = VALUES(last_result), task_memory = VALUES(task_memory)
                 """;
     }
 
@@ -176,7 +185,7 @@ public final class JdbcScheduleRepository implements ScheduleRepository {
 
     private static ScheduledTask update(Connection connection, ScheduledTask task) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
-                UPDATE ua_schedule_tasks SET name = ?, server = ?, enabled = ?, time_plan = ?, action_type = ?, action_data = ?,
+                UPDATE ua_schedule_tasks SET name = ?, server = ?, enabled = ?, time_plan = ?, task_kind = ?, task_options = ?,
                     created_by = ?, created_at = ?, updated_at = ?
                 WHERE id = ?
                 """)) {
@@ -192,22 +201,24 @@ public final class JdbcScheduleRepository implements ScheduleRepository {
         statement.setString(2, task.server());
         statement.setBoolean(3, task.enabled());
         statement.setString(4, task.plan().encode());
-        statement.setString(5, task.action().kind().id());
-        statement.setString(6, TaskActionCodec.encode(task.action()));
+        statement.setString(5, task.kind().toString());
+        statement.setString(6, GSON.toJson(task.options().values()));
         statement.setString(7, task.createdBy());
         statement.setLong(8, task.createdAt().toEpochMilli());
         statement.setLong(9, task.updatedAt().toEpochMilli());
     }
 
-    /** Empty for a row this version cannot read (written by a newer one) - the other tasks still run. */
+    /**
+     * Empty for a row this version cannot read (written by a newer one) - the
+     * other tasks still run. A kind nobody offers is no such case: the
+     * extension may come back.
+     */
     private Optional<ScheduledTask> mapTask(ResultSet resultSet) throws SQLException {
         long id = resultSet.getLong("id");
-        String type = resultSet.getString("action_type");
         try {
-            TaskKind kind = TaskKind.byId(type).orElseThrow(() -> new IllegalArgumentException("Unknown action type " + type));
             return Optional.of(new ScheduledTask(id, resultSet.getString("name"), resultSet.getString("server"),
                     resultSet.getBoolean("enabled"), SchedulePlan.parse(resultSet.getString("time_plan")),
-                    TaskActionCodec.decode(kind, resultSet.getString("action_data")), resultSet.getString("created_by"),
+                    kind(resultSet.getString("task_kind")), options(resultSet.getString("task_options")), resultSet.getString("created_by"),
                     Instant.ofEpochMilli(resultSet.getLong("created_at")), Instant.ofEpochMilli(resultSet.getLong("updated_at"))));
         } catch (IllegalArgumentException e) {
             logger.log(Level.WARNING, e, () -> "Scheduled task #" + id + " cannot be read and is left out: " + e.getMessage());
@@ -215,19 +226,49 @@ public final class JdbcScheduleRepository implements ScheduleRepository {
         }
     }
 
+    private static Key kind(String id) {
+        int colon = id.indexOf(':');
+        if (colon < 0) {
+            throw new IllegalArgumentException("Not a kind of task: " + id);
+        }
+        return Key.of(id.substring(0, colon), id.substring(colon + 1));
+    }
+
+    private static TaskOptions options(String json) {
+        try {
+            Map<String, String> values = GSON.fromJson(json, VALUES);
+            return values == null ? TaskOptions.NONE : new TaskOptions(values);
+        } catch (JsonParseException e) {
+            throw new IllegalArgumentException("Not the options of a task: " + json, e);
+        }
+    }
+
     private static TaskState mapState(ResultSet resultSet) throws SQLException {
         return new TaskState(resultSet.getLong("task_id"), resultSet.getString("server_key"), resultSet.getString("time_plan"),
                 instant(resultSet, "last_planned"), instant(resultSet, "skip_until"), instant(resultSet, "deferred_until"),
-                instant(resultSet, "last_run"), outcome(resultSet), resultSet.getInt("rotation"));
+                instant(resultSet, "last_run"), outcome(resultSet), resultSet.getInt("task_memory"));
     }
 
-    private static RunOutcome outcome(ResultSet resultSet) throws SQLException {
+    /** The text key and its values: read later in the language of whoever looks. */
+    private static String encode(TaskOutcome outcome) {
+        List<String> parts = new ArrayList<>();
+        parts.add(outcome.key().value());
+        parts.addAll(outcome.args());
+        return GSON.toJson(parts);
+    }
+
+    private static TaskOutcome outcome(ResultSet resultSet) throws SQLException {
         String status = resultSet.getString("last_status");
         String result = resultSet.getString("last_result");
+        if (status == null || result == null) {
+            return null;
+        }
         try {
-            return status == null || result == null ? null
-                    : RunOutcome.decode(RunOutcome.Status.valueOf(status.toUpperCase(Locale.ROOT)), result);
-        } catch (IllegalArgumentException e) {
+            List<String> parts = GSON.fromJson(result, PARTS);
+            return new TaskOutcome(TaskOutcome.Status.valueOf(status.toUpperCase(Locale.ROOT)),
+                    MessageKey.of(parts.getFirst()), parts.subList(1, parts.size()));
+        } catch (RuntimeException e) {
+            // Only what happened last is lost, and the next run says it anew.
             return null;
         }
     }

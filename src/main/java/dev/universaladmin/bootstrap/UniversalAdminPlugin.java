@@ -69,6 +69,7 @@ import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.permission.PermissionDefinition;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.permission.PermissionRegistry;
+import dev.universaladmin.schedule.TaskKindRegistry;
 import dev.universaladmin.scheduler.PaperTaskScheduler;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
@@ -346,7 +347,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         UniversalAdmin platform = new UniversalAdminPlatform(
                 this, getPluginMeta().getVersion(), startedAt, getLogger(), settingRegistry, settingsService,
                 scheduler, storage, services, actions, actionExecutor, guiPages, guiFramework, new PlayerMenuRegistry(), statusToggles,
-                new CommandRegistry(), extensions, permissions, moduleRegistry, auditService, messages, notifications, network);
+                new TaskKindRegistry(), new CommandRegistry(), extensions, permissions, moduleRegistry, auditService, messages, notifications, network);
 
         // First of two runPending() calls (see the second one in onEnable(),
         // after moduleManager.enableAll()): this one only covers the two

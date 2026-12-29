@@ -7,7 +7,6 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ValidationError;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
-import dev.universaladmin.modules.schedule.RunOutcome;
 import dev.universaladmin.modules.schedule.SchedulePlan;
 import dev.universaladmin.modules.schedule.ScheduleService;
 import dev.universaladmin.modules.schedule.ScheduleTexts;
@@ -15,6 +14,8 @@ import dev.universaladmin.modules.schedule.ScheduledTask;
 import dev.universaladmin.modules.schedule.TaskDraft;
 import dev.universaladmin.modules.schedule.TaskRules;
 import dev.universaladmin.modules.schedule.TaskView;
+import dev.universaladmin.schedule.TaskKind;
+import dev.universaladmin.schedule.TaskOutcome;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Duration;
 import java.time.Instant;
@@ -115,10 +116,14 @@ public final class ScheduleActions {
 
         /** @param before the plan so far, or {@code null}: a one-time task that is over can still be renamed */
         protected final Optional<ValidationError> check(ActionContext context, TaskDraft draft, long id, SchedulePlan before) {
-            return rules.checkUse(draft.action(), context.actor()::hasPermission)
-                    .or(() -> rules.checkAction(draft.name(), draft.action()))
+            Optional<ValidationError> refusal = rules.checkUse(draft.kind(), draft.options(), context.actor()::hasPermission);
+            Optional<TaskKind> kind = rules.kind(draft.kind());
+            if (refusal.isPresent() || kind.isEmpty()) {
+                return refusal;
+            }
+            return rules.checkTask(draft.name(), kind.get(), draft.options())
                     .or(() -> draft.plan() instanceof SchedulePlan.Once && draft.plan().equals(before) ? Optional.empty()
-                            : rules.checkPlan(draft.plan(), draft.action(), schedule.now(), schedule.zone()))
+                            : rules.checkPlan(draft.plan(), kind.get(), draft.options(), schedule.now(), schedule.zone()))
                     .or(() -> !schedule.nameTaken(draft.name(), id) ? Optional.empty() : Optional.of(ValidationError.of(
                             ActionResult.FailureReason.CONFLICT, MessageKey.of("schedule.error.name-taken"), draft.name())));
         }
@@ -198,7 +203,7 @@ public final class ScheduleActions {
             }
             // Switching off is always possible; switching on is as much as creating it.
             Optional<ValidationError> refusal = !on ? Optional.empty()
-                    : rules.checkUse(found.get().task().action(), context.actor()::hasPermission);
+                    : rules.checkUse(found.get().task().kind(), found.get().task().options(), context.actor()::hasPermission);
             if (refusal.isPresent()) {
                 return refused(refusal.get());
             }
@@ -208,7 +213,7 @@ public final class ScheduleActions {
     }
 
     /** One run - planned ones as the plugin itself, others as whoever pressed "run now". */
-    public static final class Run extends ScheduleAction<RunInput, RunOutcome> {
+    public static final class Run extends ScheduleAction<RunInput, TaskOutcome> {
 
         private final TaskRules rules;
 
@@ -218,7 +223,7 @@ public final class ScheduleActions {
         }
 
         @Override
-        protected CompletableFuture<ActionResult<RunOutcome>> onMainThread(ActionContext context, RunInput input) {
+        protected CompletableFuture<ActionResult<TaskOutcome>> onMainThread(ActionContext context, RunInput input) {
             Optional<TaskView> found = schedule.task(input.id());
             if (found.isEmpty()) {
                 return unknown(input.id());
@@ -227,14 +232,14 @@ public final class ScheduleActions {
                 Optional<ValidationError> refusal = !found.get().here()
                         ? Optional.of(ValidationError.of(ActionResult.FailureReason.CONFLICT,
                                 MessageKey.of("schedule.error.other-server"), found.get().task().server()))
-                        : rules.checkUse(found.get().task().action(), context.actor()::hasPermission);
+                        : rules.checkUse(found.get().task().kind(), found.get().task().options(), context.actor()::hasPermission);
                 if (refusal.isPresent()) {
                     return refused(refusal.get());
                 }
             }
-            return schedule.run(input.id(), input.remaining()).thenApply(outcome -> outcome.status() == RunOutcome.Status.FAILED
-                    ? ActionResult.failure(ActionResult.FailureReason.CONFLICT, outcome.messageKey(), outcome.messageArgs())
-                    : ActionResult.success(outcome, outcome.messageKey(), outcome.messageArgs()));
+            return schedule.run(input.id(), input.remaining()).thenApply(outcome -> outcome.status() == TaskOutcome.Status.FAILED
+                    ? ActionResult.failure(ActionResult.FailureReason.CONFLICT, outcome.key(), outcome.args().toArray())
+                    : ActionResult.success(outcome, outcome.key(), outcome.args().toArray()));
         }
     }
 

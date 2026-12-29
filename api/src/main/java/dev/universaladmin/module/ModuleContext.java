@@ -9,6 +9,7 @@ import dev.universaladmin.gui.GuiPage;
 import dev.universaladmin.gui.PlayerMenuEntry;
 import dev.universaladmin.gui.StatusToggle;
 import dev.universaladmin.permission.PermissionDefinition;
+import dev.universaladmin.schedule.TaskKind;
 import dev.universaladmin.settings.SettingDefinition;
 import dev.universaladmin.storage.Migration;
 import java.util.logging.Logger;
@@ -68,6 +69,12 @@ public record ModuleContext(ModuleId moduleId, UniversalAdmin platform, Logger l
     public void registerStatusToggle(StatusToggle toggle) {
         platform.statusToggles().register(toggle);
         resources.closeable(() -> platform.statusToggles().unregister(toggle.id()));
+    }
+
+    /** Adds something the server can do at a fixed time to the schedule. @since 2.0 */
+    public void registerTaskKind(TaskKind kind) {
+        platform.taskKinds().register(kind);
+        resources.closeable(() -> platform.taskKinds().unregister(kind.id()));
     }
 
     /**

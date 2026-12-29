@@ -10,8 +10,16 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.core.id.Key;
 import dev.universaladmin.localization.LocaleScope;
+import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.schedule.TaskKind;
+import dev.universaladmin.schedule.TaskKindRegistry;
+import dev.universaladmin.schedule.TaskOptions;
+import dev.universaladmin.schedule.TaskOutcome;
+import dev.universaladmin.schedule.TaskRun;
+import dev.universaladmin.schedule.TaskStart;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Clock;
 import java.time.Duration;
@@ -27,19 +35,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.bukkit.Material;
 import org.junit.jupiter.api.Test;
 
 /** The schedule against a clock the test turns: when runs begin, and that each of them happens exactly once. */
 class ScheduleServiceTest {
 
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
-    private static final TaskAction MESSAGE =
-            new TaskAction.Announcement(TaskAction.Channel.CHAT, List.of("a", "b"), TaskAction.Order.IN_TURN, 1, null);
-    private static final TaskAction RESTART = new TaskAction.Shutdown(true, List.of(900, 300, 60, 10));
+    private static final What MESSAGE = new What("message", 0);
+    private static final What RESTART = new What("restart", 900);
+    private static final What RESTART_AT_ONCE = new What("restart", 0);
 
     private final TestClock clock = new TestClock(berlin("2026-06-10T12:00:30"));
     private final Repository repository = new Repository();
@@ -65,8 +73,8 @@ class ScheduleServiceTest {
         Server restarted = new Server("local");
         restarted.pass(Duration.ofMinutes(2));
 
-        assertEquals(List.of(-1, 0, 1), server.operations.starts.stream().map(Start::rotation).toList());
-        assertEquals(List.of(2, 3), restarted.operations.starts.stream().map(Start::rotation).toList());
+        assertEquals(List.of(-1, 0, 1), server.operations.starts.stream().map(Start::memory).toList());
+        assertEquals(List.of(2, 3), restarted.operations.starts.stream().map(Start::memory).toList());
     }
 
     @Test
@@ -155,7 +163,7 @@ class ScheduleServiceTest {
         server.pass(Duration.ofMinutes(1));
 
         assertEquals(0, server.operations.starts.size());
-        assertEquals("schedule.result.missed", server.only().state().outcome().key());
+        assertEquals("schedule.result.missed", server.only().state().outcome().key().value());
         assertTrue(server.only().over());
     }
 
@@ -177,7 +185,7 @@ class ScheduleServiceTest {
     void aClockSetBackDoesNotRepeatTheRestartNorSilenceTheTips() {
         clock.set("2026-06-10T03:59:50");
         Server server = new Server("local");
-        server.create("Restart", daily("04:00"), new TaskAction.Shutdown(true, List.of()));
+        server.create("Restart", daily("04:00"), RESTART_AT_ONCE);
         server.create("Tips", new SchedulePlan.Every(5), MESSAGE);
         server.pass(Duration.ofSeconds(20));
         assertEquals(2, server.operations.starts.size());
@@ -206,7 +214,7 @@ class ScheduleServiceTest {
     @Test
     void aFrozenServerRunsATaskLateButNotTwice() {
         Server server = new Server("local");
-        server.create("Restart", daily("12:30"), new TaskAction.Shutdown(true, List.of()));
+        server.create("Restart", daily("12:30"), RESTART_AT_ONCE);
         server.pass(Duration.ofMinutes(29));
 
         clock.set("2026-06-10T12:30:45");
@@ -254,7 +262,7 @@ class ScheduleServiceTest {
         assertEquals(List.of(Optional.empty()), server.operations.cancelled);
         assertEquals(1, server.operations.starts.size());
         assertFalse(server.only().countingDown());
-        assertEquals("schedule.result.called-off", server.only().state().outcome().key());
+        assertEquals("schedule.result.called-off", server.only().state().outcome().key().value());
         assertEquals(berlin("2026-06-11T20:00"), server.only().next());
     }
 
@@ -266,7 +274,7 @@ class ScheduleServiceTest {
         server.pass(Duration.ofMinutes(5));
 
         assertEquals(Optional.of(berlin("2026-06-10T05:00")), server.service.postpone(id, Duration.ofHours(1), "Admin"));
-        assertEquals(List.of(Optional.of(berlin("2026-06-10T05:00"))), server.operations.cancelled);
+        assertEquals(List.of(Optional.of(LocalTime.of(5, 0))), server.operations.cancelled);
         assertTrue(server.only().postponed());
 
         Server restarted = new Server("local");
@@ -284,10 +292,10 @@ class ScheduleServiceTest {
         long id = server.create("Restart", daily("20:00"), RESTART);
         server.pass(Duration.ofMinutes(5));
 
-        server.service.edit(id, new TaskDraft("Evening restart", null, daily("20:00"), RESTART)).join();
+        server.service.edit(id, RESTART.draft("Evening restart", null, daily("20:00"))).join();
         assertTrue(server.only().countingDown());
 
-        server.service.edit(id, new TaskDraft("Evening restart", null, daily("21:00"), RESTART)).join();
+        server.service.edit(id, RESTART.draft("Evening restart", null, daily("21:00"))).join();
         assertFalse(server.only().countingDown());
         assertEquals(berlin("2026-06-10T21:00"), server.only().next());
     }
@@ -316,7 +324,7 @@ class ScheduleServiceTest {
 
         assertEquals(Duration.ofMinutes(15), server.operations.starts.getFirst().remaining());
         assertEquals(berlin("2026-06-10T20:00"), server.only().next());
-        assertEquals("schedule.error.already-running", server.service.run(id, null).join().key());
+        assertEquals("schedule.error.already-running", server.service.run(id, null).join().key().value());
     }
 
     @Test
@@ -340,10 +348,10 @@ class ScheduleServiceTest {
         server.pass(Duration.ofMinutes(1));
 
         // /admin server cancel
-        server.operations.later.accept(RunOutcome.skipped("schedule.result.countdown-cancelled"));
+        server.operations.last.finished(TaskOutcome.skipped(MessageKey.of("server.task.countdown-cancelled")));
 
         assertFalse(server.only().countingDown());
-        assertEquals("schedule.result.countdown-cancelled", server.only().state().outcome().key());
+        assertEquals("server.task.countdown-cancelled", server.only().state().outcome().key().value());
     }
 
     @Test
@@ -366,13 +374,13 @@ class ScheduleServiceTest {
     @Test
     void aTaskThatThrowsDoesNotStopTheOthers() {
         Server server = new Server("local");
-        server.create("Broken", new SchedulePlan.Every(1), new TaskAction.Commands(List.of("boom")));
+        server.create("Broken", new SchedulePlan.Every(1), new What("broken", 0));
         server.create("Tips", new SchedulePlan.Every(1), MESSAGE);
 
         server.pass(Duration.ofMinutes(3));
 
         assertEquals(3, server.operations.count("Tips"));
-        assertEquals(RunOutcome.Status.FAILED, server.task("Broken").state().outcome().status());
+        assertEquals(TaskOutcome.Status.FAILED, server.task("Broken").state().outcome().status());
         assertEquals(berlin("2026-06-10T12:04"), server.task("Broken").next());
     }
 
@@ -380,19 +388,67 @@ class ScheduleServiceTest {
     void aRunWithoutAnyoneToSeeItIsSkippedAndStoredOnce() {
         Server server = new Server("local");
         server.create("Tips", new SchedulePlan.Every(1), MESSAGE);
-        server.operations.skip = Optional.of(RunOutcome.skipped("schedule.result.nobody-online"));
+        server.operations.skip = Optional.of(TaskOutcome.skipped(MessageKey.of("server.task.announcement.nobody-online")));
         int before = repository.stateWrites;
 
         server.pass(Duration.ofMinutes(10));
 
         assertEquals(0, server.operations.starts.size());
         assertEquals(1, repository.stateWrites - before);
-        assertEquals("schedule.result.nobody-online", server.only().state().outcome().key());
+        assertEquals("server.task.announcement.nobody-online", server.only().state().outcome().key().value());
+    }
+
+    @Test
+    void aTaskWhoseKindIsGoneWaitsUntilItIsBack() {
+        Server server = new Server("local");
+        long id = server.create("Backup", new SchedulePlan.Every(1), MESSAGE);
+        TaskKind backup = server.operations.kinds.get(MESSAGE.draft("", null, null).kind()).orElseThrow();
+        server.operations.kinds.unregister(backup.id());
+        server.pass(Duration.ofMinutes(3));
+
+        assertEquals(0, server.operations.starts.size());
+        assertNull(server.only().kind());
+        assertNull(server.only().next());
+        assertFalse(server.only().over());
+        assertEquals("schedule.error.kind-unknown", server.service.run(id, null).join().key().value());
+
+        server.operations.kinds.register(backup);
+        server.pass(Duration.ofMinutes(3));
+
+        assertEquals(3, server.operations.starts.size());
+    }
+
+    @Test
+    void aKindThatGoesDuringItsCountdownCallsItOff() {
+        clock.set("2026-06-10T19:44:59");
+        Server server = new Server("local");
+        server.create("Restart", daily("20:00"), RESTART);
+        server.pass(Duration.ofMinutes(1));
+
+        server.operations.kinds.unregister(Key.of("test", "restart"));
+        server.pass(Duration.ofMinutes(1));
+
+        assertEquals(List.of(Optional.empty()), server.operations.cancelled);
+        assertFalse(server.only().countingDown());
+        assertEquals("schedule.result.kind-gone", server.only().state().outcome().key().value());
+    }
+
+    @Test
+    void aRunKnowsItsTimeAndTellsStaff() {
+        clock.set("2026-06-10T19:44:59");
+        Server server = new Server("local");
+        server.create("Restart", daily("20:00"), RESTART);
+        server.pass(Duration.ofMinutes(1));
+
+        server.operations.last.tellStaff(Duration.ofMinutes(5));
+
+        assertEquals(LocalTime.of(20, 0), server.operations.last.at());
+        verify(server.operations.host).tellStaff(server.only().task(), LocalTime.of(20, 0), Duration.ofMinutes(5));
     }
 
     @Test
     void nothingRunsBeforeTheTasksAreLoaded() {
-        ScheduleService service = new ScheduleService(repository, new Operations(), network("local", false), INLINE, clock, () -> BERLIN, LOGGER);
+        ScheduleService service = new ScheduleService(repository, new TaskKindRegistry(), mock(TaskHost.class), network("local", false), INLINE, clock, () -> BERLIN, LOGGER);
 
         service.tick();
 
@@ -420,7 +476,7 @@ class ScheduleServiceTest {
     @Test
     void aTaskOfOneServerRunsOnlyThere() {
         Server lobby = new Server("lobby", true);
-        lobby.service.create(new TaskDraft("Restart", "survival", daily("20:00"), RESTART), "Admin").join();
+        lobby.service.create(RESTART.draft("Restart", "survival", daily("20:00")), "Admin").join();
         Server survival = new Server("survival", true);
 
         assertNull(lobby.only().next());
@@ -440,7 +496,7 @@ class ScheduleServiceTest {
         survival.service.onNetworkChange();
 
         assertFalse(survival.only().task().enabled());
-        assertEquals(1, survival.only().state().rotation());
+        assertEquals(1, survival.only().state().memory());
 
         lobby.service.delete(id).join();
         survival.service.onNetworkChange();
@@ -462,12 +518,12 @@ class ScheduleServiceTest {
 
         private Server(String name, boolean inNetwork) {
             this.network = network(name, inNetwork);
-            this.service = new ScheduleService(repository, operations, network, INLINE, clock, () -> zone, LOGGER);
+            this.service = new ScheduleService(repository, operations.kinds, operations.host, network, INLINE, clock, () -> zone, LOGGER);
             service.reload().join();
         }
 
-        private long create(String name, SchedulePlan plan, TaskAction action) {
-            return service.create(new TaskDraft(name, null, plan, action), "Admin").join().id();
+        private long create(String name, SchedulePlan plan, What what) {
+            return service.create(what.draft(name, null, plan), "Admin").join().id();
         }
 
         private void pass(Duration time) {
@@ -487,40 +543,98 @@ class ScheduleServiceTest {
         }
     }
 
-    private record Start(String task, Instant at, Duration remaining, int rotation) {
+    /** A kind of task of this test, and its only option: how long before the time it begins. */
+    private record What(String kind, int leadSeconds) {
+
+        private TaskDraft draft(String name, String server, SchedulePlan plan) {
+            return new TaskDraft(name, server, plan, Key.of("test", kind), TaskOptions.NONE.with("lead", leadSeconds));
+        }
     }
 
-    private final class Operations implements TaskOperations {
+    private record Start(String task, Instant at, Duration remaining, int memory) {
+    }
 
+    /** What the tasks of one server did. */
+    private final class Operations {
+
+        private final TaskKindRegistry kinds = new TaskKindRegistry();
+        private final TaskHost host = mock(TaskHost.class);
         private final List<Start> starts = new ArrayList<>();
-        private final List<Optional<Instant>> cancelled = new ArrayList<>();
+        private final List<Optional<LocalTime>> cancelled = new ArrayList<>();
         private final List<String> languages = new ArrayList<>();
-        private Optional<RunOutcome> skip = Optional.empty();
-        private Consumer<RunOutcome> later;
+        private Optional<TaskOutcome> skip = Optional.empty();
+        private TaskStart last;
 
-        @Override
-        public Optional<RunOutcome> skipReason(TaskAction action) {
-            return skip;
-        }
-
-        @Override
-        public Started start(ScheduledTask task, int rotation, Duration remaining, Consumer<RunOutcome> later) {
-            if (task.action() instanceof TaskAction.Commands) {
-                throw new IllegalStateException("boom");
+        private Operations() {
+            for (String kind : List.of("message", "restart", "broken")) {
+                kinds.register(new Kind(kind, this));
             }
-            languages.add(LocaleScope.current());
-            starts.add(new Start(task.name(), clock.instant(), remaining, rotation));
-            this.later = later;
-            boolean countdown = !remaining.isZero();
-            return new Started(CompletableFuture.completedFuture(RunOutcome.done("done")), rotation + 1,
-                    countdown ? movedTo -> {
-                        languages.add(LocaleScope.current());
-                        cancelled.add(Optional.ofNullable(movedTo));
-                    } : null);
         }
 
         private long count(String task) {
             return starts.stream().filter(start -> start.task().equals(task)).count();
+        }
+    }
+
+    private final class Kind implements TaskKind {
+
+        private final Key id;
+        private final Operations operations;
+
+        private Kind(String name, Operations operations) {
+            this.id = Key.of("test", name);
+            this.operations = operations;
+        }
+
+        @Override
+        public Key id() {
+            return id;
+        }
+
+        @Override
+        public MessageKey name() {
+            return MessageKey.of("test." + id.name());
+        }
+
+        @Override
+        public MessageKey description() {
+            return name();
+        }
+
+        @Override
+        public Material icon() {
+            return Material.CLOCK;
+        }
+
+        @Override
+        public String summary(TaskOptions options) {
+            return id.name();
+        }
+
+        @Override
+        public Duration lead(TaskOptions options) {
+            return Duration.ofSeconds(options.number("lead", 0));
+        }
+
+        @Override
+        public Optional<TaskOutcome> skip(TaskOptions options) {
+            return operations.skip;
+        }
+
+        @Override
+        public TaskRun start(TaskStart start) {
+            if (id.name().equals("broken")) {
+                throw new IllegalStateException("boom");
+            }
+            operations.last = start;
+            operations.languages.add(LocaleScope.current());
+            operations.starts.add(new Start(start.taskName(), clock.instant(), start.remaining(), start.memory()));
+            start.remember(start.memory() + 1);
+            TaskOutcome done = TaskOutcome.done(MessageKey.of("test.done"));
+            return start.remaining().isZero() ? TaskRun.of(done) : TaskRun.countdown(done, movedTo -> {
+                operations.languages.add(LocaleScope.current());
+                operations.cancelled.add(Optional.ofNullable(movedTo));
+            });
         }
     }
 

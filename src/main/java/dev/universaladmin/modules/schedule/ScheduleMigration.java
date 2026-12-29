@@ -6,15 +6,21 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 /**
- * Creates {@code ua_schedule_tasks} and {@code ua_schedule_state} - version
- * 1032. The state has one row per task and server: a network-wide task is
- * run by every server on its own.
+ * Creates {@code ua_schedule_tasks} and {@code ua_schedule_state}. The state
+ * has one row per task and server: a network-wide task is run by every server
+ * on its own. Numbered on its own from 1, so if it fails, only the schedule
+ * is missing.
  */
 public final class ScheduleMigration implements Migration {
 
     @Override
+    public String namespace() {
+        return ScheduleModule.ID.toString();
+    }
+
+    @Override
     public int version() {
-        return 1032;
+        return 1;
     }
 
     @Override
@@ -34,8 +40,8 @@ public final class ScheduleMigration implements Migration {
                         server VARCHAR(64),
                         enabled BOOLEAN NOT NULL,
                         time_plan VARCHAR(255) NOT NULL,
-                        action_type VARCHAR(32) NOT NULL,
-                        action_data TEXT NOT NULL,
+                        task_kind VARCHAR(128) NOT NULL,
+                        task_options TEXT NOT NULL,
                         created_by VARCHAR(255),
                         created_at BIGINT NOT NULL,
                         updated_at BIGINT NOT NULL
@@ -52,7 +58,7 @@ public final class ScheduleMigration implements Migration {
                         last_run BIGINT,
                         last_status VARCHAR(16),
                         last_result TEXT,
-                        rotation INTEGER NOT NULL,
+                        task_memory INTEGER NOT NULL,
                         PRIMARY KEY (task_id, server_key)
                     )
                     """);

@@ -8,9 +8,8 @@ import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
-import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.schedule.SchedulePermissions;
-import dev.universaladmin.modules.schedule.TaskKind;
+import dev.universaladmin.schedule.TaskKind;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
@@ -38,22 +37,22 @@ final class NewTaskPage extends AbstractGuiPage {
     protected void renderContent(GuiRenderContext context) {
         Player viewer = context.viewer();
         List<GuiButton> kinds = new ArrayList<>();
-        for (TaskKind kind : TaskKind.values()) {
+        for (TaskKind kind : gui.rules().kinds()) {
             if (!gui.mayUse(viewer, kind)) {
                 continue;
             }
-            Component name = text("schedule.gui.kind", messages.get(MessageKey.of(kind.messageKey() + ".name")));
-            Component description = text(kind.messageKey() + ".description");
-            if (gui.rules().exists(kind)) {
-                kinds.add(new GuiButton(GuiItem.of(kind.icon(), name, List.of(description, text("schedule.gui.click-choose"))),
-                        SchedulePermissions.MANAGE, ctx -> new TaskForms(gui, ctx.viewer()).create(kind)));
-            } else {
-                // Shown, not hidden: otherwise nobody finds out that it exists.
-                kinds.add(GuiButton.display(GuiItem.of(Material.BARRIER, name, List.of(description,
-                        text(kind == TaskKind.COMMANDS ? "schedule.gui.kind-commands-off" : "schedule.gui.kind-off")))));
-            }
+            Component name = text("schedule.gui.kind", messages.get(kind.name()));
+            Component description = text(kind.description().value());
+            // Shown, not hidden: otherwise nobody finds out that it exists.
+            kinds.add(kind.unavailable().map(reason -> GuiButton.display(
+                    GuiItem.of(Material.BARRIER, name, List.of(description, text(reason.value())))))
+                    .orElseGet(() -> new GuiButton(
+                            GuiItem.of(kind.icon(), name, List.of(description, text("schedule.gui.click-choose"))),
+                            SchedulePermissions.MANAGE, ctx -> new TaskForms(gui, ctx.viewer()).create(kind))));
         }
-        GuiRows.place(context.view(), viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("schedule.gui.row-kinds"), kinds);
+        Component label = text("schedule.gui.row-kinds");
+        List<GuiButton> more = GuiRows.place(context.view(), viewer, 0, 0, GuiGlass.LIGHT_BLUE, label, kinds);
+        GuiRows.place(context.view(), viewer, 1, 0, GuiGlass.LIGHT_BLUE, label, more);
         GuiRows.place(context.view(), viewer, 2, 0, GuiGlass.LIME, text("schedule.gui.row-suggestions"), Suggestion.buttons(gui, viewer));
         context.view().place(GuiLayout.TOOL_LEFT_1, GuiButton.of(
                 GuiItem.of(Material.CLOCK, text("schedule.gui.all-tasks")), ctx -> gui.openHome(ctx.viewer())), viewer);

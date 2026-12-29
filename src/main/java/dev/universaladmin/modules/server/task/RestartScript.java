@@ -1,4 +1,4 @@
-package dev.universaladmin.modules.schedule;
+package dev.universaladmin.modules.server.task;
 
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;

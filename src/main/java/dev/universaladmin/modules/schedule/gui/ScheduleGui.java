@@ -2,20 +2,20 @@ package dev.universaladmin.modules.schedule.gui;
 
 import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.action.ActionId;
+import dev.universaladmin.action.ValidationError;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
-import dev.universaladmin.modules.schedule.RestartScript;
-import dev.universaladmin.modules.schedule.RunOutcome;
 import dev.universaladmin.modules.schedule.SchedulePermissions;
 import dev.universaladmin.modules.schedule.ScheduleService;
 import dev.universaladmin.modules.schedule.ScheduleTexts;
-import dev.universaladmin.modules.schedule.TaskKind;
 import dev.universaladmin.modules.schedule.TaskRules;
 import dev.universaladmin.modules.schedule.TaskView;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.schedule.TaskKind;
+import dev.universaladmin.schedule.TaskOutcome;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Duration;
@@ -29,7 +29,7 @@ import org.bukkit.entity.Player;
 /** What the pages of the Schedule module share: their dependencies, and a task in words. */
 public record ScheduleGui(
         GuiFramework framework, MessageService messages, ScheduleService schedule, TaskRules rules, ScheduleTexts texts,
-        SettingsService settings, NetworkService network, ActionExecutor actions, TaskScheduler scheduler, RestartScript restartScript) {
+        SettingsService settings, NetworkService network, ActionExecutor actions, TaskScheduler scheduler) {
 
     public void openHome(Player viewer) {
         new ScheduleHomePage(this).open(viewer);
@@ -41,6 +41,10 @@ public record ScheduleGui(
 
     Component text(String key, Object... args) {
         return ComponentMessages.render(messages.get(MessageKey.of(key), args));
+    }
+
+    Component error(ValidationError error) {
+        return text(error.messageKey().value(), error.messageArgs().toArray());
     }
 
     /** Runs an action as {@code viewer}, tells them how it went and opens a page again. */
@@ -65,6 +69,8 @@ public record ScheduleGui(
             lines.add(text("schedule.gui.state-off"));
         } else if (!view.here()) {
             lines.add(text("schedule.gui.state-elsewhere", view.task().server()));
+        } else if (view.kind() == null) {
+            lines.add(text("schedule.gui.state-unknown", view.task().kind().toString()));
         } else {
             lines.add(next(view));
         }
@@ -85,7 +91,7 @@ public record ScheduleGui(
     }
 
     Component last(TaskView view) {
-        RunOutcome outcome = view.state().outcome();
+        TaskOutcome outcome = view.state().outcome();
         if (outcome == null) {
             return text("schedule.gui.never-ran");
         }
@@ -96,7 +102,7 @@ public record ScheduleGui(
     }
 
     /** An outcome without colours: it may come from another module, and each status has one colour here. */
-    public String result(RunOutcome outcome) {
+    public String result(TaskOutcome outcome) {
         return plain(outcome.text(messages));
     }
 

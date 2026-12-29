@@ -1,8 +1,11 @@
 package dev.universaladmin.modules.schedule;
 
+import dev.universaladmin.core.id.Key;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.localization.Words;
+import dev.universaladmin.schedule.TaskKindRegistry;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,12 +17,9 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.time.format.TextStyle;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -31,18 +31,17 @@ public final class ScheduleTexts {
 
     private static final Set<DayOfWeek> WORKDAYS = EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY);
     private static final Set<DayOfWeek> WEEKEND = EnumSet.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY);
-    /** The times of day a task can set, in ticks: the ones {@code /time set} knows by name. */
-    public static final Map<String, Long> TIMES_OF_DAY =
-            Map.of("day", 1000L, "noon", 6000L, "evening", 12000L, "night", 13000L, "midnight", 18000L);
-    /** Below this, seconds matter. */
-    private static final Duration WITH_SECONDS = Duration.ofMinutes(10);
 
     private final MessageService messages;
+    private final Words words;
+    private final TaskKindRegistry kinds;
     private final Supplier<String> serverLanguage;
 
     /** @param serverLanguage the language outside a {@link LocaleScope}, e.g. {@code de_DE} */
-    public ScheduleTexts(MessageService messages, Supplier<String> serverLanguage) {
+    public ScheduleTexts(MessageService messages, TaskKindRegistry kinds, Supplier<String> serverLanguage) {
         this.messages = messages;
+        this.words = new Words(messages);
+        this.kinds = kinds;
         this.serverLanguage = serverLanguage;
     }
 
@@ -80,16 +79,11 @@ public final class ScheduleTexts {
             return text("schedule.plan.weekend", times);
         }
         return days.size() == 1 ? text("schedule.plan.weekly", day(days.iterator().next()), times)
-                : text("schedule.plan.weekdays", join(days.stream().map(this::shortDay).toList()), times);
+                : text("schedule.plan.weekdays", words.list(days.stream().map(this::shortDay).toList()), times);
     }
 
     public String times(List<LocalTime> times) {
-        return join(times.stream().map(LocalTime::toString).toList());
-    }
-
-    private String join(List<String> parts) {
-        return parts.size() == 1 ? parts.getFirst()
-                : text("schedule.plan.and", String.join(", ", parts.subList(0, parts.size() - 1)), parts.getLast());
+        return words.list(times.stream().map(LocalTime::toString).toList());
     }
 
     /** The full name of a weekday. */
@@ -128,77 +122,20 @@ public final class ScheduleTexts {
         return instant.atZone(zone).toLocalTime().truncatedTo(ChronoUnit.MINUTES).toString();
     }
 
-    /** "3 h 12 min", "12 min", "45 s" - the two largest units; seconds only when it is close. */
+    /** "3 h 12 min". */
     public String duration(Duration duration) {
-        long seconds = Math.max(0, Math.ceilDiv(duration.toMillis(), 1000L));
-        if (seconds < 60) {
-            return text("schedule.time.seconds", String.valueOf(seconds));
-        }
-        if (seconds < WITH_SECONDS.toSeconds()) {
-            return seconds % 60 == 0 ? text("schedule.time.minutes", String.valueOf(seconds / 60))
-                    : text("schedule.time.minutes-seconds", String.valueOf(seconds / 60), String.valueOf(seconds % 60));
-        }
-        long minutes = Math.ceilDiv(seconds, 60L);
-        if (minutes < 60) {
-            return text("schedule.time.minutes", String.valueOf(minutes));
-        }
-        long hours = minutes / 60;
-        if (hours < 24) {
-            return minutes % 60 == 0 ? text("schedule.time.hours", String.valueOf(hours))
-                    : text("schedule.time.hours-minutes", String.valueOf(hours), String.valueOf(minutes % 60));
-        }
-        return hours % 24 == 0 ? text("schedule.time.days", String.valueOf(hours / 24))
-                : text("schedule.time.days-hours", String.valueOf(hours / 24), String.valueOf(hours % 24));
+        return words.duration(duration);
     }
 
-    /** What a task does, in one line: "Restart with warnings 15 min, 5 min and 1 min before". */
-    public String action(TaskAction action) {
-        return switch (action) {
-            case TaskAction.Announcement announcement -> text("schedule.what.announcement."
-                    + announcement.channel().name().toLowerCase(Locale.ROOT), String.valueOf(announcement.texts().size()));
-            case TaskAction.Shutdown shutdown -> {
-                String base = shutdown.restart() ? "schedule.what.restart" : "schedule.what.stop";
-                yield shutdown.warnings().isEmpty() ? text(base + "-now") : text(base, warnings(shutdown.warnings()));
-            }
-            case TaskAction.Maintenance maintenance -> text(!maintenance.on() ? "schedule.what.maintenance-off"
-                    : maintenance.kick() ? "schedule.what.maintenance-on-kick" : "schedule.what.maintenance-on");
-            case TaskAction.ClearChat ignored -> text("schedule.what.clear-chat");
-            case TaskAction.ClearEntities clear -> text("schedule.what.clear-entities", group(clear.group()), world(clear.world()));
-            case TaskAction.WorldSettings world -> text("schedule.what.world", worldSettings(world), world(world.world()));
-            case TaskAction.Commands commands -> text("schedule.what.commands", String.valueOf(commands.commands().size()));
-        };
+    /** The name of a kind of task; of one nobody offers (any more) its id. */
+    public String kind(Key id) {
+        return kinds.get(id).map(kind -> messages.get(kind.name())).orElseGet(id::toString);
     }
 
-    private String worldSettings(TaskAction.WorldSettings world) {
-        List<String> parts = new ArrayList<>();
-        if (world.time() != null) {
-            parts.add(text("schedule.what.world-time", timeOfDay(world.time()).map(id -> text("schedule.form.times-of-day." + id))
-                    .orElse(String.valueOf(world.time()))));
-        }
-        if (world.weather() != null) {
-            parts.add(text("schedule.what.world-weather", text("schedule.form.weathers." + world.weather().name().toLowerCase(Locale.ROOT))));
-        }
-        if (world.difficulty() != null) {
-            parts.add(text("schedule.what.world-difficulty", text("worlds.difficulty." + world.difficulty().name().toLowerCase(Locale.ROOT))));
-        }
-        return String.join(", ", parts);
-    }
-
-    /** The name of {@code ticks} in {@link #TIMES_OF_DAY}. */
-    public static Optional<String> timeOfDay(long ticks) {
-        return TIMES_OF_DAY.entrySet().stream().filter(entry -> entry.getValue() == ticks).map(Map.Entry::getKey).findFirst();
-    }
-
-    public String warnings(List<Integer> seconds) {
-        return join(seconds.stream().map(value -> duration(Duration.ofSeconds(value))).toList());
-    }
-
-    public String group(TaskAction.EntityGroup group) {
-        return text("schedule.group." + group.name().toLowerCase(Locale.ROOT));
-    }
-
-    public String world(String name) {
-        return name == null ? text("schedule.all-worlds") : name;
+    /** What a task does, in one line: "Restart, with warnings 15 min and 1 min before". */
+    public String summary(ScheduledTask task) {
+        return kinds.get(task.kind()).map(kind -> kind.summary(task.options()))
+                .orElseGet(() -> text("schedule.kind-unknown", task.kind().toString()));
     }
 
     private Locale locale() {

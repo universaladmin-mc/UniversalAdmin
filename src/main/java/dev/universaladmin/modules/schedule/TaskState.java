@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.schedule;
 
+import dev.universaladmin.schedule.TaskOutcome;
 import java.time.Instant;
 
 /**
@@ -16,11 +17,11 @@ import java.time.Instant;
  * @param deferredUntil the time staff moved the next run to
  * @param lastRun       when the last run began
  * @param outcome       how it went, or {@code null} if it never ran
- * @param rotation      index of the last text of an announcement with several, {@code -1} before the first
+ * @param memory        the number the kind of the task keeps from run to run, e.g. which text was shown; {@code -1} before the first
  */
 public record TaskState(
         long taskId, String serverKey, String plan, Instant lastPlanned, Instant skipUntil, Instant deferredUntil,
-        Instant lastRun, RunOutcome outcome, int rotation) {
+        Instant lastRun, TaskOutcome outcome, int memory) {
 
     public static TaskState fresh(long taskId, String serverKey) {
         return new TaskState(taskId, serverKey, null, null, null, null, null, null, -1);
@@ -28,35 +29,35 @@ public record TaskState(
 
     /** A run of {@code planned} begins. A run that was moved or skipped is settled with it. */
     TaskState begun(String currentPlan, Instant planned, Instant now) {
-        return new TaskState(taskId, serverKey, currentPlan, planned, null, null, now, outcome, rotation);
+        return new TaskState(taskId, serverKey, currentPlan, planned, null, null, now, outcome, memory);
     }
 
     /** A run by hand begins; the planned ones stay as they are. */
     TaskState begunByHand(Instant now) {
-        return new TaskState(taskId, serverKey, plan, lastPlanned, skipUntil, deferredUntil, now, outcome, rotation);
+        return new TaskState(taskId, serverKey, plan, lastPlanned, skipUntil, deferredUntil, now, outcome, memory);
     }
 
     TaskState skipped(String currentPlan, Instant planned) {
         return new TaskState(taskId, serverKey, currentPlan, currentPlan.equals(plan) ? lastPlanned : null, planned, null,
-                lastRun, outcome, rotation);
+                lastRun, outcome, memory);
     }
 
     TaskState deferred(String currentPlan, Instant until) {
         return new TaskState(taskId, serverKey, currentPlan, currentPlan.equals(plan) ? lastPlanned : null, null, until,
-                lastRun, outcome, rotation);
+                lastRun, outcome, memory);
     }
 
-    TaskState withOutcome(RunOutcome newOutcome) {
-        return new TaskState(taskId, serverKey, plan, lastPlanned, skipUntil, deferredUntil, lastRun, newOutcome, rotation);
+    TaskState withOutcome(TaskOutcome newOutcome) {
+        return new TaskState(taskId, serverKey, plan, lastPlanned, skipUntil, deferredUntil, lastRun, newOutcome, memory);
     }
 
-    TaskState withRotation(int newRotation) {
-        return new TaskState(taskId, serverKey, plan, lastPlanned, skipUntil, deferredUntil, lastRun, outcome, newRotation);
+    TaskState remembering(int value) {
+        return new TaskState(taskId, serverKey, plan, lastPlanned, skipUntil, deferredUntil, lastRun, outcome, value);
     }
 
     /** What still counts under {@code currentPlan}: nothing about planned times if the plan was changed since. */
     TaskState under(String currentPlan) {
         return plan == null || plan.equals(currentPlan) ? this
-                : new TaskState(taskId, serverKey, currentPlan, null, null, null, lastRun, outcome, rotation);
+                : new TaskState(taskId, serverKey, currentPlan, null, null, null, lastRun, outcome, memory);
     }
 }

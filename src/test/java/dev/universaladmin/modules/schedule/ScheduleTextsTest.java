@@ -4,44 +4,30 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.core.id.Key;
 import dev.universaladmin.localization.LocaleScope;
-import dev.universaladmin.localization.MessageService;
-import dev.universaladmin.localization.YamlLocaleMessageService;
-import dev.universaladmin.settings.CoreSettings;
-import dev.universaladmin.settings.SettingsService;
-import java.nio.file.Path;
+import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.localization.RealMessages;
+import dev.universaladmin.schedule.TaskKind;
+import dev.universaladmin.schedule.TaskKindRegistry;
+import dev.universaladmin.schedule.TaskOptions;
 import java.time.DayOfWeek;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.logging.Logger;
-import org.bukkit.Difficulty;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /** The words people read, from the real language files. */
 class ScheduleTextsTest {
 
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
 
-    @TempDir
-    private Path langDirectory;
-    private ScheduleTexts texts;
-
-    @BeforeEach
-    void setUp() {
-        SettingsService settings = mock(SettingsService.class);
-        when(settings.get(CoreSettings.LANGUAGE)).thenReturn("en_US");
-        MessageService messages = new YamlLocaleMessageService(langDirectory,
-                name -> ScheduleTextsTest.class.getClassLoader().getResourceAsStream(name), List.of("en_US", "de_DE"), settings,
-                Logger.getLogger("test"));
-        texts = new ScheduleTexts(messages, () -> "en_US");
-    }
+    private final TaskKindRegistry kinds = new TaskKindRegistry();
+    private final ScheduleTexts texts = new ScheduleTexts(RealMessages.load("en_US"), kinds, () -> "en_US");
 
     @Test
     void plansInWords() {
@@ -59,15 +45,7 @@ class ScheduleTextsTest {
     }
 
     @Test
-    void durationsAndMoments() {
-        assertEquals("45 s", texts.duration(Duration.ofSeconds(45)));
-        assertEquals("5 min 30 s", texts.duration(Duration.ofSeconds(330)));
-        assertEquals("15 min", texts.duration(Duration.ofMinutes(15)));
-        assertEquals("3 h 12 min", texts.duration(Duration.ofMinutes(192)));
-        assertEquals("6 d 1 h", texts.duration(Duration.ofHours(145)));
-        // A countdown begins a moment after the mark - it still is a minute.
-        assertEquals("1 min", texts.duration(Duration.ofMillis(59_800)));
-
+    void moments() {
         Instant now = berlin("2026-06-10T23:30");
         assertEquals("today at 23:59", texts.moment(berlin("2026-06-10T23:59"), now, BERLIN));
         assertEquals("tomorrow at 00:05", texts.moment(berlin("2026-06-11T00:05"), now, BERLIN));
@@ -75,15 +53,20 @@ class ScheduleTextsTest {
     }
 
     @Test
-    void whatATaskDoes() {
-        TaskAction night = new TaskAction.WorldSettings(null, 13000L, TaskAction.Weather.RAIN, Difficulty.HARD);
+    void whatATaskDoesEvenIfNobodyCanDoItAnyMore() {
+        ScheduledTask backup = new ScheduledTask(1, "Backup", null, true, new SchedulePlan.Every(60), Key.of("backup", "world"),
+                TaskOptions.NONE, "Admin", Instant.EPOCH, Instant.EPOCH);
+        assertEquals("backup:world", texts.kind(backup.kind()));
+        assertEquals("Not available here (backup:world)", texts.summary(backup));
 
-        assertEquals("World: time night, weather rain, difficulty Hard (all worlds)", texts.action(night));
-        assertEquals("Welt: Tageszeit Nacht, Wetter Regen, Schwierigkeit Schwer (alle Welten)",
-                LocaleScope.call("de_DE", () -> texts.action(night)));
-        assertEquals("Restart, with warnings 15 min, 1 min and 10 s before",
-                texts.action(new TaskAction.Shutdown(true, List.of(900, 60, 10))));
-        assertEquals("Stop the server without a warning", texts.action(new TaskAction.Shutdown(false, List.of())));
+        TaskKind kind = mock(TaskKind.class);
+        when(kind.id()).thenReturn(backup.kind());
+        when(kind.name()).thenReturn(MessageKey.of("server.task.restart.name"));
+        when(kind.summary(backup.options())).thenReturn("Back up the world");
+        kinds.register(kind);
+
+        assertEquals("Neustart", LocaleScope.call("de_DE", () -> texts.kind(backup.kind())));
+        assertEquals("Back up the world", texts.summary(backup));
     }
 
     private void assertPlan(String english, String german, SchedulePlan plan) {
@@ -92,7 +75,7 @@ class ScheduleTextsTest {
     }
 
     private static List<LocalTime> times(String... times) {
-        return java.util.Arrays.stream(times).map(LocalTime::parse).toList();
+        return Arrays.stream(times).map(LocalTime::parse).toList();
     }
 
     private static Instant berlin(String local) {

@@ -4,7 +4,6 @@ import dev.universaladmin.command.Arguments;
 import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.localization.MessageKey;
-import dev.universaladmin.modules.schedule.RunOutcome;
 import dev.universaladmin.modules.schedule.SchedulePermissions;
 import dev.universaladmin.modules.schedule.ScheduleService;
 import dev.universaladmin.modules.schedule.ScheduleTexts;
@@ -12,6 +11,7 @@ import dev.universaladmin.modules.schedule.ScheduledTask;
 import dev.universaladmin.modules.schedule.TaskView;
 import dev.universaladmin.modules.schedule.action.ScheduleActions;
 import dev.universaladmin.modules.schedule.gui.ScheduleGui;
+import dev.universaladmin.schedule.TaskOutcome;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -83,7 +83,8 @@ public final class ScheduleCommand extends BaseAdminCommand {
         Instant due = task.countingDown() ? task.dueAt() : task.next();
         if (due == null) {
             return invocationText(!task.task().enabled() ? "commands.schedule.off"
-                    : !task.here() ? "commands.schedule.elsewhere" : "commands.schedule.over", task.task().server());
+                    : !task.here() ? "commands.schedule.elsewhere"
+                    : task.kind() == null ? "commands.schedule.unknown-kind" : "commands.schedule.over", task.task().server());
         }
         Duration left = Duration.between(schedule.now(), due);
         return invocationText("commands.schedule.next", texts.duration(left.isNegative() ? Duration.ZERO : left));
@@ -96,12 +97,12 @@ public final class ScheduleCommand extends BaseAdminCommand {
     private void info(CommandInvocation invocation, TaskView view) {
         ScheduledTask task = view.task();
         invocation.line("commands.schedule.info-name", String.valueOf(task.id()), task.name(), task.slug());
-        invocation.line("commands.schedule.info-what", texts.action(task.action()));
+        invocation.line("commands.schedule.info-what", texts.summary(task));
         invocation.line("commands.schedule.info-when", texts.plan(task.plan()), next(view));
         if (task.server() != null) {
             invocation.line("commands.schedule.info-server", task.server());
         }
-        RunOutcome outcome = view.state().outcome();
+        TaskOutcome outcome = view.state().outcome();
         if (outcome == null) {
             invocation.line("commands.schedule.info-never");
         } else {

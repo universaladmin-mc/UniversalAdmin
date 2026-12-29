@@ -6,6 +6,7 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.core.UniversalAdmin;
+import dev.universaladmin.core.id.Key;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.module.GuiIcon;
@@ -20,6 +21,9 @@ import dev.universaladmin.modules.schedule.gui.ScheduleGui;
 import dev.universaladmin.modules.schedule.gui.ScheduleHomePage;
 import dev.universaladmin.modules.schedule.jdbc.JdbcScheduleRepository;
 import dev.universaladmin.network.NetworkListener;
+import dev.universaladmin.schedule.TaskKind;
+import dev.universaladmin.schedule.TaskKindRegistry;
+import dev.universaladmin.schedule.TaskOutcome;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
@@ -74,25 +78,27 @@ public final class ScheduleModule implements Module {
 
         Clock clock = Clock.systemUTC();
         Supplier<ZoneId> zone = () -> ScheduleSettings.zone(settings);
-        ScheduleTexts texts = new ScheduleTexts(platform.messages(), () -> settings.get(CoreSettings.LANGUAGE));
-        TaskRules rules = new TaskRules(platform.actions(), settings);
-        TaskOperations operations = new PaperTaskOperations(platform.plugin(), context.resources(), platform.services(),
-                platform.actionExecutor(), platform.notifications(), platform.messages(), texts, settings, scheduler, clock, zone,
-                context.logger());
+        TaskKindRegistry kinds = platform.taskKinds();
+        ScheduleTexts texts = new ScheduleTexts(platform.messages(), kinds, () -> settings.get(CoreSettings.LANGUAGE));
+        TaskRules rules = new TaskRules(kinds, texts);
         ScheduleService service = new ScheduleService(
                 new JdbcScheduleRepository(platform.storage().dataSource(), scheduler, context.logger()),
-                operations, platform.network(), scheduler, clock, zone, context.logger());
+                kinds, new ServerTaskHost(platform.actionExecutor(), platform.notifications(), platform.messages(), texts),
+                platform.network(), scheduler, clock, zone, context.logger());
         // Runs are actions of the plugin itself, so they are in the audit log like everything staff does.
         service.plannedRun((task, remaining) ->
-                task.action().kind() != TaskKind.ANNOUNCEMENT || settings.get(ScheduleSettings.AUDIT_ANNOUNCEMENTS)
-                        ? platform.actionExecutor().execute(ScheduleActions.RUN, PaperTaskOperations.systemContext(),
+                !kinds.get(task.kind()).map(TaskKind::routine).orElse(false) || settings.get(ScheduleSettings.AUDIT_ANNOUNCEMENTS)
+                        ? platform.actionExecutor().execute(ScheduleActions.RUN, ServerTaskHost.systemContext(),
                                 new ScheduleActions.RunInput(task.id(), task.name(), remaining))
                         : service.run(task.id(), remaining));
+
+        // The other kinds come from the modules that do the work, and from extensions.
+        context.registerTaskKind(new CommandsTask(platform.messages(), settings, context.logger()));
 
         registerActions(context, service, rules, texts, scheduler);
 
         ScheduleGui gui = new ScheduleGui(platform.guiFramework(), platform.messages(), service, rules, texts, settings,
-                platform.network(), platform.actionExecutor(), scheduler, new RestartScript());
+                platform.network(), platform.actionExecutor(), scheduler);
         context.registerPage(new ScheduleHomePage(gui));
         context.registerCommand(new ScheduleCommand(service, texts, gui));
 
@@ -120,7 +126,7 @@ public final class ScheduleModule implements Module {
                 .permission(SchedulePermissions.MANAGE)
                 .module(module)
                 .target(draft -> target("new", draft.name()))
-                .auditArgs(draft -> List.of(kind(draft.action())))
+                .auditArgs(draft -> List.of(kind(context, draft.kind())))
                 .auditSummary(draft -> "Created the scheduled task " + draft.name() + " (" + draft.plan().encode() + ")")
                 .auditDetails((draft, result) -> AuditDetails.builder().newValue(draft.plan().encode()).build())
                 .build());
@@ -128,7 +134,7 @@ public final class ScheduleModule implements Module {
                 .permission(SchedulePermissions.MANAGE)
                 .module(module)
                 .target(input -> target(input.id(), input.draft().name()))
-                .auditArgs(input -> List.of(kind(input.draft().action())))
+                .auditArgs(input -> List.of(kind(context, input.draft().kind())))
                 .auditSummary(input -> "Changed the scheduled task " + input.draft().name() + " (" + input.draft().plan().encode() + ")")
                 .auditDetails((input, result) -> AuditDetails.builder().newValue(input.draft().plan().encode()).build())
                 .build());
@@ -149,7 +155,7 @@ public final class ScheduleModule implements Module {
                 .target(input -> target(input.id(), input.name()))
                 .auditSummary(input -> "Ran the scheduled task " + input.name())
                 .auditFailures()
-                .auditDetails((input, result) -> result instanceof ActionResult.Failure<RunOutcome> failure && failure.messageKey() != null
+                .auditDetails((input, result) -> result instanceof ActionResult.Failure<TaskOutcome> failure && failure.messageKey() != null
                         ? AuditDetails.builder().reason(PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(
                                 context.platform().messages().get(failure.messageKey(), failure.messageArgs().toArray())))).build()
                         : AuditDetails.EMPTY)
@@ -171,7 +177,7 @@ public final class ScheduleModule implements Module {
     }
 
     /** What the task does, as an audit value in the reader's language. */
-    private static String kind(TaskAction action) {
-        return "text:" + action.kind().messageKey() + ".name";
+    private static String kind(ModuleContext context, Key id) {
+        return context.platform().taskKinds().get(id).map(kind -> "text:" + kind.name().value()).orElseGet(id::toString);
     }
 }

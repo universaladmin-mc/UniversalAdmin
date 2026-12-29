@@ -56,7 +56,9 @@ class AllMigrationsIntegrationTest {
             assertDoesNotThrow(runner::runPending);
             assertDoesNotThrow(runner::runPending); // a restart against an already-migrated DB must not re-apply or fail
 
-            assertEquals(20, appliedMigrationCount(dataSource));
+            assertEquals(19, appliedMigrationCount(dataSource));
+            // Numbered on its own.
+            assertEquals(1, count(dataSource, "SELECT COUNT(*) FROM ua_extension_migrations WHERE namespace = 'core:schedule'"));
         } finally {
             ((AutoCloseable) dataSource).close();
         }
@@ -88,7 +90,7 @@ class AllMigrationsIntegrationTest {
             registerAllBuiltInMigrations(newVersion);
             assertDoesNotThrow(newVersion::runPending);
 
-            assertEquals(20, appliedMigrationCount(dataSource));
+            assertEquals(19, appliedMigrationCount(dataSource));
             try (Connection connection = dataSource.getConnection();
                     Statement statement = connection.createStatement();
                     ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM whitelist_entries")) {
@@ -124,9 +126,13 @@ class AllMigrationsIntegrationTest {
     }
 
     private int appliedMigrationCount(DataSource dataSource) throws Exception {
+        return count(dataSource, "SELECT COUNT(*) FROM schema_version");
+    }
+
+    private int count(DataSource dataSource, String query) throws Exception {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement();
-                ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM schema_version")) {
+                ResultSet resultSet = statement.executeQuery(query)) {
             resultSet.next();
             return resultSet.getInt(1);
         }

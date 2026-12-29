@@ -46,28 +46,4 @@ class ScheduleInputTest {
         assertEquals("31.12.2026", ScheduleInput.format(silvester, Locale.GERMANY));
         assertEquals("2026-12-31", ScheduleInput.format(silvester, Locale.US));
     }
-
-    @Test
-    void warnings() {
-        assertEquals(Optional.of(List.of(900, 300, 60, 10)), ScheduleInput.warnings("15m, 5m, 1m, 10s"));
-        assertEquals(Optional.of(List.of(900, 60)), ScheduleInput.warnings("15 min 1 Minute"));
-        assertEquals(Optional.of(List.of(3600, 30)), ScheduleInput.warnings("1 Std, 30 Sek"));
-        assertEquals(Optional.of(List.of()), ScheduleInput.warnings("  "));
-        // Minutes or seconds? Better ask than guess.
-        assertTrue(ScheduleInput.warnings("15, 5, 1").isEmpty());
-        assertTrue(ScheduleInput.warnings("7h").isEmpty());
-        assertTrue(ScheduleInput.warnings("0s").isEmpty());
-        assertTrue(ScheduleInput.warnings("5 months").isEmpty());
-    }
-
-    @Test
-    void warningsAreEditedAsTheyWereTyped() {
-        assertEquals("1h, 15m, 90s, 10s", ScheduleInput.formatWarnings(List.of(3600, 900, 90, 10)));
-        assertEquals(Optional.of(List.of(3600, 900, 90, 10)), ScheduleInput.warnings("1h, 15m, 90s, 10s"));
-    }
-
-    @Test
-    void linesThatSaySomething() {
-        assertEquals(List.of("one", "two"), ScheduleInput.lines("  one \n\n   \r\ntwo"));
-    }
 }

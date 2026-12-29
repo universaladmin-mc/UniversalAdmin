@@ -1,13 +1,24 @@
 package dev.universaladmin.modules.schedule;
 
+import dev.universaladmin.action.ActionId;
+import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.LocaleScope;
+import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.network.ScopeKeys;
+import dev.universaladmin.schedule.TaskKind;
+import dev.universaladmin.schedule.TaskKindRegistry;
+import dev.universaladmin.schedule.TaskOptions;
+import dev.universaladmin.schedule.TaskOutcome;
+import dev.universaladmin.schedule.TaskRun;
+import dev.universaladmin.schedule.TaskStart;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -54,7 +65,8 @@ public final class ScheduleService {
     }
 
     private final ScheduleRepository repository;
-    private final TaskOperations operations;
+    private final TaskKindRegistry kinds;
+    private final TaskHost host;
     private final NetworkService network;
     private final TaskScheduler scheduler;
     private final Clock clock;
@@ -74,8 +86,11 @@ public final class ScheduleService {
     private static final class Entry {
         private ScheduledTask task;
         private TaskState state;
+        /** What does it, or {@code null} while nobody offers that kind of task. */
+        private TaskKind kind;
+        private Duration lead = Duration.ZERO;
         private Instant next;
-        private TaskOperations.Countdown countdown;
+        private TaskRun.Countdown countdown;
         private Instant dueAt;
 
         private Entry(ScheduledTask task, TaskState state) {
@@ -88,10 +103,11 @@ public final class ScheduleService {
         }
     }
 
-    public ScheduleService(ScheduleRepository repository, TaskOperations operations, NetworkService network, TaskScheduler scheduler,
+    public ScheduleService(ScheduleRepository repository, TaskKindRegistry kinds, TaskHost host, NetworkService network, TaskScheduler scheduler,
             Clock clock, Supplier<ZoneId> zone, Logger logger) {
         this.repository = repository;
-        this.operations = operations;
+        this.kinds = kinds;
+        this.host = host;
         this.network = network;
         this.scheduler = scheduler;
         this.clock = clock;
@@ -158,7 +174,7 @@ public final class ScheduleService {
 
     private TaskView view(Entry entry) {
         boolean here = entry.task.runsOn(network.serverName());
-        return new TaskView(entry.task, entry.state, here, entry.next,
+        return new TaskView(entry.task, entry.kind, entry.state, here, entry.next,
                 entry.next != null && entry.next.equals(entry.state.deferredUntil()), entry.dueAt);
     }
 
@@ -166,7 +182,7 @@ public final class ScheduleService {
 
     public CompletableFuture<ScheduledTask> create(TaskDraft draft, String createdBy) {
         Instant now = clock.instant();
-        ScheduledTask task = new ScheduledTask(0, draft.name(), draft.server(), true, draft.plan(), draft.action(), createdBy, now, now);
+        ScheduledTask task = new ScheduledTask(0, draft.name(), draft.server(), true, draft.plan(), draft.kind(), draft.options(), createdBy, now, now);
         changes++;
         return onMain(repository.save(task), stored -> {
             put(stored);
@@ -212,7 +228,7 @@ public final class ScheduleService {
         ScheduledTask before = entry.task;
         entry.task = task;
         if (!task.enabled() || !task.runsOn(network.serverName())
-                || !before.plan().equals(task.plan()) || !before.action().equals(task.action())) {
+                || !before.plan().equals(task.plan()) || !before.kind().equals(task.kind()) || !before.options().equals(task.options())) {
             callOff(entry, null);
         }
         plan(entry, clock.instant());
@@ -242,7 +258,7 @@ public final class ScheduleService {
         Instant left = entry.dueAt;
         if (left != null) {
             callOff(entry, null);
-            entry.state = entry.state.withOutcome(RunOutcome.skipped("schedule.result.called-off", by));
+            entry.state = entry.state.withOutcome(TaskOutcome.skipped(MessageKey.of("schedule.result.called-off"), by));
         } else {
             left = entry.next;
             entry.state = entry.state.skipped(entry.plan(), left);
@@ -267,7 +283,7 @@ public final class ScheduleService {
         Instant from = entry.dueAt != null ? entry.dueAt : entry.next;
         Instant until = (from.isAfter(now) ? from : now).plus(duration);
         if (entry.dueAt != null) {
-            entry.state = entry.state.withOutcome(RunOutcome.skipped("schedule.result.postponed", by));
+            entry.state = entry.state.withOutcome(TaskOutcome.skipped(MessageKey.of("schedule.result.postponed"), by));
         }
         callOff(entry, until);
         entry.state = entry.state.deferred(entry.plan(), until);
@@ -277,11 +293,17 @@ public final class ScheduleService {
     }
 
     private void callOff(Entry entry, Instant movedTo) {
-        TaskOperations.Countdown countdown = entry.countdown;
+        TaskRun.Countdown countdown = entry.countdown;
         entry.countdown = null;
         entry.dueAt = null;
-        if (countdown != null) {
-            LocaleScope.run(null, () -> countdown.cancel(movedTo));
+        if (countdown == null) {
+            return;
+        }
+        try {
+            LocaleScope.run(null, () -> countdown.cancel(movedTo == null ? null : time(movedTo)));
+        } catch (RuntimeException | LinkageError e) {
+            // It may belong to an extension that is gone already.
+            logger.log(Level.WARNING, e, () -> "Could not call off the countdown of the scheduled task \"" + entry.task.name() + "\"");
         }
     }
 
@@ -303,18 +325,21 @@ public final class ScheduleService {
         for (Entry entry : List.copyOf(entries.values())) {
             try {
                 tick(entry, now);
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | LinkageError e) {
                 // One broken task must not stop the others.
                 logger.log(Level.SEVERE, e, () -> "The scheduled task \"" + entry.task.name() + "\" failed");
-                finished(entry, RunOutcome.failed("schedule.result.error"));
+                finished(entry, TaskOutcome.failed(MessageKey.of("schedule.result.error")));
                 plan(entry, now);
             }
         }
     }
 
     private void tick(Entry entry, Instant now) {
+        if (entry.kind != kinds.get(entry.task.kind()).orElse(null)) {
+            kindChanged(entry, now);
+        }
         Instant planned = entry.next;
-        if (planned == null || entry.countdown != null || now.isBefore(planned.minus(entry.task.action().lead()))) {
+        if (planned == null || entry.countdown != null || now.isBefore(planned.minus(entry.lead))) {
             return;
         }
         if (Duration.between(planned, now).compareTo(allowedDelay(entry)) > 0) {
@@ -323,7 +348,7 @@ public final class ScheduleService {
         }
         entry.state = entry.state.begun(entry.plan(), planned, now);
         plan(entry, now);
-        Optional<RunOutcome> skip = operations.skipReason(entry.task.action());
+        Optional<TaskOutcome> skip = entry.kind.skip(entry.task.options());
         if (skip.isPresent()) {
             boolean news = !skip.get().equals(entry.state.outcome());
             entry.state = entry.state.withOutcome(skip.get());
@@ -333,13 +358,22 @@ public final class ScheduleService {
             return;
         }
         store(entry);
-        Duration lead = entry.task.action().lead();
         Duration left = Duration.between(now, planned);
-        Duration shortest = lead.compareTo(SHORTEST_COUNTDOWN) < 0 ? lead : SHORTEST_COUNTDOWN;
+        Duration shortest = entry.lead.compareTo(SHORTEST_COUNTDOWN) < 0 ? entry.lead : SHORTEST_COUNTDOWN;
         plannedRun.begin(entry.task, left.compareTo(shortest) < 0 ? shortest : left).exceptionally(error -> {
             logger.log(Level.SEVERE, error, () -> "The scheduled task \"" + entry.task.name() + "\" failed");
             return null;
         });
+    }
+
+    /** What does it was switched off or on, or an extension was reloaded: the old one is not asked any more. */
+    private void kindChanged(Entry entry, Instant now) {
+        if (entry.countdown != null) {
+            callOff(entry, null);
+            finished(entry, TaskOutcome.skipped(MessageKey.of("schedule.result.kind-gone")));
+        }
+        plan(entry, now);
+        noteMissed(entry, now);
     }
 
     /**
@@ -347,51 +381,125 @@ public final class ScheduleService {
      *
      * @param remaining until the planned moment, or {@code null} for a run by hand: its countdown has the full length
      */
-    public CompletableFuture<RunOutcome> run(long id, Duration remaining) {
+    public CompletableFuture<TaskOutcome> run(long id, Duration remaining) {
         Entry entry = entries.get(id);
         if (entry == null) {
-            return CompletableFuture.completedFuture(RunOutcome.failed("schedule.error.unknown", String.valueOf(id)));
+            return CompletableFuture.completedFuture(TaskOutcome.failed(MessageKey.of("schedule.error.unknown"), String.valueOf(id)));
         }
         if (entry.countdown != null) {
-            return CompletableFuture.completedFuture(RunOutcome.failed("schedule.error.already-running", entry.task.name()));
+            return CompletableFuture.completedFuture(TaskOutcome.failed(MessageKey.of("schedule.error.already-running"), entry.task.name()));
+        }
+        if (entry.kind == null) {
+            return CompletableFuture.completedFuture(TaskOutcome.failed(MessageKey.of("schedule.error.kind-unknown"), entry.task.kind()));
         }
         Instant now = clock.instant();
         if (remaining == null) {
             entry.state = entry.state.begunByHand(now);
         }
-        Duration left = remaining == null ? entry.task.action().lead() : remaining;
-        TaskOperations.Countdown[] own = new TaskOperations.Countdown[1];
-        TaskOperations.Started started;
-        try {
-            // What everyone reads is in the server's language, not in that of the staff member who clicked "Run now".
-            started = LocaleScope.call(null, () -> operations.start(entry.task, entry.state.rotation(), left, outcome -> {
-                // Called off here already: that outcome is recorded where it was called off.
-                if (own[0] != null && entry.countdown == own[0]) {
-                    entry.countdown = null;
-                    entry.dueAt = null;
-                    finished(entry, outcome);
-                }
-            }));
-        } catch (RuntimeException e) {
-            logger.log(Level.SEVERE, e, () -> "The scheduled task \"" + entry.task.name() + "\" failed");
-            RunOutcome failed = RunOutcome.failed("schedule.result.error");
+        Optional<MessageKey> unavailable = entry.kind.unavailable();
+        if (unavailable.isPresent()) {
+            TaskOutcome failed = TaskOutcome.failed(unavailable.get());
             finished(entry, failed);
             return CompletableFuture.completedFuture(failed);
         }
-        own[0] = started.countdown();
+        Duration left = remaining == null ? entry.lead : remaining;
+        Run run = new Run(entry, left, now.plus(left));
+        TaskRun started;
+        try {
+            // What everyone reads is in the server's language, not in that of the staff member who clicked "Run now".
+            started = LocaleScope.call(null, () -> entry.kind.start(run));
+        } catch (RuntimeException | LinkageError e) {
+            logger.log(Level.SEVERE, e, () -> "The scheduled task \"" + entry.task.name() + "\" failed");
+            TaskOutcome failed = TaskOutcome.failed(MessageKey.of("schedule.result.error"));
+            finished(entry, failed);
+            return CompletableFuture.completedFuture(failed);
+        }
+        run.countdown = started.countdown();
         entry.countdown = started.countdown();
-        entry.dueAt = started.countdown() == null ? null : now.plus(left);
-        entry.state = entry.state.withRotation(started.rotation());
+        entry.dueAt = started.countdown() == null ? null : run.due;
         return onMain(started.outcome().exceptionally(error -> {
             logger.log(Level.SEVERE, error, () -> "The scheduled task \"" + entry.task.name() + "\" failed");
-            return RunOutcome.failed("schedule.result.error");
+            return TaskOutcome.failed(MessageKey.of("schedule.result.error"));
         }), outcome -> {
             finished(entry, outcome);
             return outcome;
         });
     }
 
-    private void finished(Entry entry, RunOutcome outcome) {
+    /** One run as its kind sees it. */
+    private final class Run implements TaskStart {
+
+        private final Entry entry;
+        private final ScheduledTask task;
+        private final Duration remaining;
+        private final Instant due;
+        private TaskRun.Countdown countdown;
+
+        private Run(Entry entry, Duration remaining, Instant due) {
+            this.entry = entry;
+            this.task = entry.task;
+            this.remaining = remaining;
+            this.due = due;
+        }
+
+        @Override
+        public String taskName() {
+            return task.name();
+        }
+
+        @Override
+        public TaskOptions options() {
+            return task.options();
+        }
+
+        @Override
+        public Duration remaining() {
+            return remaining;
+        }
+
+        @Override
+        public LocalTime at() {
+            return time(due);
+        }
+
+        @Override
+        public <I, R> CompletableFuture<ActionResult<R>> run(ActionId action, I input) {
+            return host.run(action, input);
+        }
+
+        @Override
+        public int memory() {
+            return entry.state.memory();
+        }
+
+        @Override
+        public void remember(int value) {
+            entry.state = entry.state.remembering(value);
+        }
+
+        @Override
+        public void tellStaff(Duration left) {
+            host.tellStaff(task, at(), left);
+        }
+
+        @Override
+        public void finished(TaskOutcome outcome) {
+            scheduler.runOnMainThread(() -> {
+                // Called off here already: that outcome is recorded where it was called off.
+                if (countdown != null && entry.countdown == countdown) {
+                    entry.countdown = null;
+                    entry.dueAt = null;
+                    ScheduleService.this.finished(entry, outcome);
+                }
+            });
+        }
+    }
+
+    private LocalTime time(Instant instant) {
+        return instant.atZone(zone.get()).toLocalTime().truncatedTo(ChronoUnit.MINUTES);
+    }
+
+    private void finished(Entry entry, TaskOutcome outcome) {
         entry.state = entry.state.withOutcome(outcome);
         store(entry);
     }
@@ -400,7 +508,18 @@ public final class ScheduleService {
 
     private void plan(Entry entry, Instant now) {
         entry.state = entry.state.under(entry.plan());
-        entry.next = entry.task.enabled() && entry.task.runsOn(network.serverName()) ? next(entry, now) : null;
+        entry.kind = kinds.get(entry.task.kind()).orElse(null);
+        entry.lead = lead(entry);
+        entry.next = entry.kind != null && entry.task.enabled() && entry.task.runsOn(network.serverName()) ? next(entry, now) : null;
+    }
+
+    private Duration lead(Entry entry) {
+        try {
+            return entry.kind == null ? Duration.ZERO : entry.kind.lead(entry.task.options());
+        } catch (RuntimeException | LinkageError e) {
+            logger.log(Level.WARNING, e, () -> "Could not ask how early the scheduled task \"" + entry.task.name() + "\" begins");
+            return Duration.ZERO;
+        }
     }
 
     private Instant next(Entry entry, Instant now) {
@@ -480,8 +599,8 @@ public final class ScheduleService {
 
     /** A one-time task whose time passed while the server was down says so instead of "never ran". */
     private void noteMissed(Entry entry, Instant now) {
-        RunOutcome missed = RunOutcome.skipped("schedule.result.missed");
-        if (entry.next == null && entry.task.enabled() && entry.task.runsOn(network.serverName()) && entry.countdown == null
+        TaskOutcome missed = TaskOutcome.skipped(MessageKey.of("schedule.result.missed"));
+        if (entry.kind != null && entry.next == null && entry.task.enabled() && entry.task.runsOn(network.serverName()) && entry.countdown == null
                 && entry.task.plan() instanceof SchedulePlan.Once once && entry.state.lastPlanned() == null
                 && entry.state.skipUntil() == null && !missed.equals(entry.state.outcome())
                 && once.at().atZone(zone.get()).toInstant().isBefore(now)) {

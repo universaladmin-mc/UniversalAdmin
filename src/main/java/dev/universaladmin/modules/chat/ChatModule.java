@@ -18,6 +18,7 @@ import dev.universaladmin.module.ModuleId;
 import dev.universaladmin.modules.chat.action.ChatActions;
 import dev.universaladmin.modules.chat.command.ChatCommands;
 import dev.universaladmin.modules.chat.gui.ChatHomePage;
+import dev.universaladmin.modules.chat.task.ClearChatTask;
 import dev.universaladmin.network.NetworkListener;
 import java.time.Duration;
 import java.util.List;
@@ -99,5 +100,6 @@ public final class ChatModule implements Module {
         context.registerListener(new ChatListener(chat, platform.actionExecutor(), platform.settings(), platform.messages()));
         context.registerPage(new ChatHomePage(platform.guiFramework(), platform.messages(), chat, platform.actionExecutor(), platform.scheduler()));
         ChatCommands.all(chat).forEach(context::registerCommand);
+        context.registerTaskKind(new ClearChatTask(platform.messages()));
     }
 }
