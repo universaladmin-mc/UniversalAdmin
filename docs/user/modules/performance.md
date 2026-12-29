@@ -119,7 +119,10 @@ default, filter + live preview + confirmation + audit every time:
   type: named, tamed and leashed entities, whatever a player rides, chest
   boats, chest and hopper minecarts, donkeys and horses with something in
   their inventory (also a mineshaft's chest nobody has opened yet), and NPCs
-  of other plugins (metadata key `NPC`, as Citizens sets it). A config typo
+  of other plugins (metadata key `NPC`, as Citizens sets it). So is what was
+  meant to stay: a monster in a boat or minecart, as iron farms need them
+  (with the boat), a zombie villager being cured, and an item nobody can pick
+  up, as shop plugins show them. A config typo
   should not be the only thing standing between a lag-cleanup click and
   someone's named pet.
 - **"Clear all" leaves out what is placed on purpose** - holograms and other
@@ -129,9 +132,14 @@ default, filter + live preview + confirmation + audit every time:
   non-protected tile) or "Clear All Non-Protected" (Entity Overview) across
   every currently loaded world. For a single world use the command:
   `/admin entities clear <type|all> <world> confirm`.
+- **Monsters that would never despawn** - bred, placed by a plugin or a map,
+  or holding something they picked up, which is what piles up in mob farms -
+  are removed as well, and the preview says how many of them there are.
+  (A [scheduled clean-up](schedule.md#clean-up) keeps them: nobody looks at
+  a preview at 4 in the morning.)
 - **Preview count.** Shown in the confirmation dialog, computed by the exact
   same `EntityClearFilter` predicate the action itself uses (via
-  `PerformanceSamplingService#previewClearCount`) - what a player confirms
+  `PerformanceSamplingService#previewClear`) - what a player confirms
   is what actually happens, never an approximation.
 - **Confirmation.** A dangerous `ConfirmationDialog`, same as
   shutdown/restart/ban.

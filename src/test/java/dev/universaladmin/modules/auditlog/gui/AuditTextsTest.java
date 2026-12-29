@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.auditlog.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.action.Actor;
@@ -11,6 +12,7 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.permission.PermissionEvaluator;
 import java.text.MessageFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
@@ -97,11 +99,32 @@ class AuditTextsTest {
         assertEquals(true, translatable || sentence instanceof TranslatableComponent, plain(sentence));
     }
 
+    /** The extension the text came from was removed, the entries about it stay. */
+    @Test
+    void aTextThatIsGoneIsStillReadable() {
+        AuditEvent weather = event("worlds.weather.set", null, Map.of("arg.0", "world", "arg.1", "text:backup.tasks.backup-world.name"), "x");
+
+        assertEquals("Admin hat das Wetter in world auf backup world gestellt", plain(AuditTexts.sentence(MESSAGES, weather)));
+    }
+
     @Test
     void anActionWithoutTextsShowsItsTypeAndSummary() {
         AuditEvent other = event("something.else", null, Map.of(), "Did something");
 
         assertEquals("core:something.else", plain(AuditTexts.title(MESSAGES, other)));
         assertEquals("Admin: Did something", plain(AuditTexts.sentence(MESSAGES, other)));
+    }
+
+    /** A scheduled task is recorded with everything in it. */
+    @Test
+    void aLongValueKeepsItsLinesAndIsBrokenBetweenWords() {
+        assertEquals(List.of("Tips: every day", "say hi"), AuditTexts.lines("Tips: every day\nsay hi"));
+
+        String command = "execute as @a at @s run " + "title @s actionbar hello ".repeat(5).trim();
+        List<String> lines = AuditTexts.lines(command + "\nop Steve");
+        assertTrue(lines.stream().allMatch(line -> line.length() <= 60), lines::toString);
+        assertEquals("op Steve", lines.getLast());
+        assertEquals(command, String.join(" ", lines.subList(0, lines.size() - 1)));
+        assertEquals(List.of("x".repeat(60), "x".repeat(40)), AuditTexts.lines("x".repeat(100)));
     }
 }

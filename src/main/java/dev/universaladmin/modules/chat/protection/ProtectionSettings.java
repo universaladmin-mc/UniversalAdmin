@@ -86,7 +86,7 @@ public final class ProtectionSettings {
             all.addAll(ruleSettings(rule));
         }
         all.add(SettingDefinition.builder(ALLOWED_ADDRESSES, SettingTypes.STRING_LIST, List.of(
-                        "minecraft.net", "minecraft.wiki", "modrinth.com", "youtube.com", "youtu.be", "wikipedia.org"))
+                        "minecraft.net", "minecraft.wiki", "modrinth.com", "curseforge.com", "youtube.com", "youtu.be", "wikipedia.org"))
                 .description("Addresses players may post, such as your own domain; also covers their subdomains and pages. "
                         + "discord.gg/myserver allows only that invite.")
                 .build());

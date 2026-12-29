@@ -3,22 +3,30 @@ package dev.universaladmin.modules.performance;
 import com.destroystokyo.paper.loottable.LootableInventory;
 import io.papermc.paper.entity.Leashable;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.bukkit.entity.Boat;
+import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Minecart;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Vehicle;
+import org.bukkit.entity.ZombieVillager;
+import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 
 /**
  * The one place "is this entity safe to remove" is decided - shared by
- * {@link PerformanceSamplingService#previewClearCount} (preview count) and
+ * {@link PerformanceSamplingService#previewClear} (preview count) and
  * {@link dev.universaladmin.modules.performance.action.ClearEntitiesAction}
  * (the actual removal), so a preview shown to a player can never drift from
  * what the action then does.
@@ -29,9 +37,12 @@ import org.bukkit.inventory.InventoryHolder;
  * ({@link PerformanceSettings#ENTITY_CLEAR_PROTECTED_TYPES}), this also
  * always protects what plainly belongs to somebody: named, tamed, and
  * leashed entities, whatever a player rides, a chest boat, minecart or
- * donkey with items in it, and another plugin's NPCs - a config typo should
- * not be the only thing standing between a lag-cleanup click and someone's
- * named pet.
+ * donkey with items in it, a monster somebody put into a boat or minecart
+ * for a farm, a zombie villager somebody is curing, items on display that
+ * nobody can pick up, and another plugin's NPCs - a config typo should not
+ * be the only thing standing between a lag-cleanup click and someone's named
+ * pet. What becomes of other monsters that would never despawn is a question
+ * of who is looking: {@link Lasting}.
  */
 public final class EntityClearFilter {
 
@@ -45,8 +56,25 @@ public final class EntityClearFilter {
     private static final Set<String> PLACED_ON_PURPOSE = Set.of(
             "BLOCK_DISPLAY", "ITEM_DISPLAY", "TEXT_DISPLAY", "INTERACTION", "MARKER", "MANNEQUIN", "END_CRYSTAL", "LEASH_KNOT");
 
+    /** What to do with monsters that never despawn: bred, placed by a plugin or a map, or holding something they picked up. */
+    public enum Lasting {
+        /** They go like all others. In a farm, zombies with rotten flesh in their hands are exactly what piles up. */
+        REMOVE,
+        /** They stay: nobody looks before a scheduled clean-up, and none of them comes back. */
+        KEEP,
+        /** They stay, except those that only picked something up. */
+        REMOVE_HOLDERS
+    }
+
+    /** What an equipment slot says a monster picked up by itself: it drops for certain. What it spawned with has a small chance. */
+    private static final float DROPS_FOR_CERTAIN = 1f;
+    private static final List<EquipmentSlot> SLOTS = List.of(
+            EquipmentSlot.HAND, EquipmentSlot.OFF_HAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
+
     /** The metadata key plugins with NPCs mark them with (Citizens and others). */
     private static final String NPC_METADATA = "NPC";
+    /** The pickup delay that never runs out - what shop plugins give the items they show. */
+    private static final int NEVER_PICKED_UP = Short.MAX_VALUE;
 
     private EntityClearFilter() {
     }
@@ -63,7 +91,12 @@ public final class EntityClearFilter {
         return types.containsAll(everything());
     }
 
+    /** For staff who saw the preview: {@link Lasting#REMOVE}. */
     public static boolean isClearable(Entity entity, Set<EntityType> targetTypes) {
+        return isClearable(entity, targetTypes, Lasting.REMOVE);
+    }
+
+    public static boolean isClearable(Entity entity, Set<EntityType> targetTypes, Lasting lasting) {
         if (entity instanceof Player) {
             return false;
         }
@@ -83,7 +116,45 @@ public final class EntityClearFilter {
         if (entity instanceof Leashable leashable && leashable.isLeashed()) {
             return false;
         }
-        return !entity.hasMetadata(NPC_METADATA) && !carriesPlayer(entity) && !carriesItems(entity);
+        return !entity.hasMetadata(NPC_METADATA) && !carriesPlayer(entity) && !carriesItems(entity) && !staysOnPurpose(entity)
+                && !(isLasting(entity) && (lasting == Lasting.KEEP || lasting == Lasting.REMOVE_HOLDERS && !holdsSomethingPickedUp(entity)));
+    }
+
+    /** A zombie villager being cured, a monster in a vehicle - and the vehicle - and an item that is on display. */
+    private static boolean staysOnPurpose(Entity entity) {
+        if (entity instanceof ZombieVillager villager && villager.isConverting()) {
+            return true;
+        }
+        if (entity instanceof Item item) {
+            return item.getPickupDelay() >= NEVER_PICKED_UP || !item.canPlayerPickup();
+        }
+        return entity instanceof Enemy ? isInVehicle(entity)
+                : isVehicle(entity) && entity.getPassengers().stream().anyMatch(Enemy.class::isInstance);
+    }
+
+    /** A monster that would never despawn. Animals are no part of this: none of them do. */
+    public static boolean isLasting(Entity entity) {
+        return entity instanceof Enemy && entity instanceof LivingEntity monster && !monster.getRemoveWhenFarAway();
+    }
+
+    private static boolean holdsSomethingPickedUp(Entity entity) {
+        EntityEquipment equipment = entity instanceof LivingEntity living ? living.getEquipment() : null;
+        return equipment != null && SLOTS.stream().anyMatch(
+                slot -> !equipment.getItem(slot).isEmpty() && equipment.getDropChance(slot) >= DROPS_FOR_CERTAIN);
+    }
+
+    /** At any height: a baby zombie on a chicken in a minecart. */
+    private static boolean isInVehicle(Entity entity) {
+        for (Entity below = entity.getVehicle(); below != null; below = below.getVehicle()) {
+            if (isVehicle(below)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isVehicle(Entity entity) {
+        return entity instanceof Boat || entity instanceof Minecart;
     }
 
     private static boolean carriesPlayer(Entity entity) {
@@ -108,7 +179,7 @@ public final class EntityClearFilter {
     }
 
     /** Resolves {@link PerformanceSettings#ENTITY_CLEAR_PROTECTED_TYPES}, skipping and logging any name that is no longer a valid {@link EntityType}. */
-    public static Set<EntityType> resolveProtectedTypes(java.util.List<String> configuredNames, Logger logger) {
+    public static Set<EntityType> resolveProtectedTypes(List<String> configuredNames, Logger logger) {
         Set<EntityType> protectedTypes = EnumSet.noneOf(EntityType.class);
         for (String name : configuredNames) {
             try {

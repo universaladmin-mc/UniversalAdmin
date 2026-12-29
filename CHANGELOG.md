@@ -7,6 +7,77 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-29
+
+The server looks after itself at four in the morning.
+
+### Added
+
+- **Schedule.** Announcements, restart and stop with a countdown, maintenance,
+  clearing the chat, clean-ups, world settings and console commands at fixed
+  times: every few minutes, daily, on certain weekdays or once. Planned in
+  `/admin` → **Schedule** without cron syntax, with ready-made tasks to begin
+  with, such as the restart every night. See
+  [Schedule](docs/user/modules/schedule.md).
+- **A restart is on time**: the warnings come before it, as many and as early
+  as you like. When the countdown begins, staff can skip this one restart or
+  postpone it by 30 minutes or an hour with a click in the chat. No task
+  restarts a server that has only just started.
+- The page of a task shows its last ten runs with the reason if one failed or
+  was left out, and staff are told when a task fails.
+- `/admin schedule` lists the tasks and runs, skips, postpones and switches
+  them, also from the console.
+- In a network a task runs on one server or on every server. Tasks for other
+  servers take `universaladmin.schedule.network`, which nobody has by default.
+  Servers that share a MySQL database **without** network mode all run every
+  task; the menu says so.
+- New permissions `universaladmin.schedule.view`, `.manage`, `.commands` and
+  `.network`. Planning something also takes the permission for doing it by
+  hand. Console commands are off until you set `schedule.console-commands` in
+  `config.yml`.
+- **The staff ranks** cover the schedule: moderators see it, admins plan tasks,
+  owners also plan console commands and tasks for other servers. **After an
+  update they do not have these permissions** until you set
+  `ranks.rights-version: "2.4"` in `config.yml` and restart; `/admin ranks`
+  reminds you. See
+  [Give more, or less](docs/user/team.md#give-more-or-less).
+- `%universaladmin_rank%` with the Placeholders extension 2.1: the staff rank in
+  the tab list and the chat.
+- `moderation.freeze.allowed-commands`: commands a frozen player can still use,
+  e.g. to answer staff. Empty by default.
+
+### Changed
+
+- Clearing entities keeps monsters in boats and minecarts, zombie villagers
+  that are being cured and items nobody can pick up. If monsters are among them
+  that would never despawn, such as those holding something they picked up, the
+  confirmation says how many.
+- The countdown to a restart or shutdown goes by the clock: on a slow server a
+  minute is still a minute.
+- The audit log shows long texts on several lines and prints the whole text in
+  the chat with a click.
+- curseforge.com is allowed by the advertising rule on new servers.
+
+### Fixed
+
+- Whoever reported a nicked player learned the real name when the report was
+  closed. The message quotes the reason they wrote now, not the name.
+- `/nick list` and the nick menu no longer show nicked staff who are vanished to
+  those who may not see them.
+- `/admin import` leaves a vanilla ban whose end cannot be read on the server's
+  own list instead of turning it into a permanent ban.
+- In a network without `network.server-name`, a server keeps the name the proxy
+  told it after a restart, before the first player joins.
+
+### For extension developers
+
+- `ModuleContext#registerTaskKind`: your plugin offers a kind of scheduled task
+  (`TaskKind`), with its own form, checks and countdown. The example extension
+  has one.
+- `StaffRanks` says who has which staff rank.
+- `NetworkService#serverNameKnown`: whether this server already knows what it is
+  called in the network.
+
 ## [2.3.0] - 2026-12-29
 
 Nobody bans the boss.

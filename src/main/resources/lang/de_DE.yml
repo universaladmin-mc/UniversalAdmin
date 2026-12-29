@@ -557,6 +557,7 @@ server:
     label-shutdown: "Shutdown"
     label-restart: "Neustart"
     countdown-warning: "<yellow>{0} in {1} Sekunde(n)."
+    countdown-warning-minutes: "<yellow>{0} in {1} Minute(n)."
     executing-now: "<red>{0} jetzt."
     countdown-cancelled: "<green>{0} abgebrochen."
     network-required: "<red>Netzwerk-Wartung braucht den Netzwerkmodus (network.enabled in der config.yml)."
@@ -639,6 +640,87 @@ server:
     network-maintenance-on-kick: "<gray>Netzwerk-Wartung ist jetzt <red>AN</red> - alle ohne Zugang haben das Netzwerk verlassen. Grund: <white>{0}</white> <dark_gray>({1} Spieler erlaubt)</dark_gray>"
     network-maintenance-off: "<gray>Netzwerk-Wartung ist jetzt <green>AUS</green> - alle können dem Netzwerk wieder beitreten."
     network-maintenance-allowed: "<gray>Erlaubnisliste der Netzwerk-Wartung gespeichert: <white>{0}</white> Spieler."
+  # Was der Zeitplan mit diesem Modul tun kann.
+  task:
+    warnings: "Warnungen davor, z. B. 15m, 5m, 1m, 10s"
+    warnings-unreadable: "<red>Bitte gib die Warnungen so ein: <white>15m, 5m, 1m, 10s</white>."
+    countdown-cancelled: "Countdown abgebrochen"
+    # So ging der Lauf aus, wenn der andere Countdown nicht abgebrochen wurde.
+    waiting: "ein anderer Countdown zum Herunterfahren oder Neustart lief schon"
+    announcement:
+      name: "Ansage"
+      description: "<gray>Eine Nachricht an alle, auf Wunsch jedes Mal eine andere"
+      hint: "<gray>Ein Text pro Zeile. Farben: <white>\\<red>Text</white> - Zeilenumbruch: <white>\\<newline></white> - Titel und Untertitel: <white>Titel | Untertitel"
+      what:
+        chat: "Nachricht im Chat ({0} Text(e))"
+        title: "Titel auf dem Bildschirm ({0} Text(e))"
+        actionbar: "Nachricht in der Action-Bar ({0} Text(e))"
+      channel: "Wo"
+      channels:
+        chat: "Chat"
+        title: "Titel in der Bildschirmmitte"
+        actionbar: "Action-Bar"
+      texts: "Texte, einer pro Zeile"
+      order: "Mehrere Texte"
+      orders:
+        in-turn: "der Reihe nach"
+        random: "zufällig"
+      min-players: "Mindestzahl an Spielern"
+      sound: "Ton"
+      sounds:
+        none: "keiner"
+        "1": "Glocke"
+        "2": "Pling"
+        "3": "Erfahrungskugel"
+        "4": "Levelaufstieg"
+        "5": "Fanfare"
+      in-turn: "<gray>Der Reihe nach"
+      at-random: "<gray>Zufällig"
+      from-players: "<gray>Nur ab <white>{0}</white> Spielern"
+      shown: "{0} Spieler(n) gezeigt"
+      shown-text: "{0} Spieler(n) gezeigt, Text {1} von {2}"
+      nobody-online: "niemand war online"
+      too-few-players: "weniger als {0} Spieler online"
+      text-missing: "<red>Bitte gib mindestens einen Text ein."
+      too-many-texts: "<red>Zu viele Texte (höchstens {0})."
+      text-too-long: "<red>Einer der Texte ist zu lang (höchstens {0} Zeichen)."
+    restart:
+      name: "Neustart"
+      description: "<gray>Startet den Server nach einem Countdown neu"
+      hint: "<gray>Neu gestartet wird zur geplanten Zeit, die Warnungen kommen davor."
+      no-script: "<yellow>Hinweis: Es gibt kein Neustart-Skript (<white>{0}</white>, siehe spigot.yml), ein Neustart stoppt den Server also nur. Das passt, wenn Dein Hoster oder Dein Startskript ihn wieder startet."
+      no-script-1: "<yellow>Kein Neustart-Skript: Der Server stoppt hier nur,"
+      no-script-2: "<yellow>außer Dein Hoster startet ihn wieder. <dark_gray>({0}, spigot.yml)"
+      what: "Neustart, mit Warnungen {0} vorher"
+      what-now: "Neustart ohne Vorwarnung"
+      started: "Countdown gestartet, Neustart um {0}"
+      moved: "<yellow>Der Neustart wurde auf <white>{0}</white> <gray>(Serverzeit)</gray> verschoben."
+      still: "<yellow>Der Neustart bleibt um <white>{0}</white> <gray>(Serverzeit)</gray>."
+    stop:
+      name: "Stopp"
+      description: "<gray>Stoppt den Server nach einem Countdown"
+      hint: "<gray>Der Server stoppt zur geplanten Zeit, die Warnungen kommen davor. Er startet nicht von selbst wieder."
+      what: "Server stoppen, mit Warnungen {0} vorher"
+      what-now: "Server ohne Vorwarnung stoppen"
+      started: "Countdown gestartet, Stopp um {0}"
+      moved: "<yellow>Das Herunterfahren wurde auf <white>{0}</white> <gray>(Serverzeit)</gray> verschoben."
+      still: "<yellow>Das Herunterfahren bleibt um <white>{0}</white> <gray>(Serverzeit)</gray>."
+    maintenance:
+      name: "Wartung"
+      description: "<gray>Schaltet den Wartungsmodus ein oder aus"
+      hint: "<gray>Meist sind es zwei Aufgaben: eine schaltet ein, eine wieder aus."
+      hint-restart: "<gray>Liegt ein Neustart dazwischen, plane das Ausschalten mindestens fünf Minuten danach. Was fällig ist, während der Server startet, fällt aus, und die Wartung bliebe an."
+      switch: "Wartung"
+      switches:
+        "on": "einschalten"
+        "off": "ausschalten"
+      kick: "Beim Einschalten Spieler ohne Zugang kicken"
+      reason: "Grund (optional)"
+      what-on: "Wartung einschalten"
+      what-on-kick: "Wartung einschalten und Spieler kicken"
+      what-off: "Wartung ausschalten"
+      "on": "Wartung eingeschaltet"
+      "off": "Wartung ausgeschaltet"
 
 worlds:
   action:
@@ -747,6 +829,28 @@ worlds:
     easy: "Einfach"
     normal: "Normal"
     hard: "Schwer"
+  # Was der Zeitplan mit diesem Modul tun kann.
+  task:
+    name: "Welt-Einstellungen"
+    description: "<gray>Stellt Uhrzeit, Wetter oder Schwierigkeit ein"
+    hint: "<gray>Uhrzeit und Wetter ändern sich nur in Oberwelten."
+    world: "Welt"
+    all-worlds: "alle Welten"
+    keep: "so lassen"
+    time: "Tageszeit"
+    times:
+      day: "Tag"
+      noon: "Mittag"
+      evening: "Abend"
+      night: "Nacht"
+      midnight: "Mitternacht"
+    what: "Welt: {0} ({1})"
+    what-time: "Tageszeit {0}"
+    what-weather: "Wetter {0}"
+    what-difficulty: "Schwierigkeit {0}"
+    done: "{0} Welt(en) geändert"
+    no-world: "<red>Hier gibt es keine Welt <white>{0}</white>."
+    nothing-chosen: "<red>Bitte wähle Uhrzeit, Wetter oder Schwierigkeit."
 
 whitelist:
   action:
@@ -874,6 +978,8 @@ performance:
       clear-all-confirm: "<gray>Dies entfernt {0} Entities in allen geladenen Welten. Spieler und geschützte Typen bleiben unberührt."
       clear-type: "<red>{0} entfernen"
       clear-type-confirm: "<gray>Dies entfernt {0} Entities vom Typ {1} in allen geladenen Welten."
+      # Unter der Anzahl der Entities, wenn es welche gibt.
+      clear-lasting: "<yellow>Monster darunter, die nie von selbst verschwinden: <white>{0}</white> <gray>(gezüchtet, platziert oder mit etwas, das sie aufgehoben haben)"
       nothing-to-clear: "<gray>Nichts zu entfernen."
       count: "<gray>Anzahl: <white>{0}"
       protected: "<red>Geschützt - kann nicht entfernt werden."
@@ -881,6 +987,28 @@ performance:
   result:
     entities-cleared: "<gray><aqua>{0}</aqua> Entities entfernt <dark_gray>({1})</dark_gray> in <white>{2}</white>."
     all-worlds: "allen Welten"
+  # Was der Zeitplan mit diesem Modul tun kann.
+  task:
+    name: "Aufräumen"
+    description: "<gray>Entfernt herumliegende Items oder Monster, mit Vorwarnung"
+    hint: "<gray>Benannte und angeleinte Entities und die geschützten Arten aus den Einstellungen bleiben immer. Tiere, Boote und Loren werden nie entfernt."
+    group: "Was entfernt wird"
+    groups:
+      items: "herumliegende Items"
+      drops: "herumliegende Items, Erfahrungskugeln und Pfeile"
+      hostile: "Monster"
+      both: "herumliegende Items, Kugeln, Pfeile und Monster"
+    world: "Welt"
+    all-worlds: "alle Welten"
+    warn-seconds: "Spieler so viele Sekunden vorher warnen (0: gar nicht)"
+    warned-before: "<gray>Spieler werden <white>{0}</white> vorher gewarnt"
+    keep-holders: "Monster behalten, die etwas aufgehoben haben"
+    holders-go: "<gray>Monster, die etwas aufgehoben haben, werden mit entfernt"
+    what: "Entfernen: {0} ({1})"
+    announced: "Spieler gewarnt, aufgeräumt wird um {0}"
+    done: "{0} entfernt"
+    soon: "<yellow>Aufräumen in <white>{1}</white>: {0} werden entfernt."
+    cancelled: "<yellow>Das Aufräumen wurde abgesagt."
 
 audit:
   entry:
@@ -1119,6 +1247,30 @@ audit:
       reports-teleport:
         title: "Zur Meldung"
         text: "{0} hat sich zur Meldung {1} teleportiert"
+      schedule-create:
+        title: "Aufgabe geplant"
+        text: "{0} hat die Aufgabe {1} geplant ({2})"
+      schedule-delete:
+        title: "Aufgabe gelöscht"
+        text: "{0} hat die geplante Aufgabe {1} gelöscht"
+      schedule-disable:
+        title: "Aufgabe ausgeschaltet"
+        text: "{0} hat die geplante Aufgabe {1} ausgeschaltet"
+      schedule-edit:
+        title: "Aufgabe geändert"
+        text: "{0} hat die geplante Aufgabe {1} geändert ({2})"
+      schedule-enable:
+        title: "Aufgabe eingeschaltet"
+        text: "{0} hat die geplante Aufgabe {1} eingeschaltet"
+      schedule-postpone:
+        title: "Aufgabe verschoben"
+        text: "{0} hat den nächsten Lauf von {1} um {2} Minuten verschoben"
+      schedule-run:
+        title: "Geplante Aufgabe"
+        text: "{0} hat die geplante Aufgabe {1} ausgeführt"
+      schedule-skip:
+        title: "Lauf ausgelassen"
+        text: "{0} lässt den nächsten Lauf von {1} aus"
       server-broadcast-actionbar:
         title: "Actionbar an alle"
         text: "{0} hat allen in der Actionbar gezeigt: {2}"
@@ -1255,6 +1407,8 @@ audit:
         last-24h: "<aqua>Letzte 24 Stunden"
         last-7d: "<aqua>Letzte 7 Tage"
         all-time: "<aqua>Gesamter Zeitraum"
+    # Unter einem langen Wert: {0} Zeilen fehlen.
+    show-all: "<yellow>{0} weitere Zeilen - klicke, um alles im Chat zu lesen"
     field:
       actor: "<gray>Akteur"
       action: "<gray>Aktion"
@@ -1712,6 +1866,27 @@ commands:
     none: "<red>So eine Sicherung gibt es von <white>{0}</white> nicht <gray>({1})</gray>."
     again: "<yellow>Sicherung <white>#{0}</white> hat <white>{1}</white> schon vor {2} wiederhergestellt. Mit <white>confirm</white> am Ende gibst du sie noch einmal aus."
     again-items: "<yellow>Aus Sicherung <white>#{0}</white> wurde schon einzeln etwas herausgegeben: <white>{1}</white>. Mit <white>confirm</white> am Ende stellst du trotzdem alles wieder her."
+  schedule:
+    usage: "[list|info|run|enable|disable|skip|delete <aufgabe>|postpone <aufgabe> <dauer>]"
+    description: "Was der Server von selbst tut: Ansagen, Neustarts, Aufräumen."
+    none: "<gray>Noch ist nichts geplant. Aufgaben legst Du im Menü an: <white>/admin schedule</white>."
+    header: "<gold>{0} geplante Aufgabe(n) <dark_gray>- jetzt {1} ({2})"
+    entry: "<dark_gray>#{0}</dark_gray> <white>{1}</white> <gray>- {2} - <aqua>{3}</aqua>"
+    entry-off: "<dark_gray>#{0}</dark_gray> <gray>{1} - {2} - <red>{3}</red>"
+    next: "in {0}"
+    "off": "aus"
+    over: "erledigt"
+    elsewhere: "auf {0}"
+    name-unknown: "auf {0} - dieser Server kennt seinen eigenen Namen noch nicht"
+    running: "läuft gerade"
+    info-name: "<gold>{1}</gold> <dark_gray>#{0} - {2}"
+    info-what: "<gray>Was: <white>{0}"
+    info-when: "<gray>Wann: <white>{0}</white> - <aqua>{1}"
+    info-server: "<gray>Läuft auf: <white>{0}"
+    info-last: "<gray>Letzter Lauf: <white>{0}</white> - {1}"
+    info-never: "<gray>Lief noch nie."
+    postpone-usage: "<red>Bitte sag, um wie lange - 1 Minute bis 1 Tag: <white>/admin schedule postpone {0} 30m</white>"
+    unknown-kind: "hier nicht verfügbar"
 
 # Hauptmenü-Beschriftungen der Module. Erweiterungen können eigene unter
 # menu.<namespace>.<modul>.name/description ergänzen.
@@ -1729,6 +1904,9 @@ menu:
     nick:
       name: "<light_purple>Nick"
       description: "<gray>Unter einem anderen Namen und Skin spielen."
+    schedule:
+      name: "<light_purple>Zeitplan"
+      description: "<gray>Ansagen, Neustarts und Aufräumen zu festen Zeiten."
     ranks:
       name: "<#c98a4b>Ränge"
       description: "<gray>Wer welchen Team-Rang hat und wie man einen vergibt."
@@ -2081,6 +2259,9 @@ settings:
           name: "Zeitzone anzeigen"
           description: "Hinter jedem Datum die Zeitzone des Servers zeigen."
       freeze:
+        allowed-commands:
+          name: "Eingefroren: erlaubte Befehle"
+          description: "Befehle, die Eingefrorene weiter benutzen können, z. B. um dem Team zu antworten. Ohne Schrägstrich; Aliasse zählen mit."
         block-commands:
           name: "Eingefroren: keine Befehle"
           description: "Eingefrorene können keine Befehle benutzen."
@@ -2177,6 +2358,9 @@ settings:
       reports:
         name: "Modul: Meldungen"
         description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+      schedule:
+        name: "Modul: Zeitplan"
+        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
       server:
         name: "Modul: Server"
         description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
@@ -2248,6 +2432,9 @@ settings:
       protect-operators:
         name: "Operatoren schützen"
         description: "Wer kein Operator ist, kann nicht gegen Operatoren vorgehen."
+      rights-version:
+        name: "Rechte der Ränge"
+        description: "Die Team-Ränge haben die Rechte, die sie in dieser Version hatten."
     reports:
       cooldown:
         name: "Abstand zwischen Meldungen"
@@ -2267,6 +2454,16 @@ settings:
       remind-staff-on-join:
         name: "Offene Meldungen beim Joinen"
         description: "Das Team erfährt beim Joinen, wie viele Meldungen offen sind."
+    schedule:
+      audit-announcements:
+        name: "Ansagen im Audit-Log"
+        description: "Geplante Ansagen aufzeichnen. Alles andere aus dem Zeitplan steht immer im Audit-Log."
+      console-commands:
+        name: "Geplante Konsolenbefehle"
+        description: "Aufgaben erlauben, die Konsolenbefehle ausführen. Sie dürfen alles, was die Konsole darf."
+      time-zone:
+        name: "Zeitzone"
+        description: "In dieser Zone stehen alle Uhrzeiten des Zeitplans, z. B. Europe/Berlin. Leer: die des Servers."
     server:
       countdown:
         broadcast-steps:
@@ -2354,8 +2551,8 @@ reports:
   notify:
     new: "<gold>[Meldung #{3}]</gold> <white>{0}</white> <gray>meldet</gray> <white>{1}</white><gray>: {2}</gray> <click:run_command:''/admin reports view {3}''><yellow><u>[Ansehen]</u></yellow></click>"
     reminder: "<gold>[Meldungen]</gold> <white>{0}</white> <gray>Meldung(en) warten auf Bearbeitung.</gray> <click:run_command:''/admin reports''><yellow><u>[Öffnen]</u></yellow></click>"
-    reporter-resolved: "<green>Deine Meldung über <white>{0}</white> wurde vom Team bearbeitet. Danke!"
-    reporter-rejected: "<gray>Deine Meldung über <white>{0}</white> wurde geprüft - diesmal war nichts zu tun. Danke für deine Hilfe!"
+    reporter-resolved: "<green>Deine Meldung „<white>{0}</white>“ wurde vom Team bearbeitet. Danke!"
+    reporter-rejected: "<gray>Deine Meldung „<white>{0}</white>“ wurde geprüft - diesmal war nichts zu tun. Danke für deine Hilfe!"
     from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
   gui:
     profile-button: "<gold>Meldungen"
@@ -2607,6 +2804,255 @@ nick:
       skin-random: "Ein zufälliger Skin"
       skin-account: "Skin des Accounts unten"
       account: "Account für den Skin"
+
+# Zeitspannen und Aufzählungen, in anderen Texten verwendet.
+words:
+  seconds: "{0} Sek."
+  minutes: "{0} Min."
+  minutes-seconds: "{0} Min. {1} Sek."
+  hours: "{0} Std."
+  hours-minutes: "{0} Std. {1} Min."
+  days: "{0} Tg."
+  days-hours: "{0} Tg. {1} Std."
+  and: "{0} und {1}"
+
+schedule:
+  # Anstelle dessen, was eine Aufgabe tut, wenn kein Modul und keine Erweiterung ihre Art ({0}) anbietet.
+  kind-unknown: "Hier nicht verfügbar ({0})"
+  # Eine Art von Aufgabe aus einer Erweiterung, in der ein Fehler steckt.
+  kind-nameless: "Aufgabe ohne Namen"
+  kind-broken: "<red>Mit dieser Art von Aufgabe stimmt etwas nicht - Details stehen im Server-Log."
+  # Die Art von Aufgabe, die Konsolenbefehle ausführt.
+  commands:
+    name: "Konsolenbefehle"
+    description: "<gray>Führt Befehle als Konsole aus"
+    hint: "<gray>Ein Befehl pro Zeile, ohne <white>/</white>. Sie laufen als Konsole und dürfen alles."
+    field: "Befehle"
+    what: "{0} Konsolenbefehl(e) ausführen"
+    line: "<gray>/{0}"
+    done: "{0} Befehl(e) ausgeführt"
+    failed: "Befehl fehlgeschlagen: {0}"
+    "off": "<red>Konsolenbefehle sind aus (schedule.console-commands in der config.yml)."
+    missing: "<red>Bitte gib mindestens einen Befehl ein."
+    too-many: "<red>Zu viele Befehle (höchstens {0})."
+  # Ein Zeitplan in Worten.
+  plan:
+    every-minute: "jede Minute"
+    every-minutes: "alle {0} Minuten"
+    every-hour: "jede Stunde"
+    every-hours: "alle {0} Stunden"
+    daily: "jeden Tag um {0}"
+    workdays: "Montag bis Freitag um {0}"
+    weekend: "Samstag und Sonntag um {0}"
+    weekly: "jeden {0} um {1}"
+    weekdays: "{0} um {1}"
+    once: "einmal am {0} um {1}"
+  time:
+    today: "heute um {0}"
+    tomorrow: "morgen um {0}"
+    yesterday: "gestern um {0}"
+    "on": "am {0}, {1} um {2}"
+  # Wie ein Lauf ausging, im Menü und bei /admin schedule info.
+  result:
+    called-off: "von {0} abgesagt"
+    postponed: "von {0} verschoben"
+    changed: "abgesagt - die Aufgabe wurde geändert"
+    still-running: "ausgelassen - der Lauf davor war noch nicht fertig"
+    no-answer: "keine Rückmeldung - wie es ausging, weiß niemand"
+    missed: "verpasst - der Server war aus oder gerade erst gestartet"
+    kind-gone: "abgesagt - das Modul oder die Erweiterung dafür wurde ausgeschaltet"
+    # Anstelle dessen, was eine Erweiterung über den Lauf sagte, wenn die Erweiterung weg ist.
+    no-details: "Einzelheiten kennt nur die fehlende Erweiterung"
+    failed-with: "{0}"
+    error: "unerwarteter Fehler - Details stehen im Server-Log"
+  # An das Team mit Rechten für den Zeitplan, während eines Countdowns: {1} ist die Art der Aufgabe, z. B. Neustart.
+  notify: "<gold>[Zeitplan]</gold> <white>{0}</white><gray>: {1} um <white>{2}</white> (in {3}).</gray>"
+  # Zusätzlich für alle, die diese Aufgabe ändern dürfen. {1} sagt, welcher Lauf gemeint ist: Der zweite Klick darf nicht noch den nächsten auslassen.
+  notify-skip: " <click:run_command:''/admin schedule skip #{0} @{1}''><hover:show_text:''<gray>Dieses Mal auslassen''><red>[Auslassen]</red></hover></click>"
+  # Zusätzlich für alle, die eine solche Aufgabe auch selbst planen dürften.
+  notify-postpone: " <click:run_command:''/admin schedule postpone #{0} 30m @{1}''><hover:show_text:''<gray>Verschieben, der Countdown beginnt neu''><yellow>[+30 Min.]</yellow></hover></click> <click:run_command:''/admin schedule postpone #{0} 1h @{1}''><hover:show_text:''<gray>Verschieben, der Countdown beginnt neu''><yellow>[+1 Std.]</yellow></hover></click>"
+  # An dasselbe Team, wenn eine Aufgabe fehlschlug, auf die gerade niemand wartete: {1} ist der Grund.
+  failed: "<gold>[Zeitplan]</gold> <white>{0}</white> <red>ist fehlgeschlagen: {1}</red>"
+  failed-show: " <click:run_command:''/admin schedule info #{0}''><hover:show_text:''<gray>Was sie tut und wann sie wieder läuft''><aqua>[Anzeigen]</aqua></hover></click>"
+  # Davor, wenn es auf einem anderen Server des Netzwerks passiert ist.
+  from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
+  done:
+    # Der letzte Platzhalter ist leer oder der Text von "shared".
+    created: "<gray><white>{0}</white> angelegt: <aqua>{1}</aqua>.{2}"
+    edited: "<gray><white>{0}</white> gespeichert: <aqua>{1}</aqua>.{2}"
+    shared: " <yellow>Alle Server mit dieser Datenbank führen diese Aufgabe aus. Soll sie nur auf einem laufen, schalte den Netzwerkmodus ein."
+    # Dasselbe für alles, was den Server stoppt, in den ersten fünf Minuten nach einem Start.
+    created-later: "<gray><white>{0}</white> angelegt: <aqua>{1}</aqua>. Erster Lauf: <aqua>{2}</aqua> - der Server ist gerade erst gestartet und wird nicht gleich wieder gestoppt.{3}"
+    edited-later: "<gray><white>{0}</white> gespeichert: <aqua>{1}</aqua>. Nächster Lauf: <aqua>{2}</aqua> - der Server ist gerade erst gestartet und wird nicht gleich wieder gestoppt.{3}"
+    deleted: "<gray><white>{0}</white> gelöscht."
+    enabled: "<gray><white>{0}</white> ist jetzt <green>an</green>."
+    disabled: "<gray><white>{0}</white> ist jetzt <red>aus</red>."
+    skipped: "<gray><white>{0}</white> läuft <aqua>{1}</aqua> nicht. Nächster Lauf: <aqua>{2}</aqua>."
+    skipped-last: "<gray><white>{0}</white> läuft <aqua>{1}</aqua> nicht, und ein späterer Lauf ist nicht geplant."
+    postponed: "<gray>Nächster Lauf von <white>{0}</white>: <aqua>{1}</aqua>."
+  error:
+    unknown: "<red>Es gibt keine Aufgabe <white>{0}</white>. <gray>/admin schedule list"
+    gone: "<red><white>{0}</white> gibt es nicht mehr."
+    already-running: "<red>Der Countdown von <white>{0}</white> läuft bereits."
+    still-running: "<red>Der letzte Lauf von <white>{0}</white> ist noch nicht fertig."
+    too-far-ahead: "<red><white>{0}</white>: Mehr als {1} Tage im Voraus lässt sich nichts auslassen oder verschieben. Bitte schalte die Aufgabe stattdessen aus."
+    nothing-planned: "<red>Für <white>{0}</white> ist nichts geplant."
+    already-skipped: "<yellow><white>{1}</white> hat diesen Lauf von <white>{0}</white> schon abgesagt."
+    already-postponed: "<yellow><white>{1}</white> hat diesen Lauf von <white>{0}</white> schon verschoben. Neuer Zeitpunkt: <aqua>{2}</aqua>."
+    run-over: "<yellow>Dieser Lauf von <white>{0}</white> ist nicht mehr geplant."
+    other-server: "<red>Diese Aufgabe gehört zum Server <white>{0}</white>."
+    not-allowed: "<red>Dafür brauchst Du das Recht <white>{0}</white>."
+    other-servers: "<red>Davon sind auch andere Server des Netzwerks betroffen. Dafür brauchst Du das Recht <white>{0}</white>."
+    kind-unknown: "<red>Was diese Aufgabe tut (<white>{0}</white>), gibt es hier nicht: Das Modul oder die Erweiterung dafür ist ausgeschaltet oder weg."
+    too-often: "<red>Zwischen zwei Läufen müssen mindestens {0} liegen."
+    uneven-interval: "<red>Dieser Abstand geht im Tag nicht auf: Zwischen dem letzten Lauf vor Mitternacht und dem ersten danach lägen nur {0}. Bitte nimm einen, der aufgeht, zum Beispiel 1, 2, 3, 4, 6, 8 oder 12 Stunden."
+    name-missing: "<red>Bitte gib einen Namen ein."
+    name-too-long: "<red>Der Name ist zu lang (höchstens {0} Zeichen)."
+    name-taken: "<red>Es gibt schon eine Aufgabe namens <white>{0}</white>."
+    time-past: "<red>Dieser Zeitpunkt ist schon vorbei."
+    just-started: "<red>Der Server ist gerade erst gestartet, und fünf Minuten lang stoppt ihn keine Aufgabe wieder. Frühestens möglich ist <white>{0}</white>."
+    warning-too-long: "<red>Die erste Warnung käme noch vor dem vorigen Lauf. Bitte kürze die Warnungen oder plane die Aufgabe seltener."
+    interval-unreadable: "<red>Bitte gib eine ganze Zahl ein - höchstens 24 Stunden."
+    times-unreadable: "<red>Bitte gib die Uhrzeit so ein: <white>04:00</white> - mehrere mit Komma."
+    date-unreadable: "<red>Bitte gib das Datum so ein: <white>31.12.2026</white>."
+    no-day: "<red>Bitte hake mindestens einen Tag an."
+  # Fertige Aufgaben.
+  suggestion:
+    restart:
+      name: "Nächtlicher Neustart"
+      description: "<gray>Jeden Tag um 04:00, mit Warnungen ab 15 Minuten vorher"
+    tips:
+      name: "Tipps für Spieler"
+      description: "<gray>Alle 20 Minuten einer von drei Tipps im Chat"
+      text:
+        "1": "<gold>[Tipp]</gold> <gray>Jemand hält sich nicht an die Regeln? Melde ihn mit <white>/report</white>."
+        "2": "<gold>[Tipp]</gold> <gray>Seid nett zueinander - jeder war hier mal neu."
+        "3": "<gold>[Tipp]</gold> <gray>Du kommst nicht weiter oder hast einen Fehler gefunden? Frag das Team - wir helfen gern."
+    lag:
+      name: "Items aufräumen"
+      description: "<gray>Jede Stunde, Spieler werden 30 Sekunden vorher gewarnt"
+  form:
+    title:
+      new: "<gold>Neu: {0}"
+      edit: "<gold>Ändern: {0}"
+      when: "<gold>Wann? - {0}"
+    next: "<green>Weiter: Wann?"
+    next-when: "<green>Weiter: Wann?"
+    create: "<green>Anlegen"
+    save: "<green>Speichern"
+    name: "Name"
+    server: "Läuft auf"
+    all-servers: "allen Servern"
+    zone: "<gray>Hier ist es jetzt <white>{0}</white> Uhr ({1})."
+    every: "Alle"
+    every-hint: "<gray>Gezählt ab Mitternacht: alle 30 Minuten heißt 00:00, 00:30, 01:00 ..."
+    unit: "Einheit"
+    unit-minutes: "Minuten"
+    unit-hours: "Stunden"
+    times: "Uhrzeit - mehrere mit Komma: 04:00, 16:00"
+    date: "Datum, z. B. 31.12.2026"
+    time-of-day: "Uhrzeit, z. B. 20:00"
+  gui:
+    title: "<light_purple><bold>Zeitplan"
+    header-hint: "<gray>Was der Server von selbst tut"
+    header-zone: "<gray>Jetzt: <white>{0}</white> <dark_gray>({1})"
+    loading: "<yellow>Die Aufgaben werden noch geladen ..."
+    empty: "<white>Noch nichts geplant"
+    empty-hint: "<gray>Fang mit einem Vorschlag an - oder unten mit \"Neue Aufgabe\""
+    new: "<green>Neue Aufgabe"
+    new-hint: "<gray>Ansage, Neustart, Aufräumen und mehr"
+    new-title: "<light_purple>Was soll passieren?"
+    when-title: "<light_purple>Wann? - {0}"
+    task-title: "<light_purple>{0}"
+    all-tasks: "<yellow>Alle Aufgaben"
+    gone: "<red>Diese Aufgabe gibt es nicht mehr"
+    entry-on: "<gold>{0}"
+    entry-off: "<gray>{0} <red>(aus)"
+    when: "<aqua>{0}"
+    next: "<gray>Nächstes Mal: <white>in {0}</white> <dark_gray>({1})"
+    next-postponed: "<gray>Verschoben: <white>in {0}</white> <dark_gray>({1})"
+    counting-down: "<yellow>Countdown läuft: noch <white>{0}"
+    running: "<yellow>Läuft gerade"
+    over: "<gray>Erledigt - läuft nicht noch einmal"
+    state-off: "<red>Ausgeschaltet"
+    state-elsewhere: "<gray>Läuft auf dem Server <white>{0}"
+    # Wenn dieser Server im Netzwerk noch nie einen Namen hatte: Die Aufgabe kann seine sein.
+    name-unknown-1: "<yellow>Dieser Server kennt seinen eigenen Namen noch nicht: Es muss"
+    name-unknown-2: "<yellow>einmal ein Spieler beitreten, oder setze <white>network.server-name"
+    state-unknown: "<red>Läuft nicht: <white>{0}</white> gibt es hier nicht"
+    unknown-1: "<gray>Das Modul oder die Erweiterung dafür ist ausgeschaltet"
+    unknown-2: "<gray>oder weg. Die Aufgabe wartet, bis beides wieder verfügbar ist."
+    never-ran: "<dark_gray>Lief noch nie"
+    last-done: "<gray>Zuletzt: <white>{0}</white> <dark_gray>-</dark_gray> <green>{1}"
+    last-done-only: "<gray>Zuletzt: <green>{0}"
+    last-skipped: "<gray>Zuletzt: <white>{0}</white> <dark_gray>-</dark_gray> <yellow>{1}"
+    last-skipped-only: "<gray>Zuletzt: <yellow>{0}"
+    last-failed: "<gray>Zuletzt: <white>{0}</white> <dark_gray>-</dark_gray> <red>fehlgeschlagen: {1}"
+    last-failed-only: "<gray>Zuletzt: <red>fehlgeschlagen: {0}"
+    click-open: "<yellow>Klick: öffnen"
+    click-choose: "<yellow>Klick: auswählen"
+    click-on: "<yellow>Rechtsklick: einschalten"
+    click-off: "<yellow>Rechtsklick: ausschalten"
+    kind: "<gold>{0}"
+    row-kinds: "<aqua>Was soll passieren?"
+    row-suggestions: "<green>Vorschläge - schon ausgefüllt"
+    suggestion: "<green>{0}"
+    suggestion-hint: "<yellow>Klick: ansehen und anlegen"
+    row-info: "<aqua>Diese Aufgabe"
+    row-do: "<green>Aktionen"
+    row-change: "<blue>Ändern"
+    row-danger: "<red>Löschen"
+    info-what: "<gold>Was"
+    info-when: "<gold>Wann"
+    info-last: "<gold>Letzte Läufe"
+    past-done: "<gray>{0} <dark_gray>-</dark_gray> <green>{1}"
+    past-skipped: "<gray>{0} <dark_gray>-</dark_gray> <yellow>{1}"
+    past-failed: "<gray>{0} <dark_gray>-</dark_gray> <red>fehlgeschlagen: {1}"
+    info-about: "<gold>Über die Aufgabe"
+    what: "<white>{0}"
+    about-id: "<gray>Nummer: <white>#{0}"
+    about-created: "<gray>Angelegt von <white>{0}</white>, {1}"
+    about-server: "<gray>Läuft auf: <white>{0}"
+    about-all-servers: "<gray>Läuft auf: <white>allen Servern"
+    # MySQL ohne Netzwerkmodus; auf der Seite einer Aufgabe und in ihrem Formular.
+    shared-1: "<yellow>Alle Server mit dieser Datenbank führen diese Aufgabe aus."
+    shared-2: "<yellow>Nur auf einem Server? Schalte den Netzwerkmodus ein."
+    about-not-yours-1: "<red>Für mehr als die eigenen Aufgaben dieses Servers"
+    about-not-yours-2: "<red>brauchst Du <white>{0}"
+    is-on: "<green>An"
+    is-on-hint: "<yellow>Klick: ausschalten"
+    is-off: "<red>Aus"
+    is-off-hint: "<yellow>Klick: einschalten"
+    run: "<green>Jetzt ausführen"
+    run-hint: "<gray>Einmal, sofort - der Plan bleibt, wie er ist"
+    run-hint-countdown: "<gray>Startet jetzt den Countdown: <white>{0}"
+    run-title: "<yellow>Jetzt ausführen: {0}?"
+    skip: "<yellow>Nächstes Mal auslassen"
+    call-off: "<red>Countdown abbrechen"
+    skip-hint: "<gray>Nur dieses eine Mal"
+    # Im Netzwerk, bei einer Aufgabe für alle Server: {0} ist dieser hier.
+    only-here: "<gray>Nur auf diesem Server: <white>{0}"
+    postpone: "<yellow>Um {0} verschieben"
+    postpone-hint: "<gray>Nur das nächste Mal, mit Warnungen"
+    edit-what: "<blue>Was passiert"
+    edit-what-hint: "<gray>Name, Texte, Warnungen"
+    edit-when: "<blue>Wann es passiert"
+    edit-when-hint: "<gray>Abstand, Uhrzeiten, Tage"
+    delete: "<red>Löschen"
+    delete-title: "<red>\"{0}\" löschen?"
+    delete-hint: "<gray>Nur pausieren? Dann schalte sie einfach aus"
+    plan:
+      every: "<gold>Immer wieder"
+      daily: "<gold>Jeden Tag"
+      weekly: "<gold>An bestimmten Wochentagen"
+      once: "<gold>Einmal"
+    plan-hint:
+      every: "<gray>Alle 30 Minuten, alle 2 Stunden"
+      daily: "<gray>Zu einer oder mehreren Uhrzeiten"
+      weekly: "<gray>Zum Beispiel Samstag um 20:00"
+      once: "<gray>An einem Datum, zu einer Uhrzeit"
+    plan-current: "<green>Jetzt: {0}"
+
 ranks:
   standing:
     none: "<gray>kein Rang</gray>"
@@ -2635,6 +3081,10 @@ ranks:
     unprotected-means: "<gray>Auch Teammitglieder ohne OP können gegen sie vorgehen."
     unprotected-how: "<gray>So schützt du sie: <white>ranks.protect-operators: true</white> in config.yml, dann /admin reload."
     unprotected-owner: "<gray>Du bist kein Operator? Gib dir vorher <white>uarank.owner</white>."
+  # Den Rängen fehlt, was mit einer späteren Version als {0} kam.
+  rights:
+    older: "<yellow>Die Ränge haben die Rechte von Version {0}"
+    how: "<gray>Damit dazukommt, was es seitdem gibt: <white>ranks.rights-version: \"{0}\"</white> in config.yml, dann neu starten."
   advice:
     no-owner: "<yellow>Noch ist niemand als Inhaber bekannt. Gib dir (oder deiner Inhaber-Gruppe) <white>uarank.owner</white>."
     operator: "<yellow><white>{0}</white> ist Operator, zählt wegen des Rangs aber als {1}."
@@ -2681,6 +3131,7 @@ ranks:
     forget: "<red>{0} aus den Rängen entfernen?"
     forget-confirm-1: "<gray>Was über den Rang notiert ist, schützt sie dann nicht mehr."
     forget-confirm-2: "<gray>Hat sie den Rang noch, steht sie nach dem nächsten Join wieder hier."
+
 chat:
   toggle:
     staff-chat: "Staff-Chat"
@@ -2898,6 +3349,12 @@ chat:
       violation-server: "<gray>Server: <white>{0}"
       violation-open: "<dark_gray>Klick: Profil"
       profile-button: "<gold>Chat-Verstöße"
+  # Was der Zeitplan mit diesem Modul tun kann.
+  task:
+    name: "Chat leeren"
+    description: "<gray>Leert den Chat für alle"
+    what: "Chat leeren"
+    done: "Chat geleert"
 
 update:
   available: "<yellow>Eine neue Version von {2} ist verfügbar: {0} (aktuell läuft {1}). Führe /admin update aus, um sie herunterzuladen, und starte den Server neu, um sie anzuwenden."

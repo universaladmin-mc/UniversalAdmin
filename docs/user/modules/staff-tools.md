@@ -123,7 +123,7 @@ Five independently configurable blocks, all default **on**:
 | `moderation.freeze.block-teleport` | Teleports and portals |
 | `moderation.freeze.block-interaction` | Using blocks, items, entities and armor stands, and attacking - for frozen staff also the staff mode tools |
 | `moderation.freeze.block-inventory` | Clicks and drags in vanilla inventories, dropping items and swapping hands - clicks inside a UniversalAdmin GUI page are never blocked, so a frozen staff member isn't locked out of the plugin's own menus |
-| `moderation.freeze.block-commands` | Every command |
+| `moderation.freeze.block-commands` | Every command except those in `moderation.freeze.allowed-commands` (empty by default) - `[r, reply, msg]` lets a frozen player answer staff |
 
 **What a freeze looks like.** The frozen player sees a title ("Frozen -
 stay where you are") until they are unfrozen

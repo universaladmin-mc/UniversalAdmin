@@ -15,6 +15,7 @@ import dev.universaladmin.modules.ranks.gui.RanksPage;
 import dev.universaladmin.modules.ranks.jdbc.JdbcStaffRepository;
 import dev.universaladmin.network.NetworkListener;
 import dev.universaladmin.status.Nicks;
+import dev.universaladmin.status.StaffRanks;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
@@ -29,7 +30,7 @@ import org.bukkit.Server;
  * <p>There is no switch for it under {@code modules}: without ranks there is
  * nothing to switch off but the protection of operators, and that has its own
  * setting in the file - out of reach of whoever may change settings in the
- * game.
+ * game. So has what a later version adds to the ranks.
  */
 public final class RanksModule implements Module {
 
@@ -61,7 +62,7 @@ public final class RanksModule implements Module {
         Server bukkit = platform.plugin().getServer();
         RanksSettings.all().forEach(context::registerSetting);
         RanksPermissions.all().forEach(context::registerPermission);
-        RankNodes nodes = new RankNodes(bukkit.getPluginManager());
+        RankNodes nodes = new RankNodes(bukkit.getPluginManager(), RanksSettings.rightsVersion(platform.settings()));
         nodes.register(bukkit.getOnlinePlayers());
         context.resources().closeable(nodes);
 
@@ -70,6 +71,7 @@ public final class RanksModule implements Module {
                 server, platform.network(), Clock.systemUTC(), context.logger());
         // The guard first: until the ranks have been read it says no to what it cannot judge.
         context.registerGuard(new RankGuard(staff, platform.settings(), platform.network(), () -> platform.services().get(Nicks.class)));
+        context.registerService(StaffRanks.class, new StaffRanksView(staff));
         staff.load();
         NetworkListener remoteChange = staff::onNetworkChange;
         platform.network().subscribe(StaffDirectory.NETWORK_TOPIC, remoteChange);

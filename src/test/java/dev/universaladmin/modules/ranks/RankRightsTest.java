@@ -28,11 +28,7 @@ import org.mockito.MockedStatic;
 /** What comes with a rank is a promise to everybody who gave somebody one. */
 class RankRightsTest {
 
-    /**
-     * Permissions that come with no rank. A permission added after 2.3 goes
-     * here and into docs/user/team.md, never into {@link RankRights}: servers
-     * update on their own, and nobody is given a right by an update.
-     */
+    /** Permissions that come with no rank. */
     private static final Set<String> IN_NO_RANK = Set.of(
             "universaladmin.reports.create", // everybody has it
             // Staff write like everybody else, unless the owner decides otherwise.
@@ -42,15 +38,38 @@ class RankRightsTest {
             "universaladmin.chat.protection.bypass.caps",
             "uarank.helper", "uarank.moderator", "uarank.admin", "uarank.owner", "uarank.every-permission");
 
+    /**
+     * Servers update on their own, and nobody is given a right by an update:
+     * a permission added to {@link RankRights} is listed in
+     * {@link RankRights#SINCE} as well, and this file stays as it is.
+     */
     @Test
-    void theRightsOfTheRanksDoNotChange() throws IOException {
+    void theRightsOfAVersionDoNotChange() throws IOException {
         List<String> now = new ArrayList<>();
         for (StaffRank rank : StaffRank.values()) {
-            rank.rights().forEach(right -> now.add(rank.name().toLowerCase(Locale.ROOT) + " " + right.value()));
+            rank.rights(RankRights.FIRST).forEach(right -> now.add(rank.name().toLowerCase(Locale.ROOT) + " " + right.value()));
         }
         try (InputStream file = RankRightsTest.class.getResourceAsStream("/ranks/rights-2.3.txt")) {
             assertEquals(new String(file.readAllBytes(), StandardCharsets.UTF_8).lines().toList(), now);
         }
+    }
+
+    @Test
+    void whatCameLaterIsAddedByTheOwner() {
+        assertEquals(List.of("schedule.view"), added(StaffRank.MODERATOR));
+        assertEquals(List.of("schedule.view", "schedule.manage"), added(StaffRank.ADMIN));
+        assertEquals(List.of("schedule.view", "schedule.manage", "schedule.commands", "schedule.network"), added(StaffRank.OWNER));
+        assertEquals(List.of(), added(StaffRank.HELPER));
+        for (StaffRank rank : StaffRank.values()) {
+            assertEquals(rank.rights(), rank.rights(RankRights.NEWEST));
+        }
+    }
+
+    /** Between 2.3 and the newest. */
+    private static List<String> added(StaffRank rank) {
+        List<PermissionNode> before = rank.rights(RankRights.FIRST);
+        return rank.rights(new RightsVersion(2, 4)).stream().filter(right -> !before.contains(right))
+                .map(right -> right.value().replace("universaladmin.", "")).toList();
     }
 
     @Test
