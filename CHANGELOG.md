@@ -52,7 +52,6 @@ There is a doctor in the house.
   example reports, punishments, performance, updates or scheduled tasks.
   Everything stays on until you switch it off. See
   [Alerts for staff](docs/user/alerts.md).
-
 - A server without a proxy shows maintenance in the server list: its message,
   and "Maintenance" instead of the player count. Off with
   `maintenance.show-in-server-list: false`. See
@@ -95,7 +94,7 @@ There is a doctor in the house.
   every refresh, which also filled the log on servers in offline mode.
 - `/staff` right after joining on a slow database said staff mode was "still
   switching"; now it says that your inventory is still being checked. The same
-  goes for `/staff recover`.
+  goes for `/admin staff recover`.
 - The punishment list showed the address of imported IP bans to staff without
   `universaladmin.players.ip`.
 
