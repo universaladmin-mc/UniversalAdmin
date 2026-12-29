@@ -10,7 +10,8 @@ import { CACHE, E2E, USER_AGENT } from './config.mjs'
 
 const PAPER_API = 'https://fill.papermc.io/v3/projects/paper'
 const MODRINTH = 'https://api.modrinth.com/v2/project'
-const RELEASES = 'https://github.com/universaladmin-mc/UniversalAdmin/releases/download'
+const REPOSITORY = 'https://github.com/universaladmin-mc/UniversalAdmin'
+const RELEASES = `${REPOSITORY}/releases/download`
 
 /**
  * The newest stable Paper build of a Minecraft version, already unpacked and
@@ -66,6 +67,35 @@ export async function release (version) {
     await download(`${RELEASES}/v${version}/${name}`, jar, checksum)
   }
   return jar
+}
+
+/**
+ * The newest release before `version`, by the tags of the public repository: a checkout may have none.
+ * Without a connection it is the newest one in the cache.
+ */
+export async function releaseBefore (version) {
+  let known
+  try {
+    known = execFileSync('git', ['ls-remote', '--tags', '--refs', `${REPOSITORY}.git`, 'v*'],
+      { encoding: 'utf8', timeout: 60_000, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })
+      .match(/(?<=refs\/tags\/v)\d+\.\d+\.\d+$/gm)
+  } catch (error) {
+    const folder = join(CACHE, 'releases')
+    known = existsSync(folder) ? readdirSync(folder).map(name => /-(\d+\.\d+\.\d+)\.jar$/.exec(name)?.[1]).filter(Boolean) : []
+    console.log(`The releases could not be listed (${error.message.split('\n')[0]}) - using the newest cached one.`)
+  }
+  const before = (known ?? []).filter(other => isBefore(other, version)).sort((a, b) => isBefore(a, b) ? -1 : 1)
+  if (!before.length) throw new Error(`No release before ${version} was found.`)
+  return before.at(-1)
+}
+
+/** Whether a version like 2.1.0 or 2.2.0-SNAPSHOT comes before another one; what follows the numbers does not count. */
+export function isBefore (version, other) {
+  const [a, b] = [version, other].map(text => /^\d+(?:\.\d+)*/.exec(text)[0].split('.').map(Number))
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0)
+  }
+  return false
 }
 
 /**
@@ -144,12 +174,13 @@ export function helperPlugin (jdk, repository) {
 }
 
 /** The language files inside the tested jar, so the expected texts are always the ones it ships. */
-export function languageFiles (jdk, pluginJar) {
-  const folder = join(CACHE, 'lang')
+export function fromPlugin (jdk, pluginJar) {
+  const folder = join(CACHE, 'plugin')
   rmSync(folder, { recursive: true, force: true })
   mkdirSync(folder, { recursive: true })
-  execFileSync(jdk.jar, ['--extract', '--file', pluginJar, 'lang'], { cwd: folder, stdio: 'inherit' })
-  return join(folder, 'lang')
+  execFileSync(jdk.jar, ['--extract', '--file', pluginJar, 'lang', 'plugin.yml'], { cwd: folder, stdio: 'inherit' })
+  const version = /^version: *['"]?([^'"\s]+)/m.exec(readFileSync(join(folder, 'plugin.yml'), 'utf8'))[1]
+  return { languages: join(folder, 'lang'), version }
 }
 
 function jarsBelow (folder) {

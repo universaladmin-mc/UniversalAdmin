@@ -46,7 +46,7 @@ public final class NickModule implements Module {
     private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Nick")
             .description("Staff play under another name and skin; the real name stays visible to staff who may see it.")
             .icon(new GuiIcon("name_tag", "Nick"))
-            .menu(NickHomePage.ID, NickPermissions.USE)
+            .menuForAnyOf(NickHomePage.ID, NickPermissions.USE, NickPermissions.SEE)
             .menuOrder(38)
             .menuGroup(MenuGroup.PLAYERS)
             .color(GuiGlass.MAGENTA)
@@ -121,11 +121,12 @@ public final class NickModule implements Module {
                     platform.plugin(), service::reload, RELOAD_TICKS, RELOAD_TICKS));
         }
 
-        context.registerPage(new NickHomePage(platform.guiFramework(), platform.messages(), view, platform.actionExecutor(),
+        NickAudience audience = new NickAudience(view, platform.network());
+        context.registerPage(new NickHomePage(platform.guiFramework(), platform.messages(), view, audience, platform.actionExecutor(),
                 platform.scheduler()));
         context.registerPlayerMenuEntry(new NickProfileEntry(view, platform.guiFramework(), platform.messages(),
                 platform.actionExecutor(), platform.scheduler()));
-        NickCommands.all(view, platform.settings()).forEach(context::registerCommand);
+        NickCommands.all(view, audience, platform.settings()).forEach(context::registerCommand);
         context.registerStatusToggle(new NickStatusToggle(view, platform));
 
         // Players who are online while the module starts (a reload of UniversalAdmin) get their nick back -

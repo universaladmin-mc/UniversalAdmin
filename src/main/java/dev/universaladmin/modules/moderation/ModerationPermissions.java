@@ -49,6 +49,8 @@ public final class ModerationPermissions {
     public static final PermissionNode IMPORT = PermissionNode.core("moderation.import");
     /** See possible alts of a player and get the hint when an alt of a banned account joins. */
     public static final PermissionNode ALTS = PermissionNode.core("moderation.alts");
+    /** See IP addresses - of the Players module, which registers it; an imported IP ban has nothing but the address. */
+    public static final PermissionNode ADDRESSES = PermissionNode.core("players.ip");
     /** Delete the stored addresses of a player. */
     public static final PermissionNode ALTS_FORGET = PermissionNode.core("moderation.alts.forget");
     /** Join although an account sharing the address is banned, with {@code moderation.alts.refuse-banned-alts} on. */

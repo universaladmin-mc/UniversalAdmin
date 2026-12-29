@@ -1,9 +1,10 @@
 # Modrinth Page
 
 Source of truth for the `universaladmin` Modrinth project (id `wGP5uSse`).
-The official extensions have their own projects - see
-[modrinth-extensions.md](modrinth-extensions.md); all three are in the
-collection [UniversalAdmin](https://modrinth.com/collection/DrMT8zro).
+The official extensions have projects of their own - see
+[modrinth-extensions.md](modrinth-extensions.md). The ones listed on Modrinth
+belong in the collection
+[UniversalAdmin](https://modrinth.com/collection/DrMT8zro).
 Edit here first, then copy into Modrinth. Versions are uploaded
 automatically by `release.yml` - see [releasing.md](releasing.md#modrinth);
 everything on this page (texts, gallery, links) is maintained by hand.
@@ -28,206 +29,150 @@ everything on this page (texts, gallery, links) is maintained by hand.
 
 ## Summary
 
-> The free all-in-one admin plugin for Paper and Velocity networks: moderation, reports, staff mode, vanish, staff chat, live inventories, worlds, maintenance and a full audit log - in clean menus and commands.
+> Free admin plugin for Paper servers and Velocity or BungeeCord networks: punishments, reports, staff ranks, staff mode, vanish, chat protection, inventory backups, scheduled restarts and an audit log, in menus and commands.
 
 ## Description
 
 Paste everything between the lines into Modrinth's description editor.
 
-The statistics badges go through `wsrv.nl` with `maxage=1d` on purpose:
-Modrinth sends images from hosts outside its allow-list through `wsrv.nl`
-anyway, but then with a one-year cache, so the numbers would never change.
-A `wsrv.nl` link of our own is left as it is and refreshes daily.
+The statistics badges come from `img.shields.io` on purpose: Modrinth shows
+images from there directly, so the numbers refresh every ten minutes
+(`cacheSeconds=600`). Images from hosts outside its allow-list, such as our
+own statistics server, go through `wsrv.nl` with a one-year cache, and a
+`wsrv.nl` link of our own refreshes at most daily.
 
 ---
 
-# UniversalAdmin
+[![Servers](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ftelemetry.0nicki.de%2Fv1%2Fstats%3Fplugin%3Duniversaladmin&query=%24.total.servers&label=servers&color=brightgreen&cacheSeconds=600)](https://telemetry.0nicki.de/?plugin=universaladmin)
+[![Players](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ftelemetry.0nicki.de%2Fv1%2Fstats%3Fplugin%3Duniversaladmin&query=%24.total.players&label=players&color=blue&cacheSeconds=600)](https://telemetry.0nicki.de/?plugin=universaladmin)
 
-[![Servers](https://wsrv.nl/?url=https%3A%2F%2Ftelemetry.0nicki.de%2Fv1%2Fbadge%2Fservers.svg%3Fplugin%3Duniversaladmin&maxage=1d)](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/user/telemetry.md)
-[![Players](https://wsrv.nl/?url=https%3A%2F%2Ftelemetry.0nicki.de%2Fv1%2Fbadge%2Fplayers.svg%3Fplugin%3Duniversaladmin%26color%3Dblue&maxage=1d)](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/user/telemetry.md)
+UniversalAdmin is a free all-in-one admin plugin for Paper servers. Your team looks after players, punishments, reports, the chat, worlds and the server itself in one menu, `/admin`, or with commands, and every admin action is in one audit log. It runs on a single server or a whole Velocity or BungeeCord network and needs no other plugin.
 
-**The free, all-in-one admin plugin for Paper.** Everything your staff team
-needs - moderation, reports, staff mode, player tools, worlds, maintenance,
-performance and a complete audit log - in clean in-game menus *and*
-commands, on one server or a whole **Velocity/BungeeCord network**. No
-dependencies, no premium version, open source (GPL).
+## What it does
 
-Runs on **Paper and Purpur 1.21.7 - 1.21.11 and 26.1.1 - 26.4.1** - one jar for
-all of them, and new Minecraft versions are tested and added automatically.
+- **Punishments:** kick, ban, IP ban, mute, warn and freeze, bans and mutes also for a time. Templates go one step further each time: `/punish Steve spam` warns first and mutes the next time. Every punishment has a number, a place in the history and room for notes.
+- **Reports:** players type `/report`, staff get a message they can click. They claim, resolve or reject the report and teleport to where it was made.
+- **Staff ranks:** helper, moderator, admin and owner. One permission each brings the usual rights, and nobody can act against somebody of the same or a higher rank.
+- **Staff tools:** vanish, godmode, and a staff mode with tools in the hotbar for inspecting, freezing and teleporting. Your own inventory comes back afterwards, also after a crash.
+- **Alerts:** everybody on the team chooses what they are told: reports, punishments, lag, updates and more.
+- **Chat:** staff chat, chat lock, slow mode, clearing the chat. The chat protection stops advertising, blocked words, spam and shouting, also on signs, in books and in item names.
+- **Nick:** staff play under another name and skin. Punishments and the audit log keep the real name, and staff with the permission see it.
+- **Players:** everybody who is or was on the server, with search. Heal, feed, fly, gamemode, speed, effects, teleports, and the inventory and ender chest, which you can edit while the player uses them.
+- **Inventory backups:** what players carry is saved when they die, leave, join or change worlds. Give back everything, the ender chest or a single item, also to somebody who is offline.
+- **Server:** announcements in the chat, as a title or in the action bar, maintenance with a list of who may join, restart and shutdown with a countdown.
+- **Schedule:** restarts, messages, clean-ups and more at fixed times, planned in the menu without cron syntax. Staff can skip or postpone tonight's restart with a click.
+- **Worlds:** time, weather, difficulty, spawn, world border and all gamerules, for each world.
+- **Whitelist:** with reasons, notes and access that ends by itself, for one server or the whole network.
+- **Performance:** TPS, tick time, memory and entities, alerts when the server is slow, and an entity clear that spares players, villagers, pets and everything named.
+- **Doctor:** `/admin doctor` says what is wrong with your server and what to do about it, from the database to a typing mistake in the config.
+- **Audit log:** who banned whom, who changed which gamerule, who edited whose inventory. Filter by staff member, module and time.
 
-## ✨ Highlights
+The modules you do not need can be switched off. Menus and messages are in English and German, in the language of each player's game, and every text can be changed.
 
-- **One menu for everything** - type `/admin` and click through players,
-  moderation, reports, chat, server, worlds, whitelist, performance, audit
-  log and settings. Where you type something, one form asks for everything
-  at once - text fields, sliders, checkboxes.
-- **Commands too** - `/ban Steve 7d griefing`, `/mute`, `/warn`, `/history`,
-  `/vanish`, `/invsee`, `/heal`, `/gm` ... with tab completion. Already use
-  EssentialsX? Turn off any shortcut you want to keep there.
-- **Every action is logged** - who banned whom, who changed which gamerule,
-  who opened whose inventory. Searchable in-game.
-- **Nicks for staff** - `/nick Notch`: play under another name and skin,
-  in the chat, the tab list and above your head. The real name stays in
-  punishments and the audit log, and staff with the permission see it.
-- **Fine-grained permissions** - give helpers kick and mute, but not ban.
-  LuckPerms role templates included.
-- **Safe** - confirmations for dangerous actions, no double clicks, player
-  input can't inject formatting, an invalid config never crashes the server.
-- **Network-ready** - behind Velocity or BungeeCord, see every server and
-  player in one menu, teleport across servers, and ban once for the whole
-  network.
-- **No dependencies** - SQLite out of the box, MySQL/MariaDB optional.
-- **English & German** - every text editable.
+## Requirements
 
-## 🌐 Networks (Velocity / BungeeCord)
+| | Supported versions |
+|---|---|
+| Paper | 1.21.7 - 1.21.11, 26.1.1 - 26.4.1, one jar for all of them |
+| Java | the one your Paper version needs (21 or newer) |
+| Database | none to set up (SQLite); MySQL or MariaDB for a network |
+| Proxy, for a network | Velocity 3.4 or newer, BungeeCord or Waterfall for 1.21 or newer |
 
-Install UniversalAdmin on every server, give them one MySQL/MariaDB database
-and set `network.enabled: true`:
+Every listed version is started and tried before it is added; new Minecraft versions are tested every week. The tests with real game clients run on 1.21.7, 1.21.11 and 26.4.1. Two servers that share a database are tested with MySQL 8.4 and MariaDB 11.8 on 1.21.11; a real Velocity or BungeeCord proxy is not part of these tests. Purpur is built on Paper and can run it, too, but is not tested. Spigot, CraftBukkit, Folia and versions below 1.21.7 are not supported.
 
-- a **Network** menu with every server - also those without UniversalAdmin -
-  their players, TPS and version;
-- the **player menu** lists every player on every server, filtered or
-  sorted by server; a player's profile sends them anywhere or brings them
-  to you;
-- `/admin find Steve` - "Steve is on survival";
-- `/admin tp Steve` takes you to Steve's server, right next to him;
-  `/admin tphere`, `/admin send`, `/admin connect`;
-- **bans, mutes, warnings, kicks and freezes apply on every server at once**;
-- staff chat, staff notifications, report alerts and `/admin alert` across
-  all servers, tagged with the server name;
-- **maintenance and a whitelist for one server or the whole network**;
-- vanished staff stay hidden in every list and count, also when switching
-  servers;
-- one audit log for the whole network.
+## Installation
 
-Optional: the **UniversalAdmin Velocity** or **BungeeCord** plugin (the
-`-velocity` and `-bungee` versions on this page) keeps banned players out at
-the proxy, before they reach any server - and closes the proxy during
-network maintenance or to players not on the network whitelist. [Network guide](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/user/network.md).
+1. Put the jar into `plugins/` and restart the server.
+2. Join as an operator and type `/admin`.
+3. Set up [your team](https://universaladmin-mc.github.io/UniversalAdmin/user/team/). One permission makes somebody a helper, moderator or admin; give yourself `uarank.owner` first.
+4. Look through the settings, in `/admin` → **Settings** or in `plugins/UniversalAdmin/config.yml`.
 
-## 🔁 Switching from another plugin?
+New versions are downloaded on their own and used from the next restart on. Before that, the settings and the SQLite database are copied. `update.auto-download: false` switches the download off; `/admin update` does it by hand.
 
-`/admin import` brings your bans, mutes, warnings and kicks over from
-**LiteBans**, **AdvancedBan**, the **vanilla ban lists** and **EssentialsX** -
-with reasons, dates and what is still in force. Preview first, nothing is
-lost. [Import guide](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/user/import.md).
+**Coming from another plugin?** `/admin import` brings over bans, mutes, warnings and kicks from LiteBans, AdvancedBan, the vanilla ban lists and EssentialsX, with a preview first. [Import guide](https://universaladmin-mc.github.io/UniversalAdmin/user/import/)
 
-## 🛡️ Moderation
+## Networks
 
-Kick, ban, temp-ban, IP-ban, mute, temp-mute, warn and freeze - with reason
-and duration presets, a punish form, full history (`/history`),
-current status (`/checkban`) and **team notifications** for every
-punishment. **Punishment templates** escalate on their own: `/punish Steve spam`
-warns the first time, mutes for an hour the second time, and so on.
-With Simple Voice Chat, a mute silences a player **in the chat, in the voice
-chat or both** (`/chatmute`, `/voicemute`).
-Optional **alt detection** shows accounts that connect from the same
-address - privacy-friendly: only keyed hashes are stored, and only if you
-switch it on.
-**Staff notes** let your team leave private notes about players.
+Install UniversalAdmin on every server behind the proxy, give them one MySQL or MariaDB database and set `network.enabled: true`. Then
 
-## 📣 Reports
+- the menu shows every server and every player of the network;
+- `/admin find Steve` says where somebody is, `/admin tp Steve` takes you there;
+- bans, mutes, warnings, kicks and freezes count on every server at once;
+- staff chat, reports and alerts reach your team on every server;
+- maintenance and whitelist work for one server or for all of them;
+- there is one audit log.
 
-Players type `/report <player> <reason>`; staff get an instant, clickable
-alert. The reports GUI shows open reports - claim, resolve or reject them,
-teleport to the player or to where the report was made. Built-in spam
-protection.
+The plugins for Velocity and BungeeCord are optional: they are the versions ending in `-velocity` and `-bungee` on this page. They turn banned players away at the proxy, before they reach a server. [Network guide](https://universaladmin-mc.github.io/UniversalAdmin/user/network/)
 
-## 🕵️ Staff tools
+## Commands
 
-Vanish, godmode, no-collision and a **staff mode** with its own toolbar:
-player inspector, freeze stick, live inventory & ender chest inspectors,
-teleport picker - and your own inventory comes back even after a crash.
-**Staff chat** with `/sc` or a `#` in front of your message.
+The ones used most. `/admin help` lists what you may use, the [command reference](https://universaladmin-mc.github.io/UniversalAdmin/user/commands/) has all of them.
 
-## 👤 Players
+| Command | What it does |
+|---|---|
+| `/admin` | Opens the menu |
+| `/kick`, `/ban`, `/tempban`, `/mute`, `/warn`, `/freeze` | Punish: `/ban Steve 7d griefing` |
+| `/punish <player> <template>` | The next step of a punishment template |
+| `/history <player>`, `/checkban <player>` | What there was, and what is in force |
+| `/report <player> <reason>`, `/admin reports` | Report somebody, look after reports |
+| `/vanish`, `/staff`, `/sc <message>` | Vanish, staff mode, staff chat |
+| `/invsee <player>`, `/tpto <player>` | Their inventory, a teleport to them |
+| `/admin restore <player> death` | Gives back what a player lost when they died |
+| `/admin schedule` | What the server does on its own, and when |
+| `/admin doctor` | What is wrong with the server |
 
-Browse online and offline players - in a network every player on every
-server - search, open profiles with play time and location, heal, feed,
-fly, gamemode, speed (with sliders), effects, teleports - and edit
-inventories and ender chests **live**.
+## Permissions
 
-## 🌍 Server & worlds
+A rank is one permission and brings its usual rights along. With LuckPerms:
 
-Dashboard, broadcasts (chat, title, action bar), maintenance mode with an
-allow-list, shutdown/restart with countdown. Per-world time, weather,
-difficulty, spawn, world border and a full gamerule editor. Chat lock, slow
-mode and clear chat.
+```
+/lp user Mia permission set uarank.moderator
+```
 
-## 📋 Whitelist
+| Permission | Default | Allows |
+|---|---|---|
+| `uarank.helper` | nobody | Answering reports, warning, muting, kicking, freezing, vanish, staff chat |
+| `uarank.moderator` | nobody | Also bans, staff mode, looking into inventories, the audit log |
+| `uarank.admin` | nobody | Also changing players and inventories, maintenance, restart, worlds, schedule |
+| `uarank.owner` | nobody | Everything else, such as settings and updates |
+| `universaladmin.reports.create` | everyone | `/report` |
 
-Reasons, notes and **temporary access** that expires by itself - also for
-players who have never joined. In a network, also one whitelist for all
-servers at once.
+Every action also has a permission of its own. Without a permission plugin operators have them. [All permissions](https://universaladmin-mc.github.io/UniversalAdmin/user/permissions/)
 
-## 📈 Performance
+## Good to know
 
-TPS, MSPT and memory at a glance (`/lag`), per-world stats, an entity
-overview and staff alerts. The entity clear never touches players, villagers,
-item frames or other protected entities - always with preview and
-confirmation.
+- **Another plugin has `/ban`, too**, such as EssentialsX or CMI? Add the commands it should keep to `commands.shortcuts.disabled`. `/admin ban` always works.
+- **After an update** nothing changes what your players or your team may do. The chat protection and the protection of operators are on for a new server and off on one that is updated, until you switch them on.
+- **Alt detection** is off until you want it. It stores keyed hashes of the addresses, never the addresses themselves.
+- **What vanish cannot hide:** the sounds a vanished player makes, and the player count of a proxy.
 
-## ⚙️ Settings in-game
+## Extensions
 
-Change any setting from a menu - validated, applied right away, saved to
-`config.yml` with your comments intact.
+| Extension | What it adds |
+|---|---|
+| [UniversalAdmin TAB](https://modrinth.com/plugin/universaladmin-tab) | TAB's tab list and name tags follow nicks, vanish and staff mode |
+| [UniversalAdmin Voice Chat](https://modrinth.com/plugin/universaladmin-voicechat) | Mutes in Simple Voice Chat, silent vanish, a voice group for staff |
+| [UniversalAdmin Discord](https://github.com/universaladmin-mc/universaladmin-discord) | Admin actions in Discord; as a bot also staff chat both ways, commands and report buttons |
+| [UniversalAdmin Placeholders](https://github.com/universaladmin-mc/universaladmin-placeholders) | Placeholders for PlaceholderAPI, such as the online count without vanished players |
+| [UniversalAdmin Vault](https://github.com/universaladmin-mc/universaladmin-vault) | A player's money and group on the profile; staff give, take and set money |
+| [UniversalAdmin CoreProtect](https://github.com/universaladmin-mc/universaladmin-coreprotect) | Who broke, placed or took what, from a profile or a report, and rollbacks with a preview |
+| [UniversalAdmin WorldGuard](https://github.com/universaladmin-mc/universaladmin-worldguard) | Regions in the menu, and why a player cannot build somewhere |
+| [UniversalAdmin MiniMOTD](https://github.com/universaladmin-mc/universaladmin-minimotd) | A maintenance text of your own in the server list, with the expected end |
 
-## 🧩 Extensions
+You can write your own: [Writing an extension](https://universaladmin-mc.github.io/UniversalAdmin/extensions/getting-started/)
 
-Other plugins can add modules to UniversalAdmin: commands, menu pages,
-profile buttons, settings, database tables - all audited and permissioned
-like the built-ins. The official extensions - all in the
-[UniversalAdmin collection](https://modrinth.com/collection/DrMT8zro):
+## Usage statistics
 
-- **UniversalAdmin Discord** - admin actions in Discord, and as a bot:
-  two-way staff chat, `/ban`, `/mute`, `/history` from Discord, reports
-  with Claim / Resolve / Reject buttons.
-- **UniversalAdmin Placeholders** - PlaceholderAPI placeholders such as
-  `%universaladmin_online%` (without vanished players),
-  `%universaladmin_muted%` and `%universaladmin_open_reports%`.
-- **UniversalAdmin Voice Chat** - Simple Voice Chat: chat, voice or full
-  mutes, vanished staff stay silent, voice status on the profile and a
-  staff voice group.
-- **UniversalAdmin TAB** - TAB's tab list and name tags follow nicks, vanish
-  and staff mode.
+UniversalAdmin reports anonymous usage statistics every 30 to 45 minutes: a random installation id, the versions of the plugin, Minecraft and Java, and the number of online and maximum players. No names, no chat, no addresses, no list of plugins. `telemetry.enabled: false` in the `config.yml` switches it off completely. [Exactly what is sent](https://universaladmin-mc.github.io/UniversalAdmin/user/telemetry/)
 
-Developers: see the
-[extension guide](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/extensions/getting-started.md).
+## Links
 
-## 📦 Requirements
+[Documentation](https://universaladmin-mc.github.io/UniversalAdmin/) ·
+[Source code](https://github.com/universaladmin-mc/UniversalAdmin) ·
+[Bugs and ideas](https://github.com/universaladmin-mc/UniversalAdmin/issues) ·
+[Changelog](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/CHANGELOG.md)
 
-- Paper or Purpur 1.21.7 - 1.21.11 or 26.1.1 - 26.4.1, Java 21+ (Paper 26.x
-  itself needs Java 25)
-- Nothing else. Optional: MySQL/MariaDB (needed for network mode),
-  LuckPerms (any permission plugin works).
-- Networks: Velocity 3.4+ or BungeeCord/Waterfall; the UniversalAdmin
-  Velocity and BungeeCord plugins are optional.
-
-## 🚀 Getting started
-
-1. Put the jar into `plugins/`, restart.
-2. Type `/admin`.
-3. Give your team permissions:
-   [permissions & role templates](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/user/permissions.md).
-
-All commands: [command reference](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/user/commands.md) ·
-Full docs: [GitHub](https://github.com/universaladmin-mc/UniversalAdmin/tree/main/docs)
-
-## 📊 Anonymous statistics
-
-UniversalAdmin sends a small anonymous heartbeat every 30 minutes so we know
-how many servers use it: a random installation id, the UniversalAdmin,
-Minecraft and Java version, and the online/maximum player count. **Never**
-sent: IPs, server names, player names or UUIDs, chat, commands, world data,
-other plugins or hardware identifiers. The id is random and derived from
-nothing. Turn it off with `telemetry.enabled: false` in `config.yml` - then
-no request is made at all.
-[Exactly what is sent](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/user/telemetry.md).
-
-## 💬 Support
-
-Bugs and ideas: [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/issues) -
-please include `/admin status`.
+`/admin doctor report` writes a file you can attach to a report, without passwords, addresses or player names.
 
 ---
 
@@ -238,8 +183,8 @@ resource packs off). Title / description for each:
 
 1. **Main menu** - "Everything in one menu" - `/admin`, an operator with all
    permissions, every module visible.
-2. **Punishment wizard** - "Ban, mute or warn in three clicks" - Moderate →
-   Temp Ban → reason list (and the confirmation dialog as a second shot).
+2. **Punishment wizard** - "Ban, mute or warn in three clicks" - profile →
+   Ban → the form (and the question behind it as a second shot).
 3. **Punishment history in chat** - "Full history with one command" -
    `/history <player>` with 4-6 mixed entries, plus `/checkban`.
 4. **Report alert** - "Reports arrive instantly" - chat showing the
@@ -280,6 +225,4 @@ changelog section as notes:
 The type is derived from the version (`1.1.0` -> release, `-beta`/`-rc` ->
 beta, `-alpha` -> alpha). When a new Paper version passes the weekly
 compatibility check, it is added to the newest release of each of them
-(see [releasing.md](releasing.md#compatibility)). The Discord extension is
-not uploaded to this project; create a separate Modrinth project for it if
-wanted (then add another `mc-publish` step in `release.yml`).
+(see [releasing.md](releasing.md#compatibility)).

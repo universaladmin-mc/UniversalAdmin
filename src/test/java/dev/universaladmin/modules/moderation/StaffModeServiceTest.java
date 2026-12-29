@@ -160,6 +160,12 @@ class StaffModeServiceTest {
             mainThread.remove().run();
         }
 
+        // Right after joining on a slow database: nobody switched anything, so "still switching" would be puzzling.
+        assertEquals(EntryOutcome.RECOVERING, service.enter(player).join());
+        CompletableFuture<RecoveryOutcome> byHand = service.recover(id);
+        // Before the automatic one goes on, as if its snapshot were still being loaded.
+        mainThread.removeLast().run();
+        assertEquals(RecoveryOutcome.RECOVERING, byHand.join());
         finish(recovering);
 
         assertFalse(service.isRecovering(id));

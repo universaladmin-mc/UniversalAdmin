@@ -1,15 +1,11 @@
 package dev.universaladmin.modules.moderation;
 
 import dev.universaladmin.settings.SettingsService;
-import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import org.bukkit.Bukkit;
-import org.bukkit.command.Command;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -46,23 +42,14 @@ final class MuteGuardListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent event) {
-        List<String> blocked = settings.get(ModerationSettings.MUTE_BLOCKED_COMMANDS);
-        if (blocked.isEmpty()) {
-            return;
-        }
-        chatMute.apply(event.getPlayer().getUniqueId()).filter(mute -> isBlocked(event.getMessage(), blocked)).ifPresent(mute -> {
+        chatMute.apply(event.getPlayer().getUniqueId()).filter(mute -> blocksCommand(settings, event.getMessage())).ifPresent(mute -> {
             event.setCancelled(true);
             event.getPlayer().sendMessage(enforcer.muteNoticeFor(event.getPlayer(), mute));
         });
     }
 
-    /** As typed or by its real name - {@code /minecraft:tell} and another plugin's alias of {@code /msg} count, too. */
-    private static boolean isBlocked(String message, List<String> blocked) {
-        String typed = message.substring(message.startsWith("/") ? 1 : 0).trim().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        String label = typed.substring(typed.indexOf(':') + 1);
-        Command command = Bukkit.getCommandMap().getCommand(typed);
-        return blocked.stream().map(entry -> entry.startsWith("/") ? entry.substring(1) : entry)
-                .anyMatch(entry -> entry.equalsIgnoreCase(label) || (command != null && entry.equalsIgnoreCase(command.getName())));
+    static boolean blocksCommand(SettingsService settings, String message) {
+        return CommandNames.matches(settings.get(ModerationSettings.MUTE_BLOCKED_COMMANDS), message);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -107,6 +94,10 @@ final class MuteGuardListener implements Listener {
     }
 
     private Optional<Punishment> writingMute(Player player) {
-        return settings.get(ModerationSettings.MUTE_BLOCK_WRITING) ? chatMute.apply(player.getUniqueId()) : Optional.empty();
+        return blocksWriting(settings) ? chatMute.apply(player.getUniqueId()) : Optional.empty();
+    }
+
+    static boolean blocksWriting(SettingsService settings) {
+        return settings.get(ModerationSettings.MUTE_BLOCK_WRITING);
     }
 }

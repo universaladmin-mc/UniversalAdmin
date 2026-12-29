@@ -11,7 +11,7 @@ network mode, and the servers know each other.
 | **Teleports across servers**: `/admin tp Steve` takes you to Steve's server, right next to him; `/admin tphere Steve` brings him to you; `/admin send Steve minigames`; `/admin connect survival` | proxy messaging + an arrival teleport on the target server |
 | **Bans, mutes, warnings, kicks and freezes work everywhere at once**: ban Steve on the lobby while he plays on survival - survival removes him from the whole network immediately | shared punishments + a message between the servers |
 | **Staff chat across servers**: `[Staff] [lobby] Mod: hi` | message channel |
-| **Staff notifications and report alerts from every server**, tagged with the server name | message channel |
+| **Staff notifications, report alerts, [chat protection](modules/chat.md#chat-protection) notices and failed [scheduled tasks](modules/schedule.md#when-a-task-fails) from every server**, tagged with the server name | message channel |
 | **Network alerts**: `/admin alert <message>` on every server | message channel |
 | **One audit log** for the whole network, every entry tagged with its server | shared database |
 | Commands find **every player of the network**, also ones who only ever played on another server | shared player profiles |
@@ -55,6 +55,11 @@ proxies:
 (BungeeCord: `settings.bungeecord: true` in `spigot.yml` instead.) Real IP
 addresses and UUIDs then reach the servers - IP bans need that.
 
+**With BungeeCord, close the ports of the Paper servers** for everybody but the
+proxy, in the firewall. In this mode a server believes whoever connects, so
+somebody who reaches it directly can join as any operator. Velocity has the
+secret for that. [`/admin doctor`](doctor.md) reminds you of it.
+
 ### 2. One database for all servers
 
 Every server's `plugins/UniversalAdmin/config.yml`:
@@ -75,12 +80,18 @@ network:
 ```
 
 `server-name` may stay empty - UniversalAdmin then asks the proxy when the
-first player joins and uses that name. Setting it is better: the server
-appears in the network list right from the start.
+first player joins, and remembers the name for the next start (in
+`plugins/UniversalAdmin/network-server-name.properties`, together with the
+server's port). Setting it is better: the server has its name right from the
+start, and tasks of the [schedule](modules/schedule.md#in-a-network) planned
+for this server run even before anybody has ever joined. If you copy a server
+folder to another machine and keep the port, delete that file in the copy:
+until the first player joins there, it takes itself for the old server - with
+that one's tasks and maintenance.
 
 Restart the servers. The log says
 `Network mode: this server is 'lobby'.` - and `/admin status` shows
-`Network: lobby (2 server(s), 0 player(s))`.
+`Network: lobby (servers: 2, players: 0)`.
 
 All servers may start at the same time, also on an empty database: the
 schema is created under a database lock, one server after the other.
@@ -103,6 +114,12 @@ database:
   password: "..."
 ```
 
+`ssl: true` (the default) encrypts the connection with whatever certificate the
+database server has, also the one MySQL 8 makes for itself. With `ssl: false`
+and MySQL 8 on another machine the log asks for `database.ssl: true` or
+`database.trust-server-key: true` -
+[Database](database.md#mysql-8-without-ssl) says what that is about.
+
 Restart the proxy. `/uavelocity` (permission
 `universaladmin.velocity.status`) or `/uabungee`
 (`universaladmin.bungee.status`) shows whether the checks run and how many
@@ -116,14 +133,21 @@ each server decides by its own
 [`database.when-login-check-fails`](database.md#when-the-database-stops-answering),
 which turns players away until the database answers. A server without
 UniversalAdmin lets everyone in: if your network has some, `false` is the safe
-choice. The ban screen texts are in the same file.
+choice. The ban screen texts are in the same file: `messages.ban-number` shows
+the [number of the ban](modules/moderation.md#punishment-numbers), and
+`messages.extra-line` is your own line at the end, for example where to appeal.
+The servers have the same line in `moderation.ban-screen.extra-line` - set
+both, players see whichever turns them away.
 
 During [network maintenance](#maintenance) the proxy refuses every login
 except players with `universaladmin.bypass.maintenance` - on the proxy, so
 from a permissions plugin there (see [Permissions](#permissions)) - and names
 on the network allow-list. The server list shows `maintenance-check.motd`
 and, in red instead of the player count, `maintenance-check.version-text`
-(empty = unchanged). `maintenance-check.enabled: false` switches this off;
+(empty = unchanged) - also where a plugin for the server list such as
+MiniMOTD sets a text of its own: the proxy plugin answers after it. (That
+order follows from the source of MiniMOTD, Velocity and BungeeCord; it is not
+covered by a test.) `maintenance-check.enabled: false` switches this off;
 the servers still refuse players on join. A server's own maintenance does not
 concern the proxy: players are refused when they switch to that server.
 
@@ -142,7 +166,7 @@ the login - before the player reaches a server.
 | Key | Default | |
 |---|---|---|
 | `network.enabled` | `false` | Network mode on/off. Needs `database.type: mysql`. Restart. |
-| `network.server-name` | `""` | This server's name as the proxy knows it. Empty: asked from the proxy. Restart. |
+| `network.server-name` | `""` | This server's name as the proxy knows it. Empty: asked from the proxy when a player joins, and remembered. Restart. |
 | `network.poll-interval` | `1s` | How often messages from the other servers are fetched (250ms - 10s). Restart. |
 | `network.list-other-servers` | `true` | Also list servers without UniversalAdmin (from the proxy). |
 
@@ -221,8 +245,11 @@ themselves: replace the jar and restart the proxy. Switch the notice off with
 
 - **Heartbeat.** Every 5 seconds each server writes its row (players, TPS,
   version) into `ua_network_servers` and its players into
-  `ua_network_players`; joins and quits are written immediately. A server
-  without a heartbeat for 20 seconds shows as offline. The times are the
+  `ua_network_players`; joins and quits are written immediately. Lists and
+  menus read this every 5 seconds. A kick, `/admin tp`, `tphere`, `send` and
+  the jump to a reported player look up where somebody is at that moment, so
+  they also work right after a server switch. A server without a heartbeat
+  for 20 seconds shows as offline. The times are the
   database server's, so a game server with a wrong clock is not a problem
   here (the log mentions it - bans and the audit log use its own clock).
 - **Messages.** A small table, `ua_network_messages`, is the channel between

@@ -96,7 +96,7 @@ public final class LoginGuard {
         boolean refuse = refusesUnchecked();
         if (refuse) {
             event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
-                    ComponentMessages.render(messages.get(MessageKey.of("login.unchecked"))));
+                    ComponentMessages.renderScreen(messages.get(MessageKey.of("login.unchecked"))));
         }
         report(event, (refuse ? "Refused the login of " + event.getName() : "Let " + event.getName() + " in unchecked")
                 + ": the database could not be asked about " + check + " (" + why.getMessage()

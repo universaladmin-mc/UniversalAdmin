@@ -6,10 +6,12 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.Source;
 import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.performance.PerformanceSamplingService.ClearPreview;
 import dev.universaladmin.permission.bukkit.PermissiblePermissionEvaluator;
 import org.bukkit.entity.Player;
 
@@ -25,6 +27,7 @@ final class PerformanceGuiActions {
     }
 
     static <I> void runAction(PerformanceGuiContext ctx, Player viewer, ActionId id, I input, Runnable onDone) {
+        Runnable next = GuiActions.ifStillThere(viewer, onDone);
         ctx.actionExecutor().<I, Object>execute(id, contextFor(viewer), input)
                 .whenComplete((result, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!viewer.isOnline()) {
@@ -35,8 +38,15 @@ final class PerformanceGuiActions {
                     } else {
                         notifyResult(viewer, ctx.messages(), result);
                     }
-                    onDone.run();
+                    next.run();
                 }));
+    }
+
+    /** Of the monsters about to go, those somebody may miss: the others would have despawned anyway. */
+    static void warnOfLasting(ConfirmationDialog.Builder question, ClearPreview preview, MessageService messages) {
+        if (preview.lasting() > 0) {
+            question.line(ComponentMessages.render(messages.get(MessageKey.of("performance.gui.entities.clear-lasting"), preview.lasting())));
+        }
     }
 
     /** Tells {@code viewer} what the action did (or why it failed) - see {@link GuiActions#report}. */

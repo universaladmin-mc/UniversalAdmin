@@ -1,5 +1,7 @@
 package dev.universaladmin.settings;
 
+import java.util.List;
+
 /**
  * Typed, validated access to every registered setting's current value. This
  * is the one thing services/actions/modules depend on instead of reading
@@ -41,9 +43,22 @@ public interface SettingsService {
         throw new UnsupportedOperationException("These settings are read-only");
     }
 
-    /** Removes the setting from {@code config.yml}, so its default applies again - same rules as {@link #set}. */
+    /** Puts the setting back to its default - same rules as {@link #set}. */
     default SettingChange reset(String configPath) {
         throw new UnsupportedOperationException("These settings are read-only");
+    }
+
+    /**
+     * What was changed but only applies after the next restart: every
+     * setting whose value in {@code config.yml} is not the one in use.
+     * {@link SettingChange#oldValue()} is still in use,
+     * {@link SettingChange#newValue()} is waiting; both are masked for a
+     * sensitive setting. Empty for an implementation that cannot tell.
+     *
+     * @since 2.5
+     */
+    default List<SettingChange> waitingForRestart() {
+        return List.of();
     }
 
     /** The current value of the setting at {@code configPath}, formatted for display - never for a sensitive setting. */

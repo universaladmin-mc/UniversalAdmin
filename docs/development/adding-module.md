@@ -1,10 +1,10 @@
-# Adding a New Module (or Building Out a Skeleton)
+# Adding a New Module
 
-Seven of the eight built-in modules (all except `players`) are currently
-skeletons: they implement `Module`, register an example permission, and
-nothing else. This guide uses
-[`dev.universaladmin.modules.players`](../../src/main/java/dev/universaladmin/modules/players)
-as the complete template - the same steps apply for a brand-new module.
+How a built-in module is put together, step by step. The snippets come from
+[`dev.universaladmin.modules.players`](../../src/main/java/dev/universaladmin/modules/players),
+shortened to what a step is about. A feature that not every server needs is
+better off as an [extension](../extensions/getting-started.md), which works the
+same way.
 
 ## 1. Domain Model
 
@@ -27,13 +27,15 @@ public interface PlayerProfileRepository extends Repository<PlayerProfile, UUID>
 
 ## 3. Migration
 
-Creates the table. A new module returns its own id from `namespace()`
+Creates the table. A module returns its own id from `namespace()`
 (`ModuleId.core("schedule").toString()`) and counts from version 1, so it
 takes nobody's number, and a migration that fails only stops this module. The
-modules from before 2.0 go on in the shared numbering from 1000 - see
-[storage.md](../architecture/storage.md#migrations). Handle dialect differences (SQLite vs. MySQL/MariaDB) via
+numbers from 1000 of the modules from before 2.0 get no new ones - see
+[storage.md](../architecture/storage.md#migrations). Handle dialect
+differences (SQLite vs. MySQL/MariaDB) via
 `connection.getMetaData().getDatabaseProductName()`, see
-`PlayerProfileMigration`/`AuditSchemaMigration` as an example.
+`PlayerProfileMigration`/`AuditSchemaMigration` as an example. Add the name of a new table
+to `Utf8mb4Tables.OWN`, so that it stores every character on MySQL/MariaDB, too.
 
 ## 4. JDBC Repository Implementation
 
@@ -85,7 +87,9 @@ instead, the table doesn't exist yet at the point where that same
 triggers a database read immediately when built (even asynchronously/
 fire-and-forget), that's a guaranteed `no such table` error, not a
 theoretical risk (see
-[docs/architecture/threading.md](../architecture/threading.md)).
+[docs/architecture/threading.md](../architecture/threading.md)). The exception
+is a table the module can do without, see
+[storage.md](../architecture/storage.md#when-a-migration-fails).
 
 ```java
 public final class PlayersModule implements Module {
@@ -129,8 +133,8 @@ dependency without a real reason - see
 
 Prefer `ModuleContext`'s `register*` methods (`registerAction`,
 `registerPage`, `registerCommand`, `registerPermission`, `registerSetting`,
-`registerService`, `registerPlayerMenuEntry`, `registerListener`,
-`subscribe`, `subscribeAudit`): each registers *and* removes itself again
+`registerService`, `registerPlayerMenuEntry`, `registerTaskKind`,
+`registerListener`, `subscribe`, `subscribeAudit`): each registers *and* removes itself again
 when the module is disabled. Anything else that must not outlive the module
 goes through `context.resources()` - see
 [modules.md](../architecture/modules.md#resource-cleanup):
@@ -168,7 +172,9 @@ plus [gui-framework.md](gui-framework.md).
 
 - **Main menu:** declare it in the descriptor -
   `.menu(MyHomePage.ID, MyPermissions.VIEW).menuOrder(45)` - and register the
-  page with `context.registerPage(...)`. Add `menu.core.<module>.name` and
+  page with `context.registerPage(...)`. If parts of the page have permissions
+  of their own, use `.menuForAnyOf(MyHomePage.ID, first, others...)`, so that
+  whoever holds only one of them finds it. Add `menu.core.<module>.name` and
   `.description` to both language files for a translated button.
 - **Profile buttons:** implement `PlayerMenuEntry` and
   `context.registerPlayerMenuEntry(...)` - the Players module renders it on

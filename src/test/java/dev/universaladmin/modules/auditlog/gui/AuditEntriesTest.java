@@ -18,19 +18,23 @@ import dev.universaladmin.action.Source;
 import dev.universaladmin.audit.AuditEvent;
 import dev.universaladmin.audit.AuditEventType;
 import dev.universaladmin.core.UniversalAdmin;
+import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.module.Module;
 import dev.universaladmin.module.ModuleContext;
 import dev.universaladmin.module.ModuleResources;
+import dev.universaladmin.modules.alerts.AlertsModule;
 import dev.universaladmin.modules.auditlog.AuditLogModule;
 import dev.universaladmin.modules.chat.ChatModule;
 import dev.universaladmin.modules.moderation.ModerationModule;
 import dev.universaladmin.modules.network.NetworkModule;
 import dev.universaladmin.modules.nick.NickModule;
+import dev.universaladmin.modules.notices.NoticesModule;
 import dev.universaladmin.modules.performance.PerformanceModule;
 import dev.universaladmin.modules.players.PlayersModule;
 import dev.universaladmin.modules.players.action.PlayerTargetInput;
+import dev.universaladmin.modules.ranks.RanksModule;
 import dev.universaladmin.modules.reports.ReportsModule;
 import dev.universaladmin.modules.server.ServerModule;
 import dev.universaladmin.modules.settings.SettingsModule;
@@ -87,7 +91,7 @@ class AuditEntriesTest {
     private static final List<Module> MODULES = List.of(
             new PlayersModule(), new ModerationModule(), new ServerModule(), new WorldsModule(), new WhitelistModule(),
             new PerformanceModule(), new AuditLogModule(), new SettingsModule(), new ReportsModule(), new ChatModule(),
-            new NickModule(), new NetworkModule());
+            new NickModule(), new NetworkModule(), new RanksModule(), new NoticesModule(), new AlertsModule());
 
     /** Their input holds a potion effect type, which only exists on a running server. */
     private static final Set<String> NEEDS_A_SERVER = Set.of("core:players.effects.add", "core:players.effects.remove");
@@ -306,6 +310,8 @@ class AuditEntriesTest {
             return Duration.ofMinutes(90);
         } else if (type == Instant.class) {
             return Instant.parse("2026-01-01T12:00:00Z");
+        } else if (type == MessageKey.class) {
+            return MessageKey.of("audit.entry.core.chat-lock.title"); // any text there is
         } else if (type.isEnum()) {
             return type.getEnumConstants()[0];
         } else if (type == Set.class || type == List.class || type == Collection.class) {

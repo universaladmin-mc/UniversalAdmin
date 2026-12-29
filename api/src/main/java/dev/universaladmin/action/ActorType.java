@@ -11,7 +11,7 @@ public enum ActorType {
     CONSOLE,
     /** A future web-app session, authenticated separately from the game server. */
     WEB,
-    /** The system itself (scheduled tasks, migrations, startup routines). */
+    /** The system itself (migrations, startup routines, clean-ups) - what staff planned is {@link #AUTOMATIC}. */
     SYSTEM,
     /**
      * Someone acting through another application connected to UniversalAdmin -
@@ -20,5 +20,14 @@ public enum ActorType {
      *
      * @since 1.2
      */
-    REMOTE
+    REMOTE,
+    /**
+     * A rule that acts by itself where otherwise somebody would decide - the
+     * chat protection punishing a player, a task of the schedule. It has
+     * every permission, like {@link #SYSTEM}, but it does something to people:
+     * an {@link ActionGuard} is asked as for anybody else.
+     *
+     * @since 2.3
+     */
+    AUTOMATIC
 }

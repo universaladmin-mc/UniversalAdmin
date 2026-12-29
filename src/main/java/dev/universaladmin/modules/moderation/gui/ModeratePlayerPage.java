@@ -1,404 +1,248 @@
 package dev.universaladmin.modules.moderation.gui;
 
 import dev.universaladmin.action.ActionId;
-import dev.universaladmin.core.time.DurationParseException;
-import dev.universaladmin.core.time.DurationParser;
+import dev.universaladmin.action.ActionTarget;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiButton;
-import dev.universaladmin.gui.GuiClickContext;
-import dev.universaladmin.gui.GuiForm;
+import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.gui.GuiItem;
-import dev.universaladmin.gui.GuiLayout;
-import dev.universaladmin.gui.GuiPage;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
-import dev.universaladmin.gui.GuiTextInput;
+import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiView;
-import dev.universaladmin.gui.SelectionDialog;
-import dev.universaladmin.modules.moderation.ModerationFormat;
+import dev.universaladmin.gui.PlayerMenuButtons;
+import dev.universaladmin.gui.PlayerMenuEntry;
+import dev.universaladmin.gui.PlayerTools;
+import dev.universaladmin.gui.Question;
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
-import dev.universaladmin.modules.moderation.ModerationSettings;
-import dev.universaladmin.modules.moderation.action.BanInput;
-import dev.universaladmin.modules.moderation.action.FreezeInput;
-import dev.universaladmin.modules.moderation.action.IpBanInput;
-import dev.universaladmin.modules.moderation.action.KickInput;
+import dev.universaladmin.modules.moderation.Punishment;
+import dev.universaladmin.modules.moderation.PunishmentService;
+import dev.universaladmin.modules.moderation.PunishmentType;
 import dev.universaladmin.modules.moderation.action.ModerationActionIds;
-import dev.universaladmin.modules.moderation.action.MuteInput;
-import dev.universaladmin.modules.moderation.action.TemplateInput;
 import dev.universaladmin.modules.moderation.action.UnbanInput;
 import dev.universaladmin.modules.moderation.action.UnfreezeInput;
 import dev.universaladmin.modules.moderation.action.UnmuteInput;
-import dev.universaladmin.modules.moderation.action.WarnInput;
-import dev.universaladmin.modules.moderation.templates.PunishmentTemplateService;
-import dev.universaladmin.modules.moderation.templates.TemplateStep;
-import dev.universaladmin.modules.moderation.templates.TemplateTexts;
 import dev.universaladmin.permission.PermissionNode;
-import dev.universaladmin.settings.CoreSettings;
-import dev.universaladmin.status.MuteKind;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /**
- * The moderation wizard entry point: Player -&gt; Moderate -&gt; Type -&gt;
- * one form for reason, duration (if needed) and mute kind (with a voice
- * chat connected) -&gt; Confirmation -&gt; Action. Ephemeral,
- * built fresh per click with the target baked in (like {@code
- * PlayerProfilePage}), never registered in {@code GuiRegistry}, and
- * published to the Players module via a {@link ModeratePlayerMenuEntry} instead
- * of a direct import.
- *
- * <p>Follows the one-page-with-chained-private-methods wizard shape every
- * other multi-step flow in this codebase uses (see {@code
- * PlayerEffectsPage.promptAddEffect}/{@code promptEffectDetails}) rather than
- * a chain of separately registered pages - each step is a {@link
- * SelectionDialog}/{@link GuiTextInput}/{@link ConfirmationDialog} layered on
- * top of this same page instance, and the accumulated wizard data ({@code
- * type}, {@code reason}, {@code expiresAt}) is carried purely as method
- * parameters, never stashed in {@code GuiSession} attributes (those are
- * reserved for page/filter UI state by convention).
+ * Everything about punishing one player, in three rows: punish, lift - only
+ * what is in force - and look up what there is already. Every button has its
+ * own place, so whoever does this all day finds it without reading; what
+ * cannot work right now is grey there and says why (ADR 0037). Punishing
+ * itself is the {@link PunishForm} or the {@link TemplatePicker}.
  */
 public final class ModeratePlayerPage extends AbstractGuiPage {
 
     public static final GuiPageId ID = GuiPageId.core("moderation.moderate-player");
 
-    private static final String REASON = "reason";
-    private static final String OWN_REASON = "own_reason";
-    private static final String DURATION = "duration";
-    private static final String OWN_DURATION = "own_duration";
-    private static final String KIND = "kind";
-    /** The {@code punishments.reason} column holds 1024; a form keeps it to what fits in a chat line or two. */
-    private static final int MAX_REASON_LENGTH = 255;
+    private static final int PUNISH_ROW = 0;
+    private static final int LIFT_ROW = 1;
+    private static final int LOOK_ROW = 2;
+    /** Behind the label, templates first: they know which step comes next. */
+    private static final int TEMPLATE_COLUMN = 1;
+    private static final Map<PunishKind, Integer> COLUMNS = Map.of(PunishKind.WARN, 2, PunishKind.MUTE, 3, PunishKind.KICK, 4,
+            PunishKind.FREEZE, 5, PunishKind.BAN, 6, PunishKind.IP_BAN, 8);
+    /** What other modules know about a player, by the id of their button on the profile. */
+    private static final List<String> LOOK_UP = List.of("core:moderation.history", "core:moderation.notes", "core:moderation.alts", "core:reports.about");
 
     private final ModerationGuiContext ctx;
-    private final UUID targetId;
-    private final String targetName;
-    /** Where a punishment started elsewhere comes back to; {@code null} for this page. */
-    private final GuiPage returnTo;
+    private final PlayerRef target;
 
     public ModeratePlayerPage(ModerationGuiContext ctx, UUID targetId, String targetName) {
-        this(ctx, targetId, targetName, null);
-    }
-
-    private ModeratePlayerPage(ModerationGuiContext ctx, UUID targetId, String targetName, GuiPage returnTo) {
         super(ID, ctx.framework(), ctx.messages());
         this.ctx = ctx;
-        this.targetId = targetId;
-        this.targetName = targetName;
-        this.returnTo = returnTo;
+        this.target = new PlayerRef(targetId, targetName);
     }
 
     /**
-     * Starts one punishment (or lifts one) for {@code targetId} straight from
-     * another page - the moderation row of a player's profile - and comes back
-     * to that page afterwards.
+     * The mute form on its own - for {@code /admin moderate <player> mute},
+     * behind the buttons of a chat message. Back to the game when it is done.
      */
-    static void start(ModerationGuiContext ctx, GuiClickContext clickCtx, UUID targetId, String targetName, WizardType type) {
-        new ModeratePlayerPage(ctx, targetId, targetName, clickCtx.page()).onTypeSelected(clickCtx, type);
-    }
-
-    private void back(Player viewer) {
-        (returnTo != null ? returnTo : this).open(viewer);
-    }
-
-    @Override
-    protected boolean refreshable() {
-        return false;
+    public static void openMuteForm(ModerationGuiContext ctx, Player viewer, UUID targetId, String targetName) {
+        if (PunishKind.MUTE.allowedBy(viewer).isEmpty()) {
+            new ModeratePlayerPage(ctx, targetId, targetName).open(viewer);
+            return;
+        }
+        PunishForm.open(ctx, viewer, new PlayerRef(targetId, targetName), PunishKind.MUTE, viewer::closeInventory);
     }
 
     @Override
     protected Component title(Player viewer) {
-        return text("moderation.gui.moderate.title", targetName);
+        return text("moderation.gui.moderate.title", target.name());
     }
 
     @Override
     protected void renderContent(GuiRenderContext context) {
         GuiView view = context.view();
         Player viewer = context.viewer();
-        List<GuiButton> buttons = new ArrayList<>();
-        if (!ctx.templates().templates().isEmpty()) {
-            buttons.add(new GuiButton(GuiItem.of(Material.ANVIL, text("moderation.gui.moderate.template"),
-                    List.of(text("moderation.gui.moderate.template-lore"))), ModerationPermissions.PUNISH,
-                    clickCtx -> promptTemplate(clickCtx.viewer())));
-        }
-        for (WizardType type : WizardType.values()) {
-            buttons.add(new GuiButton(GuiItem.of(type.material, text(type.labelKey)), type.permission,
-                    clickCtx -> onTypeSelected(clickCtx, type)));
-        }
-        buttons.add(new GuiButton(GuiItem.of(Material.WRITTEN_BOOK, text("moderation.gui.moderate.history")), ModerationPermissions.VIEW,
-                clickCtx -> clickCtx.open(PunishmentListPage.forTarget(ctx, targetId))));
-
-        int slot = GuiLayout.CONTENT_START_SLOT;
-        for (GuiButton button : buttons) {
-            view.place(slot++, button, viewer);
-        }
+        renderPunish(view, viewer);
+        renderLift(view, viewer);
+        renderLook(view, viewer);
     }
 
-    private void onTypeSelected(GuiClickContext clickCtx, WizardType type) {
-        Player viewer = clickCtx.viewer();
-        switch (type) {
-            case UNBAN -> ModerationGuiActions.runAction(ctx, viewer, ModerationActionIds.UNBAN, new UnbanInput(targetId), () -> back(viewer));
-            case UNMUTE -> ModerationGuiActions.runAction(ctx, viewer, ModerationActionIds.UNMUTE, new UnmuteInput(targetId), () -> back(viewer));
-            case UNFREEZE -> ModerationGuiActions.runAction(ctx, viewer, ModerationActionIds.UNFREEZE, new UnfreezeInput(targetId), () -> back(viewer));
-            // REMOVE_WARN removes one specific warning at a time - route to
-            // the target's warnings list, where PunishmentDetailPage's own
-            // revoke button (gated on the same permission) does the removal.
-            case REMOVE_WARN -> clickCtx.open(PunishmentListPage.warningsForTarget(ctx, targetId));
-            default -> promptDetails(viewer, type);
+    private void renderPunish(GuiView view, Player viewer) {
+        boolean any = false;
+        if (viewer.hasPermission(ModerationPermissions.PUNISH.value())) {
+            view.place(GuiRows.slot(PUNISH_ROW, TEMPLATE_COLUMN), template(ctx, target, () -> open(viewer)), viewer);
+            any = true;
         }
-    }
-
-    /** Template -&gt; Confirmation -&gt; {@code moderation.punish}; each template shows the step this player would get. */
-    private void promptTemplate(Player viewer) {
-        ctx.templates().preview(targetId).whenComplete((choices, error) -> ctx.scheduler().runOnMainThread(() -> {
-            if (error != null || choices.isEmpty()) {
-                ModerationGuiActions.notifyError(viewer, messages);
-                back(viewer);
-                return;
+        for (PunishKind kind : PunishKind.values()) {
+            if (kind.allowedBy(viewer).isPresent()) {
+                view.place(GuiRows.slot(PUNISH_ROW, COLUMNS.get(kind)), punish(ctx, viewer, target, kind, () -> open(viewer)), viewer);
+                any = true;
             }
-            SelectionDialog.open(viewer, framework, messages, ctx.scheduler(), text("moderation.gui.moderate.select-template"), choices,
-                    choice -> GuiItem.of(templateMaterial(choice.step()), Component.text(choice.template().name()), List.of(
-                            text("moderation.gui.moderate.template-next", TemplateTexts.step(messages, choice.step()),
-                                    choice.stepNumber(), choice.template().steps().size()),
-                            text("moderation.gui.moderate.confirm-reason", choice.template().reason()))),
-                    (clickCtx, choice) -> confirmTemplate(viewer, choice));
-        }));
+        }
+        if (any) {
+            label(view, PUNISH_ROW, GuiGlass.RED, "moderation.gui.moderate.row.punish");
+        }
     }
 
-    private void confirmTemplate(Player viewer, PunishmentTemplateService.Choice choice) {
-        Runnable apply = () -> ModerationGuiActions.runAction(ctx, viewer, ModerationActionIds.PUNISH,
-                new TemplateInput(targetId, choice.template().id(), null), () -> back(viewer));
-        if (!ctx.settings().get(CoreSettings.GUI_CONFIRMATIONS)) {
-            apply.run();
+    /** The button of {@code kind} - here and in the profile's row -, grey while it cannot work. */
+    static GuiButton punish(ModerationGuiContext ctx, Player viewer, PlayerRef target, PunishKind kind, Runnable back) {
+        GuiButton button = new GuiButton(kind.item(ctx),
+                kind.allowedBy(viewer).orElse(null), click -> PunishForm.open(ctx, click.viewer(), target, kind, back));
+        if (kind == PunishKind.KICK && !ctx.online(viewer, target.id())) {
+            return button.unavailable(ctx.text("moderation.gui.moderate.not-online"));
+        }
+        if (kind == PunishKind.IP_BAN && !ctx.onlineHere(viewer, target.id())) {
+            return button.unavailable(ctx.text("moderation.gui.moderate.not-here"));
+        }
+        return button.against(kind.actionFor(viewer), ActionTarget.player(target.id(), target.name()));
+    }
+
+    /** The button for a punishment with a template, grey if the server has none. */
+    static GuiButton template(ModerationGuiContext ctx, PlayerRef target, Runnable back) {
+        GuiButton button = new GuiButton(GuiItem.of(Material.ANVIL, ctx.text("moderation.gui.moderate.template"),
+                List.of(ctx.text("moderation.gui.moderate.template-lore"))), ModerationPermissions.PUNISH,
+                click -> TemplatePicker.open(ctx, click.viewer(), target, back));
+        return ctx.templates().templates().isEmpty() ? button.unavailable(ctx.text("moderation.gui.moderate.no-templates"))
+                : button.against(ModerationActionIds.PUNISH, ActionTarget.player(target.id(), target.name()));
+    }
+
+    /** What is in force is read from the database, so this row is filled in after the page is drawn. */
+    private void renderLift(GuiView view, Player viewer) {
+        List<PermissionNode> any = List.of(ModerationPermissions.UNBAN, ModerationPermissions.UNMUTE, ModerationPermissions.UNFREEZE,
+                ModerationPermissions.REMOVE_WARN);
+        if (any.stream().noneMatch(permission -> viewer.hasPermission(permission.value()))) {
             return;
         }
-        List<Component> description = List.of(
-                text("moderation.gui.moderate.confirm-target", targetName),
-                text("moderation.gui.moderate.confirm-template", choice.template().name(),
-                        TemplateTexts.step(messages, choice.step()), choice.stepNumber(), choice.template().steps().size()),
-                text("moderation.gui.moderate.confirm-reason", choice.template().reason()));
-        ConfirmationDialog.DangerLevel danger = switch (choice.step().kind()) {
-            case BAN -> ConfirmationDialog.DangerLevel.DANGEROUS;
-            case MUTE, KICK -> ConfirmationDialog.DangerLevel.WARNING;
-            case WARN -> ConfirmationDialog.DangerLevel.NORMAL;
-        };
-        ConfirmationDialog.open(viewer, framework, messages, text("moderation.gui.moderate.template"), description, danger,
-                confirmCtx -> apply.run(), confirmCtx -> back(confirmCtx.viewer()));
+        label(view, LIFT_ROW, GuiGlass.LIME, "moderation.gui.moderate.row.lift");
+        view.place(GuiRows.slot(LIFT_ROW, 1), GuiItem.glass(GuiGlass.GRAY, text("gui.loading"), List.of()));
+        String locale = LocaleScope.current();
+        ctx.punishmentService().inForce(target.id(), Set.of(PunishmentType.values())).whenComplete((punishments, error) ->
+                ctx.scheduler().runOnMainThread(() -> LocaleScope.run(locale, () -> {
+                    if (view.isOpenFor(viewer)) {
+                        view.clear(GuiRows.slot(LIFT_ROW, 1));
+                        placeLift(view, viewer, error == null ? punishments : null);
+                    }
+                })));
     }
 
-    private static Material templateMaterial(TemplateStep step) {
-        return switch (step.kind()) {
-            case WARN -> Material.BOOK;
-            case KICK -> Material.LEATHER_BOOTS;
-            case MUTE -> step.permanent() ? Material.NOTE_BLOCK : Material.JUKEBOX;
-            case BAN -> step.permanent() ? Material.BARRIER : Material.IRON_BARS;
-        };
-    }
-
-    /**
-     * Reason, duration and - with a voice chat connected - the mute kind in
-     * one form (ADR 0023). A typed reason or duration wins over the preset
-     * chosen above it.
-     */
-    private void promptDetails(Player viewer, WizardType type) {
-        promptDetails(viewer, type, GuiForm.Response.of(Map.of()));
-    }
-
-    /** @param typed what the staff member entered before, if the form comes back because of a mistake in it */
-    private void promptDetails(Player viewer, WizardType type, GuiForm.Response typed) {
-        List<String> reasons = ctx.settings().get(ModerationSettings.REASON_PRESETS);
-        List<String> durations = type.needsDuration ? ctx.settings().get(ModerationSettings.DURATION_PRESETS) : List.of();
-        if (type.temporary()) {
-            durations = ModerationFormat.temporary(durations);
-        }
-        List<String> offered = durations;
-        GuiForm.Builder form = GuiForm.builder(text("moderation.gui.moderate.title", targetName))
-                .message(text(type.labelKey));
-        if (!reasons.isEmpty()) {
-            form.choice(REASON, text("moderation.gui.moderate.form-reason"), presetOptions(reasons), previous(typed, REASON, reasons));
-        }
-        form.text(OWN_REASON, text(reasons.isEmpty() ? "moderation.gui.moderate.form-reason" : "moderation.gui.moderate.form-own-reason"),
-                typed.text(OWN_REASON), MAX_REASON_LENGTH);
-        if (type.needsDuration) {
-            if (!durations.isEmpty()) {
-                form.choice(DURATION, text("moderation.gui.moderate.form-duration"), presetOptions(durations), previous(typed, DURATION, durations));
-            }
-            form.text(OWN_DURATION, text(durations.isEmpty()
-                    ? "moderation.gui.moderate.prompt-duration" : "moderation.gui.moderate.form-own-duration"), typed.text(OWN_DURATION), 32);
-        }
-        if (type.mutes() && ctx.voiceChat().isPresent()) {
-            form.choice(KIND, text("moderation.gui.moderate.form-kind"), List.of(
-                    new GuiForm.Option(MuteKind.FULL.name(), text("moderation.gui.moderate.kind-full")),
-                    new GuiForm.Option(MuteKind.CHAT.name(), text("moderation.gui.moderate.kind-chat")),
-                    new GuiForm.Option(MuteKind.VOICE.name(), text("moderation.gui.moderate.kind-voice"))),
-                    typed.choice(KIND).isEmpty() ? MuteKind.FULL.name() : typed.choice(KIND));
-        }
-        form.open(viewer, text("moderation.gui.moderate.form-continue"), text("gui.cancel"),
-                response -> onDetails(viewer, type, reasons, offered, response),
-                () -> back(viewer));
-    }
-
-    private void onDetails(Player viewer, WizardType type, List<String> reasons, List<String> durations, GuiForm.Response response) {
-        String reason = Optional.ofNullable(response.textOrNull(OWN_REASON)).orElseGet(() -> preset(reasons, response.choice(REASON)));
-        if (reason == null) {
-            viewer.sendMessage(text("moderation.action.reason-required"));
-            promptDetails(viewer, type, response);
+    private void placeLift(GuiView view, Player viewer, List<Punishment> inForce) {
+        if (inForce == null) {
+            view.place(GuiRows.slot(LIFT_ROW, 1), GuiItem.of(framework.icons().error(), text("gui.error")));
             return;
         }
-        Instant expiresAt = null;
-        if (type.needsDuration) {
-            String duration = Optional.ofNullable(response.textOrNull(OWN_DURATION)).orElseGet(() -> preset(durations, response.choice(DURATION)));
-            try {
-                expiresAt = duration == null ? null : DurationParser.parse(duration).map(Instant.now()::plus).orElse(null);
-            } catch (DurationParseException e) {
-                viewer.sendMessage(text("command.error.invalid-duration", duration));
-                promptDetails(viewer, type, response);
-                return;
-            }
-            if (expiresAt == null && type.temporary()) {
-                // Before asking to confirm a ban "until: permanent" that would only be refused afterwards.
-                viewer.sendMessage(text("moderation.action.duration-required"));
-                promptDetails(viewer, type, response);
-                return;
-            }
-        }
-        MuteKind kind = MuteKind.FULL;
-        if (type.mutes() && !response.choice(KIND).isEmpty()) {
-            kind = MuteKind.valueOf(response.choice(KIND));
-        }
-        promptConfirm(viewer, type, reason, expiresAt, kind);
-    }
-
-    /** One option per preset, identified by its position. */
-    private static List<GuiForm.Option> presetOptions(List<String> presets) {
-        List<GuiForm.Option> options = new ArrayList<>();
-        for (int i = 0; i < presets.size(); i++) {
-            options.add(new GuiForm.Option(Integer.toString(i), Component.text(presets.get(i))));
-        }
-        return options;
-    }
-
-    /** The option chosen before, {@code null} (the first one) if there is none any more. */
-    private static String previous(GuiForm.Response typed, String key, List<String> presets) {
-        return preset(presets, typed.choice(key)) == null ? null : typed.choice(key);
-    }
-
-    /** The preset a choice picked, {@code null} if none. */
-    private static String preset(List<String> presets, String choice) {
-        try {
-            int index = Integer.parseInt(choice);
-            return index >= 0 && index < presets.size() ? presets.get(index) : null;
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    private void promptConfirm(Player viewer, WizardType type, String reason, Instant expiresAt, MuteKind kind) {
-        if (!ctx.settings().get(CoreSettings.GUI_CONFIRMATIONS)) {
-            apply(viewer, type, reason, expiresAt, kind);
+        List<Punishment> bans = inForce.stream().filter(punishment -> PunishmentService.BANS.contains(punishment.type())).toList();
+        List<Punishment> mutes = inForce.stream().filter(Punishment::isMute).toList();
+        List<Punishment> freezes = inForce.stream().filter(punishment -> punishment.type() == PunishmentType.FREEZE).toList();
+        List<Punishment> warnings = inForce.stream().filter(punishment -> punishment.type() == PunishmentType.WARN).toList();
+        if (inForce.isEmpty()) {
+            view.place(GuiRows.slot(LIFT_ROW, 1), GuiItem.glass(GuiGlass.GRAY, text("moderation.gui.moderate.nothing-in-force"),
+                    List.of(text("moderation.gui.moderate.nothing-in-force-hint"))));
             return;
         }
-        List<Component> description = new ArrayList<>();
-        description.add(text("moderation.gui.moderate.confirm-target", targetName));
-        description.add(text("moderation.gui.moderate.confirm-reason", reason));
-        if (type.needsDuration) {
-            description.add(text("moderation.gui.moderate.confirm-expires", ModerationFormat.expiry(expiresAt, ctx.settings(), messages)));
+        lift(view, viewer, 1, bans, "unban", ModerationPermissions.UNBAN, ModerationActionIds.UNBAN, () -> askUnban(viewer, bans));
+        lift(view, viewer, 2, mutes, "unmute", ModerationPermissions.UNMUTE, ModerationActionIds.UNMUTE,
+                () -> run(viewer, ModerationActionIds.UNMUTE, new UnmuteInput(target.id())));
+        lift(view, viewer, 3, freezes, "unfreeze", ModerationPermissions.UNFREEZE, ModerationActionIds.UNFREEZE,
+                () -> run(viewer, ModerationActionIds.UNFREEZE, new UnfreezeInput(target.id())));
+        if (!warnings.isEmpty()) {
+            // One warning at a time: which one is chosen in the list, and taken back on its page.
+            view.place(GuiRows.slot(LIFT_ROW, 4), new GuiButton(GuiItem.of(Material.BOOK, text("moderation.gui.moderate.removewarn", warnings.size()),
+                    List.of(text("moderation.gui.moderate.removewarn-lore"))).amount(warnings.size()), ModerationPermissions.REMOVE_WARN,
+                    click -> click.open(PunishmentListPage.warningsForTarget(ctx, target)))
+                    .against(ModerationActionIds.REMOVE_WARN, actionTarget()), viewer);
         }
-        if (type.mutes() && kind != MuteKind.FULL) {
-            description.add(text("moderation.gui.moderate.confirm-kind", text(kind == MuteKind.CHAT
-                    ? "moderation.gui.moderate.kind-chat" : "moderation.gui.moderate.kind-voice")));
-        }
-        ConfirmationDialog.open(viewer, framework, messages, text(type.labelKey), description, type.dangerLevel,
-                confirmCtx -> apply(confirmCtx.viewer(), type, reason, expiresAt, kind),
-                confirmCtx -> back(confirmCtx.viewer()));
     }
 
-    private void apply(Player viewer, WizardType type, String reason, Instant expiresAt, MuteKind kind) {
-        ActionId actionId = type.actionId;
-        Object input = switch (type) {
-            case KICK -> new KickInput(targetId, reason);
-            case BAN -> new BanInput(targetId, reason, null);
-            case TEMP_BAN -> new BanInput(targetId, reason, expiresAt);
-            case IP_BAN -> new IpBanInput(targetId, reason, expiresAt);
-            case MUTE -> new MuteInput(targetId, reason, null, null, kind);
-            case TEMP_MUTE -> new MuteInput(targetId, reason, expiresAt, null, kind);
-            case WARN -> new WarnInput(targetId, reason);
-            case FREEZE -> new FreezeInput(targetId, reason);
-            case UNBAN, UNMUTE, UNFREEZE, REMOVE_WARN -> throw new IllegalStateException("Unreachable: " + type);
-        };
-        ModerationGuiActions.runAction(ctx, viewer, actionId, input, () -> back(viewer));
+    /** Lifts all of {@code punishments} at once, so whoever may not undo one of their issuers' decisions may not lift any. */
+    private void lift(GuiView view, Player viewer, int column, List<Punishment> punishments, String key, PermissionNode permission,
+            ActionId action, Runnable onClick) {
+        if (punishments.isEmpty()) {
+            return;
+        }
+        List<Component> lore = new ArrayList<>();
+        for (Punishment punishment : punishments) {
+            lore.addAll(wrapped("moderation.gui.moderate.lift-lore", PunishmentTexts.name(punishment, messages),
+                    PunishmentTexts.reason(punishment, messages), punishment.actorName()));
+        }
+        GuiButton button = new GuiButton(GuiItem.of(Material.LIME_DYE, text("moderation.gui.moderate." + key), lore), permission, click -> onClick.run())
+                .against(action, actionTarget());
+        for (Punishment punishment : punishments) {
+            if (punishment.actorId() != null) {
+                button = button.undoing(action, ActionTarget.player(punishment.actorId(), punishment.actorName()));
+            }
+        }
+        view.place(GuiRows.slot(LIFT_ROW, column), button, viewer);
     }
 
-    /** One entry per wizard type; REMOVE_WARN is handled entirely by {@link #onTypeSelected} routing to a picker instead. */
-    enum WizardType {
-        KICK(Material.LEATHER_BOOTS, "moderation.gui.moderate.kick", ModerationPermissions.KICK, ModerationActionIds.KICK,
-                false, ConfirmationDialog.DangerLevel.WARNING),
-        BAN(Material.BARRIER, "moderation.gui.moderate.ban", ModerationPermissions.BAN, ModerationActionIds.BAN,
-                false, ConfirmationDialog.DangerLevel.DANGEROUS),
-        TEMP_BAN(Material.IRON_BARS, "moderation.gui.moderate.tempban", ModerationPermissions.TEMPBAN, ModerationActionIds.TEMP_BAN,
-                true, ConfirmationDialog.DangerLevel.DANGEROUS),
-        IP_BAN(Material.REDSTONE_BLOCK, "moderation.gui.moderate.ipban", ModerationPermissions.IPBAN, ModerationActionIds.IP_BAN,
-                true, ConfirmationDialog.DangerLevel.DANGEROUS),
-        MUTE(Material.NOTE_BLOCK, "moderation.gui.moderate.mute", ModerationPermissions.MUTE, ModerationActionIds.MUTE,
-                false, ConfirmationDialog.DangerLevel.WARNING),
-        TEMP_MUTE(Material.JUKEBOX, "moderation.gui.moderate.tempmute", ModerationPermissions.TEMPMUTE, ModerationActionIds.TEMP_MUTE,
-                true, ConfirmationDialog.DangerLevel.WARNING),
-        WARN(Material.BOOK, "moderation.gui.moderate.warn", ModerationPermissions.WARN, ModerationActionIds.WARN,
-                false, ConfirmationDialog.DangerLevel.NORMAL),
-        FREEZE(Material.PACKED_ICE, "moderation.gui.moderate.freeze", ModerationPermissions.FREEZE, ModerationActionIds.FREEZE,
-                false, ConfirmationDialog.DangerLevel.WARNING),
-        UNBAN(Material.LIME_DYE, "moderation.gui.moderate.unban", ModerationPermissions.UNBAN, ModerationActionIds.UNBAN,
-                false, ConfirmationDialog.DangerLevel.NORMAL),
-        UNMUTE(Material.LIME_DYE, "moderation.gui.moderate.unmute", ModerationPermissions.UNMUTE, ModerationActionIds.UNMUTE,
-                false, ConfirmationDialog.DangerLevel.NORMAL),
-        UNFREEZE(Material.LIME_DYE, "moderation.gui.moderate.unfreeze", ModerationPermissions.UNFREEZE, ModerationActionIds.UNFREEZE,
-                false, ConfirmationDialog.DangerLevel.NORMAL),
-        REMOVE_WARN(Material.GRAY_DYE, "moderation.gui.moderate.removewarn", ModerationPermissions.REMOVE_WARN, ModerationActionIds.REMOVE_WARN,
-                false, ConfirmationDialog.DangerLevel.NORMAL);
-
-        private final Material material;
-        private final String labelKey;
-        private final PermissionNode permission;
-        private final ActionId actionId;
-        private final boolean needsDuration;
-        private final ConfirmationDialog.DangerLevel dangerLevel;
-
-        WizardType(Material material, String labelKey, PermissionNode permission, ActionId actionId,
-                boolean needsDuration, ConfirmationDialog.DangerLevel dangerLevel) {
-            this.material = material;
-            this.labelKey = labelKey;
-            this.permission = permission;
-            this.actionId = actionId;
-            this.needsDuration = needsDuration;
-            this.dangerLevel = dangerLevel;
+    /** The reason and the rest of the time are gone with the ban, so one click is not enough. */
+    private void askUnban(Player viewer, List<Punishment> bans) {
+        ConfirmationDialog.Builder question = ConfirmationDialog.ask(text("moderation.gui.moderate.unban-question", target.name()))
+                .icon(Material.LIME_DYE)
+                .confirmLabel(text("moderation.gui.moderate.unban"));
+        for (Punishment ban : bans) {
+            question.line(text("moderation.gui.moderate.lift-lore", PunishmentTexts.name(ban, messages), PunishmentTexts.reason(ban, messages),
+                    ban.actorName()));
         }
+        Question.ask(viewer, framework, messages, ctx.settings(), question,
+                () -> run(viewer, ModerationActionIds.UNBAN, new UnbanInput(target.id())));
+    }
 
-        boolean mutes() {
-            return this == MUTE || this == TEMP_MUTE;
-        }
+    private void run(Player viewer, ActionId action, Object input) {
+        ModerationGuiActions.runAction(ctx, viewer, action, input, () -> open(viewer));
+    }
 
-        /** Must end some time - unlike an IP ban, whose duration may also be "permanent". */
-        boolean temporary() {
-            return this == TEMP_BAN || this == TEMP_MUTE;
+    private void renderLook(GuiView view, Player viewer) {
+        PlayerMenuButtons buttons = new PlayerMenuButtons(messages, ctx.scheduler());
+        boolean any = false;
+        for (PlayerMenuEntry entry : ctx.playerMenu().entries()) {
+            int position = LOOK_UP.indexOf(entry.id());
+            if (position >= 0 && entry.visible(viewer, target) && entry.button(viewer, target).isVisibleTo(viewer)) {
+                buttons.place(view, GuiRows.slot(LOOK_ROW, 1 + position), entry, viewer, target);
+                any = true;
+            }
         }
+        Consumer<PlayerTools> profile = tools -> view.place(GuiRows.slot(LOOK_ROW, 1 + LOOK_UP.size()),
+                new GuiButton(GuiItem.of(Material.NAME_TAG, text("moderation.gui.moderate.profile", target.name())), PlayerTools.VIEW_PROFILE,
+                        click -> tools.openProfile(click, target)), viewer);
+        if (viewer.hasPermission(PlayerTools.VIEW_PROFILE.value()) && ctx.services().get(PlayerTools.class).isPresent()) {
+            ctx.services().get(PlayerTools.class).ifPresent(profile);
+            any = true;
+        }
+        if (any) {
+            label(view, LOOK_ROW, GuiGlass.LIGHT_BLUE, "moderation.gui.moderate.row.look");
+        }
+    }
 
-        Material material() {
-            return material;
-        }
+    private void label(GuiView view, int row, GuiGlass glass, String key) {
+        view.place(GuiRows.slot(row, 0), GuiItem.glass(glass, text(key), List.of()));
+    }
 
-        String labelKey() {
-            return labelKey;
-        }
-
-        PermissionNode permission() {
-            return permission;
-        }
+    private ActionTarget actionTarget() {
+        return ActionTarget.player(target.id(), target.name());
     }
 }

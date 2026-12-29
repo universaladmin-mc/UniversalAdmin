@@ -7,6 +7,7 @@ import { basename, delimiter, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { parse, parseDocument } from 'yaml'
 import { CACHE, MINECRAFT_VERSION, RUN } from './config.mjs'
+import { ping } from './ping.mjs'
 import { Player } from './player.mjs'
 import { parseSnbt } from './snbt.mjs'
 import { appearsIn } from './texts.mjs'
@@ -18,8 +19,12 @@ const ENTRY = /^\[\d\d:\d\d:\d\d (\w+)\]: (.*)$/
 /** Paper rewrites its own and every plugin's jar on their first start; kept, so only the first server of a run waits for it. */
 const REMAPPED = join(CACHE, 'paper', MINECRAFT_VERSION, 'remapped')
 
-/** Left out of error messages: ours, and Paper's update check that may not reach anybody (see start()). */
-const NOISE = /^\[E2EHelper\]|^\[PaperVersionFetcher\]/
+/**
+ * Left out of answers and error messages, because it comes in between at any time: ours, Paper's update check, and
+ * Minecraft asking for Mojang's keys again. Both may not reach anybody, see start().
+ */
+const NOISE = [/^\[E2EHelper\]/, /^\[PaperVersionFetcher\]/, /^Failed to connect\n\s*com\.mojang\.authlib\./, /^Services are unavailable, /]
+const isNoise = ({ text }) => NOISE.some(pattern => pattern.test(text))
 
 const running = new Set()
 
@@ -36,12 +41,16 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 export class Server {
   /**
    * @param {string} name the folder below .server/run; an older one of the same name is removed
-   * @param {{config?: object | null, properties?: object, jar?: string}} options `config` are config.yml values by
-   *        path ({'general.language': 'de_DE'}) or null for no plugin folder at all, `properties` go into
-   *        server.properties, `jar` replaces the tested jar
+   * @param {{config?: object | null, existing?: boolean, properties?: object, jar?: string}} options `config` are
+   *        config.yml values by path ({'general.language': 'de_DE'}) or null for no plugin folder at all, `existing`
+   *        is for a server that was running before and is updated, `properties` go into server.properties, `jar`
+   *        replaces the tested jar, `memory` is how many megabytes Java may use
    */
-  constructor (name, { config = {}, properties = {}, jar = process.env.E2E_PLUGIN_JAR } = {}) {
+  constructor (name, { config = {}, existing = false, properties = {}, jar = process.env.E2E_PLUGIN_JAR, memory = 1500 } = {}) {
     this.name = name
+    this.memory = memory
+    /** More options for Java, from the next start on. */
+    this.flags = []
     this.folder = join(RUN, name)
     this.players = new Map()
     this.log = []
@@ -71,8 +80,11 @@ export class Server {
       ...properties
     }
     this.write('eula.txt', 'eula=true\n')
-    // Bots of one test come and go within seconds, all from the same address.
-    this.write('bukkit.yml', 'settings:\n  allow-end: false\n  connection-throttle: -1\n')
+    // Bots of one test come and go within seconds, all from the same address. Nothing spawns on its own:
+    // a slime that kills somebody would be a different test every time.
+    this.write('bukkit.yml', 'settings:\n  allow-end: false\n  connection-throttle: -1\nspawn-limits:\n' +
+      ['monsters', 'animals', 'water-animals', 'water-ambient', 'water-underground-creature', 'axolotls', 'ambient']
+        .map(kind => `  ${kind}: 0\n`).join(''))
     // Bots type faster than anybody who is not a spammer: no command counts as spam.
     this.write('spigot.yml', "settings:\n  restart-on-crash: false\ncommands:\n  spam-exclusions: ['']\n")
     if (config !== null) {
@@ -80,6 +92,8 @@ export class Server {
       mkdirSync(join(this.folder, 'plugins', 'UniversalAdmin'))
       this.write('plugins/UniversalAdmin/config.yml',
         'telemetry:\n  enabled: false\nupdate:\n  check-for-updates: false\n  auto-download: false\n')
+      // With a config.yml it looks like an updated server, where new things that change the game stay switched off.
+      if (!existing) this.configure({ 'chat.protection.enabled': true })
       this.configure(config)
     }
     this.install(jar)
@@ -149,7 +163,7 @@ export class Server {
       Object.entries({ ...this.properties, 'server-port': this.port }).map(([key, value]) => `${key}=${value}\n`).join(''))
     const file = createWriteStream(join(this.folder, 'console.log'), { flags: 'a' })
     this.process = spawn(process.env.E2E_JAVA, [
-      '-Xms512M', '-Xmx1500M', '-XX:+UseG1GC', '-Dterminal.jline=false', '-Dterminal.ansi=false',
+      '-Xms512M', `-Xmx${this.memory}M`, '-XX:+UseG1GC', '-Dterminal.jline=false', '-Dterminal.ansi=false',
       '-Duser.language=en', '-Duser.country=US', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8',
       // Nothing leaves the machine, whatever the configuration says: this proxy does not exist.
       '-Dhttp.proxyHost=127.0.0.1', '-Dhttp.proxyPort=9', '-Dhttps.proxyHost=127.0.0.1', '-Dhttps.proxyPort=9',
@@ -158,7 +172,7 @@ export class Server {
       // SQLite unpacks its library there and complains about one that another server still uses.
       `-Djava.io.tmpdir=${join(this.folder, 'tmp')}`,
       `-De2e.runner=${process.pid}`, `-DbundlerRepoDir=${process.env.E2E_PAPER_REPOSITORY}`,
-      '-jar', process.env.E2E_PAPER_JAR, '--nogui'
+      ...this.flags, '-jar', process.env.E2E_PAPER_JAR, '--nogui'
     ], { cwd: this.folder, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     running.add(this)
     this.exited = new Promise(resolve => this.process.once('exit', code => {
@@ -236,7 +250,7 @@ export class Server {
     const since = this.log.length
     this.console(command)
     await this.#mark()
-    return this.log.slice(since).map(entry => entry.text).filter(text => !text.startsWith('[E2EHelper]')).join('\n')
+    return this.log.slice(since).filter(entry => !isNoise(entry)).map(entry => entry.text).join('\n')
   }
 
   /** Waits until the server has done at least one whole tick from now on. */
@@ -313,7 +327,7 @@ export class Server {
   }
 
   tail (since = Math.max(0, this.log.length - 40)) {
-    return this.log.slice(since).filter(({ text }) => !NOISE.test(text)).slice(-40)
+    return this.log.slice(since).filter(entry => !isNoise(entry)).slice(-40)
       .map(({ level, text }) => `    ${level}: ${text.replaceAll('\n', '\n      ')}`).join('\n')
   }
 
@@ -348,6 +362,9 @@ export class Server {
   async permission (name, node, value) {
     await this.query(`e2e permission ${name} ${/^(minecraft|bukkit|universaladmin)\./.test(node) ? node : `universaladmin.${node}`} ${value}`)
   }
+
+  /** What the server list of a game shows about this server: see ping(). */
+  async ping () { return ping(this.port) }
 
   // --- Errors ----------------------------------------------------------------
 

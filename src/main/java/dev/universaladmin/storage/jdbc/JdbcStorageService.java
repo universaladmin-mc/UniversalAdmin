@@ -2,6 +2,7 @@ package dev.universaladmin.storage.jdbc;
 
 import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.DatabaseHealth;
+import dev.universaladmin.storage.DatabaseOutage;
 import dev.universaladmin.storage.DatabaseType;
 import dev.universaladmin.storage.MigrationRunner;
 import dev.universaladmin.storage.StorageException;
@@ -35,21 +36,26 @@ import javax.sql.DataSource;
  * silently unable to persist anything is worse than one that refuses to
  * start. This tracked state is a startup/shutdown snapshot, not a
  * continuously-updated live probe - a DB outage that starts mid-session
- * (e.g. a remote MySQL server going down) is not reflected here; that would
- * need a periodic background health check, which is future work.
+ * (e.g. a remote MySQL server going down) is not reflected here. The log
+ * tells about that, see {@link #outage()}.
  */
 public final class JdbcStorageService implements StorageService {
 
     /** How long {@link Connection#isValid(int)} may take before the pool is considered unreachable. */
     private static final int VALIDATION_TIMEOUT_SECONDS = 5;
 
+    private final DataSource pool;
     private final DataSource dataSource;
     private final DatabaseType type;
+    private final Logger logger;
     private final MigrationRunner migrationRunner;
+    private final DatabaseOutage outage;
     private final AtomicReference<DatabaseHealth> health = new AtomicReference<>(DatabaseHealth.DISCONNECTED);
 
     public JdbcStorageService(DatabaseConfig config, Path dataFolder, Logger logger) {
         this.type = config.type();
+        this.logger = logger;
+        this.outage = new DatabaseOutage(logger);
         health.set(DatabaseHealth.CONNECTING);
         DataSource created = null;
         try {
@@ -64,9 +70,18 @@ public final class JdbcStorageService implements StorageService {
                         + "in config.yml). If the database server has no certificate or a self-signed one - most do, unless "
                         + "someone set it up - use database.ssl: false. See docs/user/database.md.");
             }
+            if (MySqlLogin.needsServerKey(e)) {
+                logger.severe("The database server at " + config.host() + " only takes the password over a protected connection "
+                        + "(caching_sha2_password, the default since MySQL 8), but database.ssl is false in config.yml. With a "
+                        + "certificate on the database server, set database.ssl: true. Otherwise set database.trust-server-key: true, "
+                        + "but only if nobody else is on the network between this server and the database: they could read the "
+                        + "password. See docs/user/database.md.");
+            }
             throw e;
         }
-        this.dataSource = created;
+        this.pool = created;
+        DataSource watched = new WatchedDataSource(created, () -> DataSourceFactory.exhausted(pool), outage);
+        this.dataSource = type == DatabaseType.MYSQL ? new StorableTextDataSource(watched) : watched;
         this.migrationRunner = new MigrationRunner(dataSource, logger);
     }
 
@@ -118,6 +133,24 @@ public final class JdbcStorageService implements StorageService {
         return migrationRunner;
     }
 
+    /**
+     * Makes sure that UniversalAdmin's tables store every character
+     * (MySQL/MariaDB; SQLite always does). To be called once at the start,
+     * after the migrations and before a module writes something: tables that
+     * were just created get their character set here, older ones are
+     * converted - see {@link Utf8mb4Tables}. Blocking, never throws.
+     */
+    public void storeEveryCharacter() {
+        if (dataSource instanceof StorableTextDataSource storable) {
+            storable.refusing(new Utf8mb4Tables(pool, logger).convert());
+        }
+    }
+
+    /** Whether the database answers while the server runs - what the log says about it. */
+    public DatabaseOutage outage() {
+        return outage;
+    }
+
     /** See the class-level "Health" section above. */
     @Override
     public DatabaseHealth health() {
@@ -126,7 +159,7 @@ public final class JdbcStorageService implements StorageService {
 
     /** Closes the underlying connection pool. Called once from plugin disable. */
     public void close() {
-        if (dataSource instanceof AutoCloseable closeable) {
+        if (pool instanceof AutoCloseable closeable) {
             try {
                 closeable.close();
             } catch (Exception e) {

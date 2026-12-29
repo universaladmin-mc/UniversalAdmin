@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.network.gui;
 
+import dev.universaladmin.action.ActionId;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiClickContext;
@@ -13,6 +14,7 @@ import dev.universaladmin.modules.network.action.NetworkActions;
 import dev.universaladmin.network.NetworkVisibility;
 import dev.universaladmin.permission.PermissionNode;
 import java.util.List;
+import java.util.Optional;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -52,6 +54,11 @@ public final class NetworkBringEntry implements PlayerMenuEntry {
                 .filter(player -> !player.server().equalsIgnoreCase(ctx.network().serverName()))
                 .filter(player -> NetworkVisibility.canSee(viewer, ctx.network(), player))
                 .isPresent();
+    }
+
+    @Override
+    public Optional<ActionId> action(PlayerRef target) {
+        return Optional.of(NetworkActions.BRING);
     }
 
     @Override

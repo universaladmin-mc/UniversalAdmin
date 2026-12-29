@@ -5,8 +5,8 @@ import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.action.ActionRegistry;
 import dev.universaladmin.audit.AuditSchemaMigration;
 import dev.universaladmin.audit.AuditSchemaMigrationV2;
-import dev.universaladmin.audit.AuditService;
 import dev.universaladmin.audit.DefaultAuditService;
+import dev.universaladmin.audit.StaffCommandListener;
 import dev.universaladmin.audit.jdbc.JdbcAuditEventRepository;
 import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.command.CommandRegistry;
@@ -27,8 +27,13 @@ import dev.universaladmin.config.ConfigMigrationRunner;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.core.UniversalAdmin;
 import dev.universaladmin.core.UniversalAdminProvider;
+import dev.universaladmin.doctor.DoctorBootstrap;
+import dev.universaladmin.doctor.DoctorService;
+import dev.universaladmin.gui.FindPlayer;
+import dev.universaladmin.gui.GuardedPlayerMenuEntry;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiListener;
+import dev.universaladmin.gui.GuiObjections;
 import dev.universaladmin.gui.GuiRegistry;
 import dev.universaladmin.gui.GuiSessionManager;
 import dev.universaladmin.gui.LiveRefresh;
@@ -39,6 +44,7 @@ import dev.universaladmin.gui.PlayerMenuRegistry;
 import dev.universaladmin.gui.StaffWelcome;
 import dev.universaladmin.gui.StatusLine;
 import dev.universaladmin.gui.StatusToggleRegistry;
+import dev.universaladmin.gui.TeamHelpPage;
 import dev.universaladmin.localization.LanguageFiles;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -47,15 +53,20 @@ import dev.universaladmin.login.LoginGuard;
 import dev.universaladmin.module.Module;
 import dev.universaladmin.module.ModuleManager;
 import dev.universaladmin.module.ModuleRegistry;
+import dev.universaladmin.modules.alerts.AlertsModule;
 import dev.universaladmin.modules.auditlog.AuditLogModule;
 import dev.universaladmin.modules.backups.BackupsModule;
 import dev.universaladmin.modules.chat.ChatModule;
 import dev.universaladmin.modules.moderation.ModerationModule;
 import dev.universaladmin.modules.network.NetworkModule;
 import dev.universaladmin.modules.nick.NickModule;
+import dev.universaladmin.modules.notices.NoticesModule;
 import dev.universaladmin.modules.performance.PerformanceModule;
 import dev.universaladmin.modules.players.PlayersModule;
+import dev.universaladmin.modules.ranks.RanksFailure;
+import dev.universaladmin.modules.ranks.RanksModule;
 import dev.universaladmin.modules.reports.ReportsModule;
+import dev.universaladmin.modules.schedule.ScheduleModule;
 import dev.universaladmin.modules.server.ServerModule;
 import dev.universaladmin.modules.settings.SettingsModule;
 import dev.universaladmin.modules.whitelist.WhitelistModule;
@@ -65,11 +76,17 @@ import dev.universaladmin.network.NetworkPresenceListener;
 import dev.universaladmin.network.NetworkSchemaMigration;
 import dev.universaladmin.network.NetworkVanishMigration;
 import dev.universaladmin.network.jdbc.JdbcNetworkRepository;
+import dev.universaladmin.notification.AlertKind;
+import dev.universaladmin.notification.CoreAlert;
+import dev.universaladmin.notification.DefaultStaffAlerts;
 import dev.universaladmin.notification.InGameNotificationService;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.permission.PermissionDefinition;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.permission.PermissionRegistry;
+import dev.universaladmin.player.SoftLanding;
+import dev.universaladmin.schedule.TaskKindRegistry;
 import dev.universaladmin.scheduler.PaperTaskScheduler;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
@@ -97,11 +114,15 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.function.Supplier;
+import java.util.logging.Filter;
 import java.util.logging.Level;
 import java.util.random.RandomGenerator;
+import org.bukkit.Material;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.ServicePriority;
@@ -152,13 +173,18 @@ public final class UniversalAdminPlugin extends JavaPlugin {
 
     /** Shared between {@link #bootstrapCore} (permission registration) and {@link #startUpdateChecks} (who gets notified). */
     private static final PermissionNode UPDATE_NOTIFY_PERMISSION = PermissionNode.core("update.notify");
+    private static final AlertKind UPDATE_ALERT = CoreAlert.of("updates", UPDATE_NOTIFY_PERMISSION, Material.NETHER_STAR);
 
     /** Locales shipped inside the jar - see {@link YamlLocaleMessageService} for the override layering. */
     private static final List<String> BUNDLED_LOCALES = List.of("en_US", "de_DE");
 
     private TaskScheduler scheduler;
     private JdbcStorageService storage;
+    /** What filtered the log before {@link dev.universaladmin.storage.DatabaseOutage} - usually nothing. */
+    private Filter filterBefore;
     private ModuleManager moduleManager;
+    private final List<DoctorBootstrap.SwitchedOff> switchedOffModules = new ArrayList<>();
+    private DoctorService doctor;
     private UniversalAdmin platform;
     private DefaultExtensionManager extensions;
     private BukkitPermissionSync permissionSync;
@@ -220,8 +246,13 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         // justification as the first call. A module whose own migration
         // fails is left out here, see ModuleManager#applyMigrations.
         moduleManager.applyMigrations();
+        // Every table exists now, and no module writes to them yet.
+        storage.storeEveryCharacter();
 
         moduleManager.enableAll();
+        if (RanksFailure.announce(platform.moduleRegistry(), platform.commands(), getLogger())) {
+            getServer().getPluginManager().registerEvents(new RanksFailure.JoinWarning(this, platform.messages()), this);
+        }
 
         permissionSync.sync();
         // Extensions (plugins with depend: [UniversalAdmin]) enable after
@@ -231,11 +262,14 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         getServer().getServicesManager().register(UniversalAdmin.class, platform, this, ServicePriority.Normal);
         registerCommand(platform);
         getServer().getPluginManager().registerEvents(new StartupSummaryListener(platform), this);
+        getServer().getPluginManager().registerEvents(new SoftLanding(), this);
 
         getServer().getScheduler().runTaskTimer(this,
                 new StatusLine(getServer(), platform.statusToggles(), platform.settings(), platform.messages(), getLogger()), 20L, 20L);
         getServer().getScheduler().runTaskTimer(this, new LiveRefresh(getServer(), getLogger()), 20L, 20L);
         getServer().getPluginManager().registerEvents(new StaffWelcome(this, platform.messages(), platform.settings()), this);
+        getServer().getPluginManager().registerEvents(new StaffCommandListener(platform.auditService(), platform.settings()), this);
+        DoctorBootstrap.tellStaff(platform, doctor);
         startTelemetry(platform);
         startUpdateChecks(platform);
         logStartupSummary(platform);
@@ -243,6 +277,9 @@ public final class UniversalAdminPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (doctor != null) {
+            doctor.close();
+        }
         if (guiListener != null) {
             guiListener.closeAll(getServer().getOnlinePlayers());
         }
@@ -271,6 +308,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         }
         if (storage != null) {
             storage.close();
+            getLogger().setFilter(filterBefore);
         }
     }
 
@@ -311,11 +349,14 @@ public final class UniversalAdminPlugin extends JavaPlugin {
 
         SettingRegistry settingRegistry = new SettingRegistry();
         CoreSettings.registerAll(settingRegistry);
-        SettingsService settingsService = new YamlSettingsService(settingRegistry, configFile, getLogger());
+        YamlSettingsService settingsService = new YamlSettingsService(settingRegistry, configFile, getLogger());
 
         scheduler = new PaperTaskScheduler(this);
         DatabaseConfig databaseConfig = CoreSettings.readDatabaseConfig(settingsService);
         storage = new JdbcStorageService(databaseConfig, getDataFolder().toPath(), getLogger());
+        // Before anything else logs: the modules' loggers get the same filter (ModuleContext).
+        filterBefore = getLogger().getFilter();
+        getLogger().setFilter(storage.outage().filter(filterBefore));
         storage.migrations().register(new AuditSchemaMigration());
         storage.migrations().register(new AuditSchemaMigrationV2());
         storage.migrations().register(new NetworkSchemaMigration());
@@ -327,7 +368,6 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         GuiSessionManager guiSessions = new GuiSessionManager();
         ModuleRegistry moduleRegistry = new ModuleRegistry();
         MaterialIconProvider icons = new MaterialIconProvider(getLogger());
-        GuiFramework guiFramework = new GuiFramework(guiSessions, icons, new ModuleGuiStyle(moduleRegistry, icons, guiPages));
         // The one GuiListener for the whole plugin - see docs/development/gui-framework.md.
         guiListener = new GuiListener(guiSessions, this, player -> platform == null ? null : platform.messages().localeOf(player));
         getServer().getPluginManager().registerEvents(guiListener, this);
@@ -341,19 +381,24 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         extensions = new DefaultExtensionManager(moduleRegistry, storage.migrations(), permissionSync, updateTargets, getLogger());
         network = createNetwork(settingsService, services);
         DefaultNetworkService networkService = network;
-        AuditService auditService = new DefaultAuditService(new JdbcAuditEventRepository(storage.dataSource(), scheduler),
+        DefaultAuditService auditService = new DefaultAuditService(new JdbcAuditEventRepository(storage.dataSource(), scheduler),
                 settingsService, () -> networkService.enabled() ? networkService.serverName() : null, scheduler::runAsync);
         ActionExecutor actionExecutor = new ActionExecutor(actions, auditService, getLogger());
         MessageService messages = new YamlLocaleMessageService(
                 getDataFolder().toPath().resolve("lang"), this::getResource, BUNDLED_LOCALES, settingsService, getLogger());
         services.register(LoginGuard.class, new LoginGuard(settingsService, messages, getLogger()));
+        GuiFramework guiFramework = new GuiFramework(guiSessions, icons, new ModuleGuiStyle(moduleRegistry, icons, guiPages),
+                GuiObjections.of(actionExecutor, messages));
         StatusToggleRegistry statusToggles = new StatusToggleRegistry();
-        NotificationService notifications = new InGameNotificationService(statusToggles, messages);
+        StaffAlerts alerts = new DefaultStaffAlerts(services);
+        NotificationService notifications = new InGameNotificationService(statusToggles, messages, alerts);
 
         UniversalAdmin platform = new UniversalAdminPlatform(
                 this, getPluginMeta().getVersion(), startedAt, getLogger(), settingRegistry, settingsService,
-                scheduler, storage, services, actions, actionExecutor, guiPages, guiFramework, new PlayerMenuRegistry(), statusToggles,
-                new CommandRegistry(), extensions, permissions, moduleRegistry, auditService, messages, notifications, network);
+                scheduler, storage, services, actions, actionExecutor, guiPages, guiFramework,
+                new PlayerMenuRegistry(entry -> new GuardedPlayerMenuEntry(entry, messages, getLogger())), statusToggles,
+                new TaskKindRegistry(), new CommandRegistry(), extensions, permissions, moduleRegistry, auditService, messages, notifications, alerts,
+                network);
 
         // First of two migration runs (see the second one in onEnable(),
         // before moduleManager.enableAll()): this one only covers the two
@@ -399,9 +444,15 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                 .permission(PermissionNode.core("update.apply"))
                 .auditDetails((input, result) -> ApplyUpdateAction.auditDetails(result))
                 .build());
+        guiPages.register(new TeamHelpPage(guiFramework, messages, guiPages));
         guiPages.register(new MainMenuPage(guiFramework, messages, moduleRegistry, guiPages, platform.statusToggles(),
-                services, platform.network()));
+                services, platform.network(), new FindPlayer(guiFramework, messages, scheduler, services)));
         registerCoreCommands(platform);
+        doctor = DoctorBootstrap.install(platform, new DoctorBootstrap.Sources(configFile, settingsService::unusableValues,
+                auditService::failedSave, network, new JdbcNetworkRepository(storage.dataSource(), scheduler),
+                () -> moduleManager == null ? Map.of() : moduleManager.failures(), () -> List.copyOf(switchedOffModules),
+                () -> updateChecks == null ? Map.of() : updateChecks.service().waitingForRestart(),
+                () -> updateChecks == null ? Map.of() : updateChecks.service().notDownloaded()));
 
         return platform;
     }
@@ -438,6 +489,11 @@ public final class UniversalAdminPlugin extends JavaPlugin {
     }
 
     private void registerBuiltInModules(ModuleManager moduleManager, SettingsService settings) {
+        // First, so that its guard is there before anything can be done to anybody. No switch - see the module.
+        moduleManager.register(new RanksModule());
+        // Before the modules that have something to tell. No switches either.
+        moduleManager.register(new NoticesModule());
+        moduleManager.register(new AlertsModule());
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_PLAYERS_ENABLED, PlayersModule::new);
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_MODERATION_ENABLED, ModerationModule::new);
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_SERVER_ENABLED, ServerModule::new);
@@ -450,10 +506,13 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_CHAT_ENABLED, ChatModule::new);
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_NICK_ENABLED, NickModule::new);
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_BACKUPS_ENABLED, BackupsModule::new);
+        registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_SCHEDULE_ENABLED, ScheduleModule::new);
         // Network mode on (network.enabled + a shared MySQL database): the
         // network menu and commands. Off: nothing to show.
         if (network.enabled()) {
             moduleManager.register(new NetworkModule());
+        } else if (!settings.get(CoreSettings.NETWORK_ENABLED)) {
+            switchedOff(new NetworkModule(), CoreSettings.NETWORK_ENABLED);
         }
     }
 
@@ -463,9 +522,14 @@ public final class UniversalAdminPlugin extends JavaPlugin {
             moduleManager.register(factory.get());
         } else {
             getLogger().info(() -> "Module disabled via config (" + toggle.configPath() + "): skipping.");
+            switchedOff(factory.get(), toggle);
         }
     }
 
+    /** Only its name is asked for: an extension may need it, and the doctor says then where to switch it on. */
+    private void switchedOff(Module module, SettingKey<Boolean> toggle) {
+        switchedOffModules.add(new DoctorBootstrap.SwitchedOff(module.descriptor(), toggle.configPath()));
+    }
 
     /**
      * Wires {@code /admin} (plugin.yml) to the dispatcher and registers the
@@ -537,13 +601,14 @@ public final class UniversalAdminPlugin extends JavaPlugin {
      * has otherwise started fine.
      */
     private void startUpdateChecks(UniversalAdmin platform) {
+        platform.alerts().register(UPDATE_ALERT);
         try {
             updateChecks = UpdateCheckBootstrap.start(
                     platform.settings(), platform.scheduler(), updateTargets, releaseClients, updateDownloader,
-                    platform.notifications(), platform.messages(), UPDATE_NOTIFY_PERMISSION, randomGenerator(),
+                    platform.notifications(), platform.messages(), UPDATE_ALERT, randomGenerator(),
                     getLogger());
             getServer().getPluginManager().registerEvents(new UpdateJoinListener(this,
-                    () -> updateChecks == null ? null : updateChecks.service(), UPDATE_NOTIFY_PERMISSION,
+                    () -> updateChecks == null ? null : updateChecks.service(), platform.alerts(), UPDATE_ALERT,
                     platform.messages()), this);
         } catch (RuntimeException e) {
             getLogger().log(Level.WARNING,

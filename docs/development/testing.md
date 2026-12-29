@@ -81,6 +81,21 @@ the plugin's own classes use in the server's API against Paper 1.21.7,
 (`gradle/binary-check/BinCheck.java`, Java 25). The CI runs it once more
 with the jar built against the newest Paper version.
 
+## The Shaded Jars
+
+The tests run with the libraries as they were published, the plugin with the
+copies in its jar: moved to another package, and without the classes that seem
+unused. What breaks on the way only shows in the built jar, so two tasks look
+at that one (both part of `check`, so of every `build`):
+
+- `verifyShadedJarDrivers` (core): opens a SQLite database and logs in to an
+  imitation of MySQL 8, with nothing but the jar
+  (`ShadedJarDriverSmokeTestMain`).
+- `verifyServiceFiles` (core and both proxy plugins): everything named in
+  `META-INF/services` is in the jar, and the MariaDB driver finds its login
+  methods, value types and TLS plugin
+  (`gradle/service-check/ServiceCheck.java`).
+
 ## End-to-End Tests: a Real Server, Real Clients
 
 What only shows on a running server - what other players see, what is in an
@@ -109,6 +124,9 @@ npm --prefix e2e test -- "temporary ban"
 | `E2E_JAR` | newest `build/libs/universaladmin-core-*.jar` | Plugin to test |
 | `E2E_JAVA_HOME` | found on its own | JDK that runs the server |
 | `E2E_TIMEOUT_FACTOR` | `1` | `3` waits three times as long for everything - slow machines, a debugger |
+| `E2E_PART` | - | `2/4` runs the second of four parts, for four machines that share the work; `database` runs the ones with a MySQL or MariaDB database, which are in none of the four |
+| `E2E_DATABASE` | an installed MariaDB, started for the run | Database for the scenarios that need one: `mysql://user:password@host:port`, see [A database](../../e2e/README.md#a-database) |
+| `E2E_MARIADB_HOME` | found on its own | Folder of a MariaDB to start for the run |
 | `E2E_VERBOSE` | - | `1` prints every menu page the crawl opens |
 
 Everything a run writes is in `e2e/.server/` (git-ignored): `cache/` with the
@@ -118,8 +136,12 @@ in there is the whole console. The servers listen on 127.0.0.1 only, run in
 offline mode and send no usage statistics. One run at a time.
 
 The [CI](../../.github/workflows/e2e.yml) runs them for every pull request on
-Minecraft 1.21.7, the oldest supported version, and 1.21.11 - by hand on any
-other - and attaches the server logs if something fails.
+Minecraft 1.21.11, every week also on 1.21.7, the oldest supported version,
+and on 26.4.1, and by hand on any other. When a newer Minecraft is out and the
+test clients can join it, it takes the place of 26.4.1 in the workflow. Four
+machines share the scenarios. A fifth plays the ones with a database, most of
+them with two servers, on MySQL 8.4; every week and by hand a sixth does the
+same on MariaDB. If something fails, the server logs are attached.
 
 ### Adding a Scenario
 
@@ -138,20 +160,49 @@ suite('kick', ({ server, scenario }) => {
 })
 ```
 
+Two servers in [network mode](../user/network.md) on one database, in a file
+called `network-*`:
+
+```js
+import { assert, joinKnown, network, t } from '../lib/harness.mjs'
+
+network('network-kick', ({ lobby, survival, scenario }) => {
+  scenario('a kick reaches the other server', async () => {
+    const mod = await lobby.join('KickMod', { op: true })
+    // The servers tell each other every five seconds who is online.
+    const guest = await joinKnown(survival, 'KickGuest', mod)
+    await mod.run('/kick KickGuest enough', t('moderation.result.kick', 'KickGuest', 'enough'))
+    assert.match(await guest.kicked(), /enough/)
+  })
+})
+```
+
+`lobby.line.cut()` takes the database away from one server, `lobby.line.open()`
+gives it back.
+
 - **Check the effect, not only the reply**: what another client sees, what
-  `server.nbt(...)` says, what is in the file after a restart.
+  `server.nbt(...)` says, what is in the file after a restart, what
+  `server.ping()` shows in the server list.
 - **Texts come from the language files** (`t(key, ...arguments)`, `de(...)`
   for German), never typed again; `ANY` stands for an argument that does not
   matter.
 - **Wait for something**, with `until(...)`, `player.sees(...)` or
   `menu.find(...)` - never for a fixed time.
+- **Clicking** goes by the text: `menu.click(...)` in a menu,
+  `player.clickText(...)` in the chat.
 - **Names of their own**: players leave after each scenario, but what is in
   the database stays.
+- **The chat protection is on**, as on every new server: a sixth message
+  within five seconds is not sent, nor is a fourth one that says the same.
+  Operators are not checked; other players who write a lot get
+  `{ permissions: ['chat.protection.bypass'] }`. A server that is updated
+  from an older version is a `suite(name, { existing: true }, ...)`.
 - An exception or error of UniversalAdmin in the server log fails the
   scenario, whatever it checked itself.
 - A scenario that fails because of a bug nobody fixed yet becomes
   `scenario.knownBug(title, reason, run)`: it runs and is listed, but does
-  not fail the run - and says so once it passes.
+  not fail the run - and says so once it passes. With `{ fixedIn: '2.2.0' }`
+  as the last argument it counts like any other from that version on.
 
 ### Pictures of Every Menu
 
@@ -173,12 +224,6 @@ give it something to show in `e2e/gallery/content.mjs`.
 
 ## What's Still Missing
 
-- Tests for the eight module skeletons follow once they get real logic
-  beyond `PlayersModule`/`PlayerService` (see
-  [adding-module.md](adding-module.md)).
-- Permission tests so far only at the validation level
-  (`PermissionNodeTest`) - tests for actual authorization *decisions*
-  follow with the first action that makes one.
-- The end-to-end tests do not cover network mode (several servers, MySQL,
-  the Velocity plugin), the extensions, and anything that needs Mojang's
-  servers (skins, looking up players who never joined).
+- The end-to-end tests do not cover the proxy plugins and moving players
+  between servers, the extensions, and anything that needs Mojang's servers
+  (skins, looking up players who never joined).

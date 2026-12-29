@@ -36,11 +36,11 @@ import org.junit.jupiter.api.Test;
  */
 class RealLangFilesTest {
 
-    // Two call shapes reference a lang key in this codebase: MessageKey.of(...)
-    // directly, and the AbstractGuiPage/AbstractListGuiPage "text(...)"
-    // helper (never "Component.text(...)" or "foo.text(...)" - the negative
+    // Three call shapes reference a lang key in this codebase: MessageKey.of(...)
+    // directly, HealthResult.warn(...) and its siblings, and the
+    // AbstractGuiPage/AbstractListGuiPage "text(...)" helper (never "Component.text(...)" or "foo.text(...)" - the negative
     // lookbehind excludes those, since that's a literal display string, not
-    // a lang key). For both, this finds the call's argument list and then
+    // a lang key). For all, this finds the call's argument list and then
     // pulls every dotted, key-shaped quoted literal out of it - not just one
     // immediately after the opening paren - so a ternary like
     // "text(condition ? \"a.b\" : \"a.c\")" yields both "a.b" and "a.c"
@@ -50,7 +50,8 @@ class RealLangFilesTest {
     // to contain at least one dot and use only lowercase/digits/./-/_ -
     // display strings passed to Component.text(...) essentially never look
     // like that.
-    private static final Pattern KEY_LOOKUP_CALL = Pattern.compile("(?:MessageKey\\.of|(?<![.\\w])text|\\.reply|\\.line)\\(([^)]*)\\)");
+    private static final Pattern KEY_LOOKUP_CALL = Pattern.compile(
+            "(?:MessageKey\\.of|HealthResult\\.(?:ok|warn|fail)|(?<![.\\w])text|\\.reply|\\.line)\\(([^)]*)\\)");
     private static final Pattern KEY_SHAPED_LITERAL = Pattern.compile("\"([a-z][a-z0-9_-]*(?:\\.[a-z0-9_-]+)+)\"");
 
     @Test
@@ -91,6 +92,21 @@ class RealLangFilesTest {
         assertTrue(missing.isEmpty(), () -> "Keys in en_US.yml without a de_DE.yml translation: " + missing);
     }
 
+    /** Quoted twice in the file, a text would be on the screen with quotation marks around it. */
+    @Test
+    void noTextStandsInQuotationMarks() throws IOException {
+        Set<String> offenders = new LinkedHashSet<>();
+        for (String fileName : List.of("en_US.yml", "de_DE.yml")) {
+            YamlConfiguration config = loadRealLangFile(fileName);
+            for (String key : config.getKeys(true)) {
+                if (config.isString(key) && config.getString(key).matches("(?s)\"[^\"]*\"")) {
+                    offenders.add(fileName + ": " + key);
+                }
+            }
+        }
+        assertTrue(offenders.isEmpty(), () -> "Texts in quotation marks: " + offenders);
+    }
+
     @Test
     void templatesWithParametersDoubleTheirApostrophes() throws IOException {
         // MessageFormat treats a single ' as the start of a quoted section,
@@ -109,6 +125,24 @@ class RealLangFilesTest {
             }
         }
         assertTrue(offenders.isEmpty(), () -> "Templates with {n} parameters must write apostrophes as '': " + offenders);
+    }
+
+    /** In the main menu a row says what is in it: "Server" beside a button "Server" says it twice. */
+    @Test
+    void noRowOfTheMainMenuIsCalledLikeAButtonInIt() throws IOException {
+        Pattern tag = Pattern.compile("<[^>]*>");
+        for (String fileName : List.of("en_US.yml", "de_DE.yml")) {
+            YamlConfiguration config = loadRealLangFile(fileName);
+            Set<String> rows = new LinkedHashSet<>();
+            for (String group : config.getConfigurationSection("gui.main-menu.group").getKeys(false)) {
+                rows.add(tag.matcher(config.getString("gui.main-menu.group." + group)).replaceAll(""));
+            }
+            assertTrue(rows.size() >= 3, () -> "Looked in the wrong place: " + rows);
+            for (String module : config.getConfigurationSection("menu.core").getKeys(false)) {
+                String name = tag.matcher(config.getString("menu.core." + module + ".name", "")).replaceAll("");
+                assertTrue(!rows.contains(name), () -> fileName + ": a row and the module " + module + " are both called " + name);
+            }
+        }
     }
 
     private void checkForRegressionRisk(String fileName) throws IOException {
@@ -153,7 +187,8 @@ class RealLangFilesTest {
             try (var paths = Files.walk(root)) {
                 List<Path> javaFiles = paths.filter(p -> p.toString().endsWith(".java")).toList();
                 for (Path file : javaFiles) {
-                    String content = Files.readString(file, StandardCharsets.UTF_8);
+                    // Without the examples in the javadoc - their keys are made up.
+                    String content = Files.readString(file, StandardCharsets.UTF_8).replaceAll("(?m)^\\s*\\*.*$", "");
                     Matcher calls = KEY_LOOKUP_CALL.matcher(content);
                     while (calls.find()) {
                         Matcher literals = KEY_SHAPED_LITERAL.matcher(calls.group(1));

@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.backups.gui;
 
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.EmptySlotPlaceholder;
@@ -22,6 +23,8 @@ import dev.universaladmin.modules.backups.RestoreScope;
 import dev.universaladmin.modules.backups.action.BackupActionIds;
 import dev.universaladmin.modules.backups.action.TakeBackupItemAction;
 import dev.universaladmin.modules.backups.action.TeleportToBackupAction;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.ItemLore;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -172,10 +175,14 @@ final class BackupDetailPage extends AbstractGuiPage {
         RestoreDialog restore = new RestoreDialog(ctx, loaded, this);
         view.place(PARTS_SLOT, new GuiButton(GuiItem.of(Material.CHEST, text("backups.gui.detail.parts"),
                 List.of(text("backups.gui.detail.parts-hint"))), BackupsPermissions.RESTORE,
-                click -> click.open(new BackupPartsPage(ctx, loaded))), viewer);
+                click -> click.open(new BackupPartsPage(ctx, loaded))).against(BackupActionIds.RESTORE, player()), viewer);
         view.place(RESTORE_SLOT, new GuiButton(GuiItem.of(Material.LIME_CONCRETE, text("backups.gui.detail.restore"),
                 restore.lines(RestoreScope.EVERYTHING)), BackupsPermissions.RESTORE,
-                click -> restore.confirm(click.viewer(), RestoreScope.EVERYTHING, false)), viewer);
+                click -> restore.confirm(click.viewer(), RestoreScope.EVERYTHING, false)).against(BackupActionIds.RESTORE, player()), viewer);
+    }
+
+    private ActionTarget player() {
+        return ActionTarget.player(backup.playerId(), backup.playerName());
     }
 
     private GuiButton tab() {
@@ -215,7 +222,9 @@ final class BackupDetailPage extends AbstractGuiPage {
             return;
         }
         Handout given = items.given().get(index);
-        boolean mayTake = viewer.hasPermission(BackupsPermissions.TAKE.value());
+        // Not greyed out like a button if a guard objects: the page is there to show the item.
+        boolean mayTake = viewer.hasPermission(BackupsPermissions.TAKE.value())
+                && ctx.actionExecutor().objection(GuiActions.contextFor(viewer), BackupActionIds.TAKE_ITEM, player()).isEmpty();
         List<Component> hints = new ArrayList<>();
         if (given != null) {
             hints.add(given(given));
@@ -225,11 +234,11 @@ final class BackupDetailPage extends AbstractGuiPage {
         }
         ItemStack shown = stored.clone();
         if (!hints.isEmpty()) {
-            shown.editMeta(meta -> {
-                List<Component> lore = meta.lore() == null ? new ArrayList<>() : new ArrayList<>(meta.lore());
-                hints.forEach(hint -> lore.add(hint.decoration(TextDecoration.ITALIC, false)));
-                meta.lore(lore);
-            });
+            ItemLore own = shown.getData(DataComponentTypes.LORE);
+            List<Component> lore = own == null ? new ArrayList<>() : new ArrayList<>(own.lines());
+            hints.forEach(hint -> lore.add(hint.decoration(TextDecoration.ITALIC, false)));
+            // Not through the meta: a player's head among the items would be looked up at Mojang, see GuiItem#playerHead.
+            shown.setData(DataComponentTypes.LORE, ItemLore.lore(lore));
         }
         view.place(slot, mayTake ? new GuiButton(new GuiItem(shown), BackupsPermissions.TAKE,
                 click -> take(click.viewer(), items.backup(), index, stored, given)) : GuiButton.display(new GuiItem(shown)), viewer);

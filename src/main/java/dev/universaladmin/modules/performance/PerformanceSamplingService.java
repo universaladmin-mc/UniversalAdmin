@@ -3,8 +3,11 @@ package dev.universaladmin.modules.performance;
 import dev.universaladmin.core.PluginStatus;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.performance.gui.PerformanceHomePage;
+import dev.universaladmin.modules.performance.gui.PerformanceWorldsPage;
 import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Duration;
 import java.time.Instant;
@@ -19,6 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -47,6 +51,7 @@ public final class PerformanceSamplingService {
 
     private final Supplier<PluginStatus> statusSupplier;
     private final NotificationService notifications;
+    private final StaffAlerts alerts;
     private final MessageService messages;
     private final SettingsService settings;
     private final Logger logger;
@@ -61,10 +66,11 @@ public final class PerformanceSamplingService {
     private final AlertState memoryAlert = new AlertState();
 
     public PerformanceSamplingService(
-            Supplier<PluginStatus> statusSupplier, NotificationService notifications, MessageService messages,
+            Supplier<PluginStatus> statusSupplier, NotificationService notifications, StaffAlerts alerts, MessageService messages,
             SettingsService settings, Logger logger) {
         this.statusSupplier = statusSupplier;
         this.notifications = notifications;
+        this.alerts = alerts;
         this.messages = messages;
         this.settings = settings;
         this.logger = logger;
@@ -92,26 +98,82 @@ public final class PerformanceSamplingService {
         return EntityClearFilter.resolveProtectedTypes(settings.get(PerformanceSettings.ENTITY_CLEAR_PROTECTED_TYPES), logger).contains(type);
     }
 
-    /** Live count of entities {@link EntityClearFilter} would actually remove for this selection - always current, computed on demand (main thread only), not cached. */
-    public int previewClearCount(Set<EntityType> requestedTypes, String worldName) {
+    /**
+     * What a clear by hand would take.
+     *
+     * @param count   how many entities
+     * @param lasting how many of them are monsters that would never despawn: worth a second look, somebody may miss them
+     */
+    public record ClearPreview(int count, int lasting) {
+    }
+
+    /** What {@link EntityClearFilter} would actually remove for this selection - always current, computed on demand (main thread only), not cached. */
+    public ClearPreview previewClear(Set<EntityType> requestedTypes, String worldName) {
         Set<EntityType> protectedTypes = EntityClearFilter.resolveProtectedTypes(
                 settings.get(PerformanceSettings.ENTITY_CLEAR_PROTECTED_TYPES), logger);
         Set<EntityType> effectiveTargets = EntityClearFilter.effectiveTargets(requestedTypes, protectedTypes);
         if (effectiveTargets.isEmpty()) {
-            return 0;
+            return new ClearPreview(0, 0);
         }
         List<World> worlds = worldName == null
                 ? Bukkit.getWorlds()
                 : Bukkit.getWorld(worldName) != null ? List.of(Bukkit.getWorld(worldName)) : List.of();
         int count = 0;
+        int lasting = 0;
         for (World world : worlds) {
             for (Entity entity : world.getEntities()) {
                 if (EntityClearFilter.isClearable(entity, effectiveTargets)) {
                     count++;
+                    if (EntityClearFilter.isLasting(entity)) {
+                        lasting++;
+                    }
                 }
             }
         }
-        return count;
+        return new ClearPreview(count, lasting);
+    }
+
+    /** What the button of each group would remove right now - counted in one go. Main thread only. */
+    public Map<EntityGroup, Integer> clearable() {
+        Set<EntityType> protectedTypes = EntityClearFilter.resolveProtectedTypes(
+                settings.get(PerformanceSettings.ENTITY_CLEAR_PROTECTED_TYPES), logger);
+        Set<EntityType> targets = EntityClearFilter.effectiveTargets(EntityGroup.ALL.types(), protectedTypes);
+        Map<EntityType, Integer> counts = new EnumMap<>(EntityType.class);
+        for (World world : Bukkit.getWorlds()) {
+            for (Entity entity : world.getEntities()) {
+                if (EntityClearFilter.isClearable(entity, targets)) {
+                    counts.merge(entity.getType(), 1, Integer::sum);
+                }
+            }
+        }
+        Map<EntityGroup, Integer> groups = new EnumMap<>(EntityGroup.class);
+        for (EntityGroup group : EntityGroup.values()) {
+            groups.put(group, group.types().stream().mapToInt(type -> counts.getOrDefault(type, 0)).sum());
+        }
+        return groups;
+    }
+
+    /**
+     * The chunks with the most entities, counted now. Main thread only.
+     *
+     * @param type      one kind only; {@code null} for all that move (see {@link EntityClearFilter#moves})
+     * @param worldName one world only; {@code null} for all
+     */
+    public List<EntityPlaces.Place> places(EntityType type, String worldName, int limit) {
+        List<EntityPlaces.Spot> spots = new ArrayList<>();
+        for (World world : Bukkit.getWorlds()) {
+            if (worldName != null && !world.getName().equals(worldName)) {
+                continue;
+            }
+            for (Entity entity : world.getEntities()) {
+                if (entity instanceof Player || (type == null ? !EntityClearFilter.moves(entity.getType()) : entity.getType() != type)) {
+                    continue;
+                }
+                Location at = entity.getLocation();
+                spots.add(new EntityPlaces.Spot(world.getName(), entity.getType(), at.getBlockX(), at.getBlockY(), at.getBlockZ(), entity.isOnGround()));
+            }
+        }
+        return EntityPlaces.most(spots, limit);
     }
 
     /** Takes a fresh sample, updates every cache above, records history, and checks alert thresholds. Main thread only. */
@@ -185,7 +247,9 @@ public final class PerformanceSamplingService {
      * spammed.
      * Delivered through {@link NotificationService#notifyStaff}, the same
      * interface a future Discord/web-push channel implements - see its
-     * javadoc - rather than a bespoke alert transport for this module.
+     * javadoc - rather than a bespoke alert transport for this module. If
+     * nobody gets it, because nobody is online or everybody has switched it
+     * off, it goes to the console instead.
      */
     private void checkAlert(AlertState state, boolean breached, Instant now, Duration cooldown, String messageKey, double threshold, double current) {
         if (!breached || Duration.between(state.lastFired, now).compareTo(cooldown) < 0) {
@@ -194,7 +258,10 @@ public final class PerformanceSamplingService {
         state.lastFired = now;
         String limit = format(threshold);
         String value = format(current);
-        notifications.notifyStaff(PerformancePermissions.VIEW, Notification.localized(() -> messages.get(MessageKey.of(messageKey), limit, value)));
+        notifications.notifyStaff(PerformanceAlerts.SLOW, Notification.localized(() -> messages.get(MessageKey.of(messageKey), limit, value)));
+        if (alerts.receivers(PerformanceAlerts.SLOW).isEmpty()) {
+            logger.warning(() -> messages.get(MessageKey.of(messageKey), limit, value));
+        }
     }
 
     private String format(double value) {

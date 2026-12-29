@@ -29,6 +29,9 @@ public final class ModerationSettings {
     public static final SettingKey<Boolean> NOTES_JOIN_ALERT = SettingKey.of("moderation", "moderation.notes.join-alert");
     public static final SettingKey<List<String>> DURATION_PRESETS = SettingKey.of("moderation", "moderation.durations.presets");
 
+    /** MiniMessage; under the ban screen, e.g. where to appeal. Empty: nothing. */
+    public static final SettingKey<String> BAN_SCREEN_EXTRA_LINE = SettingKey.of("moderation", "moderation.ban-screen.extra-line");
+
     /** Alt detection is opt-in: nothing about addresses is stored while this is off. */
     public static final SettingKey<Boolean> ALTS_ENABLED = SettingKey.of("moderation", "moderation.alts.enabled");
     public static final SettingKey<Duration> ALTS_RETENTION = SettingKey.of("moderation", "moderation.alts.retention");
@@ -52,6 +55,7 @@ public final class ModerationSettings {
     public static final SettingKey<Boolean> FREEZE_BLOCK_INTERACTION = SettingKey.of("moderation", "moderation.freeze.block-interaction");
     public static final SettingKey<Boolean> FREEZE_BLOCK_INVENTORY = SettingKey.of("moderation", "moderation.freeze.block-inventory");
     public static final SettingKey<Boolean> FREEZE_BLOCK_COMMANDS = SettingKey.of("moderation", "moderation.freeze.block-commands");
+    public static final SettingKey<List<String>> FREEZE_ALLOWED_COMMANDS = SettingKey.of("moderation", "moderation.freeze.allowed-commands");
     public static final SettingKey<Boolean> FREEZE_SHOW_TITLE = SettingKey.of("moderation", "moderation.freeze.show-title");
     public static final SettingKey<Boolean> FREEZE_STAFF_MARKER = SettingKey.of("moderation", "moderation.freeze.staff-marker");
 
@@ -81,8 +85,8 @@ public final class ModerationSettings {
 
     public static void registerAll(SettingRegistry registry) {
         registry.register(SettingDefinition.builder(REASON_PRESETS, SettingTypes.STRING_LIST,
-                        List.of("Cheating", "Griefing", "Spam", "Advertising", "Harassment", "Bug Abuse", "Other"))
-                .description("Preset reasons offered in the moderation GUI, alongside a custom free-text option.")
+                        List.of())
+                .description("Your own list of reasons offered for a punishment. Empty: the ones of the language file (moderation.reasons).")
                 .build());
         registry.register(SettingDefinition.builder(DURATION_PRESETS, SettingTypes.STRING_LIST,
                         List.of("10m", "30m", "1h", "6h", "1d", "3d", "7d", "30d", "permanent"))
@@ -90,6 +94,9 @@ public final class ModerationSettings {
                 .build());
 
         registry.register(bool(NOTIFY_STAFF, true, "Tell online staff (universaladmin.moderation.notify) whenever someone is punished or pardoned."));
+        registry.register(SettingDefinition.builder(BAN_SCREEN_EXTRA_LINE, SettingTypes.STRING, "")
+                .description("A line of your own under the ban screen, e.g. where to appeal (MiniMessage). Empty: none.")
+                .build());
         registry.register(bool(NOTES_JOIN_ALERT, true, "Tell staff with universaladmin.moderation.notes when a player who has staff notes joins."));
         registry.register(bool(ALTS_ENABLED, false,
                 "Alt detection: remember a keyed hash (never the address itself) of every login address to find accounts that share one."));
@@ -121,6 +128,9 @@ public final class ModerationSettings {
         registry.register(bool(FREEZE_BLOCK_INTERACTION, true, "Block world interaction for a frozen player: blocks, entities, fighting."));
         registry.register(bool(FREEZE_BLOCK_INVENTORY, true, "Block inventory clicks, dropping items and swapping hands for a frozen player."));
         registry.register(bool(FREEZE_BLOCK_COMMANDS, true, "Block command usage for a frozen player."));
+        registry.register(SettingDefinition.builder(FREEZE_ALLOWED_COMMANDS, SettingTypes.STRING_LIST, List.of())
+                .description("Commands a frozen player can still use, for example to answer staff (without the slash; aliases count too).")
+                .build());
         registry.register(bool(FREEZE_SHOW_TITLE, true, "Show a frozen player a title until they are unfrozen."));
         registry.register(bool(FREEZE_STAFF_MARKER, true, "Show staff a marker above a frozen player's head."));
 

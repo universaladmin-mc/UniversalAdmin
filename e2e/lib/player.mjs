@@ -1,10 +1,11 @@
 // A Minecraft client: everything a scenario needs to act and to see what a real player would see.
 
 import mineflayer from 'mineflayer'
-import { plainText } from './component.mjs'
-import { Form, Menu, windowClick } from './menu.mjs'
-import { appearsIn } from './texts.mjs'
-import { until } from './wait.mjs'
+import nbt from 'prismarine-nbt'
+import { clickIn, plainText } from './component.mjs'
+import { Form, Menu, sendClickAction, windowClick } from './menu.mjs'
+import { appearsIn, t } from './texts.mjs'
+import { sleep, until } from './wait.mjs'
 
 export class Player {
   constructor (server, name, { language = 'en_us' } = {}) {
@@ -12,7 +13,7 @@ export class Player {
     this.logStart = server.log.length
     this.name = name
     this.language = language
-    /** Everything shown to the player: {position: 'chat' | 'system' | 'actionbar' | 'title' | 'subtitle', text} */
+    /** Everything shown to the player: {position: 'chat' | 'system' | 'actionbar' | 'title' | 'subtitle', text, component} */
     this.messages = []
     this.menu = new Menu(this)
     this.form = null
@@ -37,7 +38,10 @@ export class Player {
     })
     bot.once('inject_allowed', () => { bot.settings.locale = this.language })
     bot.on('message', (message, position) => {
-      if (position !== 'game_info') this.messages.push({ position, text: message.toString() })
+      // A message the server changed comes with the original its writer signed; the game shows the changed one.
+      if (position === 'game_info') return
+      const shown = message.unsigned ?? message
+      this.messages.push({ position, text: shown.toString(), component: shown.json })
     })
     const client = bot._client
     this.menu.listen(client)
@@ -61,7 +65,14 @@ export class Player {
 
   /** Waits until the player is in the world, or was refused. */
   async connected () {
-    await until(() => this.online || this.ended, { timeout: 30_000, message: `${this.name} to join` })
+    const settled = () => until(() => this.online || this.ended, { timeout: 30_000, message: `${this.name} to join` })
+    await settled()
+    // Windows sometimes hands out a local port that is still in use. The server has not heard of this attempt.
+    for (let i = 0; i < 5 && this.failure?.code === 'EADDRINUSE'; i++) {
+      Object.assign(this, { failure: null, refused: null, ended: false })
+      this.#connect()
+      await settled()
+    }
     if (this.ended) await this.#reasonFromServer()
     return this
   }
@@ -89,6 +100,53 @@ export class Player {
   /** Whether something with `expected` in it was shown since `since` (see now()). */
   saw (expected, since = 0, position) {
     return this.messages.slice(since).some(message => (!position || message.position === position) && appearsIn(expected, message.text))
+  }
+
+  /** Clicks the text with `expected` in it in the newest chat message that has one: runs its command, or tells the server. */
+  async clickText (expected) {
+    const click = await until(
+      () => this.messages.findLast(message => clickIn(message.component, text => appearsIn(expected, text))),
+      { message: () => `a clickable "${expected}" for ${this.name}. Last seen:\n${this.transcript(-10)}` })
+      .then(message => clickIn(message.component, text => appearsIn(expected, text)))
+    if (click.action === 'run_command') return this.say(click.command ?? click.value)
+    if (click.action !== 'custom') throw new Error(`A click on "${expected}" does ${JSON.stringify(click)}`)
+    this.answer(click)
+  }
+
+  /**
+   * Switches staff mode on. After joining the plugin first looks for an inventory a crash left behind; if the
+   * database takes its time, /staff answers "try again in a moment" - and so does this.
+   */
+  async enterStaffMode () {
+    const entered = t('moderation.result.staffmode-enter')
+    const checking = t('moderation.action.staffmode-recovering')
+    const start = this.now()
+    await until(async () => {
+      const since = this.now()
+      this.say('/staff')
+      await until(() => this.saw(entered, since) || this.saw(checking, since), { message: 'an answer to /staff' })
+      return this.saw(entered, since) || sleep(500)
+    }, { message: () => `${this.name} to be in staff mode. Since then:\n${this.transcript(start)}` })
+  }
+
+  /** Waits like sees(), and returns the commands behind the buttons of that message. */
+  async offered (expected, { since = this.messages.length, timeout } = {}) {
+    await this.sees(expected, { since, timeout })
+    return commandsIn(this.messages.slice(since).find(message => message.component && appearsIn(expected, message.text)).component)
+  }
+
+  /** Waits like sees(), and clicks the button of that message that runs no command, such as [Undo]. */
+  async press (expected, { since = this.messages.length, timeout } = {}) {
+    await this.sees(expected, { since, timeout })
+    this.answer(this.messages.slice(since).filter(message => message.component && appearsIn(expected, message.text))
+      .flatMap(message => clicksIn(message.component)).find(click => click.action === 'custom'))
+  }
+
+  /** Tells the server that a text only it knows the meaning of was clicked. */
+  answer (click) {
+    // Paper knows the click by a UUID: four numbers in the packet, which the client library hands out as hex digits.
+    const uuid = click.payload.id.replaceAll('-', '').match(/.{8}/g).map(part => Number.parseInt(part, 16) | 0)
+    sendClickAction(this.bot._client, click.id, { id: nbt.intArray(uuid) })
   }
 
   /** The current end of the messages, to look only at later ones with sees() and saw(). */
@@ -139,6 +197,14 @@ export class Player {
     this.bot.setControlState(key, false)
   }
 
+  /** Long enough to be told what has waited for them, with everything that counts as playing. */
+  async playAWhile () {
+    await sleep(3_500)
+    await this.walk()
+    this.say('good evening everybody')
+    await sleep(1_500)
+  }
+
   /** Throws one of the held item on the ground (Q), or all of them. */
   drop ({ all = false } = {}) { this.#hands(all ? 3 : 4) }
 
@@ -151,6 +217,13 @@ export class Player {
    */
   clickInventory (slot, { right = false, mode = 0 } = {}) { this.bot._client.write('window_click', windowClick(0, slot, right, mode)) }
 
+  /** Dies, and waits for the respawn - or only for the death screen. */
+  async die ({ respawn = true } = {}) {
+    const seen = Promise.all((respawn ? ['death', 'spawn'] : ['death']).map(event => new Promise(resolve => this.bot.once(event, resolve))))
+    await this.server.query(`kill ${this.name}`)
+    await seen
+  }
+
   /** Right-clicks a sign, which opens its editor, and enters a line. */
   async writeOnSign ({ x, y, z }, text) {
     const block = await until(() => {
@@ -162,6 +235,32 @@ export class Player {
     await opened
     this.bot._client.write('update_sign', { location: { x, y, z }, isFrontText: true, text1: text, text2: '', text3: '', text4: '' })
     await this.server.tick()
+  }
+
+  /** Puts an anvil there and a stick into the hand, types a new name for it and takes the result; returns the inventory. */
+  async renameInAnvil ({ x, y, z }, name) {
+    const { server } = this
+    await server.query(`setblock ${x} ${y} ${z} minecraft:anvil`)
+    await server.query(`clear ${this.name}`)
+    await server.query(`item replace entity ${this.name} hotbar.0 with minecraft:stick`)
+    const block = await until(() => {
+      const found = this.bot.blockAt(this.bot.entity.position.clone().set(x, y, z))
+      return found?.name === 'anvil' && found
+    }, { message: 'the anvil' })
+    await this.bot.activateBlock(block)
+    await until(() => this.menu.isOpen && this.menu.filled, { message: 'the anvil to open' })
+    // 0 and 1 are the anvil's inputs, 2 its result, 30 the first slot of the hotbar.
+    await this.menu.clickSlot(30, { shift: true })
+    await server.tick()
+    this.bot._client.write('name_item', { name })
+    await server.tick()
+    await this.menu.clickSlot(2, { shift: true })
+    await server.tick()
+    await this.menu.close()
+    await server.tick()
+    const inventory = await server.nbt(this.name, 'Inventory')
+    if (!inventory.includes('minecraft:stick')) throw new Error(`The item of ${this.name} is gone: ${inventory}`)
+    return inventory
   }
 
   /** Dropping and swapping share a packet with digging. */
@@ -210,4 +309,16 @@ export class Player {
     if (!this.ended) await this.quit()
     return this.server.join(this.name, { language: this.language })
   }
+}
+
+function commandsIn (component) {
+  return clicksIn(component).filter(click => click.action === 'run_command').map(click => click.command ?? click.value)
+}
+
+/** What the buttons of a message do, from left to right. */
+function clicksIn (component) {
+  if (Array.isArray(component)) return component.flatMap(clicksIn)
+  if (!component || typeof component !== 'object') return []
+  const click = component.click_event ?? component.clickEvent
+  return [...(click ? [click] : []), ...clicksIn(component.extra)]
 }

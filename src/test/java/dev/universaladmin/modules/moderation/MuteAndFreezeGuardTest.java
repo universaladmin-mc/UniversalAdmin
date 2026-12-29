@@ -62,6 +62,7 @@ class MuteAndFreezeGuardTest {
         when(enforcer.muteNoticeFor(any(), any())).thenReturn(Component.text("You are muted"));
         when(settings.get(any())).thenReturn(true);
         doReturn(List.of("me", "msg", "tell")).when(settings).get(ModerationSettings.MUTE_BLOCKED_COMMANDS);
+        doReturn(List.of()).when(settings).get(ModerationSettings.FREEZE_ALLOWED_COMMANDS);
         bukkit = Mockito.mockStatic(Bukkit.class);
         bukkit.when(Bukkit::getCommandMap).thenReturn(commands);
     }
@@ -162,6 +163,31 @@ class MuteAndFreezeGuardTest {
 
         state.setFrozen(id, true);
         assertEquals(8, blocked(guard));
+    }
+
+    @Test
+    void aFrozenPlayerCanUseTheCommandsTheServerAllows() {
+        FreezeRuntimeState state = new FreezeRuntimeState();
+        state.setFrozen(id, true);
+        FreezeGuardListener guard = new FreezeGuardListener(state, settings);
+        assertEquals(1, typedWhileFrozen(guard, "/r I am here"));
+
+        doReturn(List.of("/r", "msg")).when(settings).get(ModerationSettings.FREEZE_ALLOWED_COMMANDS);
+        Command essentialsMsg = mock(Command.class);
+        when(essentialsMsg.getName()).thenReturn("msg");
+        when(commands.getCommand("t")).thenReturn(essentialsMsg);
+        assertEquals(0, typedWhileFrozen(guard, "/r I am here"));
+        assertEquals(0, typedWhileFrozen(guard, "/t Mia hello"));
+        assertEquals(1, typedWhileFrozen(guard, "/rtp"));
+        assertEquals(1, typedWhileFrozen(guard, "/spawn r"));
+    }
+
+    private int typedWhileFrozen(FreezeGuardListener guard, String message) {
+        PlayerCommandPreprocessEvent event = mock(PlayerCommandPreprocessEvent.class);
+        when(event.getPlayer()).thenReturn(player);
+        when(event.getMessage()).thenReturn(message);
+        guard.onCommand(event);
+        return cancelled(event);
     }
 
     /** How many of the events that have their own handler list are cancelled. */

@@ -15,12 +15,14 @@ import dev.universaladmin.module.ModuleDescriptor;
 import dev.universaladmin.module.ModuleId;
 import dev.universaladmin.modules.performance.action.ClearEntitiesAction;
 import dev.universaladmin.modules.performance.action.ClearEntitiesInput;
+import dev.universaladmin.modules.performance.action.TeleportToEntitiesAction;
 import dev.universaladmin.modules.performance.command.PerformanceCommands;
 import dev.universaladmin.modules.performance.gui.PerformanceEntityByTypePage;
 import dev.universaladmin.modules.performance.gui.PerformanceEntityOverviewPage;
 import dev.universaladmin.modules.performance.gui.PerformanceGuiContext;
 import dev.universaladmin.modules.performance.gui.PerformanceHomePage;
 import dev.universaladmin.modules.performance.gui.PerformanceWorldsPage;
+import dev.universaladmin.modules.performance.task.ClearEntitiesTask;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
@@ -66,14 +68,15 @@ public final class PerformanceModule implements Module {
     public void onEnable(ModuleContext context) {
         PerformanceSettings.registerAll(context.platform().settingRegistry());
         PerformancePermissions.registerAll(context.platform().permissions());
+        context.registerAlert(PerformanceAlerts.SLOW);
 
         SettingsService settings = context.platform().settings();
         TaskScheduler scheduler = context.platform().scheduler();
         Plugin plugin = context.platform().plugin();
 
         PerformanceSamplingService samplingService = new PerformanceSamplingService(
-                context.platform()::status, context.platform().notifications(), context.platform().messages(),
-                settings, context.logger());
+                context.platform()::status, context.platform().notifications(), context.platform().alerts(),
+                context.platform().messages(), settings, context.logger());
         // Sampled once synchronously here (onEnable already runs on the main
         // thread during plugin startup, see Module's javadoc) so the
         // dashboard has real data on the very first open, instead of an
@@ -85,6 +88,7 @@ public final class PerformanceModule implements Module {
         registerActions(context.platform().actions(), scheduler, settings, context.logger(), samplingService::sample);
         registerGui(context, samplingService);
         PerformanceCommands.all(samplingService).forEach(context::registerCommand);
+        context.registerTaskKind(new ClearEntitiesTask(context.platform().messages(), plugin, context.platform().notifications(), context.logger()));
     }
 
     private void scheduleSampling(
@@ -108,7 +112,8 @@ public final class PerformanceModule implements Module {
                         : Optional.empty())
                 .auditArgs(input -> List.of(
                         EntityClearFilter.isEverything(input.entityTypes()) ? "text:performance.audit.all-types"
-                                : typeNames(input).toLowerCase(Locale.ROOT),
+                                : EntityGroup.of(input.entityTypes()).map(group -> "text:performance.audit.group." + group.id())
+                                        .orElseGet(() -> typeNames(input).toLowerCase(Locale.ROOT)),
                         input.worldName() == null ? "text:performance.audit.all-worlds" : input.worldName()))
                 .auditSummary(input -> "Cleared entities (" + typeNames(input) + ") in "
                         + (input.worldName() == null ? "all worlds" : input.worldName()))
@@ -123,12 +128,22 @@ public final class PerformanceModule implements Module {
                         .metadata(Map.of("types", typeNames(input)))
                         .build())
                 .build());
+        actions.register(ActionDefinition.builder(new TeleportToEntitiesAction(scheduler))
+                .permission(PerformancePermissions.TELEPORT)
+                .module(ID.key().name())
+                .auditArgs(input -> List.of(input.world(), input.position()))
+                .auditSummary(input -> "Teleported to entities in " + input.world() + " at " + input.position())
+                .build());
     }
 
-    /** The selected types; {@code all} for all of them - their names alone would be longer than the summary's column, and the entry lost. */
+    /**
+     * The selected types; {@code all} for all of them and the name of a group
+     * for a group - their names alone would be longer than the summary's
+     * column, and the entry lost.
+     */
     private static String typeNames(ClearEntitiesInput input) {
         return EntityClearFilter.isEverything(input.entityTypes()) ? "all"
-                : input.entityTypes().stream().map(Enum::name).sorted().collect(Collectors.joining(", "));
+                : EntityGroup.of(input.entityTypes()).map(EntityGroup::id).orElseGet(() -> input.entityTypes().stream().map(Enum::name).sorted().collect(Collectors.joining(", ")));
     }
 
     private void registerGui(ModuleContext context, PerformanceSamplingService samplingService) {

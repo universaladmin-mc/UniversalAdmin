@@ -13,8 +13,9 @@ The official Discord extension, in two modes:
 | Setup | a webhook URL | a bot token, a few ids |
 
 Download `universaladmin-discord-<version>.jar` from the
-[GitHub releases](https://github.com/universaladmin-mc/universaladmin-discord/releases) (same
-version as UniversalAdmin) into `plugins/` and restart. On the first start
+[GitHub releases](https://github.com/universaladmin-mc/universaladmin-discord/releases)
+into `plugins/` and restart. It needs UniversalAdmin 1.2 or newer; from 1.9 on
+the messages are in the server's language. On the first start
 Paper downloads the Discord library (JDA, about 20 MB) once into the
 server's `libraries` folder - the server needs internet access for that.
 
@@ -75,6 +76,11 @@ moderator role with `universaladmin.moderation.mute` but not
 `universaladmin.moderation.ban` can `/mute` but not `/ban`. Members without
 a listed role can do nothing. In the audit log and in game they appear as
 `Discord:<display name> (<account>)`.
+
+Against your team, members count as helpers, whatever their role may do - also
+with `*`. List a [staff rank](../user/team.md#discord) such as
+`uarank.moderator` with the nodes of a role to give it a higher one (with
+`universaladmin.*` for everything - next to `*` it is not recognised).
 
 ### Slash commands
 

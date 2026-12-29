@@ -90,6 +90,14 @@ public final class ChatService {
         return new Decision.Allowed();
     }
 
+    /**
+     * The message {@link #check} just allowed was not sent after all: the player does not have to wait for it.
+     */
+    public void takeBack(UUID playerId) {
+        // It was allowed, so the interval before it was over.
+        lastMessageAt.remove(playerId);
+    }
+
     /** Switches "everything I type goes to staff chat" on or off; returns the new state. */
     public boolean toggleStaffChat(UUID playerId) {
         if (staffChatToggled.remove(playerId)) {

@@ -26,10 +26,12 @@ public final class InGameNotificationService implements NotificationService {
 
     private final StatusToggleRegistry statusLine;
     private final MessageService messages;
+    private final StaffAlerts alerts;
 
-    public InGameNotificationService(StatusToggleRegistry statusLine, MessageService messages) {
+    public InGameNotificationService(StatusToggleRegistry statusLine, MessageService messages, StaffAlerts alerts) {
         this.statusLine = statusLine;
         this.messages = messages;
+        this.alerts = alerts;
     }
 
     @Override
@@ -47,6 +49,11 @@ public final class InGameNotificationService implements NotificationService {
                 player.sendMessage(render(notification, player));
             }
         }
+    }
+
+    @Override
+    public void notifyStaff(AlertKind kind, Notification notification) {
+        alerts.receivers(kind).forEach(player -> player.sendMessage(render(notification, player)));
     }
 
     @Override

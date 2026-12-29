@@ -48,6 +48,12 @@ database:
   # Never shown or editable in-game.
   password: ""
   ssl: true
+  # Only matters with ssl: false. MySQL 8 then wants the password encrypted with
+  # a key it sends itself, and nobody checks whether that key is really from the
+  # database. On this machine that is safe and works on its own. For a database
+  # on another machine true allows it there, too: whoever is on the network
+  # between the two could read the password. See docs/user/database.md.
+  trust-server-key: false
   pool-size: 10
 
 gui:
@@ -92,6 +98,11 @@ audit:
   # Record every admin action in the audit log. Extensions that forward them,
   # like Discord, work either way.
   enabled: true
+  # Also record commands of the game and other plugins that hand out power or
+  # things or stop the server, when somebody of the team types them: /op, /give,
+  # /item, /gamemode, /effect, /kill, /lp, /stop and a few more. Never what may
+  # contain a password (/login, /register, ...).
+  staff-commands: true
   # Days of audit history to keep. 0 = keep forever. Cleanup runs hourly.
   retention-days: 0
 
@@ -105,6 +116,7 @@ modules:
   nick: true
   backups: true
   server: true
+  schedule: true
   worlds: true
   whitelist: true
   performance: true
@@ -120,6 +132,13 @@ moderation:
   # Tell other online staff (universaladmin.moderation.notify) whenever
   # someone is punished or pardoned.
   notify-staff: true
+  ban-screen:
+    # A line of your own at the end of the ban screen, for example where to
+    # appeal: "<gray>Appeal: <white>https://example.com/appeal". The player
+    # can tell you the number above it (/admin punishment <number>).
+    # MiniMessage, \n starts another line, empty = none. Behind a proxy with
+    # UniversalAdmin the same goes into messages.extra-line of its config.yml.
+    extra-line: ""
   notes:
     # Tell staff when a player with staff notes joins.
     join-alert: true
@@ -137,13 +156,15 @@ moderation:
     # Shared homes, schools and mobile networks share addresses too.
     refuse-banned-alts: false
   reasons:
-    # Reasons offered in the moderation GUI (plus a custom option).
-    presets: [Cheating, Griefing, Spam, Advertising, Harassment, Bug Abuse, Other]
+    # Your own list of reasons offered for a punishment, e.g. [Spam, X-Ray].
+    # Empty: the ones of the language file (moderation.reasons).
+    presets: []
   durations:
     # Durations offered for temporary punishments (plus a custom option).
     presets: [10m, 30m, 1h, 6h, 1d, 3d, 7d, 30d, permanent]
   expiry:
-    # Date format for punishment times (Java DateTimeFormatter pattern).
+    # Date format for punishment times in chat and on the ban screen (Java
+    # DateTimeFormatter pattern). Menus write dates the way the language does.
     date-pattern: "yyyy-MM-dd HH:mm"
     show-timezone: true
   vanish:
@@ -165,6 +186,9 @@ moderation:
     block-interaction: true
     block-inventory: true
     block-commands: true
+    # Commands a frozen player can still use, for example to answer staff:
+    # [r, reply, msg]. Without the slash; aliases of a command count too.
+    allowed-commands: []
     # A title for the frozen player until they are free.
     show-title: true
     # A marker above a frozen player's head, only for staff who may freeze:
@@ -189,8 +213,17 @@ reports:
   notify-sound: true
   # Tell staff how many reports are open when they join.
   remind-staff-on-join: true
-  # Tell the reporter when their report was handled.
+  # Tell the reporter when their report was handled - at their next join, if
+  # they are offline then (see notices.wait-for).
   notify-reporter: true
+
+# What players are told later because they were offline when it happened:
+# warnings and what came of their reports. Shown once, a moment after joining.
+notices:
+  # Not told any more after this long (at most 365d). 0s: this server never
+  # tells anything later; in a network the others still do.
+  # Nothing from before the update that brought this is told.
+  wait-for: 90d
 
 chat:
   staff-chat:
@@ -200,6 +233,135 @@ chat:
     log-to-console: true
   # Empty lines /admin chat clear sends.
   clear-lines: 100
+  # Checks what players write. Also in the menu (/admin, Chat, Chat protection)
+  # and with /admin filter. Never checks staff chat, nor players with
+  # universaladmin.chat.protection.bypass (all rules) or .bypass.<rule>.
+  protection:
+    # On for a new server. An update that brings the chat protection to a
+    # server that has been running leaves it off.
+    enabled: true
+    # The chat is always checked. Signs, books and item names only for
+    # advertising and blocked words.
+    applies-to:
+      commands: true
+      signs: true
+      books: true
+      anvils: true
+    # The commands that send a message: <player> is skipped, <text> is checked.
+    # Aliases and forms like /minecraft:msg are recognised on their own.
+    commands:
+      - msg <player> <text>
+      - tell <player> <text>
+      - w <player> <text>
+      - whisper <player> <text>
+      - m <player> <text>
+      - pm <player> <text>
+      - dm <player> <text>
+      - message <player> <text>
+      - mail send <player> <text>
+      - me <text>
+      - r <text>
+      - reply <text>
+      - teammsg <text>
+      - tm <text>
+    # How long violations stay in the list of the menu. They are stored with
+    # the text, private messages too, and the notices for staff write it to the
+    # log. 0s: none are stored, and the log only names the player and the rule.
+    keep-violations: 30d
+
+    # Every rule has these settings:
+    #   reaction      block: the message is not sent, the player is told why.
+    #                 replace: only what is wrong is changed (stars, lower case).
+    #                 allow: it is sent anyway - to watch a rule before using it.
+    #   notify-staff  tell staff with universaladmin.chat.protection.notify.
+    #   punish        after so many violations within the time, the template with
+    #                 this id from punishment-templates.yml is used. 0: never.
+    #
+    # Web addresses, invite links and IP addresses, also "example (dot) com".
+    advertising:
+      enabled: true
+      reaction: block
+      notify-staff: true
+      # Addresses that are fine, with their subdomains and pages. Add your own
+      # domain; discord.gg/yourserver allows only that invite.
+      allowed:
+        - minecraft.net
+        - minecraft.wiki
+        - modrinth.com
+        - curseforge.com
+        - youtube.com
+        - youtu.be
+        - wikipedia.org
+      punish:
+        after: 0
+        within: 10m
+        template: ""
+
+    # The words in blocked-words.txt.
+    words:
+      enabled: true
+      reaction: replace
+      notify-staff: false
+      punish:
+        after: 0
+        within: 10m
+        template: ""
+
+    # More than so many messages in a short time. Can only block or allow.
+    flood:
+      enabled: true
+      reaction: block
+      notify-staff: false
+      messages: 5
+      within: 5s
+      punish:
+        after: 0
+        within: 10m
+        template: ""
+
+    # The same message more often than so many times. Can only block or allow.
+    # Private messages count per recipient; with other numbers in it, it is
+    # another message. One word of thanks or greeting ("welcome") may be
+    # repeated three times as often.
+    repeat:
+      enabled: true
+      reaction: block
+      notify-staff: false
+      times: 3
+      within: 45s
+      # How much has to be the same, in percent.
+      similarity: 85
+      # Shorter messages, such as "gg", can be repeated.
+      min-letters: 5
+      punish:
+        after: 0
+        within: 10m
+        template: ""
+
+    # One letter many times in a row, such as "nooooooooo".
+    stretched-letters:
+      enabled: true
+      reaction: replace
+      notify-staff: false
+      # So many are fine; what is more is cut off.
+      max: 5
+      punish:
+        after: 0
+        within: 10m
+        template: ""
+
+    # Messages in capital letters. Names of online players do not count.
+    caps:
+      enabled: true
+      reaction: replace
+      notify-staff: false
+      percent: 70
+      # Shorter messages may be in capital letters.
+      min-letters: 10
+      punish:
+        after: 0
+        within: 10m
+        template: ""
 
 nick:
   # A nick stays when its player leaves and comes back. false: it ends when
@@ -215,6 +377,27 @@ nick:
   # Accounts whose skins /nick random picks from. Empty: players keep their
   # own skin.
   random-skins: [MHF_Steve, MHF_Alex]
+
+ranks:
+  # Staff who are not operators cannot ban, kick, freeze ... an operator, also
+  # while the operator is offline. Operators can still do it to each other.
+  # Staff ranks (permissions uarank.helper, .moderator, .admin, .owner) have
+  # nothing to switch on: docs/user/team.md. Can only be changed here, not in
+  # the game.
+  # On for a new server. An update that brings this option to a server that has
+  # been running leaves it off; true is recommended there, too. If you are not
+  # an operator yourself, give yourself uarank.owner first - otherwise you can
+  # no longer act against operators either.
+  protect-operators: true
+  # The staff ranks have the permissions they had in this version of
+  # UniversalAdmin. An update never gives them more by itself: if a new version
+  # brings something with permissions of its own, the ranks get them when you
+  # enter that version here and restart. docs/user/team.md lists them.
+  # "2.4": moderators see the schedule, admins plan tasks, owners also plan
+  # console commands and tasks for other servers of a network.
+  # "2.5": admins and owners can use /admin doctor and teleport to the places
+  # with the most entities.
+  rights-version: "2.5"
 
 backups:
   # When the inventory of a player is backed up, and how many backups of each
@@ -259,6 +442,18 @@ server:
     # Seconds-left marks that get a warning broadcast.
     broadcast-steps: ["60", "30", "10", "5", "4", "3", "2", "1"]
 
+schedule:
+  # Time zone the times of the schedule are in, e.g. Europe/Berlin. Empty:
+  # the server's own. In a network, set the same one on every server.
+  time-zone: ""
+  # Allow scheduled tasks that run console commands. Whoever may create them
+  # (universaladmin.schedule.commands) can do everything the console can, so
+  # this can only be switched on here, not in the menu.
+  console-commands: false
+  # Record scheduled announcements in the audit log. Everything else the
+  # schedule does is always recorded.
+  audit-announcements: true
+
 whitelist:
   gui:
     # Maximum offline players shown by one whitelist search.
@@ -285,8 +480,13 @@ maintenance:
   # in the database across restarts.
   enabled: false
   # Shown to players who cannot join during maintenance (MiniMessage),
-  # unless a custom message was given when maintenance was switched on.
-  kick-message: "<red>Server is currently under maintenance."
+  # unless a message was given when maintenance was switched on. Empty: the
+  # text of the language file (server.maintenance.at-the-door).
+  kick-message: ""
+  # Show maintenance in the server list: the first two lines of that message
+  # once you have set one, and "Maintenance" instead of the player count. Not
+  # behind a proxy, which answers the server list itself.
+  show-in-server-list: true
 
 # Anonymous usage statistics. Exactly what is sent (and what never is):
 # docs/user/telemetry.md

@@ -27,7 +27,9 @@ back, main menu, the page's icon, refresh and close, the tools and paging
 at the bottom - and glass colours with one meaning on every page; a page
 switch redraws the open window instead of opening a new one. The main menu
 and a player's profile are hubs: grouped rows behind coloured label panes.
-See [ADR 0027](decisions/0027-menu-design-system.md).
+See [ADR 0027](decisions/0027-menu-design-system.md). What a button does, says
+and looks like follows seven rules for every page, see
+[ADR 0037](decisions/0037-menus-that-answer.md).
 
 ## The One Rule
 
@@ -68,14 +70,10 @@ registration in the module) is in
 
 ## Current State
 
-The framework exists (its own, minimal menu system - no external inventory
-GUI library, see
-[gui-framework.md](../development/gui-framework.md)) and is used by the
-main menu (`MainMenuPage`), a placeholder page per not-yet-built-out
-module, and the `players` feature GUI (player browser, profile, actions,
-editable inventory/ender chest - see
-[docs/user/modules/players.md](../user/modules/players.md)). The remaining
-seven modules are [ROADMAP.md](../../ROADMAP.md) Phase 1/2.
+The framework is its own, small menu system without an external inventory GUI
+library, see [gui-framework.md](../development/gui-framework.md). Every
+built-in module has its pages on top of it, and extensions use the same
+classes from the API.
 
 ## Relationship to the Web App
 

@@ -56,7 +56,8 @@ public final class ModuleGuiStyle implements GuiStyle {
                 .filter(descriptor -> descriptor.id().key().namespace().equals(namespace)
                         && descriptor.id().key().name().equals(prefix))
                 .findFirst();
-        if (exact.isPresent()) {
+        if (exact.isPresent() || namespace.equals(GuiPageId.core("internal").key().namespace())) {
+            // A core page of no module is not one of the first module's.
             return exact;
         }
         return modules.all().stream().map(Module::descriptor)

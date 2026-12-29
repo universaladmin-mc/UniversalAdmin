@@ -1,0 +1,698 @@
+# What people write in the chat of a Minecraft server, one line per message, collected to see what the
+# chat protection does to it with its default settings. Names and addresses are invented.
+#
+# Without a mark, a line has to go through as it is. "=> blocked: rule" and "=> changed: text" say what
+# happens to the others. That is a record, not a wish: OrdinaryChatTest fails as soon as any of it changes,
+# so that nobody makes a rule stricter - or weaker - without seeing whom it hits.
+## A. ordinary German chat
+hallo zusammen
+Moin moin, wie gehts euch?
+Guten Abend allerseits :)
+bin wieder da
+brb kurz essen
+hat jemand noch Eisen übrig?
+Verkaufe 64 Diamanten für 3.50 Coins das Stück
+Verkaufe Dias, 3,50 pro Stück, bei Interesse /msg
+Tausche Netherite gegen Elytra
+Kaufe Schulkerkisten für 1.500 Coins
+wer hat Lust auf ein Event um 20.15 Uhr?
+Event startet um 18:30, bitte pünktlich
+Treffen am 24.12. um 15.00 Uhr am Spawn
+Bin bei -1250 64 3300
+Koordinaten: x=120.5 y=64 z=-2031.7
+das Portal ist bei 100/64/-200
+komm zu mir nach Hause, bin bei 250, 70, -300
+die Donaudampfschifffahrtsgesellschaft baut einen Hafen
+Grundstücksverkehrsgenehmigungszuständigkeit lol
+Geschwindigkeitsbegrenzung auf der Autobahn beim Spawn
+ok...dann bis morgen
+hm...weiß nicht
+naja.. egal
+Jaaaaa endlich
+neeeein mein Creeper
+Mega!!!
+was??!!
+xD
+:D :D :D
+^^
+<3
+haha das war lustig
+hahahahahahaha
+wer ist online?
+kann mich jemand tpn?
+/home geht bei mir nicht
+der Server laggt, TPS bei 14.7
+Ping 35ms, läuft super
+Welche Version hat der Server? 1.21.11?
+ich spiele auf 1.21.4 mit Fabric 0.16.9
+hab Sodium 0.6.13 und Iris 1.8.8 drauf
+Optifine_1.21.4_HD_U_J3 geht nicht
+ich hab die config.yml kaputt gemacht
+schau mal in die server.properties
+schick mal deine latest.log
+die Datei heißt schematic.litematic
+hab das Texturenpack Faithful 32x.zip drauf
+z.B. Holz, Stein usw.
+d.h. wir müssen nochmal ran
+u.a. fehlt noch das Dach
+i.d.R. bin ich ab 17 Uhr da
+z.Zt. keine Zeit
+Hr. Müller hat gesagt wir haben frei
+St. Emmrich gegen FCN, wer guckt?
+1. FC Emmrich oder FC Nordtal?
+Bin 14 Jahre alt und komme aus Berlin
+Wohne in Hamburg, du?
+Grüße aus Wien!
+suche Mitbewohner für meine WG in der Stadt
+Steve_DE hat mir geholfen
+xX_Shadow_Xx ist mega nett
+Max.Mustermann kommt gleich
+hat Nox123 schon geantwortet?
+Create Mod ist das beste
+Kennt jemand Tinkers' Construct?
+Applied Energistics 2 oder Refined Storage?
+ich mag Biomes O' Plenty
+Wer baut mit mir ein Dorf?
+GG WP
+GG
+gg/wp
+gg ez
+gl hf
+rip mein Hardcore Run
+Hat jemand 2,5 Stacks Eisen?
+2.5k Coins für die Rüstung?
+Biete 1.250.000$ für das Grundstück
+50% Rabatt im Shop!
+Shop /warp markt - Diamanten 12,50$ - Eisen 1.20$
+Ich hab nen neuen PC: RTX 4070, Ryzen 7 7800X3D
+Treiber 566.36 installiert, jetzt läufts
+mein Java ist 21.0.5
+Windows 10.0.19045 lol
+Bist du auf Discord?
+komm mal in den Discord
+Wie ist die IP vom Server?
+kannst du mir den Link schicken?
+kommt ins dc
+Kommst du auf dc?
+im TS ist niemand
+schaut auf der Website nach
+Einladung ist raus
+link kommt gleich
+Punkt 8 Uhr gehts los
+Das ist genau der Punkt
+Punkt für dich
+ich bring das auf den Punkt
+Hilfe!!!!!
+hilfe hilfe hilfe
+ja ja ja
+Spawner zu verkaufen
+kein Problem
+Danke!
+Bitte schön
+Gute Nacht zusammen, bis morgen
+und/oder
+Admin/Mod da?
+Leute, ich hab Geburtstag :)
+wer kommt morgen? Um 16 Uhr?
+ich muss off, tschüss
+Bau mal weiter... ich komm gleich nach
+Die Mine ist auf Höhe -58
+Das kostet 5 Euro im Shop
+Essen ist fertig, afk
+WAS IST DAS
+WTF
+OMG
+Suche 3x3 Bohrer, Effizienz V, Haltbarkeit III
+Behutsamkeit I oder Glück III?
+mir ist langweilig
+ich bin im Nether, komm nach
+ich hab Lvl 30
+wer hat die Tür offen gelassen?!
+das ist soooo gut
+## B. ordinary English chat
+hello everyone
+hey, how are you?
+good morning :)
+anyone wanna trade?
+WTS diamond sword 5k
+WTB elytra, paying 3.50
+selling 2 stacks of iron for $4.99
+base is at -1200 64 800
+coords 120.5 64.0 -200.25
+meet me at spawn at 7:30 pm
+e.g. diamonds, emeralds, i.e. the good stuff
+a.k.a. the boss
+that costs 1,000.50 coins
+tps is 19.98
+running 1.21.11 with paper build 130
+v2.0.0 is out
+version 1.20.6 or 1.21.1?
+java 21.0.2.13 works fine
+my config.yml is broken
+check the latest.log
+put it in the plugins folder
+worldedit-bukkit-7.3.9.jar
+node.js is weird
+use the .net framework
+lol
+lmao
+omg nooo
+ok... then see you tomorrow
+well... idk
+brb
+afk
+ty!
+np
+gg wp
+gg everyone
+GG EZ
+good game guys
+nice one, gg
+this is so cool!!
+what is the ip?
+send me the link
+join my discord call
+are you on dc?
+can I join your team?
+go to the end and fight the dragon
+the dot on the map is me
+connect the dots
+I have 3.5 stacks
+Steve123 stole my stuff
+xX_ProGamer_Xx was here
+JEI or REI?
+Create: Steam 'n Rails is great
+Applied Energistics 2 autocrafting
+Biomes O' Plenty is nice
+true/false
+yes/no
+w/o armor?
+24/7 online
+1/2 heart left
+50/50 chance
+ping 35ms
+level 30 enchant
+Sharpness V, Unbreaking III
+#1 on the leaderboard
+100% agree
+@Steve come here
+¯\_(ツ)_/¯
+(╯°□°)╯︵ ┻━┻
+:-) ;-) :P
+<3 <3 <3
+o/ \o
+-_-
+???
+!?!?
+STOP IT
+WHERE ARE YOU GUYS => changed: Where are you guys
+HELP ME PLEASE NOW => changed: Help me please now
+HAPPY BIRTHDAY STEVE => changed: Happy birthday STEVE
+THIS IS SO COOL => changed: This is so cool
+I am AFK, brb in 5 min
+how do I claim land?
+the farm makes 1.2k/h
+sold! 3x64 for 12.50
+i live in the uk
+my friend is from the us
+is it possible to fly here?
+rly? why?
+can't believe it's over
+I'll be back, don't log off
+u r so good at this
+i c u
+Mr. Kobold build challenge
+Dr. Krill themed castle
+St. Patrick's day event
+Lv. 50 boss
+approx. 20 min
+vs. the wither
+etc. etc.
+No. 1 player
+## C. no space after the full stop (very common while typing fast)
+ok.dann machen wir das so
+hallo.ich bin neu hier
+ja.das stimmt
+komme gleich.muss noch essen
+gute nacht.bis morgen
+nein.ich will nicht
+gut.so machen wir das
+bin da.wo seid ihr
+bis gleich.gl hf
+ok.gl hf
+viel glück.gl
+gg.gl next round
+ok.gd
+wohne in köln.berlin ist mir zu groß
+war gestern in hamburg.berlin war schöner
+cool.berlin ist auch schön
+ich fahre nach graz.wien ist zu teuer
+ich bin für dortmund.bayern ist doof
+das war ein tk.tk ist verboten
+sorry.tk war keine absicht
+hab das pw vergessen.pw reset geht nicht
+bitte helfen.cc ist aktiv
+ist kaputt.li ist auch kaputt
+join bitte.team rot braucht leute
+link kommt gleich.game startet um 8
+bin im discord.team blau fehlt noch einer
+kommt auf spawn.shop ist offen
+wer kommt auf dc.live event startet
+komm auf turm.da ist eine kiste
+ok.then we start
+sure.me too
+yes.it works now
+thanks.is it free
+go to spawn.shop is on the left
+join my team.red is full
+come join us.pvp is on
+play on red.blue is full
+check out my base.pink house at spawn
+brb.my mom is calling
+look.at the sky
+nice.to meet you
+its ok.no problem
+done.so what now
+hola.si claro
+ok.si vamos
+gracias.de nada
+no se.se rompio
+salut.au revoir
+oui.il est la
+merci.de rien
+ciao.io sono marco
+va bene.si va
+ja.nu gaan we
+hej.nu kör vi
+ok.de server lagt
+## D. versions, numbers, files, slashes
+ich spiele auf der 1.21.93.1
+bedrock 1.21.60.10 geht nicht mehr
+geyser geht mit 1.21.124.2
+minecraft 1.21.132.3 ist draußen
+Bedrock Edition 1.21.94
+Update 1.21.4.1 kommt
+Chrome 131.0.6778.86
+fabric-loader-0.16.9-1.21.4
+paper-1.21.11-130.jar
+2.0.0-beta.3
+schau in de_DE.yml
+die messages_de.yml ist leer
+lies mal readme.md
+hab main.py geschrieben
+index.html ist leer
+main.rs kompiliert nicht
+script.pl
+run.sh startet nicht
+backup-2026.12.28.tar.gz
+world_nether.zip
+Farbe #FFFFFF für den Namen
+nimm #FF0000 für rot
+<#AAAAAA>Mein Name</#AAAAAA>
+&#FFFFFFHallo Leute
+Runde 1.team/2.team
+die 1.top/2.top kisten
+Platz 1.win/2.lose
+sprachen? deutsch.de/en geht beides
+Hallo. DE/EN?
+Sucht noch wer. ch/de/at egal
+wir reden deutsch,de/en geht beides
+nice.gg/wp
+well played.gg/ez
+Meine base.at: 1200 64 300
+Kasse.in: 500 coins
+12.30-14.00 Uhr
+8.5/10 würde nochmal spielen
+100.000.000 Coins
+1.2.3.4.5
+192.168.178.1 ist mein router
+0.0.0.0
+localhost:25565
+## E. other alphabets
+привет всем
+как дела?
+привет.ее нет дома
+я ее видел.ее дом там
+ок.ну ладно
+где ты? я на спавне
+спасибо!
+всем пока.до завтра
+кто хочет в команду?
+цена 3.50 за алмаз
+Γεια σας
+τι κάνεις;
+καλά.το σπίτι είναι εδώ
+你好
+你好。我来了
+大家好！有人吗？
+谢谢。gg
+こんにちは
+マインクラフト・サーバー
+よろしくお願いします。
+wwwwwwwwww => changed: wwwww
+안녕하세요
+ㅋㅋㅋㅋㅋㅋㅋㅋ => changed: ㅋㅋㅋㅋㅋ
+ㅎㅎㅎㅎㅎㅎ => changed: ㅎㅎㅎㅎㅎ
+مرحبا
+سلام.كيف الحال
+שלום
+สวัสดีครับ
+555555555
+cześć wszystkim
+dziękuję bardzo
+teşekkürler.nasılsın
+çok güzel
+où es-tu?
+ça va bien
+¿dónde estás?
+mañana.no puedo hoy
+## F. smileys, stretched, lines
+------------------ => changed: -----
+================ => changed: =====
+...... => changed: .....
+😂😂😂😂😂😂😂😂 => changed: 😂😂😂😂😂
+❤❤❤
+okeeeeeeeeeey => changed: okeeeeey
+TOOOOOOOR!!!!!!!! => changed: TOOOOOR!!!!!
+(.)(.)
+(•_•) ( •_•)>⌐■-■ (⌐■_■)
+o.O
+O.o
+u.u
+>.<
+-.-
+^.^
+x.x
+owo uwu
+:3
+T.T
+e.e
+## G. links and addresses people post in good faith; example.org is allowed, the others are what the owner asked to block
+https://www.example.org/watch?v=dQw4w9WgXcQ
+example.org/dQw4w9WgXcQ
+schau mal wiki.example.org/w/Redstone
+de.wiki.example.org
+example.org/mod/something
+example.com/minecraft/mc-mods/something => blocked: advertising
+beispielseite.com => blocked: advertising
+example.com/profile/Nox => blocked: advertising
+example.com/a/abc123 => blocked: advertising
+example.com/Nordlicht/Laterne => blocked: advertising
+beispiel.tv/nordlicht => blocked: advertising
+wer spielt beispiel.io
+beispiel.io ist besser
+früher war ich auf beispielserver.net => blocked: advertising
+beispielserver.net war mal gut => blocked: advertising
+meine mail ist max@example.de => blocked: advertising
+example.org
+example.de => blocked: advertising
+example.io => blocked: advertising
+## H. more of what people type
+das geht.net so schlimm
+ja des is net.de andere war besser
+ok.eu vou agora
+si.de acuerdo
+c'est bon.de toute façon
+ok.lt wiki geht das
+hab es.lv 30 reicht
+spiel ist aus.live geht es weiter
+kommt auf base.game startet gleich
+komm auf spawn.team blau wartet
+geh auf markt.info steht am schild
+schau auf map.top left
+wer macht den link.info hab ich schon
+join the event.fun for everyone
+kommst du ins dc.online sind schon 5
+im discord. gg/wp euch
+discord gg/ez
+runde vorbei. gg/wp
+kasse.at: 5000 coins
+meine base ist bei spawn.x: 1200 64 300
+base.at:1200 64 300
+ist kaputt. li/re geht noch
+все.ее дом там
+был сом.сом уплыл
+minecraft 26.10.132.3 ist da
+ip 1.21.60.10
+Bedrock 26.30.25.1 geht
+wi.fi geht net
+wer.ist.das
+socket.io ist kaputt
+hab 5.li rechts daneben
+hör auf.in der mine ist lava
+warte kurz.de server hängt
+so ein mist.net schon wieder
+aternos.me too
+wir sind bei aternos. me too
+
+## I. a second collection, written without knowing the rules
+moin zusammen
+hat jemand noch eisen über?
+ich brauch dringend 2 stacks eichenholz pls
+wer kommt mit in den nether
+warte kurz.bin gleich da
+ne ich hab grad kein bock.vllt später
+wo ist denn die farm.ich find die nicht mehr
+kannst du mich tpn? bin bei -1240 64 3388
+koords sind 120.64.-300
+mein base ist bei 1024/70/2048
+DANKEEEE
+WAS ZUR HÖLLE WAR DAS => changed: Was zur hölle war das
+NEEEEIIIIN mein ganzes zeug
+OMG ICH HAB DIAS GEFUNDEN => changed: Omg ich hab dias gefunden
+hahahahahahahahahahaha
+xDDDDDDDDDDDD => changed: xDDDDD
+lololololol
+ich bin um 18.30 uhr wieder on
+bis 20.15 dann muss ich essen
+morgen am 24.12. hab ich keine zeit
+frohe weihnachten euch allen!!!!!! => changed: frohe weihnachten euch allen!!!!!
+guten rutsch.und passt auf mit den böllern
+wir spielen auf 1.21.4 oder?
+bei mir kommt immer outdated client 1.20.1
+welche version? 1.8.9 geht nicht
+der server laggt wieder.wer hat 100 villager in einem chunk
+tps sind auf 12.5 runter
+ich verkauf mending für 10.000$
+suche elytra zahle 50.000,00
+wv dias willst du dafür
+10.5k ist mein letztes angebot
+das dickicht im dschungel nervt
+die wand ist viel zu dick mach die dünner
+ist die obsidian schicht dick genug?
+das grass wächst da nicht
+im marschland spawnen schleime
+wer klaut mir ständig die kohle aus der kiste
+der creeper hat mein haus gesprengt so ne scheiße
+verdammt schon wieder in lava gefallen
+mist.jetzt muss ich alles neu machen
+alter wie hast du das gebaut.das ist ja krass
+das ist mega geil geworden
+halt mal kurz die klappe ich muss zuhören xD
+du bist so ein noob haha
+bruder was machst du da
+digga lauf.lauf.lauf
+junge junge junge
+ja.nein.vielleicht
+ok.danke.tschau
+kein problem.mach ich
+steht in der config.yml
+hab die world.zip hochgeladen glaub ich
+guck mal in die server.properties
+die latest.log ist 200 mb groß
+welches plugin macht das? worldedit.jar?
+/sethome geht nicht mehr
+kannst du mal /tpa machen
+wie war nochmal der befehl /plot claim oder /p claim
+schaut mal bei youtube nach redstone uhren
+hab ich auf reddit gesehen
+hast du discord?
+seid ihr im ts?
+gibts hier nen discord server?
+die webseite vom server geht grad nicht
+wie heißt die server ip nochmal ein freund will joinen
+sag ihm einfach die ip ist dieselbe wie immer
+ich wohn in der nähe von st.pölten
+mein bruder ist 12.meine schwester 9
+z.b. mit nem beobachter und nem kolben
+d.h. ich brauch noch ca. 3 kisten sand
+das kostet ca.500 dollar pro stack
+usw.usw.
+btw.wer hat den dorfbewohner geschlagen
+sry.bin kurz afk
+brb.telefon
+re.was gibts neues
+ka.frag nen mod
+mod.kannst du mal kommen
+@admin hilfe da griefed einer
+jemand hat meine tür kaputt gemacht!!!
+wer war das???????? => changed: wer war das?????
+hey anyone want to trade
+can someone tp to me pls
+im at 340 -20 11.5 or something
+anybody got spare iron i died
+lol i fell in lava again
+WHERE IS EVERYONE => changed: Where is everyone
+STOP HITTING MY COW => changed: Stop hitting my cow
+AAAAAAAAAAAAAAAAAAA CREEPER => changed: Aaaaa creeper
+nooooooooooooo my elytra => changed: nooooo my elytra
+brooooo thats insane
+gg wp everyone
+GG
+GGGGGGG => changed: GGGGG
+gn all.see you tomorrow
+ok.so what do we do now
+wait.what
+yeah.no
+i dont think so.maybe try the other one
+im building a house.it needs more glass
+its done.come look
+nice.love it
+thats so cool.how did you do it
+thats what i said.is it not
+he left.me too soon
+lets go.to the nether i mean
+idk.info is on the sign at spawn
+i was in the end.it was dark
+my cat.my poor cat
+give it back.please
+sorry.my bad
+turn around.look up
+stop.it.now
+u got any gunpowder.need like 3
+shop is open.best prices at spawn
+come to my shop /warp shop cheap diamonds!!
+selling 64 cobble for 1.50
+buying netherite 2.5k each
+wtb silk touch pick 5k
+0.5 hearts left omfg
+i have 99.9% of the achievements
+the pillager outpost has a bunch of assassins lol
+this class is boring im at school rn
+im passing the grass block now
+can u pass me the glass
+what a peacock farm
+i need a cucumber recipe lmao
+the scunthorpe problem lol
+damn thats sick
+wtf just happened
+this shit is so hard
+holy crap a warden
+that sucks man
+you are such an idiot haha jk
+stupid skeleton keeps shooting me
+kill the dragon already
+im gonna kill you in the arena later
+who killed my dog i swear
+im dead xd
+how do i get to the pvp arena
+u need to download the resource pack first
+what mods do u use.sodium?
+i use optifine.its better
+try fabric.mc runs better with it
+my fps is 12.wtf
+ping is 300 again.is it me or the server
+its on the wiki.google it
+look it up on youtube
+what is the server ip my friend wants to join
+is there a discord
+version 1.21.11 is out
+v2.0 of my castle is finished
+readme.txt says you need java 21
+java.lang.NullPointerException again lol
+its in plugins/essentials/config.yml
+the ratio is 3.1 to 1
+1.2.3 go
+3.2.1.go
+meet at 5.30 pm
+5.30.dont be late
+whos online rn
+
+## J. built around the weak spots of the rules
+das tat weh.au
+from.uk or us?
+where are you from.uk?
+what region.eu or na
+region is eu.na lags for me
+funktioniert.net schlecht
+das geht bei mir.net bei dir
+moment.ch komme gleich
+muss los.gr
+bis dann.gr an alle
+im done.ty for the help
+he is in london.uk is far away
+hab ich bei beispielladen.de bestellt => blocked: advertising
+download is on beispielmods.com => blocked: advertising
+hab ich von beispielkarten.com => blocked: advertising
+mein skin ist von beispielskins.com => blocked: advertising
+schau auf beispiel-koepfe.com => blocked: advertising
+example.com => blocked: advertising
+mein kanal auf beispiel.tv/maxspieltmc => blocked: advertising
+schick mir ne mail an max@example.de => blocked: advertising
+ich hab das auf beispielforum.com gesehen => blocked: advertising
+auf beispielstudio.com steht das anders => blocked: advertising
+beispielplugins.org hat das plugin => blocked: advertising
+der hat werbung gemacht für play.examplecubes.net => blocked: advertising
+admin der typ schreibt mir dauernd discord.gg/abc123 => blocked: advertising
+@mod steve schreibt mir ständig play.examplecubes.net => blocked: advertising
+pls ban him he keeps sending discord.gg/abc123 => blocked: advertising
+kommt auf insel.fun für alle
+join clan.best clan on the server
+join my team.we need people
+join us.we are 5 people
+join pls.we need one more
+join event.fun for everyone
+visit my shop.best prices
+ip ban.me next lol
+link.me the video
+come to spawn.fun event
+treffpunkt.at spawn
+ich bin raus.li kommt später
+ok.pro tipp kauf mending
+der ist pro.fr
+warst du das.info wäre nett
+wer spielt mit.top base am fluss
+kein stress.live passiert sowas halt
+komm in den call.dc oder ts
+komm auf ts.dc geht grad nicht
+stream ist an.live auf yt
+der boss hat 300.200.100 leben
+preise 10.20.50.100 je nach größe
+kaufe 100.200.50.25 stück
+koords 100.64.200.70
+stand 3.4.2026
+am 24.12.2026 um 18.00
+05.01.27 wird gewiped
+v1.21.11.1 ist da
+geyser 2.9.0.1234 ist kaputt
+sodium-fabric-0.6.13+mc1.21.4.jar
+paper-1.21.11-91.jar starten
+https wär schon besser
+ALLES GUTE ZUM GEBURTSTAG LENA => changed: Alles gute zum geburtstag lena
+KANN MIR JEMAND HELFEN => changed: Kann mir jemand helfen
+ICH HABE GEWONNEN => changed: Ich habe gewonnen
+WTF WAS WAR DAS DENN => changed: Wtf was war das denn
+GG WP EASY WIN => changed: Gg wp easy win
+LETS GOOOOOOOOO => changed: Lets gooooo
+CREEPER HINTER DIR LAUF => changed: Creeper hinter dir lauf
+xDDDD
+........... => changed: .....
+________ => changed: _____
+<3 <3 <3 <3 <3 <3
+hmmmmmmmm => changed: hmmmmm
+brrrrrrrrrr => changed: brrrrr
+ahhhhhhhhhhh hilfe => changed: ahhhhh hilfe
+juhuuuuuuuuu => changed: juhuuuuu
+soooooooooo cool => changed: sooooo cool
+naaaaaaaajaaaaaa => changed: naaaaajaaaaa
+!!!!!!!!!! => changed: !!!!!
+???????? => changed: ?????
+vamos.de una vez
+soy de chile.de donde eres tu
+pas de probleme.de toute facon
+klaar.de server is weer online
+vamos.si quieres
+ik kom zo.nu even eten
+siema.pl serwer?
+nie wiem.co robisz
+tamam.tr sunucu mu

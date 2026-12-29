@@ -47,3 +47,6 @@ Thumbs.db
 CLAUDE.md
 docs/development/HANDOFF.md
 site/
+
+# Python
+__pycache__/

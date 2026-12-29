@@ -14,7 +14,7 @@ of those.
 ## Project Goal
 
 UniversalAdmin is a universal admin platform for Paper servers - **not** a
-collection of GUI commands. It consists of the core plugin with twelve built-in
+collection of GUI commands. It consists of the core plugin with sixteen built-in
 modules, a public, versioned extension API (`universaladmin-api`), official
 and community extensions; an optional web app with REST API and WebSockets
 is planned (see [ROADMAP.md](../../ROADMAP.md)).
@@ -79,6 +79,11 @@ template - see
   asked. Whatever changes a player without an action asks
   `ActionExecutor#objection` first - see
   [ADR 0035](../architecture/decisions/0035-guards-in-the-action-pipeline.md).
+- **An update gives no staff rank a right.** Servers update on their own. A new
+  permission goes into `RankRights` together with the version that brought it
+  (`SINCE`), so that an updated server only gets it once its owner raises
+  `ranks.rights-version` - or, if it belongs to no rank, on the list in
+  `RankRightsTest`. See [ADR 0036](../architecture/decisions/0036-staff-ranks.md).
 - **No module builds its own audit logging.** `ActionExecutor` produces the
   `AuditEvent` for every action automatically from
   `ActionDefinition`/`ActionContext`/`ActionResult`; a module supplies at
@@ -162,6 +167,15 @@ Full detail: [docs/architecture/threading.md](../architecture/threading.md).
   listener that throws has refused nothing; the guard bounds the wait and
   applies the server owner's rule for no answer. See
   [ADR 0033](../architecture/decisions/0033-login-without-the-database.md).
+- **A failed database call is logged with its exception**
+  (`logger.log(Level.WARNING, "Could not ...", error)`), not only with its
+  message, and without a rule of its own against repetition:
+  `storage.DatabaseOutage` recognizes a lost connection by the exception and
+  makes one message of an outage. See
+  [docs/architecture/storage.md](../architecture/storage.md#health).
+- **Before an action does something to a player on another server, it asks
+  `NetworkService#locate`.** `player(...)` and `players()` are up to 5
+  seconds old - fine for lists and menus only.
 - The documented exception: the migrations at plugin start in
   `UniversalAdminPlugin#onEnable`, before players can join - deliberately
   run **twice** (the core's own ones, then those the modules registered in
@@ -198,7 +212,9 @@ Full detail: [docs/development/settings.md](../development/settings.md).
 - **Message arguments are untrusted.** `MessageService#get` escapes every
   `String` argument (see [ADR 0012](../architecture/decisions/0012-safe-messages.md));
   wrap genuinely trusted markup in `MessageService.markup(...)`, and render
-  resolved messages with `ComponentMessages.render`, never `Component.text`.
+  resolved messages with `ComponentMessages.render`, never `Component.text` -
+  what a player is disconnected with, with `ComponentMessages.renderScreen`:
+  one tag the game refuses there would cost the whole screen.
 - **No visible text in code.** Every user-facing string is a `MessageKey`,
   resolved via `MessageService.get(key, args...)` from `lang/<locale>.yml`.
   Fallback chain: active locale → `en_US` → a visible `[missing: ...]`
@@ -211,6 +227,12 @@ Full detail: [docs/development/settings.md](../development/settings.md).
   `config.yml` get a new `ConfigMigration` (`dev.universaladmin.config`),
   analogous to `storage.Migration` for the database - an existing user's
   config is never silently overwritten.
+- **An update never changes by itself what players or staff can do.** Updates
+  install themselves. A new option that would do so goes on the list
+  `ConfigCompletion.UPDATE_VALUES`: an existing `config.yml` then gets it
+  switched off, and the console says once how to switch it on
+  ([ADR 0031](../architecture/decisions/0031-chat-protection.md),
+  [ADR 0036](../architecture/decisions/0036-staff-ranks.md)).
 
 ## Module Lifecycle
 
@@ -272,6 +294,10 @@ Full detail: [docs/architecture/modules.md](../architecture/modules.md).
   with a different plugin's own sqlite-jdbc copy on the same server is the
   accepted trade-off, same as for any other Bukkit plugin bundling this
   driver.
+- A shaded jar with relocated libraries calls `mergeServiceFiles()`: many
+  libraries find parts of themselves through `META-INF/services`, and
+  `relocate()` alone leaves the old names in there. `verifyServiceFiles`
+  checks it in every build.
 
 ## Built-in Modules Stay Extension-Friendly
 
@@ -292,11 +318,14 @@ behavior for built-ins that an extension couldn't also take - see
   modules and can stop before them.
 - Commands are frontends like GUI click handlers: parse, then
   `CommandInvocation#run(actionId, input, ...)`. No logic in commands.
+- A new table of UniversalAdmin is listed in `Utf8mb4Tables.OWN`, and texts of
+  two tables are never compared in one SQL statement - see
+  [storage.md](../architecture/storage.md#character-set).
 - New database tables carry a prefix (`ua_` for UniversalAdmin, the
   extension's own for extensions) so they never collide in a shared MySQL
-  database. A new module numbers its migrations from 1 in a namespace of its
-  own (`Migration#namespace()`: the module id); only the modules from before
-  2.0 go on in the shared numbering. See
+  database. A module numbers its migrations from 1 in a namespace of its own
+  (`Migration#namespace()`: the module id); the shared numbering of the
+  modules from before 2.0 gets no new ones. See
   [storage.md](../architecture/storage.md#migrations).
 
 ## Tests

@@ -22,6 +22,9 @@ UniversalAdmin writes it into your existing `config.yml` on the next start,
 with its default value and its explanation, so you find it next to the
 others - the console lists what was added. Nothing you set is changed; the
 file is formatted anew when that happens (your values and comments stay).
+An option that would change by itself what your players or your team can do is
+added switched off, and the console says how to switch it on: so far
+`chat.protection.enabled`, `ranks.protect-operators` and `ranks.rights-version`.
 
 **A mistake in the file never costs you the file.** If `config.yml` cannot
 be read - a tab instead of spaces, a missing quote - the console names the
@@ -52,6 +55,7 @@ the file but did not reload yet survive an in-game change.
 | `database.username` | string | `universaladmin` | yes |
 | `database.password` | string | `""` | yes |
 | `database.ssl` | boolean | `true` | yes |
+| `database.trust-server-key` | boolean | `false` | yes |
 | `database.pool-size` | integer, 1-100 | `10` | yes |
 | `database.when-login-check-fails` | `refuse` \| `allow` | `refuse` | no |
 
@@ -97,6 +101,7 @@ is unreachable at startup, and backups.
 | `modules.nick` | boolean | `true` | yes |
 | `modules.backups` | boolean | `true` | yes |
 | `modules.server` | boolean | `true` | yes |
+| `modules.schedule` | boolean | `true` | yes |
 | `modules.worlds` | boolean | `true` | yes |
 | `modules.whitelist` | boolean | `true` | yes |
 | `modules.performance` | boolean | `true` | yes |
@@ -125,22 +130,42 @@ database - the setup is in [network.md](network.md).
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `network.enabled` | boolean | `false` | Network mode. Needs `database.type: mysql`. Restart required. |
-| `network.server-name` | string | `""` | This server's name exactly as the proxy knows it. Empty: asked from the proxy when the first player joins. Restart required. |
+| `network.server-name` | string | `""` | This server's name exactly as the proxy knows it. Empty: asked from the proxy when a player joins, and remembered from then on. Restart required. |
 | `network.poll-interval` | duration | `1s` | How often messages from the other servers are fetched (250ms - 10s). Restart required. |
 | `network.list-other-servers` | boolean | `true` | Also list servers without UniversalAdmin, as the proxy reports them. |
+
+## `ranks`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `ranks.protect-operators` | boolean | `true`; `false` after an update from a version before 2.3 | Only operators (and the rank owner) can act against operators. Recommended, see [Protect operators](team.md#protect-operators). Can only be changed in this file. Reloadable live. |
+| `ranks.rights-version` | version | `"2.5"`; after an update what it was before, or `"2.3"` if you come from a version before 2.4 | The staff ranks have the permissions they had in this version. An update adds none by itself, see [Give more, or less](team.md#give-more-or-less). Can only be changed in this file, and needs a restart. |
+
+There is nothing to switch on for the staff ranks: they are permissions, see
+[Setting up your team](team.md).
+
+## `notices`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `notices.wait-for` | duration | `90d` | How long [warnings](modules/moderation.md#warnings-for-somebody-who-is-offline) and answers to reports wait for a player who was offline, at most `365d`. `0s`: this server does not tell them later, in a network they wait for the others. Reloadable live. |
 
 ## Module sections
 
 Each module keeps its settings in its own section - `players.*`,
-`moderation.*`, `reports.*`, `chat.*`, `nick.*`, `backups.*`, `server.*`,
+`moderation.*`, `reports.*`, `chat.*`, `nick.*`, `backups.*`, `schedule.*`, `server.*`,
 `whitelist.*`, `performance.*` - documented in the module pages:
 [players](modules/players.md#settings),
 [moderation](modules/moderation.md#settings),
 [staff tools](modules/staff-tools.md),
 [reports](modules/reports.md#settings), [chat](modules/chat.md#settings),
 [nick](modules/nick.md#settings), [inventory backups](modules/backups.md#settings),
-[server](modules/server.md), [whitelist](modules/whitelist.md),
+[schedule](modules/schedule.md#settings), [server](modules/server.md),
+[whitelist](modules/whitelist.md),
 [performance](modules/performance.md#settings).
+
+The words the chat protection blocks are in a file of their own,
+`blocked-words.txt` - see [chat](modules/chat.md#blocked-words).
 
 ## `performance`
 
@@ -159,7 +184,8 @@ Duration values accept a bare number of seconds, or a suffix: `30s`, `5m`,
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `maintenance.enabled` | boolean | `false` | Initial maintenance state on a fresh install; afterwards `/admin maintenance on\|off` and its stored state win. |
-| `maintenance.kick-message` | string (MiniMessage) | `<red>Server is currently under maintenance.` | Default message for players who cannot join. Reloadable live. |
+| `maintenance.kick-message` | string (MiniMessage) | empty | Default message for players who cannot join; empty shows the text of the language file (`server.maintenance.at-the-door`). Reloadable live. |
+| `maintenance.show-in-server-list` | boolean | `true` | Show [maintenance in the server list](modules/server.md#maintenance-mode): the first two lines of the message once you have set one, and "Maintenance" instead of the player count. Not behind a proxy, which answers the server list itself. Reloadable live. |
 
 ## `update`
 

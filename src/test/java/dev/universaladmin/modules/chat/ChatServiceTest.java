@@ -58,6 +58,17 @@ class ChatServiceTest {
     }
 
     @Test
+    void aMessageThatWasNotSentCostsNoWait() {
+        chat.setSlowMode(Duration.ofSeconds(10));
+        chat.check(PLAYER, false);
+
+        chat.takeBack(PLAYER);
+
+        assertInstanceOf(ChatService.Decision.Allowed.class, chat.check(PLAYER, false));
+        assertInstanceOf(ChatService.Decision.SlowMode.class, chat.check(PLAYER, false));
+    }
+
+    @Test
     void turningSlowModeOffLiftsItImmediately() {
         chat.setSlowMode(Duration.ofSeconds(10));
         chat.check(PLAYER, false);

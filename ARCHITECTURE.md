@@ -43,9 +43,9 @@ from a single module failing. See
 A [`Module`](api/src/main/java/dev/universaladmin/module/Module.java) is a
 self-contained unit of functionality that registers actions, GUI pages,
 permissions, and migrations into shared registries, then gets out of the
-way. UniversalAdmin ships twelve built-in modules (Players, Moderation,
-Reports, Chat, Nick, Inventory Backups, Server, Worlds, Whitelist, Performance,
-Audit Log, Settings)
+way. UniversalAdmin ships thirteen built-in modules (Players, Moderation,
+Reports, Chat, Nick, Inventory Backups, Schedule, Server, Worlds, Whitelist,
+Performance, Audit Log, Settings)
 that all implement this exact interface - the same one extensions
 implement.
 
@@ -136,8 +136,12 @@ The official extensions have repositories of their own in the
 [universaladmin-mc](https://github.com/universaladmin-mc) organization -
 [Discord](https://github.com/universaladmin-mc/universaladmin-discord),
 [Placeholders](https://github.com/universaladmin-mc/universaladmin-placeholders),
-[Voice Chat](https://github.com/universaladmin-mc/universaladmin-voicechat) and
-[TAB](https://github.com/universaladmin-mc/universaladmin-tab) - built against the published
+[Voice Chat](https://github.com/universaladmin-mc/universaladmin-voicechat),
+[TAB](https://github.com/universaladmin-mc/universaladmin-tab),
+[Vault](https://github.com/universaladmin-mc/universaladmin-vault),
+[MiniMOTD](https://github.com/universaladmin-mc/universaladmin-minimotd),
+[CoreProtect](https://github.com/universaladmin-mc/universaladmin-coreprotect) and
+[WorldGuard](https://github.com/universaladmin-mc/universaladmin-worldguard) - built against the published
 API like any third-party extension
 ([ADR 0024](docs/architecture/decisions/0024-updates-and-repositories.md)).
 

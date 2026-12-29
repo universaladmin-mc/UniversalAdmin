@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.notification.AlertKind;
+import dev.universaladmin.notification.CoreAlert;
 import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.permission.PermissionNode;
@@ -25,6 +27,7 @@ import java.util.function.Function;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -38,7 +41,7 @@ import org.junit.jupiter.api.Test;
 class UpdateCheckServiceTest {
 
     private static final Logger LOGGER = Logger.getLogger("update-check-test");
-    private static final PermissionNode NOTIFY_PERMISSION = PermissionNode.core("update.notify");
+    private static final AlertKind ALERT = CoreAlert.of("updates", PermissionNode.core("update.notify"), Material.NETHER_STAR);
     private static final MessageService MESSAGES = (key, args) -> key.value() + ":" + args[2] + ":" + args[0];
 
     private final AtomicReference<YamlConfiguration> config = new AtomicReference<>(configOf(""));
@@ -55,7 +58,7 @@ class UpdateCheckServiceTest {
     }
 
     private UpdateCheckService serviceWith(Function<String, GitHubReleaseClient> clients, SettingsService settings) {
-        return new UpdateCheckService(settings, scheduler, targets, clients, stager, notifications, MESSAGES, NOTIFY_PERMISSION,
+        return new UpdateCheckService(settings, scheduler, targets, clients, stager, notifications, MESSAGES, ALERT,
                 LOGGER);
     }
 
@@ -89,6 +92,8 @@ class UpdateCheckServiceTest {
         assertEquals(List.of("UniversalAdmin 1.6.0"), staged, "downloaded once, not on every check");
         assertEquals(2, notifications.notified().size(), "every check repeats the notice");
         assertEquals(List.of("update.downloaded:UniversalAdmin:1.6.0"), service.pendingNotices());
+        assertEquals(Map.of("UniversalAdmin", "1.6.0"), service.waitingForRestart());
+        assertEquals(Map.of(), service.notDownloaded());
     }
 
     @Test
@@ -100,6 +105,8 @@ class UpdateCheckServiceTest {
 
         assertTrue(staged.isEmpty());
         assertEquals(List.of("update.available:UniversalAdmin:2.0.0"), service.pendingNotices());
+        assertTrue(service.waitingForRestart().isEmpty(), "nothing a restart would install");
+        assertEquals(Map.of("UniversalAdmin", "2.0.0"), service.notDownloaded());
     }
 
     private static Function<String, GitHubReleaseClient> releaseWithMarker(String tagName, String marker) {
@@ -199,7 +206,7 @@ class UpdateCheckServiceTest {
                 throw new IOException("no release published yet (HTTP 404)");
             }
             return new GitHubRelease("v1.6.0", "https://example.com", false, List.of());
-        }, stager, notifications, MESSAGES, NOTIFY_PERMISSION, logger);
+        }, stager, notifications, MESSAGES, ALERT, logger);
 
         service.checkNow();
         service.checkNow();
@@ -217,7 +224,7 @@ class UpdateCheckServiceTest {
         SettingsService settings = settings();
         UpdateCheckBootstrap.ReleaseClients clients = new UpdateCheckBootstrap.ReleaseClients("1.5.0");
         try (UpdateCheckBootstrap checks = UpdateCheckBootstrap.start(settings, scheduler, targets, clients, stager,
-                notifications, MESSAGES, NOTIFY_PERMISSION, new java.util.Random(1), LOGGER)) {
+                notifications, MESSAGES, ALERT, new java.util.Random(1), LOGGER)) {
             assertFalse(checks.service().isEnabled());
             assertTrue(checks.isTicking());
         }

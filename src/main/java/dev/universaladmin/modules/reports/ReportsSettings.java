@@ -41,7 +41,7 @@ public final class ReportsSettings {
                         .description("Tell staff how many reports are open when they join.")
                         .build(),
                 SettingDefinition.builder(NOTIFY_REPORTER, SettingTypes.BOOLEAN, true)
-                        .description("Tell the reporter (if online) when their report was resolved or rejected.")
+                        .description("Tell the reporter when their report was resolved or rejected - if they are offline, the next time they join.")
                         .build());
     }
 }

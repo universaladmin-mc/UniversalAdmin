@@ -75,7 +75,8 @@ public final class ProxyChecks {
     public ProxyChecks(ProxySettings settings, ProxyLog log) {
         this.settings = settings;
         this.log = log;
-        this.screen = new BanScreen(settings.bannedPermanent(), settings.bannedTemporary(), settings.noReason(), settings.datePattern(), log);
+        this.screen = new BanScreen(settings.bannedPermanent(), settings.bannedTemporary(), settings.noReason(), settings.banNumber(),
+                settings.extraLine(), settings.datePattern(), log);
     }
 
     /** Connects to the database and switches on the configured checks - or says in the log why not. */
@@ -89,11 +90,17 @@ public final class ProxyChecks {
                     + "servers use) - the checks stay off until then.");
             return;
         }
-        HikariConfig config = new HikariConfig();
+        HikariConfig config = pool();
         config.setPoolName(poolName);
+        dataSource = new HikariDataSource(config);
+        use(dataSource);
+    }
+
+    /** The connections to the database the servers share. */
+    HikariConfig pool() {
+        HikariConfig config = new HikariConfig();
         config.setDriverClassName("org.mariadb.jdbc.Driver");
-        config.setJdbcUrl("jdbc:mariadb://" + settings.host() + ":" + settings.port() + "/" + settings.database()
-                + "?sslMode=" + (settings.ssl() ? "trust" : "disable"));
+        config.setJdbcUrl(MySqlLogin.url(settings));
         config.setUsername(settings.username());
         config.setPassword(settings.password());
         config.setMaximumPoolSize(Math.max(1, settings.poolSize()));
@@ -102,8 +109,7 @@ public final class ProxyChecks {
         // The proxy often starts before the database or the first server:
         // keep the pool and keep trying instead of giving up at startup.
         config.setInitializationFailTimeout(-1);
-        dataSource = new HikariDataSource(config);
-        use(dataSource);
+        return config;
     }
 
     /** Switches on the configured checks against {@code source} - {@link #start} with the pool it made; tests with their own. */
@@ -115,7 +121,7 @@ public final class ProxyChecks {
                 bans.activeBan(new UUID(0, 0), null, Instant.now());
                 log.info("Ban check active: players banned with UniversalAdmin are refused at the proxy.");
             } catch (SQLException e) {
-                log.warn("Ban check started, but the database is not ready yet (" + e.getMessage() + ") - it is checked "
+                notReady("Ban check", MySqlLogin.reason(e), "the database is not ready yet (%s) - it is checked "
                         + "again on every login. A server with network mode creates the tables on its first start.");
             }
         } else {
@@ -128,7 +134,7 @@ public final class ProxyChecks {
                 log.info("Maintenance check active: during network maintenance only staff and allowed players get in"
                         + (on ? " - the network is in maintenance right now." : "."));
             } else {
-                log.warn("Maintenance check started, but the maintenance state cannot be read yet (" + maintenance.lastError()
+                notReady("Maintenance check", maintenance.lastError(), "the maintenance state cannot be read yet (%s"
                         + ") - it is read again on every login. UniversalAdmin 1.2.1 or newer on the servers creates it.");
             }
         } else {
@@ -140,12 +146,18 @@ public final class ProxyChecks {
             if (whitelist.lastError() == null) {
                 log.info("Network whitelist check active" + (on ? " - the network whitelist is on." : "."));
             } else {
-                log.warn("Network whitelist check started, but its state cannot be read yet (" + whitelist.lastError()
+                notReady("Network whitelist check", whitelist.lastError(), "its state cannot be read yet (%s"
                         + ") - it is read again on every login. UniversalAdmin 1.3.0 or newer on the servers creates it.");
             }
         } else {
             log.info("Network whitelist check is switched off (whitelist-check.enabled: false).");
         }
+    }
+
+    /** Waiting helps with everything but a login the settings do not allow. */
+    private void notReady(String check, String error, String usually) {
+        log.warn(check + (MySqlLogin.NEEDS_SERVER_KEY.equals(error) ? " cannot log in: " + error + "."
+                : " started, but " + usually.formatted(error)));
     }
 
     /** Whether any check runs. */
@@ -172,9 +184,9 @@ public final class ProxyChecks {
                     return refusals;
                 }
             } catch (SQLException | RuntimeException e) {
-                lastBanError = e.getMessage();
+                lastBanError = MySqlLogin.reason(e);
                 if (rateLimited(lastBanWarning)) {
-                    log.warn("Ban check for " + playerName + " failed: " + e.getMessage()
+                    log.warn("Ban check for " + playerName + " failed: " + lastBanError
                             + (settings.allowOnError() ? " - letting them in, the servers check again on join." : ""));
                 }
                 if (!settings.allowOnError()) {

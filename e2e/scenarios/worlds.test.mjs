@@ -9,7 +9,7 @@ suite('worlds', ({ server, scenario }) => {
       assert.match(await server.query(`summon minecraft:${type} 6 -60 6 {Tags:["${tag}"]${data && `,${data}`}}`), /Summoned/, `${type} ${data}`)
     for (let i = 0; i < 3; i++) await summon('pig', 'ordinary')
     await summon('cow', 'ordinary')
-    await summon('item', 'ordinary', 'Item:{id:"minecraft:dirt",count:1},PickupDelay:32767s')
+    await summon('item', 'ordinary', 'Item:{id:"minecraft:dirt",count:1},PickupDelay:32000s')
     await summon('chest_minecart', 'ordinary')
     await summon('pig', 'named', 'CustomName:"Babe"')
     await summon('pig', 'leashed', 'leash:[I;5,-60,5]')
@@ -18,10 +18,13 @@ suite('worlds', ({ server, scenario }) => {
     await summon('chest_minecart', 'full', 'Items:[{Slot:0b,id:"minecraft:diamond",count:1}]')
     await summon('villager', 'protected')
     await summon('item_display', 'placed', 'item:{id:"minecraft:stone",count:1}')
+    // The pickup delay that never ends: an item a shop shows. And a monster on its way to a farm.
+    await summon('item', 'shown', 'Item:{id:"minecraft:emerald",count:1},PickupDelay:32767s')
+    await summon('minecart', 'carrying', 'Passengers:[{id:"minecraft:shulker",Tags:["carried"],NoAI:1b}]')
     assert.match(await server.query('ride EntityRider mount @e[tag=ridden,limit=1]'), /started riding/)
     await server.tick()
     const left = async tag => Number(/count: (\d+)/i.exec(await server.query(`execute if entity @e[tag=${tag}]`))?.[1] ?? 0)
-    const kept = ['named', 'leashed', 'ridden', 'ridden_tame', 'full', 'protected', 'placed']
+    const kept = ['named', 'leashed', 'ridden', 'ridden_tame', 'full', 'protected', 'placed', 'shown', 'carrying', 'carried']
     for (const tag of kept) assert.equal(await left(tag), 1, `${tag} is not there to begin with`)
     assert.equal(await left('ordinary'), 6)
 
@@ -45,9 +48,9 @@ suite('worlds', ({ server, scenario }) => {
     await admin.run('/admin world world gamerule keepInventory yes', t('worlds.action.invalid-gamerule-value', 'yes', ANY))
     assert.equal(await keepsInventory(), false)
     // The name the game had for it before 1.21.11, and the one it has since.
-    await admin.run('/admin world world gamerule keepInventory true', t('worlds.result.gamerule-set', 'world', ANY, 'true'))
+    await admin.run('/admin world world gamerule keepInventory true', t('worlds.result.gamerule-set', 'world', ANY, t('gui.on')))
     assert.equal(await keepsInventory(), true)
-    await admin.run('/admin world gamerule keepInventory false', t('worlds.result.gamerule-set', 'world', ANY, 'false'))
+    await admin.run('/admin world gamerule keepInventory false', t('worlds.result.gamerule-set', 'world', ANY, t('gui.off')))
     assert.equal(await keepsInventory(), false)
     await admin.run('/admin world world gamerule randomTickSpeed many', t('worlds.action.invalid-gamerule-value', 'many', ANY))
     await admin.run('/admin world world gamerule randomTickSpeed 5', t('worlds.result.gamerule-set', 'world', ANY, '5'))

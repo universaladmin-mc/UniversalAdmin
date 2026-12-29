@@ -27,7 +27,9 @@ import org.bukkit.GameMode;
  * <p>So does one in {@code staff_mode_snapshots}, the table up to 1.10, which
  * never says whose server it is from. Nothing is written there any more, but a
  * server of the network that still runs 1.10 does, and its staff must find
- * their inventory after its update.
+ * their inventory after its update. The two are read one after the other: on
+ * MySQL/MariaDB they can have different collations, and then a {@code UNION}
+ * is an error (1271).
  */
 public final class JdbcStaffModeSnapshotRepository implements StaffModeSnapshotRepository {
 
@@ -48,22 +50,14 @@ public final class JdbcStaffModeSnapshotRepository implements StaffModeSnapshotR
     public CompletableFuture<Optional<StaffModeSnapshot>> findById(UUID id) {
         String key = scope.get();
         return scheduler.supplyAsync(() -> {
-            try (Connection connection = dataSource.getConnection();
-                    PreparedStatement statement = connection.prepareStatement("""
-                            SELECT %1$s, CASE WHEN scope = ? THEN 0 ELSE 1 END AS preference
-                            FROM ua_staff_snapshots WHERE player_id = ? AND scope IN (?, ?)
-                            UNION ALL
-                            SELECT %1$s, 2 AS preference FROM staff_mode_snapshots WHERE player_id = ?
-                            ORDER BY preference
-                            """.formatted(COLUMNS))) {
-                statement.setString(1, key);
-                statement.setString(2, id.toString());
-                statement.setString(3, key);
-                statement.setString(4, ScopeKeys.LOCAL);
-                statement.setString(5, id.toString());
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    return resultSet.next() ? Optional.of(map(resultSet)) : Optional.empty();
+            try (Connection connection = dataSource.getConnection()) {
+                List<StaffModeSnapshot> found = read(connection,
+                        "ua_staff_snapshots WHERE player_id = ? AND scope IN (?, ?) ORDER BY CASE WHEN scope = ? THEN 0 ELSE 1 END",
+                        id.toString(), key, ScopeKeys.LOCAL, key);
+                if (found.isEmpty()) {
+                    found = read(connection, "staff_mode_snapshots WHERE player_id = ?", id.toString());
                 }
+                return found.stream().findFirst();
             } catch (SQLException e) {
                 throw new StaffModeStorageException("Failed to load staff-mode snapshot for " + id, e);
             }
@@ -74,21 +68,11 @@ public final class JdbcStaffModeSnapshotRepository implements StaffModeSnapshotR
     public CompletableFuture<List<StaffModeSnapshot>> findAll() {
         String key = scope.get();
         return scheduler.supplyAsync(() -> {
-            try (Connection connection = dataSource.getConnection();
-                    PreparedStatement statement = connection.prepareStatement("""
-                            SELECT %1$s FROM ua_staff_snapshots WHERE scope IN (?, ?)
-                            UNION ALL
-                            SELECT %1$s FROM staff_mode_snapshots
-                            """.formatted(COLUMNS))) {
-                statement.setString(1, key);
-                statement.setString(2, ScopeKeys.LOCAL);
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    List<StaffModeSnapshot> snapshots = new ArrayList<>();
-                    while (resultSet.next()) {
-                        snapshots.add(map(resultSet));
-                    }
-                    return snapshots;
-                }
+            try (Connection connection = dataSource.getConnection()) {
+                List<StaffModeSnapshot> snapshots = new ArrayList<>(
+                        read(connection, "ua_staff_snapshots WHERE scope IN (?, ?)", key, ScopeKeys.LOCAL));
+                snapshots.addAll(read(connection, "staff_mode_snapshots"));
+                return snapshots;
             } catch (SQLException e) {
                 throw new StaffModeStorageException("Failed to load staff-mode snapshots", e);
             }
@@ -184,7 +168,22 @@ public final class JdbcStaffModeSnapshotRepository implements StaffModeSnapshotR
         });
     }
 
-    private StaffModeSnapshot map(ResultSet resultSet) throws SQLException {
+    private static List<StaffModeSnapshot> read(Connection connection, String from, String... arguments) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("SELECT " + COLUMNS + " FROM " + from)) {
+            for (int i = 0; i < arguments.length; i++) {
+                statement.setString(i + 1, arguments[i]);
+            }
+            try (ResultSet resultSet = statement.executeQuery()) {
+                List<StaffModeSnapshot> snapshots = new ArrayList<>();
+                while (resultSet.next()) {
+                    snapshots.add(map(resultSet));
+                }
+                return snapshots;
+            }
+        }
+    }
+
+    private static StaffModeSnapshot map(ResultSet resultSet) throws SQLException {
         return new StaffModeSnapshot(
                 UUID.fromString(resultSet.getString("player_id")),
                 resultSet.getBytes("inventory_data"),

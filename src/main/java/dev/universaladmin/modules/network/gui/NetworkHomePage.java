@@ -52,20 +52,36 @@ public final class NetworkHomePage extends AbstractListGuiPage<NetworkServer> {
 
     @Override
     protected CompletableFuture<List<NetworkServer>> loadItems(Player viewer) {
-        return CompletableFuture.completedFuture(ctx.network().servers());
+        return CompletableFuture.completedFuture(maySee(viewer) ? ctx.network().servers() : List.of());
+    }
+
+    /** Somebody may be allowed to write to all servers, and nothing else here. */
+    private static boolean maySee(Player viewer) {
+        return viewer.hasPermission(NetworkPermissions.VIEW.value());
+    }
+
+    @Override
+    protected GuiItem emptyItem(Player viewer) {
+        return maySee(viewer) ? super.emptyItem(viewer) : nothingHere(text("network.gui.hidden"), text("network.gui.hidden-hint"));
     }
 
     @Override
     protected void renderControls(GuiRenderContext context) {
+        if (maySee(context.viewer())) {
+            context.view().place(SUMMARY_SLOT, summary());
+        }
+        context.view().place(ALERT_SLOT, new GuiButton(GuiItem.of(Material.BELL, text("network.gui.alert"),
+                List.of(text("network.gui.alert-lore"))), NetworkPermissions.ALERT, this::promptAlert), context.viewer());
+    }
+
+    private GuiItem summary() {
         List<NetworkServer> servers = ctx.network().servers();
         int players = servers.stream().mapToInt(NetworkServer::playerCount).sum();
         long withUa = servers.stream().filter(server -> server.universalAdmin() && server.online()).count();
-        context.view().place(SUMMARY_SLOT, GuiItem.of(Material.ENDER_EYE, text("network.gui.summary"), List.of(
+        return GuiItem.of(Material.ENDER_EYE, text("network.gui.summary"), List.of(
                 text("network.gui.summary-servers", Integer.toString(servers.size()), Long.toString(withUa)),
                 text("network.gui.summary-players", Integer.toString(players)),
-                text("network.gui.summary-here", ctx.network().serverName()))));
-        context.view().place(ALERT_SLOT, new GuiButton(GuiItem.of(Material.BELL, text("network.gui.alert"),
-                List.of(text("network.gui.alert-lore"))), NetworkPermissions.ALERT, this::promptAlert), context.viewer());
+                text("network.gui.summary-here", ctx.network().serverName())));
     }
 
     @Override
@@ -94,7 +110,7 @@ public final class NetworkHomePage extends AbstractListGuiPage<NetworkServer> {
         if (here) {
             lore.add(text("network.gui.server.here"));
         }
-        lore.add(text("network.gui.server.click"));
+        lore.add(text(server.online() ? "network.gui.server.click" : "gui.hint.open"));
         if (!here && server.online()) {
             lore.add(text("network.gui.server.right-click"));
         }
@@ -118,7 +134,7 @@ public final class NetworkHomePage extends AbstractListGuiPage<NetworkServer> {
     private void promptAlert(GuiClickContext click) {
         Player viewer = click.viewer();
         GuiTextInput.request(viewer, text("network.gui.alert"), text("network.gui.alert-prompt"), "",
-                text("gui.confirm"), text("gui.cancel"),
+                text("network.gui.alert-send"), text("gui.cancel"),
                 typed -> {
                     if (typed.isBlank()) {
                         this.open(viewer);

@@ -24,6 +24,7 @@ import java.sql.Statement;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -87,6 +88,26 @@ class JdbcPunishmentRepositoryTest {
             Punishment updated = repository.save(loaded.get().revoke(now, "Moderator")).join();
             assertFalse(updated.active());
             assertEquals(1, repository.findAll().join().size());
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    /** The number players and staff refer to: nobody may ever find another punishment under it. */
+    @Test
+    void aNumberIsNeverGivenOutAgain(@TempDir Path dir) throws Exception {
+        DataSource dataSource = openDatabase(dir, "numbers.db");
+        try {
+            JdbcPunishmentRepository repository = new JdbcPunishmentRepository(dataSource, IMMEDIATE);
+            for (int i = 0; i < 3; i++) {
+                repository.save(Punishment.kick(UUID.randomUUID(), "Steve", null, "Mod", "Spam", null)).join();
+            }
+            assertEquals(List.of(3L, 2L), repository.newestIds(2).join());
+
+            repository.deleteById(3L).join();
+
+            assertEquals(4, repository.save(Punishment.kick(UUID.randomUUID(), "Steve", null, "Mod", "Spam", null)).join().id());
+            assertEquals(List.of(4L, 2L, 1L), repository.newestIds(10).join());
         } finally {
             ((AutoCloseable) dataSource).close();
         }
@@ -206,6 +227,104 @@ class JdbcPunishmentRepositoryTest {
         } finally {
             ((AutoCloseable) dataSource).close();
         }
+    }
+
+    /** The list ended after 200 punishments, whatever was in the database. */
+    @Test
+    void everyPageIsReadOnItsOwnAndInTheOrderOfTime(@TempDir Path dir) throws Exception {
+        DataSource dataSource = openDatabase(dir, "pages.db");
+        try {
+            JdbcPunishmentRepository repository = new JdbcPunishmentRepository(dataSource, IMMEDIATE);
+            Instant start = Instant.ofEpochMilli(1_000_000);
+            for (int i = 1; i <= 250; i++) {
+                // Imported from another plugin: a high number, but long ago.
+                repository.save(warning("Notch", UUID.randomUUID(), "number " + i, i <= 249 ? start.plusSeconds(i) : start)).join();
+            }
+
+            PunishmentQuery last = new PunishmentQuery(null, null, null, null, null, 36, 216);
+            List<Punishment> page = repository.findByQuery(last).join();
+
+            assertEquals(34, page.size());
+            assertEquals("number 33", page.get(0).reason());
+            assertEquals("number 250", page.get(33).reason());
+            assertEquals(250, repository.count(last).join());
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    @Test
+    void searchesInNamesAndReasonsAndByStaffAndByNumber(@TempDir Path dir) throws Exception {
+        DataSource dataSource = openDatabase(dir, "search.db");
+        try {
+            JdbcPunishmentRepository repository = new JdbcPunishmentRepository(dataSource, IMMEDIATE);
+            UUID mod = UUID.randomUUID();
+            Instant now = Instant.ofEpochMilli(1_000_000);
+            Punishment first = repository.save(warning("Griefer_99", mod, "Insults", now)).join();
+            Punishment second = repository.save(warning("Alina", UUID.randomUUID(), "100% griefing!", now.plusSeconds(1))).join();
+            repository.save(warning("Ben", null, null, now.plusSeconds(2))).join();
+
+            assertEquals(List.of(second.id(), first.id()), found(repository, null, "GRIEF"));
+            assertEquals(List.of(second.id()), found(repository, null, "0% g"));
+            assertEquals(List.of(second.id()), found(repository, null, "ing!"));
+            assertEquals(List.of(first.id()), found(repository, null, "r_9"));
+            assertEquals(List.of(), found(repository, null, "%"  + "_"));
+            assertEquals(List.of(first.id()), found(repository, mod, null));
+            assertEquals(List.of(first.id()), found(repository, null, "#" + first.id()));
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    /** An IP ban from another plugin without a player is called like its address, which not everybody may see - or guess. */
+    @Test
+    void anAddressIsOnlyFoundByThoseWhoMaySeeIt(@TempDir Path dir) throws Exception {
+        DataSource dataSource = openDatabase(dir, "addresses.db");
+        try {
+            JdbcPunishmentRepository repository = new JdbcPunishmentRepository(dataSource, IMMEDIATE);
+            long four = repository.save(ipBan("203.0.113.7", "Bots")).join().id();
+            long six = repository.save(ipBan("2001:db8::7", "More bots")).join().id();
+            long player = repository.save(ipBan(".Bedrock_7", "Alts")).join().id();
+            PunishmentQuery seven = new PunishmentQuery(null, null, null, null, "7", 10, 0);
+
+            assertEquals(List.of(player), repository.findByQuery(seven).join().stream().map(Punishment::id).toList());
+            assertEquals(1, repository.count(seven).join());
+            assertEquals(Set.of(four, six, player), repository.findByQuery(seven.findingAddresses(true)).join().stream()
+                    .map(Punishment::id).collect(Collectors.toSet()));
+            assertEquals(List.of(), found(repository, null, "203.0"));
+            assertEquals(Set.of(four, six), Set.copyOf(found(repository, null, "bots")), "by its reason everybody finds it");
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    /** SQLite only knows the small letters of a to z. */
+    @Test
+    void anUmlautIsFoundInCapitalsAndInSmallLetters(@TempDir Path dir) throws Exception {
+        DataSource dataSource = openDatabase(dir, "umlauts.db");
+        try {
+            JdbcPunishmentRepository repository = new JdbcPunishmentRepository(dataSource, IMMEDIATE);
+            long id = repository.save(warning("Alina", null, "Übermäßiges Spammen", Instant.ofEpochMilli(1_000_000))).join().id();
+
+            for (String typed : List.of("Übermäßiges", "MÄßIG", "über", "Über", "spam")) {
+                assertEquals(List.of(id), found(repository, null, typed), typed);
+            }
+            assertEquals(List.of(), found(repository, null, "uber"));
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    private static List<Long> found(JdbcPunishmentRepository repository, UUID staff, String text) {
+        return repository.findByQuery(new PunishmentQuery(null, staff, null, null, text, 10, 0)).join().stream().map(Punishment::id).toList();
+    }
+
+    private static Punishment ipBan(String name, String reason) {
+        return Punishment.issue(PunishmentType.IP_BAN, UUID.randomUUID(), name, "203.0.113.7", null, "Import", reason, null);
+    }
+
+    private static Punishment warning(String target, UUID staff, String reason, Instant at) {
+        return new Punishment(0, PunishmentType.WARN, UUID.randomUUID(), target, null, staff, "Mod", reason, at, null, true, null, null, Map.of(), null);
     }
 
     @Test

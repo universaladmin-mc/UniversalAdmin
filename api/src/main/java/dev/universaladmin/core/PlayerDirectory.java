@@ -1,6 +1,7 @@
 package dev.universaladmin.core;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +21,17 @@ public interface PlayerDirectory {
 
     /** The player with this UUID and the name they were last seen with. Runs off the main thread. */
     CompletableFuture<Optional<PlayerRef>> findById(UUID playerId);
+
+    /**
+     * Players whose last known name contains {@code part} (case-insensitive),
+     * by name, at most {@code limit}. Runs off the main thread. An
+     * implementation that cannot search finds the player of exactly that name.
+     *
+     * @since 2.5
+     */
+    default CompletableFuture<List<PlayerRef>> search(String part, int limit) {
+        return findByName(part).thenApply(player -> player.map(List::of).orElse(List.of()));
+    }
 
     /**
      * Adds players this database has never seen - for example the players of

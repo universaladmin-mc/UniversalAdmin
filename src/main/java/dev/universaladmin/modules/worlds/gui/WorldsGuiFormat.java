@@ -4,7 +4,10 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.worlds.WeatherState;
 import java.util.Locale;
-import org.bukkit.Location;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.JoinConfiguration;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Difficulty;
 import org.bukkit.Material;
 import org.bukkit.World;
 
@@ -28,7 +31,26 @@ final class WorldsGuiFormat {
         };
     }
 
-    static String coordinates(Location location) {
-        return String.format(Locale.ROOT, "%.1f, %.1f, %.1f", location.getX(), location.getY(), location.getZ());
+    static Material material(WeatherState weather) {
+        return switch (weather) {
+            case CLEAR -> Material.SUNFLOWER;
+            case RAIN -> Material.WATER_BUCKET;
+            case THUNDER -> Material.LIGHTNING_ROD;
+        };
+    }
+
+    static Material material(Difficulty difficulty) {
+        return switch (difficulty) {
+            case PEACEFUL -> Material.POPPY;
+            case EASY -> Material.WOODEN_SWORD;
+            case NORMAL -> Material.IRON_SWORD;
+            case HARD -> Material.NETHERITE_SWORD;
+        };
+    }
+
+    /** {@code Label: value} as an item name - readable without hovering. */
+    static Component value(Component label, Component value) {
+        return Component.join(JoinConfiguration.noSeparators(), label.colorIfAbsent(NamedTextColor.GRAY),
+                Component.text(": ", NamedTextColor.DARK_GRAY), value.colorIfAbsent(NamedTextColor.WHITE));
     }
 }

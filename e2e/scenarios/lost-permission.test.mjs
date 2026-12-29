@@ -34,7 +34,7 @@ suite('lost-permission', ({ server, scenario }) => {
     await server.query('item replace entity FormerStaff hotbar.2 with minecraft:emerald 9')
     await server.query('xp set FormerStaff 4 levels')
     const before = await server.belongings('FormerStaff')
-    await former.run('/staff', t('moderation.result.staffmode-enter'))
+    await former.enterStaffMode()
     await until(() => !guest.lists('FormerStaff'), { message: 'staff mode to vanish the player' })
 
     const since = former.now()

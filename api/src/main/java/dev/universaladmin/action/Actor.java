@@ -30,7 +30,7 @@ public record Actor(ActorType type, UUID playerId, String displayName, Permissio
         return new Actor(ActorType.CONSOLE, null, "CONSOLE", PermissionEvaluator.allowAll());
     }
 
-    /** Scheduled tasks, migrations, startup routines - always trusted, like the console. */
+    /** Migrations, startup routines, clean-ups - always trusted, like the console. */
     public static Actor system(String displayName) {
         return new Actor(ActorType.SYSTEM, null, displayName, PermissionEvaluator.allowAll());
     }
@@ -54,6 +54,18 @@ public record Actor(ActorType type, UUID playerId, String displayName, Permissio
      */
     public static Actor remote(String displayName, PermissionEvaluator permissions) {
         return new Actor(ActorType.REMOTE, null, displayName, permissions);
+    }
+
+    /**
+     * A rule of the plugin that acts against players by itself, see
+     * {@link ActorType#AUTOMATIC}. Nobody has to have a permission for it,
+     * but whoever an {@link ActionGuard} protects is protected from it, too.
+     *
+     * @param displayName what the rule is called, as the audit log and the history show it
+     * @since 2.3
+     */
+    public static Actor automatic(String displayName) {
+        return new Actor(ActorType.AUTOMATIC, null, displayName, PermissionEvaluator.allowAll());
     }
 
     public boolean hasPermission(PermissionNode node) {

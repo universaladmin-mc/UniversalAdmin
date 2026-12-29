@@ -1,6 +1,8 @@
 package dev.universaladmin.modules.network.gui;
 
+import dev.universaladmin.action.ActionId;
 import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.PlayerMenuEntry;
@@ -8,6 +10,7 @@ import dev.universaladmin.gui.PlayerMenuGroup;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.network.NetworkPermissions;
+import dev.universaladmin.modules.network.action.NetworkActions;
 import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkVisibility;
 import dev.universaladmin.permission.PermissionNode;
@@ -48,10 +51,24 @@ public final class NetworkSendEntry implements PlayerMenuEntry {
 
     @Override
     public boolean visible(Player viewer, PlayerRef target) {
-        return located(viewer, target)
-                .filter(player -> ctx.network().servers().stream()
-                        .anyMatch(server -> server.online() && !server.name().equalsIgnoreCase(player.server())))
-                .isPresent();
+        return ctx.network().enabled();
+    }
+
+    @Override
+    public GuiButton button(Player viewer, PlayerRef target) {
+        GuiButton button = PlayerMenuEntry.super.button(viewer, target);
+        Optional<NetworkPlayer> located = located(viewer, target);
+        if (located.isEmpty()) {
+            return button.unavailable(render("network.gui.player.send-offline"));
+        }
+        boolean somewhereToGo = ctx.network().servers().stream()
+                .anyMatch(server -> server.online() && !server.name().equalsIgnoreCase(located.get().server()));
+        return somewhereToGo ? button : button.unavailable(render("network.gui.player.send-nowhere"));
+    }
+
+    @Override
+    public Optional<ActionId> action(PlayerRef target) {
+        return Optional.of(NetworkActions.SEND);
     }
 
     @Override

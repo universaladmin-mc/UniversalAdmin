@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.players.gui;
 
 import dev.universaladmin.action.ActionExecutor;
+import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiFramework;
@@ -23,13 +24,12 @@ import org.bukkit.entity.Player;
 
 /**
  * {@code players.home} - the Player Browser landing page (Online / Offline /
- * Recently Seen / Search), registered by {@code PlayersModule} in place of
- * the {@code PlaceholderGuiPage} {@code UniversalAdminPlugin} used to
- * register for this id. The only page in this package built from raw
- * dependencies rather than an existing {@link PlayerGuiContext} - it's the
- * entry point {@code PlayersModule} (a different package - {@link
- * PlayerGuiContext} is package-private) constructs directly; every page it
- * opens from here on passes the already-built context along.
+ * Recently Seen / Search), registered by {@code PlayersModule}. The only page
+ * in this package built from raw dependencies rather than an existing
+ * {@link PlayerGuiContext}: it is the entry point {@code PlayersModule} (a
+ * different package - {@link PlayerGuiContext} is package-private) constructs
+ * directly. Every page it opens from here on passes the already-built context
+ * along.
  */
 public final class PlayerBrowserHomePage extends AbstractGuiPage {
 
@@ -40,10 +40,10 @@ public final class PlayerBrowserHomePage extends AbstractGuiPage {
     public PlayerBrowserHomePage(
             GuiFramework framework, MessageService messages, TaskScheduler scheduler,
             PlayerService playerService, ActionExecutor actionExecutor, SettingsService settings, PlayerMenuRegistry playerMenu,
-            LiveInventoryService liveInventory, NetworkService network) {
+            LiveInventoryService liveInventory, NetworkService network, ServiceRegistry services) {
         super(ID, framework, messages);
         this.ctx = new PlayerGuiContext(framework, messages, scheduler, playerService, actionExecutor, settings, playerMenu, liveInventory,
-                network);
+                network, services);
     }
 
     @Override

@@ -37,14 +37,15 @@ see [network.md](network.md).
 3. On first start UniversalAdmin creates `plugins/UniversalAdmin/` with
    `config.yml`, `lang/` (for your own texts, with every built-in text in
    `lang/reference/`) and the SQLite database.
-4. Join as an operator and run `/admin`. Hand out permissions to your team -
-   templates: [permissions.md](permissions.md#role-templates).
+4. Join as an operator and run `/admin`. Then
+   [set up your team](team.md) - one permission per helper, moderator or admin.
 
 Optional:
 
 - MySQL/MariaDB instead of SQLite: [database.md](database.md).
 - German texts: `general.language: de_DE` (in-game: `/admin` → Settings →
-  general), then `/admin reload`.
+  general) - it counts at once. After a change in the
+  file itself, run `/admin reload`.
 - Discord logging: install the official extension, see
   [docs/extensions/discord.md](../extensions/discord.md).
 - A proxy network: [network.md](network.md).

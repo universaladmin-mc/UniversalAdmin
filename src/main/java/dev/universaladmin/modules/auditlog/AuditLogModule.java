@@ -4,16 +4,18 @@ import dev.universaladmin.audit.AuditService;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.module.GuiIcon;
 import dev.universaladmin.module.MenuGroup;
-import dev.universaladmin.modules.auditlog.command.AuditCommand;
-import dev.universaladmin.modules.auditlog.gui.AuditLogGuiContext;
 import dev.universaladmin.module.Module;
 import dev.universaladmin.module.ModuleContext;
 import dev.universaladmin.module.ModuleDescriptor;
 import dev.universaladmin.module.ModuleId;
+import dev.universaladmin.modules.auditlog.command.AuditCommand;
+import dev.universaladmin.modules.auditlog.gui.AuditLogGuiContext;
 import dev.universaladmin.modules.auditlog.gui.AuditLogListPage;
+import dev.universaladmin.modules.auditlog.gui.AuditPlayerMenuEntry;
 import dev.universaladmin.permission.PermissionDefault;
 import dev.universaladmin.permission.PermissionDefinition;
 import dev.universaladmin.permission.PermissionNode;
+import java.util.logging.Level;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -57,11 +59,13 @@ public final class AuditLogModule implements Module {
                 detailsPermission, "View full detail (old/new values, metadata) of an audit entry", PermissionDefault.OP));
 
         AuditService auditService = context.platform().auditService();
-        context.platform().guiPages().register(new AuditLogListPage(new AuditLogGuiContext(
+        AuditLogGuiContext gui = new AuditLogGuiContext(
                 context.platform().guiFramework(), context.platform().messages(), context.platform().scheduler(), auditService,
-                context.platform().actions(), context.platform().moduleRegistry(), context.platform().services(), detailsPermission)));
+                context.platform().actions(), context.platform().moduleRegistry(), context.platform().services(), detailsPermission);
+        context.platform().guiPages().register(new AuditLogListPage(gui));
         context.resources().closeable(() -> context.platform().guiPages().unregister(AuditLogListPage.ID));
 
+        context.registerPlayerMenuEntry(new AuditPlayerMenuEntry(gui, viewPermission));
         context.registerCommand(new AuditCommand(auditService, viewPermission));
 
         scheduleRetentionCleanup(context, auditService);
@@ -71,7 +75,7 @@ public final class AuditLogModule implements Module {
         Plugin plugin = context.platform().plugin();
         BukkitTask task = plugin.getServer().getScheduler().runTaskTimer(plugin,
                 () -> auditService.cleanupExpired().exceptionally(error -> {
-                    context.logger().warning("Audit retention cleanup failed: " + error.getMessage());
+                    context.logger().log(Level.WARNING, "Audit retention cleanup failed", error);
                     return 0;
                 }),
                 CLEANUP_PERIOD_TICKS, CLEANUP_PERIOD_TICKS);

@@ -30,6 +30,8 @@ About the player the placeholder is shown to:
 | `%universaladmin_chat_muted%`, `%universaladmin_voice_muted%` | yes/no, for a mute of only one of them (UniversalAdmin 1.5 or newer) |
 | `%universaladmin_nicked%` | yes/no (UniversalAdmin 1.7 or newer) |
 | `%universaladmin_nick%` | the nick, empty without one |
+| `%universaladmin_rank%` | the [staff rank](../user/team.md), e.g. `Moderator`, in the language of the server; empty without one and for staff under a nick (UniversalAdmin 2.4, Placeholders 2.1 or newer) |
+| `%universaladmin_rank_id%` | `helper`, `moderator`, `admin` or `owner` - for conditions |
 | `%universaladmin_mute_reason%` | the reason, empty if not muted |
 | `%universaladmin_mute_remaining%` | `2h 15m`, `permanent` (translated), empty if not muted |
 | `%universaladmin_warnings%` | warnings in force |

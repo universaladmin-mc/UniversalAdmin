@@ -59,6 +59,8 @@ nav:
   - Home: index.md
   - Server owners:
       - user/installation.md
+      - user/team.md
+      - user/alerts.md
       - user/configuration.md
       - user/commands.md
       - user/permissions.md
@@ -70,6 +72,7 @@ nav:
           - user/modules/chat.md
           - user/modules/nick.md
           - user/modules/backups.md
+          - user/modules/schedule.md
           - user/modules/server.md
           - user/modules/worlds.md
           - user/modules/whitelist.md
@@ -79,12 +82,17 @@ nav:
       - user/import.md
       - user/database.md
       - user/audit-log.md
+      - user/doctor.md
       - user/telemetry.md
   - Extensions:
       - extensions/discord.md
       - extensions/placeholderapi.md
       - extensions/voicechat.md
       - extensions/tab.md
+      - extensions/vault.md
+      - extensions/minimotd.md
+      - extensions/coreprotect.md
+      - extensions/worldguard.md
       - extensions/getting-started.md
   - Development:
       - development/setup.md
@@ -135,8 +143,17 @@ nav:
           - architecture/decisions/0028-audit-log-in-the-servers-language.md
           - architecture/decisions/0029-language-per-player.md
           - architecture/decisions/0030-inventory-backups.md
+          - architecture/decisions/0031-chat-protection.md
+          - architecture/decisions/0032-schedule.md
           - architecture/decisions/0033-login-without-the-database.md
           - architecture/decisions/0034-backup-before-an-update.md
+          - architecture/decisions/0035-guards-in-the-action-pipeline.md
+          - architecture/decisions/0036-staff-ranks.md
+          - architecture/decisions/0037-menus-that-answer.md
+          - architecture/decisions/0039-doctor.md
+          - architecture/decisions/0040-punishment-numbers-and-notes.md
+          - architecture/decisions/0041-staff-alerts.md
+          - architecture/decisions/0042-utf8mb4-tables.md
   - Releases:
       - release/releasing.md
       - release/licensing.md

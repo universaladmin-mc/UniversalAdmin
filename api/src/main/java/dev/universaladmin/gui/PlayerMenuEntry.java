@@ -1,7 +1,12 @@
 package dev.universaladmin.gui;
 
+import dev.universaladmin.action.ActionId;
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.permission.PermissionNode;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import org.bukkit.entity.Player;
 
 /**
@@ -13,6 +18,9 @@ import org.bukkit.entity.Player;
  *
  * <p>Like any GUI button, {@link #permission()} only hides the button - the
  * page or action it leads to must authorize on its own.
+ *
+ * <p>An entry that throws costs its own button only (since 2.5): it is left
+ * out or shown in grey, and the cause is in the server log once.
  */
 public interface PlayerMenuEntry {
 
@@ -52,8 +60,42 @@ public interface PlayerMenuEntry {
         return true;
     }
 
+    /**
+     * The action against {@code target} a click leads to, if it is one: the
+     * button is greyed out for a viewer who would be refused it.
+     *
+     * @since 2.3
+     */
+    default Optional<ActionId> action(PlayerRef target) {
+        return Optional.empty();
+    }
+
+    /**
+     * This entry as a button on {@code target}'s profile.
+     *
+     * @since 2.3
+     */
+    default GuiButton button(Player viewer, PlayerRef target) {
+        GuiButton button = new GuiButton(icon(viewer, target), permission(), click -> onClick(click, target));
+        return action(target).map(action -> button.against(action, ActionTarget.player(target.id(), target.name()))).orElse(button);
+    }
+
     /** The button's icon and label for {@code viewer}, looking at {@code target}'s profile. */
     GuiItem icon(Player viewer, PlayerRef target);
+
+    /**
+     * Looks up what the icon should also say - "Notes (2)" instead of
+     * "Notes". The page is drawn with {@link #icon} right away and never
+     * waits for this; once it is there, the supplier is asked for the icon
+     * to put in its place. The supplier runs on the main thread, in the
+     * viewer's language; the lookup must not block it.
+     *
+     * @return {@code null}, the default, if there is nothing to look up
+     * @since 2.5
+     */
+    default CompletableFuture<Supplier<GuiItem>> detailedIcon(Player viewer, PlayerRef target) {
+        return null;
+    }
 
     /** Runs when the button is clicked - typically {@code context.open(new MyPage(..., target))}. */
     void onClick(GuiClickContext context, PlayerRef target);

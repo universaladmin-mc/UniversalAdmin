@@ -32,6 +32,18 @@ public interface NetworkService {
     String serverName();
 
     /**
+     * Whether {@link #serverName()} is that name. A server without {@code
+     * network.server-name} learns it from the proxy when its first player
+     * joins and remembers it from then on; until that first time it goes by a
+     * stand-in ({@code server-25566}).
+     *
+     * @since 2.4
+     */
+    default boolean serverNameKnown() {
+        return true;
+    }
+
+    /**
      * Every known server: the ones running UniversalAdmin (with TPS, player
      * count and version) and - when the proxy could be asked - the ones that
      * don't. A snapshot, refreshed every few seconds; safe from any thread.
@@ -46,6 +58,32 @@ public interface NetworkService {
 
     /** Like {@link #player(UUID)}, by name (case-insensitive). */
     Optional<NetworkPlayer> player(String name);
+
+    /**
+     * Where a player is now - for doing something to them, when the few
+     * seconds {@link #players()} may be behind are too long: somebody who has
+     * just joined or changed servers is found, somebody who has just left is
+     * not. Reads the players of the network again, and {@link #players()},
+     * {@link #player(UUID)} and {@link #vanished} know it from then on, too.
+     * Players on servers without UniversalAdmin are as old as in the snapshot.
+     *
+     * <p>Fails if the database does not answer within a few seconds: nobody
+     * knows then where the player is. May complete on any thread.
+     *
+     * @since 2.5
+     */
+    default CompletableFuture<Optional<NetworkPlayer>> locate(UUID playerId) {
+        return CompletableFuture.completedFuture(player(playerId));
+    }
+
+    /**
+     * Like {@link #locate(UUID)}, by name (case-insensitive).
+     *
+     * @since 2.5
+     */
+    default CompletableFuture<Optional<NetworkPlayer>> locate(String name) {
+        return CompletableFuture.completedFuture(player(name));
+    }
 
     /**
      * Whether {@code playerId} is vanished on the server they are on - for

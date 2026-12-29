@@ -3,6 +3,7 @@ package dev.universaladmin.modules.moderation;
 import dev.universaladmin.action.ActionEvent;
 import dev.universaladmin.action.ActionEventListener;
 import dev.universaladmin.modules.moderation.importing.ImportSummary;
+import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.MuteKind;
 import dev.universaladmin.status.PlayerStatus;
 import java.time.Duration;
@@ -48,6 +49,7 @@ public final class ModerationPlayerStatus implements PlayerStatus, Listener, Act
     private final GodmodeState godmode;
     private final StaffToolItems tools;
     private final StaffModeService staffModeService;
+    private final SettingsService settings;
     private final Set<UUID> online = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Entry> entries = new ConcurrentHashMap<>();
     /** Loaded at login, until the player has joined - apart for the same reason as in {@link FreezeRuntimeState}. */
@@ -56,7 +58,7 @@ public final class ModerationPlayerStatus implements PlayerStatus, Listener, Act
     private final AtomicLong reads = new AtomicLong();
 
     public ModerationPlayerStatus(PunishmentService punishments, VanishRuntimeState vanish, StaffModeState staffMode,
-            FreezeRuntimeState freeze, GodmodeState godmode, StaffToolItems tools, StaffModeService staffModeService) {
+            FreezeRuntimeState freeze, GodmodeState godmode, StaffToolItems tools, StaffModeService staffModeService, SettingsService settings) {
         this.punishments = punishments;
         this.vanish = vanish;
         this.staffMode = staffMode;
@@ -64,6 +66,7 @@ public final class ModerationPlayerStatus implements PlayerStatus, Listener, Act
         this.godmode = godmode;
         this.tools = tools;
         this.staffModeService = staffModeService;
+        this.settings = settings;
     }
 
     @Override
@@ -105,6 +108,16 @@ public final class ModerationPlayerStatus implements PlayerStatus, Listener, Act
     @Override
     public Optional<Mute> voiceMute(UUID playerId) {
         return mute(playerId, MuteKind::coversVoice);
+    }
+
+    @Override
+    public boolean muteBlocksCommand(UUID playerId, String commandLine) {
+        return chatMutePunishment(playerId).isPresent() && MuteGuardListener.blocksCommand(settings, commandLine);
+    }
+
+    @Override
+    public boolean muteBlocksWriting(UUID playerId) {
+        return MuteGuardListener.blocksWriting(settings) && chatMutePunishment(playerId).isPresent();
     }
 
     private Optional<Mute> mute(UUID playerId, Predicate<MuteKind> covers) {

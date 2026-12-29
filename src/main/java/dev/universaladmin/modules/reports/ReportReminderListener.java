@@ -3,6 +3,7 @@ package dev.universaladmin.modules.reports;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
 import org.bukkit.entity.Player;
@@ -22,18 +23,21 @@ public final class ReportReminderListener implements Listener {
     private final SettingsService settings;
     private final MessageService messages;
     private final TaskScheduler scheduler;
+    private final StaffAlerts alerts;
 
-    public ReportReminderListener(ReportService reports, SettingsService settings, MessageService messages, TaskScheduler scheduler) {
+    public ReportReminderListener(ReportService reports, SettingsService settings, MessageService messages, TaskScheduler scheduler,
+            StaffAlerts alerts) {
         this.reports = reports;
         this.settings = settings;
         this.messages = messages;
         this.scheduler = scheduler;
+        this.alerts = alerts;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        if (!settings.get(ReportsSettings.REMIND_STAFF_ON_JOIN) || !player.hasPermission(ReportsPermissions.VIEW.value())) {
+        if (!settings.get(ReportsSettings.REMIND_STAFF_ON_JOIN) || !alerts.wants(player, ReportsAlerts.WAITING)) {
             return;
         }
         reports.openCount().thenAccept(open -> {

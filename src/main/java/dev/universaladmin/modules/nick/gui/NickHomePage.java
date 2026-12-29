@@ -18,13 +18,13 @@ import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.nick.NickNames;
+import dev.universaladmin.modules.nick.NickAudience;
 import dev.universaladmin.modules.nick.NickPermissions;
 import dev.universaladmin.modules.nick.action.NickActions;
 import dev.universaladmin.modules.nick.action.NickInput;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.status.Nicks;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
@@ -45,12 +45,15 @@ public final class NickHomePage extends AbstractGuiPage {
     private static final int FIRST_LIST_INDEX = 18;
 
     private final Nicks nicks;
+    private final NickAudience audience;
     private final ActionExecutor actions;
     private final TaskScheduler scheduler;
 
-    public NickHomePage(GuiFramework framework, MessageService messages, Nicks nicks, ActionExecutor actions, TaskScheduler scheduler) {
+    public NickHomePage(GuiFramework framework, MessageService messages, Nicks nicks, NickAudience audience, ActionExecutor actions,
+            TaskScheduler scheduler) {
         super(ID, framework, messages);
         this.nicks = nicks;
+        this.audience = audience;
         this.actions = actions;
         this.scheduler = scheduler;
     }
@@ -66,9 +69,11 @@ public final class NickHomePage extends AbstractGuiPage {
         Player viewer = context.viewer();
         Optional<Nicks.Nick> own = nicks.nick(viewer.getUniqueId());
 
-        view.place(GuiLayout.contentSlot(2), GuiItem.of(Material.NAME_TAG,
-                own.map(nick -> text("nick.gui.status-nicked", nick.name())).orElseGet(() -> text("nick.gui.status-plain")),
-                own.map(nick -> List.of(skinLine(nick))).orElse(List.of(text("nick.gui.status-plain-hint")))));
+        if (own.isPresent() || viewer.hasPermission(NickPermissions.USE.value())) {
+            view.place(GuiLayout.contentSlot(2), GuiItem.of(Material.NAME_TAG,
+                    own.map(nick -> text("nick.gui.status-nicked", nick.name())).orElseGet(() -> text("nick.gui.status-plain")),
+                    own.map(nick -> List.of(skinLine(nick))).orElse(List.of(text("nick.gui.status-plain-hint")))));
+        }
         view.place(GuiLayout.contentSlot(4), new GuiButton(GuiItem.of(Material.ENDER_EYE, text("nick.gui.random"),
                         List.of(text("nick.gui.random-hint"))),
                 NickPermissions.USE,
@@ -90,8 +95,7 @@ public final class NickHomePage extends AbstractGuiPage {
     }
 
     private void renderActive(GuiView view, Player viewer) {
-        List<Nicks.Nick> active = new ArrayList<>(nicks.active());
-        active.sort(Comparator.comparing(Nicks.Nick::name, String.CASE_INSENSITIVE_ORDER));
+        List<Nicks.Nick> active = audience.nicksFor(viewer);
         int room = GuiLayout.contentSize() - FIRST_LIST_INDEX;
         if (active.isEmpty()) {
             view.place(GuiLayout.contentSlot(FIRST_LIST_INDEX + 4), GuiItem.of(framework.icons().empty(), text("nick.gui.none-active")));

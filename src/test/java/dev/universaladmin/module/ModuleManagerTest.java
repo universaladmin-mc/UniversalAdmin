@@ -24,7 +24,9 @@ import dev.universaladmin.gui.StatusToggleRegistry;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.permission.PermissionRegistry;
+import dev.universaladmin.schedule.TaskKindRegistry;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingRegistry;
 import dev.universaladmin.settings.SettingsService;
@@ -73,7 +75,7 @@ class ModuleManagerTest {
                 mock(ActionExecutor.class),
                 new GuiRegistry(),
                 new GuiFramework(new GuiSessionManager(), new MaterialIconProvider(Logger.getLogger("ModuleManagerTest"))),
-                new PlayerMenuRegistry(), new StatusToggleRegistry(),
+                new PlayerMenuRegistry(), new StatusToggleRegistry(), new TaskKindRegistry(),
                 new CommandRegistry(),
                 mock(ExtensionManager.class),
                 new PermissionRegistry(),
@@ -81,6 +83,7 @@ class ModuleManagerTest {
                 mock(AuditService.class),
                 mock(MessageService.class),
                 mock(NotificationService.class),
+                mock(StaffAlerts.class),
                 mock(NetworkService.class));
         return new ModuleManager(platform);
     }
@@ -161,6 +164,12 @@ class ModuleManagerTest {
         assertEquals(ModuleState.ENABLED, registry.state(ok.descriptor().id()));
         assertEquals(ModuleState.FAILED, manager.loadAndEnable(late, () -> { }));
         assertEquals(List.of("on-load released", "on-enable released", "late released"), events);
+        for (Module failed : List.of(onLoad, onEnable, late)) {
+            ModuleFailure failure = manager.failures().get(failed.descriptor().id());
+            assertEquals(ModuleFailure.Reason.ERROR, failure.reason());
+            assertTrue(failure.error() instanceof LinkageError);
+        }
+        assertEquals(3, manager.failures().size());
     }
 
     /** One module's tables cannot be created: that module stays off, and whoever needs it - not the plugin. */
@@ -185,6 +194,9 @@ class ModuleManagerTest {
             assertEquals(List.of("backups:load", "backups:released"), backups.calls());
             assertEquals(ModuleState.FAILED, registry.state(needsBackups.descriptor().id()));
             assertFalse(needsBackups.calls().contains("needs-backups:enable"));
+            assertEquals(ModuleFailure.Reason.TABLES, manager.failures().get(backups.descriptor().id()).reason());
+            assertEquals(ModuleFailure.dependency(Set.of(backups.descriptor().id())),
+                    manager.failures().get(needsBackups.descriptor().id()));
             assertEquals(ModuleState.ENABLED, registry.state(schedule.descriptor().id()));
         } finally {
             ((AutoCloseable) dataSource).close();
@@ -319,6 +331,39 @@ class ModuleManagerTest {
 
         manager.enableAll();
         assertFalse(needsMissing.calls().contains("needs-missing:enable"));
+        assertEquals(ModuleFailure.dependency(Set.of(missing)), manager.failures().get(needsMissing.descriptor().id()));
+    }
+
+    /** An extension that is fixed and loaded again is not reported for what it was. */
+    @Test
+    void aModuleThatStartsAfterAllHasNoFailureLeft() {
+        ModuleManager manager = managerWithRegistry(new ModuleRegistry());
+        ModuleId id = ModuleId.of("test", "extension");
+
+        assertEquals(ModuleState.FAILED, manager.loadAndEnable(new RecordingModule("extension").failOnEnable(), () -> { }));
+        assertEquals(ModuleFailure.Reason.ERROR, manager.failures().get(id).reason());
+
+        assertEquals(ModuleState.ENABLED, manager.loadAndEnable(new RecordingModule("extension"), () -> { }));
+        assertTrue(manager.failures().isEmpty());
+    }
+
+    /** After the start a migration runs right when it is registered, so the module fails while it loads. */
+    @Test
+    void aFailingMigrationOfAnExtensionIsToldApartFromOtherErrors(@TempDir Path dir) throws Exception {
+        DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("test.db"), dir);
+        try {
+            StorageService storage = mock(StorageService.class);
+            when(storage.migrations()).thenReturn(new MigrationRunner(dataSource, Logger.getLogger("ModuleManagerTest")));
+            ModuleManager manager = managerWithRegistry(new ModuleRegistry(), storage);
+            storage.migrations().runPending();
+
+            assertEquals(ModuleState.FAILED, manager.loadAndEnable(
+                    new RecordingModule("extension").withMigration("test:extension", true), () -> storage.migrations().runPending()));
+
+            assertEquals(ModuleFailure.Reason.TABLES, manager.failures().get(ModuleId.of("test", "extension")).reason());
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
     }
 
     private static final class RecordingModule implements Module {

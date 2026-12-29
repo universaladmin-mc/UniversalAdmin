@@ -14,16 +14,17 @@ public record DatabaseConfig(
         String username,
         String password,
         boolean ssl,
+        boolean trustServerKey,
         int poolSize) {
 
     public static DatabaseConfig sqlite(String fileName) {
-        return new DatabaseConfig(DatabaseType.SQLITE, fileName, null, 0, null, null, null, false, 5);
+        return new DatabaseConfig(DatabaseType.SQLITE, fileName, null, 0, null, null, null, false, false, 5);
     }
 
     public static DatabaseConfig mysql(
             String host, int port, String database, String username, String password, boolean ssl, int poolSize) {
         return new DatabaseConfig(
-                DatabaseType.MYSQL, null, host, port, database, username, password, ssl, poolSize);
+                DatabaseType.MYSQL, null, host, port, database, username, password, ssl, false, poolSize);
     }
 
     /**
@@ -39,6 +40,6 @@ public record DatabaseConfig(
         return "DatabaseConfig[type=" + type + ", sqliteFileName=" + sqliteFileName + ", host=" + host
                 + ", port=" + port + ", database=" + database + ", username=" + username
                 + ", password=" + (password == null || password.isEmpty() ? password : "***REDACTED***")
-                + ", ssl=" + ssl + ", poolSize=" + poolSize + "]";
+                + ", ssl=" + ssl + ", trustServerKey=" + trustServerKey + ", poolSize=" + poolSize + "]";
     }
 }
