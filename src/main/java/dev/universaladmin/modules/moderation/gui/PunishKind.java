@@ -44,6 +44,11 @@ enum PunishKind {
         return material;
     }
 
+    /** For ever, or what has no duration. */
+    PermissionNode permission() {
+        return permission;
+    }
+
     /** The end of the language keys: {@code moderation.gui.moderate.<key>}, {@code moderation.gui.form.<key>.title}, ... */
     String key() {
         return switch (this) {

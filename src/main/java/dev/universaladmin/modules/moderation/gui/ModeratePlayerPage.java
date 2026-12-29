@@ -98,16 +98,13 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
     }
 
     private void renderPunish(GuiView view, Player viewer) {
-        boolean any = false;
-        if (viewer.hasPermission(ModerationPermissions.PUNISH.value())) {
-            view.place(GuiRows.slot(PUNISH_ROW, TEMPLATE_COLUMN), template(ctx, target, () -> open(viewer)), viewer);
-            any = true;
-        }
+        GuiButton template = template(ctx, target, () -> open(viewer));
+        view.place(GuiRows.slot(PUNISH_ROW, TEMPLATE_COLUMN), template, viewer);
+        boolean any = template.isVisibleTo(viewer);
         for (PunishKind kind : PunishKind.values()) {
-            if (kind.allowedBy(viewer).isPresent()) {
-                view.place(GuiRows.slot(PUNISH_ROW, COLUMNS.get(kind)), punish(ctx, viewer, target, kind, () -> open(viewer)), viewer);
-                any = true;
-            }
+            GuiButton button = punish(ctx, viewer, target, kind, () -> open(viewer));
+            view.place(GuiRows.slot(PUNISH_ROW, COLUMNS.get(kind)), button, viewer);
+            any |= button.isVisibleTo(viewer);
         }
         if (any) {
             label(view, PUNISH_ROW, GuiGlass.RED, "moderation.gui.moderate.row.punish");
@@ -117,7 +114,7 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
     /** The button of {@code kind} - here and in the profile's row -, grey while it cannot work. */
     static GuiButton punish(ModerationGuiContext ctx, Player viewer, PlayerRef target, PunishKind kind, Runnable back) {
         GuiButton button = new GuiButton(kind.item(ctx),
-                kind.allowedBy(viewer).orElse(null), click -> PunishForm.open(ctx, click.viewer(), target, kind, back));
+                kind.allowedBy(viewer).orElse(kind.permission()), click -> PunishForm.open(ctx, click.viewer(), target, kind, back));
         if (kind == PunishKind.KICK && !ctx.online(viewer, target)) {
             return button.unavailable(ctx.text("moderation.gui.moderate.not-online"));
         }
