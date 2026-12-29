@@ -93,7 +93,7 @@ public final class GuiTextInput {
 
         Dialog dialog = Dialog.create(factory -> factory.empty()
                 .base(base)
-                .type(DialogType.multiAction(List.of(submit, cancel), cancel, 2)));
+                .type(DialogType.confirmation(submit, cancel)));
 
         viewer.showDialog(dialog);
     }
