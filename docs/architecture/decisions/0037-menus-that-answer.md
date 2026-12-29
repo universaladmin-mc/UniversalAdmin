@@ -75,7 +75,7 @@ get it without a change:
 - `GuiItem.of` and `#playerHead` make icons, and an icon has our text only: what
   the game writes into a tooltip on its own ("6 Attack Damage" on a sword,
   "Original" on a written book, "Dynamic" on a player's head) is hidden, with
-  every item flag there is and with the tooltip component for the two parts
+  every item flag there is and with the tooltip component for the parts
   that have no flag. A real item - in an inventory, a backup - goes through the
   constructor of `GuiItem` and keeps its lines. Nothing helps with smithing
   templates and the disc fragment, so they are no icons. The menu scenarios ask

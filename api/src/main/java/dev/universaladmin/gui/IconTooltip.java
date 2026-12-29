@@ -25,9 +25,9 @@ final class IconTooltip {
         if (flags != null) {
             display.hiddenComponents(flags.hiddenComponents());
         }
-        // These two write a line and have no flag.
-        icon.setData(DataComponentTypes.TOOLTIP_DISPLAY,
-                display.addHiddenComponents(DataComponentTypes.PROFILE, DataComponentTypes.OMINOUS_BOTTLE_AMPLIFIER));
+        // These write a line and have no flag - the song of a music disc on 1.21.7 only.
+        icon.setData(DataComponentTypes.TOOLTIP_DISPLAY, display.addHiddenComponents(
+                DataComponentTypes.PROFILE, DataComponentTypes.OMINOUS_BOTTLE_AMPLIFIER, DataComponentTypes.JUKEBOX_PLAYABLE));
         return icon;
     }
 }
