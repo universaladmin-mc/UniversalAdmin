@@ -5,9 +5,11 @@ import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import org.bukkit.GameRule;
 import org.bukkit.World;
 
 /**
@@ -27,7 +29,7 @@ import org.bukkit.World;
  * chased.
  */
 @SuppressWarnings({"deprecation", "removal"})
-public final class SetGameRuleAction implements Action<SetGameRuleInput, Void> {
+public final class SetGameRuleAction implements Action<SetGameRuleInput, WorldChange> {
 
     public static final ActionId ID = WorldActionIds.SET_GAME_RULE;
 
@@ -43,7 +45,7 @@ public final class SetGameRuleAction implements Action<SetGameRuleInput, Void> {
     }
 
     @Override
-    public CompletableFuture<ActionResult<Void>> execute(ActionContext context, SetGameRuleInput input) {
+    public CompletableFuture<ActionResult<WorldChange>> execute(ActionContext context, SetGameRuleInput input) {
         return WorldActionSupport.change(scheduler, input.worldName(), world -> {
             Optional<GameRuleChange> change = GameRuleChange.of(input.ruleName(), input.value());
             if (change.isEmpty() || world.getGameRuleValue(change.get().rule()) == null) {
@@ -52,13 +54,30 @@ public final class SetGameRuleAction implements Action<SetGameRuleInput, Void> {
             }
             String rule = change.get().rule();
             String value = change.get().value();
+            String before = world.getGameRuleValue(rule);
             if (value == null || !accepted(world, rule, value)) {
                 return ActionResult.failure(ActionResult.FailureReason.VALIDATION, MessageKey.of("worlds.action.invalid-gamerule-value"),
                         input.value(), rule);
             }
-            return ActionResult.success(null, MessageKey.of("worlds.result.gamerule-set"),
-                    world.getName(), rule, String.valueOf(world.getGameRuleValue(rule)));
+            String after = world.getGameRuleValue(rule);
+            return ActionResult.success(new WorldChange(world.getName(), rule, before, after),
+                    MessageKey.of("worlds.result.gamerule-set"), world.getName(), name(rule), readable(after), readable(before));
         });
+    }
+
+    /** What the game calls the rule, in the reader's language. */
+    private static Object name(String rule) {
+        GameRule<?> known = GameRule.getByName(rule);
+        return known == null ? rule : MessageService.markup("<lang_or:'" + known.translationKey() + "':'" + rule + "'>");
+    }
+
+    /** "on" and "off" in the reader's language instead of true and false; a number stays one. */
+    private static Object readable(String value) {
+        return switch (String.valueOf(value)) {
+            case "true" -> MessageKey.of("gui.on");
+            case "false" -> MessageKey.of("gui.off");
+            default -> String.valueOf(value);
+        };
     }
 
     /** A server that checks the range of a rule itself refuses by throwing. */

@@ -29,6 +29,9 @@ public final class GuiLayout {
     public static final int CONTENT_START_SLOT = 9;
     public static final int CONTENT_END_SLOT = 44;
 
+    /** The middle of the second content row - for the one item of a page that has nothing else to show. @since 2.5 */
+    public static final int CENTER_SLOT = 22;
+
     /** Row 5, the toolbar: paging in the middle. */
     public static final int PREVIOUS_PAGE_SLOT = 48;
     public static final int PAGE_INDICATOR_SLOT = 49;

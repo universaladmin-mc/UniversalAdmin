@@ -645,7 +645,7 @@ worlds:
     world-not-found: "<red>Diese Welt ist derzeit nicht geladen."
     actor-offline: "<red>Du musst online sein, um das zu tun."
     invalid-gamerule-value: "<red><white>{0}</white> ist kein gültiger Wert für <white>{1}</white>."
-    gamerule-name-required: "<red>Ein Gamerule-Name ist erforderlich."
+    gamerule-name-required: "<red>Bitte eine Spielregel angeben."
     unknown-gamerule: "<red>Diese Minecraft-Version hat keine Spielregel <white>{0}</white>."
     other-world: "<red>Du bist nicht in <white>{0}</white> - geh zuerst dorthin."
     spawn-refused: "<red>Der Spawn wurde nicht geändert - ein anderes Plugin oder der Server hat es verhindert."
@@ -660,8 +660,9 @@ worlds:
       world: "<aqua><bold>Welt"
       settings: "<green><bold>Einstellen"
       go: "<blue><bold>Hingehen"
+      border: "<green><bold>Weltgrenze"
     hint:
-      change: "<dark_gray>Klicken zum Ändern"
+      change: "<gray>Klicken zum Ändern"
     environment:
       normal: "Oberwelt"
       nether: "Nether"
@@ -680,7 +681,7 @@ worlds:
       environment: "Umgebung: {0}"
       players: "Spieler: {0}"
       chunks: "Geladene Chunks: {0}"
-      entities: "Entitäten: {0}"
+      entities: "Entities: {0}"
       difficulty: "Schwierigkeit: {0}"
       time: "Zeit: {0}"
       weather: "Wetter: {0}"
@@ -691,51 +692,72 @@ worlds:
       spawn: "Spawn"
       players: "Spieler"
       chunks: "Geladene Chunks"
-      entities: "Entitäten"
+      entities: "Entities"
       difficulty: "Schwierigkeit"
       time: "Zeit"
       weather: "Wetter"
-      border-size: "Grenzgröße"
+      border-size: "Weltgrenze"
+      spawn-lore: "<gray>Hier starten neue Spieler, und wer ohne Bett stirbt, kommt hierher zurück."
     buttons:
       teleport: "<light_purple>Zum Spawn teleportieren"
-      set-spawn: "<light_purple>Spawn setzen (mein Standort)"
-      set-time: "<aqua>Zeit setzen"
-      set-weather: "<aqua>Wetter setzen"
-      set-difficulty: "<red>Schwierigkeit setzen"
+      set-spawn: "<gold>Spawn hierher setzen"
+      set-time: "<dark_aqua>Uhrzeit stellen"
+      set-weather: "<dark_aqua>Wetter wählen"
+      set-difficulty: "<dark_red>Schwierigkeit wählen"
       border: "<yellow>Weltgrenze"
-      gamerules: "<gold>Gamerules"
+      gamerules: "<gold>Spielregeln"
+      set-spawn-lore: "<gray>Dorthin, wo du gerade stehst. Du wirst vorher gefragt."
+      set-spawn-elsewhere: "<gray>Dafür musst du in dieser Welt stehen."
+      gamerules-lore: "<gray>Inventar behalten, Creeper-Schäden, Tag und Nacht ..."
     prompt:
-      time: "Zeit in Ticks eingeben (0-24000)"
+      time: "Eigene Uhrzeit (optional), z. B. 14:30"
       border-x: "Mitte X"
       border-z: "Mitte Z"
       border-here: "Meine aktuelle Position nehmen"
       border-size-value: "Größe in Blöcken"
       border-transition: "Übergangszeit (Sekunden)"
       border-damage-amount: "Schaden pro Block außerhalb"
-      border-damage-buffer: "Sicherer Abstand außerhalb der Grenze (Blöcke)"
+      border-damage-buffer: "Ohne Schaden bis (Blöcke außerhalb)"
       border-warning-distance: "Warnabstand (Blöcke)"
       border-warning-time: "Warnzeit (Sekunden)"
       gamerule-value: "Neuen Wert eingeben"
+      time-now: "Gerade ist es {0} Uhr."
+      time-preset: "Tageszeit"
+      time-invalid: "<red><white>{0}</white> ist keine Uhrzeit. Bitte so eingeben: <white>14:30</white>, oder Ticks von 0 bis 24000."
+      submit: "<green>Ändern"
     border:
       title: "<gold>Weltgrenze - {0}"
-      center: "Zentrum"
+      center: "Mitte"
       size: "Größe"
-      damage-amount: "Schaden-Betrag"
-      damage-buffer: "Schaden-Puffer"
-      warning-distance: "Warn-Distanz"
-      warning-time: "Warn-Zeit (s)"
-      set-center: "<aqua>Zentrum setzen"
-      set-size: "<aqua>Größe setzen"
-      set-damage: "<red>Schaden setzen"
-      set-warning: "<yellow>Warnung setzen"
+      set-center: "<dark_aqua>Mitte der Weltgrenze"
+      set-size: "<dark_aqua>Größe der Weltgrenze"
+      set-damage: "<dark_red>Schaden außerhalb der Grenze"
+      set-warning: "<gold>Warnung vor der Grenze"
+      blocks: "{0} Blöcke"
+      damage: "Schaden"
+      damage-value: "{0} pro Block, ab {1} Blöcken außerhalb"
+      warning: "Warnung"
+      warning-value: "{0} Blöcke / {1} Sekunden vorher"
     gamerules:
-      title: "<gold>Gamerules - {0}"
+      title: "<gold>Spielregeln - {0}"
+    no-sky: "<gray>Hier gibt es keinen Tag und kein Wetter."
+    spawn:
+      title: "<dark_red>Spawn von {0} verlegen?"
+      now: "<gray>Jetzt: <white>{0}"
+      new: "<gray>Neu: <white>{0}</white> (dein Standort)"
+      effect: "<gray>Neue Spieler starten dann dort, und wer ohne Bett stirbt, kommt dorthin zurück."
+      confirm: "<gold>Hierher setzen"
+    time:
+      morning: "Morgen (06:00)"
+      noon: "Mittag (12:00)"
+      evening: "Abend (18:00)"
+      night: "Nacht (20:00)"
   result:
-    spawn-set: "<gray>Spawn von <white>{0}</white> gesetzt auf <aqua>{1}</aqua>."
+    spawn-set: "<gray>Spawn von <white>{0}</white> liegt jetzt bei <aqua>{1}</aqua> <dark_gray>(vorher {2})</dark_gray>."
     time-set: "<gray>Zeit in <white>{0}</white> auf <aqua>{1}</aqua> gesetzt <dark_gray>({2} Ticks)</dark_gray>."
     weather-set: "<gray>Wetter in <white>{0}</white> auf <aqua>{1}</aqua> gesetzt."
     difficulty-set: "<gray>Schwierigkeit von <white>{0}</white> auf <aqua>{1}</aqua> gesetzt."
-    gamerule-set: "<gray>Spielregel <white>{1}</white> in <white>{0}</white> ist jetzt <aqua>{2}</aqua>."
+    gamerule-set: "<white>{1}</white> <gray>in <white>{0}</white> ist jetzt <aqua>{2}</aqua> <dark_gray>(vorher {3})</dark_gray>."
     border-size: "<gray>Weltgrenze von <white>{0}</white> auf <aqua>{1}</aqua> Blöcke gesetzt."
     border-size-transition: "<gray>Weltgrenze von <white>{0}</white> wandert in <white>{2}</white> Sekunden auf <aqua>{1}</aqua> Blöcke."
     border-center: "<gray>Weltgrenze von <white>{0}</white> jetzt mittig auf <aqua>X {1} Z {2}</aqua>."
@@ -1204,7 +1226,7 @@ audit:
         title: "Schwierigkeit"
         text: "{0} hat die Schwierigkeit von {2} auf {3} gestellt"
       worlds-gamerule-set:
-        title: "Gamerule"
+        title: "Spielregel"
         text: "{0} hat {3} in {2} auf {4} gesetzt"
       worlds-spawn-set:
         title: "Spawn gesetzt"
@@ -1277,7 +1299,11 @@ gui:
     menu: "<gold>UniversalAdmin</gold> <gray>- <click:run_command:'/admin'><hover:show_text:'<gray>Menü öffnen'><white><u>/admin</u></white></hover></click> öffnet das Menü: Spieler, Moderation, Server, Welten, Einstellungen und dein eigener Status."
     language: "<gray>Dein Spiel ist auf Deutsch. <click:run_command:''/admin settings set general.language {0}''><hover:show_text:''<gray>general.language: {0}''><green>[UniversalAdmin auf Deutsch umstellen]</green></hover></click>"
   hint:
-    open: "<dark_gray>Klicken zum Öffnen"
+    open: "<gray>Klicken zum Öffnen"
+    switch-on: "<gray>Klicken zum Einschalten"
+    switch-off: "<gray>Klicken zum Ausschalten"
+    choose: "<gray>Klicken zum Auswählen"
+    current: "<green>So ist es gerade"
   home: "<gold>Hauptmenü"
   back: "<gray>« Zurück"
   close: "<red>Schließen"
@@ -1286,10 +1312,10 @@ gui:
   previous-page: "<gray>« Vorherige Seite"
   page-indicator: "<gray>Seite {0}/{1}"
   loading: "<yellow>Lädt..."
-  empty: "<white>Hier ist nichts."
+  empty: "<white>Hier ist nichts"
   error: "<red>Etwas ist schiefgelaufen. Klicke auf Aktualisieren, um es erneut zu versuchen."
   confirm: "<green>Bestätigen"
-  cancel: "<red>Abbrechen"
+  cancel: "<white>Abbrechen"
   main-menu:
     status:
       players: "<green>{0} online"
@@ -1324,6 +1350,11 @@ gui:
     label: "Suchbegriff eingeben"
     submit: "<green>Suchen"
     cancel: "<red>Abbrechen"
+  "on": "<green>an</green>"
+  "off": "<gray>aus</gray>"
+  undo:
+    button: "<yellow>[Rückgängig]"
+    hint: "<gray>Klicken, um es zurückzunehmen"
 
 error:
   no-permission: "<red>Du hast keine Berechtigung dafür."
@@ -1766,6 +1797,7 @@ settings:
       enabled:
         name: "Audit-Log"
         description: "Aufzeichnen, wer was gemacht hat."
+        warning-off: "Ab dann kann niemand mehr nachsehen, wer was gemacht hat. Was schon aufgezeichnet ist, bleibt."
       retention-days:
         name: "Audit-Log behalten"
         description: "Tage, die das Audit-Log behält. 0: für immer."
@@ -2028,6 +2060,7 @@ settings:
       type:
         name: "Datenbank"
         description: "sqlite (eine Datei, nichts einzurichten) oder mysql (auch MariaDB, nötig fürs Netzwerk)."
+        warning: "Braucht einen eingerichteten MySQL- oder MariaDB-Server. Die andere Datenbank fängt leer an: Bans, Notizen, Meldungen und alles andere werden nicht mitgenommen."
       username:
         name: "Datenbank-Benutzer"
         description: "Der Benutzer, mit dem sich UniversalAdmin anmeldet."
@@ -2155,40 +2188,40 @@ settings:
     modules:
       audit:
         name: "Modul: Audit-Log"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie kann niemand das Protokoll ansehen. Geschrieben wird es weiter."
       backups:
         name: "Modul: Inventar-Sicherungen"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie werden keine Inventare aufgehoben, und verlorene Items lassen sich nicht zurückgeben."
       chat:
         name: "Modul: Chat"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie gibt es keinen Team-Chat, keine Chatsperre, keinen Langsam-Modus und keinen Chatschutz."
       moderation:
         name: "Modul: Moderation"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie kann niemand bestraft werden, und bestehende Bans und Mutes gelten nicht mehr. Auch Vanish, Staff-Modus und Godmode fehlen dann."
       nick:
         name: "Modul: Nick"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie kann niemand unter einem anderen Namen spielen."
       performance:
         name: "Modul: Performance"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie gibt es keine Werte zu TPS und Arbeitsspeicher, keine Warnungen fürs Team und kein Aufräumen von Entities."
       players:
         name: "Modul: Spieler"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie gibt es keine Spielerlisten und keine Profile: kein Teleportieren, kein Heilen, kein Blick ins Inventar."
       reports:
         name: "Modul: Meldungen"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie können Spieler niemanden melden."
       server:
         name: "Modul: Server"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie gibt es keine Wartung, keinen Neustart aus dem Menü und keine Nachricht an alle."
       settings:
         name: "Modul: Einstellungen"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Dieses Menü und /admin settings. Lässt sich nur in der config.yml ausschalten."
       whitelist:
         name: "Modul: Whitelist"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie hat das Menü keine Whitelist, und befristete Einträge laufen nicht mehr ab. Die Whitelist selbst gilt weiter."
       worlds:
         name: "Modul: Welten"
-        description: "Das Modul ein- oder ausschalten (gilt nach einem Neustart)."
+        description: "Ohne sie gibt es keine Seiten für Welten, Spielregeln und die Weltgrenze."
     network:
       enabled:
         name: "Netzwerk"
@@ -2310,6 +2343,7 @@ settings:
     sensitive: "<red><white>{0}</white> kann nur in der config.yml geändert werden."
     invalid: "<red>Ungültiger Wert für <white>{0}</white>: {1}"
     not-saved: "<red><white>{0}</white> wurde nicht geändert: {1}"
+    locks-out: "<red>Ohne die Einstellungen könntest du sie von hier aus nicht wieder einschalten. Wenn du es wirklich willst: <white>{0}</white> in der config.yml ändern."
   gui:
     home:
       title: "<gold><bold>Einstellungen"
@@ -2334,6 +2368,11 @@ settings:
     reset:
       title: "<yellow>Auf Standard zurücksetzen?"
       body: "<gray><white>{0}</white> auf <white>{1}</white> zurücksetzen?"
+    warning:
+      "off": "<dark_red>Ausschalten: {0}?"
+      change: "<dark_red>{0}: {1}?"
+      confirm: "<gold>Ändern"
+      confirm-off: "<gold>Ausschalten"
   changed-restart: "<gray>Einstellung <white>{0}</white> gespeichert: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua> <yellow>- wirkt nach dem nächsten Neustart."
 
 reports:
@@ -2978,3 +3017,6 @@ network:
     profile:
       on-server: "<light_purple>Online auf {0}"
       click: "<gray>Klick: zu <white>{0}</white> auf diesen Server teleportieren"
+format:
+  date: "dd.MM.yyyy"
+  date-time: "dd.MM.yyyy HH:mm"

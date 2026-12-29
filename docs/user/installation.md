@@ -44,7 +44,8 @@ Optional:
 
 - MySQL/MariaDB instead of SQLite: [database.md](database.md).
 - German texts: `general.language: de_DE` (in-game: `/admin` → Settings →
-  general), then `/admin reload`.
+  general) - it counts at once. After a change in the
+  file itself, run `/admin reload`.
 - Discord logging: install the official extension, see
   [docs/extensions/discord.md](../extensions/discord.md).
 - A proxy network: [network.md](network.md).

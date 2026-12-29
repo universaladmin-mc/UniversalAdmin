@@ -99,6 +99,30 @@ public record GuiItem(ItemStack itemStack) {
         return new GuiItem(stack);
     }
 
+    /**
+     * This item with the glint of an enchanted one, or without it - what is
+     * switched on or selected right now.
+     *
+     * @since 2.5
+     */
+    public GuiItem glint(boolean glint) {
+        ItemStack stack = itemStack.clone();
+        stack.editMeta(meta -> meta.setEnchantmentGlintOverride(glint));
+        return new GuiItem(stack);
+    }
+
+    /**
+     * This item as a stack of {@code amount} - a number that can be read
+     * without pointing at it. Kept between 1 and the most the item stacks to.
+     *
+     * @since 2.5
+     */
+    public GuiItem amount(int amount) {
+        ItemStack stack = itemStack.clone();
+        stack.setAmount(Math.max(1, Math.min(stack.getMaxStackSize(), amount)));
+        return new GuiItem(stack);
+    }
+
     // Vanilla renders custom names and lore italic, lore in dark purple and
     // some names in their item's rarity colour (yellow, aqua). Plain menu text
     // should never inherit any of that: names default to white, lore to

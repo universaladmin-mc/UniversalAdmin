@@ -648,7 +648,7 @@ worlds:
     world-not-found: "<red>That world is not currently loaded."
     actor-offline: "<red>You must be online to do that."
     invalid-gamerule-value: "<red><white>{0}</white> is not a valid value for <white>{1}</white>."
-    gamerule-name-required: "<red>A gamerule name is required."
+    gamerule-name-required: "<red>Please name a game rule."
     unknown-gamerule: "<red>This Minecraft version has no game rule <white>{0}</white>."
     other-world: "<red>You are not in <white>{0}</white> - go there first."
     spawn-refused: "<red>The spawn was not changed - another plugin or the server refused it."
@@ -663,8 +663,9 @@ worlds:
       world: "<aqua><bold>World"
       settings: "<green><bold>Settings"
       go: "<blue><bold>Go there"
+      border: "<green><bold>World border"
     hint:
-      change: "<dark_gray>Click to change"
+      change: "<gray>Click to change"
     environment:
       normal: "Overworld"
       nether: "Nether"
@@ -698,47 +699,68 @@ worlds:
       difficulty: "Difficulty"
       time: "Time"
       weather: "Weather"
-      border-size: "Border Size"
+      border-size: "World border"
+      spawn-lore: "<gray>New players start here, and whoever dies without a bed comes back here."
     buttons:
       teleport: "<light_purple>Teleport to Spawn"
-      set-spawn: "<light_purple>Set Spawn (my location)"
-      set-time: "<aqua>Set Time"
-      set-weather: "<aqua>Set Weather"
-      set-difficulty: "<red>Set Difficulty"
+      set-spawn: "<gold>Move the spawn here"
+      set-time: "<dark_aqua>Set the time"
+      set-weather: "<dark_aqua>Choose the weather"
+      set-difficulty: "<dark_red>Choose the difficulty"
       border: "<yellow>World Border"
-      gamerules: "<gold>Gamerules"
+      gamerules: "<gold>Game rules"
+      set-spawn-lore: "<gray>To where you are standing right now. You are asked first."
+      set-spawn-elsewhere: "<gray>You have to stand in this world."
+      gamerules-lore: "<gray>Keep the inventory, creeper damage, day and night ..."
     prompt:
-      time: "Enter a time in ticks (0-24000)"
-      border-x: "Center X"
-      border-z: "Center Z"
+      time: "Own time (optional), e.g. 14:30"
+      border-x: "Centre X"
+      border-z: "Centre Z"
       border-here: "Use my current position"
       border-size-value: "Size in blocks"
       border-transition: "Transition time (seconds)"
       border-damage-amount: "Damage per block outside"
-      border-damage-buffer: "Safe distance outside the border (blocks)"
+      border-damage-buffer: "No damage up to (blocks outside)"
       border-warning-distance: "Warning distance (blocks)"
       border-warning-time: "Warning time (seconds)"
       gamerule-value: "Enter the new value"
+      time-now: "It is {0} now."
+      time-preset: "Time of day"
+      time-invalid: "<red><white>{0}</white> is not a time. Please enter one like <white>14:30</white>, or ticks from 0 to 24000."
+      submit: "<green>Change"
     border:
-      title: "<gold>World Border - {0}"
-      center: "Center"
+      title: "<gold>World border - {0}"
+      center: "Centre"
       size: "Size"
-      damage-amount: "Damage Amount"
-      damage-buffer: "Damage Buffer"
-      warning-distance: "Warning Distance"
-      warning-time: "Warning Time (s)"
-      set-center: "<aqua>Set Center"
-      set-size: "<aqua>Set Size"
-      set-damage: "<red>Set Damage"
-      set-warning: "<yellow>Set Warning"
+      set-center: "<dark_aqua>Centre of the border"
+      set-size: "<dark_aqua>Size of the border"
+      set-damage: "<dark_red>Damage outside the border"
+      set-warning: "<gold>Warning before the border"
+      blocks: "{0} blocks"
+      damage: "Damage"
+      damage-value: "{0} per block, from {1} blocks outside"
+      warning: "Warning"
+      warning-value: "{0} blocks / {1} seconds ahead"
     gamerules:
-      title: "<gold>Gamerules - {0}"
+      title: "<gold>Game rules - {0}"
+    no-sky: "<gray>There is no day and no weather here."
+    spawn:
+      title: "<dark_red>Move the spawn of {0}?"
+      now: "<gray>Now: <white>{0}"
+      new: "<gray>New: <white>{0}</white> (where you are standing)"
+      effect: "<gray>New players start there, and whoever dies without a bed comes back there."
+      confirm: "<gold>Move it here"
+    time:
+      morning: "Morning (06:00)"
+      noon: "Noon (12:00)"
+      evening: "Evening (18:00)"
+      night: "Night (20:00)"
   result:
-    spawn-set: "<gray>Spawn of <white>{0}</white> set to <aqua>{1}</aqua>."
+    spawn-set: "<gray>Spawn of <white>{0}</white> moved to <aqua>{1}</aqua> <dark_gray>(was {2})</dark_gray>."
     time-set: "<gray>Time in <white>{0}</white> set to <aqua>{1}</aqua> <dark_gray>({2} ticks)</dark_gray>."
     weather-set: "<gray>Weather in <white>{0}</white> set to <aqua>{1}</aqua>."
     difficulty-set: "<gray>Difficulty of <white>{0}</white> set to <aqua>{1}</aqua>."
-    gamerule-set: "<gray>Game rule <white>{1}</white> in <white>{0}</white> is now <aqua>{2}</aqua>."
+    gamerule-set: "<white>{1}</white> <gray>in <white>{0}</white> is now <aqua>{2}</aqua> <dark_gray>(was {3})</dark_gray>."
     border-size: "<gray>World border of <white>{0}</white> set to <aqua>{1}</aqua> blocks."
     border-size-transition: "<gray>World border of <white>{0}</white> moves to <aqua>{1}</aqua> blocks over <white>{2}</white> seconds."
     border-center: "<gray>World border of <white>{0}</white> now centred on <aqua>X {1} Z {2}</aqua>."
@@ -1207,7 +1229,7 @@ audit:
         title: "Difficulty"
         text: "{0} set the difficulty of {2} to {3}"
       worlds-gamerule-set:
-        title: "Gamerule"
+        title: "Game rule"
         text: "{0} set {3} in {2} to {4}"
       worlds-spawn-set:
         title: "Spawn set"
@@ -1280,7 +1302,11 @@ gui:
     menu: "<gold>UniversalAdmin</gold> <gray>- <click:run_command:'/admin'><hover:show_text:'<gray>Open the menu'><white><u>/admin</u></white></hover></click> opens the menu: players, moderation, server, worlds, settings and your own status."
     language: "<gray>Your game is in English. <click:run_command:''/admin settings set general.language {0}''><hover:show_text:''<gray>general.language: {0}''><green>[Switch UniversalAdmin to English]</green></hover></click>"
   hint:
-    open: "<dark_gray>Click to open"
+    open: "<gray>Click to open"
+    switch-on: "<gray>Click to switch on"
+    switch-off: "<gray>Click to switch off"
+    choose: "<gray>Click to choose"
+    current: "<green>This is how it is now"
   home: "<gold>Main menu"
   back: "<gray>« Back"
   close: "<red>Close"
@@ -1289,10 +1315,10 @@ gui:
   previous-page: "<gray>« Previous Page"
   page-indicator: "<gray>Page {0}/{1}"
   loading: "<yellow>Loading..."
-  empty: "<white>Nothing here."
+  empty: "<white>Nothing here"
   error: "<red>Something went wrong. Click Refresh to try again."
   confirm: "<green>Confirm"
-  cancel: "<red>Cancel"
+  cancel: "<white>Cancel"
   main-menu:
     status:
       players: "<green>{0} online"
@@ -1327,6 +1353,11 @@ gui:
     label: "Type your search query"
     submit: "<green>Search"
     cancel: "<red>Cancel"
+  "on": "<green>on</green>"
+  "off": "<gray>off</gray>"
+  undo:
+    button: "<yellow>[Undo]"
+    hint: "<gray>Click to take it back"
 
 error:
   no-permission: "<red>You do not have permission to do that."
@@ -1769,6 +1800,7 @@ settings:
       enabled:
         name: "Audit log"
         description: "Record who did what."
+        warning-off: "From then on nobody can look up who did what. What is recorded already stays."
       retention-days:
         name: "Keep audit log for"
         description: "Days of audit log to keep. 0: forever."
@@ -2031,6 +2063,7 @@ settings:
       type:
         name: "Database"
         description: "sqlite (a file, nothing to set up) or mysql (also MariaDB, needed for networks)."
+        warning: "Needs a MySQL or MariaDB server that is set up. The other database starts empty: bans, notes, reports and everything else are not taken along."
       username:
         name: "Database user"
         description: "The user UniversalAdmin logs in with."
@@ -2158,40 +2191,40 @@ settings:
     modules:
       audit:
         name: "Module: Audit log"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it the audit log cannot be looked at. It is still written."
       backups:
         name: "Module: Inventory backups"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it no inventories are kept, and lost items cannot be given back."
       chat:
         name: "Module: Chat"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it there is no staff chat, no chat lock, no slow mode and no chat protection."
       moderation:
         name: "Module: Moderation"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it nobody can be punished, and existing bans and mutes no longer count. Vanish, staff mode and godmode are gone, too."
       nick:
         name: "Module: Nick"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it nobody can play under another name."
       performance:
         name: "Module: Performance"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it there are no values for TPS and memory, no warnings for staff and no clearing of entities."
       players:
         name: "Module: Players"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it there are no player lists and no profiles: no teleporting, no healing, no look into inventories."
       reports:
         name: "Module: Reports"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it players cannot report anyone."
       server:
         name: "Module: Server"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it there is no maintenance, no restart from the menu and no message to everyone."
       settings:
         name: "Module: Settings"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "This menu and /admin settings. Can only be switched off in config.yml."
       whitelist:
         name: "Module: Whitelist"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it the menu has no whitelist, and entries with an end no longer end. The whitelist itself goes on."
       worlds:
         name: "Module: Worlds"
-        description: "Switch the module on or off (takes effect after a restart)."
+        description: "Without it there are no pages for worlds, game rules and the world border."
     network:
       enabled:
         name: "Network"
@@ -2313,6 +2346,7 @@ settings:
     sensitive: "<red><white>{0}</white> can only be changed in config.yml."
     invalid: "<red>Invalid value for <white>{0}</white>: {1}"
     not-saved: "<red><white>{0}</white> was not changed: {1}"
+    locks-out: "<red>Without the settings you could not switch them on again from here. Set <white>{0}</white> in config.yml if you really mean it."
   gui:
     home:
       title: "<gold><bold>Settings"
@@ -2337,6 +2371,11 @@ settings:
     reset:
       title: "<yellow>Reset to default?"
       body: "<gray>Reset <white>{0}</white> to <white>{1}</white>?"
+    warning:
+      "off": "<dark_red>Switch off: {0}?"
+      change: "<dark_red>{0}: {1}?"
+      confirm: "<gold>Change it"
+      confirm-off: "<gold>Switch off"
   changed-restart: "<gray>Setting <white>{0}</white> saved: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua> <yellow>- takes effect after the next restart."
 
 reports:
@@ -2981,3 +3020,6 @@ network:
     profile:
       on-server: "<light_purple>Online on {0}"
       click: "<gray>Click: teleport to <white>{0}</white> on that server"
+format:
+  date: "yyyy-MM-dd"
+  date-time: "yyyy-MM-dd HH:mm"

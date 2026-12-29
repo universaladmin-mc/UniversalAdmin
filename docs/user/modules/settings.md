@@ -15,6 +15,18 @@ section every setting shows its current value, default and description:
   (lists are comma-separated: `30m, 1h, 1d`).
 - **Right-click** resets a setting to its default.
 
+Three changes ask first and say what they mean: **another database** (it
+starts empty, nothing is taken along), **switching the audit log off** and
+**switching a feature off** (the question says what is gone then). The
+settings themselves cannot be switched off in the game, neither here nor with
+the command - there would be no way back; `modules.settings` in `config.yml`
+does it.
+
+Two entries of `config.yml` are not in the menu because changing them there
+would do nothing: `maintenance.enabled` is only what a fresh installation
+starts with (maintenance is switched on the Server page), and `web.enabled`
+is reserved.
+
 Invalid input is rejected with the reason ("must be between 1 and 100") -
 nothing is written then.
 
