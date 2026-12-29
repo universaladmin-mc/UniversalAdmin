@@ -47,7 +47,8 @@ Each is checked against its published checksum and kept in `.server/cache/`:
 Running the tests accepts the [Minecraft EULA](https://aka.ms/MinecraftEULA)
 for these servers. They listen on 127.0.0.1 only and run in offline mode;
 their web requests (Mojang included) go nowhere, usage statistics and update
-checks are off.
+checks are off. Only `updates` has a GitHub: one of its own on this machine,
+with releases the test makes up ([`lib/github.mjs`](lib/github.mjs)).
 They stop with the run, also when it is interrupted.
 
 `.server/run/<file>/` is the folder of each server and stays until the next
@@ -56,7 +57,7 @@ run - `console.log` in there is the whole console. One run at a time.
 ## Not covered
 
 - Network mode: several servers, MySQL/MariaDB, the Velocity plugin.
-- The extensions.
+- The extensions. `updates` installs and updates one that does nothing.
 - Online mode and what needs Mojang's servers: skins, looking up players who
   never joined.
 - What a client looks like. The tests read what is sent to it: names and

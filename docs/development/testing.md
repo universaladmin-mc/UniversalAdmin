@@ -166,6 +166,9 @@ suite('kick', ({ server, scenario }) => {
   `menu.find(...)` - never for a fixed time.
 - **Clicking** goes by the text: `menu.click(...)` in a menu,
   `player.clickText(...)` in the chat.
+- **Releases on GitHub** are made up by the scenario: `new GitHub()` from
+  [`lib/github.mjs`](../../e2e/lib/github.mjs) answers in its place for a server
+  that gets it as `{ github }`. Nothing else is reachable from a test server.
 - **Names of their own**: players leave after each scenario, but what is in
   the database stays.
 - **The chat protection is on**, as on every new server: a sixth message
