@@ -111,6 +111,24 @@ class RealLangFilesTest {
         assertTrue(offenders.isEmpty(), () -> "Templates with {n} parameters must write apostrophes as '': " + offenders);
     }
 
+    /** In the main menu a row says what is in it: "Server" beside a button "Server" says it twice. */
+    @Test
+    void noRowOfTheMainMenuIsCalledLikeAButtonInIt() throws IOException {
+        Pattern tag = Pattern.compile("<[^>]*>");
+        for (String fileName : List.of("en_US.yml", "de_DE.yml")) {
+            YamlConfiguration config = loadRealLangFile(fileName);
+            Set<String> rows = new LinkedHashSet<>();
+            for (String group : config.getConfigurationSection("gui.main-menu.group").getKeys(false)) {
+                rows.add(tag.matcher(config.getString("gui.main-menu.group." + group)).replaceAll(""));
+            }
+            assertTrue(rows.size() >= 3, () -> "Looked in the wrong place: " + rows);
+            for (String module : config.getConfigurationSection("menu.core").getKeys(false)) {
+                String name = tag.matcher(config.getString("menu.core." + module + ".name", "")).replaceAll("");
+                assertTrue(!rows.contains(name), () -> fileName + ": a row and the module " + module + " are both called " + name);
+            }
+        }
+    }
+
     private void checkForRegressionRisk(String fileName) throws IOException {
         Path source = Path.of("src/main/resources/lang", fileName);
         assertTrue(Files.exists(source), () -> source + " not found - run from the project root");

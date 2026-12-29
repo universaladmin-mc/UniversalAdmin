@@ -37,7 +37,8 @@ export function suite (name, options, define) {
     before(async () => { if (start) await server.start() }, { timeout: 240_000 })
     after(() => server.stop(), { timeout: 120_000 })
 
-    const scenario = (title, run) => test(title, { timeout: SCENARIO_TIMEOUT }, () => play(server, run))
+    /** `times`: how many times the usual limit it may take. */
+    const scenario = (title, run, { times = 1 } = {}) => test(title, { timeout: times * SCENARIO_TIMEOUT }, () => play(server, run))
 
     /**
      * A scenario that fails because of a bug that is known and not fixed yet. It runs and is
