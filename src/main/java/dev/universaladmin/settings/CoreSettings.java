@@ -39,6 +39,7 @@ public final class CoreSettings {
     public static final SettingKey<Boolean> GUI_STATUS_LINE = SettingKey.of("core", "gui.status-line");
 
     public static final SettingKey<Boolean> AUDIT_ENABLED = SettingKey.of("core", "audit.enabled");
+    public static final SettingKey<Boolean> AUDIT_STAFF_COMMANDS = SettingKey.of("core", "audit.staff-commands");
     public static final SettingKey<Integer> AUDIT_RETENTION_DAYS = SettingKey.of("core", "audit.retention-days");
 
     public static final SettingKey<Boolean> MODULE_PLAYERS_ENABLED = SettingKey.of("core", "modules.players");
@@ -102,6 +103,9 @@ public final class CoreSettings {
 
         registry.register(SettingDefinition.builder(AUDIT_ENABLED, SettingTypes.BOOLEAN, true)
                 .description("Whether AuditService actually records events.")
+                .build());
+        registry.register(SettingDefinition.builder(AUDIT_STAFF_COMMANDS, SettingTypes.BOOLEAN, true)
+                .description("Also record commands like /op, /give, /gamemode, /lp and /stop when staff types them.")
                 .build());
         registry.register(SettingDefinition.builder(AUDIT_RETENTION_DAYS, SettingTypes.INTEGER, 0)
                 .description("How many days of audit history to keep; 0 = unlimited (never deleted).")

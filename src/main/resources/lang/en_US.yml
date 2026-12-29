@@ -1273,6 +1273,9 @@ audit:
       worlds-weather-set:
         title: "Weather"
         text: "{0} set the weather in {2} to {3}"
+      staff-command:
+        title: "Command {3}"
+        text: "{0} used {2}"
   gui:
     row:
       entry: "<aqua><bold>Entry"
@@ -1867,6 +1870,8 @@ menu:
     network:
       name: "<dark_aqua>Network"
       description: "<gray>All servers, who is where, sending players over."
+    commands:
+      name: "<white>Commands of the team"
 
 settings:
   entry:
@@ -1878,6 +1883,9 @@ settings:
       retention-days:
         name: "Days in the audit log"
         description: "Older entries are deleted. 0: nothing is ever deleted."
+      staff-commands:
+        name: "Record commands of the team"
+        description: "Also what the team types itself, such as /op, /give, /gamemode, /lp or /stop. Passwords are never recorded."
     backups:
       interval:
         name: "Regular backups"

@@ -35,24 +35,29 @@ public final class AuditTexts {
     /** With "on" or "off" behind it if the action was a switch and the entry knows which way it went. */
     public static Component title(MessageService messages, AuditEvent event) {
         MessageKey key = MessageKey.of(base(event) + ".title");
-        Component title = messages.has(key) ? ComponentMessages.render(messages.get(key)) : Component.text(event.type().toString());
+        Component title = !messages.has(key) ? Component.text(event.type().toString())
+                : PLACEHOLDER.matcher(messages.get(key)).find() ? filled(messages, key, event).orElseGet(() -> Component.text(event.type().toString()))
+                : ComponentMessages.render(messages.get(key));
         return switched(messages, event).isPresent() ? GuiSwitch.name(messages, "on".equals(state(event)), title) : title;
     }
 
     public static Component sentence(MessageService messages, AuditEvent event) {
         MessageKey key = switched(messages, event).orElseGet(() -> MessageKey.of(base(event) + ".text"));
-        if (messages.has(key)) {
-            List<Object> args = new ArrayList<>();
-            args.add(event.actor().displayName());
-            args.add(event.target() == null ? null : event.target().displayName());
-            for (int i = 0; event.metadata().containsKey(ActionExecutor.AUDIT_ARG_PREFIX + i); i++) {
-                args.add(arg(messages, event, String.valueOf(event.metadata().get(ActionExecutor.AUDIT_ARG_PREFIX + i))));
-            }
-            if (fits(messages.get(key), args)) {
-                return ComponentMessages.render(messages.get(key, args.toArray()));
-            }
+        return filled(messages, key, event).orElseGet(() -> Component.text(event.actor().displayName() + ": " + event.summary()));
+    }
+
+    /** The text with who, whom and the entry's values in it - empty if there is no such text or a value is missing. */
+    private static Optional<Component> filled(MessageService messages, MessageKey key, AuditEvent event) {
+        if (!messages.has(key)) {
+            return Optional.empty();
         }
-        return Component.text(event.actor().displayName() + ": " + event.summary());
+        List<Object> args = new ArrayList<>();
+        args.add(event.actor().displayName());
+        args.add(event.target() == null ? null : event.target().displayName());
+        for (int i = 0; event.metadata().containsKey(ActionExecutor.AUDIT_ARG_PREFIX + i); i++) {
+            args.add(arg(messages, event, String.valueOf(event.metadata().get(ActionExecutor.AUDIT_ARG_PREFIX + i))));
+        }
+        return fits(messages.get(key), args) ? Optional.of(ComponentMessages.render(messages.get(key, args.toArray()))) : Optional.empty();
     }
 
     /** The sentence that says which way it was switched: {@code .text-on} or {@code .text-off}. */

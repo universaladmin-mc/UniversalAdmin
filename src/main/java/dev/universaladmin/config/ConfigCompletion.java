@@ -39,7 +39,12 @@ public final class ConfigCompletion {
             new UpdateValue("chat.protection.enabled", false, "modules.chat",
                     "New: chat protection against advertising, blocked words, spam and shouting. It is switched OFF, so your chat works "
                             + "as before.",
-                    "To switch it on: /admin filter on, or /admin -> Chat -> Chat protection."));
+                    "To switch it on: /admin filter on, or /admin -> Chat -> Chat protection."),
+            // Nothing players notice, but the team should hear from its owner that its commands are written down.
+            new UpdateValue("audit.staff-commands", false, "audit.enabled",
+                    "New: the audit log can also record commands like /op, /give, /gamemode and /lp when somebody of the team types them. "
+                            + "It is switched OFF.",
+                    "To switch it on: /admin settings set audit.staff-commands true, or /admin -> Settings -> Audit log."));
 
     private ConfigCompletion() {
     }

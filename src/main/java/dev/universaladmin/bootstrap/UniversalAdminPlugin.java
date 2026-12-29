@@ -7,6 +7,7 @@ import dev.universaladmin.audit.AuditSchemaMigration;
 import dev.universaladmin.audit.AuditSchemaMigrationV2;
 import dev.universaladmin.audit.AuditService;
 import dev.universaladmin.audit.DefaultAuditService;
+import dev.universaladmin.audit.StaffCommandListener;
 import dev.universaladmin.audit.jdbc.JdbcAuditEventRepository;
 import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.command.CommandRegistry;
@@ -238,6 +239,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                 new StatusLine(getServer(), platform.statusToggles(), platform.settings(), platform.messages(), getLogger()), 20L, 20L);
         getServer().getScheduler().runTaskTimer(this, new LiveRefresh(getServer(), getLogger()), 20L, 20L);
         getServer().getPluginManager().registerEvents(new StaffWelcome(this, platform.messages(), platform.settings()), this);
+        getServer().getPluginManager().registerEvents(new StaffCommandListener(platform.auditService(), platform.settings()), this);
         startTelemetry(platform);
         startUpdateChecks(platform);
         logStartupSummary(platform);

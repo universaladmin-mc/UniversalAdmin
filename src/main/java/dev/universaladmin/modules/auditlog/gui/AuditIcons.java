@@ -2,6 +2,7 @@ package dev.universaladmin.modules.auditlog.gui;
 
 import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.audit.AuditEvent;
+import dev.universaladmin.audit.StaffCommandListener;
 import dev.universaladmin.gui.GuiItem;
 import java.util.List;
 import java.util.UUID;
@@ -35,9 +36,6 @@ final class AuditIcons {
         if (type.startsWith("chat.protection")) {
             return Material.SHIELD;
         }
-        if (type.startsWith("staff.command")) {
-            return Material.COMMAND_BLOCK;
-        }
         if (type.startsWith("update.")) {
             return Material.EXPERIENCE_BOTTLE;
         }
@@ -59,6 +57,7 @@ final class AuditIcons {
             case "performance" -> Material.CLOCK;
             case "network" -> Material.ENDER_EYE;
             case "settings" -> Material.COMPARATOR;
+            case StaffCommandListener.MODULE -> Material.COMMAND_BLOCK;
             default -> Material.WRITABLE_BOOK;
         };
     }

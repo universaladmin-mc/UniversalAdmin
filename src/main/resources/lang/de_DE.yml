@@ -1270,6 +1270,9 @@ audit:
       worlds-weather-set:
         title: "Wetter"
         text: "{0} hat das Wetter in {2} auf {3} gestellt"
+      staff-command:
+        title: "Befehl {3}"
+        text: "{0} hat {2} benutzt"
   gui:
     row:
       entry: "<aqua><bold>Eintrag"
@@ -1782,7 +1785,7 @@ commands:
     entry: "<hover:show_text:\"{2}\"><dark_gray>{0}</dark_gray> <gray>{3}"
     entry-failed: "<hover:show_text:\"{2}\"><dark_gray>{0}</dark_gray> <red>(fehlgeschlagen)</red> <gray>{3}"
     more: "<gray>Weiter: <white>/{0} {1}{2}"
-    empty: "<gray>Keine Audit-Einträge gefunden."
+    empty: "<gray>Im Protokoll steht dazu nichts."
   network:
     usage: "[server]"
     description: "Listet alle Server des Netzwerks oder die Spieler auf einem."
@@ -1864,6 +1867,8 @@ menu:
     network:
       name: "<dark_aqua>Netzwerk"
       description: "<gray>Alle Server, wer wo ist, Spieler verschicken."
+    commands:
+      name: "<white>Befehle des Teams"
 
 settings:
   entry:
@@ -1875,6 +1880,9 @@ settings:
       retention-days:
         name: "Tage im Protokoll"
         description: "Ältere Einträge werden gelöscht. 0: Es wird nie etwas gelöscht."
+      staff-commands:
+        name: "Befehle des Teams aufzeichnen"
+        description: "Auch was das Team selbst eintippt, etwa /op, /give, /gamemode, /lp oder /stop. Passwörter landen nie darin."
     backups:
       interval:
         name: "Regelmäßige Sicherungen"

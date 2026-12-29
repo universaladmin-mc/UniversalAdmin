@@ -40,6 +40,29 @@ read-only action can opt out of auditing successes entirely via
 `.notAudited()` (see `GetPlayerProfileAction`'s registration) so routine
 lookups don't fill the log with noise.
 
+## Commands of the team
+
+With `audit.staff-commands: true` the log also has commands of the game and of
+other plugins, when somebody of the team (`universaladmin.menu`) types them:
+
+- operators and permissions: `/op`, `/deop`, `/lp` (LuckPerms)
+- things and abilities: `/give`, `/item`, `/enchant`, `/loot`, `/effect`,
+  `/attribute`, `/clear`, `/xp`, `/gamemode`, `/defaultgamemode`, `/kill`
+- the server: `/stop`, `/restart`, `/reload`
+- the game's own `/minecraft:ban`, `:kick`, `:pardon`, `:whitelist` -
+  UniversalAdmin's commands are actions and in the log anyway
+
+`/minecraft:op` and `/execute ... run op` count as well. What is left out on
+purpose: `/setblock` and `/fill` (whoever builds with them would fill the log),
+command blocks, the console, and everything that may contain a password -
+`/login`, `/register`, `/changepassword` and the like never get into the log. A command
+somebody has no right to use is not recorded either: nothing happened. Of a
+long command the first 200 characters are kept.
+
+The option is on for new servers. A server that is updated gets it switched
+off, with a line in the console: tell your team before you switch it on. In
+the log's filter these entries are the area "Commands of the team".
+
 ## Metadata
 
 `metadata` is a flat `Map<String, Object>` of `String`/`Number`/`Boolean`/

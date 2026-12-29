@@ -2,6 +2,7 @@ package dev.universaladmin.modules.auditlog.gui;
 
 import dev.universaladmin.action.ActionDefinition;
 import dev.universaladmin.action.ActionRegistry;
+import dev.universaladmin.audit.StaffCommandListener;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -19,7 +20,7 @@ final class AuditModules {
 
     /** Always offered - what a module did stays in the log when it is switched off. */
     private static final List<String> BUILT_IN = List.of("players", "moderation", "server", "worlds", "whitelist", "performance",
-            "settings", "reports", "chat", "nick", "backups", "network");
+            "settings", "reports", "chat", "nick", "backups", "network", StaffCommandListener.MODULE);
 
     private AuditModules() {
     }
