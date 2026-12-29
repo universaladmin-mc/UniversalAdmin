@@ -164,6 +164,18 @@ settings, issue some bans, then upgrade):
 - [ ] Muted player: muted message; muted staff can still use staff chat.
 - [ ] With a chat-format plugin (e.g. LPC/ChatControl) installed: staff chat
       and lock still work, nothing is double-sent.
+- [ ] Chat protection, [Player] without operator rights: `join example . com`
+      → not sent, reason with [Edit]; [A] reads the text with [Mute] (opens
+      the mute form) and [Profile]. The same with `/msg`, `/minecraft:msg` and
+      `/me`, on a sign, in a book and as a name on an anvil.
+- [ ] `/admin filter add badword`, then `b4dw0rd` in the chat → everyone else
+      reads stars, and hovering the message does not show the original.
+- [ ] A message in capital letters → lower case; the same message a third
+      time → not sent; seven messages at once → five arrive.
+- [ ] Chat protection menu: left-click switches a rule, right-click opens its
+      form, the last violations open the profile.
+- [ ] `punish.after: 3` with the template `spam` → the third violation
+      punishes, `/history` says by Chat protection.
 
 ## 9. Players
 

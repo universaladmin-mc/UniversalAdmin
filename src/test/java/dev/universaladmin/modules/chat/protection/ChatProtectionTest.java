@@ -218,6 +218,25 @@ class ChatProtectionTest {
         assertFalse(say("the same text again").blocked());
     }
 
+    /** What docs/user/modules/chat.md and blocked-words.txt promise. */
+    @Test
+    void theDocumentedExamplesAreTrue() {
+        for (String word : List.of("b4dw0rd", "b a d w o r d", "b.a.d.w.o.r.d", "baaadword", "bädword", "b*dword", "BADWORD")) {
+            assertEquals(List.of(ProtectionRule.WORDS), found("you " + word + " there"), word);
+        }
+        for (String address : List.of("example.com", "example . com", "example (dot) com", "example(dot)com", "http://example.unknownending",
+                "www.example.unknownending", "85.214.132.117", "discord.gg/abcdef")) {
+            assertEquals(List.of(ProtectionRule.ADVERTISING), found("look at " + address), address);
+        }
+        for (String harmless : List.of("ok.dann bis gleich", "3.5 hearts", "1.21.11", "e.g. this", "a badwords collection")) {
+            assertEquals(List.of(), found(harmless), harmless);
+        }
+    }
+
+    private List<ProtectionRule> found(String text) {
+        return protection.explain(text, NAMES).stream().map(ChatProtection.Explanation::rule).toList();
+    }
+
     @Test
     void sweepingForgetsOldMessagesOnly() {
         say("selling diamonds at spawn");

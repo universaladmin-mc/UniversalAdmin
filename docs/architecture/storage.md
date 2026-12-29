@@ -171,6 +171,9 @@ maintenance state, 1007 whitelist, 1008 `ua_player_notes`, 1009
 `ua_nicks` (see [ADR 0025](decisions/0025-nick-system.md)), 1020
 `ua_staff_snapshots` (replaces `staff_mode_snapshots`, with a scope per server).
 
+Built-in modules with a numbering of their own (namespace, then versions):
+`core:chat` 1 `ua_chat_violations` (see [ADR 0031](decisions/0031-chat-protection.md)).
+
 A migration registered after the start-up run - from a module's
 `onEnable` rather than its `onLoad` - runs right away when it is
 registered (since 1.9.1), so its tables exist before the module uses them.

@@ -22,6 +22,7 @@ universaladmin.menu.open
 universaladmin.reports.view
 universaladmin.reports.manage
 universaladmin.chat.staff
+universaladmin.chat.protection.notify
 universaladmin.moderation.use
 universaladmin.moderation.view
 universaladmin.moderation.notify
@@ -121,6 +122,10 @@ universaladmin.*
 | `universaladmin.chat.staff` | op | Read and write staff chat |
 | `universaladmin.chat.manage` | op | Lock, slow mode, clear chat |
 | `universaladmin.chat.bypass` | op | Chat while locked/slowed; history survives a clear |
+| `universaladmin.chat.protection.manage` | op | Change the chat protection and the blocked words, see violations, `/admin filter` |
+| `universaladmin.chat.protection.notify` | op | Be told when a rule found something |
+| `universaladmin.chat.protection.bypass` | op | Write without being checked by the chat protection |
+| `universaladmin.chat.protection.bypass.<rule>` | op | The same for one rule: `advertising`, `words`, `flood`, `repeat`, `stretched-letters`, `caps` |
 | **Nick** | | |
 | `universaladmin.nick.use` | op | Nick yourself |
 | `universaladmin.nick.others` | op | End other players' nicks |

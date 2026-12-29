@@ -136,6 +136,9 @@ Each module keeps its settings in its own section - `players.*`,
 [server](modules/server.md), [whitelist](modules/whitelist.md),
 [performance](modules/performance.md#settings).
 
+The words the chat protection blocks are in a file of their own,
+`blocked-words.txt` - see [chat](modules/chat.md#blocked-words).
+
 ## `performance`
 
 | Key | Type | Default | Notes |

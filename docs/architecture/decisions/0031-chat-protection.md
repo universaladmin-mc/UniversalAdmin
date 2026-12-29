@@ -1,0 +1,126 @@
+# 0031 - Chat Protection
+
+## Status
+
+Accepted (2.0.0). Builds on [ADR 0018](0018-punishment-templates.md),
+[ADR 0023](0023-dialog-forms.md) and [ADR 0025](0025-nick-system.md).
+
+## Context
+
+Keeping a chat clean by hand means that somebody has to read it. Server
+owners install a filter plugin for that next to UniversalAdmin, and then
+have two places for mutes, two sets of permissions and two plugins that
+cancel the same event. Such filters have a bad name for two reasons: they
+hit ordinary sentences, and they are configured with regular expressions,
+of which one bad one can stop the chat of the whole server.
+
+## Decision
+
+**Part of the Chat module, not a module of its own.** It shares the order
+with chat lock, slow mode and staff chat, and nobody wants one without being
+able to find the other. It lives in `modules.chat.protection`, has its own
+settings (`chat.protection.*`), permissions and database numbering
+(namespace `core:chat`), and one main switch.
+
+**Three parts that know nothing of each other's side:**
+
+- `detect` finds things in a text: addresses, words, repeated letters,
+  capitals. No Bukkit, no settings, no state.
+- `ChatProtection` runs the rules in order over one message and returns a
+  verdict: the text to send, what was found, blocked or not. It keeps what
+  players sent in the last minutes, in memory.
+- `ProtectionListener` turns events into messages and verdicts into events;
+  `ViolationService` stores, tells staff and punishes.
+
+**Detectors are code, not configurable patterns.** Every one runs over a
+*folded* text once - lower case, accents and look-alike characters replaced,
+with a map back to the original positions - and takes linear time. The owner
+sets limits and lists, not expressions. What makes them careful:
+
+- An address needs a known ending. A name that is written apart from its
+  ending ("example . com") needs a stronger sign than one that is not, and
+  words that are also endings ("ok.dann", "is.it") are only an address with
+  something else that says so. Decimal numbers and versions never are.
+- A blocked word is a whole word unless the entry says otherwise with `*`,
+  and `!word` makes exceptions. Disguises are undone, but letters that were
+  spaced apart only match if the whole run of single letters is the word.
+- Names of online players are never held against a message.
+
+**Regular expressions are possible, but guarded.** `regex:` entries run on a
+text that counts how often it is read; a match that needs too many steps is
+stopped, the expression is switched off until the next reload and named in
+the log. Java's regex engine has no other way to limit it, and running it on
+another thread with a timeout would leave that thread burning.
+
+**The check runs at LOW**, after the Chat module's own listener (registered
+first): staff chat, lock and slow mode have cancelled their messages by then.
+Chat plugins that format or forward at NORMAL and later get the changed text.
+A message of a muted player is left to the mute check at HIGH, which reads
+the database; the check itself only knows memory.
+
+**Only the content is changed**, component by component, so that colours and
+click events of a message survive. An unchanged message keeps its signature.
+A changed one still carries the signed original: the client shows it behind
+the "modified" marker, and *instead of* the new text to players who only want
+secure chat. For lower case that does not matter. For stars it would make the
+filter pointless, so those messages are delivered as system messages - at
+MONITOR, rendered by whichever renderer the event has by then, to whichever
+players other plugins left among the viewers. The rest of the event (console,
+plugins that read it) is untouched.
+
+**Only messages that were sent count** for repetitions and flooding. If
+blocked ones counted, a player who keeps trying would never get out again.
+Counting is per server and in memory.
+
+**Violations are stored** in `ua_chat_violations`, at most one per second,
+player and rule, with the text; they are deleted after
+`chat.protection.keep-violations`. They are not in the audit log: that is
+about what staff did, and a busy chat would fill it. Changes to the rules and
+the word list are audited, and so is every automatic punishment.
+
+**Automatic punishments use templates only**, through a small service
+interface the Moderation module provides (`TemplatePunisher`). Steps, reasons,
+protected players, notices and network-wide enforcement exist there already.
+The issuer is a system actor called "Chat protection". Off by default.
+
+**The word list is a text file**, `blocked-words.txt`. Lists are long, are
+copied from elsewhere and have comments; YAML and `config.yml` are made for
+neither. Changing an entry in game rewrites only its line. It is empty from
+the start: which words are too much differs from server to server, and a list
+in the jar would be wrong for most of them. In a network every server has its
+own.
+
+**On by default, also after an update.** The rules are careful, the default
+reactions mild, nobody is punished on their own. A protection that has to be
+found first protects nobody.
+
+## Consequences
+
+- A server needs no second plugin for the chat; staff see violations next to
+  reports and punishments.
+- After an update to 2.0.0 the chat behaves differently: addresses outside
+  the short allow list are not sent any more. The changelog says so, and the
+  main switch turns everything off.
+- A starred message cannot be reported to Mojang by other players - it was
+  never sent to them.
+- Plugins that read the old `AsyncPlayerChatEvent` run before Paper's event
+  and see the message as typed. Nothing that listens to Paper's event can
+  change that.
+- Violations contain what players wrote, including private messages. The
+  setting says so and can switch storing off.
+- New endings have to be added to the list by an update. An unknown one is
+  only found with `www.` or `http://` in front.
+
+## Alternatives
+
+- **A list of patterns in config.yml**, as most filters have. Powerful, but
+  every owner ends up with the same copied expressions and their mistakes,
+  and nothing explains why a message was blocked.
+- **Cancelling the event and sending every changed message ourselves.**
+  Would break plugins that rely on the event, and lose the signature of
+  messages that only needed lower case.
+- **A shared word list for a network.** Better for some networks, but the
+  file is what makes the list easy to maintain; a shared list would have to
+  live in the database. Can be added later without changing the format.
+- **An online service that rates messages.** Would send the chat of
+  Minecraft players - many of them children - to somebody else.

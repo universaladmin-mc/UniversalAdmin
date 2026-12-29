@@ -52,7 +52,7 @@ to be the one admin plugin your server needs.
 | **Reports** | `/report` for players, clickable instant alerts for staff, a reports GUI with claim/resolve/reject and one-click teleports. Spam-protected. |
 | **Staff tools** | Vanish (with fake join/leave), godmode, no-collision, and a crash-safe **staff mode** with a toolbar: player inspector, freeze stick, live inventory/ender chest inspectors, teleport picker. |
 | **Staff notes** | Private notes about players, with a heads-up when such a player joins. |
-| **Chat** | Staff chat (`/sc` or `#message`), chat lock, slow mode, clear chat. |
+| **Chat** | Staff chat (`/sc` or `#message`), chat lock, slow mode, clear chat. **Chat protection** against advertising, blocked words, spam and shouting - in the chat, `/msg`, on signs, in books and item names. |
 | **Nick** | `/nick Notch` - play under another name and skin, in the chat, the tab list and above your head; a random nick in one click. Staff with the permission see the real name, punishments and the audit log keep it, and a nick survives rejoining and follows you through a network. |
 | **Players** | Online/offline browser with search - in a network every player on every server, with server filter, send and bring - profile pages, heal/feed/fly/gamemode/speed/effects with sliders, teleports, and a **live** inventory and ender chest editor. |
 | **Server** | Dashboard, broadcasts (chat, title, action bar), maintenance mode with allow-list, shutdown/restart with countdown. |
