@@ -1,4 +1,4 @@
-// A GitHub with the releases a scenario wants, for the update check: new Server(name, { github }).
+// A GitHub with the releases a scenario wants, for the update check: server.flags = github.flags once it runs.
 
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -56,7 +56,7 @@ export class GitHub {
   }
 
   /** What the server's JVM needs to find this instead of GitHub. */
-  get arguments () {
+  get flags () {
     return [`-Dhttps.proxyPort=${this.port}`, `-Djavax.net.ssl.trustStore=${this.keystore}`, `-Djavax.net.ssl.trustStorePassword=${PASSWORD}`]
   }
 

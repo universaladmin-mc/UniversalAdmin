@@ -7,6 +7,7 @@ import { basename, delimiter, join } from 'node:path'
 import { run } from 'node:test'
 import { spec } from 'node:test/reporters'
 import { E2E, MINECRAFT_VERSION, RUN, pluginJar } from './lib/config.mjs'
+import { startDatabase } from './lib/database.mjs'
 import { fromPlugin, helperPlugin, paper, translators } from './lib/downloads.mjs'
 import { findJdk, requiredJava } from './lib/java.mjs'
 
@@ -18,9 +19,12 @@ const MINUTES = {
 
 const filters = process.argv.slice(2)
 const all = readdirSync(join(E2E, 'scenarios')).filter(name => name.endsWith('.test.mjs')).sort()
-const isFile = filter => all.some(name => name.replace('.test.mjs', '') === filter)
-const wanted = filters.some(isFile) ? all.filter(name => filters.includes(name.replace('.test.mjs', ''))) : all
-const files = part(wanted, process.env.E2E_PART)
+const nameOf = file => file.replace('.test.mjs', '')
+/** With a MySQL or MariaDB database, most of them with two servers: these are a part of their own. */
+const needsDatabase = file => /^(network|mysql)-/.test(file)
+const isFile = filter => all.some(name => nameOf(name) === filter)
+const wanted = filters.some(isFile) ? all.filter(name => filters.includes(nameOf(name))) : all
+let files = part(wanted, process.env.E2E_PART)
 const names = filters.filter(filter => !isFile(filter))
 
 const jdk = findJdk(requiredJava(MINECRAFT_VERSION))
@@ -47,6 +51,18 @@ Object.assign(process.env, {
   E2E_CLIENT_VERSION: client
 })
 
+if (files.some(needsDatabase)) {
+  const database = await startDatabase()
+  if (database) {
+    process.env.E2E_DATABASE = database
+  } else {
+    console.log(`SKIPPED ${files.filter(needsDatabase).map(nameOf).join(', ')}: they need a MySQL or MariaDB database - see "A database" in e2e/README.md.`)
+    files = files.filter(file => !needsDatabase(file))
+    // Nothing else was asked for: that is not a success.
+    if (!files.length) process.exit(1)
+  }
+}
+
 const stop = new AbortController()
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.on(signal, () => {
@@ -57,8 +73,9 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 
 let failed = 0
 let played = 0
+let skipped = 0
 // A file in which no name matches is reported as a passed test called like the file.
-const count = event => { if (event.details?.type !== 'suite' && event.name !== event.file && !event.skip) played++ }
+const count = event => { if (event.details?.type !== 'suite' && event.name !== event.file && !event.skip) played++; if (event.skip) skipped++ }
 run({
   files: files.map(name => join(E2E, 'scenarios', name)),
   // One server at a time: each takes up to 1.5 GB.
@@ -74,7 +91,7 @@ run({
   .on('end', () => {
     // Otherwise a mistyped name would look like a success.
     if (!played) {
-      console.log(`No scenario matches ${filters.join(', ')}. Files: ${all.map(name => name.replace('.test.mjs', '')).join(', ')}`)
+      console.log(skipped ? 'Nothing was played: see above why.' : `No scenario matches ${filters.join(', ')}. Files: ${all.map(nameOf).join(', ')}`)
       failed++
     }
     console.log(`${failed ? 'FAILED' : 'Passed'} after ${Math.round((Date.now() - started) / 1000)} s.`)
@@ -83,12 +100,14 @@ run({
   .compose(spec())
   .pipe(process.stdout)
 
-/** "2/4" is the second of four parts that take about the same time: four machines share the work. */
+/** "2/4" is the second of four parts that take about the same time: four machines share the work, a fifth has "database". */
 function part (files, text) {
   if (!text) return files
+  if (text === 'database') return files.filter(needsDatabase)
+  files = files.filter(file => !needsDatabase(file))
   const [, number, total] = /^(\d+)\/(\d+)$/.exec(text) ?? []
-  if (!(number >= 1 && +number <= +total)) throw new Error(`E2E_PART is "${text}" - expected e.g. 2/4.`)
-  const minutes = file => MINUTES[file.replace('.test.mjs', '')] ?? 1
+  if (!(number >= 1 && +number <= +total)) throw new Error(`E2E_PART is "${text}" - expected e.g. 2/4 or database.`)
+  const minutes = file => MINUTES[nameOf(file)] ?? 1
   const parts = Array.from({ length: +total }, () => ({ files: [], minutes: 0 }))
   for (const file of [...files].sort((a, b) => minutes(b) - minutes(a))) {
     const shortest = parts.reduce((least, other) => other.minutes < least.minutes ? other : least)

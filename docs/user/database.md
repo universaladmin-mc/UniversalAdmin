@@ -45,7 +45,8 @@ database:
 
 `type: mysql` also works against a MariaDB server - the bundled driver
 speaks MariaDB's wire protocol, which MySQL servers accept too, so there's
-no separate `mariadb` value to set.
+no separate `mariadb` value to set. MySQL 8 needs UniversalAdmin 2.5 or newer:
+older versions cannot log in to it with its usual settings.
 
 **When to use this instead of SQLite:**
 
@@ -87,14 +88,20 @@ max_allowed_packet = 64M
 
 ### SSL
 
-`ssl: true` encrypts the connection **and** checks the server's certificate:
-it must be issued for the configured `host` by an authority Java knows.
-Most database servers in a home network or on the same machine have no
-certificate, or one they made themselves - the plugin then does not start
-and says so in the log. For a database on the same machine or in a private
-network, set `ssl: false`. For one that is reached over the internet, give
-the database server a real certificate instead - without `ssl: true`
-everything can be read on the way.
+`ssl: true` encrypts the connection **and** makes sure that it is really your
+database that answers. What that takes depends on the database server:
+
+- **MariaDB 11.4 or newer:** nothing, as long as the user has a password. The
+  server makes a certificate for itself, and proves with the password that it
+  is the right one.
+- **MySQL, and MariaDB before 11.4:** a certificate that was issued for the
+  configured `host`, by an authority Java knows or one you added to Java's
+  trust store. The certificate that MySQL 8 makes for itself is not enough.
+
+Without that the plugin does not start and says so in the log. For a database on
+the same machine or in a private network, set `ssl: false`. For one that is
+reached over the internet, give the database server a real certificate
+instead - without `ssl: true` everything can be read on the way.
 
 ### MySQL 8 without SSL
 

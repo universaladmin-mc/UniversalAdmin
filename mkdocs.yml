@@ -89,6 +89,10 @@ nav:
       - extensions/placeholderapi.md
       - extensions/voicechat.md
       - extensions/tab.md
+      - extensions/vault.md
+      - extensions/minimotd.md
+      - extensions/coreprotect.md
+      - extensions/worldguard.md
       - extensions/getting-started.md
   - Development:
       - development/setup.md
@@ -149,6 +153,8 @@ nav:
           - architecture/decisions/0040-punishment-numbers-and-notes.md
           - architecture/decisions/0041-staff-alerts.md
           - architecture/decisions/0042-utf8mb4-tables.md
+          - architecture/decisions/0043-updates-are-shown-first.md
+          - architecture/decisions/0044-one-heartbeat-per-extension.md
   - Releases:
       - release/releasing.md
       - release/licensing.md

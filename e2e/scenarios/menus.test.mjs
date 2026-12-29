@@ -219,6 +219,9 @@ suite('menus', ({ server, scenario }) => {
     })
   }
 
+  // The page with the updates opens like any other, and says that GitHub cannot be reached from here.
+  server.allowError(/Could not check UniversalAdmin for updates/)
+
   scenario('every page and form behind the menus opens without an error', async () => {
     await fill(server, 'en')
     const crawler = new Crawler(await server.join('Crawl_en', { op: true }), t)

@@ -14,9 +14,10 @@ export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
  * throws counts as "not yet" and ends up in the message if time runs out.
  *
  * @param {() => any} probe may be async
- * @param {{timeout?: number, message?: string | (() => string)}} options
+ * @param {{timeout?: number, interval?: number, message?: string | (() => string)}} options `interval` for a probe that
+ *        is work for the server
  */
-export async function until (probe, { timeout = 10_000, message = 'the condition' } = {}) {
+export async function until (probe, { timeout = 10_000, interval = INTERVAL, message = 'the condition' } = {}) {
   const end = Date.now() + timeout * FACTOR
   let failure
   for (;;) {
@@ -31,7 +32,7 @@ export async function until (probe, { timeout = 10_000, message = 'the condition
       const text = typeof message === 'function' ? message() : message
       throw new Error(`Waited ${timeout * FACTOR} ms for ${text}` + (failure ? `\n  last error: ${failure.message}` : ''))
     }
-    await sleep(INTERVAL)
+    await sleep(interval)
   }
 }
 

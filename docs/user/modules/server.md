@@ -96,7 +96,8 @@ followed by "We will be back soon."; that line and the word are
 language. The reason stays among the staff here, too. If a plugin for the
 server list sets a text of its own (MiniMOTD, for example), that text stays
 and only the word instead of the player count appears; the
-UniversalAdmin MiniMOTD extension brings the two together. Behind a proxy
+[UniversalAdmin MiniMOTD](../../extensions/minimotd.md) extension
+brings the two together. Behind a proxy
 (network mode, or forwarding for Velocity or BungeeCord switched on in
 Paper's configuration) nothing changes: players see the proxy's entry - see
 [network.md](../network.md#maintenance).

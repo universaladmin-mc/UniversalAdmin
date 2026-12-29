@@ -3,7 +3,6 @@ package dev.universaladmin.player;
 import java.time.Clock;
 import java.time.Duration;
 import org.bukkit.NamespacedKey;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -12,6 +11,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.BoundingBox;
 
 /**
  * Nobody dies because UniversalAdmin took their flight away in the air:
@@ -28,6 +28,9 @@ public final class SoftLanding implements Listener {
 
     /** Longer than any fall from the highest place of a world to its bottom. */
     static final Duration TIME = Duration.ofSeconds(30);
+
+    /** In blocks. Far less than a fall that hurts. */
+    private static final double BELOW_THE_FEET = 0.1;
 
     private final Clock clock;
 
@@ -88,10 +91,23 @@ public final class SoftLanding implements Listener {
         if (!player.getPersistentDataContainer().has(KEY, PersistentDataType.LONG)) {
             return;
         }
-        if (((Entity) player).isOnGround()) {
+        if (hasGroundBelow(player)) {
             player.getPersistentDataContainer().remove(KEY);
         } else {
             begin(player, clock);
         }
+    }
+
+    /**
+     * Asks the world, not {@link org.bukkit.entity.Entity#isOnGround()}: that is what the client said last, or
+     * the game's own {@code /tp}, which puts everybody "on the ground" wherever it leads. It is saved with the
+     * player, so whoever left right after a teleport into the air would come back without their soft landing.
+     * If the world cannot tell, there is no ground: one fall without damage is the smaller mistake.
+     */
+    private static boolean hasGroundBelow(Player player) {
+        BoundingBox body = player.getBoundingBox();
+        return player.wouldCollideUsing(new BoundingBox(
+                body.getMinX(), body.getMinY() - BELOW_THE_FEET, body.getMinZ(),
+                body.getMaxX(), body.getMinY(), body.getMaxZ()));
     }
 }

@@ -56,6 +56,11 @@ There is a doctor in the house.
   and "Maintenance" instead of the player count. Off with
   `maintenance.show-in-server-list: false`. See
   [Maintenance mode](docs/user/modules/server.md#maintenance-mode).
+- **New official extensions**, to download from GitHub:
+  [Vault](docs/extensions/vault.md) (a player's money and group on the profile, and changing it),
+  [MiniMOTD](docs/extensions/minimotd.md) (your own maintenance text in the server list),
+  [CoreProtect](docs/extensions/coreprotect.md) (who broke or took what, and rollbacks with a preview) and
+  [WorldGuard](docs/extensions/worldguard.md) (regions in the menu, and why somebody cannot build there).
 
 ### Changed
 
@@ -70,12 +75,14 @@ There is a doctor in the house.
   once; in a network the other servers can keep running. If your log says that a
   table could not be converted, see
   [Every character](docs/user/database.md#every-character).
-- UniversalAdmin could not log in to MySQL 8 with its default login method
-  (`caching_sha2_password`) and switched itself off, with and without SSL. It
-  has been like that since the first version: the database driver in the
-  plugin did not find its own login methods. The same went for MariaDB users
-  with `ed25519`. Both work now. A user you changed to
-  `mysql_native_password` because of this can stay as it is.
+- UniversalAdmin could not log in to a MySQL 8 server with its usual settings
+  at all, and switched itself off: neither with the login method of MySQL 8
+  (`caching_sha2_password`) nor with the one from before
+  (`mysql_native_password`), with and without SSL. It has been like that since
+  the first version: the database driver in the plugin did not find its own
+  login methods. The same went for MariaDB users with `ed25519`. All of them
+  work now. A user you changed to `mysql_native_password` because of this can
+  stay as it is.
 - MySQL 8 with `ssl: false`: a database on the same machine works on its own.
   For one on another machine the log says what to do: `ssl: true`, or the new
   option `database.trust-server-key`. The same goes for the proxy plugins, and
@@ -93,6 +100,8 @@ There is a doctor in the house.
 - Staff mode: the action bar and the tools mean the player your crosshair is
   on. With somebody standing further behind, they could name, and freeze, the
   wrong one.
+- Staff mode: whoever left the server while flying, a moment after a teleport,
+  could fall to their death when they came back.
 - Vanished players are no longer counted or named in the server list, not even
   in the seconds after they leave.
 - The text for network maintenance stays when MiniMOTD runs on the Velocity or

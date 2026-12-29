@@ -16,7 +16,7 @@ const button = key => {
   return text
 }
 
-suite('updates', { start: false, github, config: { 'update.check-for-updates': true } }, ({ server, scenario }) => {
+suite('updates', { start: false, config: { 'update.check-for-updates': true } }, ({ server, scenario }) => {
   after(() => github.stop())
 
   const available = (name, installed, newest) => t('update.list.available', name, installed, newest)
@@ -25,6 +25,7 @@ suite('updates', { start: false, github, config: { 'update.check-for-updates': t
 
   scenario('/admin update shows what is new and installs nothing', async () => {
     await github.start()
+    server.flags = github.flags
     copyFileSync(github.extension('1.0.0'), join(server.folder, 'plugins', 'E2EExtension.jar'))
     github.releaseCore(newCore)
     github.releaseExtension('1.1.0')

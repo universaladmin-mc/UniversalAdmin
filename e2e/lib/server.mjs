@@ -41,14 +41,16 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 export class Server {
   /**
    * @param {string} name the folder below .server/run; an older one of the same name is removed
-   * @param {{config?: object | null, existing?: boolean, properties?: object, jar?: string, github?: GitHub}} options `config` are
+   * @param {{config?: object | null, existing?: boolean, properties?: object, jar?: string}} options `config` are
    *        config.yml values by path ({'general.language': 'de_DE'}) or null for no plugin folder at all, `existing`
    *        is for a server that was running before and is updated, `properties` go into server.properties, `jar`
-   *        replaces the tested jar, `github` answers for GitHub (see github.mjs) and has to run before the server
+   *        replaces the tested jar, `memory` is how many megabytes Java may use
    */
-  constructor (name, { config = {}, existing = false, properties = {}, jar = process.env.E2E_PLUGIN_JAR, github } = {}) {
+  constructor (name, { config = {}, existing = false, properties = {}, jar = process.env.E2E_PLUGIN_JAR, memory = 1500 } = {}) {
     this.name = name
-    this.github = github
+    this.memory = memory
+    /** More options for Java, from the next start on. */
+    this.flags = []
     this.folder = join(RUN, name)
     this.players = new Map()
     this.log = []
@@ -161,17 +163,16 @@ export class Server {
       Object.entries({ ...this.properties, 'server-port': this.port }).map(([key, value]) => `${key}=${value}\n`).join(''))
     const file = createWriteStream(join(this.folder, 'console.log'), { flags: 'a' })
     this.process = spawn(process.env.E2E_JAVA, [
-      '-Xms512M', '-Xmx1500M', '-XX:+UseG1GC', '-Dterminal.jline=false', '-Dterminal.ansi=false',
+      '-Xms512M', `-Xmx${this.memory}M`, '-XX:+UseG1GC', '-Dterminal.jline=false', '-Dterminal.ansi=false',
       '-Duser.language=en', '-Duser.country=US', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8',
       // Nothing leaves the machine, whatever the configuration says: this proxy does not exist.
       '-Dhttp.proxyHost=127.0.0.1', '-Dhttp.proxyPort=9', '-Dhttps.proxyHost=127.0.0.1', '-Dhttps.proxyPort=9',
-      ...(this.github?.arguments ?? []),
       // Mojang's library does not care about the proxy. The last one is for 26.x, the others for 1.21.x.
       ...['session', 'services', 'profiles', 'discovery'].map(service => `-Dminecraft.api.${service}.host=http://127.0.0.1:9`),
       // SQLite unpacks its library there and complains about one that another server still uses.
       `-Djava.io.tmpdir=${join(this.folder, 'tmp')}`,
       `-De2e.runner=${process.pid}`, `-DbundlerRepoDir=${process.env.E2E_PAPER_REPOSITORY}`,
-      '-jar', process.env.E2E_PAPER_JAR, '--nogui'
+      ...this.flags, '-jar', process.env.E2E_PAPER_JAR, '--nogui'
     ], { cwd: this.folder, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     running.add(this)
     this.exited = new Promise(resolve => this.process.once('exit', code => {
