@@ -89,7 +89,8 @@ commands:
     disabled: []
 
 audit:
-  # Record every admin action in the audit log.
+  # Record every admin action in the audit log. Extensions that forward them,
+  # like Discord, work either way.
   enabled: true
   # Days of audit history to keep. 0 = keep forever. Cleanup runs hourly.
   retention-days: 0

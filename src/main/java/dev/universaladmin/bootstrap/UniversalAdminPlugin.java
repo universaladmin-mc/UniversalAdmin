@@ -336,7 +336,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         network = createNetwork(settingsService, services);
         DefaultNetworkService networkService = network;
         AuditService auditService = new DefaultAuditService(new JdbcAuditEventRepository(storage.dataSource(), scheduler),
-                settingsService, () -> networkService.enabled() ? networkService.serverName() : null);
+                settingsService, () -> networkService.enabled() ? networkService.serverName() : null, scheduler::runAsync);
         ActionExecutor actionExecutor = new ActionExecutor(actions, auditService, getLogger());
         MessageService messages = new YamlLocaleMessageService(
                 getDataFolder().toPath().resolve("lang"), this::getResource, BUNDLED_LOCALES, settingsService, getLogger());

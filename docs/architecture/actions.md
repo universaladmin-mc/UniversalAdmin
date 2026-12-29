@@ -302,6 +302,11 @@ ActionDefinition.builder(new SetGamemodeAction(playerService))
 A failed audit write doesn't abort the pipeline (only logged) - a frontend
 should never fail because of an audit error.
 
+The audit log is a record, not an event bus: a module that has to react to an
+action (reload a value, tell another server) subscribes to
+`ActionEvent.Executed` (`ModuleContext#subscribe`), which comes whether or not
+the action is audited, the log is on, or the entry could be saved.
+
 This is deliberately the only place where `action` meets `audit` - see
 [docs/user/audit-log.md](../user/audit-log.md) for the actual audit system
 (repository, query service, GUI) built on this foundation.

@@ -95,7 +95,7 @@ public record ModuleContext(ModuleId moduleId, UniversalAdmin platform, Logger l
         resources.listener(listener);
     }
 
-    /** Observes every recorded audit event - see {@link dev.universaladmin.audit.AuditService#subscribe}. */
+    /** Observes every audit event - see {@link dev.universaladmin.audit.AuditService#subscribe}. */
     public void subscribeAudit(AuditListener listener) {
         platform.auditService().subscribe(listener);
         resources.closeable(() -> platform.auditService().unsubscribe(listener));

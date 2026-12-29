@@ -83,7 +83,7 @@ is unreachable at startup, and backups.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `audit.enabled` | boolean | `true` | Whether `AuditService` records events. Reloadable live. |
+| `audit.enabled` | boolean | `true` | Whether admin actions are stored in the audit log. Extensions that forward them, like Discord, work either way. Reloadable live. |
 | `audit.retention-days` | integer | `0` | How many days of audit history to keep; `0` = unlimited (never deleted). Cleanup runs hourly via `AuditLogModule`, not on every tick - see [docs/user/audit-log.md](audit-log.md#retention). |
 
 ## `modules`
@@ -99,7 +99,7 @@ is unreachable at startup, and backups.
 | `modules.worlds` | boolean | `true` | yes |
 | `modules.whitelist` | boolean | `true` | yes |
 | `modules.performance` | boolean | `true` | yes |
-| `modules.audit` | boolean | `true` | Controls the **Audit Log** module (its GUI/commands over `AuditService`) - not the same as `audit.enabled` above, which controls whether `AuditService` records anything at all. |
+| `modules.audit` | boolean | `true` | Controls the **Audit Log** module (its GUI/commands over `AuditService`) - not the same as `audit.enabled` above, which controls whether anything is stored at all. |
 | `modules.settings` | boolean | `true` | yes |
 
 Setting one to `false` means that module is never even registered with

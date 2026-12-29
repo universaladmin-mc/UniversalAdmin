@@ -33,12 +33,18 @@ public interface AuditService {
     CompletableFuture<Integer> cleanupExpired();
 
     /**
-     * Observes every audit event after it was recorded - the one stream that
-     * describes everything staff did, in one uniform shape, whichever module
-     * or frontend it came from. Typical use: an extension mirroring
-     * punishments to Discord. Listeners run off the main thread; one that
-     * throws never affects the others or the action. Prefer
+     * Observes every audit event - the one stream that describes everything
+     * staff did, in one uniform shape, whichever module or frontend it came
+     * from. Typical use: an extension mirroring punishments to Discord. Since
+     * 2.0 that includes events that are not in the log, because the server
+     * keeps none or storing failed; their {@link AuditEvent#id()} is
+     * {@code null}. Listeners run off the main thread; one that throws never
+     * affects the others or the action. Prefer
      * {@code ModuleContext#subscribeAudit}, which unsubscribes on disable.
+     *
+     * <p>To react to an action, not to describe it, use
+     * {@code ModuleContext#subscribe}: it has the input and the result, and
+     * also covers actions that are not audited.
      */
     default void subscribe(AuditListener listener) {
     }
