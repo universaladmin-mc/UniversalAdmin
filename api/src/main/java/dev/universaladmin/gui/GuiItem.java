@@ -65,7 +65,7 @@ public record GuiItem(ItemStack itemStack) {
 
     /**
      * This item greyed out: a grey pane with the same name and, instead of
-     * the description, {@code reason}. See {@link GuiButton#against}.
+     * the description, {@code reason}. See {@link GuiButton#unavailable}.
      *
      * @since 2.3
      */
