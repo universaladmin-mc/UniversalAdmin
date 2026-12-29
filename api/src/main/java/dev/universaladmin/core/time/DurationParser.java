@@ -17,6 +17,9 @@ public final class DurationParser {
 
     private static final Pattern TOKEN = Pattern.compile("(?i)(\\d+)(w|d|h|m|s)");
 
+    /** 1000 years. */
+    private static final long MAX_SECONDS = 1000L * 365 * 86400;
+
     private DurationParser() {
     }
 
@@ -44,8 +47,13 @@ public final class DurationParser {
             if (matcher.start() != matchedUpTo) {
                 throw new DurationParseException("Invalid duration: '" + raw + "'");
             }
-            long amount = Long.parseLong(matcher.group(1));
-            totalSeconds += amount * secondsPerUnit(matcher.group(2).charAt(0));
+            try {
+                long amount = Long.parseLong(matcher.group(1));
+                totalSeconds = Math.addExact(totalSeconds,
+                        Math.multiplyExact(amount, secondsPerUnit(matcher.group(2).charAt(0))));
+            } catch (NumberFormatException | ArithmeticException e) {
+                throw new DurationParseException("Duration is too long: '" + raw + "'");
+            }
             matchedUpTo = matcher.end();
             matchedAnyToken = true;
         }
@@ -54,6 +62,10 @@ public final class DurationParser {
         }
         if (totalSeconds <= 0) {
             throw new DurationParseException("Duration must be positive: '" + raw + "'");
+        }
+        // Longer than any date the database or an Instant can hold once it is added to "now".
+        if (totalSeconds > MAX_SECONDS) {
+            throw new DurationParseException("Duration is too long: '" + raw + "'");
         }
         return Optional.of(Duration.ofSeconds(totalSeconds));
     }

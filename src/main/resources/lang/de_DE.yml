@@ -1978,6 +1978,7 @@ settings:
     unknown: "<red>Es gibt keine Einstellung namens <white>{0}</white>."
     sensitive: "<red><white>{0}</white> kann nur in der config.yml geändert werden."
     invalid: "<red>Ungültiger Wert für <white>{0}</white>: {1}"
+    not-saved: "<red><white>{0}</white> wurde nicht geändert: {1}"
   gui:
     home:
       title: "<gold><bold>Einstellungen"
