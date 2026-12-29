@@ -1456,6 +1456,7 @@ commands:
     section-header: "<gold>Einstellungen in <white>{0}</white> <gray>({1}):"
     entry: "<gray>{0}: <white>{1}"
     entry-restart: "<gray>{0}: <white>{1}</white> <yellow>(Neustart)"
+    entry-hidden: "<gray>{0}: <dark_gray>nur in der config.yml"
     value: "<gold>{0}</gold><gray> = <white>{1}</white> (Standard {2})</gray>\n<dark_gray>{3}"
     value-hidden: "<gold>{0}</gold> <gray>ist nur in der config.yml zu sehen und zu ändern.</gray>\n<dark_gray>{1}"
   toggle:

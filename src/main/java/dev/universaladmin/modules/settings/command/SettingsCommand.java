@@ -89,6 +89,10 @@ public final class SettingsCommand extends BaseAdminCommand {
         }
         invocation.line("commands.settings.section-header", section, Integer.toString(definitions.size()));
         for (SettingDefinition<?> definition : definitions) {
+            if (definition.sensitive()) {
+                invocation.line("commands.settings.entry-hidden", definition.key().configPath());
+                continue;
+            }
             invocation.line(definition.requiresRestart() ? "commands.settings.entry-restart" : "commands.settings.entry",
                     definition.key().configPath(), ctx.settings().display(definition));
         }

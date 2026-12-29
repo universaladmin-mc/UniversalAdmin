@@ -43,8 +43,8 @@ Nobody bans the boss.
 - A button that would be refused is grey and says why, instead of refusing
   after the click.
 - Deleting a staff note keeps its text in the audit log.
-- `/admin settings get` says when a setting can only be seen in `config.yml`,
-  instead of showing stars.
+- `/admin settings get` and `list` say when a setting can only be seen in
+  `config.yml`, instead of showing stars.
 - Putting a setting back to its default writes the default into `config.yml`
   instead of removing the line.
 - Chat protection: greetings, a thank-you and countdowns are no spam any more,
