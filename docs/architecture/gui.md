@@ -2,7 +2,7 @@
 
 ## The Frame
 
-`GuiPage` ([`src/main/java/dev/universaladmin/gui/GuiPage.java`](../../src/main/java/dev/universaladmin/gui/GuiPage.java))
+`GuiPage` ([`src/main/java/dev/universaladmin/gui/GuiPage.java`](../../api/src/main/java/dev/universaladmin/gui/GuiPage.java))
 is still the only *interface* a page is opened through:
 
 ```java

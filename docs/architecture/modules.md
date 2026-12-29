@@ -2,7 +2,7 @@
 
 ## What a module is
 
-A [`Module`](../../src/main/java/dev/universaladmin/module/Module.java) is
+A [`Module`](../../api/src/main/java/dev/universaladmin/module/Module.java) is
 a self-contained unit of functionality: Players, Moderation, later an
 external "Discord Integration" extension. A module registers itself with
 the shared registries (actions, GUI pages, permissions, migrations) and
@@ -25,7 +25,7 @@ needs to be released on disable.
 ## `ModuleDescriptor` - static metadata
 
 Everything knowable about a module without running any of its lifecycle
-methods lives in [`ModuleDescriptor`](../../src/main/java/dev/universaladmin/module/ModuleDescriptor.java),
+methods lives in [`ModuleDescriptor`](../../api/src/main/java/dev/universaladmin/module/ModuleDescriptor.java),
 built once via a small builder:
 
 ```java
@@ -40,14 +40,14 @@ private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, 
 
 - `permissionNamespace` documents that this module's nodes are expected
   under `universaladmin.<permissionNamespace>.*` (see
-  [PermissionNode.core(...)](../../src/main/java/dev/universaladmin/permission/PermissionNode.java));
+  [PermissionNode.core(...)](../../api/src/main/java/dev/universaladmin/permission/PermissionNode.java));
   not enforced today. `settingsNamespace` is the namespace a module would
   register its own settings under (`SettingKey.of(descriptor().settingsNamespace(), ...)`,
   see [docs/development/settings.md](../development/settings.md)) - `Players`
   is the first built-in module to actually use this (`PlayersSettings.GUI_MAX_RESULTS`,
   registered via `context.platform().settingRegistry()` in `PlayersModule#onEnable`),
   alongside the platform-level `core` settings.
-- `icon` is a [`GuiIcon`](../../src/main/java/dev/universaladmin/module/GuiIcon.java)
+- `icon` is a [`GuiIcon`](../../api/src/main/java/dev/universaladmin/module/GuiIcon.java)
   placeholder (a plain material-key string, no Bukkit dependency) resolved
   by the GUI framework's `IconProvider` for a module's main-menu button and
   its own pages - see [gui.md](gui.md) and `PlayersModule`'s
@@ -62,9 +62,9 @@ DISCOVERED --loadAll()--> LOADED --enableAll()--> ENABLED --disableAll()--> DISA
           -----> FAILED             dependency isn't ENABLED) -----> FAILED
 ```
 
-[`ModuleRegistry`](../../src/main/java/dev/universaladmin/module/ModuleRegistry.java)
+[`ModuleRegistry`](../../api/src/main/java/dev/universaladmin/module/ModuleRegistry.java)
 stores every registered module and its current
-[`ModuleState`](../../src/main/java/dev/universaladmin/module/ModuleState.java).
+[`ModuleState`](../../api/src/main/java/dev/universaladmin/module/ModuleState.java).
 It is pure bookkeeping - only
 [`ModuleManager`](../../src/main/java/dev/universaladmin/module/ModuleManager.java)
 drives transitions. `ModuleRegistry` lives on `UniversalAdmin`
@@ -136,7 +136,7 @@ failure.
 
 A module should never leak a Bukkit listener, a scheduled task, or a
 registry entry past its own lifetime.
-[`ModuleResources`](../../src/main/java/dev/universaladmin/module/ModuleResources.java)
+[`ModuleResources`](../../api/src/main/java/dev/universaladmin/module/ModuleResources.java)
 (one instance per module, reachable via `context.resources()`) tracks
 anything registered through it and releases everything - in reverse
 registration order, one failure never blocking the rest - when the module

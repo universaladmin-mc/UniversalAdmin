@@ -1159,7 +1159,7 @@ audit:
         text: "{0} hat die Einstellung {2} geändert"
       update-apply:
         title: "Update"
-        text: "{0} hat ein Update eingespielt"
+        text: "{0} hat nach Updates gesucht"
       whitelist-add:
         title: "Auf die Whitelist"
         text: "{0} hat {2} auf die Whitelist gesetzt"
@@ -2352,6 +2352,7 @@ reports:
     detail:
       title: "<gold>Meldung #{0}"
       not-found: "<red>Diese Meldung existiert nicht mehr."
+      open-profile: "<yellow>Klick: Profil öffnen"
       claim: "<yellow>Übernehmen (ich kümmere mich)"
       resolve: "<green>Erledigt"
       reject: "<red>Ablehnen"

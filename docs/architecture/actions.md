@@ -2,7 +2,7 @@
 
 ## Purpose
 
-An `Action<I, R>` ([`src/main/java/dev/universaladmin/action/Action.java`](../../src/main/java/dev/universaladmin/action/Action.java))
+An `Action<I, R>` ([`src/main/java/dev/universaladmin/action/Action.java`](../../api/src/main/java/dev/universaladmin/action/Action.java))
 is a single business operation - "kick a player", "set a whitelist entry",
 "create a backup" - callable the same way from any frontend: a GUI button, a
 command, later a REST endpoint.
@@ -46,7 +46,7 @@ Frontend (GUI / Command / Web / Extension)
 ```
 
 Before and after every step, the executor fires an
-[`ActionEvent`](../../src/main/java/dev/universaladmin/action/ActionEvent.java)
+[`ActionEvent`](../../api/src/main/java/dev/universaladmin/action/ActionEvent.java)
 (`Executing` → `Executed`/`Failed`) - see [Events](#events).
 
 ```java
@@ -197,7 +197,7 @@ deliberately, with the future web app in mind: a web session isn't a
 `CommandSender`, but should still be able to trigger an `Action` the same
 way.
 
-Every `Actor` carries a `PermissionEvaluator` ([`dev.universaladmin.permission.PermissionEvaluator`](../../src/main/java/dev/universaladmin/permission/PermissionEvaluator.java)):
+Every `Actor` carries a `PermissionEvaluator` ([`dev.universaladmin.permission.PermissionEvaluator`](../../api/src/main/java/dev/universaladmin/permission/PermissionEvaluator.java)):
 
 ```java
 public interface PermissionEvaluator {
@@ -209,7 +209,7 @@ That's the centrally encapsulated "permission resolver" - code asks
 `actor.hasPermission(node)`, never `player.hasPermission(...)` scattered
 through GUI/command code. For a real Bukkit `Permissible`
 (`Player`/`ConsoleCommandSender`),
-[`PermissiblePermissionEvaluator`](../../src/main/java/dev/universaladmin/permission/bukkit/PermissiblePermissionEvaluator.java)
+[`PermissiblePermissionEvaluator`](../../api/src/main/java/dev/universaladmin/permission/bukkit/PermissiblePermissionEvaluator.java)
 (in the `.bukkit` adapter subpackage, so `permission` itself stays free of
 Paper imports) delivers exactly the behavior a permission plugin (LuckPerms
 and similar) already provides - **wildcards work automatically as a
