@@ -208,6 +208,35 @@ every module's `onLoad` and `onEnable`), and once more for each extension module
 registers it - see [threading.md](threading.md) for the exception to the
 "no blocking on the main thread" principle this represents.
 
+## Character set
+
+On MySQL/MariaDB a table takes the character set of its database unless its
+`CREATE TABLE` names one, and a `latin1` or `utf8mb3` table refuses a whole row
+for one character it does not know. `storage.jdbc.Utf8mb4Tables` therefore
+makes sure at every start that UniversalAdmin's tables are `utf8mb4`: right
+after the migrations (`JdbcStorageService#storeEveryCharacter`), when new
+tables are still empty. That is the one place for it - a migration of
+UniversalAdmin does not have to name a character set, but **every new table
+has to be added to `Utf8mb4Tables.OWN`** (a test fails otherwise).
+
+If a table cannot be converted, `StorableTextDataSource` saves a refused row
+once more with `?` for what the table does not know. Why it is a check and not
+a migration, which collation the tables get, and what other servers notice:
+[ADR 0042](decisions/0042-utf8mb4-tables.md).
+
+- **Extensions:** UniversalAdmin does not touch their tables and does not
+  replace anything in them. End your `CREATE TABLE` with
+  ` CHARACTER SET utf8mb4` on MySQL/MariaDB (SQLite does not know the clause,
+  so ask `connection.getMetaData().getDatabaseProductName()`), and keep an
+  indexed text column at 191 characters or less if servers with a database
+  from before MySQL 5.7 or MariaDB 10.2 should be able to use it.
+- **Comparing texts of two tables** in one statement (`JOIN`, `UNION`) fails
+  with "Illegal mix of collations" if both are `utf8mb4` with different
+  collations, and they may be: use numbers for that, or two statements.
+- **The connection** speaks `utf8mb4` whatever the server's default is; the
+  MariaDB driver sees to that, for the plugin and for the proxies (checked
+  against a server with `--skip-character-set-client-handshake`).
+
 ## Table names
 
 New tables carry a prefix - `ua_` for UniversalAdmin itself, the

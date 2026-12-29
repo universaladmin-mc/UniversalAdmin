@@ -34,7 +34,8 @@ modules from before 2.0 go on in the shared numbering from 1000 - see
 [storage.md](../architecture/storage.md#migrations). Handle dialect
 differences (SQLite vs. MySQL/MariaDB) via
 `connection.getMetaData().getDatabaseProductName()`, see
-`PlayerProfileMigration`/`AuditSchemaMigration` as an example.
+`PlayerProfileMigration`/`AuditSchemaMigration` as an example. Add the name of a new table
+to `Utf8mb4Tables.OWN`, so that it stores every character on MySQL/MariaDB, too.
 
 ## 4. JDBC Repository Implementation
 
