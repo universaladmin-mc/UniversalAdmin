@@ -5,13 +5,16 @@ import { join } from 'node:path'
 import { ROOT } from '../lib/config.mjs'
 import { plain } from './capture.mjs'
 
+const WIDEST = 80
+
 /** Pages nobody can open, and why. */
 const NOT_FOR_EYES = {
   PlaceholderGuiPage: 'stands in for a module without a page of its own; no module uses it now',
   PlayerBrowserHomePage: 'registered, but nothing opens it: "Players" in the main menu leads to the online list'
 }
 
-export function writeMap (out, language) {
+export function writeMap (out, languages) {
+  const language = languages[0]
   const { pages, forms } = JSON.parse(readFileSync(join(out, language, 'network.json'), 'utf8'))
   const extraFile = join(out, language, 'extra.json')
   const extra = existsSync(extraFile) ? JSON.parse(readFileSync(extraFile, 'utf8')) : []
@@ -90,6 +93,13 @@ ${list(pages.flatMap(page => page.edges.filter(edge => edge.nothing && !edge.say
 
 ${list(pages.flatMap(page => page.edges.filter(edge => edge.closes).map(edge => `${page.number} ${plain(page.title)}: "${edge.label}"${edge.says ? ` - says "${edge.says.at(-1)}"` : ''}`)))}
 
+## Texts wider than the screen
+
+The game does not wrap the lines of a tooltip. From about ${WIDEST} characters on, a line does not fit a full-HD screen at the
+largest menu size.
+
+${languages.map(language => `${language}:\n\n${list(wide(out, language))}`).join('\n\n')}
+
 ## Forms
 
 | Form | Title | Opened from | Fields | First button |
@@ -106,6 +116,17 @@ ${list(missing.map(({ name, file }) => `\`${name}\` (${file}): ${NOT_FOR_EYES[na
 /** Dialogs share one class and one id; there it is the title that tells them apart. */
 function kindOf (page) {
   return page.id.startsWith('core:internal.') ? `${page.id}|${plain(page.title)}` : page.id
+}
+
+/** Every line of a tooltip that is too long, with the pages it is on. */
+function wide (out, language) {
+  const lines = new Map()
+  for (const page of JSON.parse(readFileSync(join(out, language, 'network.json'), 'utf8')).pages) {
+    for (const line of page.items.flatMap(item => [item.name, ...item.lore]).map(plain)) {
+      if (line.length >= WIDEST) lines.set(line, [...new Set([...(lines.get(line) ?? []), page.number])])
+    }
+  }
+  return [...lines].map(([line, numbers]) => `${line.length} characters, on ${numbers.join(', ')}: ${escape(line)}`)
 }
 
 /** The same button on several pages is one line. */

@@ -28,7 +28,7 @@ const languages = options.lang.split(',')
 
 if (!options.render) await photograph()
 for (const language of languages) await render(join(out, language), language)
-writeMap(out, languages[0])
+writeMap(out, languages)
 console.log(`Done: ${out}`)
 process.exit()
 

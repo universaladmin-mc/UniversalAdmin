@@ -195,12 +195,13 @@ export class Crawler {
 
   async #explore (node) {
     for (const { slot, right } of this.#worthAClick(node)) {
-      if (!await this.#goTo(node)) {
+      // A list may have moved on since it was kept: what counts is what is there now. And the click before may only
+      // now have closed the menu.
+      const before = await this.#goTo(node) && ((await this.look()).page ?? (await this.#goTo(node) && (await this.look()).page))
+      if (!before) {
         node.unreachable = true
         return
       }
-      // A list may have moved on since it was kept: what counts is what is there now.
-      const { page: before } = await this.look()
       const item = before.items.find(candidate => candidate.slot === slot) ?? node.items.find(candidate => candidate.slot === slot)
       const edge = { slot, item: item.item, label: plain(item.name), ...(right && { right }) }
       node.edges.push(edge)
@@ -231,6 +232,8 @@ export class Crawler {
     const target = this.#keep(page, path)
     if (!target) return
     edge.to = target.number
+    // The profile of somebody else, say: it is not drawn, but looks like that one.
+    if (plain(target.title) !== plain(page.title)) edge.like = plain(page.title)
     if (target.id === node.id && target.class === node.class && plain(target.title) === plain(node.title)) edge.inPlace = true
     if (target.path === path && !edge.inPlace) await this.#checkBack(node, target)
   }
