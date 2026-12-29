@@ -122,6 +122,33 @@ class YamlLocaleMessageServiceTest {
                 PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(resolved)));
     }
 
+    /** "&lt;red>{0}&lt;/red> by {1}" with the reason {@code spam\}: the backslash escaped the closing tag. */
+    @Test
+    void anArgumentCannotTouchTheTagAfterIt(@TempDir Path langDir) throws IOException {
+        writeLangFile(langDir, "en_US.yml", "punished: \"<red>{0}</red> by {1}\"");
+        YamlLocaleMessageService service =
+                new YamlLocaleMessageService(langDir, settingsWithLocale("en_US"), Logger.getLogger("test"));
+
+        for (String reason : List.of("spam\\", "spam\\\\\\", "C:\\temp", "\\")) {
+            String shown = PlainTextComponentSerializer.plainText().serialize(
+                    ComponentMessages.render(service.get(MessageKey.of("punished"), reason, "Mod")));
+            org.junit.jupiter.api.Assertions.assertTrue(shown.endsWith(" by Mod") && !shown.contains("</red>"), shown);
+        }
+        assertEquals("spam\\ by Mod", PlainTextComponentSerializer.plainText().serialize(
+                ComponentMessages.render(service.get(MessageKey.of("punished"), "spam\\", "Mod"))));
+        assertEquals("&cx by Mod", PlainTextComponentSerializer.plainText().serialize(
+                ComponentMessages.render(service.get(MessageKey.of("punished"), "\u00a7cx", "Mod"))));
+    }
+
+    /** A server owner's text with the old colour codes made every use of it throw - a kick message then kicked nobody. */
+    @Test
+    void oldColourCodesInATextAreColours() {
+        assertEquals(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize("<red><bold>Closed</bold></red><gray> today"),
+                ComponentMessages.render("\u00a7c\u00a7lClosed\u00a77 today").compact());
+        assertEquals(net.kyori.adventure.text.Component.text("x", net.kyori.adventure.text.format.TextColor.color(0x12ab3f)),
+                ComponentMessages.render("\u00a7x\u00a71\u00a72\u00a7a\u00a7b\u00a73\u00a7fx").compact());
+    }
+
     @Test
     void substitutesExplicitlyTrustedMarkupVerbatim(@TempDir Path langDir) throws IOException {
         writeLangFile(langDir, "en_US.yml", "wrapper: \"[{0}]\"");

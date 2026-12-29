@@ -172,7 +172,14 @@ public final class YamlLocaleMessageService implements MessageService {
             return markup.value();
         }
         if (arg instanceof String text) {
-            return MiniMessage.miniMessage().escapeTags(text);
+            // A section sign from a name or a reason would colour the rest of the message.
+            String escaped = MiniMessage.miniMessage().escapeTags(text.replace('\u00a7', '&'));
+            // A single backslash at the end would escape the template's next tag.
+            int end = escaped.length();
+            while (end > 0 && escaped.charAt(end - 1) == '\\') {
+                end--;
+            }
+            return (escaped.length() - end) % 2 == 0 ? escaped : escaped + '\\';
         }
         return arg;
     }
