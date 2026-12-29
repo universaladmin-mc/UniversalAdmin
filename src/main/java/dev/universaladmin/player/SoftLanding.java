@@ -10,6 +10,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.persistence.PersistentDataType;
 
 /**
@@ -67,6 +68,16 @@ public final class SoftLanding implements Listener {
         player.getPersistentDataContainer().remove(KEY);
         if (clock.millis() - since <= TIME.toMillis()) {
             event.setCancelled(true);
+        }
+    }
+
+    /** Whoever landed long ago leaves without it, or the next join in the air would start its time again. */
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        Player player = event.getPlayer();
+        Long since = player.getPersistentDataContainer().get(KEY, PersistentDataType.LONG);
+        if (since != null && clock.millis() - since > TIME.toMillis()) {
+            player.getPersistentDataContainer().remove(KEY);
         }
     }
 

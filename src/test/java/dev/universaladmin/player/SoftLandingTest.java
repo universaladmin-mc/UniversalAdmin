@@ -20,6 +20,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.Test;
@@ -81,6 +82,22 @@ class SoftLandingTest {
         SoftLanding.after(player, () -> player.setFlying(false));
         join(Duration.ofHours(6), true);
         assertEquals(null, mark, "already on the ground");
+    }
+
+    @Test
+    void whoLandedOnTheirOwnDoesNotKeepItForAnotherDay() {
+        SoftLanding.after(player, () -> player.setFlying(false));
+        quit(Duration.ofSeconds(5));
+        assertTrue(mark != null, "still falling");
+
+        quit(Duration.ofMinutes(10));
+        assertEquals(null, mark);
+    }
+
+    private void quit(Duration later) {
+        PlayerQuitEvent event = mock(PlayerQuitEvent.class);
+        when(event.getPlayer()).thenReturn(player);
+        listener(later).onQuit(event);
     }
 
     private void join(Duration later, boolean onGround) {

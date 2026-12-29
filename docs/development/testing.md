@@ -13,6 +13,7 @@ logic probably ended up somewhere that should have stayed frontend/adapter.
 - JUnit 5 (Jupiter) - test framework.
 - Mockito - available (`testImplementation`), but not the first choice:
   see below.
+- Node.js with Mineflayer - only for the [end-to-end tests](#end-to-end-tests-a-real-server-real-clients).
 - No Paper server mocking framework (MockBukkit or similar) set up
   currently. Becomes relevant once `GuiPage` implementations or Bukkit
   event listeners with meaningful logic of their own show up (see
@@ -80,6 +81,81 @@ the plugin's own classes use in the server's API against Paper 1.21.7,
 (`gradle/binary-check/BinCheck.java`, Java 25). The CI runs it once more
 with the jar built against the newest Paper version.
 
+## End-to-End Tests: a Real Server, Real Clients
+
+What only shows on a running server - what other players see, what is in an
+inventory after a restart, whether a menu opens - is tested in
+[`e2e/`](../../e2e): it starts a real Paper server with the built plugin and
+plays the features through with [Mineflayer](https://github.com/PrismarineJS/mineflayer)
+clients. Needs Node.js 22.13 or newer and a JDK (21 for Minecraft 1.21.x, 25 for
+26.x; the ones Gradle downloaded are found too).
+
+```bash
+./gradlew shadowJar
+npm --prefix e2e ci        # once
+npm --prefix e2e test
+```
+
+Only some of them, by file name or by a part of the scenario's name:
+
+```bash
+npm --prefix e2e test -- vanish staff-mode
+npm --prefix e2e test -- "temporary ban"
+```
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `E2E_MINECRAFT_VERSION` | `1.21.11` | Version of the Paper server. If no client speaks it yet, ViaVersion and ViaBackwards on the server translate for the newest one |
+| `E2E_JAR` | newest `build/libs/universaladmin-core-*.jar` | Plugin to test |
+| `E2E_JAVA_HOME` | found on its own | JDK that runs the server |
+| `E2E_TIMEOUT_FACTOR` | `1` | `3` waits three times as long for everything - slow machines, a debugger |
+| `E2E_PART` | - | `2/4` runs the second of four parts, for four machines that share the work |
+| `E2E_VERBOSE` | - | `1` prints every menu page the crawl opens |
+
+Everything a run writes is in `e2e/.server/` (git-ignored): `cache/` with the
+downloads, each checked against its published checksum, and `run/<file>/`
+with the folder of each test server, kept until the next run - `console.log`
+in there is the whole console. The servers listen on 127.0.0.1 only, run in
+offline mode and send no usage statistics. One run at a time.
+
+The [CI](../../.github/workflows/e2e.yml) runs them for every pull request on
+Minecraft 1.21.11, every week also on 1.21.7, the oldest supported version,
+and by hand on any other. Four machines share the scenarios. If something
+fails, the server logs are attached.
+
+### Adding a Scenario
+
+A file in `e2e/scenarios/` is one server; its scenarios run on it in order.
+
+```js
+import { assert, suite, t } from '../lib/harness.mjs'
+
+suite('kick', ({ server, scenario }) => {
+  scenario('a kick disconnects with the reason', async () => {
+    const mod = await server.join('KickMod', { op: true })
+    const guest = await server.join('KickGuest')
+    await mod.run('/kick KickGuest enough', t('moderation.result.kick', 'KickGuest', 'enough'))
+    assert.match(await guest.kicked(), /enough/)
+  })
+})
+```
+
+- **Check the effect, not only the reply**: what another client sees, what
+  `server.nbt(...)` says, what is in the file after a restart.
+- **Texts come from the language files** (`t(key, ...arguments)`, `de(...)`
+  for German), never typed again; `ANY` stands for an argument that does not
+  matter.
+- **Wait for something**, with `until(...)`, `player.sees(...)` or
+  `menu.find(...)` - never for a fixed time.
+- **Names of their own**: players leave after each scenario, but what is in
+  the database stays.
+- An exception or error of UniversalAdmin in the server log fails the
+  scenario, whatever it checked itself.
+- A scenario that fails because of a bug nobody fixed yet becomes
+  `scenario.knownBug(title, reason, run)`: it runs and is listed, but does
+  not fail the run - and says so once it passes. With `{ fixedIn: '2.2.0' }`
+  as the last argument it counts like any other from that version on.
+
 ## What's Still Missing
 
 - Tests for the eight module skeletons follow once they get real logic
@@ -88,6 +164,6 @@ with the jar built against the newest Paper version.
 - Permission tests so far only at the validation level
   (`PermissionNodeTest`) - tests for actual authorization *decisions*
   follow with the first action that makes one.
-- No integration test running `UniversalAdminPlugin#onEnable` end to end
-  (would need a Paper test server) - deliberately deferred until there's a
-  concrete need for it.
+- The end-to-end tests do not cover network mode (several servers, MySQL,
+  the Velocity plugin), the extensions, and anything that needs Mojang's
+  servers (skins, looking up players who never joined).

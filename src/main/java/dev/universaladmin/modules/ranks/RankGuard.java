@@ -65,8 +65,11 @@ public final class RankGuard implements ActionGuard {
             return Optional.of(ValidationError.of(FailureReason.CONFLICT, MessageKey.of("ranks.refused.loading")));
         }
         Standing other = protectedStanding(target.get());
+        if (other == Standing.NONE) {
+            return Optional.empty();
+        }
         ActorStanding own = standingOf(context.actor());
-        if (other == Standing.NONE || own.standing().level() > other.level() || equallyPowerful(own.standing(), other)) {
+        if (own.standing().level() > other.level() || equallyPowerful(own.standing(), other)) {
             return Optional.empty();
         }
         String reason = own.standing().level() == other.level() ? "ranks.refused.equal"
@@ -84,6 +87,9 @@ public final class RankGuard implements ActionGuard {
             return Optional.of(ValidationError.of(FailureReason.CONFLICT, MessageKey.of("ranks.refused.loading")));
         }
         Standing other = protectedStanding(id.get());
+        if (other == Standing.NONE) {
+            return Optional.empty();
+        }
         ActorStanding own = standingOf(context.actor());
         if (own.standing().level() >= other.level() || !own.ranked() && !other.ranked()) {
             return Optional.empty();

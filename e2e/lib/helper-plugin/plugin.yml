@@ -1,0 +1,11 @@
+name: E2EHelper
+version: '1'
+main: dev.universaladmin.e2e.HelperPlugin
+api-version: '1.21.7'
+description: Lets the end-to-end tests hand out single permissions and find the end of a command's output.
+# Its join listener has to come first: permissions are there before UniversalAdmin asks for them.
+loadbefore: [UniversalAdmin]
+commands:
+  e2e:
+    description: Used by the end-to-end tests from the console.
+    permission: e2e.helper

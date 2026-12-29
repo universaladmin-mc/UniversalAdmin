@@ -81,7 +81,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.chat.protection.notify` | op | Be told when a rule found something |
 | `universaladmin.chat.protection.violations` | op | See who broke a rule, with the text (profile, list) |
 | `universaladmin.chat.protection.view` | op | Look at the rules and the blocked words, `/admin filter status`, `list` and `test` |
-| `universaladmin.chat.protection.manage` | op | Change the chat protection and the blocked words; comes with the two above |
+| `universaladmin.chat.protection.manage` | op | Change the chat protection and the blocked words; comes with the two above. With `apply-bukkit-child-permissions: false` in LuckPerms, or if you set this one to `false`, give the two above themselves |
 | `universaladmin.chat.protection.bypass` | op | Write without being checked by the chat protection |
 | `universaladmin.chat.protection.bypass.<rule>` | op | The same for one rule: `advertising`, `words`, `flood`, `repeat`, `stretched-letters`, `caps` |
 | **Nick** | | |
