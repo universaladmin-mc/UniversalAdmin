@@ -1,4 +1,4 @@
-import { ANY, assert, sleep, suite, t, until } from '../lib/harness.mjs'
+import { ANY, assert, sleep, stays, suite, t, until } from '../lib/harness.mjs'
 
 suite('freeze', ({ server, scenario }) => {
   scenario('a frozen player cannot move, use commands or be teleported, until unfrozen', async () => {
@@ -72,6 +72,74 @@ suite('freeze', ({ server, scenario }) => {
     await until(() => guest.bot.entity.onGround, { message: 'the guest to stand on the ground' })
     await assertMoves(guest)
   })
+
+  scenario('a frozen player can neither drop, swap hands nor attack', async () => {
+    const guest = await server.join('HandsGuest')
+    await server.query('item replace entity HandsGuest hotbar.0 with minecraft:apple 10')
+    await server.query('execute at HandsGuest run summon minecraft:cow ~1.5 ~ ~ {NoAI:1b,Tags:["target"]}')
+    guest.bot.setQuickBarSlot(0)
+    const cow = await until(() => Object.values(guest.bot.entities).find(entity => entity.name === 'cow'), { message: 'the cow' })
+    const health = async () => parseFloat(await server.nbt('@e[tag=target,limit=1]', 'Health'))
+    const full = await health()
+
+    await server.command('freeze HandsGuest', t('moderation.result.freeze', 'HandsGuest'))
+    guest.drop()
+    guest.drop({ all: true })
+    guest.swapHands()
+    guest.bot.attack(cow)
+    await server.tick()
+    await server.tick()
+    assert.equal(await server.droppedItems(), 0, 'something was dropped')
+    assert.match(await server.nbt('HandsGuest', 'Inventory'), /apple", count: 10|count: 10, id: "minecraft:apple/)
+    assert.equal(await server.nbt('HandsGuest', 'equipment.offhand'), null, 'the hands were swapped')
+    assert.equal(await health(), full, 'the cow was hurt')
+
+    // The same again, to know that it only failed because of the freeze.
+    await server.command('unfreeze HandsGuest', t('moderation.result.unfreeze', 'HandsGuest'))
+    guest.bot.attack(cow)
+    await until(async () => await health() < full, { message: 'the cow to be hurt' })
+    guest.swapHands()
+    await until(async () => await server.nbt('HandsGuest', 'equipment.offhand') !== null, { message: 'the hands to be swapped' })
+    guest.swapHands()
+    guest.drop()
+    await until(async () => await server.droppedItems() === 1, { message: 'the apple to be dropped' })
+    await server.query('kill @e[type=!minecraft:player]')
+  })
+
+  for (const vehicle of ['oak_boat', 'horse']) {
+    scenario(`a frozen player cannot ride (${vehicle})`, async () => {
+      const name = `Rider_${vehicle}`
+      const guest = await server.join(name)
+      await server.query(`execute at ${name} run summon minecraft:${vehicle} ~1 ~ ~ {Tame:1b,Tags:["ride"]}`)
+      const ride = await until(() => Object.values(guest.bot.entities).find(entity => entity.name === vehicle), { message: `the ${vehicle}` })
+      const mount = async () => {
+        guest.bot.activateEntity(ride)
+        await until(() => riding(name), { message: `${name} to get on the ${vehicle}` })
+      }
+      await mount()
+
+      // Freezing takes them down ...
+      await server.command(`freeze ${name}`, t('moderation.result.freeze', name))
+      await until(async () => !await riding(name), { message: 'the frozen player to be taken off' })
+      // ... and they do not get back on, neither by themselves nor put there by a command.
+      guest.bot.activateEntity(ride)
+      await server.query(`ride ${name} mount @e[tag=ride,limit=1]`)
+      await stays(async () => !await riding(name), { message: 'the frozen player to stay off' })
+
+      await server.command(`unfreeze ${name}`, t('moderation.result.unfreeze', name))
+      await mount()
+
+      // Frozen while offline: Minecraft puts them back on what they rode when they join.
+      await guest.quit()
+      await server.command(`freeze ${name}`, t('moderation.result.freeze', name))
+      await server.join(name)
+      await stays(async () => !await riding(name), { message: 'the frozen player to stay off after rejoining' })
+      await server.command(`unfreeze ${name}`, t('moderation.result.unfreeze', name))
+      await server.query('kill @e[type=!minecraft:player]')
+    })
+  }
+
+  async function riding (name) { return (await server.query(`execute as ${name} on vehicle run data get entity @s Pos`)).includes('entity data') }
 
   async function assertMoves (player) {
     const from = await server.position(player.name)

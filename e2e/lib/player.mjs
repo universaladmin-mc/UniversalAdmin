@@ -134,6 +134,17 @@ export class Player {
     this.bot.setControlState(key, false)
   }
 
+  /** Throws one of the held item on the ground (Q), or all of them. */
+  drop ({ all = false } = {}) { this.#hands(all ? 3 : 4) }
+
+  /** Swaps what is in the two hands (F). */
+  swapHands () { this.#hands(6) }
+
+  /** These three share a packet with digging. */
+  #hands (status) {
+    this.bot._client.write('block_dig', { status, location: { x: 0, y: 0, z: 0 }, face: 0, sequence: 0 })
+  }
+
   // --- Coming and going -------------------------------------------------------------
 
   /** Waits for the server to end the connection; returns the text on the disconnect screen. */

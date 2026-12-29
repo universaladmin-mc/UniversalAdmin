@@ -51,19 +51,59 @@ suite('punishments', ({ server, scenario }) => {
     await mod.sees('calm now', { since })
   })
 
-  for (const [title, commands] of [['/me', ['me']], ['private messages', ['msg WhisperMod', 'tell WhisperMod', 'w WhisperMod']]]) {
-    scenario.knownBug(`a muted player cannot talk through ${title} either`,
-      'a mute stops the normal chat only (ModerationChatListener), not the commands that write to other players',
-      async () => {
-        const mod = await server.join('WhisperMod', { op: true })
-        for (const command of commands) {
-          const name = `Muted_${command.split(' ')[0]}`
-          const guest = await server.join(name)
-          await mod.run(`/mute ${name} insults`, t('moderation.result.mute', name, 'insults'))
-          await silent(mod, guest, `still talking with ${command}`, t('moderation.enforcement.muted-permanent', 'insults'), `/${command}`)
-        }
-      })
-  }
+  scenario('a muted player cannot reach others through commands either, until unmuted', async () => {
+    const mod = await server.join('WhisperMod', { op: true })
+    const guest = await server.join('WhisperGuest')
+    const commands = ['me', 'msg WhisperMod', 'tell WhisperMod', 'w WhisperMod', 'minecraft:msg WhisperMod', 'minecraft:me']
+    await mod.run('/mute WhisperGuest insults', t('moderation.result.mute', 'WhisperGuest', 'insults'))
+    for (const command of commands) {
+      await silent(mod, guest, `still talking with ${command}`, t('moderation.enforcement.muted-permanent', 'insults'), `/${command}`)
+    }
+    // Everything else goes on working.
+    await guest.run('/help', /help/i)
+    await guest.run('/report WhisperMod muted for no reason', t('reports.filed', 'WhisperMod'))
+
+    await mod.run('/unmute WhisperGuest', t('moderation.result.unmute', 'WhisperGuest', 1))
+    for (const command of commands) {
+      const since = mod.now()
+      guest.say(`/${command} talking again with ${command}`)
+      await mod.sees(`talking again with ${command}`, { since })
+    }
+  })
+
+  scenario('a muted player cannot write on signs, in books and on items, until unmuted', async () => {
+    const guest = await server.join('WritingGuest')
+    await server.query('tp WritingGuest 20.5 -60 20.5')
+    await until(() => Math.abs(guest.bot.entity.position.x - 20.5) < 1, { message: 'the guest to arrive' })
+    await server.query('xp set WritingGuest 30 levels')
+    const notice = t('moderation.enforcement.muted-permanent', 'insults')
+
+    for (const muted of [true, false]) {
+      if (muted) await server.command('mute WritingGuest insults', t('moderation.result.mute', 'WritingGuest', 'insults'))
+      else await server.command('unmute WritingGuest', t('moderation.result.unmute', 'WritingGuest', 1))
+      const since = guest.now()
+
+      await server.query('setblock 21 -60 20 minecraft:air')
+      await server.query('setblock 21 -60 20 minecraft:oak_sign')
+      await writeOnSign(guest, { x: 21, y: -60, z: 20 }, 'text on a sign')
+      const sign = async () => (await server.query('data get block 21 -60 20 front_text.messages')).includes('text on a sign')
+      if (muted) await guest.sees(notice, { since })
+      else await until(sign, { message: 'the text on the sign' })
+      assert.equal(await sign(), !muted, 'the sign')
+
+      await server.query('item replace entity WritingGuest hotbar.0 with minecraft:writable_book')
+      guest.bot.setQuickBarSlot(0)
+      guest.bot._client.write('edit_book', { hand: 0, pages: ['text in a book'], title: undefined })
+      const book = async () => (await server.nbt('WritingGuest', 'Inventory')).includes('text in a book')
+      if (!muted) await until(book, { message: 'the text in the book' })
+      await server.tick()
+      assert.equal(await book(), !muted, 'the book')
+
+      const renamed = await renameInAnvil(guest, 'text on an item')
+      assert.equal(renamed, !muted, 'the anvil')
+      if (muted) assert.ok(guest.saw(notice, since, 'actionbar'), 'no notice at the anvil')
+    }
+  })
 
   scenario('a kick disconnects with the reason, and the player may come back', async () => {
     const mod = await server.join('KickMod', { op: true })
@@ -200,12 +240,19 @@ suite('punishments', ({ server, scenario }) => {
   })
 
   // Last: everybody here plays from the same address.
-  scenario('an IP ban refuses every account from that address', async () => {
+  scenario('an IP ban disconnects and refuses every account from that address, but not who issued it', async () => {
+    // Everybody here plays from the same address.
+    const mod = await server.join('IpMod', { op: true })
     const guest = await server.join('IpGuest')
-    await server.command('ipban IpGuest 1h evading', t('moderation.result.ipban-temp', 'IpGuest', 'evading'))
+    const second = await server.join('IpSecond')
+    await mod.run('/ipban IpGuest 1h evading', t('moderation.result.ipban-temp', 'IpGuest', 'evading'))
     assert.match(await guest.kicked(), /evading/)
+    assert.match(await second.kicked(), /evading/)
+    await server.tick()
+    assert.ok(mod.online, 'the IP ban threw out who issued it')
     assert.match((await server.tryJoin('IpOther')).refused, /evading/)
-    await server.command('unban IpGuest', t('moderation.result.unban', 'IpGuest', 1))
+    await mod.run('/checkban IpGuest', /evading/)
+    await mod.run('/unban IpGuest', t('moderation.result.unban', 'IpGuest', 1))
     await server.join('IpOther')
   })
 })
@@ -221,4 +268,43 @@ async function silent (listener, guest, text, notice, command = '') {
   await listener.sees('all quiet', { since: since.listener })
   assert.ok(!listener.saw(text, since.listener), `"${text}" got through`)
   await guest.sees(notice, { since: since.guest })
+}
+
+/** Right-clicks a sign, which opens its editor, and enters a line. */
+async function writeOnSign (player, { x, y, z }, text) {
+  const block = await until(() => {
+    const found = player.bot.blockAt(player.bot.entity.position.clone().set(x, y, z))
+    return found?.name.endsWith('sign') && found
+  }, { message: 'the sign' })
+  const opened = new Promise(resolve => player.bot._client.once('open_sign_entity', resolve))
+  await player.bot.activateBlock(block)
+  await opened
+  player.bot._client.write('update_sign', { location: { x, y, z }, isFrontText: true, text1: text, text2: '', text3: '', text4: '' })
+  await player.server.tick()
+}
+
+/** Opens an anvil with a stick, types a new name and takes the result; returns whether there was one. */
+async function renameInAnvil (player, name) {
+  const { server } = player
+  await server.query('setblock 20 -60 22 minecraft:anvil')
+  await server.query(`clear ${player.name}`)
+  await server.query(`item replace entity ${player.name} hotbar.0 with minecraft:stick`)
+  const block = await until(() => {
+    const found = player.bot.blockAt(player.bot.entity.position.clone().set(20, -60, 22))
+    return found?.name === 'anvil' && found
+  }, { message: 'the anvil' })
+  await player.bot.activateBlock(block)
+  await until(() => player.menu.isOpen && player.menu.filled, { message: 'the anvil to open' })
+  // 0 and 1 are the anvil's inputs, 2 its result, 30 the first slot of the hotbar.
+  await player.menu.clickSlot(30, { shift: true })
+  await server.tick()
+  player.bot._client.write('name_item', { name })
+  await server.tick()
+  await player.menu.clickSlot(2, { shift: true })
+  await server.tick()
+  await player.menu.close()
+  await server.tick()
+  const inventory = await server.nbt(player.name, 'Inventory')
+  assert.match(inventory, /minecraft:stick/, 'the item is gone')
+  return inventory.includes(name)
 }

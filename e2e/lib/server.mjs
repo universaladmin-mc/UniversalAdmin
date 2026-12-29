@@ -49,6 +49,7 @@ export class Server {
     this.marks = 0
     rmSync(this.folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
     mkdirSync(join(this.folder, 'plugins'), { recursive: true })
+    mkdirSync(join(this.folder, 'tmp'))
     this.properties = {
       'online-mode': false,
       'enforce-secure-profile': false,
@@ -116,6 +117,8 @@ export class Server {
       '-Duser.language=en', '-Duser.country=US', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8',
       // Nothing leaves the machine, whatever the configuration says: this proxy does not exist.
       '-Dhttp.proxyHost=127.0.0.1', '-Dhttp.proxyPort=9', '-Dhttps.proxyHost=127.0.0.1', '-Dhttps.proxyPort=9',
+      // SQLite unpacks its library there and complains about one that another server still uses.
+      `-Djava.io.tmpdir=${join(this.folder, 'tmp')}`,
       `-De2e.runner=${process.pid}`, `-DbundlerRepoDir=${process.env.E2E_PAPER_REPOSITORY}`,
       '-jar', process.env.E2E_PAPER_JAR, '--nogui'
     ], { cwd: this.folder, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
@@ -232,6 +235,16 @@ export class Server {
     return found
   }
 
+  /** How many of an item there are at all: on every online player and lying around. */
+  async countItems (id) {
+    const answer = await this.query(`execute as @a run clear @s ${id} 0`)
+    let count = 0
+    for (const [, found] of answer.matchAll(/Found (\d+) matching item/g)) count += Number(found)
+    const lying = await this.query(`execute as @e[type=minecraft:item,nbt={Item:{id:"${id}"}}] run data get entity @s Item.count`)
+    for (const [, found] of lying.matchAll(/entity data: (\d+)/g)) count += Number(found)
+    return count
+  }
+
   /** How many item entities lie around in the loaded world. */
   async droppedItems () {
     return Number(/count: (\d+)/i.exec(await this.query('execute if entity @e[type=minecraft:item]'))?.[1] ?? 0)
@@ -254,8 +267,9 @@ export class Server {
    * Connects a client and waits until it is in the world.
    *
    * @param {string} name
-   * @param {{op?: boolean, permissions?: string[], language?: string}} options `permissions` without the leading
-   *        "universaladmin." (as in the documentation), `language` as the game sends it (de_de)
+   * @param {{op?: boolean, permissions?: string[], language?: string, takeOver?: boolean}} options `permissions`
+   *        without the leading "universaladmin." (as in the documentation), `language` as the game sends it (de_de),
+   *        `takeOver` joins while the last client of that name is still connected, like a second login does
    */
   async join (name, options = {}) {
     const player = await this.tryJoin(name, options)
@@ -264,10 +278,10 @@ export class Server {
   }
 
   /** Like join(), but a refusal is an answer, not an error: see Player#refused. */
-  async tryJoin (name, { op = false, permissions = [], language = 'en_us' } = {}) {
+  async tryJoin (name, { op = false, permissions = [], language = 'en_us', takeOver = false } = {}) {
     if (op) await this.query(`op ${name}`)
     for (const node of permissions) await this.permission(name, node, true)
-    this.players.get(name)?.leave()
+    if (!takeOver) this.players.get(name)?.leave()
     const player = new Player(this, name, { language })
     this.players.set(name, player)
     await player.connected()
