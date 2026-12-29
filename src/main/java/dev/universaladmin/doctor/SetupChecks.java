@@ -34,7 +34,8 @@ final class SetupChecks {
         if (facts.onlineMode()) {
             // The server asks for the account before it talks to the proxy, and only the player could answer.
             return List.of(velocity || proxy.bungeeCord()
-                    ? HealthResult.fail("doctor.login.proxy-locked-out") : HealthResult.ok("doctor.login.ok"));
+                    ? HealthResult.fail("doctor.login.proxy-locked-out", proxy.setting().path(), proxy.setting().file())
+                    : HealthResult.ok("doctor.login.ok"));
         }
         if (velocity) {
             return List.of(HealthResult.ok("doctor.login.velocity"));

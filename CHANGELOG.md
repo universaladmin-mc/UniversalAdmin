@@ -187,6 +187,13 @@ There is a doctor in the house, and every menu says what it does.
   option `database.trust-server-key`. The same goes for the proxy plugins, and
   the import from LiteBans and AdvancedBan has its own message. See
   [MySQL 8 without SSL](docs/user/database.md#mysql-8-without-ssl).
+- Paper 26.4 behind BungeeCord: UniversalAdmin took the server for one without a
+  proxy and moved nobody any more - no `/admin send`, `tp` or `tphere` to another
+  server. That Paper version moves the settings of `spigot.yml` into
+  `config/paper-global.yml`, where nobody looked. Servers behind Velocity were
+  not affected.
+- Paper 26.4: a restart script with a name of its own was not found, for the same
+  reason, so the menu and the schedule said that a restart only stops the server.
 - A database outage is one warning with the reason and one line when it is
   over, instead of a stack trace from every module.
 - MySQL/MariaDB: during an outage a command says after about 10 seconds that it
