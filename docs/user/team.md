@@ -90,6 +90,8 @@ permission.
 
 The same goes for staff notes: a helper cannot delete what an admin wrote, no
 matter whom it is about. The text of a deleted note stays in the audit log.
+Notes about themselves are kept from everybody but owners and operators, see
+[Staff notes](modules/moderation.md#staff-notes).
 
 ### IP bans
 

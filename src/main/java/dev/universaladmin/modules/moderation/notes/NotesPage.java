@@ -34,14 +34,16 @@ public final class NotesPage extends AbstractListGuiPage<PlayerNote> {
     private static final int ADD_SLOT = GuiLayout.TOOL_RIGHT_3;
 
     private final PlayerNoteRepository notes;
+    private final NoteAccess access;
     private final ActionExecutor actions;
     private final TaskScheduler scheduler;
     private final PlayerRef target;
 
     public NotesPage(GuiFramework framework, MessageService messages, TaskScheduler scheduler, PlayerNoteRepository notes,
-            ActionExecutor actions, PlayerRef target) {
+            NoteAccess access, ActionExecutor actions, PlayerRef target) {
         super(ID, framework, messages, scheduler);
         this.notes = notes;
+        this.access = access;
         this.actions = actions;
         this.scheduler = scheduler;
         this.target = target;
@@ -49,7 +51,7 @@ public final class NotesPage extends AbstractListGuiPage<PlayerNote> {
 
     @Override
     protected boolean mayOpen(Player viewer) {
-        return hasOneOf(viewer, ModerationPermissions.NOTES);
+        return hasOneOf(viewer, ModerationPermissions.NOTES) && !access.isRefused(target.id(), viewer.getUniqueId());
     }
 
     @Override

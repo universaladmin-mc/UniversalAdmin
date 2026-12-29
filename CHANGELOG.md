@@ -32,6 +32,9 @@ dated, versioned section below it (see
   what `update.auto-download` downloaded.
 - An update whose jar says another version than its release is refused. It would have
   been offered again after every restart.
+- Staff no longer read the notes the others wrote about them, neither in the menu
+  nor with `/admin notes`, and nothing says whether there are any. Owners and
+  operators are excepted. See [Staff notes](docs/user/modules/moderation.md#staff-notes).
 
 ### Fixed
 

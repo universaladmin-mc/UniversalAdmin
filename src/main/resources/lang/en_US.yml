@@ -352,6 +352,7 @@ moderation:
       delete: "<red>Delete"
       empty: "<white>No notes about {0}"
       empty-hint: "<gray>Only staff see notes. Write one in the bottom right."
+    about-yourself: "<red>Only the others on the team see whether there are notes about you."
       button-lore: "<gray>What staff wrote down about them"
   alts:
     disabled: "<yellow>Detecting second accounts is off (moderation.alts.enabled) - no new addresses are being recorded."

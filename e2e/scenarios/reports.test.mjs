@@ -189,4 +189,39 @@ suite('reports', { config: { 'reports.cooldown': '0s' } }, ({ server, scenario }
     await helper.run(`/admin notes remove ${id}`, t('moderation.notes.removed', id, 'NoteGuest'))
     await helper.run('/admin notes NoteGuest', t('moderation.notes.none', 'NoteGuest'))
   })
+
+  scenario('nobody finds out whether there are notes about them, except whoever nobody is above', async () => {
+    let noted = await server.join('NotedMod', { permissions: ['moderation.notes', 'players.view'] })
+    const helper = await server.join('NoteHelper', { permissions: ['moderation.notes', 'players.view'] })
+    const aboutThem = '/admin notes NotedMod'
+    const refused = t('moderation.notes.about-yourself')
+
+    // The same answer before there is one ...
+    await noted.run(aboutThem, refused)
+    const reply = await helper.run(`${aboutThem} add gives items to friends`, t('moderation.notes.added', 'NotedMod', ANY))
+    const id = /#(\d+)/.exec(reply)[1]
+    const start = noted.now()
+    await noted.run(aboutThem, refused, { since: start })
+    await noted.run(`${aboutThem} add is always nice`, refused)
+    await noted.run(`/admin notes remove ${id}`, t('moderation.notes.not-found', id))
+
+    // ... and on the profile.
+    await noted.open('/admin player NotedMod', 'NotedMod')
+    const button = await noted.menu.find(t('moderation.notes.gui.button'))
+    assert.ok(appearsIn(refused, button.lore.join(' ')), button.lore.join(' | '))
+    await helper.open('/admin player NotedMod', 'NotedMod')
+    await helper.menu.find(t('moderation.notes.gui.button-count', 1))
+    assert.ok(!noted.menu.item(t('moderation.notes.gui.button-count', 1)), String(noted.menu))
+
+    // The others are told when they join, they themselves are not.
+    const since = helper.now()
+    noted = await noted.rejoin()
+    await helper.sees(t('moderation.notes.join-alert', 'NotedMod', 1), { since })
+    await server.tick()
+    assert.ok(!noted.saw(t('moderation.notes.join-alert', 'NotedMod', 1)), 'told about the note')
+
+    const operator = await server.join('NotedOp', { op: true })
+    await helper.run('/admin notes NotedOp add pays the server', t('moderation.notes.added', 'NotedOp', ANY))
+    await operator.run('/admin notes NotedOp', t('moderation.notes.entry', ANY, 'pays the server', 'NoteHelper', ANY))
+  })
 })

@@ -84,12 +84,16 @@ suite('ranks', { config: { 'ranks.protect-operators': true } }, ({ server, scena
     await colleague.kicked()
   })
 
-  scenario('the note an admin wrote about a helper is not deleted by the helper', async () => {
+  scenario('the note an admin wrote is not deleted by a helper', async () => {
     const admin = await staff('NoteAdmin', 'admin')
     const helper = await staff('NoteHelper', 'helper')
     const added = await admin.run('/admin notes NoteHelper add gives items to friends', t('moderation.notes.added', 'NoteHelper', ANY))
     const id = /#(\d+)/.exec(added)[1]
-    await helper.run(`/admin notes remove ${id}`, t('ranks.refused.undo', 'NoteAdmin'))
+    // About themselves they are not even told that there is one.
+    await helper.run(`/admin notes remove ${id}`, t('moderation.notes.not-found', id))
+    await server.join('NotePlayer')
+    const other = await admin.run('/admin notes NotePlayer add builds too close', t('moderation.notes.added', 'NotePlayer', ANY))
+    await helper.run(`/admin notes remove ${/#(\d+)/.exec(other)[1]}`, t('ranks.refused.undo', 'NoteAdmin'))
     await admin.run('/admin notes NoteHelper', t('moderation.notes.entry', id, 'gives items to friends', 'NoteAdmin', ANY))
     await admin.run(`/admin notes remove ${id}`, t('moderation.notes.removed', id, 'NoteHelper'))
     await until(() => server.readDatabase(database => database.prepare(

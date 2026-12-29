@@ -349,6 +349,7 @@ moderation:
       delete: "<red>Löschen"
       empty: "<white>Keine Notizen über {0}"
       empty-hint: "<gray>Notizen sieht nur das Team. Unten rechts schreibst du eine."
+    about-yourself: "<red>Ob es Notizen über dich gibt, sehen nur die anderen im Team."
       button-lore: "<gray>Was sich das Team über den Spieler notiert hat"
   alts:
     disabled: "<yellow>Die Erkennung von Zweitaccounts ist aus (moderation.alts.enabled) - es werden keine neuen Adressen gespeichert."
