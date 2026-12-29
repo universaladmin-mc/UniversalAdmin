@@ -42,12 +42,13 @@ final class Utf8mb4Tables {
             "vanish_state", "whitelist_entries",
             "ua_alt_key", "ua_chat_violations", "ua_extension_migrations", "ua_import_records", "ua_inventory_backups",
             "ua_inventory_handouts", "ua_inventory_restores", "ua_maintenance", "ua_network_messages", "ua_network_players",
-            "ua_network_servers", "ua_nicks", "ua_player_addresses", "ua_player_notes", "ua_reports", "ua_staff_ranks",
-            "ua_staff_snapshots", "ua_whitelist", "ua_whitelist_state");
+            "ua_network_servers", "ua_nicks", "ua_player_addresses", "ua_player_notes", "ua_reports", "ua_schedule_state",
+            "ua_schedule_tasks", "ua_staff_ranks", "ua_staff_snapshots", "ua_whitelist", "ua_whitelist_state");
 
     /**
-     * Read in one {@code UNION}, which MySQL refuses if both are utf8mb4 with
-     * different collations - on servers that still run an older version, too.
+     * Up to 2.4 read in one {@code UNION}, which MySQL refuses if both are
+     * utf8mb4 with different collations - and another server of the network may
+     * still run such a version.
      */
     private static final Set<String> READ_TOGETHER = Set.of("staff_mode_snapshots", "ua_staff_snapshots");
 

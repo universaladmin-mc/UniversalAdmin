@@ -98,12 +98,12 @@ password and everything else can be read on the way.
 ### Every character
 
 UniversalAdmin's tables store every character - emojis, Cyrillic, Polish,
-Chinese - whatever character set the database has. Tables from before 2.4 took
+Chinese - whatever character set the database has. Tables from before 2.5 took
 the one of the database, which is `latin1` on many servers. Such a table
 refused a ban with an emoji or a Russian word in its reason, and the ban was
 not saved.
 
-The first start of 2.4 converts them to `utf8mb4`. Nothing changes in the
+The first start of 2.5 converts them to `utf8mb4`. Nothing changes in the
 entries, and tables of other plugins are not touched. The log says so:
 
 ```
@@ -111,7 +111,7 @@ Converting 23 database tables to utf8mb4, so that every character can be stored 
 Converted 23 database tables in 689 ms.
 ```
 
-On a network, the first server that starts with 2.4 does it for all of them;
+On a network, the first server that starts with 2.5 does it for all of them;
 the others can keep running, also with an older version. While the audit log
 is converted - usually well under a second, some seconds with 100 000
 entries - players can join and bans count at once; only the answer to a

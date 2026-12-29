@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2.4).
+Accepted (2.5.0).
 
 ## Context
 
@@ -37,10 +37,11 @@ lost the same way.
   that name: `utf8mb4_bin` for one that tells upper and lower case apart, else
   `utf8mb4_unicode_ci`, which every version has. Two keys that would become
   the same leave the table as it was.
-- **`staff_mode_snapshots` and `ua_staff_snapshots` get the same one.** They
-  are read in one `UNION`, also by the older versions on other servers, and
-  two collations of `utf8mb4` in it are an error. Staff would not get their
-  inventory back.
+- **`staff_mode_snapshots` and `ua_staff_snapshots` get the same one.** Versions
+  up to 2.4 read them in one `UNION`, and two collations of `utf8mb4` in it are
+  an error: staff on a server that is not updated yet would not get their
+  inventory back. From 2.5 on they are read one after the other, because the
+  tables can also differ for other reasons, such as a restored backup.
 - **One server at a time** (`GET_LOCK`), but not with the lock of the
   migrations: a server that waits for that one for two minutes does not start.
   Whoever does not get this lock within 10 seconds goes on without.
@@ -62,7 +63,7 @@ lost the same way.
 
 ## Consequences
 
-- The first start of 2.4 takes a second longer on MySQL/MariaDB, more with a
+- The first start of 2.5 takes a second longer on MySQL/MariaDB, more with a
   big audit log. Later starts take some 30 ms.
 - Other servers of a network can keep running, whichever version they have.
   Logins and bans work meanwhile; an audited action is answered once its audit
