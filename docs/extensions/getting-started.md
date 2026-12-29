@@ -205,6 +205,9 @@ public final class TicketsModule implements Module {
 - What a mute stops besides the chat (2.2): `PlayerStatus#muteBlocksCommand`
   and `#muteBlocksWriting` - for a plugin that looks at commands, signs or
   books before the mute does.
+- A line in `/admin doctor` (2.5): `context.registerHealthCheck(...)` tells
+  the server owner whether what your extension needs works, see
+  [below](#8-example-a-line-in-admin-doctor).
 - `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
   in a later version. From 2.0 on the API has the version of UniversalAdmin.
   Do not compare the constant `API_VERSION` yourself: the compiler copies it
@@ -255,6 +258,47 @@ context.registerGuard((who, action, player) -> {
 - Your own actions are covered if they name the player as their `target`. If
   that is not whom the action is done to, say so with
   `ActionDefinition.Builder#affects`.
+
+## 8. Example: a line in `/admin doctor`
+
+[`/admin doctor`](../user/doctor.md) says what is wrong with the server. If
+your extension depends on something that can fail - a bot that has to log in, a
+web service, a file somebody has to fill in - add a check (since 2.5) in your
+module's `onEnable`:
+
+```java
+context.registerHealthCheck("bot", MessageKey.of("mybot.doctor.name"), () -> {
+    if (!bot.connected()) {
+        return HealthResult.fail("mybot.doctor.offline");
+    }
+    return bot.queued() > 100
+            ? HealthResult.warn("mybot.doctor.queue", bot.queued())
+            : HealthResult.ok("mybot.doctor.fine");
+});
+```
+
+```yaml
+mybot:
+  doctor:
+    name: "Discord bot"
+    offline: "Not connected. Check the token in config.yml, then type /admin reload."
+    queue: "{0} messages are waiting. Discord is slowing the bot down."
+    fine: "connected"
+```
+
+- `fail` is for what does not work, `warn` for what the owner should know. Say
+  what is wrong **and** what to do about it. For `ok` a few words are enough.
+- The check runs whenever somebody opens the page, on a thread of its own, so
+  it may wait for a database or a file. It has five seconds, then its thread is
+  interrupted and the line says that there was no answer.
+- Ask Bukkit on the main thread: `scheduler.supplyOnMainThread(...).get()`.
+- Only look, do not repair anything. If the check throws, that is a yellow line
+  with the kind of the exception, and the details are in the server log.
+- Never pass a password or a token as an argument. In the
+  [report file](../user/doctor.md#the-report-file), which people post in public
+  issues, only numbers and arguments that are a `MessageKey` appear. Any other
+  argument is left out.
+- When your module is disabled, the check is gone.
 
 ## Reference
 

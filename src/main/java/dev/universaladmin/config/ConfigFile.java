@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -79,6 +80,19 @@ public final class ConfigFile {
             throw unreadable(e);
         }
         return config;
+    }
+
+    /** Why the file on disk cannot be used, as one English sentence - empty while it can. */
+    public Optional<String> problem() {
+        return Optional.ofNullable(broken);
+    }
+
+    /**
+     * Whether the server owner edited the file since it was last read or
+     * written, so that something in it is not in use yet. Reads the file.
+     */
+    public synchronized boolean hasUnreadEdit() throws IOException {
+        return known != null && Files.exists(file) && !Arrays.equals(known, Files.readAllBytes(file));
     }
 
     /**

@@ -213,6 +213,11 @@ public final class DefaultNetworkService implements NetworkService {
         return enabled;
     }
 
+    /** Whether this server is set up for a proxy in front of it, with or without network mode - see {@link ProxyChannel}. */
+    public boolean behindProxy() {
+        return proxy.behindProxy();
+    }
+
     @Override
     public String serverName() {
         return serverName;

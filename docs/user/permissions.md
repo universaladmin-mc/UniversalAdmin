@@ -81,6 +81,7 @@ universaladmin.*
 | **Core** | | |
 | `universaladmin.menu.open` | op | Open the `/admin` main menu |
 | `universaladmin.status` | op | `/admin status`, `/admin modules` |
+| `universaladmin.doctor` | op | `/admin doctor` and its report file. Shows error messages and the names of servers and plugins, so give it to people who look after the server |
 | `universaladmin.reload` | op | `/admin reload` |
 | `universaladmin.update.notify` | op | Be told when a new version is out |
 | `universaladmin.update.apply` | op | `/admin update` |

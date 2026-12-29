@@ -27,6 +27,8 @@ permission listed is checked by the action itself, not just by the command.
 | `/admin help [page]` | - | - | Commands you may use |
 | `/admin status` | - | `universaladmin.status` | Version, uptime, modules, database |
 | `/admin modules` | - | `universaladmin.status` | Every module and extension with its state |
+| `/admin doctor` | - | `universaladmin.doctor` | What is wrong with the server and what to do about it - a menu page, as text in the console (see [doctor.md](doctor.md)) |
+| `/admin doctor report` | - | `universaladmin.doctor` | Writes `doctor-report.txt` into the plugin folder, for an issue on GitHub. Nothing is uploaded |
 | `/admin reload` | - | `universaladmin.reload` | Reloads `config.yml` and the language files (never Bukkit's `/reload`) |
 | `/admin update` | - | `universaladmin.update.apply` | Downloads the newest release of UniversalAdmin and every official extension; applied on the next restart |
 | `/admin settings [list [section] \| get <path> \| set <path> <value> \| reset <path>]` | - | `universaladmin.settings.manage` | Settings GUI, or read/change settings from chat |

@@ -573,6 +573,8 @@ server:
         broadcast: "<green><bold>Announce"
         maintenance: "<gold><bold>Maintenance"
         lifecycle: "<red><bold>Restart & stop"
+      doctor: "<aqua>Doctor"
+      doctor-lore: "<gray>Is something wrong with this server?"
       cores: "<gray>{0} cores"
       version: "<gray>Version"
       version-lore: "<white>v{0} | {1} | MC {2} | Java {3}"
@@ -1382,6 +1384,15 @@ command:
       enabled: "<green>● {0} <dark_gray>({1})</dark_gray> <gray>{2}"
       disabled: "<gray>○ {0} <dark_gray>({1})</dark_gray> - disabled"
       failed: "<red>✘ {0} <dark_gray>({1})</dark_gray> - failed to start, see the server log"
+  doctor:
+    usage: "[report]"
+    description: "Shows what is wrong with this server and what to do about it."
+    header: "<gradient:#55ddff:#3399ff><bold>Doctor</bold></gradient> <gray>problems: <white>{0}</white>, hints: <white>{1}"
+    all-fine: "<gradient:#55ddff:#3399ff><bold>Doctor</bold></gradient> <green>Everything is fine."
+    line-fail: "<red>● [{0}] {1}: <gray>{2}"
+    line-warn: "<yellow>● [{0}] {1}: <gray>{2}"
+    line-ok: "<green>● [{0}] <gray>{1}"
+    more: "<dark_gray>Versions and modules: /admin status · file for an issue: /admin doctor report"
   reload:
     usage: ""
     description: "Reloads config.yml and the language files."
@@ -2802,6 +2813,89 @@ chat:
 update:
   available: "<yellow>A new version of {2} is available: {0} (currently running {1}). Run /admin update to download it, then restart the server to apply it."
   downloaded: "<yellow>{2} {0} is downloaded (currently running {1}) - restart the server to apply it."
+
+# /admin doctor. Plain texts: a colour in "name" and in the lines below it is not shown.
+doctor:
+  gui:
+    title: "<dark_aqua><bold>Doctor"
+    fail: "<red>{0}: <white>{1}"
+    warn: "<yellow>{0}: <white>{1}"
+    fine: "<green>{0} <gray>({1})"
+    report: "<aqua>Write a report file"
+    report-lore: "Puts what this page shows, versions, plugins and settings into a text file in the plugin folder, for example for an issue on GitHub. Nothing is uploaded."
+  report:
+    written: "<green>Report written to <white>{0}</white>. <yellow>Look through it before you share it.</yellow> <gray>Nothing was uploaded."
+  status:
+    ok: "OK"
+    warn: "Hint"
+    fail: "Problem"
+  name:
+    database: "Database"
+    modules: "Modules"
+    config: "config.yml"
+    login: "Login"
+    disk: "Disk space"
+    plugins: "Plugins"
+    network: "Network"
+    update: "Update"
+    audit: "Audit log"
+    permissions: "Permissions"
+  not-shown: "(not shown)"
+  no-answer: "No answer within {0} seconds. The server log says where the check got stuck. If the server lags right now, look again later."
+  threw: "This check did not get through ({0}). Details are in the server log."
+  database:
+    ok-file: "answers in {0} ms, {1}"
+    ok-server: "answers in {0} ms"
+    slow-file: "The database took {0} ms to answer, and every menu waits for it. Usually the disk is busy: look for a backup running right now."
+    slow-server: "The database took {0} ms to answer, and every menu waits for it. Check the load of the database server and how far away it is."
+    error: "The database reports an error: {0}. Until it works again, nothing is saved. Is the database server running? Is the disk full?"
+    no-answer: "The database does not answer. Until it does, nothing is saved. Is the database server running and reachable? Is the disk full?"
+  modules:
+    ok: "{0} running"
+    dependency: "{0} did not start because it needs {1}. Install or switch that on, then restart."
+    tables: "{0} did not start because its database tables could not be set up ({1}). The next restart tries again. If that fails too, report it with the server log."
+    other-version: "{0} was built for another version of UniversalAdmin or Paper and did not start. Update it and UniversalAdmin, then restart."
+    error: "{0} did not start ({1}). The whole error is in the server log. Report it to the author."
+    unknown: "{0} did not start. The reason is in the server log."
+  config:
+    ok: "everything in it is in use"
+    broken: "The file cannot be used: {0} Correct it, then type /admin reload. If the server was started like this, restart it. Until then the last working values apply."
+    edited: "The file was changed but not read again. Type /admin reload to use the changes."
+    restart: "Changed, but in use only after a restart: {0}"
+  login:
+    ok: "the server checks every account"
+    ok-proxy: "the proxy checks every account"
+    offline: "Nobody checks the accounts: anybody can join under any name, that of an operator too. Set online-mode=true in server.properties. Behind a proxy, set up player forwarding instead."
+  disk:
+    server-folder: "the server folder"
+    plugin-folder: "the UniversalAdmin folder"
+    ok: "{0} free for {1}"
+    low: "Only {0} left on the disk for {1}. Make room soon: old logs, crash reports and backups are good places to start."
+    almost-full: "Only {0} left on the disk for {1}. Once it is full, neither worlds nor bans are saved. Delete old logs, crash reports or backups now."
+  plugins:
+    ok: "all running, no errors since the start"
+    extension-stopped: "{0} {1} belongs to UniversalAdmin but is not running. The error is in the server log, close to the start. Update it or report it to its author."
+    stopped: "Installed but not running: {0}. Unless you switched them off yourself, the reason is in the server log."
+    errors: "Errors of {0} since the start: {1}, the last one {3} ago ({2}). Look for it in the server log. An update of the plugin may help, otherwise report it to the author."
+    errors-more: "More plugins with errors: {0}"
+  network:
+    ok: "all servers in touch ({0}), same version"
+    needs-server: "network.enabled is on, but with SQLite every server has its own database, so network mode stays off. It needs database.type: mysql and one database for all servers."
+    silent: "{0} has not been in touch for {1}. Is it running, and does it reach the database? A server you took out is gone from here after 7 days."
+    versions: "The servers run different versions of UniversalAdmin: {0}. Bring them all to the newest one."
+    clock-ahead: "The clock of this server is {0} seconds ahead of the database server. Let both set their time automatically (NTP), otherwise bans end at the wrong time."
+    clock-behind: "The clock of this server is {0} seconds behind the database server. Let both set their time automatically (NTP), otherwise bans end at the wrong time."
+  update:
+    ok: "nothing waits for a restart"
+    restart: "Downloaded and waiting for a restart: {0}"
+  audit:
+    ok: "on"
+    "off": "The audit log is off, so nobody can see later who banned whom or changed what. Set audit.enabled: true in config.yml, then type /admin reload."
+  permissions:
+    ok: "{0}, operators: {1}"
+    not-needed: "no permission plugin, operators: {0}"
+    only-operators: "{0} operators and no permission plugin. An operator may do everything. With a plugin like LuckPerms everybody gets only what they need."
+
 network:
   list:
     header: "<gradient:#55ddff:#3399ff><bold>Network</bold></gradient> <gray>{0} server(s), {1} player(s) online"

@@ -18,6 +18,8 @@ from the [GitHub releases](https://github.com/universaladmin-mc/UniversalAdmin/r
   then hand out [permissions](user/permissions.md). Every command:
   [commands](user/commands.md); every setting:
   [configuration](user/configuration.md).
+- **Something is wrong?** `/admin doctor` says what, and what to do about it -
+  [doctor](user/doctor.md).
 - **A network?** One shared database and `network.enabled: true` -
   [network guide](user/network.md).
 - **Coming from another plugin?** [Import](user/import.md) bans, mutes and

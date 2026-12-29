@@ -118,6 +118,35 @@ public final class YamlSettingsService implements SettingsService {
         return resetOne(definition);
     }
 
+    @Override
+    public synchronized List<SettingChange> waitingForRestart() {
+        FileConfiguration config = configSupplier.get();
+        List<SettingChange> waiting = new ArrayList<>();
+        for (SettingDefinition<?> definition : registry.all()) {
+            if (definition.requiresRestart()) {
+                waiting(config, definition).ifPresent(waiting::add);
+            }
+        }
+        return List.copyOf(waiting);
+    }
+
+    private <T> Optional<SettingChange> waiting(FileConfiguration config, SettingDefinition<T> definition) {
+        T used = get(definition.key());
+        T saved;
+        try {
+            Object raw = config.get(definition.key().configPath());
+            saved = raw == null ? definition.defaultValue() : definition.type().parse(raw);
+        } catch (SettingParseException | RuntimeException e) {
+            return Optional.empty(); // was reported when the file was read
+        }
+        if (Objects.equals(used, saved) || definition.validator().validate(saved).isPresent()) {
+            return Optional.empty();
+        }
+        return Optional.of(new SettingChange(definition,
+                definition.sensitive() ? "******" : definition.type().format(used),
+                definition.sensitive() ? "******" : definition.type().format(saved), true));
+    }
+
     private <T> SettingChange write(SettingDefinition<T> definition, String rawValue) throws SettingParseException {
         T parsed = definition.type().parseText(rawValue);
         var validationError = definition.validator().validate(parsed);

@@ -26,6 +26,10 @@ Read-only, refreshed on every open/refresh click - never cached, never an
 - Database status (`ONLINE`/`DEGRADED`/`OFFLINE`, from `PluginStatus`)
 - Enabled modules
 
+The **Doctor** button at the bottom right opens the page that says what is
+wrong with the server - see [doctor.md](../doctor.md). It needs
+`universaladmin.doctor`.
+
 ## Broadcasts
 
 Three independent actions, all gated on `universaladmin.server.broadcast`,

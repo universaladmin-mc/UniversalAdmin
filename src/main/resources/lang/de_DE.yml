@@ -570,6 +570,8 @@ server:
         broadcast: "<green><bold>Mitteilen"
         maintenance: "<gold><bold>Wartung"
         lifecycle: "<red><bold>Neustart & Stopp"
+      doctor: "<aqua>Doctor"
+      doctor-lore: "<gray>Stimmt etwas mit diesem Server nicht?"
       cores: "<gray>{0} Kerne"
       version: "<gray>Version"
       version-lore: "<white>v{0} | {1} | MC {2} | Java {3}"
@@ -1379,6 +1381,15 @@ command:
       enabled: "<green>● {0} <dark_gray>({1})</dark_gray> <gray>{2}"
       disabled: "<gray>○ {0} <dark_gray>({1})</dark_gray> - deaktiviert"
       failed: "<red>✘ {0} <dark_gray>({1})</dark_gray> - Start fehlgeschlagen, siehe Server-Log"
+  doctor:
+    usage: "[report]"
+    description: "Zeigt, was auf diesem Server nicht stimmt und was du dagegen tun kannst."
+    header: "<gradient:#55ddff:#3399ff><bold>Doctor</bold></gradient> <gray>Probleme: <white>{0}</white>, Hinweise: <white>{1}"
+    all-fine: "<gradient:#55ddff:#3399ff><bold>Doctor</bold></gradient> <green>Alles in Ordnung."
+    line-fail: "<red>● [{0}] {1}: <gray>{2}"
+    line-warn: "<yellow>● [{0}] {1}: <gray>{2}"
+    line-ok: "<green>● [{0}] <gray>{1}"
+    more: "<dark_gray>Versionen und Module: /admin status · Datei für ein Issue: /admin doctor report"
   reload:
     usage: ""
     description: "Lädt config.yml und die Sprachdateien neu."
@@ -2799,6 +2810,89 @@ chat:
 update:
   available: "<yellow>Eine neue Version von {2} ist verfügbar: {0} (aktuell läuft {1}). Führe /admin update aus, um sie herunterzuladen, und starte den Server neu, um sie anzuwenden."
   downloaded: "<yellow>{2} {0} ist heruntergeladen (aktuell läuft {1}) - starte den Server neu, um es zu aktivieren."
+
+# /admin doctor. Reine Texte: Farben in "name" und in den Zeilen darunter werden nicht angezeigt.
+doctor:
+  gui:
+    title: "<dark_aqua><bold>Doctor"
+    fail: "<red>{0}: <white>{1}"
+    warn: "<yellow>{0}: <white>{1}"
+    fine: "<green>{0} <gray>({1})"
+    report: "<aqua>Bericht als Datei schreiben"
+    report-lore: "Schreibt den Inhalt dieser Seite, Versionen, Plugins und Einstellungen in eine Textdatei im Plugin-Ordner, zum Beispiel für ein Issue auf GitHub. Nichts wird hochgeladen."
+  report:
+    written: "<green>Bericht geschrieben: <white>{0}</white>. <yellow>Sieh ihn durch, bevor du ihn weitergibst.</yellow> <gray>Hochgeladen wurde nichts."
+  status:
+    ok: "OK"
+    warn: "Hinweis"
+    fail: "Problem"
+  name:
+    database: "Datenbank"
+    modules: "Module"
+    config: "config.yml"
+    login: "Anmeldung"
+    disk: "Speicherplatz"
+    plugins: "Plugins"
+    network: "Netzwerk"
+    update: "Update"
+    audit: "Audit-Log"
+    permissions: "Berechtigungen"
+  not-shown: "(nicht angezeigt)"
+  no-answer: "Keine Antwort innerhalb von {0} Sekunden. Im Server-Log steht, wo die Prüfung hängt. Falls der Server gerade laggt, sieh später noch einmal nach."
+  threw: "Diese Prüfung ist nicht durchgelaufen ({0}). Details stehen im Server-Log."
+  database:
+    ok-file: "antwortet in {0} ms, {1}"
+    ok-server: "antwortet in {0} ms"
+    slow-file: "Die Datenbank hat {0} ms für eine Antwort gebraucht, und jedes Menü wartet darauf. Meist ist die Festplatte beschäftigt: Läuft gerade ein Backup?"
+    slow-server: "Die Datenbank hat {0} ms für eine Antwort gebraucht, und jedes Menü wartet darauf. Sieh nach, wie ausgelastet der Datenbankserver ist und wie weit er entfernt steht."
+    error: "Die Datenbank meldet einen Fehler: {0}. Bis sie wieder funktioniert, wird nichts gespeichert. Läuft der Datenbankserver? Ist die Festplatte voll?"
+    no-answer: "Die Datenbank antwortet nicht. Solange wird nichts gespeichert. Läuft der Datenbankserver, und ist er erreichbar? Ist die Festplatte voll?"
+  modules:
+    ok: "{0} laufen"
+    dependency: "{0} ist nicht gestartet, weil {1} fehlt. Installiere es oder schalte es ein und starte dann neu."
+    tables: "{0} ist nicht gestartet, weil sich die Datenbanktabellen nicht einrichten ließen ({1}). Der nächste Neustart versucht es noch einmal. Klappt es wieder nicht, melde es zusammen mit dem Server-Log."
+    other-version: "{0} wurde für eine andere Version von UniversalAdmin oder Paper gebaut und ist nicht gestartet. Aktualisiere es und UniversalAdmin und starte dann neu."
+    error: "{0} ist nicht gestartet ({1}). Der ganze Fehler steht im Server-Log. Melde ihn dem Autor."
+    unknown: "{0} ist nicht gestartet. Der Grund steht im Server-Log."
+  config:
+    ok: "alles darin ist in Gebrauch"
+    broken: "Die Datei ist nicht benutzbar: {0} Korrigiere sie und gib dann /admin reload ein. Wurde der Server schon so gestartet, starte ihn neu. Bis dahin gelten die letzten funktionierenden Werte."
+    edited: "Die Datei wurde geändert, aber noch nicht neu eingelesen. Mit /admin reload übernimmst du die Änderungen."
+    restart: "Geändert, gilt aber erst nach einem Neustart: {0}"
+  login:
+    ok: "der Server prüft jeden Account"
+    ok-proxy: "der Proxy prüft jeden Account"
+    offline: "Niemand prüft die Accounts: Jeder kann unter jedem Namen beitreten, auch unter dem eines Operators. Setze online-mode=true in der server.properties. Hinter einem Proxy richte stattdessen das Player Forwarding ein."
+  disk:
+    server-folder: "den Serverordner"
+    plugin-folder: "den UniversalAdmin-Ordner"
+    ok: "{0} frei für {1}"
+    low: "Nur noch {0} Platz für {1}. Schaffe bald Platz: Alte Logs, Absturzberichte und Backups sind ein guter Anfang."
+    almost-full: "Nur noch {0} Platz für {1}. Ist die Festplatte voll, werden weder Welten noch Bans gespeichert. Lösche jetzt alte Logs, Absturzberichte oder Backups."
+  plugins:
+    ok: "alle laufen, keine Fehler seit dem Start"
+    extension-stopped: "{0} {1} gehört zu UniversalAdmin, läuft aber nicht. Der Fehler steht im Server-Log, kurz nach dem Start. Aktualisiere es oder melde den Fehler dem Autor."
+    stopped: "Installiert, läuft aber nicht: {0}. Wenn du das nicht selbst abgeschaltet hast, steht der Grund im Server-Log."
+    errors: "Fehler von {0} seit dem Start: {1}, der letzte vor {3} ({2}). Suche ihn im Server-Log. Vielleicht hilft ein Update des Plugins, sonst melde ihn dem Autor."
+    errors-more: "Weitere Plugins mit Fehlern: {0}"
+  network:
+    ok: "alle Server melden sich ({0}), gleiche Version"
+    needs-server: "network.enabled ist an, aber mit SQLite hat jeder Server seine eigene Datenbank, deshalb bleibt der Netzwerkmodus aus. Er braucht database.type: mysql und eine Datenbank für alle Server."
+    silent: "{0} hat sich seit {1} nicht gemeldet. Läuft er, und erreicht er die Datenbank? Ein Server, den du entfernt hast, verschwindet hier nach 7 Tagen."
+    versions: "Auf den Servern laufen verschiedene Versionen von UniversalAdmin: {0}. Bring alle auf die neueste."
+    clock-ahead: "Die Uhr dieses Servers geht gegenüber dem Datenbankserver {0} Sekunden vor. Lass beide ihre Zeit automatisch stellen (NTP), sonst enden Bans zur falschen Zeit."
+    clock-behind: "Die Uhr dieses Servers geht gegenüber dem Datenbankserver {0} Sekunden nach. Lass beide ihre Zeit automatisch stellen (NTP), sonst enden Bans zur falschen Zeit."
+  update:
+    ok: "nichts wartet auf einen Neustart"
+    restart: "Heruntergeladen, wartet auf einen Neustart: {0}"
+  audit:
+    ok: "an"
+    "off": "Das Audit-Log ist aus. Damit kann später niemand sehen, wer wen gebannt oder was geändert hat. Setze audit.enabled: true in der config.yml und gib /admin reload ein."
+  permissions:
+    ok: "{0}, Operatoren: {1}"
+    not-needed: "kein Rechte-Plugin, Operatoren: {0}"
+    only-operators: "{0} Operatoren und kein Rechte-Plugin. Ein Operator darf alles. Mit einem Plugin wie LuckPerms bekommt jeder nur, was er braucht."
+
 network:
   list:
     header: "<gradient:#55ddff:#3399ff><bold>Netzwerk</bold></gradient> <gray>{0} Server, {1} Spieler online"

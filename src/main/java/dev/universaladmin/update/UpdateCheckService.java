@@ -155,6 +155,11 @@ public final class UpdateCheckService {
         staged.put(targetName, version);
     }
 
+    /** The version that waits in plugins/update/ for the next restart, per target name. */
+    public Map<String, String> waitingForRestart() {
+        return Map.copyOf(staged);
+    }
+
     /** The notice for every target with a newer release - for staff who join after the check. */
     public List<String> pendingNotices() {
         List<String> notices = new ArrayList<>();

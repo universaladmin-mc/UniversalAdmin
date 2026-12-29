@@ -121,7 +121,8 @@ public final class ServerModule implements Module {
         registerActions(context.platform().actions(), scheduler, notifications, maintenanceService, lifecycleService, network);
 
         ServerGuiContext guiContext = new ServerGuiContext(context.platform().guiFramework(), context.platform().messages(),
-                scheduler, context.platform().actionExecutor(), settings, dashboardService, maintenanceService, lifecycleService);
+                scheduler, context.platform().actionExecutor(), settings, dashboardService, maintenanceService, lifecycleService,
+                context.platform().guiPages());
         ServerHomePage homePage = new ServerHomePage(guiContext);
         context.platform().guiPages().register(homePage);
         context.resources().closeable(() -> context.platform().guiPages().unregister(ServerHomePage.ID));

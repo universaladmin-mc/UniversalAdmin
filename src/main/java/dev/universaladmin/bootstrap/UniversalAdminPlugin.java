@@ -27,6 +27,7 @@ import dev.universaladmin.config.ConfigMigrationRunner;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.core.UniversalAdmin;
 import dev.universaladmin.core.UniversalAdminProvider;
+import dev.universaladmin.doctor.DoctorBootstrap;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiListener;
 import dev.universaladmin.gui.GuiRegistry;
@@ -98,6 +99,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.function.Supplier;
 import java.util.logging.Level;
@@ -402,6 +404,10 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         guiPages.register(new MainMenuPage(guiFramework, messages, moduleRegistry, guiPages, platform.statusToggles(),
                 services, platform.network()));
         registerCoreCommands(platform);
+        DoctorBootstrap.install(platform, new DoctorBootstrap.Sources(configFile, network,
+                new JdbcNetworkRepository(storage.dataSource(), scheduler),
+                () -> moduleManager == null ? Map.of() : moduleManager.failures(),
+                () -> updateChecks == null ? Map.of() : updateChecks.service().waitingForRestart()));
 
         return platform;
     }
