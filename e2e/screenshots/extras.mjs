@@ -26,7 +26,13 @@ export class Extra {
     return this
   }
 
-  leave () { this.socket.destroy() }
+  leave () {
+    this.voice?.close()
+    this.socket.destroy()
+  }
+
+  /** A message for a plugin. What plugins send goes to `onPayload(channel, content)`. */
+  payload (channel, ...content) { this.#send('custom_payload', string(channel), ...content) }
 
   #data (data) {
     this.received = Buffer.concat([this.received, data])
@@ -56,6 +62,11 @@ export class Extra {
     if (is('keep_alive')) this.#send('keep_alive', content)
     else if (is('ping')) this.#send('pong', content)
     else if (is('disconnect')) this.ended = 'kicked'
+    else if (is('custom_payload')) {
+      const channel = readVarint(content, 0)
+      const end = channel.next + channel.value
+      this.onPayload?.(content.toString('utf8', channel.next, end), content.subarray(end))
+    }
     else if (this.phase === 'configuration') {
       if (is('select_known_packs')) this.#send('select_known_packs', varint(0))
       else if (is('finish_configuration')) {
@@ -111,7 +122,7 @@ export class Extra {
   }
 }
 
-function varint (value) {
+export function varint (value) {
   const bytes = []
   do {
     bytes.push((value & 127) | (value > 127 ? 128 : 0))
@@ -120,7 +131,7 @@ function varint (value) {
   return Buffer.from(bytes)
 }
 
-function string (text) {
+export function string (text) {
   const bytes = Buffer.from(text, 'utf8')
   return Buffer.concat([varint(bytes.length), bytes])
 }

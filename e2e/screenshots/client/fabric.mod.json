@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "stage",
+  "version": "1.0.0",
+  "name": "Stage",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.universaladmin.e2e.screenshots.Stage::listenAsMod"]
+  }
+}

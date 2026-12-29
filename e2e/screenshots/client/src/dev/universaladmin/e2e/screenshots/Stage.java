@@ -4,8 +4,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.BufferedReader;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
 import java.io.InputStreamReader;
-import java.io.PrintStream;
+import java.io.OutputStream;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -25,6 +27,8 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.main.Main;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.world.inventory.Slot;
 import org.lwjgl.sdl.SDLVideo;
 
@@ -37,7 +41,8 @@ public final class Stage {
     /** Mouse buttons are counted like SDL does. */
     private static final int LEFT = 1;
 
-    private static final PrintStream ANSWERS = System.out;
+    /** The real one: the game replaces {@code System.out}. */
+    private static final OutputStream ANSWERS = new FileOutputStream(FileDescriptor.out);
 
     private Stage() {
     }
@@ -45,10 +50,15 @@ public final class Stage {
     public static void main(String[] args) {
         // Everything else that is printed goes to the log.
         System.setOut(System.err);
+        listenAsMod();
+        Main.main(args);
+    }
+
+    /** With mods, Fabric Loader starts the client and calls this (fabric.mod.json). */
+    public static void listenAsMod() {
         Thread listener = new Thread(Stage::listen, "Stage");
         listener.setDaemon(true);
         listener.start();
-        Main.main(args);
     }
 
     private static void listen() {
@@ -63,8 +73,8 @@ public final class Stage {
                     answer.addProperty("error", e.toString());
                 }
                 answer.add("id", order.get("id"));
-                ANSWERS.println("stage " + answer);
-                ANSWERS.flush();
+                // In one piece: the log of the game may use the same stream.
+                ANSWERS.write(("stage " + answer + "\n").getBytes(StandardCharsets.UTF_8));
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -93,6 +103,17 @@ public final class Stage {
                 return answer;
             });
         }
+        if (what.equals("list")) {
+            // What the client sorts the list of players by.
+            return onItsThread(client, () -> {
+                JsonObject answer = new JsonObject();
+                for (PlayerInfo player : client.getConnection().getListedOnlinePlayers()) {
+                    answer.addProperty(player.getProfile().name(), player.getTabListOrder() + " " + player.getGameMode().getName() + " "
+                            + (player.getTeam() == null ? "-" : player.getTeam().getName()));
+                }
+                return answer;
+            });
+        }
         return onItsThread(client, () -> {
             switch (what) {
                 case "state" -> { }
@@ -107,6 +128,8 @@ public final class Stage {
                 }
                 case "slot" -> client.player.getInventory().setSelectedSlot(order.get("slot").getAsInt());
                 case "hud" -> hud(client, order.get("shown").getAsBoolean());
+                case "talk" -> talk();
+                case "players" -> players(client, order.get("shown").getAsBoolean());
                 case "clear-chat" -> client.gui.hud.getChat().clearMessages(true);
                 default -> throw new IllegalArgumentException(what);
             }
@@ -143,6 +166,9 @@ public final class Stage {
         long flags = SDLVideo.SDL_GetWindowFlags(client.getWindow().handle());
         state.addProperty("hidden", (flags & SDLVideo.SDL_WINDOW_HIDDEN) != 0);
         state.addProperty("focused", (flags & SDLVideo.SDL_WINDOW_INPUT_FOCUS) != 0);
+        if (client.level != null) {
+            state.addProperty("chunks", client.level.getChunkSource().getLoadedChunksCount());
+        }
         Screen screen = client.gui.screen();
         if (screen == null) {
             return state;
@@ -221,6 +247,29 @@ public final class Stage {
     private static void hud(Minecraft client, boolean shown) {
         if (client.gui.hud.isHidden() == shown) {
             client.gui.hud.toggle();
+        }
+    }
+
+    /** The list of players, as long as Tab is held down. */
+    private static void players(Minecraft client, boolean shown) throws ReflectiveOperationException {
+        // With the faces, as on every server that asks Mojang who somebody is.
+        Field online = ClientPacketListener.class.getDeclaredField("onlineMode");
+        online.setAccessible(true);
+        online.setBoolean(client.getConnection(), true);
+        client.options.keyPlayerList.setDown(shown);
+    }
+
+    /** Half a second of silence through the voice chat mod: what it sends while somebody talks. */
+    private static void talk() throws ReflectiveOperationException {
+        String mod = "de.maxhenkel.voicechat.voice.";
+        Class<?> packet = Class.forName(mod + "common.Packet");
+        Class<?> message = Class.forName(mod + "common.NetworkMessage");
+        Object voice = Class.forName(mod + "client.ClientManager").getMethod("getClient").invoke(null);
+        Object connection = voice.getClass().getMethod("getConnection").invoke(voice);
+        byte[] silence = {(byte) 0xf8, (byte) 0xff, (byte) 0xfe};
+        for (long number = 0; number < 25; number++) {
+            Object microphone = Class.forName(mod + "common.MicPacket").getConstructor(byte[].class, boolean.class, long.class).newInstance(silence, false, number);
+            connection.getClass().getMethod("sendToServer", message).invoke(connection, message.getConstructor(packet).newInstance(microphone));
         }
     }
 

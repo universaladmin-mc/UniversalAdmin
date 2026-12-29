@@ -44,13 +44,6 @@ const SERVER_KEY = 'local'
 /** The world: a village on a lake shore. */
 export const PROPERTIES = { 'level-seed': 'cherry', 'generate-structures': true, 'allow-nether': true, motd: 'Oakhaven' }
 
-export const CONFIG = {
-  'moderation.alts.enabled': true,
-  // Everything happens within a minute here.
-  'reports.cooldown': '0s',
-  'reports.max-open-per-player': 0
-}
-
 /** The id the server gives a name in offline mode. */
 export function offlineId (name) {
   const bytes = createHash('md5').update(`OfflinePlayer:${name}`).digest()
@@ -190,6 +183,7 @@ function schedule (now) {
 export async function populate (server) {
   await calm(server)
   await team(server)
+  await server.query(`op ${VIEWER}`)
   for (const [name, place] of Object.entries(PLACES)) {
     await server.join(name)
     await put(server, name, place)

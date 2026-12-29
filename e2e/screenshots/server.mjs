@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
+import { parseDocument } from 'yaml'
 import { CACHE, E2E } from '../lib/config.mjs'
 import { Server } from '../lib/server.mjs'
 import { sleep } from '../lib/wait.mjs'
@@ -49,6 +50,15 @@ export class StageServer extends Server {
   async start () {
     this.#port = await freePort()
     return super.start()
+  }
+
+  folderFor (path) { mkdirSync(join(this.folder, path), { recursive: true }) }
+
+  /** Changes values in the YAML file of another plugin; keys with a dot in them are given as arrays. */
+  edit (path, values) {
+    const document = parseDocument(this.read(path))
+    for (const [key, value] of values) document.setIn([key].flat().length > 1 ? key : [key].flat()[0].split('.'), value)
+    this.write(path, document.toString())
   }
 
   /** Another player, and what content.mjs of the gallery expects of one. */
