@@ -69,6 +69,14 @@ public final class GuiView implements InventoryHolder {
         return window;
     }
 
+    void leave() {
+        window.leave();
+    }
+
+    boolean wasLeft() {
+        return window.wasLeft();
+    }
+
     boolean isCurrent() {
         return window.current() == this;
     }

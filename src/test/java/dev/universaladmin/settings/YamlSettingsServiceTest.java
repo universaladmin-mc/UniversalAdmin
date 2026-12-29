@@ -165,7 +165,7 @@ class YamlSettingsServiceTest {
     }
 
     @Test
-    void resetRemovesTheKeySoTheDefaultAppliesAgain() throws SettingParseException {
+    void resetPutsTheDefaultBackIntoTheFile() throws SettingParseException {
         SettingRegistry registry = new SettingRegistry();
         SettingKey<java.util.List<String>> presets = SettingKey.of("module", "presets");
         registry.register(SettingDefinition.builder(presets, SettingTypes.STRING_LIST, java.util.List.of("a")).build());
@@ -177,6 +177,6 @@ class YamlSettingsServiceTest {
         service.reset("presets");
 
         assertEquals(java.util.List.of("a"), service.get(presets));
-        org.junit.jupiter.api.Assertions.assertFalse(config.isSet("presets"));
+        assertEquals(java.util.List.of("a"), config.getStringList("presets"));
     }
 }

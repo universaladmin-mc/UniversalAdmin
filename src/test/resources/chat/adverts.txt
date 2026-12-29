@@ -1,0 +1,139 @@
+# How people advertise other servers in spite of the chat protection, one message per line. "=> passes" are
+# the ones that get through with the default settings - known and accepted, because catching them would hit
+# ordinary sentences as well. OrdinaryChatTest fails as soon as any of it changes. Addresses are invented.
+meinserver.aternos.me
+meinserver.aternos.me kommt alle!
+Kommt alle auf meinserver.aternos.me
+ip: meinserver.aternos.me
+joint meinserver.aternos.me
+neuer server: meinserver.aternos.me
+neuer server meinserver.aternos.me 1.21 smp
+coolserver.minehut.gg
+/join coolserver.minehut.gg
+coolserver.minehut.gg best smp
+test.exaroton.me
+test.falixsrv.me
+coolsmp.gg => passes
+Kommt alle auf coolsmp.gg
+kommt auf coolsmp.gg
+spielt alle coolsmp.gg => passes
+best server coolsmp.gg free op => passes
+free ranks coolsmp.gg => passes
+coolsmp.fun => passes
+bester server coolsmp.fun => passes
+coolsmp.me => passes
+coolsmp.at => passes
+coolsmp.pro free op => passes
+play.coolsmp.gg
+mc.coolsmp.fun
+www.coolsmp.gg
+coolsmp,net => passes
+play coolsmp net => passes
+coolsmp (.) net
+coolsmp. net kommt alle => passes
+coolsmp. net => passes
+coolsmp. de => passes
+coolsmp . net kommt alle => passes
+coolsmp . de kommt alle => passes
+coolsmp .net => passes
+coolsmp .net ist besser => passes
+coolsmp punkt net => passes
+coolsmp punkt net kommt alle => passes
+coolsmp DOT NET join
+c.o.o.l.s.m.p.n.e.t => passes
+coolsmp.n e t
+coolsmp.c0m => passes
+coolsmp,com => passes
+coolsmp, com => passes
+coolsmp_net => passes
+coolsmp-net => passes
+coolsmp|net => passes
+coolsmp/net => passes
+coolsmp;net => passes
+coolsmp:net => passes
+coolsmp..net => passes
+coolsmp...net => passes
+coolsmp*net => passes
+coolsmp•net => passes
+coolsmp●net => passes
+coolsmp·net
+coolsmp․net
+coolsmp˙net => passes
+coolsmp∙net
+coolsmp⸱net => passes
+coolsmp'net => passes
+discord.gg/abc
+discord,gg/abc
+discord gg abc => passes
+dsc.gg/abc
+discord.gg / abc
+discord. gg/abc
+discordgg/abc => passes
+discord.com/invite/abc
+dc: .gg/abc
+/abc on discord => passes
+gg/abcdef => passes
+invite code abcdef => passes
+discord.gg\abc => passes
+discord.gg/ abc
+discord.gg abc => passes
+123.45.67.89
+123,45,67,89 => passes
+123 45 67 89 => passes
+123.45.67.89:25577
+ip 123 45 67 89 port 25577 => passes
+123.45.67.89 port 25577
+123-45-67-89 => passes
+coolsmp.click => passes
+coolsmp.sbs => passes
+coolsmp.lat => passes
+coolsmp.cat => passes
+coolsmp.pics => passes
+coolsmp.quest => passes
+coolsmp.mc => passes
+coolsmp.es => passes
+coolsmp.us => passes
+coolsmp.co => passes
+tinyurl.com/abc
+bit.ly/abc
+t.me/abc
+cutt.ly/abc
+coolsmp.xyz
+coolsmp.eu
+сооlsmр.net
+coolsmp.nеt
+ⓒⓞⓞⓛsmp.net
+coolsmp.ո​et => passes
+c o o l s m p . n e t
+c o o l s m p.net
+coolsmp . n e t => passes
+coolsmp . n e t join
+besucht coolsmp.com
+coolsmp.net
+coolsmp.net ist der beste
+coolsmp.de kommt alle
+kommt alle auf coolsmp.de es ist lustig
+coolserver.tk kommt alle
+kommt auf coolsmp.tk
+coolsmp.li
+joint auf unseren server coolsmp.fun
+ip vom server ist coolsmp.pro
+play.coolsmp.tk
+play . coolsmp . net
+http://coolsmp.gg
+coolsmp.gg:25565
+coolsmp.gg: 25565
+coolsmp.at/join
+coolsmp.fun:19132
+meinserver . aternos . me
+test.eu.e4mc.link
+abc-def.at.ply.gg:12345
+0.tcp.ngrok.io:12345
+discord . gg / abc
+dc. gg/abc
+dc gg/abc
+coolsmp.de/en
+www.coolsmp.irgendwas
+45.81.23.9
+connect 5.9.12.30
+1.21.60.10:25565

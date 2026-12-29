@@ -29,6 +29,7 @@ final class ServerGuiActions {
     }
 
     static <I> void runAction(ServerGuiContext ctx, Player viewer, ActionId id, I input, Runnable onDone) {
+        Runnable next = GuiActions.ifStillThere(viewer, onDone);
         ctx.actionExecutor().<I, Object>execute(id, contextFor(viewer), input)
                 .whenComplete((result, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!viewer.isOnline()) {
@@ -39,7 +40,7 @@ final class ServerGuiActions {
                     } else {
                         notifyResult(viewer, ctx.messages(), result);
                     }
-                    onDone.run();
+                    next.run();
                 }));
     }
 
