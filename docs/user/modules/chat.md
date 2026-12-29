@@ -81,15 +81,23 @@ form and the profile - at most every 10 seconds per player and rule. Who may
 not see real names reads a nicked player's nick.
 
 The console and the log file get the same notices, **with what the player
-wrote - private messages included**. With `keep-violations: 0s` they only
-name the player and the rule.
+wrote - private messages included**. They stay there for as long as you keep
+your log files (`logs/`), however short `keep-violations` is. With
+`keep-violations: 0s` they only name the player and the rule.
 
 **Punishing automatically** is off. Set `punish.after` to a number of
 violations, `punish.within` to a time, and `punish.template` to the id of a
 [punishment template](moderation.md#punishment-templates): the player gets
 the template's next step, issued by "Chat protection" - in the history, the
 audit log and the staff notice like any other punishment. Then counting
-starts again.
+starts again. A message is punished once, even if several rules react to it,
+and the same text again within a few seconds does not count again.
+
+Whoever is protected from punishments, by an extension for instance, is
+protected from these, too: staff read that the player would have been
+punished. **Without such protection your team is punished like everybody
+else** - give it `universaladmin.chat.protection.bypass`, which only operators
+have from the start.
 
 **Where it checks:** the chat, `/msg`, `/me` and the other commands of
 `chat.protection.commands`, signs, books and names given on an anvil. On
@@ -113,8 +121,8 @@ invite, `discord.gg` would allow every one.
 **Last violations** in the menu lists who wrote what, where, and what
 happened to it, for 30 days (`keep-violations`), also on the player's
 profile. The list holds the messages themselves, private ones included -
-set `keep-violations: 0s` if you do not want that stored, nor written to the
-log. Who may not see real names reads the name the player had when they wrote
+set `keep-violations: 0s` if you do not want that stored, written to the log
+or passed on to the other servers of a network. Who may not see real names reads the name the player had when they wrote
 it. In a network the
 list is shared, so the shortest time of all servers applies to it.
 

@@ -16,6 +16,7 @@ import dev.universaladmin.network.NetworkMessage;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.status.Nicks;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -94,7 +95,7 @@ class ProtectionNoticesTest {
         Player writer = viewer(NICKED.id(), NOTIFY);
         bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(knows, other, player, writer));
 
-        notices.announce(notice(Surface.CHAT, "<red>join example.com"));
+        notices.found(notice(Surface.CHAT, "<red>join example.com"));
 
         assertEquals("[Chat] Alex (Steve) - Advertising, not sent: <red>join example.com [Mute]", shown(knows));
         assertEquals("[Chat] Alex - Advertising, not sent: <red>join example.com", shown(other));
@@ -109,9 +110,9 @@ class ProtectionNoticesTest {
     void theLogHasTheTextOnlyIfViolationsAreKept() {
         bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of());
 
-        notices.announce(notice(Surface.COMMAND, "join example.com"));
+        notices.found(notice(Surface.COMMAND, "join example.com"));
         fixture.with("keep-violations", "0s");
-        notices.announce(notice(Surface.COMMAND, "join example.com"));
+        notices.found(notice(Surface.COMMAND, "join example.com"));
 
         assertEquals(List.of("[Chat protection] Steve, advertising (block, command): join example.com",
                 "[Chat protection] Steve, advertising (block, command)"), log);
@@ -136,12 +137,45 @@ class ProtectionNoticesTest {
         List<Map<String, String>> sent = new ArrayList<>();
         doAnswer(call -> sent.add(call.getArgument(1))).when(network).publish(anyString(), any());
 
-        notices.announce(notice(Surface.SIGN, "join\nexample.com"));
+        notices.found(notice(Surface.SIGN, "join\nexample.com"));
         assertEquals("[Chat] Alex - Advertising, not sent (Signs): join example.com", shown(here));
         received.get(here).clear();
         notices.onMessage(new NetworkMessage(ProtectionNotices.NETWORK_TOPIC, "survival", sent.getFirst(), Instant.now()));
 
         assertEquals("[Chat] [survival] Alex - Advertising, not sent (Signs): join example.com", shown(here));
+    }
+
+    /** What is sent to the other servers is kept in a table for some minutes. */
+    @Test
+    void whoKeepsNoViolationsSendsNoTextThroughTheNetwork() {
+        Player here = viewer(UUID.randomUUID(), NOTIFY);
+        bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(here));
+        List<Map<String, String>> sent = new ArrayList<>();
+        doAnswer(call -> sent.add(call.getArgument(1))).when(network).publish(anyString(), any());
+        fixture.with("keep-violations", "0s");
+
+        notices.found(notice(Surface.COMMAND, "join example.com"));
+
+        assertEquals("[Chat] Alex - Advertising, not sent (Private messages): join example.com", shown(here));
+        assertFalse(sent.getFirst().values().stream().anyMatch(value -> value.contains("example")), sent::toString);
+        received.get(here).clear();
+        notices.onMessage(new NetworkMessage(ProtectionNotices.NETWORK_TOPIC, "survival", sent.getFirst(), Instant.now()));
+        assertEquals("[Chat] [survival] Alex - Advertising, not sent (Private messages): (text not passed on)", shown(here));
+    }
+
+    @Test
+    void staffHearThatSomebodyIsProtected() {
+        Player knows = viewer(UUID.randomUUID(), NOTIFY, Nicks.SEE_REAL_NAME.value());
+        Player other = viewer(UUID.randomUUID(), NOTIFY);
+        Player offender = viewer(NICKED.id(), NOTIFY);
+        bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(knows, other, offender));
+
+        notices.isProtected(NICKED, ProtectionRule.CAPS, 3, Duration.ofMinutes(10));
+
+        assertEquals("[Chat] Alex (Steve) would have been punished (Capital letters: 3 violations in 10m), but is protected.", shown(knows));
+        assertEquals("[Chat] Alex would have been punished (Capital letters: 3 violations in 10m), but is protected.", shown(other));
+        assertEquals("", shown(offender));
+        assertEquals(List.of("[Chat protection] Steve would have been punished for 3 violations of caps in 10m, but is protected."), log);
     }
 
     @Test

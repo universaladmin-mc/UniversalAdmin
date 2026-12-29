@@ -121,8 +121,21 @@ the word list are audited, and so is every automatic punishment.
 
 **Automatic punishments use templates only**, through a small service
 interface the Moderation module provides (`TemplatePunisher`). Steps, reasons,
-protected players, notices and network-wide enforcement exist there already.
-The issuer is a system actor called "Chat protection". Off by default.
+notices and network-wide enforcement exist there already. Off by default.
+
+The issuer is called "Chat protection" and is an `ActorType.AUTOMATIC`, not
+the system: it may do everything, but the
+[action guards](0035-guards-in-the-action-pipeline.md) are asked as for a
+person without a rank. Whoever they protect - a staff rank, an extension's
+rule - is not punished, and staff hear once per limit that they would have
+been. Without such a guard nobody is protected, only exempt with
+`chat.protection.bypass`.
+
+**One message is one offence.** Capitals, repeated letters and an advert in
+one message count for three rules, but only the first in their order that has
+reached its limit punishes; the others do so with the next message. The same
+text at the same place within five seconds is counted, listed and told once -
+three clicks on one item in an anvil are not three adverts.
 
 **The word list is a text file**, `blocked-words.txt`. Lists are long, are
 copied from elsewhere and have comments; YAML and `config.yml` are made for
@@ -162,7 +175,10 @@ new one. Later options that affect players belong on the same list.
   and see the message as typed. Nothing that listens to Paper's event can
   change that.
 - Violations and the notices in the log contain what players wrote, including
-  private messages. The setting says so and can switch both off.
+  private messages. The setting says so and can switch both off - also what a
+  network passes on, which its shared table keeps for some minutes. Not even
+  a hash of the text goes there: nothing needs it, and for a short message it
+  gives the text away.
 - New endings have to be added to the list by an update. An unknown one is
   only found with `www.` or `http://` in front.
 

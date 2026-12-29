@@ -10,8 +10,10 @@ import dev.universaladmin.network.NetworkListener;
 import dev.universaladmin.network.NetworkMessage;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.scheduler.TaskScheduler;
+import dev.universaladmin.settings.SettingTypes;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.Nicks;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,7 +29,7 @@ import org.bukkit.entity.Player;
  * the network, each in their own language. Who may see the name behind a
  * nick is shown it; everybody else gets the name other players see.
  */
-public final class ProtectionNotices implements NetworkListener {
+public final class ProtectionNotices implements NetworkListener, ViolationService.Staff {
 
     static final String NETWORK_TOPIC = "chat.protection";
 
@@ -56,8 +58,20 @@ public final class ProtectionNotices implements NetworkListener {
         toStaff(viewer -> ComponentMessages.render(text("chat.protection.notice.switched-off", expression)));
     }
 
+    /** Somebody who is not punished although a rule would. Only here: it is the settings of this server that say so. */
+    @Override
+    public void isProtected(ViolationService.Offender offender, ProtectionRule rule, int violations, Duration within) {
+        String time = SettingTypes.DURATION.format(within);
+        logger.info("[Chat protection] " + offender.realName() + " would have been punished for " + violations + " violations of "
+                + rule.id() + " in " + time + ", but is protected.");
+        toStaff(viewer -> viewer.getUniqueId().equals(offender.id()) ? null : ComponentMessages.render(text("chat.protection.notice.protected",
+                MessageService.markup(name(viewer, offender)), MessageService.markup(text("chat.protection.rule." + rule.id() + ".name")),
+                violations, time)));
+    }
+
     /** Something found on this server. */
-    public void announce(ViolationService.Notice notice) {
+    @Override
+    public void found(ViolationService.Notice notice) {
         String text = notice.text().length() <= MAX_TEXT ? notice.text() : notice.text().substring(0, MAX_TEXT) + "...";
         ViolationService.Notice shown = new ViolationService.Notice(notice.offender(), notice.rule(), notice.surface(), notice.reaction(),
                 text.replace('\n', ' '));
@@ -66,6 +80,7 @@ public final class ProtectionNotices implements NetworkListener {
         logger.info("[Chat protection] " + shown.offender().realName() + ", " + shown.rule().id() + " (" + shown.reaction().id() + ", "
                 + shown.surface().id() + ")" + (keep ? ": " + shown.text() : ""));
         deliver(shown, null);
+        // A table keeps this for some minutes, for the other servers to read.
         network.publish(NETWORK_TOPIC, Map.of(
                 "player", shown.offender().id().toString(),
                 "name", shown.offender().realName(),
@@ -73,7 +88,7 @@ public final class ProtectionNotices implements NetworkListener {
                 "rule", shown.rule().id(),
                 "surface", shown.surface().id(),
                 "reaction", shown.reaction().id(),
-                "text", shown.text()));
+                "text", keep ? shown.text() : ""));
     }
 
     /** Something found on another server of the network. */
@@ -114,21 +129,24 @@ public final class ProtectionNotices implements NetworkListener {
 
     private Component render(Player viewer, ViolationService.Notice notice, String server) {
         ViolationService.Offender offender = notice.offender();
-        boolean nicked = !offender.realName().equalsIgnoreCase(offender.shownName());
-        boolean mayKnow = viewer.hasPermission(Nicks.SEE_REAL_NAME.value());
-        String name = nicked && mayKnow ? text("chat.protection.notice.nicked", offender.shownName(), offender.realName())
-                : text("chat.protection.notice.player", offender.shownName());
-        String target = mayKnow ? offender.realName() : offender.shownName();
+        String target = viewer.hasPermission(Nicks.SEE_REAL_NAME.value()) ? offender.realName() : offender.shownName();
         String line = text("chat.protection.notice.line",
                 MessageService.markup(server == null ? "" : text("chat.protection.notice.server", server)),
-                MessageService.markup(name),
+                MessageService.markup(name(viewer, offender)),
                 MessageService.markup(text("chat.protection.rule." + notice.rule().id() + ".name")),
                 MessageService.markup(text("chat.protection.reaction." + notice.reaction().id() + ".done")),
                 MessageService.markup(notice.surface() == Surface.CHAT ? "" : text("chat.protection.notice.surface", MessageService.markup(
                         text("chat.protection.surface." + notice.surface().id())))),
-                notice.text());
+                notice.text().isEmpty() ? MessageService.markup(text("chat.protection.notice.no-text")) : notice.text());
         return ComponentMessages.render(line + button(viewer, "moderate", "chat.protection.notice.mute", target)
                 + button(viewer, "player", "chat.protection.notice.profile", target));
+    }
+
+    private String name(Player viewer, ViolationService.Offender offender) {
+        boolean nicked = !offender.realName().equalsIgnoreCase(offender.shownName());
+        return nicked && viewer.hasPermission(Nicks.SEE_REAL_NAME.value())
+                ? text("chat.protection.notice.nicked", offender.shownName(), offender.realName())
+                : text("chat.protection.notice.player", offender.shownName());
     }
 
     /** A button that runs {@code command}, if there is such a command (its module may be off) and the viewer may use it. */

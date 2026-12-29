@@ -246,8 +246,9 @@ context.registerGuard((who, action, player) -> {
   one it is, if your rule is not about all of them.
 - It comes on top of the permissions and can only object. The staff member
   reads your text. If a guard throws, the action does not happen.
-- The console, the plugin itself and players acting on themselves are not
-  asked about.
+- The console, the plugin's own housekeeping and players acting on themselves
+  are not asked about. Automatic punishments are (2.3): their actor is an
+  `ActorType.AUTOMATIC` without a player id.
 - It is often called on the main thread, and the player may be offline: keep
   what you need in memory, do not load it here.
 - When your plugin is disabled, the rule is gone, and the permissions alone
