@@ -63,9 +63,16 @@ public final class NoticeService implements PlayerNotices {
     private final Map<String, NoticeSource> sources = new ConcurrentHashMap<>();
     /** Who joined and has not done anything yet. */
     private final Map<UUID, Arrival> arriving = new ConcurrentHashMap<>();
+    /** Marked as seen and handed to the main thread, which may never get to it: see {@link #stop}. */
+    private final Set<Claim> onTheirWay = ConcurrentHashMap.newKeySet();
+    private volatile boolean stopped;
 
     /** @param told what they were told directly since; seen as soon as it is clear that it was they who read it */
     private record Arrival(Player player, Instant at, Set<NoticeRecord> told) {
+    }
+
+    /** What this server marked as seen at {@code at}, to show it. */
+    private record Claim(List<NoticeRecord> notices, Instant at) {
     }
 
     NoticeService(NoticeRepository repository, SettingsService settings, MessageService messages, TaskScheduler scheduler,
@@ -207,24 +214,50 @@ public final class NoticeService implements PlayerNotices {
         int more = lines.size() - chosen.size();
         Instant now = clock.instant();
         logFailure(repository.claim(chosen.stream().map(Line::notice).toList(), now).thenAccept(claimed -> {
+            if (claimed.isEmpty()) {
+                return;
+            }
+            Claim claim = new Claim(claimed, now);
+            onTheirWay.add(claim);
+            if (stopped) {
+                release(claim); // stop() may have been through already
+                return;
+            }
             try {
-                scheduler.runOnMainThread(() -> send(player, chosen, claimed, more, now));
+                scheduler.runOnMainThread(() -> send(player, chosen, claim, more));
             } catch (RuntimeException e) {
                 logger.log(Level.FINE, "The server stops, what waits for a player is told the next time", e);
-                logFailure(repository.release(claimed, now));
+                release(claim);
             }
         }));
     }
 
-    /** @param claimed those of {@code chosen} no other server was faster with; marked as seen at {@code now} */
-    private void send(Player player, List<Line> chosen, List<NoticeRecord> claimed, int more, Instant now) {
-        if (claimed.isEmpty()) {
-            return;
+    /**
+     * The module is disabled. What was handed to the main thread in the last
+     * tick before that is never shown any more, so it waits on.
+     */
+    void stop() {
+        stopped = true;
+        onTheirWay.forEach(this::release);
+    }
+
+    private void release(Claim claim) {
+        if (onTheirWay.remove(claim)) {
+            logFailure(repository.release(claim.notices(), claim.at()));
         }
+    }
+
+    /** @param claim those of {@code chosen} no other server was faster with */
+    private void send(Player player, List<Line> chosen, Claim claim, int more) {
         if (!isHere(player)) {
-            logFailure(repository.release(claimed, now));
+            release(claim);
             return;
         }
+        if (!onTheirWay.remove(claim)) {
+            return;
+        }
+        List<NoticeRecord> claimed = claim.notices();
+        Instant now = claim.at();
         LocaleScope.run(messages.localeOf(player), () -> player.sendMessage(message.of(
                 chosen.stream().filter(line -> claimed.contains(line.notice()))
                         .map(line -> line.text().apply(message.ago(Duration.between(line.notice().happenedAt(), now)))).toList(),

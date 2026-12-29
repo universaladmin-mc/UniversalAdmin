@@ -384,6 +384,47 @@ class NoticeServiceTest {
         assertEquals(1, read.size());
     }
 
+    /** The task was taken, but the server stops before its next tick. */
+    @Test
+    void whatIsOnItsWayWhenTheServerStopsIsToldTheNextTime() {
+        List<Runnable> nextTick = new ArrayList<>();
+        TaskScheduler stopping = mock(TaskScheduler.class);
+        doAnswer(call -> {
+            call.<Runnable>getArgument(0).run();
+            return null;
+        }).doAnswer(call -> nextTick.add(call.getArgument(0))).when(stopping).runOnMainThread(any());
+        NoticeService last = server(settings, stopping);
+        warned(1, "spam", now);
+        joinsAndPlays(last);
+        assertTrue(receipt(1).seen(), "marked before it is shown");
+
+        last.stop();
+        assertFalse(receipt(1).seen());
+        nextTick.forEach(Runnable::run);
+        assertEquals(List.of(), read, "somebody else may show it by now");
+
+        joinsAndPlays(survival);
+        assertEquals(1, read.size());
+        last.stop();
+        assertTrue(receipt(1).seen(), "nothing is taken back twice");
+    }
+
+    @Test
+    void whatIsMarkedWhileTheServerStopsIsToldTheNextTime() {
+        TaskScheduler stopping = mock(TaskScheduler.class);
+        NoticeService last = server(settings, stopping);
+        doAnswer(call -> {
+            last.stop();
+            call.<Runnable>getArgument(0).run();
+            return null;
+        }).when(stopping).runOnMainThread(any());
+        warned(1, "spam", now);
+        joinsAndPlays(last);
+
+        assertEquals(List.of(), read);
+        assertFalse(receipt(1).seen());
+    }
+
     @Test
     void whoIsGoneAgainBeforeItIsShownIsToldTheNextTime() {
         warned(1, "spam", now);

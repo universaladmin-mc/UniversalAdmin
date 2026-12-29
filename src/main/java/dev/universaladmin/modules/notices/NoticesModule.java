@@ -50,6 +50,7 @@ public final class NoticesModule implements Module {
                 player -> platform.services().get(PlayerStatus.class).map(status -> status.frozen(player)).orElse(false),
                 Clock.systemUTC(), context.logger());
         context.registerService(PlayerNotices.class, notices);
+        context.resources().closeable(notices::stop);
         context.registerListener(new NoticeListener(notices));
         context.resources().task(platform.plugin().getServer().getScheduler().runTaskTimer(
                 platform.plugin(), notices::cleanUp, FIRST_CLEAN_UP_TICKS, CLEAN_UP_TICKS));
