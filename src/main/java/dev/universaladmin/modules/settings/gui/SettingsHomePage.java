@@ -76,6 +76,7 @@ public final class SettingsHomePage extends AbstractListGuiPage<Map.Entry<String
             case "worlds" -> Material.GRASS_BLOCK;
             case "reports" -> Material.BELL;
             case "chat" -> Material.NAME_TAG;
+            case "backups" -> Material.RECOVERY_COMPASS;
             default -> Material.COMPARATOR;
         };
     }

@@ -7,6 +7,44 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-29
+
+What a player lost can be given back.
+
+### Added
+
+- **Inventory backups.** What players carry is saved when they die, leave,
+  join or change worlds, and before staff clear an inventory or enter staff
+  mode: inventory, armor, offhand, ender chest and experience. An unchanged
+  inventory is not stored again, and old backups are cleaned up on their own.
+- Give it back from the player's profile or with
+  `/admin restore <player> death`: everything, only the ender chest, only the
+  experience, or single items. What the player carried until then is backed up
+  first, so a wrong restore can be undone.
+- Works for offline players: the restore waits until they join and can be
+  cancelled until then.
+- `/admin backup <player>` takes a backup by hand, `/admin backups <player>`
+  (`/invbackups`) lists them. New permissions `universaladmin.backups.view`,
+  `.create`, `.restore`, `.take` and `.teleport`; new settings under `backups`
+  in `config.yml`, including how many are kept and for how long. See
+  [Inventory backups](docs/user/modules/backups.md).
+
+### Fixed
+
+- The staff mode teleport tools say so when the Players module is switched
+  off.
+- A failed action names its cause in the server log.
+
+### For extension developers
+
+- `ActionGuard` (`ModuleContext#registerGuard`) decides who may act against
+  whom, for example for staff ranks. It is asked for every action against a
+  player, from menus, commands, templates and Discord, including the live
+  inventory editors.
+- The `InventoryBackups` service backs up an inventory before your plugin
+  empties it; `PlayerStatus#ownInventory` tells whether a player carries their
+  own items or staff tools.
+
 ## [2.0.0] - 2026-12-29
 
 A look at every corner. Each module was gone through line by line for bugs,

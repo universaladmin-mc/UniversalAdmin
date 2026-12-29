@@ -13,7 +13,9 @@ import java.util.concurrent.CompletableFuture;
  * open - that is what makes it live - so this action changes nothing; it is
  * the session's single pass through {@link dev.universaladmin.action.ActionExecutor}:
  * permission check, one audit entry and one {@code ActionEvent} for the
- * whole session instead of one per click.
+ * whole session instead of one per click. An {@code ActionGuard} could only
+ * keep the entry from being written here, so it is asked before the editor
+ * opens ({@code PlayerGuiContext#editObjection}).
  */
 public final class RecordInventoryEditAction implements Action<InventoryEditRecord, InventoryChangeSummary> {
 

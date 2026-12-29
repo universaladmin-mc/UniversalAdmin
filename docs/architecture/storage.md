@@ -192,6 +192,10 @@ maintenance state, 1007 whitelist, 1008 `ua_player_notes`, 1009
 `ua_nicks` (see [ADR 0025](decisions/0025-nick-system.md)), 1020
 `ua_staff_snapshots` (replaces `staff_mode_snapshots`, with a scope per server).
 
+Modules with a numbering of their own: `core:backups` 1
+`ua_inventory_backups` and `ua_inventory_restores` (see
+[ADR 0030](decisions/0030-inventory-backups.md)).
+
 A migration registered after the start-up run - from a module's
 `onEnable` rather than its `onLoad` - runs right away when it is
 registered (since 1.9.1), so its tables exist before the module uses them.

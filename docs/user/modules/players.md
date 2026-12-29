@@ -60,7 +60,7 @@ shown blank - see "Offline limitations".
 | Row | Buttons |
 |---|---|
 | **Moderate** (red) | the Moderate page, warn, temp mute, kick, temp ban, freeze (unfreeze while frozen) |
-| **View** (blue) | inventory, ender chest, effects, punishment history, reports, staff notes, alts |
+| **View** (blue) | inventory, ender chest, effects, punishment history, [inventory backups](backups.md), reports, staff notes, alts |
 | **Help & teleport** (green) | teleport to them, bring them, heal, feed, flight, all actions |
 | **More** (purple) | the nick, voice chat and other extensions - and what did not fit into its row |
 
@@ -144,7 +144,10 @@ dropping, eating, moving items) shows up in the editor within one tick, and
 with `...inventory.edit`/`...enderchest.edit` every change made in the
 editor lands in the player's inventory within one tick - no Save button. A
 viewer with only `...view` sees the same live view but cannot move
-anything. If the player logs off, the editor closes with a notice. The
+anything. The same goes for a player whom an extension's rule protects from
+that viewer ([who may punish whom](moderation.md#who-may-punish-whom)); the
+explanation in the bottom row then says why. If the player logs off, the
+editor closes with a notice. The
 Staff Mode Inventory/Ender Chest Inspector tools (see
 [staff-tools.md](staff-tools.md#tools)) open exactly these pages.
 

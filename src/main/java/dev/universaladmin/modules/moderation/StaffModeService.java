@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
@@ -65,6 +66,8 @@ public final class StaffModeService {
     private static final class Switch {
         /** The player disconnected since. */
         private volatile boolean left;
+        /** A snapshot a crash left behind is being looked for or given back. */
+        private volatile boolean recovering;
         /** On its way to the database, while the player still has everything in it. */
         private volatile StaffModeSnapshot stored;
     }
@@ -78,6 +81,7 @@ public final class StaffModeService {
     private final SettingsService settings;
     private final TaskScheduler scheduler;
     private final Logger logger;
+    private final Consumer<Player> beforeEntry;
     private final Map<UUID, Switch> switching = new ConcurrentHashMap<>();
     /** What the players in staff mode on this server get back. */
     private final Map<UUID, StaffModeSnapshot> sessions = new ConcurrentHashMap<>();
@@ -86,6 +90,14 @@ public final class StaffModeService {
             StaffModeSnapshotRepository repository, StaffModeState state, GodmodeState godmodeState,
             CollisionState collisionState, VanishService vanishService, StaffModeLoadout loadout,
             SettingsService settings, TaskScheduler scheduler, Logger logger) {
+        this(repository, state, godmodeState, collisionState, vanishService, loadout, settings, scheduler, logger, player -> { });
+    }
+
+    /** @param beforeEntry sees the player right before their inventory makes room for the tools, not in staff mode yet */
+    StaffModeService(
+            StaffModeSnapshotRepository repository, StaffModeState state, GodmodeState godmodeState,
+            CollisionState collisionState, VanishService vanishService, StaffModeLoadout loadout,
+            SettingsService settings, TaskScheduler scheduler, Logger logger, Consumer<Player> beforeEntry) {
         this.repository = repository;
         this.state = state;
         this.godmodeState = godmodeState;
@@ -95,10 +107,17 @@ public final class StaffModeService {
         this.settings = settings;
         this.scheduler = scheduler;
         this.logger = logger;
+        this.beforeEntry = beforeEntry;
     }
 
     public boolean isActive(UUID playerId) {
         return state.isActive(playerId);
+    }
+
+    /** Whether {@code playerId} may still get their inventory back after a crash - until then what they carry is not all of it. */
+    boolean isRecovering(UUID playerId) {
+        Switch running = switching.get(playerId);
+        return running != null && running.recovering && !running.left;
     }
 
     public CompletableFuture<EntryOutcome> enter(Player player) {
@@ -167,11 +186,12 @@ public final class StaffModeService {
 
     public CompletableFuture<ExitOutcome> exit(Player player) {
         UUID id = player.getUniqueId();
+        StaffModeSnapshot session = sessions.get(id);
         Switch exit = new Switch();
+        exit.recovering = session == null;
         if (!claim(id, exit)) {
             return CompletableFuture.completedFuture(ExitOutcome.BUSY);
         }
-        StaffModeSnapshot session = sessions.get(id);
         CompletableFuture<Optional<StaffModeSnapshot>> stored = session != null
                 ? CompletableFuture.completedFuture(Optional.of(session))
                 : repository.findById(id);
@@ -270,6 +290,7 @@ public final class StaffModeService {
 
     private void begin(Player player, StaffModeSnapshot snapshot) {
         UUID id = player.getUniqueId();
+        beforeEntry.accept(player);
         sessions.put(id, snapshot);
         state.setActive(id, true);
         loadout.equip(player);
