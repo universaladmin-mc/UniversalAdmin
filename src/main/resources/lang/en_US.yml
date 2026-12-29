@@ -1652,8 +1652,8 @@ gui:
       maintenance-on-hint: "<gray>Only staff and the allowed players can join."
       maintenance-off-hint: "<gray>Everyone can join."
     group:
-      players: "<white>Players"
-      server: "<white>Server"
+      players: "<white>Players & moderation"
+      server: "<white>Server & worlds"
       system: "<white>Administration"
     my-status: "<white>My status"
     toggle-on: "<green>{0}: on"

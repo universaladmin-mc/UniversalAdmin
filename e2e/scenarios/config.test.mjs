@@ -34,7 +34,7 @@ suite('config', ({ server, scenario }) => {
     assert.equal(server.config('reports.max-open-per-player'), 5)
 
     await admin.open('/admin settings', t('settings.gui.home.title'))
-    await admin.menu.open(/^Reports$/i, t('settings.gui.section.title', ANY))
+    await admin.menu.open(t('settings.topic.reports.name'), t('settings.topic.reports.name'))
     const name = t('settings.entry.reports.notify-sound.name')
     const before = server.config('reports.notify-sound')
     const since = admin.now()
@@ -72,7 +72,7 @@ suite('config', ({ server, scenario }) => {
     server.allowError(named)
     await server.command('admin reload', named)
     await server.command('admin settings get reports.max-open-per-player', /reports\.max-open-per-player = 8/)
-    const refused = await server.command('admin settings set reports.max-open-per-player 1', t('settings.action.not-saved', 'reports.max-open-per-player', ANY))
+    const refused = await server.command('admin settings set reports.max-open-per-player 1', t('settings.action.not-saved', t('settings.entry.reports.max-open-per-player.name'), ANY))
     assert.match(refused, named)
     assert.equal(server.read(CONFIG), broken, 'config.yml was changed')
 

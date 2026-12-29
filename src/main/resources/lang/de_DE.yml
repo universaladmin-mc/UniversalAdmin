@@ -1649,8 +1649,8 @@ gui:
       maintenance-on-hint: "<gray>Nur das Team und die erlaubten Spieler können beitreten."
       maintenance-off-hint: "<gray>Alle können beitreten."
     group:
-      players: "<white>Spieler"
-      server: "<white>Server"
+      players: "<white>Spieler & Moderation"
+      server: "<white>Server & Welten"
       system: "<white>Verwaltung"
     my-status: "<white>Mein Status"
     toggle-on: "<green>{0}: an"

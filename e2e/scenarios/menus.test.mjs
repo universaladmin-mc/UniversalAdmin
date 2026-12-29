@@ -220,7 +220,8 @@ suite('menus', ({ server, scenario }) => {
     await admin.menu.open(t('performance.gui.home.entities-nav'), t('performance.gui.entities.title'))
     await forward(t('performance.result.entities-cleared', ANY, ANY, ANY), async () => {
       await admin.menu.open(t('performance.gui.entities.group.all.name', ANY), t('performance.gui.entities.group.all.ask', ANY))
-      await admin.menu.click(t('performance.gui.entities.clear-confirm', ANY))
+      // The question begins with the same word as the button, and goes on after the number.
+      await admin.menu.click(t('performance.gui.entities.clear-confirm', ANY), { where: item => /\d$/.test(item.name) })
     })
     await admin.menu.shown(t('performance.gui.entities.title'))
   })
@@ -248,7 +249,7 @@ suite('menus', ({ server, scenario }) => {
     crawler.report()
     assert.ok(crawler.pages.size > 40, `only ${crawler.pages.size} pages: ${[...crawler.pages].join(', ')}`)
     assert.ok(crawler.forms.size > 12, `only ${crawler.forms.size} forms: ${[...crawler.forms].join(', ')}`)
-  })
+  }, { times: 2 })
 
   scenario('a German game gets German pages only, on a server that speaks English', async () => {
     await fill(server, 'de')
@@ -336,10 +337,10 @@ class Crawler {
   /** Everything worth a click on the page that is open now, then on to what it leads to. */
   async #visit (path) {
     assertClean(`the page "${this.menu.title}"`, this.menu.texts, this.foreign)
-    const kind = this.#kind(this.menu.title)
+    const kind = this.#page
     this.pages.add(kind)
     if (path.length >= this.depth) return
-    for (const name of this.#candidates(kind)) {
+    for (const name of this.#candidates()) {
       if (!await this.#goTo(path, kind)) return
       await this.#click(name, path, kind)
     }
@@ -350,12 +351,18 @@ class Crawler {
     return title.replace(/(?:Seed|Other|Crawl)_\w+/g, '*').replace(/MenuAdmin|MenuHelper|MenuGuest/g, '*').replace(/#\d+/g, '#').replace(/world\w*/, 'world')
   }
 
-  #candidates (kind) {
+  /** The page that is open. The settings of the chat are not the page of the chat, although both are called that. */
+  get #page () { return this.#kind(this.menu.title) + (this.#showsSettings ? ' (settings)' : '') }
+
+  /** Every setting ends with where it is in config.yml. */
+  get #showsSettings () { return this.menu.items.some(item => /^[a-z-]+(\.[a-z0-9-]+)+$/.test(item.lore.at(-1) ?? '')) }
+
+  #candidates () {
     // A question: the button beside "cancel" is named after what it does.
     if (this.menu.item(this.t('gui.cancel'))) return []
     const items = this.menu.items.filter(item => item.slot !== 4 && !this.never.some(text => appearsIn(text, item.name)))
     // Settings have a test of their own; changing all of them here would change what the crawl sees.
-    if (appearsIn(this.t('settings.gui.section.title', ANY), kind)) return items.slice(0, 1).map(item => item.name)
+    if (this.#showsSettings) return items.slice(0, 1).map(item => item.name)
     // One or two entries stand for a whole list.
     const list = this.menu.item(this.t('gui.page-indicator'))
     let entries = 0
@@ -365,7 +372,7 @@ class Crawler {
   /** Back to the page at the end of `path`, from wherever the last click led. */
   async #goTo (path, kind) {
     this.player.form?.cancel()
-    if (this.menu.isOpen && this.#kind(this.menu.title) === kind) return true
+    if (this.menu.isOpen && this.#page === kind) return true
     await this.#home()
     for (const step of path) {
       const item = this.menu.item(step)
@@ -376,7 +383,7 @@ class Crawler {
       await until(() => this.menu.isOpen && this.menu.filled && this.menu.title !== before && !this.menu.item(this.t('gui.loading')),
         { message: () => `the page behind "${step}". ${this.menu}` })
     }
-    return this.#kind(this.menu.title) === kind
+    return this.#page === kind
   }
 
   async #click (name, path, kind) {
@@ -407,7 +414,7 @@ class Crawler {
       return
     }
     if (this.menu.isOpen && this.menu.title !== title) {
-      const next = this.#kind(this.menu.title)
+      const next = this.#page
       if (!this.pages.has(next) && next !== kind) await this.#visit([...path, name])
     }
   }
