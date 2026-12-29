@@ -9,6 +9,8 @@ import java.util.Locale;
  * <ul>
  *   <li>{@link #BLACK} - frame and unused space,</li>
  *   <li>{@link #LIGHT_GRAY} - a divider between two areas,</li>
+ *   <li>{@link #GRAY} - there, but not for a click: a button the viewer may
+ *       not use on this player, a tab that is not selected,</li>
  *   <li>{@link #LIME} - on, confirm, the selected tab; {@link #RED} - off,
  *       dangerous, cancel,</li>
  *   <li>{@link #YELLOW} - loading; {@link #WHITE} - nothing here,</li>

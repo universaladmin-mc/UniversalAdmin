@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.players.gui;
 
 import dev.universaladmin.action.ActionId;
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiActions;
@@ -84,12 +85,19 @@ public final class PlayerEffectsPage extends AbstractGuiPage {
         }
 
         view.place(ADD_SLOT, new GuiButton(GuiItem.of(Material.BREWING_STAND, text("players.gui.effects.add")),
-                PlayerPermissions.EFFECTS_ADD, clickCtx -> promptAddEffect(clickCtx.viewer())), viewer);
+                PlayerPermissions.EFFECTS_ADD, clickCtx -> promptAddEffect(clickCtx.viewer()))
+                .against(PlayerActionIds.EFFECTS_ADD, target()), viewer);
         view.place(REMOVE_SLOT, new GuiButton(GuiItem.of(Material.MILK_BUCKET, text("players.gui.effects.remove")),
-                PlayerPermissions.EFFECTS_REMOVE, clickCtx -> promptRemoveEffect(clickCtx.viewer(), effects)), viewer);
+                PlayerPermissions.EFFECTS_REMOVE, clickCtx -> promptRemoveEffect(clickCtx.viewer(), effects))
+                .against(PlayerActionIds.EFFECTS_REMOVE, target()), viewer);
         view.place(CLEAR_SLOT, new GuiButton(GuiItem.of(Material.BUCKET, text("players.gui.effects.clear")),
                 PlayerPermissions.EFFECTS_CLEAR,
-                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.EFFECTS_CLEAR, new PlayerTargetInput(targetId))), viewer);
+                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.EFFECTS_CLEAR, new PlayerTargetInput(targetId)))
+                .against(PlayerActionIds.EFFECTS_CLEAR, target()), viewer);
+    }
+
+    private ActionTarget target() {
+        return ActionTarget.player(targetId, targetName);
     }
 
     private void promptAddEffect(Player viewer) {

@@ -219,7 +219,9 @@ few short messages is switched off until the next reload; staff with
 | `universaladmin.chat.staff` | op | Read and write staff chat |
 | `universaladmin.chat.manage` | op | Lock, slow mode, clear |
 | `universaladmin.chat.bypass` | op | Not affected by lock/slow mode/clear |
-| `universaladmin.chat.protection.manage` | op | Change the chat protection, `/admin filter`, see violations |
 | `universaladmin.chat.protection.notify` | op | Be told about violations |
+| `universaladmin.chat.protection.violations` | op | See violations |
+| `universaladmin.chat.protection.view` | op | Look at the rules and the blocked words, `/admin filter status`, `list` and `test` |
+| `universaladmin.chat.protection.manage` | op | Change the chat protection and the blocked words; comes with the two above |
 | `universaladmin.chat.protection.bypass` | op | Not checked at all |
 | `universaladmin.chat.protection.bypass.<rule>` | op | Not checked by one rule |

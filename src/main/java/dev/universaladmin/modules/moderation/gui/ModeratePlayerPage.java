@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.moderation.gui;
 
 import dev.universaladmin.action.ActionId;
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.AbstractGuiPage;
@@ -152,11 +153,11 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
         if (!ctx.templates().templates().isEmpty()) {
             buttons.add(new GuiButton(GuiItem.of(Material.ANVIL, text("moderation.gui.moderate.template"),
                     List.of(text("moderation.gui.moderate.template-lore"))), ModerationPermissions.PUNISH,
-                    clickCtx -> promptTemplate(clickCtx.viewer())));
+                    clickCtx -> promptTemplate(clickCtx.viewer())).against(ModerationActionIds.PUNISH, target()));
         }
         for (WizardType type : WizardType.values()) {
             buttons.add(new GuiButton(GuiItem.of(type.material, text(type.labelKey)), type.permission,
-                    clickCtx -> onTypeSelected(clickCtx, type)));
+                    clickCtx -> onTypeSelected(clickCtx, type)).against(type.actionId, target()));
         }
         buttons.add(new GuiButton(GuiItem.of(Material.WRITTEN_BOOK, text("moderation.gui.moderate.history")), ModerationPermissions.VIEW,
                 clickCtx -> clickCtx.open(PunishmentListPage.forTarget(ctx, targetId))));
@@ -165,6 +166,10 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
         for (GuiButton button : buttons) {
             view.place(slot++, button, viewer);
         }
+    }
+
+    private ActionTarget target() {
+        return ActionTarget.player(targetId, targetName);
     }
 
     private void onTypeSelected(GuiClickContext clickCtx, WizardType type) {
@@ -429,6 +434,10 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
 
         PermissionNode permission() {
             return permission;
+        }
+
+        ActionId actionId() {
+            return actionId;
         }
     }
 }

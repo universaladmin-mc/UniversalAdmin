@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.backups.gui;
 
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.EmptySlotPlaceholder;
@@ -172,10 +173,14 @@ final class BackupDetailPage extends AbstractGuiPage {
         RestoreDialog restore = new RestoreDialog(ctx, loaded, this);
         view.place(PARTS_SLOT, new GuiButton(GuiItem.of(Material.CHEST, text("backups.gui.detail.parts"),
                 List.of(text("backups.gui.detail.parts-hint"))), BackupsPermissions.RESTORE,
-                click -> click.open(new BackupPartsPage(ctx, loaded))), viewer);
+                click -> click.open(new BackupPartsPage(ctx, loaded))).against(BackupActionIds.RESTORE, player()), viewer);
         view.place(RESTORE_SLOT, new GuiButton(GuiItem.of(Material.LIME_CONCRETE, text("backups.gui.detail.restore"),
                 restore.lines(RestoreScope.EVERYTHING)), BackupsPermissions.RESTORE,
-                click -> restore.confirm(click.viewer(), RestoreScope.EVERYTHING, false)), viewer);
+                click -> restore.confirm(click.viewer(), RestoreScope.EVERYTHING, false)).against(BackupActionIds.RESTORE, player()), viewer);
+    }
+
+    private ActionTarget player() {
+        return ActionTarget.player(backup.playerId(), backup.playerName());
     }
 
     private GuiButton tab() {
@@ -215,7 +220,9 @@ final class BackupDetailPage extends AbstractGuiPage {
             return;
         }
         Handout given = items.given().get(index);
-        boolean mayTake = viewer.hasPermission(BackupsPermissions.TAKE.value());
+        // Not greyed out like a button if a guard objects: the page is there to show the item.
+        boolean mayTake = viewer.hasPermission(BackupsPermissions.TAKE.value())
+                && ctx.actionExecutor().objection(GuiActions.contextFor(viewer), BackupActionIds.TAKE_ITEM, player()).isEmpty();
         List<Component> hints = new ArrayList<>();
         if (given != null) {
             hints.add(given(given));

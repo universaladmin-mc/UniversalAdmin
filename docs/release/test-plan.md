@@ -267,8 +267,27 @@ settings, issue some bans, then upgrade):
 ## 16. Permissions (LuckPerms)
 
 - [ ] `/lp editor` lists `universaladmin.*` nodes including reports/chat.
-- [ ] Apply the Helper template from docs/user/permissions.md → [H] can do
-      exactly that: kick/mute/warn yes, ban no (also hidden in GUI and help).
+- [ ] `/lp user <H> permission set uarank.helper` → [H] can do what
+      docs/user/team.md lists: kick/mute/warn yes, ban no (also hidden in GUI
+      and help).
+- [ ] [H] `/kick`s an operator and somebody with `uarank.moderator` → refused
+      with the reason, also while they are offline (`/warn`) and after a
+      restart; on their profile the buttons are grey.
+- [ ] Server updated from a version before 2.3: the console says once that
+      operators are not protected, `/admin ranks` and the menu page say it,
+      `config.yml` has `ranks.protect-operators: false`, and [H] can `/kick`
+      an operator. With `true` and `/admin reload` it is refused.
+- [ ] `/admin ranks` lists both; `/lp user <H> permission unset uarank.helper`
+      → gone from the list within 15 seconds.
+- [ ] An owner group that inherits an admin group with `uarank.admin`:
+      `/admin ranks` says that nobody is known as owner and, for an operator in
+      it, that they count as admin. With `uarank.owner` on the group both lines
+      are gone.
+- [ ] Network: [A] has `uarank.admin` on one server and is an operator on
+      another → [H] cannot `/ban` them on either, with `protect-operators`
+      `true` and `false`.
+- [ ] [H] cannot delete a note an admin wrote about [H]; the audit entry of a
+      deleted note has its text.
 - [ ] [P] (default) can `/report`, nothing else.
 
 ## 17. Discord extension

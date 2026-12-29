@@ -49,9 +49,15 @@ public final class SettingsCommand extends BaseAdminCommand {
         String sub = invocation.args().get(0).toLowerCase(Locale.ROOT);
         switch (sub) {
             case "list" -> list(invocation, invocation.arg(1).orElse(null));
-            case "get" -> withDefinition(invocation, definition -> invocation.reply("commands.settings.value",
-                    definition.key().configPath(), ctx.settings().display(definition), formatDefault(definition),
-                    SettingsGuiContext.description(invocation.messages(), definition)));
+            case "get" -> withDefinition(invocation, definition -> {
+                String description = SettingsGuiContext.description(invocation.messages(), definition);
+                if (definition.sensitive()) {
+                    invocation.reply("commands.settings.value-hidden", definition.key().configPath(), description);
+                } else {
+                    invocation.reply("commands.settings.value", definition.key().configPath(), ctx.settings().display(definition),
+                            formatDefault(definition), description);
+                }
+            });
             case "set" -> {
                 if (invocation.argCount() < 3) {
                     invocation.usage(this);
@@ -106,7 +112,7 @@ public final class SettingsCommand extends BaseAdminCommand {
     }
 
     private static <T> String formatDefault(SettingDefinition<T> definition) {
-        return definition.sensitive() ? "******" : definition.type().format(definition.defaultValue());
+        return definition.type().format(definition.defaultValue());
     }
 
     @Override

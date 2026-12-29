@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.network.gui;
 
+import dev.universaladmin.action.ActionId;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
@@ -8,6 +9,7 @@ import dev.universaladmin.gui.PlayerMenuGroup;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.network.NetworkPermissions;
+import dev.universaladmin.modules.network.action.NetworkActions;
 import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkVisibility;
 import dev.universaladmin.permission.PermissionNode;
@@ -52,6 +54,11 @@ public final class NetworkSendEntry implements PlayerMenuEntry {
                 .filter(player -> ctx.network().servers().stream()
                         .anyMatch(server -> server.online() && !server.name().equalsIgnoreCase(player.server())))
                 .isPresent();
+    }
+
+    @Override
+    public Optional<ActionId> action(PlayerRef target) {
+        return Optional.of(NetworkActions.SEND);
     }
 
     @Override

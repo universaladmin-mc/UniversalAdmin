@@ -138,7 +138,7 @@ class GuiActionsStillThereTest {
         GuiWindow window = window(page);
         showing(window);
         Runnable next = next();
-        GuiView mainMenu = new GuiView(mock(GuiPage.class), window);
+        GuiView mainMenu = new GuiView(mock(GuiPage.class), window, GuiObjections.none());
         when(window.current()).thenReturn(mainMenu);
         nothingOpen();
 
@@ -183,7 +183,7 @@ class GuiActionsStillThereTest {
 
     private static GuiWindow window(GuiPage page) {
         GuiWindow window = mock(GuiWindow.class);
-        GuiView view = new GuiView(page, window);
+        GuiView view = new GuiView(page, window, GuiObjections.none());
         when(window.current()).thenReturn(view);
         return window;
     }

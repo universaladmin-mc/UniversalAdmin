@@ -7,6 +7,88 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-29
+
+Nobody bans the boss.
+
+### Added
+
+- **Staff ranks.** Helper, moderator, admin and owner - one permission each,
+  and it brings the usual rights along:
+  `/lp user Mia permission set uarank.moderator`. Nobody has a rank until you
+  give one, and an update changes nobody's permissions. Give **yourself**
+  `uarank.owner` first. See [Setting up your team](docs/user/team.md).
+- **Nobody can act against somebody of a higher rank or the same one**, also
+  while they are offline: punishments, notes, inventories, gamemode, nickname,
+  sending them to another server - in menus, commands, templates and from
+  Discord. In a network the highest rank on any server counts.
+- What a higher rank decided stays: their punishments cannot be lifted and
+  their notes not deleted. An IP ban is refused if somebody of a higher rank or
+  the same one plays from that address.
+- **Operators can be protected from everybody who is not one**
+  (`ranks.protect-operators`). On for a new server; **after an update it is
+  off** until you switch it on in `config.yml`. We recommend it - if you are not
+  an operator yourself, take `uarank.owner` before.
+- `/admin ranks` and `/admin` → **Ranks** show who has which rank since when,
+  how to give one, and say it when something looks wrong, such as an owner who
+  counts as an admin. `/admin ranks forget <player>` removes somebody who lost
+  their rank while offline. New permissions `universaladmin.ranks.view` and
+  `.forget`.
+- `universaladmin.chat.protection.view` and `.violations`: look at the rules of
+  the chat protection, or only at who broke them, without being able to change
+  anything. `universaladmin.chat.protection.manage` includes both.
+
+### Changed
+
+- A button that would be refused is grey and says why, instead of refusing
+  after the click.
+- Deleting a staff note keeps its text in the audit log.
+- `/admin settings get` says when a setting can only be seen in `config.yml`,
+  instead of showing stars.
+- Putting a setting back to its default writes the default into `config.yml`
+  instead of removing the line.
+- Chat protection: greetings, a thank-you and countdowns are no spam any more,
+  and adverts can be reported to staff with `/msg`. On signs, in books and in
+  item names only what the player added counts.
+- Punishments the chat protection gives on its own respect ranks: nobody with a
+  rank is punished, and staff read that it would have happened.
+- With `chat.protection.keep-violations: 0s` the text of a message is not
+  passed on to the other servers of a network either.
+
+### Fixed
+
+- Leaving staff mode in the air, or flight switched off by staff, no longer
+  ends in a deadly fall. That also counts for whoever loses the connection
+  while flying in staff mode and comes back.
+- "Last seen" of players who are online when the server stops is the time it
+  stopped, not when they joined.
+- The number of players in the main menu no longer gives vanished staff away to
+  those who may not see them.
+- "Das tat weh.au", "where are you from.uk?" or four plain numbers are no longer
+  taken for an address.
+- Looking for blocked words stops after about 50 ms, whatever the word list.
+- A message that breaks several rules is punished once, and the same text again
+  within five seconds counts once.
+- "Offline Players" no longer lists players who are online, unless you search
+  for one.
+- The button of a waiting restore says what it waits for: a respawn, the end of
+  staff mode, or the next join.
+- The nick switch in the main menu says that a click lets you choose a nick, and
+  two mute options have names in the settings menu.
+
+### For extension developers
+
+- `ActorType#AUTOMATIC` and `Actor#automatic`: a rule that acts on its own. It
+  has every permission, but action guards are asked about it.
+- `StatusToggle#hint`: what a click on your switch does, if it does not just
+  switch it on or off.
+- `ActionGuard#checkUndo` is asked about whoever issued what is being lifted or
+  deleted; `ActionExecutor#undoObjection` asks it from an action of your own.
+- `GuiButton#against` and `#undoing` grey a button out with the reason if the
+  action would be refused; `PlayerMenuEntry#action` does it for an entry on the
+  player's profile.
+- `PermissionDefinition#includes`: permissions that come with another one.
+
 ## [2.2.0] - 2026-12-29
 
 The chat keeps itself clean.

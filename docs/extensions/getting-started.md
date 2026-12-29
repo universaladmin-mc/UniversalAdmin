@@ -222,9 +222,10 @@ public final class TicketsModule implements Module {
 
 ## 7. Example: who may act against whom
 
-UniversalAdmin has no ranks: whoever has the permission may use it on anyone.
-Your extension can add a rule with an `ActionGuard` (since 2.1), registered in
-your module's `onEnable`:
+UniversalAdmin has four [staff ranks](../user/team.md) of its own. Your
+extension can add a rule to them - for ranks of another plugin, say, or "nobody
+bans a player who is in an event" - with an `ActionGuard` (since 2.1),
+registered in your module's `onEnable`:
 
 ```java
 context.registerGuard((who, action, player) -> {
@@ -253,6 +254,11 @@ context.registerGuard((who, action, player) -> {
   what you need in memory, do not load it here.
 - When your plugin is disabled, the rule is gone, and the permissions alone
   decide again.
+- `ActionGuard#checkUndo` (since 2.3) is the same question about whoever issued something,
+  asked before their ban, mute, freeze or warning is lifted. It has no
+  objection unless you override it.
+- In a menu, `GuiButton#against(action, player)` (since 2.3) greys a button out for a viewer
+  who would be refused, with your text as the reason.
 - Your own actions are covered if they name the player as their `target`. If
   that is not whom the action is done to, say so with
   `ActionDefinition.Builder#affects`.

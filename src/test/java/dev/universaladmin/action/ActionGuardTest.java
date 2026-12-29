@@ -224,6 +224,18 @@ class ActionGuardTest {
         assertEquals(List.of(nameOnly), asked);
     }
 
+    /** Nobody is asked about the console, so whom the action affects does not matter either. */
+    @Test
+    void aMistakeInTheTargetDoesNotStopTheConsole() {
+        register(definition -> definition.affects(id -> {
+            throw new IllegalStateException("a mistake in the extension");
+        }));
+        executor.addGuard(this::protectOwner);
+
+        assertDone(run(Actor.console(), owner));
+        assertInstanceOf(ActionResult.Failure.class, run(player, owner));
+    }
+
     @Test
     void undoingIsDoneToThemToo() {
         register(definition -> definition);
@@ -231,6 +243,32 @@ class ActionGuardTest {
 
         assertRefused(executor.<UUID, UUID>undo(ID, new ActionContext(player, Source.COMMAND), owner, owner).join());
         assertDone(executor.<UUID, UUID>undo(ID, new ActionContext(player, Source.COMMAND), helper, helper).join());
+    }
+
+    /** Lifting a ban is done to the banned player, but it is the issuer's decision that it undoes. */
+    @Test
+    void whoseDecisionIsUndoneIsAQuestionOfItsOwn() {
+        ActionContext context = new ActionContext(player, Source.COMMAND);
+        ActionTarget issuer = ActionTarget.player(owner, "Owner");
+        executor.addGuard(this::protectOwner);
+        assertEquals(Optional.empty(), executor.undoObjection(context, ID, issuer), "a guard that says nothing about it has no objection");
+
+        executor.addGuard(new ActionGuard() {
+            @Override
+            public Optional<ValidationError> check(ActionContext context, ActionId action, ActionTarget target) {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<ValidationError> checkUndo(ActionContext context, ActionId action, ActionTarget issuer) {
+                return Optional.of(ValidationError.of(ActionResult.FailureReason.NOT_PERMITTED, TOO_HIGH));
+            }
+        });
+        assertEquals(TOO_HIGH, executor.undoObjection(context, ID, issuer).orElseThrow().messageKey());
+        assertEquals(Optional.empty(), executor.undoObjection(new ActionContext(Actor.console(), Source.COMMAND), ID, issuer));
+        assertEquals(Optional.empty(), executor.undoObjection(
+                new ActionContext(Actor.player(owner, "Owner", PermissionEvaluator.allowAll()), Source.COMMAND), ID, issuer),
+                "everybody may take back what they did themselves");
     }
 
     private final class Clear implements ReversibleAction<UUID, UUID> {
