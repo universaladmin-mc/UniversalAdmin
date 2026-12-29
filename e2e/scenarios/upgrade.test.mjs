@@ -49,7 +49,7 @@ suite('upgrade', { start: false }, ({ server, scenario }) => {
     server.install(process.env.E2E_PLUGIN_JAR)
     const comments = server.read('plugins/UniversalAdmin/config.yml').match(/#.*$/gm).length
     await server.start()
-    await server.command('admin modules', t('command.modules.header', 11))
+    await server.command('admin modules', t('command.modules.header', 12))
     assert.equal(server.config('reports.min-reason-length'), 7)
     assert.equal(server.config('telemetry.enabled'), false)
     assert.ok(server.read('plugins/UniversalAdmin/config.yml').match(/#.*$/gm).length >= comments, 'comments were lost')
