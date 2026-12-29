@@ -371,7 +371,8 @@ ranks:
   # enter that version here and restart. docs/user/team.md lists them.
   # "2.4": moderators see the schedule, admins plan tasks, owners also plan
   # console commands and tasks for other servers of a network.
-  rights-version: "2.4"
+  # "2.5": admins teleport to the places with the most entities.
+  rights-version: "2.5"
 
 backups:
   # When the inventory of a player is backed up, and how many backups of each

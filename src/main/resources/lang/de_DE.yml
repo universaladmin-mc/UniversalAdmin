@@ -3838,5 +3838,6 @@ team:
       luckperms: "<gold>{0}: <click:suggest_command:''/lp user NAME permission set {1}''><hover:show_text:''<gray>Anklicken, dann NAME ersetzen''><aqua>/lp user NAME permission set {1}</aqua></hover></click> <gray>(anklicken, dann den Namen eintragen)"
       permission: "<gold>{0}: <gray>Gib dem Spieler diese Berechtigung: <click:copy_to_clipboard:''{1}''><aqua>{1}</aqua></click> <gray>(anklicken zum Kopieren)"
       lists: "<gold>{0}: <gray>Die fertige Liste der Rechte steht in der <click:open_url:''https://universaladmin-mc.github.io/UniversalAdmin/user/permissions/#role-templates''><aqua><u>Anleitung</u></aqua></click>."
+      may-plan: "<gray>Plant auch Neustarts und Ansagen im Zeitplan."
     ranks: "<gold>Wer hat welchen Rang?"
     ranks-lore: "<gray>Alle im Team, und seit wann."

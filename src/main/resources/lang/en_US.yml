@@ -3841,5 +3841,6 @@ team:
       luckperms: "<gold>{0}: <click:suggest_command:''/lp user NAME permission set {1}''><hover:show_text:''<gray>Click, then replace NAME''><aqua>/lp user NAME permission set {1}</aqua></hover></click> <gray>(click, then enter the name)"
       permission: "<gold>{0}: <gray>give the player this permission: <click:copy_to_clipboard:''{1}''><aqua>{1}</aqua></click> <gray>(click to copy)"
       lists: "<gold>{0}: <gray>the ready list of permissions is in the <click:open_url:''https://universaladmin-mc.github.io/UniversalAdmin/user/permissions/#role-templates''><aqua><u>manual</u></aqua></click>."
+      may-plan: "<gray>Also plans restarts and announcements in the schedule."
     ranks: "<gold>Who has which rank?"
     ranks-lore: "<gray>Everybody who is staff, and since when."

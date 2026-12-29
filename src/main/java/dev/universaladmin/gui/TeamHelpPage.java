@@ -11,9 +11,10 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.permissions.Permission;
 
 /**
- * "Team &amp; rights": how a friend gets to help without getting everything.
+ * "Staff &amp; rights": how a friend gets to help without getting everything.
  * Rights are given in a permission plugin, not here - the page says whether
  * there is one, what the usual roles may do, and puts the ready command into
  * the chat. Where the staff ranks are running, their list opens from here.
@@ -26,6 +27,9 @@ public final class TeamHelpPage extends AbstractGuiPage {
     static final GuiPageId RANKS = GuiPageId.core("ranks.home");
     /** The one that module asks for before it shows its page. */
     private static final PermissionNode RANKS_PERMISSION = PermissionNode.core("ranks.view");
+
+    /** Planning restarts and announcements, which not every server's ranks bring. */
+    private static final PermissionNode PLAN = PermissionNode.core("schedule.manage");
 
     /** The three roles most servers have, each with the permission that brings everything it needs. */
     enum Role {
@@ -85,10 +89,17 @@ public final class TeamHelpPage extends AbstractGuiPage {
     }
 
     private GuiButton role(Role role, Optional<String> plugin) {
-        List<Component> lore = new ArrayList<>(
-                wrapped("team.help.role." + role.key() + ".may"));
+        List<Component> lore = new ArrayList<>(wrapped("team.help.role." + role.key() + ".may"));
+        if (brings(Bukkit.getPluginManager().getPermission(role.node()), PLAN)) {
+            lore.addAll(wrapped("team.help.role.may-plan"));
+        }
         lore.add(text("team.help.role.click"));
         return GuiButton.of(GuiItem.of(role.icon, text("team.help.role." + role.key() + ".name"), lore), click -> explain(click.viewer(), role, plugin));
+    }
+
+    /** The ranks bring what they brought in the version the owner chose (ranks.rights-version), so the permission itself is asked. */
+    static boolean brings(Permission rank, PermissionNode right) {
+        return rank != null && rank.getChildren().getOrDefault(right.value(), false);
     }
 
     /** The chat, not the menu, because from there a click puts the command into the input line. */

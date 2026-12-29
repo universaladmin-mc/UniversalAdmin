@@ -54,7 +54,7 @@ public final class ConfigCompletion {
             new UpdateValue("ranks.rights-version", "2.3", "modules.ranks",
                     "New: the schedule, for restarts, announcements and more at fixed times. An update gives nobody new permissions, so staff "
                             + "who have theirs from a staff rank cannot use it yet; operators can.",
-                    "To add the permissions to the ranks: ranks.rights-version: \"2.4\" in config.yml, then restart the server."));
+                    "To add the permissions to the ranks: ranks.rights-version: \"2.5\" in config.yml, then restart the server."));
 
     private ConfigCompletion() {
     }

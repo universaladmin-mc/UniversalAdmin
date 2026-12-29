@@ -1,15 +1,19 @@
 package dev.universaladmin.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.RealMessages;
+import dev.universaladmin.permission.PermissionNode;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.permissions.Permission;
 import org.junit.jupiter.api.Test;
 
 class TeamHelpPageTest {
@@ -34,5 +38,14 @@ class TeamHelpPageTest {
                 assertTrue(line.toString().contains("SUGGEST_COMMAND") || line.toString().contains("suggest_command"), line.toString());
             }
         }
+    }
+
+    /** On a server that was updated the ranks lack what came later, and the page must not promise it. */
+    @Test
+    void aRankIsAskedWhatItBrings() {
+        PermissionNode plan = PermissionNode.core("schedule.manage");
+        assertTrue(TeamHelpPage.brings(new Permission("uarank.admin", Map.of(plan.value(), true)), plan));
+        assertFalse(TeamHelpPage.brings(new Permission("uarank.admin", Map.of("universaladmin.server.restart", true)), plan));
+        assertFalse(TeamHelpPage.brings(null, plan), "without the ranks nobody brings anything");
     }
 }
