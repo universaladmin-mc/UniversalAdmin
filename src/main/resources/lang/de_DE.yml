@@ -2153,6 +2153,9 @@ settings:
       auto-download:
         name: "Updates herunterladen"
         description: "Neue Versionen selbst laden; sie gelten nach dem nächsten Neustart."
+      backups:
+        name: "Kopien vor Updates"
+        description: "So viele Kopien von Einstellungen und Datenbank aus der Zeit vor Updates bleiben. 0: Es werden keine gemacht."
       check-for-updates:
         name: "Nach Updates suchen"
         description: "Nach neuen UniversalAdmin-Versionen suchen und das Team informieren."

@@ -64,6 +64,8 @@ public final class CoreSettings {
     public static final SettingKey<Duration> UPDATE_CHECK_INTERVAL = SettingKey.of("core", "update.check-interval");
     /** Download newer releases on their own (except breaking major versions) - see {@code update.UpdateCheckService}. */
     public static final SettingKey<Boolean> UPDATE_AUTO_DOWNLOAD = SettingKey.of("core", "update.auto-download");
+    /** Read from the file by {@code storage.backup.DataBackup}, before the settings are loaded. */
+    public static final SettingKey<Integer> UPDATE_BACKUPS = SettingKey.of("core", "update.backups");
 
     public static final SettingKey<Boolean> WEB_ENABLED = SettingKey.of("core", "web.enabled");
 
@@ -212,6 +214,11 @@ public final class CoreSettings {
         registry.register(SettingDefinition.builder(UPDATE_AUTO_DOWNLOAD, SettingTypes.BOOLEAN, true)
                 .description("Download a newer release of UniversalAdmin and its extensions into plugins/update/ on its own; "
                         + "it is applied at the next restart. A major version with breaking changes waits for /admin update.")
+                .build());
+        registry.register(SettingDefinition.builder(UPDATE_BACKUPS, SettingTypes.INTEGER, 5)
+                .description("Before the first start of another version the settings and the SQLite database are copied into backups/; "
+                        + "this many of these copies are kept, 0 makes none.")
+                .validator(SettingValidators.intRange(0, 100))
                 .build());
     }
 

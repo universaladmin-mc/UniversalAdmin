@@ -135,6 +135,7 @@ nav:
           - architecture/decisions/0028-audit-log-in-the-servers-language.md
           - architecture/decisions/0029-language-per-player.md
           - architecture/decisions/0032-schedule.md
+          - architecture/decisions/0034-backup-before-an-update.md
   - Releases:
       - release/releasing.md
       - release/licensing.md
