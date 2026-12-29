@@ -141,7 +141,7 @@ final class TaskForms {
 
     private void askAction(TaskDraft draft, GuiForm.Response values, Component error, Consumer<TaskDraft> then) {
         TaskKind kind = draft.action().kind();
-        GuiForm.Builder form = GuiForm.builder(text("schedule.form.title-" + (taskId == 0 ? "new" : "edit"),
+        GuiForm.Builder form = GuiForm.builder(text("schedule.form.title." + (taskId == 0 ? "new" : "edit"),
                 gui.messages().get(MessageKey.of(kind.messageKey() + ".name"))));
         if (error != null) {
             form.message(error);
@@ -295,7 +295,7 @@ final class TaskForms {
     // --- When -----------------------------------------------------------------------------
 
     private void askPlan(TaskDraft draft, PlanKind kind, GuiForm.Response values, Component error) {
-        GuiForm.Builder form = GuiForm.builder(text("schedule.form.title-when", draft.name()));
+        GuiForm.Builder form = GuiForm.builder(text("schedule.form.title.when", draft.name()));
         if (error != null) {
             form.message(error);
         }
@@ -413,10 +413,10 @@ final class TaskForms {
     }
 
     private List<GuiForm.Option> sounds() {
-        List<GuiForm.Option> options = new ArrayList<>(options("schedule.form.sound-", "none"));
-        options.set(0, new GuiForm.Option(KEEP, options.getFirst().label()));
+        List<GuiForm.Option> options = new ArrayList<>();
+        options.add(new GuiForm.Option(KEEP, text("schedule.form.sounds.none")));
         for (int i = 0; i < SOUNDS.size(); i++) {
-            options.add(new GuiForm.Option(SOUNDS.get(i), text("schedule.form.sound-" + (i + 1))));
+            options.add(new GuiForm.Option(SOUNDS.get(i), text("schedule.form.sounds." + (i + 1))));
         }
         return options;
     }
@@ -454,7 +454,7 @@ final class TaskForms {
     private List<GuiForm.Option> times() {
         List<GuiForm.Option> options = new ArrayList<>();
         options.add(new GuiForm.Option(KEEP, text("schedule.form.keep")));
-        TIME_ORDER.forEach(id -> options.add(new GuiForm.Option(id, text("schedule.form.time-" + id))));
+        TIME_ORDER.forEach(id -> options.add(new GuiForm.Option(id, text("schedule.form.times-of-day." + id))));
         return options;
     }
 

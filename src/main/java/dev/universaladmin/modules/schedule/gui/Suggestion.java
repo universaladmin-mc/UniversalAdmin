@@ -34,7 +34,7 @@ enum Suggestion {
         @Override
         TaskDraft draft(MessageService messages) {
             List<String> tips = IntStream.rangeClosed(1, 3)
-                    .mapToObj(number -> messages.get(MessageKey.of("schedule.suggestion.tips.text-" + number))).toList();
+                    .mapToObj(number -> messages.get(MessageKey.of("schedule.suggestion.tips.text." + number))).toList();
             return new TaskDraft(name(messages), null, new SchedulePlan.Every(20),
                     new TaskAction.Announcement(TaskAction.Channel.CHAT, tips, TaskAction.Order.IN_TURN, 1, null));
         }
