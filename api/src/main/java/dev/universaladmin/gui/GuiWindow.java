@@ -25,6 +25,7 @@ final class GuiWindow implements InventoryHolder {
     private final Inventory inventory;
     private volatile GuiView current;
     private Component title;
+    private volatile boolean left;
 
     GuiWindow(UUID viewerId, int rows, Component title) {
         this.viewerId = viewerId;
@@ -55,6 +56,15 @@ final class GuiWindow implements InventoryHolder {
 
     void current(GuiView view) {
         this.current = view;
+    }
+
+    /** The player closed it - unlike a teleport or a plugin, which close it on their behalf. */
+    void leave() {
+        left = true;
+    }
+
+    boolean wasLeft() {
+        return left;
     }
 
     @Override

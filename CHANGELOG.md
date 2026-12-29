@@ -27,10 +27,18 @@ The chat keeps itself clean.
   `/admin filter on` or in the menu; a new server starts with it. See
   [Chat protection](docs/user/modules/chat.md#chat-protection).
 
+### Fixed
+
+- A menu you have already closed no longer opens again when the action behind
+  its button finishes later, e.g. because the database is slow. It also no
+  longer replaces another menu or a chest opened in the meantime.
+
 ### For extension developers
 
 - `PlayerStatus#muteBlocksCommand` and `#muteBlocksWriting` tell what a mute
   already stops.
+- `GuiActions#ifStillThere` runs something only if the player is still on the
+  page they were on; `GuiActions#runAndReport` does that on its own now.
 
 ## [2.1.0] - 2026-12-29
 
