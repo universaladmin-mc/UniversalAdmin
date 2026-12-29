@@ -16,8 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.Statement;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
@@ -175,48 +174,79 @@ class JdbcStaffModeSnapshotRepositoryTest {
         }
     }
 
-    /** A session open during the update is still given back - by whichever server the player joins. */
+    /**
+     * The servers of a network are updated one after another: the first one
+     * creates the new table while the others still store into the old one.
+     * Their staff must find their inventory again whenever their server follows.
+     */
     @Test
-    void openSnapshotsFromBeforeTheScopesMoveOverOnce(@TempDir Path dir) throws Exception {
-        DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("staff-mode-legacy.db"), dir);
+    void whatA110ServerStoredIsGivenBackWheneverItIsUpdated(@TempDir Path dir) throws Exception {
+        DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("staff-mode-rolling.db"), dir);
         try {
-            MigrationRunner before = new MigrationRunner(dataSource, Logger.getLogger("test"));
-            before.register(new StaffModeSnapshotMigration());
-            before.runPending();
-            UUID playerId = UUID.randomUUID();
-            try (Connection connection = dataSource.getConnection();
-                    PreparedStatement insert = connection.prepareStatement("""
-                            INSERT INTO staff_mode_snapshots
-                                (player_id, inventory_data, gamemode, exp, level, allow_flight, flying, created_at)
-                            VALUES (?, ?, 'ADVENTURE', 0.25, 30, FALSE, FALSE, 1000)
-                            """)) {
-                insert.setString(1, playerId.toString());
-                insert.setBytes(2, "armor".getBytes(StandardCharsets.UTF_8));
-                insert.executeUpdate();
-            }
+            UUID before = UUID.randomUUID();
+            UUID after = UUID.randomUUID();
+            MigrationRunner old = new MigrationRunner(dataSource, Logger.getLogger("test"));
+            old.register(new StaffModeSnapshotMigration());
+            old.runPending();
+            saveAs110(dataSource, before, "armor");
 
-            MigrationRunner after = new MigrationRunner(dataSource, Logger.getLogger("test"));
-            after.register(new StaffModeSnapshotMigration());
-            after.register(new StaffModeSnapshotScopeMigration());
-            after.runPending();
+            MigrationRunner first = new MigrationRunner(dataSource, Logger.getLogger("test"));
+            first.register(new StaffModeSnapshotMigration());
+            first.register(new StaffModeSnapshotScopeMigration());
+            first.runPending();
+            saveAs110(dataSource, after, "diamonds");
+            MigrationRunner second = new MigrationRunner(dataSource, Logger.getLogger("test"));
+            second.register(new StaffModeSnapshotMigration());
+            second.register(new StaffModeSnapshotScopeMigration());
+            second.runPending();
 
             JdbcStaffModeSnapshotRepository survival = new JdbcStaffModeSnapshotRepository(dataSource, IMMEDIATE, () -> "server:survival");
-            StaffModeSnapshot moved = survival.findById(playerId).join().orElseThrow();
-            assertArrayEquals("armor".getBytes(StandardCharsets.UTF_8), moved.inventoryData());
-            assertEquals(GameMode.ADVENTURE, moved.gameMode());
-            assertEquals(30, moved.level());
-            assertEquals(Instant.ofEpochMilli(1_000), moved.createdAt());
+            assertEquals(2, survival.findAll().join().size());
+            StaffModeSnapshot found = survival.findById(before).join().orElseThrow();
+            assertArrayEquals("armor".getBytes(StandardCharsets.UTF_8), found.inventoryData());
+            assertEquals(GameMode.ADVENTURE, found.gameMode());
+            assertEquals(30, found.level());
+            assertEquals(Instant.ofEpochMilli(1_000), found.createdAt());
+            assertArrayEquals("diamonds".getBytes(StandardCharsets.UTF_8), survival.findById(after).join().orElseThrow().inventoryData());
 
-            survival.delete(moved).join();
-            assertTrue(survival.findById(playerId).join().isEmpty());
-            try (Connection connection = dataSource.getConnection();
-                    Statement statement = connection.createStatement();
-                    ResultSet rows = statement.executeQuery("SELECT COUNT(*) FROM staff_mode_snapshots")) {
-                assertTrue(rows.next());
-                assertEquals(0, rows.getInt(1));
-            }
+            survival.delete(found).join();
+            assertTrue(survival.findById(before).join().isEmpty(), "given back once");
+            survival.deleteById(after).join();
+            assertTrue(survival.findAll().join().isEmpty());
         } finally {
             ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    @Test
+    void theSnapshotOfThisServerComesBeforeAnOldOne(@TempDir Path dir) throws Exception {
+        DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("staff-mode-both.db"), dir);
+        try {
+            MigrationRunner migrations = new MigrationRunner(dataSource, Logger.getLogger("test"));
+            migrations.register(new StaffModeSnapshotMigration());
+            migrations.register(new StaffModeSnapshotScopeMigration());
+            migrations.runPending();
+            UUID playerId = UUID.randomUUID();
+            saveAs110(dataSource, playerId, "from the other server");
+            JdbcStaffModeSnapshotRepository lobby = new JdbcStaffModeSnapshotRepository(dataSource, IMMEDIATE, () -> "server:lobby");
+            lobby.save(snapshot(playerId, "compass", Instant.ofEpochMilli(2_000))).join();
+
+            assertArrayEquals("compass".getBytes(StandardCharsets.UTF_8), lobby.findById(playerId).join().orElseThrow().inventoryData());
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    private static void saveAs110(DataSource dataSource, UUID playerId, String content) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement insert = connection.prepareStatement("""
+                        INSERT INTO staff_mode_snapshots
+                            (player_id, inventory_data, gamemode, exp, level, allow_flight, flying, created_at)
+                        VALUES (?, ?, 'ADVENTURE', 0.25, 30, FALSE, FALSE, 1000)
+                        """)) {
+            insert.setString(1, playerId.toString());
+            insert.setBytes(2, content.getBytes(StandardCharsets.UTF_8));
+            insert.executeUpdate();
         }
     }
 

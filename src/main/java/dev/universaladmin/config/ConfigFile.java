@@ -226,13 +226,21 @@ public final class ConfigFile {
         return new ConfigFileException(file.getFileName() + " could not be read (" + describe(e) + ").", e);
     }
 
-    /** UTF-8, or - for a file saved by an old Windows editor - its code page, so umlauts survive the next save. */
     private String decode(byte[] content) {
-        try {
-            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(content)).toString();
-        } catch (CharacterCodingException e) {
+        Charset charset = charsetOf(content);
+        if (charset != StandardCharsets.UTF_8) {
             logger.warning(file.getFileName() + " is not saved as UTF-8 - read as Windows-1252 instead.");
-            return new String(content, Charset.forName("windows-1252"));
+        }
+        return new String(content, charset);
+    }
+
+    /** UTF-8, or - for a file saved by an old Windows editor - its code page, so umlauts survive the next save. */
+    public static Charset charsetOf(byte[] content) {
+        try {
+            StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(content));
+            return StandardCharsets.UTF_8;
+        } catch (CharacterCodingException e) {
+            return Charset.forName("windows-1252");
         }
     }
 
