@@ -434,7 +434,7 @@ moderation:
     error:
       running: "<red>An import is already running."
       not-found: "<red>No {0} data found on this server."
-      storage: "<red>Could not write to UniversalAdmin''s database - see the console."
+      storage: "<red>Could not write to UniversalAdmin's database - see the console."
       connect: "<red>Could not open the database of {0}: <white>{1}</white>"
       server-key: "<red>The database of {0} on <white>{1}</white> only takes the password over an encrypted connection (the default since MySQL 8), and the import has none. Start the server once with {0}, so that it logs in there, and import again - or copy the database to this machine."
       driver: "<red>{0}''s database needs the {1} driver that comes with {0}. Keep {0} in the plugins folder until the import is done."
@@ -559,7 +559,7 @@ moderation:
       only-in-force: "<white>Only what is in force"
       search: "<white>Search"
       searching: "<white>Search: {0}"
-      search-hint: "<gray>In the player''s name and in the reason. Or a number: #1234"
+      search-hint: "<gray>In the player's name and in the reason. Or a number: #1234"
       search-prompt: "Name or reason, or a part of it"
       filter:
         open: "<gold>Filter..."
