@@ -559,8 +559,8 @@ moderation:
       only-in-force: "<white>Only what is in force"
       search: "<white>Search"
       searching: "<white>Search: {0}"
-      search-hint: "<gray>In the player's name and in the reason. Or a number: #1234"
-      search-prompt: "Name or reason, or a part of it"
+      search-hint: "<gray>In the player's name and in the reason. Or the number of a punishment."
+      search-prompt: "Name, reason or number - a part of the text is enough"
       filter:
         open: "<gold>Filter..."
         active: "<gold>Filter: {0}"

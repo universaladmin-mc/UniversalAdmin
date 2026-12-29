@@ -262,7 +262,7 @@ class JdbcPunishmentRepositoryTest {
             Instant now = Instant.ofEpochMilli(1_000_000);
             Punishment first = repository.save(warning("Griefer_99", mod, "Insults", now)).join();
             Punishment second = repository.save(warning("Alina", UUID.randomUUID(), "100% griefing!", now.plusSeconds(1))).join();
-            repository.save(warning("Ben", null, null, now.plusSeconds(2))).join();
+            Punishment third = repository.save(warning("Ben", null, null, now.plusSeconds(2))).join();
 
             assertEquals(List.of(second.id(), first.id()), found(repository, null, "GRIEF"));
             assertEquals(List.of(second.id()), found(repository, null, "0% g"));
@@ -271,6 +271,10 @@ class JdbcPunishmentRepositoryTest {
             assertEquals(List.of(), found(repository, null, "%"  + "_"));
             assertEquals(List.of(first.id()), found(repository, mod, null));
             assertEquals(List.of(first.id()), found(repository, null, "#" + first.id()));
+            // Without the hash as well, and then in the texts too.
+            assertEquals(List.of(third.id()), found(repository, null, Long.toString(third.id())));
+            Punishment rule = repository.save(warning("Carl", null, "Rule " + third.id(), now.plusSeconds(3))).join();
+            assertEquals(List.of(rule.id(), third.id()), found(repository, null, Long.toString(third.id())));
         } finally {
             ((AutoCloseable) dataSource).close();
         }

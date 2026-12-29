@@ -556,8 +556,8 @@ moderation:
       only-in-force: "<white>Nur was gerade gilt"
       search: "<white>Suchen"
       searching: "<white>Suche: {0}"
-      search-hint: "<gray>Im Namen des Spielers und im Grund. Oder eine Nummer: #1234"
-      search-prompt: "Name oder Grund, auch nur ein Teil"
+      search-hint: "<gray>Im Namen des Spielers und im Grund. Oder die Nummer einer Strafe."
+      search-prompt: "Name, Grund oder Nummer - ein Teil des Textes genügt"
       filter:
         open: "<gold>Filter..."
         active: "<gold>Filter: {0}"
