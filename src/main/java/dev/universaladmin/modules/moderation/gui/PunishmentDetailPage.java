@@ -19,6 +19,7 @@ import dev.universaladmin.modules.moderation.action.UnfreezeInput;
 import dev.universaladmin.modules.moderation.action.UnmuteInput;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplate;
 import dev.universaladmin.permission.PermissionNode;
+import java.time.Instant;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -84,7 +85,7 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
                 text("moderation.gui.detail.field-actor", punishment.actorName()),
                 text("moderation.gui.detail.field-created", ModerationFormat.instant(punishment.createdAt(), ctx.settings())),
                 text("moderation.gui.detail.field-expires", ModerationFormat.expiry(punishment.expiresAt(), ctx.settings(), messages)),
-                punishment.active() ? text("moderation.gui.detail.status-active") : text("moderation.gui.detail.status-inactive"),
+                punishment.isActiveAt(Instant.now()) ? text("moderation.gui.detail.status-active") : text("moderation.gui.detail.status-inactive"),
                 punishment.revokedAt() == null
                         ? Component.empty()
                         : text("moderation.gui.detail.revoked", ModerationFormat.instant(punishment.revokedAt(), ctx.settings()), punishment.revokedBy()));
@@ -100,7 +101,7 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
     }
 
     private RevokeAction revokeActionFor() {
-        if (!punishment.active()) {
+        if (!punishment.isActiveAt(Instant.now())) {
             return null;
         }
         return switch (punishment.type()) {
