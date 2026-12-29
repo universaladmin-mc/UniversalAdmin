@@ -7,6 +7,12 @@ example:
     title: "<gold><bold>Grüße"
     click-to-greet: "<gray>Klicken zum Begrüßen"
     profile-button: "<light_purple>Begrüßen"
+  task:
+    name: "Alle begrüßen"
+    description: "<gray>Begrüßt jeden Spieler, der online ist"
+    what: "Alle begrüßen, die online sind"
+    done: "{0} Spieler begrüßt"
+    nobody: "niemand war online"
 menu:
   example:
     greetings:

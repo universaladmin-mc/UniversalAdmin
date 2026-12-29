@@ -1,9 +1,10 @@
-# 0032 - Schedule: Every Server Runs Its Own Tasks at Wall-Clock Times
+# 0032 - Schedule: Registered Kinds of Tasks at Wall-Clock Times
 
 ## Status
 
 Accepted (2.0.0). Builds on [ADR 0002](0002-action-system.md),
-[ADR 0013](0013-network-mode.md), [ADR 0023](0023-dialog-forms.md) and
+[ADR 0010](0010-extension-api.md), [ADR 0013](0013-network-mode.md),
+[ADR 0023](0023-dialog-forms.md) and
 [ADR 0028](0028-audit-log-in-the-servers-language.md).
 
 ## Context
@@ -22,7 +23,7 @@ happen twice, and a network of servers sharing one database.
 
 ## Decision
 
-- **A task is a name, a plan and an action.** The plan is one of four:
+- **A task is a name, a plan, a kind and its options.** The plan is one of four:
   every N minutes or hours, daily, on weekdays, once. No cron expression
   anywhere: what the four cannot say is rare, and an owner who reads "every
   Monday and Friday at 04:00" knows it is right.
@@ -48,20 +49,32 @@ happen twice, and a network of servers sharing one database.
   countdown (`ServerLifecycleService`), which now takes its own warnings and
   measures real time instead of ticks - on a lagging server 15 minutes were
   longer than 15 minutes.
-- **The work is done by the actions that exist.** Maintenance, chat clear,
-  entity clear, world settings, restart and stop run through
-  `ActionExecutor` with the plugin itself as actor (`Source.SYSTEM`), with
-  their own checks and audit entries. Only one class (`PaperTaskOperations`)
-  knows the other modules; a module that is switched off makes its kind of
-  task unavailable. Announcements go to `NotificationService` directly: the
-  entry "ran the scheduled task" says everything a second one would.
+- **What a task does is a registered `TaskKind`** (API): id, name, icon, the
+  fields of its form, a sentence about it, and how it runs. The module that
+  can do something registers the kind: Server the announcement, restart, stop
+  and maintenance, Chat the clearing of the chat, Performance the clean-up,
+  Worlds the world settings, Schedule itself the console commands. The
+  schedule knows none of them, and an extension adds "back up the world" the
+  same way (`ModuleContext#registerTaskKind`).
+- **Kinds do their work with actions.** `TaskStart#run` goes through
+  `ActionExecutor` with the plugin itself as actor (`Source.SYSTEM`), so the
+  action's own checks and audit entry apply. Restart and stop are countdowns
+  of the Server module. Announcements go to `NotificationService` directly:
+  the entry "ran the scheduled task" says everything a second one would.
+- **The options of a task are a map of texts** (`TaskOptions`), stored as
+  JSON. The kind reads them from its form, checks them and turns them into
+  the input of its action; the schedule stores and compares them.
+- **A task whose kind is not registered stays**: its module is off, or its
+  extension was removed. The menu says so, it has no next run, it cannot be
+  switched on or started, and it goes on when the kind is back. If the kind
+  goes away while its countdown runs, the countdown is called off.
 - **Clean-ups only remove what comes back**: items, orbs, arrows, monsters.
   The manual entity clear offers every type, after a preview and a
   confirmation; a schedule has neither, and an hourly "all entities" would
   take livestock, chest minecarts and holograms.
 - **No detour around permissions.** Creating, changing, switching on and
-  running a task needs `schedule.manage` and the permission of the action it
-  runs. Stopping things - switching off, deleting, skipping, postponing -
+  running a task needs `schedule.manage` and the permissions its kind names
+  for these options (`TaskKind#permissions`). Stopping things - switching off, deleting, skipping, postponing -
   needs only `schedule.manage`.
 - **Console commands are off** until `schedule.console-commands` is set in
   config.yml. The setting is sensitive: the menu shows it but cannot change
@@ -77,6 +90,9 @@ happen twice, and a network of servers sharing one database.
   the message is lost.
 - **Skip and postpone are per server**, because the countdown they belong to
   is. Editing or switching off a task is for all.
+- **The tables have a numbering of their own** (`Migration#namespace()` is
+  `core:schedule`, versions from 1), like those of an extension. A migration
+  that fails takes the schedule with it, not the plugin.
 
 ## Consequences
 
@@ -92,8 +108,12 @@ happen twice, and a network of servers sharing one database.
 - `ServerLifecycleService#schedule` has a second form with a duration, own
   warnings and a listener; a cancelled countdown is reported to whoever
   started it.
-- A task written by a newer version is skipped with a line in the log, not
-  deleted.
+- A plan or options this version cannot read (written by a newer one) leave
+  the task out with a line in the log; it is not deleted.
+- The id of a kind and the names of its options are stored, so they cannot
+  change.
+- With a module switched off, its kinds are missing from "New task" instead
+  of being shown as unavailable.
 
 ## Alternatives
 
@@ -107,6 +127,11 @@ happen twice, and a network of servers sharing one database.
   has to do the work.
 - **Catching up missed runs.** Right for a backup, wrong for messages,
   clean-ups and restarts, which are all there is.
+- **A closed list of kinds in this module.** That was the first draft: one
+  class called the internals of four other modules, and extensions had no way
+  in.
 - **A task that runs any registered action.** Extensions could take part
   without a line of code, but inputs of actions are Java objects without a
-  form or a stored shape. Tasks from extensions need an API of their own.
+  form, a sentence or a stored shape.
+- **Typed fields the schedule turns into a form.** Every kind of field needs a
+  counterpart in the API; `GuiForm` already has them.

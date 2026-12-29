@@ -39,6 +39,7 @@ extension at runtime whether it is there.
 | Translations | `MessageBundles`, `MessageService#registerDefaults` | - |
 | Database tables | `Migration`, `StorageService`, `Repository`, `Transactions` | `registerMigration` (in `onLoad`) |
 | Shared services | `ServiceRegistry` | `registerService` |
+| Kinds of scheduled tasks (2.0) | `TaskKind`, `TaskOptions`, `TaskStart` (`dev.universaladmin.schedule`) - what the schedule can do at a fixed time ([ADR 0032](decisions/0032-schedule.md)) | `registerTaskKind` |
 | Bukkit listeners | - | `registerListener` |
 | Observing every action | `ActionEventListener` | `subscribe` |
 | Observing every audit entry | `AuditListener` | `subscribeAudit` |

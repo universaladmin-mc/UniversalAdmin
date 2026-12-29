@@ -194,6 +194,14 @@ public final class TicketsModule implements Module {
   `MessageService#get(player, key, args)` for a message to one player,
   `Notification#localized(() -> ...)` for a notification built in each
   recipient's language. Work on your own threads: `LocaleScope#wrap`.
+- Scheduled tasks (2.0): register a `TaskKind` with
+  `context.registerTaskKind(...)`, and staff can plan it like a restart or an
+  announcement. You supply an id, a name, an icon, a sentence for the menu
+  and `start(TaskStart)`, which runs your action with `start.run(...)` as
+  UniversalAdmin itself; `form`, `read` and `check` if it has options,
+  `permissions` for what it takes to plan it. Name your form fields as you
+  like, except that `task_` is taken. Never change the id or the names of the
+  options: they are stored with every task. The example extension has one.
 - `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
   in a later version. From 2.0 on the API has the version of UniversalAdmin.
   Do not compare the constant `API_VERSION` yourself: the compiler copies it

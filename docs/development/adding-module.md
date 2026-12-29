@@ -128,8 +128,8 @@ dependency without a real reason - see
 
 Prefer `ModuleContext`'s `register*` methods (`registerAction`,
 `registerPage`, `registerCommand`, `registerPermission`, `registerSetting`,
-`registerService`, `registerPlayerMenuEntry`, `registerListener`,
-`subscribe`, `subscribeAudit`): each registers *and* removes itself again
+`registerService`, `registerPlayerMenuEntry`, `registerTaskKind`,
+`registerListener`, `subscribe`, `subscribeAudit`): each registers *and* removes itself again
 when the module is disabled. Anything else that must not outlive the module
 goes through `context.resources()` - see
 [modules.md](../architecture/modules.md#resource-cleanup):

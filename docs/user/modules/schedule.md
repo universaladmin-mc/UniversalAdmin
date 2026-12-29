@@ -32,10 +32,15 @@ happen?* and *When?*
 | **World settings** | Time, weather, difficulty - in one world or all |
 | **Console commands** | Up to 20 commands. Off until you allow them, see [below](#console-commands). |
 
-A task needs the module that does the work: with `modules.performance: false`
-there is no clean-up. An announcement nobody would see - nobody online, or
-fewer players than you asked for - is left out, and the next one says the
-text that was due. Vanished staff do not count.
+Extensions can add more. A task needs the module or extension that does the
+work: with `modules.performance: false` there is no clean-up to choose.
+(Announcement, restart, stop and maintenance belong to the Server module.)
+Tasks that exist already are kept: the menu says **Does not run**, and they go
+on as soon as the module or extension is back.
+
+An announcement nobody would see - nobody online, or fewer players than you
+asked for - is left out, and the next one says the text that was due.
+Vanished staff do not count.
 
 ## When
 

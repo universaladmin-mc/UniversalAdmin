@@ -138,7 +138,10 @@ across the whole database, not per module:
 - **1-999**: core migrations (e.g. `AuditSchemaMigration`, version 1),
   registered directly in `UniversalAdminPlugin`.
 - **1000+**: built-in module migrations, registered by the respective
-  module in `onLoad` (e.g. `PlayerProfileMigration`, version 1000).
+  module in `onLoad` (e.g. `PlayerProfileMigration`, version 1000). Modules
+  added from 2.0 on number their own from 1 under their module id instead,
+  as extensions do (`ScheduleMigration`, namespace `core:schedule`): a
+  migration that fails then ends that module, not the start.
 - **Extensions** (since API 1.8) return their own name from
   `Migration#namespace()` and number their migrations from 1. They are
   tracked in `ua_extension_migrations (namespace, version)`, apart from
