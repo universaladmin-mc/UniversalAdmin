@@ -196,6 +196,24 @@ class ActionGuardTest {
         assertRefused(run(player, owner));
     }
 
+    /** Worked before there were guards: {@code null} instead of no target, a player known only by name. */
+    @Test
+    void aTargetThatIsNotQuiteRightIsNoReasonToFail() {
+        ActionTarget nameOnly = new ActionTarget(ActionTarget.PLAYER_TYPE, null, "Somebody");
+        for (boolean guarded : List.of(false, true)) {
+            if (guarded) {
+                executor.addGuard(this::protectOwner);
+            }
+            register(definition -> definition.target(id -> null));
+            assertDone(run(player, owner));
+            registry.unregister(ID);
+            register(definition -> definition.target(id -> Optional.of(nameOnly)));
+            assertDone(run(player, owner));
+            registry.unregister(ID);
+        }
+        assertEquals(List.of(nameOnly), asked);
+    }
+
     @Test
     void undoingIsDoneToThemToo() {
         register(definition -> definition);

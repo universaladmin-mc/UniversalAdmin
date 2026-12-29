@@ -51,6 +51,7 @@ extension at runtime whether it is there.
 | Staff chat bridges (1.2) | `StaffChat` service: send into and subscribe to the staff chat | - |
 | Status for displays (1.2) | `PlayerStatus`, `ReportOverview`, `MaintenanceStatus` services (`dev.universaladmin.status`) - from memory, main-thread safe | - |
 | Who is vanished elsewhere in the network (1.3) | `NetworkService#vanished(UUID)` - lists and counts shown to players leave vanished players out ([ADR 0019](decisions/0019-network-whitelist-and-vanish.md)) | - |
+| Back up an inventory before emptying it (2.1) | `InventoryBackups` service, `PlayerStatus#ownInventory` - not there while the module is off ([ADR 0030](decisions/0030-inventory-backups.md)) | - |
 
 Every `register*` call undoes itself when the module is disabled - which
 happens automatically when the owning plugin is disabled.

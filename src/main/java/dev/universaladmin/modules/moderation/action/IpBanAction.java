@@ -89,8 +89,7 @@ public final class IpBanAction implements Action<IpBanInput, Punishment> {
                     .thenCompose(accounts -> accounts.stream().anyMatch(account -> refused(context, account.playerId(), account.name()))
                             ? CompletableFuture.completedFuture(IpBanAction.<Punishment>sharedAddress())
                             : issue(context, input, targetName, ip))
-                    .whenComplete((result, error) -> future.complete(error == null ? result
-                            : ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, error.getMessage())));
+                    .whenComplete((result, error) -> future.complete(error == null ? result : ActionResult.internalError(error)));
         });
         return future;
     }

@@ -186,8 +186,7 @@ public final class ActionExecutor {
                     ActionResult.FailureReason.NOT_PERMITTED,
                     "Actor " + context.actor().displayName() + " is missing permission " + definition.permission() + " to undo " + id));
         }
-        Optional<ActionResult.Failure<Void>> objection = definition.affected().apply(input)
-                .flatMap(player -> objection(context, id, player));
+        Optional<ActionResult.Failure<Void>> objection = guardsObject(definition, context, input);
         if (objection.isPresent()) {
             return CompletableFuture.completedFuture(objection.get());
         }
@@ -218,12 +217,18 @@ public final class ActionExecutor {
             return Optional.of(new ActionResult.Failure<>(ActionResult.FailureReason.VALIDATION,
                     "Cannot target yourself with " + definition.id(), SELF_TARGET, List.of(), Map.of()));
         }
-        Optional<ActionResult.Failure<R>> objection = definition.affected().apply(input)
-                .flatMap(player -> objection(context, definition.id(), player));
+        Optional<ActionResult.Failure<R>> objection = guardsObject(definition, context, input);
         if (objection.isPresent()) {
             return objection;
         }
         return definition.validator().validate(context, input).map(ActionExecutor::failure);
+    }
+
+    /** Without a guard the definition is not even asked whom it affects - a mistake there must not break what needs no answer. */
+    private <I, T> Optional<ActionResult.Failure<T>> guardsObject(ActionDefinition<I, ?> definition, ActionContext context, I input) {
+        return guards.isEmpty()
+                ? Optional.empty()
+                : definition.affected().apply(input).flatMap(player -> objection(context, definition.id(), player));
     }
 
     private boolean isSelfTarget(Actor actor, Optional<ActionTarget> target) {
@@ -232,7 +237,7 @@ public final class ActionExecutor {
         }
         return target
                 .filter(t -> ActionTarget.PLAYER_TYPE.equals(t.type()))
-                .map(t -> t.id().equals(actor.playerId().toString()))
+                .map(t -> actor.playerId().toString().equals(t.id()))
                 .orElse(false);
     }
 

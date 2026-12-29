@@ -9,6 +9,7 @@ import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.action.ActionValidator;
 import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.action.ValidationError;
+import dev.universaladmin.backup.InventoryBackups;
 import dev.universaladmin.core.PlayerDirectory;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.ServiceRegistry;
@@ -217,7 +218,9 @@ public final class ModerationModule implements Module {
         StaffToolItems toolItems = new StaffToolItems(plugin, messages);
         StaffModeService staffModeService = new StaffModeService(staffModeSnapshotRepository, staffModeState, godmodeState,
                 collisionState, vanishService, new PaperStaffModeLoadout(toolItems, context.platform().settings()),
-                context.platform().settings(), scheduler, context.logger());
+                context.platform().settings(), scheduler, context.logger(),
+                player -> context.platform().services().get(InventoryBackups.class).ifPresent(
+                        backups -> backups.beforeChange(player, InventoryBackups.Reason.STAFF_MODE, null)));
         // Minecraft saves the players after the plugins stopped - with their own inventories, not the tools.
         context.resources().closeable(staffModeService::leaveAll);
         context.resources().task(plugin.getServer().getScheduler().runTaskTimer(plugin,
@@ -229,7 +232,7 @@ public final class ModerationModule implements Module {
         // Read-only status for scoreboards, tab lists, placeholders and the
         // voice chat extension - and what the mute checks ask.
         ModerationPlayerStatus status = new ModerationPlayerStatus(
-                punishmentService, vanishRuntimeState, staffModeState, freezeRuntimeState, godmodeState);
+                punishmentService, vanishRuntimeState, staffModeState, freezeRuntimeState, godmodeState, toolItems, staffModeService);
 
         context.resources().listener(new ModerationJoinListener(punishmentService, freezeRuntimeState, enforcer, status, loginGuard));
         context.resources().listener(new GodmodeSyncListener(godmodeState, plugin));

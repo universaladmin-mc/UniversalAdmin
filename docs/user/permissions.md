@@ -82,6 +82,12 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.nick.use` | op | Nick yourself |
 | `universaladmin.nick.others` | op | End other players' nicks |
 | `universaladmin.nick.see` | op | See the real name behind a nick (player list, profile, `/nick list`) |
+| **Inventory backups** | | |
+| `universaladmin.backups.view` | op | See inventory backups and what is in them |
+| `universaladmin.backups.create` | op | Take a backup by hand |
+| `universaladmin.backups.restore` | op | Restore a backup or a part of it, cancel a waiting restore |
+| `universaladmin.backups.take` | op | Give a player single items out of a backup |
+| `universaladmin.backups.teleport` | op | Teleport to where a backup was taken |
 | **Server** | | |
 | `universaladmin.server.view` | op | Server dashboard, `/admin server status` |
 | `universaladmin.server.broadcast` | op | Broadcasts, titles, action bars |

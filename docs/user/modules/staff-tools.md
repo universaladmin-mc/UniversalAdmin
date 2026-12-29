@@ -346,8 +346,8 @@ Two tables, alongside `punishments` (Freeze reuses that table - see
   items, plain `BLOB` on SQLite), `gamemode`, `exp`, `level`,
   `allow_flight`, `flying`, `created_at`. One row per player and server;
   existence is "has a pending snapshot". The table before it,
-  `staff_mode_snapshots` (version 1005), was moved to the `local` scope and is
-  no longer written.
+  `staff_mode_snapshots` (version 1005), is still read and cleared, but no
+  longer written: servers of a network that are not updated yet use it.
 
 ## Tests
 

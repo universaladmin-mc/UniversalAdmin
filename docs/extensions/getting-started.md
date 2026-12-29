@@ -198,6 +198,10 @@ public final class TicketsModule implements Module {
   `MessageService#get(player, key, args)` for a message to one player,
   `Notification#localized(() -> ...)` for a notification built in each
   recipient's language. Work on your own threads: `LocaleScope#wrap`.
+- Inventory backups (2.1): before your plugin empties or replaces what a
+  player carries, `services().get(InventoryBackups.class)` stores it, so
+  staff can give it back; `PlayerStatus#ownInventory` says whether what a
+  player carries is theirs, or the tools of staff mode.
 - `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
   in a later version. From 2.0 on the API has the version of UniversalAdmin.
   Do not compare the constant `API_VERSION` yourself: the compiler copies it

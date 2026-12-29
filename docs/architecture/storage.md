@@ -194,6 +194,10 @@ maintenance state, 1007 whitelist, 1008 `ua_player_notes`, 1009
 In the namespace `core:ranks`: 1 `ua_staff_ranks` (see
 [ADR 0036](decisions/0036-staff-ranks.md)).
 
+Modules with a numbering of their own: `core:backups` 1
+`ua_inventory_backups` and `ua_inventory_restores` (see
+[ADR 0030](decisions/0030-inventory-backups.md)).
+
 A migration registered after the start-up run - from a module's
 `onEnable` rather than its `onLoad` - runs right away when it is
 registered (since 1.9.1), so its tables exist before the module uses them.
