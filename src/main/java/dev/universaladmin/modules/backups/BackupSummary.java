@@ -22,6 +22,12 @@ public record BackupSummary(
         return restores > 0 || handedOut > 0;
     }
 
+    /** For somebody who knows the player by another name than the recorded one. */
+    public BackupSummary calling(String name) {
+        return new BackupSummary(id, playerId, name, cause, createdAt, place, vitals, counts, death, takenBy,
+                restores, restoredAt, restoredBy, handedOut);
+    }
+
     /**
      * Where the player was. {@code server} is {@code null} outside a network,
      * the coordinates are {@code null} if only the world is known.

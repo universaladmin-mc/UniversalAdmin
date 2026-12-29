@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.moderation.gui;
 
 import dev.universaladmin.action.ActionExecutor;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.PlayerMenuRegistry;
@@ -16,14 +17,12 @@ import dev.universaladmin.modules.moderation.VanishService;
 import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNoteRepository;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplateService;
 import dev.universaladmin.network.NetworkService;
-import dev.universaladmin.network.NetworkVisibility;
+import dev.universaladmin.player.Whereabouts;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.voice.VoiceChat;
 import java.util.Optional;
-import java.util.UUID;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 /**
@@ -60,16 +59,14 @@ public record ModerationGuiContext(
         return services.get(VoiceChat.class);
     }
 
-    /** Whether {@code playerId} is on this server - "no" if {@code viewer} cannot see them, the menu must not give that away. */
-    boolean onlineHere(Player viewer, UUID playerId) {
-        Player player = Bukkit.getPlayer(playerId);
-        return player != null && (player.equals(viewer) || viewer.canSee(player));
+    /** Whether {@code player} is on this server, as far as {@code viewer} may know - see {@link Whereabouts}. */
+    boolean onlineHere(Player viewer, PlayerRef player) {
+        return Whereabouts.here(viewer, player).isPresent();
     }
 
-    /** Whether {@code playerId} is on this server or on another one of the network, as far as {@code viewer} may know. */
-    boolean online(Player viewer, UUID playerId) {
-        return onlineHere(viewer, playerId) || network.enabled()
-                && network.player(playerId).filter(player -> NetworkVisibility.canSee(viewer, network, player)).isPresent();
+    /** Whether {@code player} is on this server or on another one of the network, as far as {@code viewer} may know. */
+    boolean online(Player viewer, PlayerRef player) {
+        return onlineHere(viewer, player) || Whereabouts.inNetwork(viewer, network, player).isPresent();
     }
 
     /** In the language of the menu being drawn. */

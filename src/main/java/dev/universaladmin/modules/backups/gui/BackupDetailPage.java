@@ -124,7 +124,7 @@ final class BackupDetailPage extends AbstractGuiPage {
                                 error != null ? text("gui.error") : text("backups.action.not-found", String.valueOf(backup.id()))));
                         return;
                     }
-                    draw(view, viewer, shown.backup().get(), shown.waiting().orElse(null), shown.handouts());
+                    draw(view, viewer, shown.backup().get().calling(backup.playerName()), shown.waiting().orElse(null), shown.handouts());
                 }));
     }
 

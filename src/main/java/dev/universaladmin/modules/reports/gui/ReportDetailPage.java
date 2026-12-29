@@ -2,6 +2,7 @@ package dev.universaladmin.modules.reports.gui;
 
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.ConfirmationDialog;
@@ -35,7 +36,7 @@ import dev.universaladmin.modules.reports.action.ReportActionIds;
 import dev.universaladmin.modules.reports.action.TeleportToReportAction;
 import dev.universaladmin.modules.reports.action.UpdateReportAction;
 import dev.universaladmin.network.NetworkPlayer;
-import dev.universaladmin.network.NetworkVisibility;
+import dev.universaladmin.player.Whereabouts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -75,11 +76,18 @@ final class ReportDetailPage extends AbstractGuiPage {
 
     private final ReportsGuiContext ctx;
     private final long reportId;
+    private final PlayerRef about;
 
     ReportDetailPage(ReportsGuiContext ctx, long reportId) {
+        this(ctx, reportId, null);
+    }
+
+    /** @param about whose reports the viewer is looking through, {@code null} for everybody's */
+    ReportDetailPage(ReportsGuiContext ctx, long reportId, PlayerRef about) {
         super(ID, ctx.framework(), ctx.messages());
         this.ctx = ctx;
         this.reportId = reportId;
+        this.about = about;
     }
 
     private record Loaded(Optional<Report> report, ReportQueue queue, List<ReportComment> comments) {
@@ -112,7 +120,8 @@ final class ReportDetailPage extends AbstractGuiPage {
                                 GuiItem.of(framework.icons().error(), text(error != null ? "gui.error" : "reports.gui.detail.not-found")));
                         return;
                     }
-                    Report report = loaded.report().get();
+                    Report found = loaded.report().get();
+                    Report report = about == null ? found : found.calling(PlayerNames.inRecordOf(viewer, about, found.targetName()));
                     ctx.visits().opened(viewer.getUniqueId(), report);
                     Optional<ActionResult.Success<?>> punished = mayClose(viewer, report)
                             ? ctx.visits().takePunishment(viewer.getUniqueId(), reportId) : Optional.empty();
@@ -157,11 +166,8 @@ final class ReportDetailPage extends AbstractGuiPage {
             this.queue = loaded.queue();
             this.comments = loaded.comments();
             this.target = new PlayerRef(report.targetId(), report.targetName());
-            Player player = Bukkit.getPlayer(report.targetId());
-            this.here = player != null && (player.equals(viewer) || viewer.canSee(player));
-            this.elsewhere = here || !ctx.network().enabled() ? Optional.empty() : ctx.network().player(report.targetId())
-                    .filter(found -> !found.server().equalsIgnoreCase(ctx.network().serverName()))
-                    .filter(found -> NetworkVisibility.canSee(viewer, ctx.network(), found));
+            this.here = Whereabouts.here(viewer, target).isPresent();
+            this.elsewhere = here ? Optional.empty() : Whereabouts.elsewhere(viewer, ctx.network(), target);
         }
 
         void draw() {
@@ -200,7 +206,7 @@ final class ReportDetailPage extends AbstractGuiPage {
         }
 
         private void placeReporter(PlayerRef reporter, Component name) {
-            GuiItem head = GuiItem.playerHead(Bukkit.getOfflinePlayer(reporter.id()), name, profileHint());
+            GuiItem head = GuiItem.playerHead(reporter, name, profileHint());
             GuiButton.ClickHandler open = profile(reporter);
             if (open == null) {
                 view.place(ReportPlaces.REPORTER, head);

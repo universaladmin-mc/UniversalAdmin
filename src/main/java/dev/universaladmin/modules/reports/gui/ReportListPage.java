@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.reports.gui;
 
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.GuiButton;
@@ -109,7 +110,8 @@ public final class ReportListPage extends AbstractListGuiPage<Report> {
     @Override
     protected CompletableFuture<List<Report>> loadItems(Player viewer) {
         if (target != null) {
-            return ctx.reports().about(target.id(), LIMIT);
+            return ctx.reports().about(target.id(), LIMIT).thenCompose(reports -> ctx.scheduler().supplyOnMainThread(() ->
+                    reports.stream().map(report -> report.calling(PlayerNames.inRecordOf(viewer, target, report.targetName()))).toList()));
         }
         ReportFilter filter = filter(ctx.framework().sessions().sessionFor(viewer.getUniqueId()));
         return filter == ReportFilter.ALL ? ctx.reports().recent(LIMIT)
@@ -142,7 +144,7 @@ public final class ReportListPage extends AbstractListGuiPage<Report> {
 
     @Override
     protected void onSelect(GuiClickContext context, Report report) {
-        context.open(new ReportDetailPage(ctx, report.id()));
+        context.open(new ReportDetailPage(ctx, report.id(), target));
     }
 
     static Material iconFor(ReportStatus status) {

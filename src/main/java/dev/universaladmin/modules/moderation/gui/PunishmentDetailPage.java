@@ -34,12 +34,11 @@ import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNotesPage
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplate;
 import dev.universaladmin.notice.NoticeReceipt;
 import dev.universaladmin.permission.PermissionNode;
+import dev.universaladmin.player.Whereabouts;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -163,7 +162,7 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
             return;
         }
         GuiButton.ClickHandler profile = profile(viewer, target);
-        new PlayerHead(ctx.services(), ctx.scheduler()).place(view, TARGET_SLOT, viewer, target, online(viewer, target.id()),
+        new PlayerHead(ctx.services(), ctx.scheduler()).place(view, TARGET_SLOT, viewer, target, Whereabouts.here(viewer, target).isPresent(),
                 List.of(), profile == null ? List.of() : List.of(text("moderation.gui.detail.open-profile")), profile);
     }
 
@@ -175,7 +174,7 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
         }
         PlayerRef staff = new PlayerRef(punishment.actorId(), punishment.actorName());
         GuiButton.ClickHandler profile = profile(viewer, staff);
-        GuiItem head = GuiItem.playerHead(Bukkit.getOfflinePlayer(staff.id()), name,
+        GuiItem head = GuiItem.playerHead(staff, name,
                 profile == null ? List.of() : List.of(text("moderation.gui.detail.open-profile")));
         if (profile == null) {
             view.place(STAFF_SLOT, head);
@@ -200,11 +199,6 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
     private GuiButton.ClickHandler profile(Player viewer, PlayerRef player) {
         return viewer.hasPermission(PlayerTools.VIEW_PROFILE.value())
                 ? ctx.services().get(PlayerTools.class).map(tools -> (GuiButton.ClickHandler) click -> tools.openProfile(click, player)).orElse(null) : null;
-    }
-
-    private static boolean online(Player viewer, UUID id) {
-        Player player = Bukkit.getPlayer(id);
-        return player != null && (player.equals(viewer) || viewer.canSee(player));
     }
 
     /** Stays, grey, once it is over; a kick was over at once, so there never is one. */

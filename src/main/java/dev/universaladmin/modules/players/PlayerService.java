@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.players;
 
 import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.player.Whereabouts;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Duration;
 import java.time.Instant;
@@ -26,7 +27,7 @@ import org.bukkit.potion.PotionEffect;
  * "what does it mean to see a player join" business logic lives, not in a
  * Bukkit {@code PlayerJoinEvent} listener.
  *
- * <p>{@link #snapshot(UUID)} is the one method that reaches past the
+ * <p>{@link #snapshot} is the one method that reaches past the
  * repository into live Bukkit state - see {@link PlayerSnapshot}'s javadoc
  * for why that data isn't persisted. It always resolves online/offline on
  * the main thread first ({@link Bukkit#getPlayer(UUID)} touches live entity
@@ -90,15 +91,17 @@ public final class PlayerService {
      * database does - from another server of the network or an import - gets
      * one with the few things a {@link PlayerProfile} holds.
      *
-     * @param viewer who gets to see it: somebody vanished they may not see is
-     *               offline to them, last seen when they joined; {@code null}
-     *               for the console, which sees everyone
+     * @param viewer who gets to see it: somebody they may not know to be
+     *               online ({@link Whereabouts}) is offline to them, last seen
+     *               when they joined; {@code null} for the console, which sees
+     *               everyone
      */
-    public CompletableFuture<Optional<PlayerSnapshot>> snapshot(UUID playerId, Player viewer) {
+    public CompletableFuture<Optional<PlayerSnapshot>> snapshot(PlayerRef player, Player viewer) {
+        UUID playerId = player.id();
         CompletableFuture<Optional<PlayerSnapshot>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
             Player online = Bukkit.getPlayer(playerId);
-            boolean hidden = online != null && viewer != null && !viewer.equals(online) && !viewer.canSee(online);
+            boolean hidden = online != null && viewer != null && Whereabouts.here(viewer, player).isEmpty();
             if (online != null && !hidden) {
                 withStoredFirstJoin(buildOnlineSnapshot(online)).thenAccept(snapshot -> future.complete(Optional.of(snapshot)));
                 return;

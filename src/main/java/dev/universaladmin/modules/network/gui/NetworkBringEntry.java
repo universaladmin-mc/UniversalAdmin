@@ -11,8 +11,8 @@ import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.network.NetworkPermissions;
 import dev.universaladmin.modules.network.action.NetworkActions;
-import dev.universaladmin.network.NetworkVisibility;
 import dev.universaladmin.permission.PermissionNode;
+import dev.universaladmin.player.Whereabouts;
 import java.util.List;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
@@ -50,10 +50,7 @@ public final class NetworkBringEntry implements PlayerMenuEntry {
 
     @Override
     public boolean visible(Player viewer, PlayerRef target) {
-        return ctx.network().player(target.id())
-                .filter(player -> !player.server().equalsIgnoreCase(ctx.network().serverName()))
-                .filter(player -> NetworkVisibility.canSee(viewer, ctx.network(), player))
-                .isPresent();
+        return Whereabouts.elsewhere(viewer, ctx.network(), target).isPresent();
     }
 
     @Override

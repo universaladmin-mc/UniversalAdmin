@@ -118,10 +118,10 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
     static GuiButton punish(ModerationGuiContext ctx, Player viewer, PlayerRef target, PunishKind kind, Runnable back) {
         GuiButton button = new GuiButton(kind.item(ctx),
                 kind.allowedBy(viewer).orElse(null), click -> PunishForm.open(ctx, click.viewer(), target, kind, back));
-        if (kind == PunishKind.KICK && !ctx.online(viewer, target.id())) {
+        if (kind == PunishKind.KICK && !ctx.online(viewer, target)) {
             return button.unavailable(ctx.text("moderation.gui.moderate.not-online"));
         }
-        if (kind == PunishKind.IP_BAN && !ctx.onlineHere(viewer, target.id())) {
+        if (kind == PunishKind.IP_BAN && !ctx.onlineHere(viewer, target)) {
             return button.unavailable(ctx.text("moderation.gui.moderate.not-here"));
         }
         return button.against(kind.actionFor(viewer), ActionTarget.player(target.id(), target.name()));

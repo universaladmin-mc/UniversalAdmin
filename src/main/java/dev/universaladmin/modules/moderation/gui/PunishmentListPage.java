@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.moderation.gui;
 
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiButton;
@@ -141,11 +142,17 @@ public final class PunishmentListPage extends AbstractGuiPage {
                     : nothingHere(text("moderation.gui.list.empty-filtered"), text("moderation.gui.list.empty-filtered-hint")));
         }
         for (int i = 0; i < loaded.items().size(); i++) {
-            Punishment punishment = loaded.items().get(i);
+            Punishment punishment = asKnown(viewer, loaded.items().get(i));
             GuiItem item = entry(punishment, seesAddresses(viewer));
             view.place(GuiLayout.contentSlot(i), GuiButton.of(item, click -> click.open(new PunishmentDetailPage(ctx, punishment))), viewer);
         }
         placePaging(view, viewer, loaded.total());
+    }
+
+    private Punishment asKnown(Player viewer, Punishment punishment) {
+        PlayerRef player = filter.player();
+        return player == null ? punishment
+                : punishment.calling(PlayerNames.inRecordOf(viewer, player, punishment.targetLastKnownName()));
     }
 
     private static boolean seesAddresses(Player viewer) {

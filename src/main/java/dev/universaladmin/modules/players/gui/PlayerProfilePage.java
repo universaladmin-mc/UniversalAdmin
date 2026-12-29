@@ -24,7 +24,7 @@ import dev.universaladmin.modules.players.PlayerSnapshot;
 import dev.universaladmin.modules.players.action.GetPlayerIpAddressAction;
 import dev.universaladmin.modules.players.action.PlayerTargetInput;
 import dev.universaladmin.network.NetworkPlayer;
-import dev.universaladmin.network.NetworkVisibility;
+import dev.universaladmin.player.Whereabouts;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -93,7 +93,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         renderPlaceholder(context.view(), framework.icons().loading(), text("gui.loading"));
         Player viewer = context.viewer();
 
-        ctx.playerService().snapshot(targetId, viewer)
+        ctx.playerService().snapshot(target, viewer)
                 .whenComplete((snapshot, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!stillOpen(context)) {
                         return;
@@ -257,12 +257,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
 
     /** Where the player is, if they are online on another server of the network - and the viewer may see them there. */
     private Optional<NetworkPlayer> elsewhere(Player viewer) {
-        if (!ctx.network().enabled()) {
-            return Optional.empty();
-        }
-        return ctx.network().player(targetId)
-                .filter(player -> !player.server().equalsIgnoreCase(ctx.network().serverName()))
-                .filter(player -> NetworkVisibility.canSee(viewer, ctx.network(), player));
+        return Whereabouts.elsewhere(viewer, ctx.network(), target);
     }
 
     private GuiItem location(PlayerSnapshot snapshot, Optional<NetworkPlayer> elsewhere) {

@@ -8,7 +8,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -47,11 +46,6 @@ public final class HiddenPlayers {
             }
         }
         return new HiddenPlayers(since);
-    }
-
-    /** {@code playerId} if they are on this server and {@code viewer} may know it. */
-    public static Optional<Player> visible(Player viewer, UUID playerId) {
-        return Optional.ofNullable(Bukkit.getPlayer(playerId)).filter(player -> !hidden(viewer, player));
     }
 
     static boolean hidden(Player viewer, UUID playerId, NetworkService network) {

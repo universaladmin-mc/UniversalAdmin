@@ -58,6 +58,12 @@ public record Report(
                 null, null, null, world, x, y, z, server, now, now);
     }
 
+    /** For somebody who knows the player by another name than the recorded one. */
+    public Report calling(String name) {
+        return new Report(id, reporterId, reporterName, targetId, name, reason, status,
+                handlerId, handlerName, resolution, world, x, y, z, server, createdAt, updatedAt);
+    }
+
     public Report withId(long newId) {
         return new Report(newId, reporterId, reporterName, targetId, targetName, reason, status,
                 handlerId, handlerName, resolution, world, x, y, z, server, createdAt, updatedAt);

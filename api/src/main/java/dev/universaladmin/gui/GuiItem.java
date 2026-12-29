@@ -1,12 +1,16 @@
 package dev.universaladmin.gui;
 
+import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.List;
+import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -102,10 +106,29 @@ public record GuiItem(ItemStack itemStack) {
      * owner comes last.
      */
     public static GuiItem playerHead(OfflinePlayer player, Component name, List<Component> lore) {
+        if (!(player instanceof Player online)) {
+            return ownHead(player.getUniqueId(), name, lore);
+        }
         ItemStack stack = of(Material.PLAYER_HEAD, name, lore).itemStack();
-        stack.setData(DataComponentTypes.PROFILE, player instanceof Player online
-                ? ResolvableProfile.resolvableProfile(online.getPlayerProfile())
-                : ResolvableProfile.resolvableProfile().uuid(player.getUniqueId()).build());
+        stack.setData(DataComponentTypes.PROFILE, ResolvableProfile.resolvableProfile(online.getPlayerProfile()));
+        return new GuiItem(stack);
+    }
+
+    /**
+     * The head that belongs to {@code player}'s name: somebody nicked wears
+     * another skin, and beside their real name - in a list of punishments, say -
+     * it would tell who is behind the nick.
+     *
+     * @since 2.5
+     */
+    public static GuiItem playerHead(PlayerRef player, Component name, List<Component> lore) {
+        return PlayerNames.isBehindNick(player) ? ownHead(player.id(), name, lore)
+                : playerHead(Bukkit.getOfflinePlayer(player.id()), name, lore);
+    }
+
+    private static GuiItem ownHead(UUID playerId, Component name, List<Component> lore) {
+        ItemStack stack = of(Material.PLAYER_HEAD, name, lore).itemStack();
+        stack.setData(DataComponentTypes.PROFILE, ResolvableProfile.resolvableProfile().uuid(playerId).build());
         return new GuiItem(stack);
     }
 

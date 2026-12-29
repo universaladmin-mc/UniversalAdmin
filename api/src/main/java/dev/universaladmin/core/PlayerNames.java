@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /**
@@ -93,6 +94,67 @@ public final class PlayerNames {
             return Optional.empty();
         }
         return nick(playerId).map(Nicks.Nick::realName);
+    }
+
+    /**
+     * The name a menu calls {@code player} by for {@code viewer}: the real one
+     * if they may see it, the one everybody sees otherwise.
+     *
+     * @since 2.5
+     */
+    public static String shownTo(Player viewer, Player player) {
+        return revealedTo(viewer, player.getUniqueId()).orElse(player.getName());
+    }
+
+    /**
+     * Whether {@code player} is called by the real name behind a nick that
+     * {@code viewer} may not look behind. To them nobody of that name is
+     * online; what would say otherwise tells them who is behind the nick.
+     *
+     * @since 2.5
+     */
+    public static boolean isBehindNick(Player viewer, PlayerRef player) {
+        return isBehindNick(player) && !viewer.getUniqueId().equals(player.id()) && !viewer.hasPermission(Nicks.SEE_REAL_NAME.value());
+    }
+
+    /**
+     * Whether {@code player} is called by the real name behind the nick they
+     * are shown under right now.
+     *
+     * @since 2.5
+     */
+    public static boolean isBehindNick(PlayerRef player) {
+        return nick(player.id()).filter(nick -> nick.realName().equalsIgnoreCase(player.name())
+                && !nick.name().equalsIgnoreCase(player.name())).isPresent();
+    }
+
+    /**
+     * {@code found} under the name {@code typed} by {@code sender}, if that is
+     * the real name behind a nick they may not look behind: the answer to a
+     * name must not be the nick.
+     *
+     * @since 2.5
+     */
+    public static PlayerRef asTyped(CommandSender sender, String typed, PlayerRef found) {
+        if (!(sender instanceof Player viewer)) {
+            return found;
+        }
+        return nick(found.id()).map(nick -> new PlayerRef(found.id(), nick.realName()))
+                .filter(real -> real.name().equalsIgnoreCase(typed) && isBehindNick(viewer, real)).orElse(found);
+    }
+
+    /**
+     * How a record about {@code asked} - a punishment, a report - calls them on
+     * a page {@code viewer} opened for {@code asked}. Records keep the real
+     * name, and beside the nick the page was opened with it would tell who
+     * that is. In a list about everybody the recorded name stands alone.
+     *
+     * @since 2.5
+     */
+    public static String inRecordOf(Player viewer, PlayerRef asked, String recorded) {
+        return nick(asked.id()).filter(nick -> nick.name().equalsIgnoreCase(asked.name()))
+                .filter(nick -> isBehindNick(viewer, new PlayerRef(asked.id(), nick.realName())))
+                .map(nick -> asked.name()).orElse(recorded);
     }
 
     /** Remembers a name UniversalAdmin resolved some other way (another server, the shared player profiles). */

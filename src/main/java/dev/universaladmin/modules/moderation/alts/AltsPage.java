@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -82,7 +81,7 @@ public final class AltsPage extends AbstractListGuiPage<AltMatch> {
         Component name = Component.text(alt.name(), alt.banned() ? NamedTextColor.RED : NamedTextColor.GOLD);
         return alt.banned()
                 ? GuiItem.of(Material.MACE, name, lore)
-                : GuiItem.playerHead(Bukkit.getOfflinePlayer(alt.playerId()), name, lore);
+                : GuiItem.playerHead(new PlayerRef(alt.playerId(), alt.name()), name, lore);
     }
 
     @Override

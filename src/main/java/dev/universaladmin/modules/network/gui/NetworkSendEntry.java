@@ -12,8 +12,8 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.network.NetworkPermissions;
 import dev.universaladmin.modules.network.action.NetworkActions;
 import dev.universaladmin.network.NetworkPlayer;
-import dev.universaladmin.network.NetworkVisibility;
 import dev.universaladmin.permission.PermissionNode;
+import dev.universaladmin.player.Whereabouts;
 import java.util.List;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
@@ -83,10 +83,7 @@ public final class NetworkSendEntry implements PlayerMenuEntry {
 
     /** Where the player is in the network, if the network knows them and the viewer may see them. */
     private Optional<NetworkPlayer> located(Player viewer, PlayerRef target) {
-        if (!ctx.network().enabled()) {
-            return Optional.empty();
-        }
-        return ctx.network().player(target.id()).filter(player -> NetworkVisibility.canSee(viewer, ctx.network(), player));
+        return Whereabouts.inNetwork(viewer, ctx.network(), target);
     }
 
     private Component render(String key, Object... args) {
