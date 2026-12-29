@@ -10,8 +10,11 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.action.Action;
+import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionDefinition;
 import dev.universaladmin.action.ActionExecutor;
+import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionRegistry;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
@@ -34,7 +37,8 @@ import dev.universaladmin.modules.moderation.PunishmentService;
 import dev.universaladmin.modules.moderation.PunishmentTemplateMigration;
 import dev.universaladmin.modules.moderation.PunishmentType;
 import dev.universaladmin.modules.moderation.RecentNumbers;
-import dev.universaladmin.modules.moderation.action.UnbanAction;
+import dev.universaladmin.modules.moderation.action.ModerationActionIds;
+import dev.universaladmin.modules.moderation.action.UnbanInput;
 import dev.universaladmin.modules.moderation.jdbc.JdbcPunishmentNoteRepository;
 import dev.universaladmin.modules.moderation.jdbc.JdbcPunishmentRepository;
 import dev.universaladmin.modules.moderation.punishmentnotes.AddPunishmentNoteAction;
@@ -111,7 +115,7 @@ class PunishmentCommandTest {
         when(audit.record(any())).thenReturn(CompletableFuture.completedFuture(null));
         executor = new ActionExecutor(actions, audit, Logger.getAnonymousLogger());
         actions.register(new AddPunishmentNoteAction(punishments, notes).definition("moderation"));
-        actions.register(ActionDefinition.builder(new UnbanAction(punishments)).permission(ModerationPermissions.UNBAN).build());
+        actions.register(ActionDefinition.builder(unban()).permission(ModerationPermissions.UNBAN).build());
 
         SettingsService settings = mock(SettingsService.class);
         when(settings.get(ModerationSettings.EXPIRY_DATE_PATTERN)).thenReturn("yyyy-MM-dd");
@@ -131,6 +135,22 @@ class PunishmentCommandTest {
     void tearDown() throws Exception {
         bukkit.close();
         ((AutoCloseable) dataSource).close();
+    }
+
+    /** What lifting itself does is tested with the actions; here it counts that the command asks for the right one. */
+    private Action<UnbanInput, List<Punishment>> unban() {
+        return new Action<>() {
+            @Override
+            public ActionId id() {
+                return ModerationActionIds.UNBAN;
+            }
+
+            @Override
+            public CompletableFuture<ActionResult<List<Punishment>>> execute(ActionContext context, UnbanInput input) {
+                return punishments.unban(input.targetId(), context.actor().displayName())
+                        .thenApply(lifted -> ActionResult.success(lifted, MessageKey.of("moderation.result.unban"), "Steve", lifted.size()));
+            }
+        };
     }
 
     private void answersOf(CommandSender sender) {
