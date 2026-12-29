@@ -96,7 +96,9 @@ now is grey and says why. From there:
   running the same button stops it, without a question. The answer names the run that comes instead; skip again to leave that one out,
   too. This goes up to 60 days ahead - for longer, switch the task off.
 - **Postpone** - by 30 minutes or an hour, only the next run
-- **What happens**, **When it happens** - the two forms again
+- **What happens**, **When it happens** - the two forms again. If somebody else
+  changed the task while you had the form open, on this server or on another one,
+  nothing of yours is saved: you are told and see the task as it is now
 - **Delete** - after a confirmation
 
 A task that is changed while its countdown is running stops that countdown

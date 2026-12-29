@@ -35,6 +35,9 @@ dated, versioned section below it (see
 - Staff no longer read the notes the others wrote about them, neither in the menu
   nor with `/admin notes`, and nothing says whether there are any. Owners and
   operators are excepted. See [Staff notes](docs/user/modules/moderation.md#staff-notes).
+- Two who change the same scheduled task: whoever saves second is told and sees how
+  it is now, instead of taking back what the first one changed. That goes for two
+  servers of a network, too. [Schedule](docs/user/modules/schedule.md#the-page-of-a-task)
 
 ### Fixed
 

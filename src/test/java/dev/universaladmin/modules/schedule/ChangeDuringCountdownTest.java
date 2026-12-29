@@ -2,6 +2,7 @@ package dev.universaladmin.modules.schedule;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -39,7 +40,7 @@ class ChangeDuringCountdownTest extends ScheduleBench {
 
     @Test
     void otherWarningsAreForTonightAlready() {
-        server.service.edit(id, new What("restart", 300).draft("Restart", null, daily("20:00"))).join();
+        server.edit(id, new What("restart", 300).draft("Restart", null, daily("20:00"))).join();
 
         assertEquals(List.of(Optional.of(LocalTime.of(20, 0))), server.operations.cancelled, "players hear when it is now");
         assertEquals(TONIGHT, server.only().next());
@@ -53,7 +54,7 @@ class ChangeDuringCountdownTest extends ScheduleBench {
 
     @Test
     void longerWarningsBeginAtOnce() {
-        server.service.edit(id, new What("restart", 1800).draft("Restart", null, daily("20:00"))).join();
+        server.edit(id, new What("restart", 1800).draft("Restart", null, daily("20:00"))).join();
         server.pass(Duration.ofSeconds(1));
 
         assertEquals(2, server.operations.starts.size());
@@ -62,7 +63,7 @@ class ChangeDuringCountdownTest extends ScheduleBench {
 
     @Test
     void anotherTimeTonightIsAnnounced() {
-        server.service.edit(id, RESTART.draft("Restart", null, daily("21:00"))).join();
+        server.edit(id, RESTART.draft("Restart", null, daily("21:00"))).join();
 
         assertEquals(List.of(Optional.of(LocalTime.of(21, 0))), server.operations.cancelled);
         assertEquals(berlin("2026-06-10T21:00"), server.only().next());
@@ -72,7 +73,7 @@ class ChangeDuringCountdownTest extends ScheduleBench {
     @Test
     void aSkippedRunStaysSkippedWhenTheTaskIsChanged() {
         server.service.skip(id, "A");
-        server.service.edit(id, new What("restart", 300).draft("Restart", null, daily("20:00"))).join();
+        server.edit(id, new What("restart", 300).draft("Restart", null, daily("20:00"))).join();
 
         assertEquals(berlin("2026-06-11T20:00"), server.only().next());
     }
@@ -132,7 +133,7 @@ class ChangeDuringCountdownTest extends ScheduleBench {
     @Test
     void aSecondChangeIsMadeToWhatTheFirstOneLeft() {
         repository.waiting = new ArrayList<>();
-        CompletableFuture<?> edited = server.service.edit(id, RESTART.draft("Restart", null, new SchedulePlan.Every(60)));
+        CompletableFuture<?> edited = server.edit(id, RESTART.draft("Restart", null, new SchedulePlan.Every(60)));
         CompletableFuture<?> off = server.service.setEnabled(id, false);
         repository.answer();
 
@@ -142,13 +143,27 @@ class ChangeDuringCountdownTest extends ScheduleBench {
         assertEquals(server.only().task(), repository.tasks.get(id));
     }
 
+    /** Both had the form open, and the database has not answered the first one yet. */
+    @Test
+    void aSecondFormWithTheOldValuesChangesNothing() {
+        repository.waiting = new ArrayList<>();
+        TaskDraft shown = TaskDraft.of(server.only().task());
+        server.service.edit(id, shown, RESTART.draft("Restart", null, daily("21:00")));
+        CompletableFuture<TaskChange> second = server.service.edit(id, shown, RESTART.draft("Evening restart", null, daily("20:00")));
+        repository.answer();
+
+        assertEquals(new TaskChange.ChangedMeanwhile(server.only().task()), second.join());
+        assertEquals(daily("21:00"), repository.tasks.get(id).plan());
+        assertEquals("Restart", repository.tasks.get(id).name());
+    }
+
     @Test
     void aFailedChangeDoesNotBlockTheNextOne() {
         repository.broken = true;
         assertThrows(CompletionException.class, () -> server.service.setEnabled(id, false).join());
         repository.broken = false;
 
-        assertTrue(server.service.setEnabled(id, false).join().isPresent());
+        assertInstanceOf(TaskChange.Saved.class, server.service.setEnabled(id, false).join());
         assertFalse(server.only().task().enabled());
     }
 
@@ -156,10 +171,10 @@ class ChangeDuringCountdownTest extends ScheduleBench {
     void aTaskDeletedElsewhereIsNotChangedAnyMore() {
         repository.tasks.clear();
 
-        assertEquals(Optional.empty(), server.service.setEnabled(id, false).join());
+        assertEquals(new TaskChange.Gone(), server.service.setEnabled(id, false).join());
         assertTrue(server.service.tasks().isEmpty());
         assertTrue(repository.tasks.isEmpty());
-        assertEquals(Optional.empty(), server.service.edit(id, RESTART.draft("Restart", null, daily("20:00"))).join());
+        assertEquals(new TaskChange.Gone(), server.edit(id, RESTART.draft("Restart", null, daily("20:00"))).join());
     }
 
     /** "Run now" at 19:50 overlaps the countdown of the planned restart; whoever calls it off does not want the other one. */

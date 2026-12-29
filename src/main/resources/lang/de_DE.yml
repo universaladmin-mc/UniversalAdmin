@@ -3742,6 +3742,7 @@ schedule:
     warning-too-long: "<red>Die erste Warnung käme noch vor dem vorigen Lauf. Bitte kürze die Warnungen oder plane die Aufgabe seltener."
     interval-unreadable: "<red>Bitte gib eine ganze Zahl ein - höchstens 24 Stunden."
     times-unreadable: "<red>Bitte gib die Uhrzeit so ein: <white>04:00</white> - mehrere mit Komma."
+    changed-meanwhile: "<yellow>Inzwischen hat jemand anderes <white>{0}</white> geändert, deine Änderung wurde nicht gespeichert. Sieh dir an, wie es jetzt ist."
     date-unreadable: "<red>Bitte gib das Datum so ein: <white>31.12.2026</white>."
     no-day: "<red>Bitte hake mindestens einen Tag an."
   # Fertige Aufgaben.

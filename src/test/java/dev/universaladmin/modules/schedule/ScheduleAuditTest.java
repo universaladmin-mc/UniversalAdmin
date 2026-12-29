@@ -21,7 +21,6 @@ import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.module.ModuleContext;
 import dev.universaladmin.modules.schedule.action.ScheduleActions;
-import dev.universaladmin.modules.schedule.action.ScheduleActions.EditInput;
 import dev.universaladmin.modules.schedule.action.ScheduleActions.TaskInput;
 import dev.universaladmin.schedule.TaskOptions;
 import dev.universaladmin.settings.SettingsService;
@@ -81,7 +80,7 @@ class ScheduleAuditTest extends ScheduleBench {
         assertEquals(created, create.newValue());
 
         long id = server.only().task().id();
-        AuditDetails edit = recorded(ScheduleActions.EDIT, new EditInput(id, new TaskDraft("Hello", "lobby", daily("05:00"),
+        AuditDetails edit = recorded(ScheduleActions.EDIT, server.input(id, new TaskDraft("Hello", "lobby", daily("05:00"),
                 Key.core("commands"), TaskOptions.NONE.with("commands", "say hello"))));
         String edited = """
                 Hello: Console commands, every day at 05:00

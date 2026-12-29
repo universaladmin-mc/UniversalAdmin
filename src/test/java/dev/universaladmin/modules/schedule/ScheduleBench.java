@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import dev.universaladmin.core.id.Key;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.modules.schedule.action.ScheduleActions.EditInput;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.schedule.TaskKind;
@@ -78,6 +79,15 @@ abstract class ScheduleBench {
 
         long create(String name, SchedulePlan plan, What what) {
             return service.create(what.draft(name, null, plan), "Admin").join().id();
+        }
+
+        /** What somebody saves who sees the task as it is right now. */
+        EditInput input(long id, TaskDraft draft) {
+            return new EditInput(id, service.task(id).map(TaskView::task).map(TaskDraft::of).orElse(draft), draft);
+        }
+
+        CompletableFuture<TaskChange> edit(long id, TaskDraft draft) {
+            return service.edit(id, input(id, draft).shown(), draft);
         }
 
         void pass(Duration time) {
@@ -231,8 +241,11 @@ abstract class ScheduleBench {
         }
 
         @Override
-        public CompletableFuture<Boolean> update(ScheduledTask task) {
-            return write(() -> tasks.computeIfPresent(task.id(), (id, before) -> task) != null);
+        public CompletableFuture<Boolean> update(ScheduledTask task, Instant before) {
+            return write(() -> {
+                ScheduledTask stored = tasks.get(task.id());
+                return stored != null && stored.updatedAt().equals(before) && tasks.replace(task.id(), task) != null;
+            });
         }
 
         @Override

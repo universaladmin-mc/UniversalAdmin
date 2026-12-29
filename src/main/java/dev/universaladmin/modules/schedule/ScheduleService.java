@@ -263,27 +263,27 @@ public final class ScheduleService {
      * Changes a task. A countdown for its old settings is called off; the run
      * it belonged to is still due and gets a new one by the new settings.
      *
-     * @return empty if the task no longer exists
+     * @param shown what whoever changes it had in front of them. If it is something else by now, nothing is saved: it
+     *              would take back what somebody else has just changed
      */
-    public CompletableFuture<Optional<ScheduledTask>> edit(long id, TaskDraft draft) {
+    public CompletableFuture<TaskChange> edit(long id, TaskDraft shown, TaskDraft draft) {
         Entry entry = entries.get(id);
-        return entry == null ? CompletableFuture.completedFuture(Optional.empty())
-                : change(entry, task -> task.with(draft, clock.instant()));
+        return entry == null ? CompletableFuture.completedFuture(new TaskChange.Gone())
+                : change(entry, shown, task -> task.with(draft, clock.instant()));
     }
 
     /**
      * Switches a task on or off. Off, a countdown stops at once and not only
-     * when the database has answered.
-     *
-     * @return empty if the task no longer exists
+     * when the database has answered. Whatever a task has become can be
+     * switched off, but only what is known here can be switched on.
      */
-    public CompletableFuture<Optional<ScheduledTask>> setEnabled(long id, boolean on) {
+    public CompletableFuture<TaskChange> setEnabled(long id, boolean on) {
         Entry entry = entries.get(id);
         if (entry == null) {
-            return CompletableFuture.completedFuture(Optional.empty());
+            return CompletableFuture.completedFuture(new TaskChange.Gone());
         }
         UnaryOperator<ScheduledTask> change = task -> task.withEnabled(on, clock.instant());
-        return on ? change(entry, change) : holding(entry, () -> change(entry, change));
+        return on ? change(entry, TaskDraft.of(entry.task), change) : holding(entry, () -> change(entry, null, change));
     }
 
     /** Deletes a task, on every server. Like switching it off, this stops a countdown at once. */
@@ -302,23 +302,44 @@ public final class ScheduleService {
         }));
     }
 
-    private CompletableFuture<Optional<ScheduledTask>> change(Entry entry, UnaryOperator<ScheduledTask> change) {
-        return afterOthers(entry, () -> {
-            ScheduledTask changed = change.apply(entry.task);
-            if (entries.get(changed.id()) != entry) {
-                return CompletableFuture.completedFuture(Optional.empty());
+    /** @param shown what {@code change} was meant for; {@code null} if it is right for whatever the task is by now */
+    private CompletableFuture<TaskChange> change(Entry entry, TaskDraft shown, UnaryOperator<ScheduledTask> change) {
+        return afterOthers(entry, () -> write(entry, shown, change));
+    }
+
+    private CompletableFuture<TaskChange> write(Entry entry, TaskDraft shown, UnaryOperator<ScheduledTask> change) {
+        ScheduledTask before = entry.task;
+        if (entries.get(before.id()) != entry) {
+            return CompletableFuture.completedFuture(new TaskChange.Gone());
+        }
+        if (shown != null && !shown.equals(TaskDraft.of(before))) {
+            return CompletableFuture.completedFuture(new TaskChange.ChangedMeanwhile(before));
+        }
+        ScheduledTask changed = change.apply(before);
+        changes++;
+        return onMain(repository.update(changed, before.updatedAt()), saved -> {
+            if (!saved) {
+                return writeToNewer(entry, shown, change);
             }
-            changes++;
-            return onMain(repository.update(changed), found -> {
-                if (!found) {
-                    remove(changed.id());
-                    return Optional.empty();
-                }
-                put(changed);
-                tellNetwork();
-                return Optional.of(changed);
-            });
-        });
+            put(changed);
+            tellNetwork();
+            return CompletableFuture.<TaskChange>completedFuture(new TaskChange.Saved(before, changed));
+        }).thenCompose(Function.identity());
+    }
+
+    /** Another server changed the task, and its message is not here yet - or there is none, without network mode. */
+    private CompletableFuture<TaskChange> writeToNewer(Entry entry, TaskDraft shown, UnaryOperator<ScheduledTask> change) {
+        long id = entry.task.id();
+        return onMain(repository.findById(id), newer -> {
+            if (newer.isEmpty()) {
+                remove(id);
+                return CompletableFuture.<TaskChange>completedFuture(new TaskChange.Gone());
+            }
+            if (entries.get(id) == entry) {
+                put(newer.get());
+            }
+            return write(entry, shown, change);
+        }).thenCompose(Function.identity());
     }
 
     /** Two changes of one task at the same time: the second one is made to what the first one left. */

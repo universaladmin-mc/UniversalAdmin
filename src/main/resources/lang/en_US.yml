@@ -3745,6 +3745,7 @@ schedule:
     warning-too-long: "<red>The first warning would come before the previous run. Please shorten the warnings or run it less often."
     interval-unreadable: "<red>Please enter a whole number - at most 24 hours."
     times-unreadable: "<red>Please enter the time like <white>04:00</white> - several with a comma."
+    changed-meanwhile: "<yellow>Somebody else changed <white>{0}</white> in the meantime, and your change was not saved. Have a look at how it is now."
     date-unreadable: "<red>Please enter the date like <white>2026-12-31</white>."
     no-day: "<red>Please tick at least one day."
   # Ready-made tasks.
