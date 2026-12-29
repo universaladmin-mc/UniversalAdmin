@@ -141,6 +141,7 @@ nav:
           - architecture/decisions/0034-backup-before-an-update.md
           - architecture/decisions/0035-guards-in-the-action-pipeline.md
           - architecture/decisions/0036-staff-ranks.md
+          - architecture/decisions/0042-utf8mb4-tables.md
   - Releases:
       - release/releasing.md
       - release/licensing.md

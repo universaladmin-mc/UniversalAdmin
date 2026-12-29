@@ -224,6 +224,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         // justification as the first call. A module whose own migration
         // fails is left out here, see ModuleManager#applyMigrations.
         moduleManager.applyMigrations();
+        // Every table exists now, and no module writes to them yet.
+        storage.storeEveryCharacter();
 
         moduleManager.enableAll();
         RanksFailure.announce(platform.moduleRegistry(), platform.commands(), getLogger());

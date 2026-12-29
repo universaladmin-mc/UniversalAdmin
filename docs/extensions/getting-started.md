@@ -130,6 +130,11 @@ public final class TicketsModule implements Module {
 - **Own namespace everywhere:** module/action/page ids (`tickets:...`),
   permission nodes (`tickets.close`), lang keys, table names
   (`tickets_...`).
+- **Tables on MySQL/MariaDB:** end your `CREATE TABLE` with
+  ` CHARACTER SET utf8mb4`. Without it the table takes the character set of
+  the database, often `latin1`, and refuses a row with an emoji in it.
+  UniversalAdmin converts its own tables, never yours - see
+  [storage.md](../architecture/storage.md#character-set).
 
 ## 6. Useful hooks
 
