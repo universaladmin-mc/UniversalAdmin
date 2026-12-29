@@ -14,8 +14,10 @@ import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Minecart;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
+import org.bukkit.entity.Villager;
 import org.bukkit.entity.minecart.StorageMinecart;
 import org.bukkit.inventory.Inventory;
 import org.junit.jupiter.api.Test;
@@ -69,6 +71,18 @@ class EntityClearFilterTest {
         when(tamedWolf.isTamed()).thenReturn(true);
 
         assertFalse(EntityClearFilter.isClearable(tamedWolf, Set.of(EntityType.WOLF)));
+    }
+
+    /** Villagers are kept and moved in minecarts and boats - without it they run off. */
+    @Test
+    void aMinecartWithAVillagerInItStays() {
+        Minecart cart = mock(Minecart.class);
+        when(cart.getType()).thenReturn(EntityType.MINECART);
+        when(cart.getPassengers()).thenReturn(List.of());
+        assertTrue(EntityClearFilter.isClearable(cart, Set.of(EntityType.MINECART)));
+
+        when(cart.getPassengers()).thenReturn(List.of(mock(Villager.class)));
+        assertFalse(EntityClearFilter.isClearable(cart, Set.of(EntityType.MINECART)));
     }
 
     @Test

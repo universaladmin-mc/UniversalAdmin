@@ -184,7 +184,7 @@ Leave out `[world]` to use the world you are in.
 |---|---|---|---|
 | `/admin perf` | `/lag` | `performance.view` | TPS, MSPT, memory, chunks, entities |
 | `/admin entities` | - | `performance.view` | Most common entity types, per-world counts |
-| `/admin entities clear <type\|all> [world] confirm` | - | `performance.entity-clear` | Safe entity clear - players and protected types are never removed |
+| `/admin entities clear <type\|items\|monsters\|animals\|minecarts\|all> [world] confirm` | - | `performance.entity-clear` | Safe entity clear - players and protected types are never removed |
 
 ## Audit log
 

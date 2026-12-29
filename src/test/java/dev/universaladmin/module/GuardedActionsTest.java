@@ -81,7 +81,7 @@ class GuardedActionsTest {
             "moderation.godmode", "moderation.import", "moderation.no-collision", "moderation.staffmode.enter",
             "moderation.staffmode.exit", "moderation.vanish",
             "network.alert", "network.connect", "network.goto",
-            "performance.clear-entities",
+            "performance.clear-entities", "performance.teleport",
             "reports.claim", "reports.reject", "reports.resolve", "reports.teleport",
             "server.broadcast.actionbar", "server.broadcast.message", "server.broadcast.title",
             "server.maintenance.allowed-players", "server.maintenance.disable", "server.maintenance.enable",

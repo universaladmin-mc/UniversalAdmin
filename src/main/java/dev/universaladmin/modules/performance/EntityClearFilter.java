@@ -7,9 +7,13 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Hanging;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Minecart;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Vehicle;
@@ -63,6 +67,13 @@ public final class EntityClearFilter {
         return types.containsAll(everything());
     }
 
+    /** Whether {@code type} moves or falls - unlike a painting or a hologram, of which hundreds in one place cost nothing. */
+    static boolean moves(EntityType type) {
+        Class<? extends Entity> kind = type.getEntityClass();
+        return kind != null && !PLACED_ON_PURPOSE.contains(type.name()) && !Hanging.class.isAssignableFrom(kind)
+                && !ArmorStand.class.isAssignableFrom(kind);
+    }
+
     public static boolean isClearable(Entity entity, Set<EntityType> targetTypes) {
         if (entity instanceof Player) {
             return false;
@@ -81,6 +92,10 @@ public final class EntityClearFilter {
         }
         // Boats can be on a lead too.
         if (entity instanceof Leashable leashable && leashable.isLeashed()) {
+            return false;
+        }
+        // A minecart or boat with somebody in it is how players keep and move villagers and animals.
+        if ((entity instanceof Minecart || entity instanceof Boat) && !entity.getPassengers().isEmpty()) {
             return false;
         }
         return !entity.hasMetadata(NPC_METADATA) && !carriesPlayer(entity) && !carriesItems(entity);

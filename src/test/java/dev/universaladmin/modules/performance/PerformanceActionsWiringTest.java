@@ -72,6 +72,10 @@ class PerformanceActionsWiringTest {
 
         assertEquals("Cleared entities (all) in all worlds", definition.auditSummary().apply(input));
         assertEquals(List.of("text:performance.audit.all-types", "text:performance.audit.all-worlds"), definition.auditArgs().apply(input));
+        assertEquals("Cleared entities (animals) in all worlds",
+                definition.auditSummary().apply(new ClearEntitiesInput(EntityGroup.ANIMALS.types(), null)));
+        assertEquals(List.of("text:performance.audit.group.animals", "world"),
+                definition.auditArgs().apply(new ClearEntitiesInput(EntityGroup.ANIMALS.types(), "world")));
         assertEquals(List.of("zombie", "world"),
                 definition.auditArgs().apply(new ClearEntitiesInput(Set.of(EntityType.ZOMBIE), "world")));
     }

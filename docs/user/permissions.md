@@ -164,6 +164,7 @@ universaladmin.*
 | `universaladmin.bypass.network-whitelist` | op | Join while the network whitelist is on without being on it |
 | **Performance** | | |
 | `universaladmin.performance.view` | op | Dashboard, `/admin perf`; receives performance alerts |
+| `universaladmin.performance.teleport` | op | Teleport to the places with the most entities |
 | `universaladmin.performance.entity-clear` | op | Entity clear |
 | **Audit log** | | |
 | `universaladmin.audit.view` | op | Audit log list, `/admin audit` |
