@@ -199,11 +199,13 @@ through `Module` instead of as a special case.
 
 ## Cross-module communication
 
-A module never directly accesses another module's internal class. If
-Moderation needs, say, `PlayerService` from Players, it looks it up via
-`context.platform().services().require(PlayerService.class)` - which only
-works once Players has successfully enabled. If that's mandatory (not just
-"nice to have if present"), the dependency additionally belongs in
+A module never uses another module's classes - `ModuleBoundariesTest` fails
+if one is referenced. What a module offers the others is an interface outside
+`modules`, which it registers as a service. If the Staff Mode tools of
+Moderation open a player's inventory, they look up the `PlayerTools` of the
+Players module via `services().get(PlayerTools.class)` each time and say so
+if the module is switched off. If a service is mandatory (`require` instead
+of `get`), the dependency additionally belongs in
 `ModuleDescriptor.dependencies()`, so `ModuleManager` guarantees the
 ordering and a failed Players module cleanly marks the dependent module as
 `FAILED` instead of crashing with a `NoSuchElementException` from

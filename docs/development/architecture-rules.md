@@ -103,7 +103,10 @@ template - see
   `modules`, so it's clear: this is a collection of modules, not a core
   class). Each module is self-contained; cross-module access goes through
   `ServiceRegistry`, never a direct import of another module's internal
-  class.
+  class. `ModuleBoundariesTest` fails on one. What a module offers the others
+  is an interface outside `modules`: in the API if extensions should have it
+  too (`PlayerStatus`), otherwise in the core (`gui.PlayerTools`, the Players
+  module's pages for the Staff Mode tools).
 - Concrete adapters (JDBC implementations, Bukkit-specific code) live in a
   `jdbc` or the respective adapter subpackage, not in the interface package
   itself. See e.g. `storage/` (interfaces) vs. `storage/jdbc/`

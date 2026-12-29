@@ -10,6 +10,7 @@ import dev.universaladmin.core.PlayerDirectory;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.GuiGlass;
+import dev.universaladmin.gui.PlayerTools;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.module.GuiIcon;
 import dev.universaladmin.module.MenuGroup;
@@ -31,7 +32,6 @@ import dev.universaladmin.modules.players.action.TeleportPlayerAction;
 import dev.universaladmin.modules.players.command.PlayerCommands;
 import dev.universaladmin.modules.players.gui.OnlinePlayersListPage;
 import dev.universaladmin.modules.players.gui.PlayerBrowserHomePage;
-import dev.universaladmin.modules.players.gui.PlayersGui;
 import dev.universaladmin.modules.players.inventory.LiveInventoryService;
 import dev.universaladmin.modules.players.jdbc.JdbcPlayerProfileRepository;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -118,9 +118,7 @@ public final class PlayersModule implements Module {
         registerActions(context, playerService, scheduler);
         LiveInventoryService liveInventory = startLiveInventory(context);
         PlayerBrowserHomePage homePage = registerGui(context, playerService, liveInventory);
-        // Other modules (e.g. the Staff Mode inspectors) open the players'
-        // inventory/ender chest editors through this.
-        context.registerService(PlayersGui.class, homePage.gui());
+        context.registerService(PlayerTools.class, homePage.gui());
         PlayerCommands.all(playerService, homePage::gui, context.platform().messages(), context.platform().network())
                 .forEach(context::registerCommand);
     }
