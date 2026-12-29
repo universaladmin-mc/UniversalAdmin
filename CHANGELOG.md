@@ -46,6 +46,8 @@ dated, versioned section below it (see
 - Two changes to maintenance at the same moment, or on two servers of a network:
   the later one could take back the first one, for example switch maintenance off
   again by adding somebody to the list of allowed players. Now both count.
+- The number of entities of a world counted vanished players, also for staff who do
+  not see them.
 - A database outage is really only two lines in the log now: the connection pool
   no longer adds stack traces and the misleading advice to shorten
   `maxLifetime`. What it says outside an outage is still there, see
