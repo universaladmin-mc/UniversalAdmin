@@ -137,8 +137,9 @@ moderation:
     # Shared homes, schools and mobile networks share addresses too.
     refuse-banned-alts: false
   reasons:
-    # Reasons offered in the moderation GUI (plus a custom option).
-    presets: [Cheating, Griefing, Spam, Advertising, Harassment, Bug Abuse, Other]
+    # Your own list of reasons offered for a punishment, e.g. [Spam, X-Ray].
+    # Empty: the ones of the language file (moderation.reasons).
+    presets: []
   durations:
     # Durations offered for temporary punishments (plus a custom option).
     presets: [10m, 30m, 1h, 6h, 1d, 3d, 7d, 30d, permanent]

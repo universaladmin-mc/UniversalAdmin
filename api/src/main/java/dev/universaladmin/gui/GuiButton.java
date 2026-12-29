@@ -129,6 +129,16 @@ public final class GuiButton {
         });
     }
 
+    /**
+     * This button with another icon - the same permission, the same click.
+     * For one whose name gets a number once it is loaded.
+     *
+     * @since 2.5
+     */
+    public GuiButton withItem(GuiItem item) {
+        return new GuiButton(item, permission, onClick, questions);
+    }
+
     @FunctionalInterface
     public interface ClickHandler {
         void handle(GuiClickContext context);

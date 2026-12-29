@@ -1,6 +1,7 @@
 package dev.universaladmin.gui;
 
 import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.permission.PermissionNode;
 import org.bukkit.entity.Player;
 
 /**
@@ -9,6 +10,9 @@ import org.bukkit.entity.Player;
  * method checks the viewer's permission and tells them if it is missing.
  */
 public interface PlayerTools {
+
+    /** What {@link #openProfile} asks for - for a button that leads there. */
+    PermissionNode VIEW_PROFILE = PermissionNode.core("players.view");
 
     void openProfile(Player viewer, PlayerRef target);
 

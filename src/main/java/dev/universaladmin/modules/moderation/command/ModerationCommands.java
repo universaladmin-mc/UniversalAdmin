@@ -19,6 +19,7 @@ import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentQuery;
 import dev.universaladmin.modules.moderation.PunishmentService;
 import dev.universaladmin.modules.moderation.PunishmentType;
+import dev.universaladmin.modules.moderation.ReasonPresets;
 import dev.universaladmin.modules.moderation.StaffModeService;
 import dev.universaladmin.modules.moderation.action.BanInput;
 import dev.universaladmin.modules.moderation.action.FreezeInput;
@@ -243,11 +244,11 @@ public final class ModerationCommands {
                 List<String> durations = deps.settings().get(ModerationSettings.DURATION_PRESETS);
                 List<String> suggestions = new ArrayList<>(kind.requiresDuration ? ModerationFormat.temporary(durations) : durations);
                 if (!kind.requiresDuration) {
-                    suggestions.addAll(deps.settings().get(ModerationSettings.REASON_PRESETS));
+                    suggestions.addAll(ReasonPresets.offered(deps.settings(), deps.messages()));
                 }
                 return suggestions;
             }
-            return deps.settings().get(ModerationSettings.REASON_PRESETS);
+            return ReasonPresets.offered(deps.settings(), deps.messages());
         }
 
         private static MessageKey usageKey(Kind kind) {

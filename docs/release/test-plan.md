@@ -91,9 +91,9 @@ settings, issue some bans, then upgrade):
 - [ ] Reason injection: `/ban Player <red><bold>x <click:run_command:/op Player>y`
       → all staff messages and the kick screen show the text literally, no
       colour, no click.
-- [ ] GUI wizard: Player profile → Moderate → Temp Ban → reason → duration →
-      confirm. **Cancel** in the confirmation returns to the previous page
-      (not two pages back). Double-clicking confirm bans only once.
+- [ ] Menu: Player profile → Ban → reason, duration → "Ban for 1 day".
+      **Cancel** in the question returns to the profile (not a page further
+      back). An empty form comes back and says what is missing. Double-clicking confirm bans only once.
 - [ ] Self-punish (`/ban <yourself>`) is refused.
 - [ ] Alts (`moderation.alts.enabled: true`): Player and a second account
       join from the same machine; ban the first → when the second joins, staff

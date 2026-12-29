@@ -263,8 +263,8 @@ resource packs off). Title / description for each:
 
 1. **Main menu** - "Everything in one menu" - `/admin`, an operator with all
    permissions, every module visible.
-2. **Punishment wizard** - "Ban, mute or warn in three clicks" - Moderate →
-   Temp Ban → reason list (and the confirmation dialog as a second shot).
+2. **Punishment wizard** - "Ban, mute or warn in three clicks" - profile →
+   Ban → the form (and the question behind it as a second shot).
 3. **Punishment history in chat** - "Full history with one command" -
    `/history <player>` with 4-6 mixed entries, plus `/checkban`.
 4. **Report alert** - "Reports arrive instantly" - chat showing the

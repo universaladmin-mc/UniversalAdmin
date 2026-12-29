@@ -1,10 +1,10 @@
 package dev.universaladmin.modules.moderation.templates;
 
-import dev.universaladmin.core.time.DurationParser;
+import dev.universaladmin.localization.Durations;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 
-/** How a template step reads for staff ("Mute 1h", "Permanent ban") - the same in menus, commands and replies. */
+/** How a template step reads for staff ("Mute for 1 hour", "Ban for ever") - the same in menus, commands and replies. */
 public final class TemplateTexts {
 
     private TemplateTexts() {
@@ -22,11 +22,11 @@ public final class TemplateTexts {
                 };
                 yield step.permanent()
                         ? messages.get(MessageKey.of(key + "-permanent"))
-                        : messages.get(MessageKey.of(key), DurationParser.format(step.duration()));
+                        : messages.get(MessageKey.of(key), Durations.written(messages, step.duration()));
             }
             case BAN -> step.permanent()
                     ? messages.get(MessageKey.of("moderation.template.step.ban-permanent"))
-                    : messages.get(MessageKey.of("moderation.template.step.ban"), DurationParser.format(step.duration()));
+                    : messages.get(MessageKey.of("moderation.template.step.ban"), Durations.written(messages, step.duration()));
         };
     }
 }

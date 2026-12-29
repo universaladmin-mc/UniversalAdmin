@@ -81,8 +81,8 @@ public final class ModerationSettings {
 
     public static void registerAll(SettingRegistry registry) {
         registry.register(SettingDefinition.builder(REASON_PRESETS, SettingTypes.STRING_LIST,
-                        List.of("Cheating", "Griefing", "Spam", "Advertising", "Harassment", "Bug Abuse", "Other"))
-                .description("Preset reasons offered in the moderation GUI, alongside a custom free-text option.")
+                        List.of())
+                .description("Your own list of reasons offered for a punishment. Empty: the ones of the language file (moderation.reasons).")
                 .build());
         registry.register(SettingDefinition.builder(DURATION_PRESETS, SettingTypes.STRING_LIST,
                         List.of("10m", "30m", "1h", "6h", "1d", "3d", "7d", "30d", "permanent"))

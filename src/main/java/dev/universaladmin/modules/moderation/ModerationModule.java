@@ -265,7 +265,7 @@ public final class ModerationModule implements Module {
         registerStatusToggles(context, vanishService, staffModeState, godmodeState);
         PunishmentTemplateService templates = registerTemplates(context, punishmentService);
         ModerationGuiContext guiContext = registerGui(
-                context, punishmentService, vanishService, godmodeState, collisionState, staffModeState, templates);
+                context, punishmentService, vanishService, godmodeState, collisionState, staffModeState, templates, alts);
         ModerationQuickEntry.all(guiContext, freezeRuntimeState::isFrozen).forEach(context::registerPlayerMenuEntry);
         context.registerPlayerMenuEntry(ModerationQuickEntry.history(guiContext));
 
@@ -550,11 +550,12 @@ public final class ModerationModule implements Module {
     private ModerationGuiContext registerGui(
             ModuleContext context, PunishmentService punishmentService, VanishService vanishService,
             GodmodeState godmodeState, CollisionState collisionState, StaffModeState staffModeState,
-            PunishmentTemplateService templates) {
+            PunishmentTemplateService templates, AltService alts) {
         ModerationGuiContext guiContext = new ModerationGuiContext(
                 context.platform().guiFramework(), context.platform().messages(), context.platform().scheduler(),
                 punishmentService, context.platform().actionExecutor(), context.platform().settings(),
-                vanishService, godmodeState, collisionState, staffModeState, templates, context.platform().services());
+                vanishService, godmodeState, collisionState, staffModeState, templates, context.platform().services(),
+                context.platform().playerMenu(), context.platform().network(), new IpBanReach(alts));
 
         ModerationHomePage homePage = new ModerationHomePage(guiContext);
         context.platform().guiPages().register(homePage);
