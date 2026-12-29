@@ -13,8 +13,10 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import javax.sql.DataSource;
 
@@ -40,67 +42,91 @@ public final class JdbcMaintenanceStateRepository implements MaintenanceStateRep
     public CompletableFuture<Map<String, MaintenanceState>> load(Set<String> scopes) {
         List<String> keys = List.copyOf(scopes);
         return scheduler.supplyAsync(() -> {
-            Map<String, MaintenanceState> states = new HashMap<>();
             if (keys.isEmpty()) {
-                return states;
+                return Map.of();
             }
-            String placeholders = keys.stream().map(key -> "?").collect(Collectors.joining(", "));
-            try (Connection connection = dataSource.getConnection();
-                    PreparedStatement statement = connection.prepareStatement(
-                            "SELECT * FROM ua_maintenance WHERE scope IN (" + placeholders + ")")) {
-                for (int i = 0; i < keys.size(); i++) {
-                    statement.setString(i + 1, keys.get(i));
-                }
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    while (resultSet.next()) {
-                        states.put(resultSet.getString("scope"), map(resultSet));
-                    }
-                }
-                return states;
+            try (Connection connection = dataSource.getConnection()) {
+                return read(connection, keys);
             } catch (SQLException e) {
                 throw new MaintenanceStorageException("Failed to load maintenance state", e);
             }
         });
     }
 
+    private Map<String, MaintenanceState> read(Connection connection, List<String> keys) throws SQLException {
+        Map<String, MaintenanceState> states = new HashMap<>();
+        String placeholders = keys.stream().map(key -> "?").collect(Collectors.joining(", "));
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT * FROM ua_maintenance WHERE scope IN (" + placeholders + ")")) {
+            for (int i = 0; i < keys.size(); i++) {
+                statement.setString(i + 1, keys.get(i));
+            }
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    states.put(resultSet.getString("scope"), map(resultSet));
+                }
+            }
+        }
+        return states;
+    }
+
     @Override
-    public CompletableFuture<Void> save(String scope, MaintenanceState state) {
+    public CompletableFuture<Optional<MaintenanceState>> change(String scope, UnaryOperator<MaintenanceState> change) {
         return scheduler.supplyAsync(() -> {
-            try (Connection connection = dataSource.getConnection();
-                    PreparedStatement statement = connection.prepareStatement(upsertSql(connection))) {
-                statement.setString(1, scope);
-                statement.setBoolean(2, state.enabled());
-                statement.setString(3, state.reason());
-                statement.setString(4, state.message());
-                statement.setString(5, String.join(",", state.allowedPlayers()));
-                statement.setLong(6, state.updatedAt().toEpochMilli());
-                statement.setString(7, state.updatedBy());
-                statement.executeUpdate();
-                return null;
+            try (Connection connection = dataSource.getConnection()) {
+                while (true) {
+                    MaintenanceState stored = read(connection, List.of(scope)).get(scope);
+                    MaintenanceState changed = change.apply(stored);
+                    if (changed == null) {
+                        return Optional.empty();
+                    }
+                    if (stored == null ? insert(connection, scope, changed) : replace(connection, scope, stored, changed)) {
+                        return Optional.of(changed);
+                    }
+                }
             } catch (SQLException e) {
                 throw new MaintenanceStorageException("Failed to save maintenance state", e);
             }
         });
     }
 
-    private static String upsertSql(Connection connection) throws SQLException {
-        boolean sqlite = connection.getMetaData().getDatabaseProductName().toLowerCase().contains("sqlite");
-        if (sqlite) {
-            return """
-                    INSERT INTO ua_maintenance (scope, enabled, reason, message, allowed_players, updated_at, updated_by)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT (scope) DO UPDATE SET enabled = excluded.enabled, reason = excluded.reason,
-                        message = excluded.message, allowed_players = excluded.allowed_players,
-                        updated_at = excluded.updated_at, updated_by = excluded.updated_by
-                    """;
+    /** @return {@code false} if another server changed the row since it was read */
+    private static boolean replace(Connection connection, String scope, MaintenanceState stored, MaintenanceState state) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                UPDATE ua_maintenance SET enabled = ?, reason = ?, message = ?, allowed_players = ?, updated_at = ?, updated_by = ?
+                WHERE scope = ? AND updated_at = ?
+                """)) {
+            bind(statement, scope, state);
+            statement.setLong(8, stored.updatedAt().toEpochMilli());
+            return statement.executeUpdate() > 0;
         }
-        return """
-                INSERT INTO ua_maintenance (scope, enabled, reason, message, allowed_players, updated_at, updated_by)
+    }
+
+    /** @return {@code false} if another server wrote the first row since */
+    private boolean insert(Connection connection, String scope, MaintenanceState state) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                INSERT INTO ua_maintenance (enabled, reason, message, allowed_players, updated_at, updated_by, scope)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
-                ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), reason = VALUES(reason),
-                    message = VALUES(message), allowed_players = VALUES(allowed_players),
-                    updated_at = VALUES(updated_at), updated_by = VALUES(updated_by)
-                """;
+                """)) {
+            bind(statement, scope, state);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException e) {
+            // The drivers do not agree on what a key that is there already is called.
+            if (read(connection, List.of(scope)).isEmpty()) {
+                throw e;
+            }
+            return false;
+        }
+    }
+
+    private static void bind(PreparedStatement statement, String scope, MaintenanceState state) throws SQLException {
+        statement.setBoolean(1, state.enabled());
+        statement.setString(2, state.reason());
+        statement.setString(3, state.message());
+        statement.setString(4, String.join(",", state.allowedPlayers()));
+        statement.setLong(5, state.updatedAt().toEpochMilli());
+        statement.setString(6, state.updatedBy());
+        statement.setString(7, scope);
     }
 
     private MaintenanceState map(ResultSet resultSet) throws SQLException {

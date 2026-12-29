@@ -1,4 +1,4 @@
-import { assert, stays, suite, t, until } from '../lib/harness.mjs'
+import { ANY, assert, stays, suite, t, until } from '../lib/harness.mjs'
 
 /** What the game itself writes when somebody comes or goes. */
 const joined = name => `${name} joined the game`
@@ -26,6 +26,23 @@ suite('vanish', ({ server, scenario }) => {
 
     await ghost.run('/vanish', t('moderation.result.vanish-off'))
     for (const viewer of [guest, staff, lateGuest, lateStaff]) await sees(viewer, 'Ghost')
+  })
+
+  scenario('the numbers of a world do not tell that somebody is there', async () => {
+    const ghost = await server.join('CountGhost', { op: true })
+    const helper = await server.join('CountHelper', { permissions: ['worlds.view'] })
+    await ghost.run('/vanish', t('moderation.result.vanish-on'))
+    await seesNot(helper, 'CountGhost')
+    const command = 'admin world world info'
+    const line = t('commands.world.info.chunks-entities', ANY, ANY)
+    const entities = text => Number(/entities: (\d+)/.exec(text)[1])
+    // Animals come and go: until both have counted at the same moment.
+    await until(async () => entities(await server.query(command)) === entities(await helper.run(`/${command}`, line)) + 1,
+      { message: 'one entity less for whoever does not see the vanished player' })
+    await helper.run(`/${command}`, t('commands.world.info.players', 1))
+    await ghost.run('/vanish', t('moderation.result.vanish-off'))
+    await until(async () => entities(await server.query(command)) === entities(await helper.run(`/${command}`, line)),
+      { message: 'the same number for both' })
   })
 
   scenario('leaving and coming back happens unnoticed, and the player stays vanished', async () => {

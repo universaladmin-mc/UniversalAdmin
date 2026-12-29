@@ -4,7 +4,6 @@
 
 plugin:
   enabled: "UniversalAdmin aktiviert."
-  disabled: "UniversalAdmin deaktiviert."
   startup-banner:
     header: "<gradient:#55ddff:#3399ff><bold>UniversalAdmin</bold></gradient> <gray>v{0}</gray>"
     separator: "<dark_gray>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬</dark_gray>"
@@ -350,6 +349,7 @@ moderation:
       empty: "<white>Keine Notizen über {0}"
       empty-hint: "<gray>Notizen sieht nur das Team. Unten rechts schreibst du eine."
       button-lore: "<gray>Was sich das Team über den Spieler notiert hat"
+    about-yourself: "<red>Ob es Notizen über dich gibt, sehen nur die anderen im Team."
   alts:
     disabled: "<yellow>Die Erkennung von Zweitaccounts ist aus (moderation.alts.enabled) - es werden keine neuen Adressen gespeichert."
     none: "<gray>Keine Zweitaccounts von <white>{0}</white> gefunden."
@@ -881,6 +881,7 @@ server:
       switch-on: "Einschalten"
       switch-off: "Ausschalten"
       allowed-count: "<aqua>Erlaubte Spieler: <white>{0}"
+      network-switch: "<white>Wartung im ganzen Netzwerk"
     stop:
       countdown: "Alle sehen einen Countdown (außer bei \"Sofort\"). Abbrechen kannst du auf der Seite \"Server\"."
       restart-note: "Kommt der Server nicht von selbst zurück: starte ihn bei deinem Hoster."
@@ -2047,7 +2048,6 @@ command:
   reload:
     usage: ""
     description: "Lädt config.yml und die Sprachdateien neu."
-    unavailable: "<red>Neuladen ist gerade nicht verfügbar."
     success: "<green>Konfiguration neu geladen. Übernommene Einstellungen: {0}"
     pending-restart: "<yellow>Geändert, wird aber erst nach einem Neustart übernommen: {0}"
     errors: "<red>Einige Werte waren ungültig und wurden auf den Standard zurückgesetzt: {0}"
@@ -2055,7 +2055,6 @@ command:
   staff:
     recover:
       usage: "<red>Verwendung: /admin staff recover [spieler] - der Spieler muss online sein; weglassen, um dich selbst wiederherzustellen."
-      error: "<red>Staff-Modus-Snapshot konnte nicht wiederhergestellt werden: {0}"
   update:
     usage: "[confirm [Plugin]]"
     description: "Zeigt neue Versionen von UniversalAdmin und seinen Extensions und installiert sie, sobald du bestätigst."
@@ -3743,6 +3742,7 @@ schedule:
     times-unreadable: "<red>Bitte gib die Uhrzeit so ein: <white>04:00</white> - mehrere mit Komma."
     date-unreadable: "<red>Bitte gib das Datum so ein: <white>31.12.2026</white>."
     no-day: "<red>Bitte hake mindestens einen Tag an."
+    changed-meanwhile: "<yellow>Inzwischen hat jemand anderes <white>{0}</white> geändert, deine Änderung wurde nicht gespeichert. Sieh dir an, wie es jetzt ist."
   # Fertige Aufgaben.
   suggestion:
     restart:
@@ -3958,6 +3958,9 @@ ranks:
     forget-confirm-1: "<gray>Was über den Rang notiert ist, schützt sie dann nicht mehr."
     forget-confirm-2: "<gray>Hat sie den Rang noch, steht sie nach dem nächsten Join wieder hier."
     forget-yes: "<yellow>Aus den Rängen entfernen"
+  extensions:
+    header: "<gold>Was die Ränge in deinen Erweiterungen dürfen"
+    entry: "{0} <dark_gray>-</dark_gray> <gray>{1}"
 
 chat:
   toggle:
@@ -4558,5 +4561,27 @@ team:
       permission: "<gold>{0}: <gray>Gib dem Spieler diese Berechtigung: <click:copy_to_clipboard:''{1}''><aqua>{1}</aqua></click> <gray>(anklicken zum Kopieren)"
       lists: "<gold>{0}: <gray>Die fertige Liste der Rechte steht in der <click:open_url:''https://universaladmin-mc.github.io/UniversalAdmin/user/permissions/#role-templates''><aqua><u>Anleitung</u></aqua></click>."
       may-plan: "<gray>Plant auch Neustarts und Ansagen im Zeitplan."
+      extension: "<gray>{0}"
     ranks: "<gold>Wer hat welchen Rang?"
     ranks-lore: "<gray>Alle im Team, und seit wann."
+  extensions:
+    coreprotect:
+      helper: "CoreProtect: sehen, wer was abgebaut oder gesetzt hat"
+      moderator: "CoreProtect: auch sehen, was aus Behältern genommen wurde, und hin teleportieren"
+      admin: "CoreProtect: zurücksetzen, was ein Spieler gemacht hat"
+      owner: "CoreProtect: alles in einem Bereich zurücksetzen, egal von wem"
+    worldguard:
+      helper: "WorldGuard: Regionen ansehen"
+      moderator: "WorldGuard: zu Regionen teleportieren"
+      admin: "WorldGuard: Mitglieder und Priorität ändern, Regionen löschen"
+      owner: "WorldGuard: Flags setzen"
+    voicechat:
+      helper: "Voice Chat: der Team-Sprachgruppe beitreten"
+      moderator: "Voice Chat: Spieler aus einer Gruppe nehmen"
+    minimotd:
+      admin: "MiniMOTD: den Text während der Wartung ändern"
+      owner: "MiniMOTD: die Dateien neu laden"
+    vault:
+      owner: "Vault: das Geld von Spielern ändern"
+    discord:
+      owner: "Discord: die Verbindung testen und neu laden"

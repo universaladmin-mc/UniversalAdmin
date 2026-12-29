@@ -8,7 +8,7 @@ are done, so there the result goes into the server log.
 
 You need the permission `universaladmin.doctor`. Operators have it, and so do
 the [staff ranks](team.md) admin and owner - after an update from an older
-version only once `ranks.rights-version` is `"2.5"`, see
+version only once `ranks.rights-version` is `"2.5"` or newer, see
 [Give more, or less](team.md#give-more-or-less).
 
 It only looks. Nothing is changed, and nothing is sent anywhere.

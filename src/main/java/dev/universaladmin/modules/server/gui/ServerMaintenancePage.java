@@ -14,11 +14,14 @@ import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiSwitch;
 import dev.universaladmin.gui.GuiTextInput;
+import dev.universaladmin.gui.Meanwhile;
 import dev.universaladmin.gui.Question;
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.server.MaintenanceScope;
 import dev.universaladmin.modules.server.MaintenanceState;
 import dev.universaladmin.modules.server.ServerPermissions;
+import dev.universaladmin.modules.server.action.AllowedPlayersInput;
 import dev.universaladmin.modules.server.action.EnableMaintenanceInput;
 import dev.universaladmin.modules.server.action.ServerActionIds;
 import java.util.ArrayList;
@@ -91,10 +94,14 @@ public final class ServerMaintenancePage extends AbstractGuiPage {
         allowed.add(text("gui.hint.change"));
         return List.of(
                 GuiButton.of(GuiSwitch.item(messages, on, label, lore), clickCtx -> {
-                    if (on) {
-                        askSwitchOff(clickCtx.viewer(), scope);
+                    MaintenanceState now = ctx.maintenanceService().current(scope);
+                    if (!now.isStillAsIn(state)) {
+                        Meanwhile.changed(clickCtx.viewer(), messages, MessageKey.of(key(scope, "switch")), Meanwhile.state(now.enabled()));
+                        this.open(clickCtx.viewer());
+                    } else if (on) {
+                        askSwitchOff(clickCtx.viewer(), scope, state);
                     } else {
-                        askSwitchOn(clickCtx.viewer(), scope);
+                        askSwitchOn(clickCtx.viewer(), scope, state);
                     }
                 }),
                 GuiButton.of(GuiItem.of(Material.NAME_TAG, text("server.gui.maintenance.allowed-count", state.allowedPlayers().size()), allowed),
@@ -110,7 +117,7 @@ public final class ServerMaintenancePage extends AbstractGuiPage {
         return "server.gui.maintenance." + (scope == MaintenanceScope.NETWORK ? "network-" : "") + name;
     }
 
-    private void askSwitchOff(Player viewer, MaintenanceScope scope) {
+    private void askSwitchOff(Player viewer, MaintenanceScope scope, MaintenanceState shown) {
         ActionId action = scope == MaintenanceScope.NETWORK ? ServerActionIds.NETWORK_MAINTENANCE_DISABLE : ServerActionIds.MAINTENANCE_DISABLE;
         Question.ask(viewer, framework, messages, ctx.settings(),
                 ConfirmationDialog.ask(text(key(scope, "disable")))
@@ -118,7 +125,7 @@ public final class ServerMaintenancePage extends AbstractGuiPage {
                         .danger(ConfirmationDialog.DangerLevel.WARNING)
                         .line(text(key(scope, "confirm-disable")))
                         .confirmLabel(text("server.gui.maintenance.switch-off")),
-                () -> ServerGuiActions.<Void>runAction(ctx, viewer, action, null, () -> this.open(viewer)));
+                () -> ServerGuiActions.runAction(ctx, viewer, action, shown, () -> this.open(viewer)));
     }
 
     /**
@@ -126,9 +133,8 @@ public final class ServerMaintenancePage extends AbstractGuiPage {
      * the last time) and whether to kick right away - one form (ADR 0023), and
      * the question at the same time (ADR 0037).
      */
-    private void askSwitchOn(Player viewer, MaintenanceScope scope) {
+    private void askSwitchOn(Player viewer, MaintenanceScope scope, MaintenanceState last) {
         ActionId action = scope == MaintenanceScope.NETWORK ? ServerActionIds.NETWORK_MAINTENANCE_ENABLE : ServerActionIds.MAINTENANCE_ENABLE;
-        MaintenanceState last = ctx.maintenanceService().current(scope);
         GuiForm.builder(text(key(scope, "enable")))
                 .message(text(key(scope, "confirm-enable")))
                 .text("reason", text("server.gui.prompt.reason-optional"), last.reason() == null ? "" : last.reason(), 255)
@@ -136,7 +142,7 @@ public final class ServerMaintenancePage extends AbstractGuiPage {
                 .toggle("kick", text("server.gui.maintenance.kick-prompt"), false)
                 .open(viewer, text("server.gui.maintenance.switch-on"), text("gui.cancel"),
                         response -> ServerGuiActions.runAction(ctx, viewer, action,
-                                new EnableMaintenanceInput(response.text("reason"), response.text("message"), response.toggle("kick")),
+                                new EnableMaintenanceInput(response.text("reason"), response.text("message"), response.toggle("kick"), last),
                                 () -> this.open(viewer)),
                         () -> this.open(viewer));
     }
@@ -148,7 +154,7 @@ public final class ServerMaintenancePage extends AbstractGuiPage {
         GuiTextInput.request(viewer, text(key(scope, "allowed-players")), text("server.gui.prompt.allowed-players"), initial,
                 text("gui.save"), text("gui.cancel"),
                 submitted -> ServerGuiActions.runAction(ctx, viewer, action,
-                        ctx.maintenanceService().current(scope).allowedAfterEdit(state.allowedPlayers(), submitted), () -> this.open(viewer)),
+                        AllowedPlayersInput.typed(state.allowedPlayers(), submitted), () -> this.open(viewer)),
                 () -> this.open(viewer));
     }
 }

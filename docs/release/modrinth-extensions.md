@@ -382,7 +382,7 @@ UniversalAdmin looks for new versions of the extension along with its own.
 | `universaladmin.vault.take` | operators | Taking money |
 | `universaladmin.vault.set` | operators | Setting a balance |
 
-UniversalAdmin's staff ranks can all see the balance. Changing it is part of no rank: give those permissions out yourself.
+UniversalAdmin's staff ranks can all see the balance. Of the ranks only the owner can change it, with UniversalAdmin 2.6 or newer; before that no rank can.
 
 ## Settings
 

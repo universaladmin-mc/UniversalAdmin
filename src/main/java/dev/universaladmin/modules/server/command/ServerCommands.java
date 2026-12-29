@@ -15,6 +15,7 @@ import dev.universaladmin.modules.server.MaintenanceState;
 import dev.universaladmin.modules.server.ServerDashboardService;
 import dev.universaladmin.modules.server.ServerDashboardSnapshot;
 import dev.universaladmin.modules.server.ServerPermissions;
+import dev.universaladmin.modules.server.action.AllowedPlayersInput;
 import dev.universaladmin.modules.server.action.BroadcastTitleInput;
 import dev.universaladmin.modules.server.action.EnableMaintenanceInput;
 import dev.universaladmin.modules.server.action.ServerActionIds;
@@ -22,7 +23,6 @@ import dev.universaladmin.modules.server.action.StopRequest;
 import dev.universaladmin.player.Whereabouts;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -261,19 +261,14 @@ public final class ServerCommands {
                 return;
             }
             String name = invocation.args().get(first + 1);
-            Set<String> allowed = new LinkedHashSet<>(maintenance.current(scope).allowedPlayers());
-            boolean known = allowed.removeIf(existing -> existing.equalsIgnoreCase(name));
-            if (allow) {
-                allowed.add(name);
-            }
-            boolean changed = known != allow;
-            if (!changed) {
+            Set<String> allowed = maintenance.current(scope).allowedPlayers();
+            if (allowed.stream().anyMatch(name::equalsIgnoreCase) == allow) {
                 invocation.reply(allow ? "commands.maintenance.already-allowed" : "commands.maintenance.not-allowed", name);
                 return;
             }
             ActionId action = scope == MaintenanceScope.NETWORK
                     ? ServerActionIds.NETWORK_MAINTENANCE_SET_ALLOWED_PLAYERS : ServerActionIds.MAINTENANCE_SET_ALLOWED_PLAYERS;
-            invocation.run(action, Set.copyOf(allowed),
+            invocation.run(action, allow ? AllowedPlayersInput.with(allowed, name) : AllowedPlayersInput.without(allowed, name),
                     MessageKey.of(allow ? "commands.maintenance.allow-added" : "commands.maintenance.allow-removed"), name);
         }
 

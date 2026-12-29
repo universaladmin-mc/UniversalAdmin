@@ -9,14 +9,17 @@ import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.ranks.RankTexts;
 import dev.universaladmin.modules.ranks.RanksPermissions;
 import dev.universaladmin.modules.ranks.RanksSettings;
+import dev.universaladmin.modules.ranks.RightsVersion;
 import dev.universaladmin.modules.ranks.StaffDirectory;
 import dev.universaladmin.modules.ranks.StaffRank;
 import dev.universaladmin.modules.ranks.StaffRecord;
 import dev.universaladmin.modules.ranks.action.RankActions;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.settings.SettingsService;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /** {@code /admin ranks} lists the staff, {@code /admin ranks forget <player>} strikes somebody off. */
 public final class RanksCommand extends BaseAdminCommand {
@@ -26,12 +29,15 @@ public final class RanksCommand extends BaseAdminCommand {
     private final StaffDirectory staff;
     private final NetworkService network;
     private final SettingsService settings;
+    private final Predicate<PermissionNode> exists;
 
-    public RanksCommand(StaffDirectory staff, NetworkService network, SettingsService settings) {
+    /** @param exists whether a permission is there on this server, for those of the extensions */
+    public RanksCommand(StaffDirectory staff, NetworkService network, SettingsService settings, Predicate<PermissionNode> exists) {
         super("ranks", RanksPermissions.VIEW, MessageKey.of("commands.ranks.usage"), MessageKey.of("commands.ranks.description"));
         this.staff = staff;
         this.network = network;
         this.settings = settings;
+        this.exists = exists;
     }
 
     @Override
@@ -60,7 +66,9 @@ public final class RanksCommand extends BaseAdminCommand {
         }
         RankTexts.operators(messages, settings.get(RanksSettings.PROTECT_OPERATORS))
                 .forEach(line -> invocation.send(ComponentMessages.render(line)));
-        RankTexts.olderRights(messages, RanksSettings.rightsVersion(settings)).forEach(line -> invocation.send(ComponentMessages.render(line)));
+        RightsVersion version = RanksSettings.rightsVersion(settings);
+        RankTexts.inExtensions(messages, version, exists).forEach(line -> invocation.send(ComponentMessages.render(line)));
+        RankTexts.olderRights(messages, version, exists).forEach(line -> invocation.send(ComponentMessages.render(line)));
         RankTexts.advice(messages, staff).forEach(line -> invocation.send(ComponentMessages.render(line)));
         invocation.line("ranks.list.how-owner", StaffRank.OWNER.node().value());
         invocation.line("ranks.list.how-why");

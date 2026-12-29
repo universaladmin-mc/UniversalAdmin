@@ -141,6 +141,35 @@ suite('schedule', { config: { 'schedule.console-commands': true, 'ranks.rights-v
     await admin.menu.shown(t('schedule.gui.task-title', 'Page news'))
   })
 
+  scenario('two who change the same task: the second one is told and sees what the first one made of it', async () => {
+    const faster = await server.join('FastAdmin', { op: true })
+    const slower = await server.join('SlowAdmin', { op: true })
+    await planTask(faster, ANNOUNCEMENT, { task_name: 'Shared news', texts: 'hello' }, AT_FOUR)
+    const page = [t('schedule.gui.entry-on', 'Shared news'), t('schedule.gui.task-title', 'Shared news')]
+    for (const admin of [faster, slower]) {
+      await admin.open('/admin schedule', t('schedule.gui.title'))
+      await admin.menu.open(...page)
+    }
+    await slower.menu.click(t('schedule.gui.edit-what'))
+    const old = await slower.asked(t('schedule.form.title.edit', ANY))
+
+    let since = faster.now()
+    await faster.menu.click(t('schedule.gui.edit-what'))
+    ;(await faster.asked(t('schedule.form.title.edit', ANY))).submit({ task_name: 'Shared news', texts: 'good morning' })
+    await faster.sees(t('schedule.done.edited', 'Shared news', ANY), { since })
+
+    since = slower.now()
+    old.submit({ task_name: 'Lost news', texts: 'hello' })
+    await slower.sees(t('schedule.error.changed-meanwhile', 'Shared news'), { since })
+    await slower.menu.shown(page[1])
+    await slower.menu.find(/./, item => item.lore.join(' ').includes('good morning'))
+
+    // Whoever has seen it changes it.
+    await slower.menu.click(t('schedule.gui.edit-what'))
+    ;(await slower.asked(t('schedule.form.title.edit', ANY))).submit({ task_name: 'Shared news', texts: 'good evening' })
+    await slower.sees(t('schedule.done.edited', 'Shared news', ANY), { since })
+  })
+
   scenario('a moderator sees the tasks, an admin plans them - but no console commands', async () => {
     await server.query('e2e permission RankMod uarank.moderator true')
     await server.query('e2e permission RankAdmin uarank.admin true')

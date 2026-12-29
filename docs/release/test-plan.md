@@ -306,6 +306,11 @@ settings, issue some bans, then upgrade):
 - [ ] Server updated from 2.4: `config.yml` still has `"2.4"`, `/admin ranks`
       and the menu page say what came later, and `uarank.admin` cannot use
       `/admin doctor`. With `"2.5"` and a restart it can.
+- [ ] With an official extension (say CoreProtect) and `"2.6"`: `uarank.helper`
+      can look up, but not roll back; `/admin ranks`, its page and **Staff &
+      rights** name CoreProtect and no extension that is not installed. With
+      `"2.5"` the helper cannot look up, and `/admin ranks` says that the ranks
+      lack something. Without any extension it does not say so.
 - [ ] [H] cannot delete a note an admin wrote about [H]; the audit entry of a
       deleted note has its text.
 - [ ] [P] (default) can `/report`, nothing else.

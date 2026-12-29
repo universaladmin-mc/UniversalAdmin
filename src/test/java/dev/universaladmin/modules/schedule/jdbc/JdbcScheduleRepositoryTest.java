@@ -91,14 +91,26 @@ class JdbcScheduleRepositoryTest {
 
         ScheduledTask changed = new ScheduledTask(created.id(), "Wartung", "survival", false, new SchedulePlan.Every(90),
                 Key.core("maintenance"), TaskOptions.NONE.with("reason", "Grüße \"x\"\nzwei").with("kick", false), "Admin", created.createdAt(), created.updatedAt().plusSeconds(5));
-        assertTrue(repository.update(changed).join());
+        assertTrue(repository.update(changed, created.updatedAt()).join());
         assertEquals(List.of(changed), repository.findAll().join());
-        assertTrue(repository.update(changed).join(), "nothing new is not nothing there");
+        assertTrue(repository.update(changed, changed.updatedAt()).join(), "nothing new is not nothing there");
 
         repository.deleteById(created.id()).join();
         assertTrue(repository.findAll().join().isEmpty());
-        assertFalse(repository.update(changed).join(), "deleted on another server");
+        assertFalse(repository.update(changed, changed.updatedAt()).join(), "deleted on another server");
         assertTrue(repository.findAll().join().isEmpty());
+    }
+
+    /** Two servers of a network at the same moment: neither has heard of the other's change yet. */
+    @Test
+    void whatAnotherServerChangedSinceIsNotOverwritten() {
+        ScheduledTask created = repository.save(task("Nightly restart", null)).join();
+        ScheduledTask theirs = created.withEnabled(false, created.updatedAt().plusMillis(1));
+        assertTrue(repository.update(theirs, created.updatedAt()).join());
+
+        assertFalse(repository.update(created.withEnabled(true, created.updatedAt().plusMillis(2)), created.updatedAt()).join());
+
+        assertEquals(List.of(theirs), repository.findAll().join());
     }
 
     @Test
