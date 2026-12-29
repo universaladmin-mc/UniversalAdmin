@@ -4,6 +4,7 @@ import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.inventory.ItemStack;
@@ -62,6 +63,18 @@ public record GuiItem(ItemStack itemStack) {
         return material != null ? material : Material.BLACK_STAINED_GLASS_PANE;
     }
 
+    /**
+     * This item greyed out: a grey pane with the same name and, instead of
+     * the description, {@code reason}. See {@link GuiButton#against}.
+     *
+     * @since 2.3
+     */
+    public GuiItem unavailable(Component reason) {
+        Component name = itemStack.getItemMeta() == null ? null : itemStack.getItemMeta().displayName();
+        String plain = name == null ? "" : PlainTextComponentSerializer.plainText().serialize(name);
+        return glass(GuiGlass.GRAY, Component.text(plain, NamedTextColor.GRAY), List.of(reason));
+    }
+
     /** An unnamed filler item - decorative border/spacer slots. */
     public static GuiItem filler(Material material) {
         return of(material, Component.empty());
@@ -83,6 +96,30 @@ public record GuiItem(ItemStack itemStack) {
                 meta.lore(lore.stream().map(GuiItem::loreLine).toList());
             }
         });
+        return new GuiItem(stack);
+    }
+
+    /**
+     * This item with the glint of an enchanted one, or without it - what is
+     * switched on or selected right now.
+     *
+     * @since 2.5
+     */
+    public GuiItem glint(boolean glint) {
+        ItemStack stack = itemStack.clone();
+        stack.editMeta(meta -> meta.setEnchantmentGlintOverride(glint));
+        return new GuiItem(stack);
+    }
+
+    /**
+     * This item as a stack of {@code amount} - a number that can be read
+     * without pointing at it. Kept between 1 and the most the item stacks to.
+     *
+     * @since 2.5
+     */
+    public GuiItem amount(int amount) {
+        ItemStack stack = itemStack.clone();
+        stack.setAmount(Math.max(1, Math.min(stack.getMaxStackSize(), amount)));
         return new GuiItem(stack);
     }
 

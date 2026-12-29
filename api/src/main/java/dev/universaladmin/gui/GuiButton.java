@@ -67,6 +67,18 @@ public final class GuiButton {
         onClick.handle(context);
     }
 
+    /**
+     * This button while it cannot work - the player is offline, nothing is
+     * running: it keeps its place, grey, and says why instead of doing
+     * nothing. Whoever lacks its permission still does not see it.
+     *
+     * @since 2.5
+     */
+    public GuiButton unavailable(net.kyori.adventure.text.Component reason) {
+        return new GuiButton(item.unavailable(reason), permission, context -> {
+        });
+    }
+
     @FunctionalInterface
     public interface ClickHandler {
         void handle(GuiClickContext context);
