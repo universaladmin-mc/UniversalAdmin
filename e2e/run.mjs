@@ -14,7 +14,8 @@ const started = Date.now()
 const filters = process.argv.slice(2)
 const all = readdirSync(join(E2E, 'scenarios')).filter(name => name.endsWith('.test.mjs')).sort()
 const isFile = filter => all.some(name => name.replace('.test.mjs', '') === filter)
-const files = filters.some(isFile) ? all.filter(name => filters.includes(name.replace('.test.mjs', ''))) : all
+const wanted = filters.some(isFile) ? all.filter(name => filters.includes(name.replace('.test.mjs', ''))) : all
+const files = part(wanted, process.env.E2E_PART)
 const names = filters.filter(filter => !isFile(filter))
 
 const jdk = findJdk(requiredJava(MINECRAFT_VERSION))
@@ -76,6 +77,14 @@ run({
   })
   .compose(spec())
   .pipe(process.stdout)
+
+/** "2/4" is every fourth file, beginning with the second: four machines share the work. */
+function part (files, text) {
+  if (!text) return files
+  const [, number, total] = /^(\d+)\/(\d+)$/.exec(text) ?? []
+  if (!(number >= 1 && +number <= +total)) throw new Error(`E2E_PART is "${text}" - expected e.g. 2/4.`)
+  return files.filter((_, index) => index % total === number - 1)
+}
 
 /**
  * The version a client speaks to be let in: the server's, or another one with the same protocol. For a server
