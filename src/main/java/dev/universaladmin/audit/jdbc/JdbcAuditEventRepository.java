@@ -34,6 +34,14 @@ import javax.sql.DataSource;
  */
 public final class JdbcAuditEventRepository implements AuditEventRepository {
 
+    // The widths of audit_log's columns: MySQL refuses the whole entry when
+    // one value is longer (SQLite does not care).
+    private static final int NAME = 255;
+    private static final int SENTENCE = 1024;
+    private static final int SHORT = 64;
+    /** A TEXT column holds 65,535 bytes, a character takes up to four. */
+    private static final int TEXT = 16_000;
+
     private final DataSource dataSource;
     private final TaskScheduler scheduler;
 
@@ -68,7 +76,7 @@ public final class JdbcAuditEventRepository implements AuditEventRepository {
         return scheduler.supplyAsync(() -> {
             try (Connection connection = dataSource.getConnection();
                     PreparedStatement statement = connection.prepareStatement(
-                            "SELECT * FROM audit_log ORDER BY occurred_at DESC LIMIT ?")) {
+                            "SELECT * FROM audit_log ORDER BY occurred_at DESC, id DESC LIMIT ?")) {
                 statement.setInt(1, limit);
                 try (ResultSet resultSet = statement.executeQuery()) {
                     List<AuditEvent> events = new ArrayList<>();
@@ -159,20 +167,20 @@ public final class JdbcAuditEventRepository implements AuditEventRepository {
         statement.setString(1, entity.type().toString());
         statement.setString(2, entity.actor().type().name());
         statement.setString(3, entity.actor().playerId() == null ? null : entity.actor().playerId().toString());
-        statement.setString(4, entity.actor().displayName());
-        statement.setString(5, entity.summary());
-        statement.setString(6, entity.target() == null ? null : entity.target().id());
+        statement.setString(4, fit(entity.actor().displayName(), NAME));
+        statement.setString(5, fit(entity.summary(), SENTENCE));
+        statement.setString(6, entity.target() == null ? null : fit(entity.target().id(), NAME));
         statement.setLong(7, entity.timestamp().toEpochMilli());
         statement.setString(8, entity.type().toString());
-        statement.setString(9, entity.module());
-        statement.setString(10, entity.target() == null ? null : entity.target().type());
-        statement.setString(11, entity.target() == null ? null : entity.target().displayName());
+        statement.setString(9, fit(entity.module(), SHORT));
+        statement.setString(10, entity.target() == null ? null : fit(entity.target().type(), SHORT));
+        statement.setString(11, entity.target() == null ? null : fit(entity.target().displayName(), NAME));
         statement.setString(12, entity.source().name());
         statement.setBoolean(13, entity.success());
-        statement.setString(14, entity.reason());
-        statement.setString(15, entity.oldValue());
-        statement.setString(16, entity.newValue());
-        statement.setString(17, entity.world());
+        statement.setString(14, fit(entity.reason(), SENTENCE));
+        statement.setString(15, fit(entity.oldValue(), TEXT));
+        statement.setString(16, fit(entity.newValue(), TEXT));
+        statement.setString(17, fit(entity.world(), NAME));
         if (entity.position() == null) {
             statement.setNull(18, java.sql.Types.DOUBLE);
             statement.setNull(19, java.sql.Types.DOUBLE);
@@ -183,7 +191,32 @@ public final class JdbcAuditEventRepository implements AuditEventRepository {
             statement.setDouble(20, entity.position().z());
         }
         statement.setString(21, MetadataJson.encode(entity.metadata()));
-        statement.setString(22, entity.correlationId());
+        statement.setString(22, fit(entity.correlationId(), SHORT));
+    }
+
+    /** {@code value}, cut to {@code max} characters with an ellipsis - a shortened entry beats none. */
+    static String fit(String value, int max) {
+        if (value == null || value.length() <= max) {
+            return value;
+        }
+        int end = max - 1;
+        if (Character.isHighSurrogate(value.charAt(end - 1))) {
+            end--;
+        }
+        return value.substring(0, end) + "\u2026";
+    }
+
+    /**
+     * A constant this version does not know - written by a newer one, before
+     * a downgrade or on another server of the network - must not make the
+     * page it is on unreadable.
+     */
+    private static <E extends Enum<E>> E constant(Class<E> type, String name, E unknown) {
+        try {
+            return Enum.valueOf(type, name);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            return unknown;
+        }
     }
 
     private long count(Connection connection, AuditQuery query) throws SQLException {
@@ -199,11 +232,11 @@ public final class JdbcAuditEventRepository implements AuditEventRepository {
 
     private List<AuditEvent> select(Connection connection, AuditQuery query) throws SQLException {
         WhereClause where = WhereClause.from(query);
-        String sql = "SELECT * FROM audit_log" + where.sql() + " ORDER BY occurred_at DESC LIMIT ? OFFSET ?";
+        String sql = "SELECT * FROM audit_log" + where.sql() + " ORDER BY occurred_at DESC, id DESC LIMIT ? OFFSET ?";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             int nextParam = where.bind(statement);
             statement.setInt(nextParam++, query.pageSize());
-            statement.setInt(nextParam, query.page() * query.pageSize());
+            statement.setLong(nextParam, (long) query.page() * query.pageSize());
             try (ResultSet resultSet = statement.executeQuery()) {
                 List<AuditEvent> events = new ArrayList<>();
                 while (resultSet.next()) {
@@ -220,7 +253,7 @@ public final class JdbcAuditEventRepository implements AuditEventRepository {
         // again - denyAll() is the safe default rather than reconstructing a
         // live PermissionEvaluator for a player who may be long offline.
         Actor actor = new Actor(
-                ActorType.valueOf(resultSet.getString("actor_type")),
+                constant(ActorType.class, resultSet.getString("actor_type"), ActorType.SYSTEM),
                 actorIdRaw == null ? null : UUID.fromString(actorIdRaw),
                 resultSet.getString("actor_name"),
                 PermissionEvaluator.denyAll());
@@ -248,7 +281,7 @@ public final class JdbcAuditEventRepository implements AuditEventRepository {
                 type,
                 resultSet.getString("module"),
                 target,
-                Source.valueOf(resultSet.getString("source")),
+                constant(Source.class, resultSet.getString("source"), Source.SYSTEM),
                 resultSet.getBoolean("success"),
                 resultSet.getString("reason"),
                 resultSet.getString("old_value"),

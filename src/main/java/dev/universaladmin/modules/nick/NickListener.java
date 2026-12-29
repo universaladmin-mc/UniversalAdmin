@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
@@ -52,6 +53,8 @@ final class NickListener implements Listener {
     private final ActionExecutor actions;
     private final MessageService messages;
     private final Logger logger;
+    /** Pending players who come from another server of the network - their nick goes with them in any case. */
+    private final Set<UUID> switching = ConcurrentHashMap.newKeySet();
 
     NickListener(NickService nicks, NickRuntimeState state, Nicks view, NetworkService network, ActionExecutor actions,
             MessageService messages, Logger logger) {
@@ -66,6 +69,9 @@ final class NickListener implements Listener {
 
     @EventHandler
     public void onPreLogin(AsyncPlayerPreLoginEvent event) {
+        // Whatever an earlier login that never finished left behind.
+        state.takePending(event.getUniqueId());
+        switching.remove(event.getUniqueId());
         if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
             return;
         }
@@ -75,8 +81,12 @@ final class NickListener implements Listener {
             if (stored.isEmpty()) {
                 return;
             }
-            if (nicks.restoreOnRejoin() || switchingServers(playerId)) {
+            boolean fromOtherServer = switchingServers(playerId);
+            if (nicks.restoreOnRejoin() || fromOtherServer) {
                 state.setPending(playerId, stored.get());
+                if (fromOtherServer) {
+                    switching.add(playerId);
+                }
             } else {
                 nicks.delete(playerId);
             }
@@ -96,6 +106,13 @@ final class NickListener implements Listener {
         Player player = event.getPlayer();
         releaseNameOf(player);
         Optional<NickRecord> pending = state.takePending(player.getUniqueId());
+        boolean fromOtherServer = switching.remove(player.getUniqueId());
+        if (pending.isPresent() && !fromOtherServer && !player.hasPermission(NickPermissions.USE.value())) {
+            // May not nick themselves any more - and could not end it either, /unnick needs the same permission.
+            nicks.delete(player.getUniqueId());
+            player.sendMessage(ComponentMessages.render(messages.get(player, MessageKey.of("nick.lost-permission"), pending.get().name())));
+            pending = Optional.empty();
+        }
         if (pending.isPresent() && inUse(pending.get().name(), player.getUniqueId())) {
             // Someone really called that (or nicked so) arrived while they were away.
             nicks.delete(player.getUniqueId());
@@ -145,7 +162,7 @@ final class NickListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onQuit(PlayerQuitEvent event) {
-        state.takePending(event.getPlayer().getUniqueId());
+        // Not the pending nick: a second login throws the first session out while its own nick already waits.
         nicks.leave(event.getPlayer());
     }
 }

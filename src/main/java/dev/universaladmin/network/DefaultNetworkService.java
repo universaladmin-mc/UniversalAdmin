@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,6 +22,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -64,9 +65,10 @@ public final class DefaultNetworkService implements NetworkService {
     private static final Duration SERVER_FORGET = Duration.ofMinutes(10);
     private static final Duration MESSAGE_LIFETIME = Duration.ofMinutes(5);
     private static final Duration ARRIVAL_LIFETIME = Duration.ofMinutes(1);
-    private static final long ID_LOOKBACK = 200L;
     private static final int POLL_LIMIT = 500;
-    private static final int DELIVERED_MEMORY = 2000;
+    private static final int WARN_AFTER_HEARTBEATS = 2;
+    /** Clocks further apart than this are worth a line in the log. */
+    private static final Duration CLOCK_WARNING = Duration.ofSeconds(10);
     private static final Type PAYLOAD_TYPE = new TypeToken<Map<String, String>>() { }.getType();
 
     private final Plugin plugin;
@@ -76,7 +78,7 @@ public final class DefaultNetworkService implements NetworkService {
     private final String version;
     private final boolean enabled;
     private final Duration pollInterval;
-    private final boolean listOtherServers;
+    private final BooleanSupplier listOtherServers;
     private final Instant startedAt = Instant.now();
     private final Gson gson = new Gson();
     private final ProxyChannel proxy;
@@ -85,7 +87,8 @@ public final class DefaultNetworkService implements NetworkService {
     private final Map<String, List<NetworkListener>> listeners = new ConcurrentHashMap<>();
     private final Map<UUID, Arrival> arrivals = new ConcurrentHashMap<>();
     private final Map<UUID, Instant> joinedAt = new ConcurrentHashMap<>();
-    private final Set<Long> delivered = new LinkedHashSet<>();
+    private final MessageCursor cursor = new MessageCursor();
+    private final AtomicInteger failedHeartbeats = new AtomicInteger();
     private final List<BukkitTask> tasks = new ArrayList<>();
 
     private volatile String serverName;
@@ -94,8 +97,10 @@ public final class DefaultNetworkService implements NetworkService {
     private volatile List<NetworkPlayer> playerSnapshot = List.of();
     private volatile Set<UUID> vanishedSnapshot = Set.of();
     private volatile Map<String, List<String>> proxySnapshot = Map.of();
-    private volatile long lastMessageId = -1;
     private volatile boolean polling;
+    /** See {@link NetworkRepository#clockOffset()}. */
+    private volatile Duration clockOffset = Duration.ZERO;
+    private volatile boolean clockWarned;
 
     private record Arrival(ArrivalTarget target, Instant expiresAt) {
     }
@@ -103,11 +108,12 @@ public final class DefaultNetworkService implements NetworkService {
     /**
      * @param enabled          network mode requested and a shared MySQL/MariaDB database in use
      * @param configuredName   {@code network.server-name}; empty = ask the proxy once a player joins
+     * @param listOtherServers {@code network.list-other-servers}, asked every time - it can change with a reload
      * @param locallyVanished  whether a player on this server is vanished
      */
     public DefaultNetworkService(
             Plugin plugin, NetworkRepository repository, TaskScheduler scheduler, Logger logger, String version,
-            boolean enabled, String configuredName, Duration pollInterval, boolean listOtherServers,
+            boolean enabled, String configuredName, Duration pollInterval, BooleanSupplier listOtherServers,
             Predicate<UUID> locallyVanished) {
         this.plugin = plugin;
         this.repository = repository;
@@ -142,19 +148,16 @@ public final class DefaultNetworkService implements NetworkService {
                     + "and on the proxy, use a permissions plugin such as LuckPerms with one shared database - see "
                     + "docs/user/network.md, \"Permissions\".");
         }
-        repository.servers().thenAccept(rows -> rows.stream()
-                .filter(row -> row.name().equals(serverName) && row.lastSeen().isAfter(Instant.now().minus(SERVER_TIMEOUT)))
+        // Now, before the modules load what they keep in memory: whatever
+        // changes from here on reaches them as a message. If it fails, the
+        // first poll tries again.
+        repository.latestMessageId().thenAccept(cursor::start).exceptionally(error -> null);
+        CompletableFuture<List<ServerRow>> known = repository.servers();
+        readClock().thenCombine(known, (ignored, rows) -> rows).thenAccept(rows -> rows.stream()
+                .filter(row -> row.name().equals(serverName) && row.lastSeen().isAfter(networkNow().minus(SERVER_TIMEOUT)))
                 .findFirst()
                 .ifPresent(row -> logger.warning("Another server already reports itself as '" + serverName
                         + "' - give every server its own network.server-name.")));
-        repository.latestMessageId().whenComplete((id, error) -> {
-            if (error != null) {
-                logger.log(Level.WARNING, "Network mode: could not read the message channel - retrying with the next poll", error);
-                lastMessageId = 0;
-            } else {
-                lastMessageId = id;
-            }
-        });
         subscribe(ARRIVAL_TOPIC, this::onArrivalMessage);
 
         long pollTicks = Math.max(5L, pollInterval.toMillis() / 50L);
@@ -162,9 +165,29 @@ public final class DefaultNetworkService implements NetworkService {
         tasks.add(repeat(this::refresh, 20L, HEARTBEAT_TICKS));
         tasks.add(repeat(this::poll, 40L, pollTicks));
         tasks.add(repeat(this::prune, PRUNE_TICKS, PRUNE_TICKS));
-        if (listOtherServers) {
-            tasks.add(repeat(this::refreshProxyList, 100L, PROXY_LIST_TICKS));
-        }
+        tasks.add(repeat(this::refreshProxyList, 100L, PROXY_LIST_TICKS));
+    }
+
+    /** Now, as the database server's clock has it. */
+    private Instant networkNow() {
+        return Instant.now().plus(clockOffset);
+    }
+
+    private CompletableFuture<Void> readClock() {
+        return repository.clockOffset().handle((offset, error) -> {
+            if (error != null) {
+                logger.log(Level.FINE, "Network mode: could not read the database server's clock", error);
+                return null;
+            }
+            clockOffset = offset;
+            if (offset.abs().compareTo(CLOCK_WARNING) > 0 && !clockWarned) {
+                clockWarned = true;
+                logger.warning("The clock of this server and the one of the database server are " + offset.abs().toSeconds()
+                        + " seconds apart. Network mode makes up for it, but the times of bans and audit log entries "
+                        + "follow this server's clock - set both with a time service (NTP).");
+            }
+            return null;
+        });
     }
 
     /** Stops everything and removes this server from the network list. */
@@ -265,7 +288,7 @@ public final class DefaultNetworkService implements NetworkService {
         if (!enabled) {
             return;
         }
-        repository.publish(serverName, server, topic, gson.toJson(payload), Instant.now()).exceptionally(error -> {
+        repository.publish(serverName, server, topic, gson.toJson(payload), networkNow()).exceptionally(error -> {
             logger.log(Level.WARNING, "Network mode: could not send '" + topic + "' to the other servers", error);
             return null;
         });
@@ -433,12 +456,16 @@ public final class DefaultNetworkService implements NetworkService {
             return;
         }
         String previous = serverName;
-        serverName = name;
         nameConfirmed = true;
-        repository.removeServer(previous);
-        logger.info(() -> "Network mode: the proxy calls this server '" + name + "' - using that name "
-                + "(set network.server-name: " + name + " to skip the lookup).");
-        scheduler.runOnMainThread(this::heartbeat);
+        // Under its new name this server would take what it sent as '<previous>' for another server's messages.
+        repository.latestMessageId().handle((id, error) -> error == null ? id : Long.MAX_VALUE).thenAccept(id -> {
+            cursor.renamed(previous, id);
+            serverName = name;
+            repository.removeServer(previous);
+            logger.info(() -> "Network mode: the proxy calls this server '" + name + "' - using that name "
+                    + "(set network.server-name: " + name + " to skip the lookup).");
+            scheduler.runOnMainThread(this::heartbeat);
+        });
     }
 
     private void applyArrival(Player player) {
@@ -471,10 +498,22 @@ public final class DefaultNetworkService implements NetworkService {
             visible += vanished ? 0 : 1;
         }
         // The count other servers show - vanished players are not in it.
-        ServerRow row = new ServerRow(serverName, visible, Bukkit.getMaxPlayers(), currentTps(), version, startedAt, Instant.now());
-        repository.heartbeat(row, players).exceptionally(error -> {
-            logger.log(Level.WARNING, "Network mode: heartbeat failed", error);
-            return null;
+        ServerRow row = new ServerRow(serverName, visible, Bukkit.getMaxPlayers(), currentTps(), version, startedAt, networkNow());
+        repository.heartbeat(row, players).whenComplete((ignored, error) -> {
+            if (error == null) {
+                if (failedHeartbeats.getAndSet(0) >= WARN_AFTER_HEARTBEATS) {
+                    logger.info("Network mode: the database answers again.");
+                }
+                return;
+            }
+            // One lost heartbeat is nothing (the next is 5 seconds away) and
+            // an outage is one message, not one with a stack trace every 5 seconds.
+            if (failedHeartbeats.incrementAndGet() == WARN_AFTER_HEARTBEATS) {
+                logger.log(Level.WARNING, "Network mode: this server cannot reach the shared database - the other servers "
+                        + "see it as offline until it can.", error);
+            } else {
+                logger.log(Level.FINE, "Network mode: heartbeat failed", error);
+            }
         });
     }
 
@@ -486,7 +525,8 @@ public final class DefaultNetworkService implements NetworkService {
     }
 
     private Void snapshot(List<ServerRow> serverRows, List<PlayerRow> playerRows) {
-        Instant now = Instant.now();
+        Duration offset = clockOffset;
+        Instant now = networkNow();
         List<NetworkServer> servers = new ArrayList<>();
         Set<String> online = new java.util.HashSet<>();
         for (ServerRow row : serverRows) {
@@ -498,7 +538,7 @@ public final class DefaultNetworkService implements NetworkService {
                 online.add(row.name());
             }
             servers.add(new NetworkServer(row.name(), true, up, up ? row.onlinePlayers() : 0, row.maxPlayers(), row.tps(),
-                    row.version(), row.lastSeen()));
+                    row.version(), row.lastSeen().minus(offset)));
         }
         List<NetworkPlayer> players = playerRows.stream()
                 .filter(row -> online.contains(row.server()))
@@ -515,6 +555,10 @@ public final class DefaultNetworkService implements NetworkService {
     }
 
     private void refreshProxyList() {
+        if (!listOtherServers.getAsBoolean()) {
+            proxySnapshot = Map.of();
+            return;
+        }
         Player carrier = Bukkit.getOnlinePlayers().stream().findFirst().orElse(null);
         if (carrier == null || !proxy.behindProxy()) {
             return;
@@ -534,31 +578,22 @@ public final class DefaultNetworkService implements NetworkService {
     }
 
     private void poll() {
-        if (polling || lastMessageId < 0) {
+        if (polling) {
             return;
         }
         polling = true;
-        long from = Math.max(0, lastMessageId - ID_LOOKBACK);
-        repository.messagesSince(from, serverName, POLL_LIMIT).whenComplete((rows, error) -> {
+        CompletableFuture<Void> read = cursor.started()
+                ? repository.messagesSince(cursor.from(), serverName, POLL_LIMIT).thenAccept(rows -> {
+                    List<MessageRow> fresh = cursor.accept(rows);
+                    if (!fresh.isEmpty()) {
+                        scheduler.runOnMainThread(() -> fresh.forEach(this::dispatch));
+                    }
+                })
+                : repository.latestMessageId().thenAccept(cursor::start);
+        read.whenComplete((ignored, error) -> {
             polling = false;
             if (error != null) {
                 logger.log(Level.FINE, "Network mode: could not fetch messages", error);
-                return;
-            }
-            List<MessageRow> fresh = new ArrayList<>();
-            synchronized (delivered) {
-                for (MessageRow row : rows) {
-                    if (delivered.add(row.id())) {
-                        fresh.add(row);
-                    }
-                    lastMessageId = Math.max(lastMessageId, row.id());
-                }
-                while (delivered.size() > DELIVERED_MEMORY) {
-                    delivered.remove(delivered.iterator().next());
-                }
-            }
-            if (!fresh.isEmpty()) {
-                scheduler.runOnMainThread(() -> fresh.forEach(this::dispatch));
             }
         });
     }
@@ -576,7 +611,7 @@ public final class DefaultNetworkService implements NetworkService {
             logger.log(Level.WARNING, "Network mode: ignoring an unreadable '" + row.topic() + "' message from " + row.source(), e);
             return;
         }
-        NetworkMessage message = new NetworkMessage(row.topic(), row.source(), payload, row.createdAt());
+        NetworkMessage message = new NetworkMessage(row.topic(), row.source(), payload, row.createdAt().minus(clockOffset));
         for (NetworkListener listener : subscribers) {
             try {
                 listener.onMessage(message);
@@ -587,7 +622,8 @@ public final class DefaultNetworkService implements NetworkService {
     }
 
     private void prune() {
-        repository.pruneMessages(Instant.now().minus(MESSAGE_LIFETIME)).exceptionally(error -> null);
+        readClock().thenCompose(ignored -> repository.pruneMessages(networkNow().minus(MESSAGE_LIFETIME)))
+                .thenCompose(ignored -> repository.latestMessageId()).thenAccept(cursor::noticeReset).exceptionally(error -> null);
         arrivals.values().removeIf(arrival -> arrival.expiresAt().isBefore(Instant.now()));
     }
 

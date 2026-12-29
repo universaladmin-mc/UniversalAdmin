@@ -39,6 +39,12 @@ public final class GodmodeSyncListener implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         boolean marked = GodmodeMarker.marked(player);
+        if (marked && !player.hasPermission(ModerationPermissions.GODMODE.value())) {
+            // Lost the permission while away - they could not switch it off any more.
+            GodmodeMarker.mark(player, false);
+            player.setInvulnerable(false);
+            marked = false;
+        }
         state.setEnabled(player.getUniqueId(), marked);
         if (marked) {
             player.setInvulnerable(true);

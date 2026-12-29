@@ -54,6 +54,11 @@ public final class ConfigMigrationRunner {
             migration.migrate(config);
         }
 
+        if (currentVersion > CURRENT_VERSION) {
+            // Written by a newer UniversalAdmin: keep its number, or that version
+            // would run its migrations a second time after the next update.
+            return false;
+        }
         boolean changed = !pending.isEmpty() || currentVersion != CURRENT_VERSION;
         config.set("config-version", CURRENT_VERSION);
         return changed;

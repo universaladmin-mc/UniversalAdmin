@@ -45,8 +45,9 @@ public interface PunishmentRepository extends Repository<Punishment, Long> {
     CompletableFuture<List<Punishment>> findWithTemplate(UUID targetId);
 
     /**
-     * Revokes every currently-active row of {@code types} for {@code targetId}
-     * (UNBAN/UNMUTE) - each row is only flipped if it was still
+     * Revokes every row of {@code types} in force for {@code targetId}
+     * (UNBAN/UNMUTE), overdue ones the sweep has not reached yet left out -
+     * each row is only flipped if it was still
      * {@code active = 1} at the moment of the update ({@code WHERE id = ? AND
      * active = 1}), so two concurrent revokes racing on the same row can only
      * ever have one of them report it as revoked.

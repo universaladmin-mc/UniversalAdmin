@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.AfterEach;
@@ -92,6 +93,21 @@ class VanishServiceTest {
         assertFalse(sees.get(guest));
         verify(owner).listPlayer(admin);
         verify(guest, never()).showPlayer(plugin, admin);
+    }
+
+    @Test
+    void mobsAlreadyChasingThePlayerGiveUp() {
+        Mob chasing = mock(Mob.class);
+        when(chasing.getTarget()).thenReturn(admin);
+        Mob afterSomeoneElse = mock(Mob.class);
+        when(afterSomeoneElse.getTarget()).thenReturn(guest);
+        when(admin.getNearbyEntities(Mockito.anyDouble(), Mockito.anyDouble(), Mockito.anyDouble()))
+                .thenReturn(List.of(chasing, afterSomeoneElse));
+
+        service.apply(admin, true);
+
+        verify(chasing).setTarget(null);
+        verify(afterSomeoneElse, never()).setTarget(any());
     }
 
     @Test

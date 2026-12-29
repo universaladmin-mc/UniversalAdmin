@@ -112,8 +112,15 @@ public final class ReportsModule implements Module {
                         : AuditDetails.EMPTY)
                 .build());
         for (UpdateReportAction.Kind kind : UpdateReportAction.Kind.values()) {
-            context.registerAction(ActionDefinition.builder(new UpdateReportAction(
-                            kind, reports, settings, platform.notifications(), platform.messages(), platform.scheduler()))
+            UpdateReportAction update = new UpdateReportAction(
+                    kind, reports, settings, platform.notifications(), platform.messages(), platform.scheduler(), platform.network());
+            if (kind == UpdateReportAction.Kind.RESOLVE) {
+                // One listener for both ways to close a report - the message says which.
+                NetworkListener remoteClosed = update::onNetworkMessage;
+                platform.network().subscribe(UpdateReportAction.NETWORK_TOPIC, remoteClosed);
+                context.resources().closeable(() -> platform.network().unsubscribe(UpdateReportAction.NETWORK_TOPIC, remoteClosed));
+            }
+            context.registerAction(ActionDefinition.builder(update)
                     .permission(ReportsPermissions.MANAGE)
                     .module(module)
                     .target(input -> Optional.of(ActionTarget.of("report", String.valueOf(input.reportId()), "#" + input.reportId())))

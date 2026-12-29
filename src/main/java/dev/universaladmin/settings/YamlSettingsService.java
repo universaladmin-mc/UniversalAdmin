@@ -1,5 +1,6 @@
 package dev.universaladmin.settings;
 
+import dev.universaladmin.config.ConfigFile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -13,8 +14,7 @@ import org.bukkit.configuration.file.FileConfiguration;
  * {@link SettingsService} backed by a {@link SettingRegistry} and a Bukkit
  * {@link FileConfiguration} supplier. The supplier (rather than a fixed
  * {@code FileConfiguration} instance) is what lets {@link #reload()} pick up
- * whatever {@code UniversalAdminPlugin#reloadConfig()} most recently read
- * from disk, without this class knowing anything about {@code JavaPlugin}.
+ * whatever {@code ConfigFile#reload()} most recently read from disk.
  *
  * <p>Settings are resolved once at construction, and lazily on first read
  * for definitions registered later (module and extension settings) - so a
@@ -31,18 +31,30 @@ public final class YamlSettingsService implements SettingsService {
 
     private final SettingRegistry registry;
     private final Supplier<FileConfiguration> configSupplier;
+    private final Supplier<FileConfiguration> editableConfig;
     private final Runnable configSaver;
     private final Logger logger;
     private final Map<String, Object> liveValues = new ConcurrentHashMap<>();
 
+    /** The one the plugin uses: in-game changes go to {@code file}, see {@link ConfigFile}. */
+    public YamlSettingsService(SettingRegistry registry, ConfigFile file, Logger logger) {
+        this(registry, file::config, file::editable, file::save, logger);
+    }
+
     /**
-     * @param configSaver persists {@code configSupplier.get()} to disk after an in-game change -
-     *                    typically {@code JavaPlugin::saveConfig}
+     * @param configSaver persists {@code configSupplier.get()} to disk after an in-game change; if it
+     *                    throws, the change is taken back
      */
     public YamlSettingsService(
             SettingRegistry registry, Supplier<FileConfiguration> configSupplier, Runnable configSaver, Logger logger) {
+        this(registry, configSupplier, configSupplier, configSaver, logger);
+    }
+
+    private YamlSettingsService(SettingRegistry registry, Supplier<FileConfiguration> configSupplier,
+            Supplier<FileConfiguration> editableConfig, Runnable configSaver, Logger logger) {
         this.registry = registry;
         this.configSupplier = configSupplier;
+        this.editableConfig = editableConfig;
         this.configSaver = configSaver;
         this.logger = logger;
         applyAll(configSupplier.get(), true);
@@ -111,9 +123,7 @@ public final class YamlSettingsService implements SettingsService {
             throw new SettingParseException(validationError.get());
         }
         String oldValue = definition.type().format(get(definition.key()));
-        FileConfiguration config = configSupplier.get();
-        config.set(definition.key().configPath(), definition.type().toYaml(parsed));
-        configSaver.run();
+        save(definition.key().configPath(), definition.type().toYaml(parsed));
         if (!definition.requiresRestart()) {
             liveValues.put(definition.key().configPath(), parsed);
         }
@@ -122,14 +132,31 @@ public final class YamlSettingsService implements SettingsService {
 
     private <T> SettingChange resetOne(SettingDefinition<T> definition) {
         String oldValue = definition.type().format(get(definition.key()));
-        FileConfiguration config = configSupplier.get();
-        config.set(definition.key().configPath(), null);
-        configSaver.run();
+        save(definition.key().configPath(), null);
         if (!definition.requiresRestart()) {
             liveValues.put(definition.key().configPath(), definition.defaultValue());
         }
         return new SettingChange(definition, oldValue, definition.type().format(definition.defaultValue()),
                 definition.requiresRestart());
+    }
+
+    /** Writes one value to the file - or, if the file cannot be written, leaves it as it was and throws. */
+    private void save(String path, Object yaml) {
+        FileConfiguration config = editableConfig.get();
+        Object before = config.isSet(path) ? config.get(path) : null;
+        List<String> comments = config.getComments(path);
+        List<String> inlineComments = config.getInlineComments(path);
+        config.set(path, yaml);
+        try {
+            configSaver.run();
+        } catch (RuntimeException e) {
+            config.set(path, before);
+            if (before != null) {
+                config.setComments(path, comments);
+                config.setInlineComments(path, inlineComments);
+            }
+            throw e;
+        }
     }
 
     private <T> SettingDefinition<T> requireDefinition(SettingKey<T> key) {
@@ -187,7 +214,9 @@ public final class YamlSettingsService implements SettingsService {
                 return definition.defaultValue();
             }
             return parsed;
-        } catch (SettingParseException e) {
+        } catch (SettingParseException | RuntimeException e) {
+            // RuntimeException too: a type (an extension may bring its own) that
+            // stumbles over a value must not keep the server from starting.
             String message = "Could not parse '" + path + "' as " + definition.type().describe() + ": "
                     + e.getMessage() + ". Using default (" + definition.defaultValue() + ").";
             errors.add(message);

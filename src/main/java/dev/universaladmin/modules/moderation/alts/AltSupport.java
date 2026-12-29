@@ -41,7 +41,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerLoginEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 
 /**
  * The frontends of alt detection: the "Possible Alts" profile button,
@@ -163,7 +162,11 @@ public final class AltSupport {
     public static final class JoinListener implements Listener, NetworkListener {
 
         private final Context ctx;
-        /** Banned accounts found at pre-login, until the player joined or left. */
+        /**
+         * Banned accounts found at pre-login, until the player joined. A quit
+         * does not clear it: a second login throws the first session out
+         * before this one is through.
+         */
         private final Map<UUID, List<AltMatch>> pending = new ConcurrentHashMap<>();
 
         public JoinListener(Context ctx) {
@@ -172,6 +175,8 @@ public final class AltSupport {
 
         @EventHandler(priority = EventPriority.HIGHEST)
         public void onPreLogin(AsyncPlayerPreLoginEvent event) {
+            // Whatever an earlier login that never finished left behind.
+            pending.remove(event.getUniqueId());
             if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED || !ctx.alts().enabled()) {
                 return;
             }
@@ -209,10 +214,6 @@ public final class AltSupport {
             }
         }
 
-        @EventHandler
-        public void onQuit(PlayerQuitEvent event) {
-            pending.remove(event.getPlayer().getUniqueId());
-        }
 
         /** The hint on another server of the network. */
         @Override

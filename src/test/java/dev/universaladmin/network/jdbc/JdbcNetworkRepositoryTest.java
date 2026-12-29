@@ -69,6 +69,12 @@ class JdbcNetworkRepositoryTest {
         repository = new JdbcNetworkRepository(dataSource, IMMEDIATE);
     }
 
+    @Test
+    void readsTheDatabaseClock() {
+        // SQLite runs on this machine: the same clock.
+        assertTrue(repository.clockOffset().join().abs().toMillis() < 2000);
+    }
+
     @AfterEach
     void closeDatabase() throws Exception {
         // Windows cannot delete the temp directory while the file is open.

@@ -41,7 +41,9 @@ public final class GuiTextInput {
     // The dialog's own default is 32 characters, which cut longer reasons
     // short; 255 fits every text column the menus write to.
     private static final int MAX_LENGTH = 255;
-    private static final Duration CALLBACK_LIFETIME = Duration.ofMinutes(2);
+    // Once it is over the answer is dropped without a word - so well past
+    // the time anybody needs, still not forever for a dialog left open.
+    static final Duration CALLBACK_LIFETIME = Duration.ofMinutes(30);
 
     private GuiTextInput() {
     }

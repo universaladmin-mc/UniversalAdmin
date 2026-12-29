@@ -57,20 +57,24 @@ final class StaffModeTargetTracker {
 
     void tick() {
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (!staffModeState.isActive(player.getUniqueId())) {
-                continue;
+            // Dead players respawn with the tools they kept.
+            if (staffModeState.isActive(player.getUniqueId()) && !player.isDead()) {
+                // A timer has no language of its own: tools and actionbar in the staff member's.
+                LocaleScope.run(messages.localeOf(player), () -> refresh(player));
             }
-            toolItems.restoreIfTampered(player);
-
-            Player target = targetedPlayer(player);
-            boolean frozen = target != null && freezeState.isFrozen(target.getUniqueId());
-            boolean vanished = target != null && vanishService.isVanished(target.getUniqueId());
-            StaffToolItems.Tool held = toolItems.toolOf(player.getInventory().getItemInMainHand()).orElse(null);
-            toolItems.updateHeldTool(player, held, target, frozen, vanished);
-            // In staff mode the action bar shows who is in sight, in place of the status line.
-            statusLine.pauseStatusLine(player.getUniqueId(), STATUS_LINE_PAUSE);
-            player.sendActionBar(LocaleScope.call(messages.localeOf(player), () -> actionbarFor(target)));
         }
+    }
+
+    private void refresh(Player player) {
+        toolItems.restoreIfTampered(player);
+        Player target = targetedPlayer(player);
+        boolean frozen = target != null && freezeState.isFrozen(target.getUniqueId());
+        boolean vanished = target != null && vanishService.isVanished(target.getUniqueId());
+        StaffToolItems.Tool held = toolItems.toolOf(player.getInventory().getItemInMainHand()).orElse(null);
+        toolItems.updateHeldTool(player, held, target, frozen, vanished);
+        // In staff mode the action bar shows who is in sight, in place of the status line.
+        statusLine.pauseStatusLine(player.getUniqueId(), STATUS_LINE_PAUSE);
+        player.sendActionBar(actionbarFor(target));
     }
 
     private Component actionbarFor(Player target) {

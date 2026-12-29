@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.modules.moderation.PunishmentType;
+import java.net.InetAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZonedDateTime;
@@ -59,6 +60,22 @@ class VanillaImporterTest {
 
         assertEquals(1, sink.skipped(ImportSink.SkipReason.NO_PLAYER));
         assertEquals("banned-players.json, banned-ips.json", importer.locate().orElseThrow());
+    }
+
+    /** However the list writes an IPv6 address: stored as the login check asks for it, or the ban never applies. */
+    @Test
+    void ipv6AddressesAreStoredAsPlayersConnectWithThem(@TempDir Path server) throws Exception {
+        Files.writeString(server.resolve("banned-ips.json"), """
+                [{"ip": "2001:DB8::7", "source": "Console", "expires": "forever", "reason": "alts"}]
+                """);
+        RecordingSink sink = new RecordingSink();
+
+        new VanillaImporter(List.of(server), (players, addresses) -> { }).read(sink);
+
+        ImportedPunishment ip = sink.bySourceId("ip:2001:DB8::7");
+        String connected = InetAddress.getByName("2001:db8:0:0:0:0:0:7").getHostAddress();
+        assertEquals(connected, ip.targetIp());
+        assertEquals(ImportTargets.forIp(connected), ip.targetId());
     }
 
     @Test

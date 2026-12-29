@@ -1,14 +1,13 @@
 package dev.universaladmin.bungee;
 
+import dev.universaladmin.proxy.PendingRefusals;
 import dev.universaladmin.proxy.ProxyChecks;
 import dev.universaladmin.proxy.ProxyLog;
 import dev.universaladmin.proxy.ProxySettings;
 import dev.universaladmin.proxy.ProxyUpdateCheck;
 import java.net.InetSocketAddress;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import net.kyori.adventure.text.Component;
@@ -20,7 +19,6 @@ import net.md_5.bungee.api.chat.TextComponent;
 import net.md_5.bungee.api.connection.PendingConnection;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
 import net.md_5.bungee.api.event.LoginEvent;
-import net.md_5.bungee.api.event.PlayerDisconnectEvent;
 import net.md_5.bungee.api.event.PostLoginEvent;
 import net.md_5.bungee.api.event.ProxyPingEvent;
 import net.md_5.bungee.api.plugin.Command;
@@ -44,8 +42,7 @@ public final class UniversalAdminBungee extends Plugin implements Listener {
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
             .hexColors().useUnusualXRepeatedCharacterHexFormat().build();
 
-    /** Refusals a bypass node may lift, from the login until the player is loaded. */
-    private final Map<UUID, List<ProxyChecks.Refusal>> pending = new ConcurrentHashMap<>();
+    private final PendingRefusals pending = new PendingRefusals();
 
     private ProxyChecks checks;
 
@@ -107,11 +104,7 @@ public final class UniversalAdminBungee extends Plugin implements Listener {
                     current.refused(refusal);
                     event.setReason(bungee(refusal.message()));
                     event.setCancelled(true);
-                }, () -> {
-                    if (!refusals.isEmpty()) {
-                        pending.put(playerId, refusals);
-                    }
-                });
+                }, () -> pending.login(playerId, refusals, System.currentTimeMillis()));
             } catch (RuntimeException e) {
                 getLogger().log(Level.WARNING, "Login check for " + connection.getName() + " failed - letting them in", e);
             } finally {
@@ -123,19 +116,14 @@ public final class UniversalAdminBungee extends Plugin implements Listener {
     @EventHandler(priority = EventPriority.LOW)
     public void onPostLogin(PostLoginEvent event) {
         ProxiedPlayer player = event.getPlayer();
-        List<ProxyChecks.Refusal> refusals = pending.remove(player.getUniqueId());
-        if (refusals == null || checks == null) {
+        List<ProxyChecks.Refusal> refusals = pending.take(player.getUniqueId());
+        if (checks == null) {
             return;
         }
         checks.refusalFor(refusals, player::hasPermission).ifPresent(refusal -> {
             checks.refused(refusal);
             player.disconnect(bungee(refusal.message()));
         });
-    }
-
-    @EventHandler
-    public void onDisconnect(PlayerDisconnectEvent event) {
-        pending.remove(event.getPlayer().getUniqueId());
     }
 
     /** During network maintenance: the configured server-list text instead of the usual one. */

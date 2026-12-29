@@ -1,5 +1,6 @@
 package dev.universaladmin.network;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -53,6 +54,13 @@ public interface NetworkRepository {
 
     /** Messages for {@code server} (addressed to it or to everyone, not sent by it) with an id above {@code afterId}, oldest first. */
     CompletableFuture<List<MessageRow>> messagesSince(long afterId, String server, int limit);
+
+    /**
+     * How far the database server's clock is ahead of this server's (negative:
+     * behind). Times the servers compare with each other are in database time -
+     * their own clocks may differ.
+     */
+    CompletableFuture<Duration> clockOffset();
 
     /** Deletes messages older than {@code before}. */
     CompletableFuture<Integer> pruneMessages(Instant before);

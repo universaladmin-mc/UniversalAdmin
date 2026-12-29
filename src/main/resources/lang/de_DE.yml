@@ -373,6 +373,7 @@ moderation:
     staffmode-already-active: "<red>Du befindest dich bereits im Staff-Modus."
     staffmode-not-active: "<red>Du befindest dich nicht im Staff-Modus."
     staffmode-no-snapshot: "<red>Für diesen Spieler gibt es keinen wiederherzustellenden Staff-Modus-Snapshot."
+    staffmode-busy: "<red>Der Staff-Modus wird gerade umgeschaltet - versuche es gleich noch einmal."
     ipban-other-server: "<red>Ein IP-Bann braucht den Spieler auf diesem Server - <white>{0}</white> ist auf <white>{1}</white>. Erst <white>/admin tp {0}</white>, oder per Name bannen."
     no-voice-chat: "<red>Mit UniversalAdmin ist kein Voice-Chat verbunden. Installiere UniversalAdmin Voice Chat, um Spieler in Simple Voice Chat stummzuschalten."
   enforcement:
@@ -392,6 +393,7 @@ moderation:
     fake-join: "<yellow>{0} hat das Spiel betreten"
     frozen-disconnect: "<yellow>{0} hat die Verbindung getrennt, während eingefroren."
     staffmode-recovered: "<yellow>Deine Staff-Modus-Sitzung wurde nicht sauber beendet - dein ursprüngliches Inventar wurde wiederhergestellt."
+    permission-lost: "<yellow>{0} wurde ausgeschaltet - dir fehlt inzwischen das Recht dafür."
   gui:
     action:
       success: "<green>Erledigt."
@@ -495,6 +497,7 @@ moderation:
         exit: "<red>Staff-Modus verlassen"
         status-frozen: "<gray>Eingefroren: {0}"
         status-vanished: "<gray>Vanished: {0}"
+        freeze-reason: "Im Staff-Modus eingefroren"
       actionbar:
         target: "<gold>Blick auf: <white>{0}"
         no-target: "<gray>Blick auf: <dark_gray>niemanden"
@@ -1292,6 +1295,7 @@ command:
     not-found: "<red>Nicht gefunden: {0}"
     disabled: "<red>Diese Funktion ist gerade deaktiviert."
     invalid: "<red>{0}"
+    self-target: "<red>Das kannst du nicht bei dir selbst tun."
     internal: "<red>Da ist etwas schiefgelaufen - Details stehen im Server-Log."
     player-not-found: "<red>Ein Spieler namens <white>{0}</white> war noch nie auf diesem Server."
     player-not-online: "<red><white>{0}</white> ist nicht online."
@@ -1728,9 +1732,6 @@ settings:
       confirmations:
         name: "Vor riskanten Klicks fragen"
         description: "Vor Bans und anderen riskanten Aktionen in Menüs nachfragen."
-      page-size:
-        name: "Menügröße"
-        description: "Plätze einer Menüseite, ein Vielfaches von 9 bis 54."
       status-line:
         name: "Statuszeile"
         description: "Das Team sieht in der Actionbar, was es eingeschaltet hat (Vanish, Godmode, Nick ...)."
@@ -1978,6 +1979,7 @@ settings:
     unknown: "<red>Es gibt keine Einstellung namens <white>{0}</white>."
     sensitive: "<red><white>{0}</white> kann nur in der config.yml geändert werden."
     invalid: "<red>Ungültiger Wert für <white>{0}</white>: {1}"
+    not-saved: "<red><white>{0}</white> wurde nicht geändert: {1}"
   gui:
     home:
       title: "<gold><bold>Einstellungen"
@@ -2084,6 +2086,7 @@ nick:
   others-denied: "<red>Du darfst nur deinen eigenen Nick ändern."
   removed-by-staff: "<yellow>Dein Nick wurde beendet - du wirst wieder als du selbst angezeigt."
   lost-name: "<yellow>Dein Nick <white>{0}</white> gehört jemandem, der jetzt online ist - du wirst als du selbst angezeigt."
+  lost-permission: "<yellow>Du wirst wieder als du selbst angezeigt - für deinen Nick <white>{0}</white> fehlt dir inzwischen das Recht."
   skin-own: "eigener Skin"
   list-empty: "<gray>Gerade ist niemand genickt."
   list-header: "<gold>Aktive Nicks ({0}):"

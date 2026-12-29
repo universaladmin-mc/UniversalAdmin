@@ -63,7 +63,7 @@ public final class ModuleResources {
         while ((closeable = cleanupTasks.pollFirst()) != null) {
             try {
                 closeable.close();
-            } catch (Exception e) {
+            } catch (Exception | LinkageError e) {
                 logger.log(Level.WARNING, "Failed to release a resource for module " + owner, e);
             }
         }

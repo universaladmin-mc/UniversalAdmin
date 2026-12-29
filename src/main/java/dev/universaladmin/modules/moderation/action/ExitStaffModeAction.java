@@ -37,16 +37,17 @@ public final class ExitStaffModeAction implements Action<Void, Void> {
                 future.complete(ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.offline")));
                 return;
             }
-            staffModeService.exit(player).whenComplete((restored, error) -> {
-                if (error != null) {
-                    future.complete(ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, error.getMessage()));
-                } else if (restored) {
-                    future.complete(ActionResult.success(null, MessageKey.of("moderation.result.staffmode-exit")));
-                } else {
-                    future.complete(ActionResult.failure(
-                            ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.staffmode-not-active")));
-                }
-            });
+            staffModeService.exit(player).whenComplete((outcome, error) -> future.complete(error != null
+                    ? ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, error.getMessage())
+                    : switch (outcome) {
+                        case RESTORED -> ActionResult.success(null, MessageKey.of("moderation.result.staffmode-exit"));
+                        case NO_SNAPSHOT -> ActionResult.failure(
+                                ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.staffmode-not-active"));
+                        case BUSY -> ActionResult.failure(
+                                ActionResult.FailureReason.CONFLICT, MessageKey.of("moderation.action.staffmode-busy"));
+                        case LEFT -> ActionResult.failure(
+                                ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.offline"));
+                    }));
         });
         return future;
     }

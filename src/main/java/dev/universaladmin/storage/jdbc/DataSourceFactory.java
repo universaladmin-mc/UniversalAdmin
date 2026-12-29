@@ -41,8 +41,10 @@ public final class DataSourceFactory {
                 hikariConfig.setMaximumPoolSize(1);
             }
             case MYSQL -> {
-                String jdbcUrl = "jdbc:mariadb://%s:%d/%s?useSSL=%s".formatted(
-                        config.host(), config.port(), config.database(), config.ssl());
+                // verify-full: encrypted, and the certificate must be valid for
+                // this host - see docs/user/database.md#ssl.
+                String jdbcUrl = "jdbc:mariadb://%s:%d/%s?sslMode=%s".formatted(
+                        config.host(), config.port(), config.database(), config.ssl() ? "verify-full" : "disable");
                 hikariConfig.setJdbcUrl(jdbcUrl);
                 hikariConfig.setDriverClassName("org.mariadb.jdbc.Driver");
                 hikariConfig.setUsername(config.username());

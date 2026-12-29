@@ -52,7 +52,7 @@ performance and a complete audit log - in clean in-game menus *and*
 commands, on one server or a whole **Velocity/BungeeCord network**. No
 dependencies, no premium version, open source (GPL).
 
-Runs on **Paper and Purpur 1.21.7 - 1.21.11 and 26.1.1 - 26.3** - one jar for
+Runs on **Paper and Purpur 1.21.7 - 1.21.11 and 26.1.1 - 26.4.1** - one jar for
 all of them, and new Minecraft versions are tested and added automatically.
 
 ## ✨ Highlights
@@ -196,7 +196,7 @@ Developers: see the
 
 ## 📦 Requirements
 
-- Paper or Purpur 1.21.7 - 1.21.11 or 26.1.1 - 26.3, Java 21+ (Paper 26.x
+- Paper or Purpur 1.21.7 - 1.21.11 or 26.1.1 - 26.4.1, Java 21+ (Paper 26.x
   itself needs Java 25)
 - Nothing else. Optional: MySQL/MariaDB (needed for network mode),
   LuckPerms (any permission plugin works).

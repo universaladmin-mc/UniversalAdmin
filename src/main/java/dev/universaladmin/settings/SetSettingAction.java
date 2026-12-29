@@ -4,6 +4,7 @@ import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.config.ConfigFileException;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.Optional;
@@ -64,6 +65,9 @@ public final class SetSettingAction implements Action<SetSettingAction.Input, Se
             } catch (SettingParseException e) {
                 return ActionResult.<SettingChange>failure(ActionResult.FailureReason.VALIDATION,
                         MessageKey.of("settings.action.invalid"), input.path(), e.getMessage());
+            } catch (ConfigFileException e) {
+                return ActionResult.<SettingChange>failure(ActionResult.FailureReason.INTERNAL_ERROR,
+                        MessageKey.of("settings.action.not-saved"), input.path(), e.getMessage());
             }
         });
     }

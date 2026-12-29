@@ -4,8 +4,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Deque;
@@ -18,7 +18,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
-import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -48,7 +47,8 @@ final class ProxyChannel implements PluginMessageListener {
     ProxyChannel(Plugin plugin, Logger logger) {
         this.plugin = plugin;
         this.logger = logger;
-        this.behindProxy = detectProxy();
+        // Where the server was started - not Bukkit.getWorldContainer(), the worlds may be kept elsewhere.
+        this.behindProxy = detectProxy(Path.of("").toAbsolutePath());
     }
 
     /** Whether this server is configured for a proxy (BungeeCord mode or Velocity forwarding). */
@@ -171,10 +171,9 @@ final class ProxyChannel implements PluginMessageListener {
      * BungeeCord mode ({@code spigot.yml} settings.bungeecord) or Velocity
      * forwarding ({@code config/paper-global.yml} proxies.velocity.enabled).
      */
-    private static boolean detectProxy() {
-        File root = Bukkit.getWorldContainer();
-        YamlConfiguration spigot = YamlConfiguration.loadConfiguration(new File(root, "spigot.yml"));
-        YamlConfiguration paper = YamlConfiguration.loadConfiguration(new File(new File(root, "config"), "paper-global.yml"));
+    static boolean detectProxy(Path serverDirectory) {
+        YamlConfiguration spigot = YamlConfiguration.loadConfiguration(serverDirectory.resolve("spigot.yml").toFile());
+        YamlConfiguration paper = YamlConfiguration.loadConfiguration(serverDirectory.resolve("config/paper-global.yml").toFile());
         return spigot.getBoolean("settings.bungeecord", false) || paper.getBoolean("proxies.velocity.enabled", false);
     }
 }

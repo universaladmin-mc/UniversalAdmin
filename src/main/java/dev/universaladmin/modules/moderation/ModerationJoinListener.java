@@ -1,10 +1,14 @@
 package dev.universaladmin.modules.moderation;
 
+import com.google.common.net.InetAddresses;
+import java.net.Inet6Address;
+import java.net.InetAddress;
 import java.util.Optional;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 
 /**
  * Denies login for an actively banned target - pure event-to-service-call
@@ -36,7 +40,7 @@ public final class ModerationJoinListener implements Listener {
         }
         Optional<Punishment> ban = punishmentService.activeBan(event.getUniqueId()).join();
         if (ban.isEmpty() && event.getAddress() != null) {
-            ban = punishmentService.activeIpBan(event.getAddress().getHostAddress()).join();
+            ban = ipBan(event.getAddress());
         }
         if (ban.isPresent()) {
             event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_BANNED, enforcer.banScreen(ban.get()));
@@ -46,7 +50,21 @@ public final class ModerationJoinListener implements Listener {
         // FreezeGuardListener's hot-path checks never need to query the
         // database themselves - see that class's javadoc. Also how a freeze
         // follows a player who switches servers in network mode.
-        punishmentService.activeFreeze(event.getUniqueId()).join().ifPresent(freeze ->
-                freezeRuntimeState.freeze(event.getUniqueId(), freeze.actorName(), freeze.createdAt()));
+        freezeRuntimeState.login(event.getUniqueId(), punishmentService.activeFreeze(event.getUniqueId()).join()
+                .map(freeze -> new FreezeRuntimeState.Freeze(freeze.actorName(), freeze.createdAt()))
+                .orElse(null));
+    }
+
+    /** An IPv6 address also in its short form ({@code 2001:db8::1}) - bans imported before 2.0 kept the way the other plugin wrote it. */
+    private Optional<Punishment> ipBan(InetAddress address) {
+        Optional<Punishment> ban = punishmentService.activeIpBan(address.getHostAddress()).join();
+        return ban.isEmpty() && address instanceof Inet6Address
+                ? punishmentService.activeIpBan(InetAddresses.toAddrString(address)).join()
+                : ban;
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onJoin(PlayerJoinEvent event) {
+        freezeRuntimeState.joined(event.getPlayer().getUniqueId());
     }
 }

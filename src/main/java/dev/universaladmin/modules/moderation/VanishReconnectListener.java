@@ -1,9 +1,12 @@
 package dev.universaladmin.modules.moderation;
 
 import dev.universaladmin.network.NetworkService;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -30,6 +33,12 @@ public final class VanishReconnectListener implements Listener {
     private final VanishService vanishService;
     private final VanishRuntimeState runtimeState;
     private final NetworkService network;
+    /**
+     * Vanished players between login and join. Not the runtime state yet: who
+     * logs in a second time is thrown out of the first session in between,
+     * and that quit clears it.
+     */
+    private final Set<UUID> joining = ConcurrentHashMap.newKeySet();
 
     public VanishReconnectListener(VanishService vanishService, VanishRuntimeState runtimeState, NetworkService network) {
         this.vanishService = vanishService;
@@ -39,12 +48,25 @@ public final class VanishReconnectListener implements Listener {
 
     @EventHandler
     public void onPreLogin(AsyncPlayerPreLoginEvent event) {
+        joining.remove(event.getUniqueId());
         if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED
                 || !(vanishService.restoreOnReconnectEnabled() || switchingServers(event.getUniqueId()))) {
             return;
         }
         if (vanishService.hasPersistedVanish(event.getUniqueId()).join()) {
-            runtimeState.setVanished(event.getUniqueId(), true);
+            joining.add(event.getUniqueId());
+        }
+    }
+
+    /**
+     * Vanished before anything else handles the join - unless they may not
+     * vanish any more: then nobody could see them, and they could not end it.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onJoinFirst(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        if (joining.remove(player.getUniqueId()) && player.hasPermission(ModerationPermissions.VANISH.value())) {
+            runtimeState.setVanished(player.getUniqueId(), true);
         }
     }
 
