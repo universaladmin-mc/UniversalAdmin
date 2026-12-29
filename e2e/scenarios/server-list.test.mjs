@@ -33,9 +33,14 @@ suite('server-list', { properties: { motd: MOTD } }, ({ server, scenario }) => {
   scenario('maintenance shows with the title of its screen until it is over, also after a restart', async () => {
     await usual()
     await server.command('admin maintenance on a secret reason', t('server.result.maintenance-on', 'a secret reason', 0))
-    await maintenance('Server is currently under maintenance.', t('server.server-list.line-2'))
+    // Without a text of the owner: ours, with both of its lines.
+    const { text } = await server.ping()
+    assert.ok(text.split('\n').length === 2 && equals(t('server.maintenance.at-the-door'), text.replace('\n', '')), text)
     await server.join('ListStaff', { permissions: ['bypass.maintenance'] })
 
+    server.configure({ 'maintenance.kick-message': 'Only one line' })
+    await server.command('admin reload', RELOADED)
+    await maintenance('Only one line', t('server.server-list.line-2'))
     server.configure({ 'maintenance.kick-message': '<gold><bold>New world</bold></gold>\n\nBack <aqua>at 8</aqua>\nMore below' })
     await server.command('admin reload', RELOADED)
     await maintenance('New world', 'Back at 8')
