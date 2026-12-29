@@ -31,7 +31,7 @@ public interface PlayerStatus {
      * they hold the tools of staff mode, also after a crash until their
      * inventory is given back. Unlike the other methods, for the main thread.
      *
-     * @since 2.0
+     * @since 2.1
      */
     default boolean ownInventory(Player player) {
         return !staffMode(player.getUniqueId());

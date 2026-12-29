@@ -72,7 +72,7 @@ public final class IpBanAction implements Action<IpBanInput, Punishment> {
                             context.actor().playerId(), context.actor().displayName(), input.reason(), input.expiresAt())
                     .whenComplete((punishment, error) -> {
                         if (error != null) {
-                            future.complete(ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, error.getMessage()));
+                            future.complete(ActionResult.internalError(error));
                             return;
                         }
                         scheduler.runOnMainThread(() -> enforcer.enforce(punishment));

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2.0.0). Uses the audit texts of
+Accepted (2.1.0). Uses the audit texts of
 [ADR 0028](0028-audit-log-in-the-servers-language.md) and the network
 messages of [ADR 0013](0013-network-mode.md).
 

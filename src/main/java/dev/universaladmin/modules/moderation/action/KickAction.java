@@ -62,7 +62,7 @@ public final class KickAction implements Action<KickInput, Punishment> {
                             input.template())
                     .whenComplete((punishment, error) -> {
                         if (error != null) {
-                            future.complete(ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, error.getMessage()));
+                            future.complete(ActionResult.internalError(error));
                             return;
                         }
                         scheduler.runOnMainThread(() -> enforcer.enforce(punishment));

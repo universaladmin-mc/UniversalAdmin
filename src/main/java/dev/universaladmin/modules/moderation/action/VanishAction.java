@@ -40,7 +40,7 @@ public final class VanishAction implements Action<Void, Boolean> {
             }
             vanishService.toggle(player).whenComplete((newState, error) -> {
                 if (error != null) {
-                    future.complete(ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, error.getMessage()));
+                    future.complete(ActionResult.internalError(error));
                 } else {
                     future.complete(ActionResult.success(newState, MessageKey.of(Boolean.TRUE.equals(newState)
                             ? "moderation.result.vanish-on" : "moderation.result.vanish-off")));

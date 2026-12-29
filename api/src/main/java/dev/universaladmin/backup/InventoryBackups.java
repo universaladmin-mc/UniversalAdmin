@@ -15,7 +15,7 @@ import org.bukkit.entity.Player;
  * player.getInventory().clear();
  * }</pre>
  *
- * @since 2.0
+ * @since 2.1
  */
 public interface InventoryBackups {
 
