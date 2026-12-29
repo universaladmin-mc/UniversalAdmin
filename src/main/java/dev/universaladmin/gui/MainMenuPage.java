@@ -11,6 +11,7 @@ import dev.universaladmin.module.ModuleId;
 import dev.universaladmin.module.ModuleRegistry;
 import dev.universaladmin.module.ModuleState;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.network.NetworkVisibility;
 import dev.universaladmin.status.MaintenanceStatus;
 import dev.universaladmin.status.Nicks;
 import dev.universaladmin.status.PlayerStatus;
@@ -102,9 +103,12 @@ public final class MainMenuPage extends AbstractGuiPage {
     // --- Row 1: status tiles -------------------------------------------------
 
     private void renderStatus(GuiView view, Player viewer) {
-        int online = Bukkit.getOnlinePlayers().size();
-        int vanished = services.get(PlayerStatus.class).map(PlayerStatus::vanishedOnline).orElse(0);
-        tile(view, viewer, 10, GuiItem.of(Material.PLAYER_HEAD, text("gui.main-menu.status.players", online - vanished),
+        // Vanished players count only for those who see them - the number must not give them away.
+        List<? extends Player> seen = Bukkit.getOnlinePlayers().stream()
+                .filter(player -> player.equals(viewer) || viewer.canSee(player)).toList();
+        int vanished = services.get(PlayerStatus.class)
+                .map(status -> (int) seen.stream().filter(player -> status.vanished(player.getUniqueId())).count()).orElse(0);
+        tile(view, viewer, 10, GuiItem.of(Material.PLAYER_HEAD, text("gui.main-menu.status.players", seen.size() - vanished),
                 vanished > 0 ? List.of(text("gui.main-menu.status.players-vanished", vanished)) : List.of()), "players");
         services.get(ReportOverview.class).ifPresent(reports -> {
             int open = reports.openReports();
@@ -120,7 +124,7 @@ public final class MainMenuPage extends AbstractGuiPage {
                 : GuiItem.glass(GuiGlass.LIME, text("gui.main-menu.status.maintenance-off"), List.of()), "server"));
         if (network.enabled()) {
             tile(view, viewer, 14, GuiItem.of(Material.ENDER_EYE, text("gui.main-menu.status.network",
-                    network.servers().size(), network.players().size())), "network");
+                    network.servers().size(), NetworkVisibility.players(viewer, network).size())), "network");
         }
         view.place(16, GuiItem.playerHead(viewer, text("gui.main-menu.status.me", viewer.getName()), me(viewer)));
     }
@@ -216,9 +220,11 @@ public final class MainMenuPage extends AbstractGuiPage {
             }
             boolean on;
             Component label;
+            Component hint;
             try {
                 on = toggle.active(viewer);
                 label = toggle.label(viewer);
+                hint = toggle.hint(viewer);
             } catch (RuntimeException | LinkageError failure) {
                 // One extension's switch must not take the whole menu away.
                 // Said once: the menu is drawn again every second.
@@ -229,7 +235,7 @@ public final class MainMenuPage extends AbstractGuiPage {
             }
             GuiItem item = GuiItem.glass(on ? GuiGlass.LIME : GuiGlass.RED,
                     text(on ? "gui.main-menu.toggle-on" : "gui.main-menu.toggle-off", PlainTextComponentSerializer.plainText().serialize(label)),
-                    List.of(text(on ? "gui.main-menu.toggle-on-hint" : "gui.main-menu.toggle-off-hint")));
+                    List.of(hint != null ? hint : text(on ? "gui.main-menu.toggle-on-hint" : "gui.main-menu.toggle-off-hint")));
             view.place(slot++, GuiButton.of(item, ctx -> toggle.toggle(ctx, () -> {
                 if (ctx.viewer().isOnline()) {
                     this.open(ctx.viewer());

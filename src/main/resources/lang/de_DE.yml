@@ -2090,6 +2090,13 @@ settings:
         staff-marker:
           name: "Eingefroren: Marker fürs Team"
           description: "Das Team sieht über dem Kopf, wer eingefroren hat und seit wann."
+      mute:
+        block-writing:
+          name: "Stumm: nicht schreiben"
+          description: "Stummgeschaltete können nicht auf Schilder, in Bücher und auf Items schreiben."
+        blocked-commands:
+          name: "Stumm: gesperrte Befehle"
+          description: "Befehle, die Stummgeschaltete nicht benutzen können, ohne Schrägstrich. Leer: Nur der Chat ist gesperrt."
       notes:
         join-alert:
           name: "Notizen beim Joinen"
@@ -2518,14 +2525,17 @@ backups:
       title: "<yellow>Eine Wiederherstellung wartet"
       what: "<gray>Sicherung <white>#{0}</white> ({1})"
       who: "<gray>Von <white>{0}</white>, vor {1}"
-      until: "<gray>Passiert, sobald es möglich ist"
+      until-join: "<gray>Geschieht, wenn der Spieler beitritt"
+      until-respawn: "<gray>Geschieht, sobald der Spieler respawnt"
       until-server: "<gray>Passiert, sobald der Spieler auf <aqua>{0}</aqua> ist"
+      until-staff-mode: "<gray>Geschieht, sobald der Spieler den Staff-Modus verlässt"
       cancel-hint: "<red>Klicken zum Abbrechen"
 
 nick:
   audit:
     random: "(zufällig)"
   toggle:
+    choose: "<dark_gray>Klicken, um einen Nick zu wählen"
     nicked: "Nick {0}"
     plain: "Nick"
   set-skin: "<green>Du wirst jetzt als <white>{0}</white> angezeigt, mit dem Skin von <white>{1}</white>."

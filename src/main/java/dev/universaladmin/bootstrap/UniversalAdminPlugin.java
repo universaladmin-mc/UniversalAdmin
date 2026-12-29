@@ -70,6 +70,7 @@ import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.permission.PermissionDefinition;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.permission.PermissionRegistry;
+import dev.universaladmin.player.SoftLanding;
 import dev.universaladmin.scheduler.PaperTaskScheduler;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
@@ -231,6 +232,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         getServer().getServicesManager().register(UniversalAdmin.class, platform, this, ServicePriority.Normal);
         registerCommand(platform);
         getServer().getPluginManager().registerEvents(new StartupSummaryListener(platform), this);
+        getServer().getPluginManager().registerEvents(new SoftLanding(), this);
 
         getServer().getScheduler().runTaskTimer(this,
                 new StatusLine(getServer(), platform.statusToggles(), platform.settings(), platform.messages(), getLogger()), 20L, 20L);

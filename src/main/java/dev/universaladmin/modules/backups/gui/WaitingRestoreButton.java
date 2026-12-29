@@ -21,7 +21,7 @@ final class WaitingRestoreButton {
 
     static GuiButton of(BackupsGuiContext ctx, Player viewer, RestoreOrder order, GuiPage page) {
         boolean mayCancel = viewer.hasPermission(BackupsPermissions.RESTORE.value());
-        List<Component> lore = new ArrayList<>(ctx.texts().describe(order));
+        List<Component> lore = new ArrayList<>(ctx.texts().describe(order, ctx.restores().waitsFor(order, viewer.getUniqueId())));
         if (mayCancel) {
             lore.add(ctx.texts().text("backups.gui.waiting.cancel-hint"));
         }

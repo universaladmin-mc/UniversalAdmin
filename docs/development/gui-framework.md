@@ -466,6 +466,8 @@ Architecture Rule Still Holds" above.
 - **`StatusToggle`** (`ModuleContext#registerStatusToggle`, API 1.7): a
   switch in the main menu's "My status" row and, while on, in the status
   line in the action bar. `ActionStatusToggle` runs an action per click.
+  If a click does something else than switching, e.g. asks for a value
+  first, override `StatusToggle#hint` (API 2.3).
   Before sending your own action bar, call
   `StatusToggleRegistry#pauseStatusLine` so it stays readable.
 - **`PlayerMenuEntry#group()`** (API 1.7): the row of the player's profile

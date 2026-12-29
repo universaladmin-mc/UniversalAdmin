@@ -17,6 +17,7 @@ import dev.universaladmin.modules.players.PlayersSettings;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -65,8 +66,16 @@ public final class OfflinePlayersListPage extends AbstractGuiPage {
                         renderPlaceholder(context.view(), framework.icons().error(), text("gui.error"));
                         return;
                     }
-                    renderList(context, profiles, query, sort);
+                    renderList(context, query.isBlank() ? offlineTo(context.viewer(), profiles) : profiles, query, sort);
                 }));
+    }
+
+    /** Without those the viewer sees online. Somebody vanished stays in the list: missing here, they would be online. */
+    private static List<PlayerProfile> offlineTo(Player viewer, List<PlayerProfile> profiles) {
+        return profiles.stream().filter(profile -> {
+            Player online = Bukkit.getPlayer(profile.id());
+            return online == null || !online.equals(viewer) && !viewer.canSee(online);
+        }).toList();
     }
 
     private void renderList(GuiRenderContext context, List<PlayerProfile> profiles, String query, PlayerSort sort) {

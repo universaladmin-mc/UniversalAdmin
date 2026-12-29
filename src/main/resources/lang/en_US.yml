@@ -2093,6 +2093,13 @@ settings:
         staff-marker:
           name: "Frozen: marker for staff"
           description: "Staff see who froze a player and since when above their head."
+      mute:
+        block-writing:
+          name: "Muted: no writing"
+          description: "Muted players cannot write on signs, in books or on items."
+        blocked-commands:
+          name: "Muted: blocked commands"
+          description: "Commands a muted player cannot use, without the slash. Empty: a mute only blocks the chat."
       notes:
         join-alert:
           name: "Notes on join"
@@ -2521,14 +2528,17 @@ backups:
       title: "<yellow>A restore is waiting"
       what: "<gray>Backup <white>#{0}</white> ({1})"
       who: "<gray>By <white>{0}</white>, {1} ago"
-      until: "<gray>Happens as soon as they can get it"
+      until-join: "<gray>Happens when they join"
+      until-respawn: "<gray>Happens as soon as they respawn"
       until-server: "<gray>Happens as soon as they are on <aqua>{0}"
+      until-staff-mode: "<gray>Happens as soon as they leave staff mode"
       cancel-hint: "<red>Click to cancel it"
 
 nick:
   audit:
     random: "(random)"
   toggle:
+    choose: "<dark_gray>Click to choose a nick"
     nicked: "Nick {0}"
     plain: "Nick"
   set-skin: "<green>You are now shown as <white>{0}</white>, with the skin of <white>{1}</white>."
