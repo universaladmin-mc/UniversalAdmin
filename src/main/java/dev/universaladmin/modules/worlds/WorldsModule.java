@@ -34,8 +34,10 @@ import dev.universaladmin.modules.worlds.action.SetWorldTimeAction;
 import dev.universaladmin.modules.worlds.action.SetWorldTimeInput;
 import dev.universaladmin.modules.worlds.action.SetWorldWeatherAction;
 import dev.universaladmin.modules.worlds.action.SetWorldWeatherInput;
+import dev.universaladmin.modules.worlds.action.SpawnMove;
 import dev.universaladmin.modules.worlds.action.TeleportAdminToWorldSpawnAction;
 import dev.universaladmin.modules.worlds.action.WorldBorderLimits;
+import dev.universaladmin.modules.worlds.action.WorldChange;
 import dev.universaladmin.modules.worlds.command.WorldCommands;
 import dev.universaladmin.modules.worlds.gui.WorldsGuiContext;
 import dev.universaladmin.modules.worlds.gui.WorldsHomePage;
@@ -110,6 +112,10 @@ public final class WorldsModule implements Module {
                 .target(in -> Optional.of(ActionTarget.of("world", in.worldName(), in.worldName())))
                 .auditArgs(in -> List.of(in.worldName()))
                 .auditSummary(in -> "Set spawn for " + in.worldName())
+                .auditDetails((in, result) -> result instanceof ActionResult.Success<SpawnMove> success
+                        ? AuditDetails.builder().oldValue(WorldFormat.block(success.value().before()))
+                                .newValue(WorldFormat.block(success.value().after())).build()
+                        : AuditDetails.EMPTY)
                 .build());
 
         actions.register(ActionDefinition.builder(new SetWorldTimeAction(scheduler))
@@ -136,7 +142,7 @@ public final class WorldsModule implements Module {
                 .target(in -> Optional.of(ActionTarget.of("world", in.worldName(), in.worldName())))
                 .auditArgs(in -> List.of(in.worldName(), GameNames.auditArg(GameNames.difficulty(in.difficulty()))))
                 .auditSummary(in -> "Set difficulty for " + in.worldName() + " to " + in.difficulty())
-                .auditDetails((in, result) -> AuditDetails.builder().newValue(in.difficulty().name()).build())
+                .auditDetails((in, result) -> changed(result))
                 .build());
 
         actions.register(ActionDefinition.builder(new SetWorldBorderCenterAction(scheduler))
@@ -179,8 +185,14 @@ public final class WorldsModule implements Module {
                 .validator(nonBlank(SetGameRuleInput::ruleName, "worlds.action.gamerule-name-required"))
                 .auditArgs(in -> List.of(in.worldName(), in.ruleName(), in.value()))
                 .auditSummary(in -> "Set gamerule " + in.ruleName() + " for " + in.worldName() + " to " + in.value())
-                .auditDetails((in, result) -> AuditDetails.builder().newValue(in.value()).build())
+                .auditDetails((in, result) -> changed(result))
                 .build());
+    }
+
+    private static AuditDetails changed(ActionResult<WorldChange> result) {
+        return result instanceof ActionResult.Success<WorldChange> success
+                ? AuditDetails.builder().oldValue(success.value().oldValue()).newValue(success.value().newValue()).build()
+                : AuditDetails.EMPTY;
     }
 
     private static <I> ActionValidator<I> nonBlank(Function<I, String> extractor, String messageKey) {
