@@ -49,6 +49,7 @@ public final class ActionExecutor {
     private final AuditService auditService;
     private final Logger logger;
     private final List<ActionEventListener> listeners = new CopyOnWriteArrayList<>();
+    private final List<ActionGuard> guards = new CopyOnWriteArrayList<>();
 
     public ActionExecutor(ActionRegistry registry, AuditService auditService, Logger logger) {
         this.registry = registry;
@@ -63,6 +64,51 @@ public final class ActionExecutor {
 
     public void unsubscribe(ActionEventListener listener) {
         listeners.remove(listener);
+    }
+
+    /**
+     * Asks {@code guard} before every action against a player from now on.
+     * Modules use {@code ModuleContext#registerGuard}, which removes it again
+     * when they are disabled.
+     *
+     * @since 2.1
+     */
+    public void addGuard(ActionGuard guard) {
+        guards.add(guard);
+    }
+
+    /** @since 2.1 */
+    public void removeGuard(ActionGuard guard) {
+        guards.remove(guard);
+    }
+
+    /**
+     * What an {@link ActionGuard} has against {@code context}'s actor doing
+     * {@code action} to {@code player}, empty if nothing. {@link #execute}
+     * asks this itself. It is for changes to a player that are not made by
+     * the action, and for showing beforehand what would be refused. Says
+     * nothing about the permission.
+     *
+     * @since 2.1
+     */
+    public <R> Optional<ActionResult.Failure<R>> objection(ActionContext context, ActionId action, ActionTarget player) {
+        Actor actor = context.actor();
+        if (actor.type() == ActorType.CONSOLE || actor.type() == ActorType.SYSTEM || isSelfTarget(actor, Optional.of(player))) {
+            return Optional.empty();
+        }
+        for (ActionGuard guard : guards) {
+            try {
+                Optional<ValidationError> objection = guard.check(context, action, player);
+                if (objection.isPresent()) {
+                    return objection.map(ActionExecutor::failure);
+                }
+            } catch (RuntimeException | LinkageError e) {
+                // A guard that cannot answer is not a yes.
+                logger.log(Level.SEVERE, "Action guard " + guard.getClass().getName() + " threw - " + action + " is refused", e);
+                return Optional.of(failure(ActionResult.FailureReason.INTERNAL_ERROR, "An action guard failed"));
+            }
+        }
+        return Optional.empty();
     }
 
     public <I, R> CompletableFuture<ActionResult<R>> execute(ActionRequest<I> request) {
@@ -122,6 +168,11 @@ public final class ActionExecutor {
                     ActionResult.FailureReason.NOT_PERMITTED,
                     "Actor " + context.actor().displayName() + " is missing permission " + definition.permission() + " to undo " + id));
         }
+        Optional<ActionResult.Failure<Void>> objection = definition.affected().apply(input)
+                .flatMap(player -> objection(context, id, player));
+        if (objection.isPresent()) {
+            return CompletableFuture.completedFuture(objection.get());
+        }
         if (!(definition.action() instanceof ReversibleAction<I, R> reversible)) {
             return CompletableFuture.completedFuture(
                     ActionResult.failure(ActionResult.FailureReason.VALIDATION, "Action " + id + " is not reversible"));
@@ -149,13 +200,12 @@ public final class ActionExecutor {
             return Optional.of(new ActionResult.Failure<>(ActionResult.FailureReason.VALIDATION,
                     "Cannot target yourself with " + definition.id(), SELF_TARGET, List.of(), Map.of()));
         }
-        Optional<ValidationError> validationError = definition.validator().validate(context, input);
-        if (validationError.isPresent()) {
-            ValidationError error = validationError.get();
-            return Optional.of(new ActionResult.Failure<>(
-                    error.reason(), error.message(), error.messageKey(), error.messageArgs(), Map.of()));
+        Optional<ActionResult.Failure<R>> objection = definition.affected().apply(input)
+                .flatMap(player -> objection(context, definition.id(), player));
+        if (objection.isPresent()) {
+            return objection;
         }
-        return Optional.empty();
+        return definition.validator().validate(context, input).map(ActionExecutor::failure);
     }
 
     private boolean isSelfTarget(Actor actor, Optional<ActionTarget> target) {
@@ -268,6 +318,10 @@ public final class ActionExecutor {
     private <I, R> ActionResult.Failure<R> handleException(ActionDefinition<I, R> definition, Throwable throwable) {
         logger.log(Level.SEVERE, "Action " + definition.id() + " threw during execution", throwable);
         return failure(ActionResult.FailureReason.INTERNAL_ERROR, "Unexpected error executing " + definition.id());
+    }
+
+    private static <R> ActionResult.Failure<R> failure(ValidationError error) {
+        return new ActionResult.Failure<>(error.reason(), error.message(), error.messageKey(), error.messageArgs(), Map.of());
     }
 
     private <R> ActionResult.Failure<R> failure(ActionResult.FailureReason reason, String message) {

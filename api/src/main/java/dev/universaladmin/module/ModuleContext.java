@@ -2,6 +2,7 @@ package dev.universaladmin.module;
 
 import dev.universaladmin.action.ActionDefinition;
 import dev.universaladmin.action.ActionEventListener;
+import dev.universaladmin.action.ActionGuard;
 import dev.universaladmin.audit.AuditListener;
 import dev.universaladmin.command.AdminCommand;
 import dev.universaladmin.core.UniversalAdmin;
@@ -99,6 +100,16 @@ public record ModuleContext(ModuleId moduleId, UniversalAdmin platform, Logger l
     public void subscribeAudit(AuditListener listener) {
         platform.auditService().subscribe(listener);
         resources.closeable(() -> platform.auditService().unsubscribe(listener));
+    }
+
+    /**
+     * Gives {@code guard} a say in who may act against whom - see {@link ActionGuard}.
+     *
+     * @since 2.1
+     */
+    public void registerGuard(ActionGuard guard) {
+        platform.actionExecutor().addGuard(guard);
+        resources.closeable(() -> platform.actionExecutor().removeGuard(guard));
     }
 
     /** Observes every action execution - see {@link dev.universaladmin.action.ActionEvent}. */

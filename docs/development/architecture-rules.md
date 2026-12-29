@@ -74,6 +74,11 @@ template - see
   `ActionDefinition.Builder#permission(...)`; checks go through the
   `PermissionEvaluator` every `Actor` carries (`Actor.hasPermission(node)`),
   never directly against a Bukkit `Permissible`.
+- **What is done to a player can be objected to.** An action names that
+  player as its target (or with `affects`), so that every `ActionGuard` is
+  asked. Whatever changes a player without an action asks
+  `ActionExecutor#objection` first - see
+  [ADR 0035](../architecture/decisions/0035-guards-in-the-action-pipeline.md).
 - **No module builds its own audit logging.** `ActionExecutor` produces the
   `AuditEvent` for every action automatically from
   `ActionDefinition`/`ActionContext`/`ActionResult`; a module supplies at
@@ -279,6 +284,9 @@ behavior for built-ins that an extension couldn't also take - see
 - Cross-module access goes through `ServiceRegistry` or a registry
   (`PlayerMenuRegistry` for profile buttons, `ModuleDescriptor#menu` for the
   main menu), never through an import of another module's package.
+- A service an extension may provide (`VoiceChat`) is looked up every time it
+  is needed, never once in `onEnable`: extensions start after the built-in
+  modules and can stop before them.
 - Commands are frontends like GUI click handlers: parse, then
   `CommandInvocation#run(actionId, input, ...)`. No logic in commands.
 - New database tables carry a prefix (`ua_` for UniversalAdmin, the

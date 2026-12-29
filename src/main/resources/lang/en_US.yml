@@ -378,7 +378,6 @@ moderation:
     not-muted: "<red>That player has no active mute."
     not-frozen: "<red>That player is not frozen."
     warn-not-found: "<red>That warning no longer exists."
-    policy-denied: "<red>You are not allowed to punish that player."
     staffmode-already-active: "<red>You are already in staff mode."
     staffmode-not-active: "<red>You are not in staff mode."
     staffmode-no-snapshot: "<red>That player has no pending staff-mode snapshot to recover."

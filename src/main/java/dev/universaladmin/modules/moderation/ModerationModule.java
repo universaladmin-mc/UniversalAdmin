@@ -188,15 +188,6 @@ public final class ModerationModule implements Module {
         PunishmentService punishmentService = new PunishmentService(repository);
         services.register(PunishmentService.class, punishmentService);
 
-        // See ModerationPolicy's javadoc: pick up a policy a dependency module
-        // already registered (a future rank/hierarchy extension), or publish
-        // the no-op default - either way, every punishing action below reads
-        // whatever ends up registered here.
-        Optional<ModerationPolicy> existingPolicy = services.get(ModerationPolicy.class);
-        ModerationPolicy policy = existingPolicy.orElseGet(ModerationPolicy::allowAll);
-        if (existingPolicy.isEmpty()) {
-            services.register(ModerationPolicy.class, policy);
-        }
         Optional<VanishVisibilityPolicy> existingVisibilityPolicy = services.get(VanishVisibilityPolicy.class);
         VanishVisibilityPolicy visibilityPolicy = existingVisibilityPolicy.orElseGet(VanishVisibilityPolicy::bypassPermissionOnly);
         if (existingVisibilityPolicy.isEmpty()) {
@@ -252,7 +243,7 @@ public final class ModerationModule implements Module {
         ModerationSettings.registerAll(context.platform().settingRegistry());
         ModerationPermissions.registerAll(context.platform().permissions());
 
-        registerActions(context.platform().actions(), scheduler, punishmentService, messages, policy,
+        registerActions(context.platform().actions(), scheduler, punishmentService, messages,
                 freezeRuntimeState, vanishService, godmodeState, collisionState, staffModeState,
                 context.platform().settings(), staffModeService, context.platform().notifications(), enforcer, network,
                 new TargetNames(network, context.platform().services()));
@@ -325,13 +316,13 @@ public final class ModerationModule implements Module {
     /** Package-private (not {@code private}) so {@code ModerationActionsWiringTest} can exercise it without a full {@link ModuleContext}. */
     static void registerActions(
             ActionRegistry actions, TaskScheduler scheduler, PunishmentService punishmentService, MessageService messages,
-            ModerationPolicy policy, FreezeRuntimeState freezeRuntimeState, VanishService vanishService, GodmodeState godmodeState,
+            FreezeRuntimeState freezeRuntimeState, VanishService vanishService, GodmodeState godmodeState,
             CollisionState collisionState, StaffModeState staffModeState, SettingsService settings,
             StaffModeService staffModeService, NotificationService notifications, PunishmentEnforcer enforcer, NetworkService network,
             TargetNames names) {
         String module = ID.key().name();
 
-        actions.register(ActionDefinition.builder(new KickAction(scheduler, punishmentService, enforcer, policy, network))
+        actions.register(ActionDefinition.builder(new KickAction(scheduler, punishmentService, enforcer, network))
                 .permission(ModerationPermissions.KICK)
                 .module(module)
                 .target(ModerationModule::targetOf)
@@ -341,7 +332,7 @@ public final class ModerationModule implements Module {
                 .auditSummary(in -> "Kicked " + PlayerNames.of(in.targetId()) + ": " + in.reason() + templateSuffix(in.template()))
                 .build());
 
-        actions.register(ActionDefinition.builder(new BanAction(ModerationActionIds.BAN, scheduler, punishmentService, enforcer, policy, names))
+        actions.register(ActionDefinition.builder(new BanAction(ModerationActionIds.BAN, scheduler, punishmentService, enforcer, names))
                 .permission(ModerationPermissions.BAN)
                 .module(module)
                 .target(ModerationModule::banTargetOf)
@@ -350,7 +341,7 @@ public final class ModerationModule implements Module {
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId()), in.reason()))
                 .auditSummary(in -> "Banned " + PlayerNames.of(in.targetId()) + ": " + in.reason() + templateSuffix(in.template()))
                 .build());
-        actions.register(ActionDefinition.builder(new BanAction(ModerationActionIds.TEMP_BAN, scheduler, punishmentService, enforcer, policy, names))
+        actions.register(ActionDefinition.builder(new BanAction(ModerationActionIds.TEMP_BAN, scheduler, punishmentService, enforcer, names))
                 .permission(ModerationPermissions.TEMPBAN)
                 .module(module)
                 .target(ModerationModule::banTargetOf)
@@ -359,7 +350,7 @@ public final class ModerationModule implements Module {
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId()), in.reason(), until(in.expiresAt())))
                 .auditSummary(in -> "Temp-banned " + PlayerNames.of(in.targetId()) + ": " + in.reason() + templateSuffix(in.template()))
                 .build());
-        actions.register(ActionDefinition.builder(new IpBanAction(scheduler, punishmentService, enforcer, policy, network))
+        actions.register(ActionDefinition.builder(new IpBanAction(scheduler, punishmentService, enforcer, network))
                 .permission(ModerationPermissions.IPBAN)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
@@ -369,7 +360,7 @@ public final class ModerationModule implements Module {
                 .auditSummary(in -> "IP-banned " + PlayerNames.of(in.targetId()) + ": " + in.reason())
                 .build());
 
-        actions.register(ActionDefinition.builder(new MuteAction(ModerationActionIds.MUTE, scheduler, punishmentService, enforcer, policy, names))
+        actions.register(ActionDefinition.builder(new MuteAction(ModerationActionIds.MUTE, scheduler, punishmentService, enforcer, names))
                 .permission(ModerationPermissions.MUTE)
                 .module(module)
                 .target(ModerationModule::muteTargetOf)
@@ -379,7 +370,7 @@ public final class ModerationModule implements Module {
                 .auditSummary(in -> "Muted " + PlayerNames.of(in.targetId()) + kindSuffix(in.kind()) + ": " + in.reason()
                         + templateSuffix(in.template()))
                 .build());
-        actions.register(ActionDefinition.builder(new MuteAction(ModerationActionIds.TEMP_MUTE, scheduler, punishmentService, enforcer, policy, names))
+        actions.register(ActionDefinition.builder(new MuteAction(ModerationActionIds.TEMP_MUTE, scheduler, punishmentService, enforcer, names))
                 .permission(ModerationPermissions.TEMPMUTE)
                 .module(module)
                 .target(ModerationModule::muteTargetOf)
@@ -390,7 +381,7 @@ public final class ModerationModule implements Module {
                         + templateSuffix(in.template()))
                 .build());
 
-        actions.register(ActionDefinition.builder(new WarnAction(scheduler, punishmentService, enforcer, policy, names))
+        actions.register(ActionDefinition.builder(new WarnAction(scheduler, punishmentService, enforcer, names))
                 .permission(ModerationPermissions.WARN)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
@@ -400,7 +391,7 @@ public final class ModerationModule implements Module {
                 .auditSummary(in -> "Warned " + PlayerNames.of(in.targetId()) + ": " + in.reason() + templateSuffix(in.template()))
                 .build());
 
-        actions.register(ActionDefinition.builder(new FreezeAction(scheduler, punishmentService, enforcer, policy, names))
+        actions.register(ActionDefinition.builder(new FreezeAction(scheduler, punishmentService, enforcer, names))
                 .permission(ModerationPermissions.FREEZE)
                 .module(module)
                 .target(ModerationModule::freezeTargetOf)
@@ -428,6 +419,7 @@ public final class ModerationModule implements Module {
                 .permission(ModerationPermissions.REMOVE_WARN)
                 .module(module)
                 .target(in -> Optional.of(ActionTarget.player(in.targetId(), "warn#" + in.warnId())))
+                .affects(in -> Optional.of(ActionTarget.player(in.targetId(), PlayerNames.of(in.targetId()))))
                 .auditArgs(in -> List.of(PlayerNames.of(in.targetId()), in.warnId()))
                 .auditSummary(in -> "Removed warning #" + in.warnId() + " from " + PlayerNames.of(in.targetId()))
                 .build());
@@ -669,7 +661,7 @@ public final class ModerationModule implements Module {
                 .auditArgs(input -> List.of(input.targetName(), input.text()))
                 .auditSummary(input -> "Added a note about " + input.targetName() + ": " + input.text())
                 .build());
-        context.registerAction(ActionDefinition.builder(new NoteActions.Remove(notes))
+        context.registerAction(ActionDefinition.builder(new NoteActions.Remove(notes, platform.actionExecutor()))
                 .permission(ModerationPermissions.NOTES)
                 .module(module)
                 .target(id -> Optional.of(ActionTarget.of("note", String.valueOf(id), "note #" + id)))

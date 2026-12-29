@@ -6,7 +6,6 @@ import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.localization.MessageKey;
-import dev.universaladmin.modules.moderation.ModerationPolicy;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentEnforcer;
 import dev.universaladmin.modules.moderation.PunishmentService;
@@ -34,16 +33,14 @@ public final class IpBanAction implements Action<IpBanInput, Punishment> {
     private final TaskScheduler scheduler;
     private final PunishmentService punishmentService;
     private final PunishmentEnforcer enforcer;
-    private final ModerationPolicy policy;
     private final NetworkService network;
 
     public IpBanAction(
-            TaskScheduler scheduler, PunishmentService punishmentService, PunishmentEnforcer enforcer, ModerationPolicy policy,
+            TaskScheduler scheduler, PunishmentService punishmentService, PunishmentEnforcer enforcer,
             NetworkService network) {
         this.scheduler = scheduler;
         this.punishmentService = punishmentService;
         this.enforcer = enforcer;
-        this.policy = policy;
         this.network = network;
     }
 
@@ -54,10 +51,6 @@ public final class IpBanAction implements Action<IpBanInput, Punishment> {
 
     @Override
     public CompletableFuture<ActionResult<Punishment>> execute(ActionContext context, IpBanInput input) {
-        if (!policy.canPunish(context.actor(), PunishmentType.IP_BAN, input.targetId())) {
-            return CompletableFuture.completedFuture(ActionResult.failure(
-                    ActionResult.FailureReason.NOT_PERMITTED, MessageKey.of("moderation.action.policy-denied")));
-        }
         CompletableFuture<ActionResult<Punishment>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
             Player target = Bukkit.getPlayer(input.targetId());

@@ -40,6 +40,7 @@ extension at runtime whether it is there.
 | Database tables | `Migration`, `StorageService`, `Repository`, `Transactions` | `registerMigration` (in `onLoad`) |
 | Shared services | `ServiceRegistry` | `registerService` |
 | Bukkit listeners | - | `registerListener` |
+| Who may act against whom (2.1) | `ActionGuard` - asked before every action against a player ([example](../extensions/getting-started.md#7-example-who-may-act-against-whom), [ADR 0035](decisions/0035-guards-in-the-action-pipeline.md)) | `registerGuard` |
 | Observing every action | `ActionEventListener` | `subscribe` |
 | Observing every audit entry | `AuditListener` | `subscribeAudit` |
 | Notifications | `NotificationService` | - |

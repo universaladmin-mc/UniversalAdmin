@@ -66,6 +66,7 @@ public final class NetworkModule implements Module {
         context.registerAction(ActionDefinition.builder(new NetworkActions.Bring(network, platform.scheduler(), platform.services()))
                 .permission(NetworkPermissions.SEND).module(module)
                 .target(name -> targetOf(network, name))
+                .affects(name -> movedPlayer(network, name))
                 .auditArgs(name -> List.of(name, network.serverName()))
                 .auditSummary(name -> "Brought " + name + " to " + network.serverName())
                 .auditDetails((name, result) -> serverOf(result))
@@ -73,6 +74,7 @@ public final class NetworkModule implements Module {
         context.registerAction(ActionDefinition.builder(new NetworkActions.Send(network, platform.scheduler(), platform.services()))
                 .permission(NetworkPermissions.SEND).module(module)
                 .target(input -> targetOf(network, input.playerName()))
+                .affects(input -> movedPlayer(network, input.playerName()))
                 .auditArgs(input -> List.of(input.playerName(), input.server()))
                 .auditSummary(input -> "Sent " + input.playerName() + " to " + input.server())
                 .build());
@@ -103,6 +105,11 @@ public final class NetworkModule implements Module {
     /** The moved player as audit target - only known with a UUID (not for players on servers without UniversalAdmin). */
     private static Optional<ActionTarget> targetOf(NetworkService network, String name) {
         return network.player(name).filter(player -> player.id() != null).map(player -> ActionTarget.player(player.id(), player.name()));
+    }
+
+    /** The same for the guards, which have to hear of a player with only a name, too. */
+    static Optional<ActionTarget> movedPlayer(NetworkService network, String name) {
+        return targetOf(network, name).or(() -> Optional.of(ActionTarget.of(ActionTarget.PLAYER_TYPE, name, name)));
     }
 
     /** Which server a goto/bring went through - for the audit entry. */
