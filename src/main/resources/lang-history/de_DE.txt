@@ -1756,6 +1756,7 @@ server.task.restart.no-script	e6634bce3459e582
 server.task.restart.no-script-1	893d6bade2e54519
 server.task.restart.no-script-2	999bfbbe61437388
 server.task.restart.started	0259bfdf50a4f847
+server.task.restart.still	9799eb1ce4f57a14
 server.task.restart.what	c510cfdd3e1e4a59
 server.task.restart.what-now	63de5461eefb388b
 server.task.stop.description	003abaccfb52afa3
@@ -1763,6 +1764,7 @@ server.task.stop.hint	8a0687c73ff1f65b
 server.task.stop.moved	7a72eb6928fcceea
 server.task.stop.name	268829685bf7f35f
 server.task.stop.started	56afe652bf8ea9c7
+server.task.stop.still	aff2226c0b5b96ad
 server.task.stop.what	4d24014256ff1610
 server.task.stop.what-now	4ab57ae8f8497709
 server.task.warnings	6dc13bd8b6780d34

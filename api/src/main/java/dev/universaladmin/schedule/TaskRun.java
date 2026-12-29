@@ -27,7 +27,8 @@ public record TaskRun(CompletableFuture<TaskOutcome> outcome, Countdown countdow
          * and tell the players if they were told about it. Called on the main
          * thread, once, and never after {@link TaskStart#finished}.
          *
-         * @param movedTo when it happens instead, within a day; {@code null} if it does not
+         * @param movedTo when it happens instead, within a day - the same time as before if only other things
+         *                about the task were changed; {@code null} if it does not
          */
         void cancel(LocalTime movedTo);
     }

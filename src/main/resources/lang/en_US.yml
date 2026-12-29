@@ -695,6 +695,7 @@ server:
       what-now: "Restart without a warning"
       started: "countdown started, restart at {0}"
       moved: "<yellow>The restart was moved to <white>{0}</white>."
+      still: "<yellow>The restart is still at <white>{0}</white>."
     stop:
       name: "Stop"
       description: "<gray>Stops the server after a countdown"
@@ -703,6 +704,7 @@ server:
       what-now: "Stop the server without a warning"
       started: "countdown started, stop at {0}"
       moved: "<yellow>The shutdown was moved to <white>{0}</white>."
+      still: "<yellow>The shutdown is still at <white>{0}</white>."
     maintenance:
       name: "Maintenance"
       description: "<gray>Switches maintenance mode on or off"

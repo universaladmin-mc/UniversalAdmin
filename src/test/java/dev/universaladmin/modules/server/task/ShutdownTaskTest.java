@@ -109,6 +109,17 @@ class ShutdownTaskTest {
         verify(lifecycle).cancel();
     }
 
+    /** Somebody changed its warnings during the countdown. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void atTheSameTimeAsBeforeItIsNotCalledMoved() {
+        restart.start(new RecordedStart(warnings("1m"), Duration.ofMinutes(1))).countdown().cancel(LocalTime.of(4, 0));
+
+        ArgumentCaptor<Supplier<String>> notice = ArgumentCaptor.forClass(Supplier.class);
+        verify(lifecycle).cancel(notice.capture());
+        assertEquals("<yellow>The restart is still at <white>04:00</white>.", notice.getValue().get());
+    }
+
     @Test
     void anotherCountdownIsNotReplaced() {
         when(lifecycle.schedule(any(), any(), any(), any(), any())).thenReturn(false);

@@ -155,7 +155,9 @@ public final class ShutdownTask extends CoreTaskKind {
             if (movedTo == null) {
                 lifecycle.cancel();
             } else {
-                lifecycle.cancel(() -> plain(section + ".moved", movedTo.toString()));
+                // Only its warnings were changed: nothing was moved.
+                String notice = movedTo.equals(start.at()) ? ".still" : ".moved";
+                lifecycle.cancel(() -> plain(section + notice, movedTo.toString()));
             }
         });
     }

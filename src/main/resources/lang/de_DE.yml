@@ -692,6 +692,7 @@ server:
       what-now: "Neustart ohne Vorwarnung"
       started: "Countdown gestartet, Neustart um {0}"
       moved: "<yellow>Der Neustart wurde auf <white>{0}</white> verschoben."
+      still: "<yellow>Der Neustart bleibt um <white>{0}</white>."
     stop:
       name: "Stopp"
       description: "<gray>Stoppt den Server nach einem Countdown"
@@ -700,6 +701,7 @@ server:
       what-now: "Server ohne Vorwarnung stoppen"
       started: "Countdown gestartet, Stopp um {0}"
       moved: "<yellow>Das Herunterfahren wurde auf <white>{0}</white> verschoben."
+      still: "<yellow>Das Herunterfahren bleibt um <white>{0}</white>."
     maintenance:
       name: "Wartung"
       description: "<gray>Schaltet den Wartungsmodus ein oder aus"
