@@ -81,6 +81,11 @@ all others. `/rg` stays WorldGuard's own command.
 | `universaladmin.worldguard.priority` | op | Change the priority |
 | `universaladmin.worldguard.delete` | op | Delete regions |
 
+With UniversalAdmin 2.6 or newer the [staff ranks](../user/team.md#in-the-extensions)
+bring them along: helpers see regions, moderators teleport to them, admins change
+members and priority and delete regions, and only owners set flags. After an
+update that is so once you [say so](../user/team.md#give-more-or-less).
+
 Every change needs the first one, too. They are not WorldGuard's own
 permissions: whoever has `universaladmin.worldguard.flags` may set every flag
 of every region, whatever `worldguard.region.flag.*` says. Give it only to

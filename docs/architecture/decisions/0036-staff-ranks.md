@@ -38,6 +38,8 @@ who may act against whom. This is the first answer that comes with the plugin.
   "2.3" and keeps what it has through later updates (`ConfigCompletion`, as for
   the operators below). The console says it once, `/admin ranks` and the menu
   page as long as something is missing. A value nobody can read counts as 2.3.
+- **The official extensions** belong to it since 2.6, see
+  [ADR 0045](0045-staff-ranks-and-extensions.md).
 - **The order** is helper, moderator, admin, operator, owner. The owner is above
   operators, or giving oneself the highest rank would mean to be below one's own
   operators.

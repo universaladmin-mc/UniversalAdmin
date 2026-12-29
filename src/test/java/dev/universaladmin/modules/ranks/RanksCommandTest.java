@@ -19,6 +19,7 @@ import dev.universaladmin.modules.ranks.command.RanksCommand;
 import dev.universaladmin.scheduler.ImmediateScheduler;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +68,34 @@ class RanksCommandTest {
 
         String shown = shown(language, true);
         assertTrue(shown.contains("ersion 2.3") && shown.contains("ranks.rights-version: \"" + RankRights.NEWEST + "\""), shown);
+    }
+
+    /** What an extension brings is told where it is installed, and only what the ranks have on this server. */
+    @ParameterizedTest
+    @ValueSource(strings = {"en_US", "de_DE"})
+    void whatTheRanksMayDoInExtensionsIsShownWhereTheyAre(String language) {
+        assertFalse(shown(language, true).contains(line(language, "ranks.extensions.header")));
+
+        installed.add("universaladmin.coreprotect.");
+        String shown = shown(language, true);
+        assertTrue(shown.contains(line(language, "ranks.extensions.header")), shown);
+        assertTrue(shown.contains(line(language, "ranks.standing.helper") + " - " + line(language, "team.extensions.coreprotect.helper")), shown);
+        assertTrue(shown.contains(line(language, "ranks.standing.owner") + " - " + line(language, "team.extensions.coreprotect.owner")), shown);
+        assertFalse(shown.contains("Vault") || shown.contains("WorldGuard"), shown);
+
+        rightsVersion = "2.5";
+        shown = shown(language, true);
+        assertFalse(shown.contains(line(language, "ranks.extensions.header")), shown);
+        assertTrue(shown.contains("ranks.rights-version: \"2.6\""), shown);
+    }
+
+    /** Raising the version would change nothing there. */
+    @Test
+    void nothingIsMissingFromExtensionsThatAreNotThere() {
+        rightsVersion = "2.5";
+        assertFalse(shown("en_US", true).contains("ranks.rights-version"));
+        rightsVersion = "2.4";
+        assertTrue(shown("en_US", true).contains("ranks.rights-version"), "but the doctor is");
     }
 
     private static String line(String language, String key) {
@@ -126,6 +155,8 @@ class RanksCommandTest {
     private final FakeServer server = new FakeServer(null);
     private final Map<UUID, String> ranks = new HashMap<>();
     private String rightsVersion = RankRights.NEWEST.toString();
+    /** The permissions of the extensions that are there, by how they begin. */
+    private final List<String> installed = new ArrayList<>();
 
     private String shown(String language, boolean areProtected) {
         StaffRepository repository = mock(StaffRepository.class);
@@ -142,7 +173,7 @@ class RanksCommandTest {
                 new CommandInvocation.CommandEnvironment(RealMessages.load(language), mock(ActionExecutor.class), new ImmediateScheduler(),
                         Logger.getAnonymousLogger()));
         try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
-            new RanksCommand(staff, server.network, settings).execute(invocation);
+            new RanksCommand(staff, server.network, settings, node -> installed.stream().anyMatch(node.value()::startsWith)).execute(invocation);
         }
         ArgumentCaptor<Component> sent = ArgumentCaptor.forClass(Component.class);
         verify(console, atLeastOnce()).sendMessage(sent.capture());

@@ -23,6 +23,12 @@ dated, versioned section below it (see
   values as UniversalAdmin and a random id of its own for each. The same switch,
   `telemetry.enabled: false`, turns all of it off. What is sent, and what this cannot
   hide, is in [Usage statistics](docs/user/telemetry.md#official-extensions).
+- **The staff ranks know the official extensions.** Helpers and moderators look things
+  up in CoreProtect and see WorldGuard's regions, admins roll back what one player did
+  and change regions, owners do the rest, such as changing money. On an updated
+  server nobody gets anything until you say so with `ranks.rights-version: "2.6"`.
+  `/admin ranks` and **Staff & rights** name the extensions you have installed. See
+  [In the extensions](docs/user/team.md#in-the-extensions).
 
 ### Changed
 

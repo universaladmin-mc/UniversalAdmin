@@ -180,3 +180,7 @@ share one channel.
 | `/admin discord status` | `universaladmin.discord.manage` | Webhook: configured, which events. Bot: connected? |
 | `/admin discord test` | same | Send a test message |
 | `/admin discord reload` | same | Re-read `config.yml` (the bot reconnects) |
+
+Of the [staff ranks](../user/team.md#in-the-extensions) only the owner has it, with
+UniversalAdmin 2.6 or newer and after an update once you
+[say so](../user/team.md#give-more-or-less).
