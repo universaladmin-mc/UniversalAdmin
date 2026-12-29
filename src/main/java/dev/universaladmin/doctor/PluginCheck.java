@@ -1,17 +1,15 @@
 package dev.universaladmin.doctor;
 
-import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.doctor.PluginErrors.Count;
 import dev.universaladmin.doctor.ServerFacts.PluginFact;
 import dev.universaladmin.health.HealthResult;
 import java.time.Clock;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 
-/** Plugins that are installed but not running, and plugins that keep throwing errors. */
+/** Plugins that are installed but not running, and plugins that threw errors in the last 24 hours. */
 record PluginCheck(Callable<ServerFacts> facts, PluginErrors errors, Clock clock) implements DoctorCheck.Body {
 
     /** On a server where everything fails the first ones are enough to start with. */
@@ -33,16 +31,11 @@ record PluginCheck(Callable<ServerFacts> facts, PluginErrors errors, Clock clock
         }
         List<Count> counts = errors.counts();
         for (Count count : counts.subList(0, Math.min(MAX_LINES, counts.size()))) {
-            lines.add(HealthResult.warn("doctor.plugins.errors", count.plugin(), count.errors(), count.last(), ago(count)));
+            lines.add(HealthResult.warn("doctor.plugins.errors", count.plugin(), count.errors(), count.last(), DoctorTexts.ago(count.when(), clock)));
         }
         if (counts.size() > MAX_LINES) {
             lines.add(HealthResult.warn("doctor.plugins.errors-more", counts.size() - MAX_LINES));
         }
         return lines.isEmpty() ? List.of(HealthResult.ok("doctor.plugins.ok")) : lines;
-    }
-
-    private String ago(Count count) {
-        Duration ago = Duration.between(count.when(), clock.instant());
-        return DurationParser.format(ago.toMinutes() > 0 ? Duration.ofMinutes(ago.toMinutes()) : ago);
     }
 }

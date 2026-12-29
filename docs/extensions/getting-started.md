@@ -279,7 +279,7 @@ context.registerHealthCheck("bot", MessageKey.of("mybot.doctor.name"), () -> {
         return HealthResult.fail("mybot.doctor.offline");
     }
     return bot.queued() > 100
-            ? HealthResult.warn("mybot.doctor.queue", bot.queued())
+            ? HealthResult.warn("mybot.doctor.queue", HealthResult.harmless(bot.queued()))
             : HealthResult.ok("mybot.doctor.fine");
 });
 ```
@@ -295,16 +295,24 @@ mybot:
 
 - `fail` is for what does not work, `warn` for what the owner should know. Say
   what is wrong **and** what to do about it. For `ok` a few words are enough.
+  Return `null` if the check does not concern this server, for example because
+  the bot is switched off. Then there is no line.
 - The check runs whenever somebody opens the page, on a thread of its own, so
   it may wait for a database or a file. It has five seconds, then its thread is
   interrupted and the line says that there was no answer.
+- **An embedded database that keeps its file open** (H2, for example) can be
+  closed for everybody by that interruption. Do not ask it on the thread of the
+  check. Hand the question to a thread of your own and wait for the answer.
 - Ask Bukkit on the main thread: `scheduler.supplyOnMainThread(...).get()`.
 - Only look, do not repair anything. If the check throws, that is a yellow line
   with the kind of the exception, and the details are in the server log.
 - Never pass a password or a token as an argument. In the
   [report file](../user/doctor.md#the-report-file), which people post in public
-  issues, only numbers and arguments that are a `MessageKey` appear. Any other
-  argument is left out.
+  issues, only arguments that are a `MessageKey` with a text appear. Any other
+  argument is left out, numbers included, because an id is a number, too. Mark a
+  count or a version with `HealthResult.harmless(...)` to have it in there.
+- The first argument of `ok`, `warn` and `fail` is a key from your language
+  file, not a sentence. A sentence is shown on the page, but not in the report.
 - When your module is disabled, the check is gone.
 
 ## Reference

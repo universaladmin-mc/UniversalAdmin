@@ -1,22 +1,27 @@
 package dev.universaladmin.doctor;
 
 import dev.universaladmin.action.ActionDefinition;
+import dev.universaladmin.audit.DefaultAuditService.FailedSave;
 import dev.universaladmin.command.builtin.CorePermissions;
 import dev.universaladmin.config.ConfigFile;
 import dev.universaladmin.core.UniversalAdmin;
+import dev.universaladmin.doctor.ServerFacts.PluginFact;
 import dev.universaladmin.health.HealthCheckRegistry;
+import dev.universaladmin.module.ModuleDescriptor;
 import dev.universaladmin.module.ModuleFailure;
 import dev.universaladmin.module.ModuleId;
 import dev.universaladmin.network.DefaultNetworkService;
 import dev.universaladmin.network.NetworkRepository;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
+import dev.universaladmin.settings.YamlSettingsService.UnusableValue;
 import dev.universaladmin.storage.DatabaseType;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -35,15 +40,29 @@ public final class DoctorBootstrap {
     /**
      * What the doctor looks at besides the platform.
      *
-     * @param moduleFailures why modules did not start
-     * @param stagedUpdates  the downloaded version per plugin that waits for the restart
+     * @param unusableValues   values in config.yml that do not apply
+     * @param failedSave       the last entry of the audit log, if it could not be saved
+     * @param moduleFailures   why modules did not start
+     * @param switchedOff      the built-in modules config.yml switches off
+     * @param stagedUpdates    the downloaded version per plugin that waits for the restart
+     * @param availableUpdates the newer version per plugin that was not downloaded
      */
-    public record Sources(ConfigFile configFile, DefaultNetworkService network, NetworkRepository networkRepository,
-            Supplier<Map<ModuleId, ModuleFailure>> moduleFailures, Supplier<Map<String, String>> stagedUpdates) {
+    public record Sources(ConfigFile configFile, Supplier<List<UnusableValue>> unusableValues, Supplier<Optional<FailedSave>> failedSave,
+            DefaultNetworkService network, NetworkRepository networkRepository, Supplier<Map<ModuleId, ModuleFailure>> moduleFailures,
+            Supplier<List<SwitchedOff>> switchedOff, Supplier<Map<String, String>> stagedUpdates,
+            Supplier<Map<String, String>> availableUpdates) {
     }
 
-    /** Before the modules load: they register their checks, and what they throw is counted from here on. */
-    public static void install(UniversalAdmin platform, Sources sources) {
+    /** @param setting the path of the switch in config.yml */
+    public record SwitchedOff(ModuleDescriptor descriptor, String setting) {
+    }
+
+    /**
+     * Before the modules load: they register their checks, and what they throw is counted from here on.
+     *
+     * @return to be closed before the scheduler, see {@link DoctorService#close}
+     */
+    public static DoctorService install(UniversalAdmin platform, Sources sources) {
         Server server = platform.plugin().getServer();
         PluginErrors errors = new PluginErrors(Clock.systemUTC());
         server.getPluginManager().registerEvents(errors, platform.plugin());
@@ -62,13 +81,19 @@ public final class DoctorBootstrap {
         platform.actions().register(ActionDefinition.builder(new DoctorActions.Run(platform.scheduler(), doctor))
                 .permission(CorePermissions.DOCTOR).notAudited().build());
         platform.actions().register(ActionDefinition.builder(new DoctorActions.Report(platform.scheduler(),
-                        () -> file.write(file.text(Instant.now(), versions(platform, sources), doctor.examine(), platform.moduleRegistry(),
-                                sources.moduleFailures().get(), facts.call().plugins(), platform.settingRegistry().all(), platform.settings()))))
+                        () -> {
+                            // First: while the server stops, nobody answers this any more, but the doctor ends at once.
+                            List<PluginFact> plugins = facts.call().plugins();
+                            return file.write(file.text(Instant.now(), versions(platform, sources), doctor.examine(),
+                                    platform.moduleRegistry(), sources.moduleFailures().get(), plugins, platform.settingRegistry().all(),
+                                    sources.configFile().ownOptions(), platform.settings()));
+                        }))
                 .permission(CorePermissions.DOCTOR).notAudited().build());
 
         DoctorPage page = new DoctorPage(platform.guiFramework(), platform.messages(), platform.scheduler(), platform.actionExecutor());
         platform.guiPages().register(page);
         platform.commands().register(new DoctorCommand(page));
+        return doctor;
     }
 
     private static List<DoctorCheck> checks(UniversalAdmin platform, Sources sources, Callable<ServerFacts> facts, PluginErrors errors) {
@@ -77,16 +102,18 @@ public final class DoctorBootstrap {
         Path sqlite = platform.storage().type() == DatabaseType.SQLITE
                 ? dataFolder(platform).resolve(settings.get(CoreSettings.DATABASE_FILE)) : null;
         return List.of(
-                DoctorCheck.core("database", new DatabaseCheck(platform.storage().dataSource(), sqlite),
+                DoctorCheck.core("database", new DatabaseCheck(platform.storage().dataSource(), sqlite, sources.failedSave(), clock),
                         DatabaseCheck.UNANSWERED),
-                DoctorCheck.core("modules", new ModuleCheck(platform.moduleRegistry(), sources.moduleFailures())),
-                DoctorCheck.core("config", new ConfigCheck(sources.configFile(), settings)),
-                DoctorCheck.core("login", () -> SetupChecks.login(facts.call(), sources.network().behindProxy())),
-                DoctorCheck.core("disk", DiskCheck.of(Path.of("").toAbsolutePath(), dataFolder(platform))),
+                DoctorCheck.core("modules", new ModuleCheck(platform.moduleRegistry(), sources.moduleFailures(), sources.switchedOff())),
+                DoctorCheck.core("config", new ConfigCheck(sources.configFile(), settings, sources.unusableValues())),
+                DoctorCheck.core("login", () -> SetupChecks.login(facts.call(), sources.network().proxySetup())),
+                DoctorCheck.core("disk", DiskCheck.of(Path.of("").toAbsolutePath(),
+                        platform.plugin().getServer().getWorldContainer().toPath(), dataFolder(platform))),
                 DoctorCheck.core("plugins", new PluginCheck(facts, errors, clock)),
                 DoctorCheck.core("network", new NetworkCheck(settings.get(CoreSettings.NETWORK_ENABLED), sources.network().enabled(),
-                        sources.network()::serverName, sources.networkRepository(), clock)),
-                DoctorCheck.core("update", () -> SetupChecks.update(sources.stagedUpdates().get())),
+                        () -> new NetworkCheck.Own(sources.network().serverName(), sources.network().nameConfirmed(),
+                                sources.network().startedAt()), sources.networkRepository(), clock)),
+                DoctorCheck.core("update", () -> SetupChecks.update(sources.stagedUpdates().get(), sources.availableUpdates().get())),
                 DoctorCheck.core("audit", () -> SetupChecks.audit(settings.get(CoreSettings.AUDIT_ENABLED))),
                 DoctorCheck.core("permissions", () -> SetupChecks.permissions(facts.call())));
     }

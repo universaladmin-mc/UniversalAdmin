@@ -35,28 +35,34 @@ import dev.universaladmin.module.ModuleManager;
 import dev.universaladmin.module.ModuleRegistry;
 import dev.universaladmin.network.DefaultNetworkService;
 import dev.universaladmin.network.NetworkRepository;
+import dev.universaladmin.network.ProxySetup;
 import dev.universaladmin.scheduler.ImmediateScheduler;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingRegistry;
-import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.settings.YamlSettingsService;
 import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.DatabaseType;
+import dev.universaladmin.storage.MigrationRunner;
 import dev.universaladmin.storage.StorageService;
 import dev.universaladmin.storage.jdbc.DataSourceFactory;
 import io.papermc.paper.plugin.configuration.PluginMeta;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
+import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
+import org.bukkit.command.RemoteConsoleCommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
@@ -84,7 +90,7 @@ class DoctorBootstrapTest {
     private MockedStatic<Bukkit> bukkit;
 
     @BeforeEach
-    void install() {
+    void install() throws Exception {
         bukkit = mockStatic(Bukkit.class);
         bukkit.when(Bukkit::isPrimaryThread).thenReturn(true);
         Logger logger = Logger.getAnonymousLogger();
@@ -94,7 +100,7 @@ class DoctorBootstrapTest {
         configFile.load();
         SettingRegistry settingRegistry = new SettingRegistry();
         CoreSettings.registerAll(settingRegistry);
-        SettingsService settings = new YamlSettingsService(settingRegistry, configFile, logger);
+        YamlSettingsService settings = new YamlSettingsService(settingRegistry, configFile, logger);
         dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("data.db"), folder);
         StorageService storage = mock(StorageService.class);
         when(storage.dataSource()).thenReturn(dataSource);
@@ -111,6 +117,7 @@ class DoctorBootstrapTest {
         when(server.getName()).thenReturn("Paper");
         when(server.getVersion()).thenReturn("1.21.11-130");
         when(server.getMinecraftVersion()).thenReturn("1.21.11");
+        when(server.getWorldContainer()).thenReturn(folder.toFile());
         ActionRegistry actions = new ActionRegistry();
         executor = new ActionExecutor(actions, mock(AuditService.class), logger);
 
@@ -122,6 +129,10 @@ class DoctorBootstrapTest {
         when(platform.settings()).thenReturn(settings);
         when(platform.settingRegistry()).thenReturn(settingRegistry);
         when(platform.storage()).thenReturn(storage);
+        new MigrationRunner(dataSource, logger).runPending();
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute("INSERT INTO schema_version (version, description, applied_at) VALUES (1, 'first', 0)");
+        }
         when(platform.moduleRegistry()).thenReturn(new ModuleRegistry());
         when(platform.messages()).thenReturn(messages);
         when(platform.actions()).thenReturn(actions);
@@ -133,8 +144,10 @@ class DoctorBootstrapTest {
         doAnswer(call -> answers.add(PlainTextComponentSerializer.plainText().serialize(call.getArgument(0))))
                 .when(console).sendMessage(any(Component.class));
 
-        DoctorBootstrap.install(platform, new DoctorBootstrap.Sources(configFile, mock(DefaultNetworkService.class),
-                mock(NetworkRepository.class), moduleManager::failures, Map::of));
+        DefaultNetworkService network = mock(DefaultNetworkService.class);
+        when(network.proxySetup()).thenReturn(new ProxySetup(false, false, false));
+        DoctorBootstrap.install(platform, new DoctorBootstrap.Sources(configFile, settings::unusableValues, Optional::empty,
+                network, mock(NetworkRepository.class), moduleManager::failures, List::of, Map::of, Map::of));
     }
 
     @AfterEach
@@ -155,8 +168,12 @@ class DoctorBootstrapTest {
     }
 
     private List<String> run(String... arguments) {
+        return run(console, arguments);
+    }
+
+    private List<String> run(CommandSender sender, String... arguments) {
         answers.clear();
-        commands.find("doctor").orElseThrow().execute(new CommandInvocation(console, Actor.console(), "admin doctor", List.of(arguments),
+        commands.find("doctor").orElseThrow().execute(new CommandInvocation(sender, Actor.console(), "admin doctor", List.of(arguments),
                 new CommandInvocation.CommandEnvironment(messages, executor, new ImmediateScheduler(), Logger.getAnonymousLogger())));
         return List.copyOf(answers);
     }
@@ -210,6 +227,26 @@ class DoctorBootstrapTest {
         assertTrue(report.contains("Server: Paper 1.21.11-130\n"), report);
         assertTrue(report.contains("TicketBridge: 0.3 (not running)\n"), report);
         assertFalse(report.contains("missing:"), report);
+    }
+
+    /** It hangs up as soon as the command returns - what comes later nobody reads. */
+    @Test
+    void aRemoteConsoleIsToldAtOnceThatTheResultIsInTheLog() {
+        RemoteConsoleCommandSender remote = mock(RemoteConsoleCommandSender.class);
+        List<String> told = new ArrayList<>();
+        doAnswer(call -> told.add(PlainTextComponentSerializer.plainText().serialize(call.getArgument(0))))
+                .when(remote).sendMessage(any(Component.class));
+        bukkit.when(Bukkit::getConsoleSender).thenReturn(console);
+
+        List<String> logged = run(remote);
+
+        assertEquals(List.of("[UA] The checks take a few seconds. The result will be in the server log."), told);
+        assertTrue(logged.getFirst().startsWith("Doctor problems: 1, hints: "), logged::toString);
+
+        assertTrue(run(remote, "report").getFirst().contains("doctor-report.txt"), answers::toString);
+        assertEquals(2, told.size());
+        run(remote, "reprot");
+        assertTrue(told.getLast().contains("[report]"), "a typing mistake is answered right there");
     }
 
     @Test

@@ -1,13 +1,21 @@
 package dev.universaladmin.doctor;
 
+import dev.universaladmin.core.time.DurationParser;
+import dev.universaladmin.health.HealthResult.Harmless;
 import dev.universaladmin.health.HealthStatus;
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /**
@@ -18,6 +26,7 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
  */
 final class DoctorTexts {
 
+    private static final MessageKey NOT_SHOWN = MessageKey.of("doctor.not-shown");
     private static final Logger LOGGER = Logger.getLogger(DoctorTexts.class.getName());
     /** A line, not a novel - what an extension passes can have any length. */
     private static final int MAX_LENGTH = 500;
@@ -45,7 +54,7 @@ final class DoctorTexts {
     /** What the line is about. */
     String name(DoctorLine line) {
         try {
-            return plain(line.name());
+            return translated(line, line.name(), List.of());
         } catch (RuntimeException | LinkageError e) {
             return line.check().toString();
         }
@@ -54,7 +63,7 @@ final class DoctorTexts {
     /** What was found and what to do about it. */
     String text(DoctorLine line) {
         try {
-            return plain(line.result().message(), line.result().arguments().stream().map(arg -> argument(line, arg)).toList());
+            return translated(line, line.result().message(), line.result().arguments().stream().map(arg -> argument(line, arg)).toList());
         } catch (RuntimeException | LinkageError e) {
             LOGGER.log(Level.FINE, "The line of the check " + line.check() + " cannot be shown", e);
             return plain(MessageKey.of("doctor.threw"), List.of(e.getClass().getSimpleName()));
@@ -74,18 +83,34 @@ final class DoctorTexts {
         };
     }
 
+    /**
+     * A text without a translation shows its key - and that can be anything,
+     * the whole sentence with the address in it, if an extension passed that
+     * instead of a key.
+     */
+    private String translated(DoctorLine line, MessageKey key, List<Object> arguments) {
+        boolean unknown = forReport && !line.ownWords() && !LocaleScope.call(locale, () -> messages.has(key));
+        return unknown ? plain(NOT_SHOWN) : plain(key, arguments);
+    }
+
     private Object argument(DoctorLine line, Object argument) {
         return switch (argument) {
-            case MessageKey key -> plain(key);
+            case MessageKey key -> translated(line, key, List.of());
+            case Harmless harmless when harmless.value() instanceof MessageKey key -> translated(line, key, List.of());
+            case Harmless harmless -> value(harmless.value());
             case PrivateText text when !forReport -> text.shown();
             case PrivateText text when text.inReport() != null -> text.inReport();
-            case PrivateText ignored -> plain(MessageKey.of("doctor.not-shown"));
-            case Integer number -> number;
-            case Long number -> number;
-            case Double number -> number;
-            case null, default -> forReport && !line.ownWords()
-                    ? plain(MessageKey.of("doctor.not-shown")) : String.valueOf(argument);
+            case PrivateText ignored -> plain(NOT_SHOWN);
+            case Words.Text text -> plain(text.key(), text.arguments().stream().map(part -> argument(line, part)).toList());
+            case Words.Name name -> messages.has(name.key()) ? plain(name.key()) : name.otherwise();
+            case Words.Many many -> many.parts().stream().map(part -> String.valueOf(argument(line, part))).collect(Collectors.joining(", "));
+            case null, default -> forReport && !line.ownWords() ? plain(NOT_SHOWN) : value(argument);
         };
+    }
+
+    /** Numbers stay numbers, everything else is text. */
+    private static Object value(Object argument) {
+        return argument instanceof Integer || argument instanceof Long || argument instanceof Double ? argument : String.valueOf(argument);
     }
 
     /** A text of the core itself, without its colours. */
@@ -99,6 +124,12 @@ final class DoctorTexts {
         String plain = PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(text))
                 .replaceAll("\\s+", " ").strip();
         return plain.length() > MAX_LENGTH ? plain.substring(0, MAX_LENGTH) + "..." : plain;
+    }
+
+    /** How long something is ago - in seconds only as long as there is no minute. */
+    static String ago(Instant when, Clock clock) {
+        Duration ago = Duration.between(when, clock.instant());
+        return DurationParser.format(ago.toMinutes() > 0 ? ago.truncatedTo(ChronoUnit.MINUTES) : ago);
     }
 
     /** Broken into lines a tooltip can show - the game itself never breaks one. */

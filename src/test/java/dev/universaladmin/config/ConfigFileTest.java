@@ -126,7 +126,9 @@ class ConfigFileTest {
 
         Files.writeString(path, BROKEN);
         assertThrows(ConfigFileException.class, file::reload);
-        assertTrue(file.problem().orElseThrow().contains("line 4"));
+        assertEquals(ConfigFile.Problem.Kind.MISTAKE, file.problem().orElseThrow().kind());
+        assertEquals(4, file.problem().orElseThrow().line());
+        assertTrue(file.problem().orElseThrow().message().contains("line 4"));
 
         Files.writeString(path, own);
         file.reload();

@@ -31,10 +31,19 @@ public final class HealthCheckRegistry {
         }
     }
 
+    private static final String RESERVED_NAMESPACE = Key.core("doctor").namespace();
+
     private final Map<Key, Entry> entries = new ConcurrentHashMap<>();
 
-    /** @throws IllegalStateException if there already is a check with this id */
+    /**
+     * @throws IllegalStateException    if there already is a check with this id
+     * @throws IllegalArgumentException for the namespace {@code core}: those are UniversalAdmin's own checks
+     */
     public void register(Entry entry) {
+        if (RESERVED_NAMESPACE.equals(entry.id().namespace())) {
+            throw new IllegalArgumentException("The health check " + entry.id() + " uses the reserved namespace '"
+                    + RESERVED_NAMESPACE + "' - use the one of your extension");
+        }
         if (entries.putIfAbsent(entry.id(), entry) != null) {
             throw new IllegalStateException("Health check already registered: " + entry.id());
         }

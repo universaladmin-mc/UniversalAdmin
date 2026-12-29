@@ -55,6 +55,11 @@ proxies:
 (BungeeCord: `settings.bungeecord: true` in `spigot.yml` instead.) Real IP
 addresses and UUIDs then reach the servers - IP bans need that.
 
+**With BungeeCord, close the ports of the Paper servers** for everybody but the
+proxy, in the firewall. In this mode a server believes whoever connects, so
+somebody who reaches it directly can join as any operator. Velocity has the
+secret for that. [`/admin doctor`](doctor.md) reminds you of it.
+
 ### 2. One database for all servers
 
 Every server's `plugins/UniversalAdmin/config.yml`:

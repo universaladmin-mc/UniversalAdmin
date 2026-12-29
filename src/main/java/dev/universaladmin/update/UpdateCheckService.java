@@ -10,6 +10,7 @@ import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -158,6 +159,19 @@ public final class UpdateCheckService {
     /** The version that waits in plugins/update/ for the next restart, per target name. */
     public Map<String, String> waitingForRestart() {
         return Map.copyOf(staged);
+    }
+
+    /** The newer version of every target that is known but was not downloaded, per target name. */
+    public Map<String, String> notDownloaded() {
+        Map<String, String> versions = new HashMap<>();
+        for (UpdateTarget target : targets.all()) {
+            GitHubRelease release = latestKnown.get(target.name());
+            if (release != null && SemanticVersion.isNewer(release.version(), target.currentVersion())
+                    && !release.version().equals(staged.get(target.name()))) {
+                versions.put(target.name(), release.version());
+            }
+        }
+        return versions;
     }
 
     /** The notice for every target with a newer release - for staff who join after the check. */

@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -42,12 +43,13 @@ class DoctorReportFileTest {
     /** Everything that must never leave the server, each in the place it could come from. */
     private static final List<String> SECRETS = List.of("db-host-secret", "33061", "db-name-secret", "db-user-secret", "db-pass-secret",
             "token-sensitive", "token-unmarked", "list-secret", "Herobrine", "203.0.113.7", "exception-secret", "static-init-secret",
-            "check-secret", "server-name-secret", "config-secret", "kick-secret");
+            "check-secret", "server-name-secret", "config-secret", "kick-secret", "sentence-secret", "123456789012345678", "4711");
 
     private static final SettingKey<String> TOKEN = SettingKey.of("example", "example.token");
     private static final SettingKey<String> FORGOTTEN = SettingKey.of("example", "example.webhook");
     private static final SettingKey<List<String>> NAMES = SettingKey.of("example", "example.names");
     private static final SettingKey<Integer> LIMIT = SettingKey.of("example", "example.limit");
+    private static final SettingKey<Long> OWNER = SettingKey.of("example", "example.owner-id");
 
     @TempDir
     Path folder;
@@ -82,6 +84,7 @@ class DoctorReportFileTest {
         registry.register(SettingDefinition.builder(FORGOTTEN, SettingTypes.STRING, "").build());
         registry.register(SettingDefinition.builder(NAMES, SettingTypes.STRING_LIST, List.of()).build());
         registry.register(SettingDefinition.builder(LIMIT, SettingTypes.INTEGER, 5).build());
+        registry.register(SettingDefinition.builder(OWNER, SettingTypes.LONG, 0L).build());
         YamlConfiguration config = new YamlConfiguration();
         config.loadFromString("""
                 general:
@@ -101,7 +104,10 @@ class DoctorReportFileTest {
                   token: token-sensitive
                   webhook: https://discord.com/api/webhooks/token-unmarked
                   names: [list-secret, Herobrine]
-                  limit: 12
+                  limit: 5
+                  owner-id: 123456789012345678
+                audit:
+                  retention-days: 36
                 """);
         Logger logger = Logger.getAnonymousLogger();
         logger.setUseParentHandlers(false);
@@ -119,19 +125,25 @@ class DoctorReportFileTest {
         messages.registerDefaults("en_US", Map.of("example.name", "Bot", "example.bot", "Cannot reach {0} as {1}"));
         DoctorReport doctor = new DoctorReport(List.of(
                 own("network", HealthResult.warn("doctor.network.silent", PrivateText.of("server-name-secret"), "2h")),
-                own("config", HealthResult.fail("doctor.config.broken", PrivateText.of("config-secret"))),
+                own("config", HealthResult.fail("doctor.config.ignored-database", "database.type", PrivateText.of("config-secret"))),
                 own("database", HealthResult.fail("doctor.database.error",
                         ErrorText.of(new SQLException("host db-host-secret is not allowed", "08001", 7)))),
                 own("audit", HealthResult.ok("doctor.audit.ok")),
                 new DoctorLine(Key.of("example", "bot"), MessageKey.of("example.name"),
-                        HealthResult.warn("example.bot", "203.0.113.7", "check-secret"), false)));
+                        HealthResult.warn("example.bot", "203.0.113.7", "check-secret"), false),
+                new DoctorLine(Key.of("example", "web"), MessageKey.of("example.name"),
+                        HealthResult.fail("Login to 203.0.113.7 failed: sentence-secret"), false),
+                new DoctorLine(Key.of("example", "door"), MessageKey.of("sentence-secret"),
+                        HealthResult.fail("example.bot", 4711, HealthResult.harmless("2.0")), false)));
 
         return new DoctorReportFile(folder, messages).text(Instant.parse("2026-12-29T12:00:00.123Z"),
                 new DoctorReportFile.Versions("2.5.0", "Paper 1.21.11-130", "1.21.11", "21.0.9 (Eclipse Adoptium)", "Linux 6.8 amd64",
                         "MYSQL", false),
                 doctor, modules, failures,
                 List.of(new PluginFact("LuckPerms", "5.5.0", true, false), new PluginFact("Shop", "1.0", false, false)),
-                registry.all(), settings);
+                registry.all(),
+                registry.all().stream().map(definition -> definition.key().configPath()).filter(path -> !path.startsWith("example."))
+                        .collect(Collectors.toSet()), settings);
     }
 
     @Test
@@ -156,13 +168,17 @@ class DoctorReportFileTest {
                 "LuckPerms: 5.5.0", "Shop: 1.0 (not running)",
                 "general.language: de_DE", "database.type: mysql", "database.host: (not shown)", "database.port: (not shown)",
                 "database.password: (not shown)", "example.token: (not shown)", "example.webhook: (changed, not shown)",
-                "example.names: (changed, not shown)", "example.limit: 12", "audit.enabled: true",
+                "example.names: (changed, not shown)", "example.limit: (default)", "example.owner-id: (changed, not shown)",
+                "audit.retention-days: 36", "audit.enabled: true",
                 "commands.shortcuts.disabled: (default)")) {
             assertTrue(lines.contains(expected), () -> expected + " is missing in:\n" + String.join("\n", lines));
         }
         assertTrue(lines.stream().anyMatch(line -> line.contains("Look through it before you share it")));
         assertTrue(lines.stream().anyMatch(line -> line.startsWith("[Problem] Database: The database reports an error: SQLException 08001/7.")));
         assertTrue(lines.stream().anyMatch(line -> line.startsWith("[Hint] Bot: Cannot reach (not shown) as (not shown)")));
+        assertTrue(lines.contains("[Problem] Bot: (not shown)"), "a sentence instead of a key");
+        assertTrue(lines.contains("[Problem] (not shown): Cannot reach (not shown) as 2.0"));
+        assertTrue(lines.stream().anyMatch(line -> line.startsWith("[Problem] config.yml: The value of database.type cannot be used,")));
         assertTrue(lines.stream().anyMatch(line -> line.startsWith("  at dev.universaladmin.doctor.DoctorReportFileTest")));
     }
 

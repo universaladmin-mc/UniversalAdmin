@@ -13,7 +13,9 @@ import com.destroystokyo.paper.exception.ServerInternalException;
 import com.destroystokyo.paper.exception.ServerPluginEnableDisableException;
 import dev.universaladmin.health.HealthResult;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import org.bukkit.command.Command;
@@ -75,13 +77,54 @@ class PluginErrorsTest {
         assertTrue(errors.counts().isEmpty());
     }
 
+    /** One error at night is no yellow line for the weeks until the next restart. */
+    @Test
+    void afterADayAnErrorIsForgotten() {
+        MovingClock clock = new MovingClock();
+        PluginErrors counted = new PluginErrors(clock);
+        ServerExceptionEvent event = mock(ServerExceptionEvent.class);
+        ServerException error = new ServerPluginEnableDisableException(new NullPointerException(), plugin("Shop"));
+        when(event.getException()).thenReturn(error);
+        counted.onException(event);
+        clock.now = NOW.plus(Duration.ofHours(10));
+        counted.onException(event);
+        assertEquals(2, counted.counts().getFirst().errors());
+
+        clock.now = NOW.plus(Duration.ofHours(24));
+        assertEquals(1, counted.counts().getFirst().errors(), "the first one is a day old");
+        assertEquals(NOW.plus(Duration.ofHours(10)), counted.counts().getFirst().when());
+
+        clock.now = NOW.plus(Duration.ofHours(34));
+        assertEquals(List.of(), counted.counts());
+    }
+
+    private static final class MovingClock extends Clock {
+
+        private Instant now = NOW;
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+    }
+
     @Test
     void theCheckListsTheWorstPluginsAndSaysHowManyMoreThereAre() throws Exception {
         for (int i = 1; i <= 10; i++) {
             thrownBy("Plugin" + i, new IllegalStateException());
         }
         thrownBy("Plugin10", new IllegalStateException());
-        ServerFacts facts = new ServerFacts(true, 0, List.of());
+        ServerFacts facts = new ServerFacts(true, "", 0, List.of());
 
         List<HealthResult> lines = new PluginCheck(() -> facts, errors, Clock.fixed(NOW.plusSeconds(150), ZoneOffset.UTC)).run();
 

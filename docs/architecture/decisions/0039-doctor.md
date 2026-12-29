@@ -25,12 +25,23 @@ broken: the database hangs, an extension throws. It must work then.
   report show the same, each in its language.
 - **Extensions register checks** with `ModuleContext#registerHealthCheck`.
   The `HealthCheckRegistry` behind it is a service, not a method of
-  `UniversalAdmin`. A check is a plain blocking method that may throw.
+  `UniversalAdmin`. A check is a plain blocking method that may throw, and
+  `null` means that it does not concern this server. The namespace `core` is
+  refused, and whether a line is the core's own depends on where the check
+  comes from, never on its id.
+- **`HealthResult` is a class with factory methods,** not a record. A record
+  cannot get another component without breaking every extension, and a wither
+  or another factory can still be added to this one.
 - **Every check has its own daemon thread and five seconds.** Not the
   `TaskScheduler`: closing it waits for its work, so a check that hangs would
   hold up the stop of the server. Its virtual threads also share a few carrier
   threads, and one that spins would take one away from the database calls.
-  After the limit the thread is interrupted and the line says so.
+  After the limit the thread is interrupted and the line says so. When the
+  server stops, `DoctorService#close` ends every wait at once.
+- **An interrupt closes files.** A thread that is interrupted while it uses a
+  `FileChannel` closes the channel for everybody, and with it an embedded
+  database such as H2. SQLite and the MySQL driver do not work like that. The
+  Javadoc of `HealthCheck` warns the authors of extensions.
 - **A check that is still running is not started again.** Whoever opens the
   page while a check runs waits for the same answer. One that hangs for good
   costs one thread, however often somebody looks.
@@ -38,15 +49,36 @@ broken: the database hangs, an extension throws. It must work then.
   errors such as `NoClassDefFoundError`, and a text or an argument that cannot
   be shown.
 - **The report is built from a list of what may be in it.** Settings appear
-  with their value only if their type is closed: a switch, a number, a
-  duration, an enum. Free text appears as "default" or "changed". Marking a
-  setting as sensitive is not enough, because an extension can forget it.
-  Exceptions appear as class and position, not with their message.
+  with their value only if their type is closed: a switch, a duration, an enum,
+  and a number if the setting is in the bundled `config.yml`. Free text and the
+  numbers of extensions, which can be the id of an account, appear as "default"
+  or "changed". Marking a setting as sensitive is not enough, because an
+  extension can forget it. Exceptions appear as class and position, not with
+  their message.
 - **Arguments of an extension's check stay out of the report** unless they are
-  numbers or translated texts. The core marks its own private ones
-  (`PrivateText`), such as the names of servers.
+  translated texts or marked with `HealthResult.harmless`. A key without a
+  translation stays out, too, because `HealthResult.fail` takes any text, a
+  whole sentence included. The core marks its own private ones (`PrivateText`),
+  such as the names of servers.
 - **Errors of plugins come from Paper's `ServerExceptionEvent`,** which names
-  the plugin. The log is not read.
+  the plugin. The log is not read. They count for 24 hours: a line that stays
+  yellow for weeks because of one bad night is not read any more.
+- **The database has to show that it can keep something.** An answer to
+  `SELECT 1` also comes from a locked file, a full disk or an empty database.
+  So the check reads `schema_version`, which every installation has. In SQLite
+  it then inserts a row larger than a page and rolls it back, on the only
+  connection there is, so nobody can come in between. It waits one second for a
+  lock, less than the check has. On a database server an `UPDATE` that matches
+  no row is enough to be refused if the user may only read. The space on the
+  disk is tried separately, with a small file in the plugin folder, because
+  SQLite would only notice at the commit that never comes.
+- **`DefaultAuditService` remembers the last entry that could not be saved,**
+  until one can be saved again. That is the most frequent write, and the only
+  sign that a database server ran full.
+- **Green says only what this server knows.** Whether a proxy checks accounts
+  is in the config of the proxy, so no line claims it. BungeeCord mode is
+  yellow: the server believes the name of everybody who reaches its port, and
+  it cannot see the firewall in front of it.
 - `ModuleManager` keeps why a module failed (`ModuleFailure`).
 
 ## Consequences
@@ -57,10 +89,19 @@ broken: the database hangs, an extension throws. It must work then.
 - The report sometimes hides something harmless, such as an address in a
   setting that would explain the problem. The owner can add it.
 - Errors that a plugin catches itself are not counted. Neither are errors from
-  before UniversalAdmin was enabled.
+  before UniversalAdmin was enabled, and errors in commands, typed by a player
+  or in the console: those Paper only writes into the log (tried with 1.21.11).
+  The event exists for commands that another plugin dispatches. The green line
+  says so.
+- What the database check does not see: a single damaged or missing table, and
+  a full disk of a database server until an audit entry fails.
 - Listeners of extension modules are registered in the name of UniversalAdmin,
   so their errors count as its own.
-- Free space is what the disk reports. Quotas of a host are not visible.
+- Free space is what the disk reports. The quota of a host is only noticed once
+  it is used up and nothing can be written any more.
+- A network server without `network.server-name` has a provisional name until
+  the first player joins. Until then it leaves out servers that went silent
+  before it started, because one of them may be itself before a crash.
 
 ## Alternatives
 

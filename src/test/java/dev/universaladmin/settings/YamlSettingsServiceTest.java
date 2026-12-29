@@ -64,6 +64,27 @@ class YamlSettingsServiceTest {
         assertTrue(result.validationErrors().get(0).contains("page-size"));
     }
 
+    /** What /admin doctor lists: the warning in the log is long gone by the time somebody wonders. */
+    @Test
+    void valuesThatCannotBeUsedAreKnownWithWhatAppliesInstead() {
+        AtomicReference<YamlConfiguration> current = new AtomicReference<>(configOf("gui:\n  page-size: 30\n"));
+        SettingRegistry registry = registryWithDefaults();
+        SettingKey<Integer> port = SettingKey.of("core", "database.port");
+        SettingKey<Integer> pin = SettingKey.of("example", "example.pin");
+        registry.register(SettingDefinition.builder(port, SettingTypes.INTEGER, 3306).requiresRestart(true).build());
+        registry.register(SettingDefinition.builder(pin, SettingTypes.INTEGER, 1234).sensitive(true).build());
+        YamlSettingsService service = new YamlSettingsService(registry, current::get, Logger.getLogger("test"));
+        assertEquals(List.of(), service.unusableValues());
+
+        current.set(configOf("database:\n  port: 3307\n"));
+        service = new YamlSettingsService(registry, current::get, Logger.getLogger("test"));
+        current.set(configOf("gui:\n  page-size: 99\ndatabase:\n  port: many\nexample:\n  pin: secret\n"));
+        service.reload();
+
+        assertEquals(List.of("gui.page-size 45 45", "database.port 3307 3306", "example.pin null null"), service.unusableValues().stream()
+                .map(value -> value.definition().key().configPath() + " " + value.used() + " " + value.next()).toList());
+    }
+
     @Test
     void fallsBackToDefaultWhenTheValueFailsItsValidator() {
         AtomicReference<YamlConfiguration> current = new AtomicReference<>(configOf(""));

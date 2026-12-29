@@ -122,7 +122,8 @@ public record ModuleContext(ModuleId moduleId, UniversalAdmin platform, Logger l
      *
      * @param id   unique within this module's namespace, e.g. {@code bot}
      * @param name what it looks at, in one or two words, e.g. "Discord bot"
-     * @throws IllegalStateException if this namespace already has a check with this id
+     * @throws IllegalStateException    if this namespace already has a check with this id
+     * @throws IllegalArgumentException for a module of UniversalAdmin itself, whose checks are built in
      * @since 2.5
      */
     public void registerHealthCheck(String id, MessageKey name, HealthCheck check) {

@@ -213,9 +213,22 @@ public final class DefaultNetworkService implements NetworkService {
         return enabled;
     }
 
-    /** Whether this server is set up for a proxy in front of it, with or without network mode - see {@link ProxyChannel}. */
-    public boolean behindProxy() {
-        return proxy.behindProxy();
+    /** How this server is set up for a proxy in front of it, with or without network mode. */
+    public ProxySetup proxySetup() {
+        return proxy.setup();
+    }
+
+    /**
+     * Whether {@link #serverName()} is the name the other servers know this
+     * one by. Without {@code network.server-name} it is a provisional one
+     * from the start until a player joins and the proxy can be asked.
+     */
+    public boolean nameConfirmed() {
+        return nameConfirmed;
+    }
+
+    public Instant startedAt() {
+        return startedAt;
     }
 
     @Override

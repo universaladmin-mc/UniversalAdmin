@@ -29,8 +29,9 @@ import java.util.Set;
  * {@code doctor-report.txt}: what somebody who is asked for help wants to know
  * about the server. Put together from a list of what may be in it - versions,
  * modules, plugins, the doctor's lines and settings that are a switch, a
- * number, a duration or one of a few words. Free text of any origin stays
- * out, because a token, an address or a player's name can be in there.
+ * duration, one of a few words or - of UniversalAdmin itself - a number. Free
+ * text of any origin stays out, because a token, an address or a player's name
+ * can be in there, and so do the numbers of extensions: an account has one.
  */
 final class DoctorReportFile {
 
@@ -68,8 +69,9 @@ final class DoctorReportFile {
         return file;
     }
 
+    /** @param ownSettings the paths of the settings that are UniversalAdmin's own */
     String text(Instant now, Versions versions, DoctorReport report, ModuleRegistry modules, Map<ModuleId, ModuleFailure> failures,
-            List<PluginFact> plugins, Collection<SettingDefinition<?>> definitions, SettingsService settings) {
+            List<PluginFact> plugins, Collection<SettingDefinition<?>> definitions, Set<String> ownSettings, SettingsService settings) {
         StringBuilder out = new StringBuilder();
         out.append("UniversalAdmin doctor report, ").append(now.truncatedTo(ChronoUnit.SECONDS)).append("\n\n");
         out.append("This file is only on your server, nothing was uploaded. Look through it before you share it.\n");
@@ -102,7 +104,8 @@ final class DoctorReportFile {
 
         section(out, "Settings");
         definitions.stream().sorted(Comparator.comparing(definition -> definition.key().configPath()))
-                .forEach(definition -> entry(out, definition.key().configPath(), value(definition, settings)));
+                .forEach(definition -> entry(out, definition.key().configPath(),
+                        value(definition, ownSettings.contains(definition.key().configPath()), settings)));
         return out.toString();
     }
 
@@ -116,7 +119,7 @@ final class DoctorReportFile {
             out.append("  needs ").append(failure.missing().stream().map(ModuleId::toString).sorted().toList()).append('\n');
             return;
         }
-        LinkageError missing = ErrorText.otherVersion(failure.error()).orElse(null);
+        LinkageError missing = ErrorText.notFound(failure.error()).orElse(null);
         Throwable shown = missing != null ? missing : ErrorText.cause(failure.error());
         out.append("  ").append(ErrorText.of(shown).inReport());
         if (missing != null) {
@@ -127,12 +130,12 @@ final class DoctorReportFile {
                 .forEach(frame -> out.append("  at ").append(frame).append('\n'));
     }
 
-    private static <T> String value(SettingDefinition<T> definition, SettingsService settings) {
+    private static <T> String value(SettingDefinition<T> definition, boolean own, SettingsService settings) {
         if (definition.sensitive() || WITHHELD.contains(definition.key().configPath())) {
             return NOT_SHOWN;
         }
         T value = settings.get(definition.key());
-        boolean harmless = value instanceof Boolean || value instanceof Number || value instanceof Duration || value instanceof Enum<?>;
+        boolean harmless = value instanceof Boolean || value instanceof Duration || value instanceof Enum<?> || own && value instanceof Number;
         if (harmless || definition.key().equals(CoreSettings.LANGUAGE)) {
             return definition.type().format(value);
         }

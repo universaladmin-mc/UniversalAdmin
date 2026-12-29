@@ -28,6 +28,7 @@ import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.core.UniversalAdmin;
 import dev.universaladmin.core.UniversalAdminProvider;
 import dev.universaladmin.doctor.DoctorBootstrap;
+import dev.universaladmin.doctor.DoctorService;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiListener;
 import dev.universaladmin.gui.GuiObjections;
@@ -102,6 +103,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -165,6 +167,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
     private TaskScheduler scheduler;
     private JdbcStorageService storage;
     private ModuleManager moduleManager;
+    private final List<DoctorBootstrap.SwitchedOff> switchedOffModules = new ArrayList<>();
+    private DoctorService doctor;
     private UniversalAdmin platform;
     private DefaultExtensionManager extensions;
     private BukkitPermissionSync permissionSync;
@@ -251,6 +255,9 @@ public final class UniversalAdminPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (doctor != null) {
+            doctor.close();
+        }
         if (guiListener != null) {
             guiListener.closeAll(getServer().getOnlinePlayers());
         }
@@ -319,7 +326,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
 
         SettingRegistry settingRegistry = new SettingRegistry();
         CoreSettings.registerAll(settingRegistry);
-        SettingsService settingsService = new YamlSettingsService(settingRegistry, configFile, getLogger());
+        YamlSettingsService settingsService = new YamlSettingsService(settingRegistry, configFile, getLogger());
 
         scheduler = new PaperTaskScheduler(this);
         DatabaseConfig databaseConfig = CoreSettings.readDatabaseConfig(settingsService);
@@ -348,7 +355,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         extensions = new DefaultExtensionManager(moduleRegistry, storage.migrations(), permissionSync, updateTargets, getLogger());
         network = createNetwork(settingsService, services);
         DefaultNetworkService networkService = network;
-        AuditService auditService = new DefaultAuditService(new JdbcAuditEventRepository(storage.dataSource(), scheduler),
+        DefaultAuditService auditService = new DefaultAuditService(new JdbcAuditEventRepository(storage.dataSource(), scheduler),
                 settingsService, () -> networkService.enabled() ? networkService.serverName() : null, scheduler::runAsync);
         ActionExecutor actionExecutor = new ActionExecutor(actions, auditService, getLogger());
         MessageService messages = new YamlLocaleMessageService(
@@ -411,10 +418,11 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         guiPages.register(new MainMenuPage(guiFramework, messages, moduleRegistry, guiPages, platform.statusToggles(),
                 services, platform.network()));
         registerCoreCommands(platform);
-        DoctorBootstrap.install(platform, new DoctorBootstrap.Sources(configFile, network,
-                new JdbcNetworkRepository(storage.dataSource(), scheduler),
-                () -> moduleManager == null ? Map.of() : moduleManager.failures(),
-                () -> updateChecks == null ? Map.of() : updateChecks.service().waitingForRestart()));
+        doctor = DoctorBootstrap.install(platform, new DoctorBootstrap.Sources(configFile, settingsService::unusableValues,
+                auditService::failedSave, network, new JdbcNetworkRepository(storage.dataSource(), scheduler),
+                () -> moduleManager == null ? Map.of() : moduleManager.failures(), () -> List.copyOf(switchedOffModules),
+                () -> updateChecks == null ? Map.of() : updateChecks.service().waitingForRestart(),
+                () -> updateChecks == null ? Map.of() : updateChecks.service().notDownloaded()));
 
         return platform;
     }
@@ -469,6 +477,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         // network menu and commands. Off: nothing to show.
         if (network.enabled()) {
             moduleManager.register(new NetworkModule());
+        } else if (!settings.get(CoreSettings.NETWORK_ENABLED)) {
+            switchedOff(new NetworkModule(), CoreSettings.NETWORK_ENABLED);
         }
     }
 
@@ -478,9 +488,14 @@ public final class UniversalAdminPlugin extends JavaPlugin {
             moduleManager.register(factory.get());
         } else {
             getLogger().info(() -> "Module disabled via config (" + toggle.configPath() + "): skipping.");
+            switchedOff(factory.get(), toggle);
         }
     }
 
+    /** Only its name is asked for: an extension may need it, and the doctor says then where to switch it on. */
+    private void switchedOff(Module module, SettingKey<Boolean> toggle) {
+        switchedOffModules.add(new DoctorBootstrap.SwitchedOff(module.descriptor(), toggle.configPath()));
+    }
 
     /**
      * Wires {@code /admin} (plugin.yml) to the dispatcher and registers the

@@ -19,13 +19,22 @@ import java.util.stream.Collectors;
  * @param requested whether {@code network.enabled} is set
  * @param running   whether network mode really runs - it needs a shared database
  */
-record NetworkCheck(boolean requested, boolean running, Supplier<String> ownName, NetworkRepository repository, Clock clock)
+record NetworkCheck(boolean requested, boolean running, Supplier<Own> own, NetworkRepository repository, Clock clock)
         implements DoctorCheck.Body {
+
+    /**
+     * This server itself.
+     *
+     * @param nameConfirmed {@code false} while it only has a provisional name: after a crash its entry
+     *                      from before is still in the table then, under the real one
+     */
+    record Own(String name, boolean nameConfirmed, Instant startedAt) {
+    }
 
     /** A server reports every five seconds. */
     private static final Duration SILENT = Duration.ofSeconds(30);
     /** After that it is one that was taken out, not one that broke down. A server that stops properly leaves the table at once. */
-    private static final Duration GONE = Duration.ofDays(7);
+    private static final Duration GONE = Duration.ofDays(1);
     private static final Duration CLOCKS_APART = Duration.ofSeconds(5);
 
     @Override
@@ -40,11 +49,14 @@ record NetworkCheck(boolean requested, boolean running, Supplier<String> ownName
         Duration offset = repository.clockOffset().get();
         Instant now = clock.instant().plus(offset);
         List<ServerRow> servers = repository.servers().get();
+        Own self = own.get();
+        Instant ownStart = self.startedAt().plus(offset);
 
         List<HealthResult> lines = new ArrayList<>();
         for (ServerRow server : servers) {
             Duration silent = Duration.between(server.lastSeen(), now);
-            if (!server.name().equals(ownName.get()) && silent.compareTo(SILENT) > 0 && silent.compareTo(GONE) < 0) {
+            boolean maybeThisOne = server.name().equals(self.name()) || !self.nameConfirmed() && server.lastSeen().isBefore(ownStart);
+            if (!maybeThisOne && silent.compareTo(SILENT) > 0 && silent.compareTo(GONE) < 0) {
                 lines.add(HealthResult.warn("doctor.network.silent", PrivateText.of(server.name()), DurationParser.format(coarse(silent))));
             }
         }

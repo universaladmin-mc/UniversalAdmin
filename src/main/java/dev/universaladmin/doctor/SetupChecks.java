@@ -1,9 +1,11 @@
 package dev.universaladmin.doctor;
 
-import dev.universaladmin.doctor.ServerFacts.PluginFact;
 import dev.universaladmin.health.HealthResult;
+import dev.universaladmin.network.ProxySetup;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /** The checks that are one look at how the server is set up. */
@@ -11,39 +13,81 @@ final class SetupChecks {
 
     private static final List<String> PERMISSION_PLUGINS = List.of("LuckPerms", "UltraPermissions", "PowerRanks", "GroupManager",
             "PermissionsEx", "bPermissions", "zPermissions", "PermissionsPlus", "Privileges");
+    /** Plugins that ask players of an offline-mode server for a password. */
+    private static final List<String> LOGIN_PLUGINS = List.of("AuthMe", "nLogin", "LoginSecurity", "OpeNLogin", "LibreLogin",
+            "UserLogin", "xAuth", "CrazyLogin");
+    /** Lets nobody in who does not bring the token of the proxy. */
+    private static final List<String> BUNGEE_GUARD = List.of("BungeeGuard");
+    /** From here on it is a team, and somebody in it does not need to be allowed everything. */
+    private static final int MANY_OPERATORS = 5;
 
     private SetupChecks() {
     }
 
-    /** Without the account check of the server or of a proxy anybody can join under the name of an operator. */
-    static List<HealthResult> login(ServerFacts facts, boolean behindProxy) {
+    /**
+     * Whether somebody can join under the name of an operator. Behind a proxy
+     * this server can only tell whether players have to come through it, not
+     * whether the proxy checks their accounts.
+     */
+    static List<HealthResult> login(ServerFacts facts, ProxySetup proxy) {
+        boolean velocity = proxy.velocity() && proxy.velocitySecret();
         if (facts.onlineMode()) {
-            return List.of(HealthResult.ok("doctor.login.ok"));
+            // The server asks for the account before it talks to the proxy, and only the player could answer.
+            return List.of(velocity || proxy.bungeeCord()
+                    ? HealthResult.fail("doctor.login.proxy-locked-out") : HealthResult.ok("doctor.login.ok"));
         }
-        return List.of(behindProxy ? HealthResult.ok("doctor.login.ok-proxy") : HealthResult.fail("doctor.login.offline"));
+        if (velocity) {
+            return List.of(HealthResult.ok("doctor.login.velocity"));
+        }
+        if (proxy.velocity()) {
+            return List.of(HealthResult.fail("doctor.login.no-secret"));
+        }
+        Optional<String> loginPlugin = facts.running(LOGIN_PLUGINS);
+        if (loginPlugin.isPresent()) {
+            return List.of(HealthResult.ok("doctor.login.plugin", loginPlugin.get()));
+        }
+        return List.of(proxy.bungeeCord() ? bungeeCord(facts) : HealthResult.fail("doctor.login.offline"));
     }
 
-    /** @param waiting the downloaded version per plugin */
-    static List<HealthResult> update(Map<String, String> waiting) {
-        if (waiting.isEmpty()) {
-            return List.of(HealthResult.ok("doctor.update.ok"));
+    /** In this mode the server believes the name anybody sends who can reach its port. */
+    private static HealthResult bungeeCord(ServerFacts facts) {
+        if (facts.running(BUNGEE_GUARD).isPresent()) {
+            return HealthResult.ok("doctor.login.bungee-guard");
         }
-        return List.of(HealthResult.warn("doctor.update.restart", waiting.entrySet().stream()
-                .map(update -> update.getKey() + " " + update.getValue()).sorted().collect(Collectors.joining(", "))));
+        return facts.onlyLocal() ? HealthResult.ok("doctor.login.bungee-local") : HealthResult.warn("doctor.login.bungee");
+    }
+
+    /**
+     * @param waiting   the downloaded version per plugin
+     * @param available the newer version per plugin that is not downloaded
+     */
+    static List<HealthResult> update(Map<String, String> waiting, Map<String, String> available) {
+        List<HealthResult> lines = new ArrayList<>();
+        if (!waiting.isEmpty()) {
+            lines.add(HealthResult.warn("doctor.update.restart", listed(waiting)));
+        }
+        if (!available.isEmpty()) {
+            lines.add(HealthResult.warn("doctor.update.available", listed(available)));
+        }
+        return lines.isEmpty() ? List.of(HealthResult.ok("doctor.update.ok")) : lines;
+    }
+
+    private static String listed(Map<String, String> versions) {
+        return versions.entrySet().stream().map(update -> update.getKey() + " " + update.getValue()).sorted()
+                .collect(Collectors.joining(", "));
     }
 
     static List<HealthResult> audit(boolean enabled) {
         return List.of(enabled ? HealthResult.ok("doctor.audit.ok") : HealthResult.warn("doctor.audit.off"));
     }
 
-    /** Only a hint, and only for a team: who runs a server alone needs no ranks. */
+    /** Only a hint, and only for a bigger team: a few friends who trust each other are no mistake. */
     static List<HealthResult> permissions(ServerFacts facts) {
-        List<String> running = facts.plugins().stream().filter(PluginFact::running).map(PluginFact::name)
-                .filter(PERMISSION_PLUGINS::contains).toList();
-        if (!running.isEmpty()) {
-            return List.of(HealthResult.ok("doctor.permissions.ok", running.getFirst(), facts.operators()));
+        Optional<String> plugin = facts.running(PERMISSION_PLUGINS);
+        if (plugin.isPresent()) {
+            return List.of(HealthResult.ok("doctor.permissions.ok", plugin.get(), facts.operators()));
         }
-        return List.of(facts.operators() > 1
+        return List.of(facts.operators() >= MANY_OPERATORS
                 ? HealthResult.warn("doctor.permissions.only-operators", facts.operators())
                 : HealthResult.ok("doctor.permissions.not-needed", facts.operators()));
     }

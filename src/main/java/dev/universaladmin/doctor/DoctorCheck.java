@@ -34,9 +34,9 @@ public record DoctorCheck(Key id, MessageKey name, Body body, HealthResult unans
         return new DoctorCheck(entry.id(), entry.name(), new Registered(entry), null);
     }
 
-    /** Whether it is UniversalAdmin's own - an extension's module cannot have this namespace. */
+    /** Whether it is UniversalAdmin's own, whatever a registered one calls itself. */
     boolean builtIn() {
-        return Key.core(id.name()).equals(id);
+        return !(body instanceof Registered);
     }
 
     /** A record, so that the same registration is equal to itself in the next run. */
@@ -44,7 +44,8 @@ public record DoctorCheck(Key id, MessageKey name, Body body, HealthResult unans
 
         @Override
         public List<HealthResult> run() throws Exception {
-            return List.of(entry.check().run());
+            HealthResult result = entry.check().run();
+            return result == null ? List.of() : List.of(result);
         }
     }
 }

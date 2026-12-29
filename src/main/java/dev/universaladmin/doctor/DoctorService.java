@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -27,7 +28,7 @@ import java.util.logging.Logger;
  * threads busy the database calls need (see ADR 0039). A check that is still
  * running from the last time is not started again.
  */
-public final class DoctorService {
+public final class DoctorService implements AutoCloseable {
 
     public static final Duration TIME_LIMIT = Duration.ofSeconds(5);
 
@@ -37,6 +38,7 @@ public final class DoctorService {
     private final Map<Key, Attempt> running = new ConcurrentHashMap<>();
     /** Checks whose failure is in the log already - the page is opened again and again while somebody looks for a fault. */
     private final Set<Key> logged = ConcurrentHashMap.newKeySet();
+    private volatile boolean closed;
 
     /** @param checks what to look at, asked at every run - extensions come and go */
     public DoctorService(Supplier<List<DoctorCheck>> checks, Duration limit, Logger logger) {
@@ -60,8 +62,22 @@ public final class DoctorService {
         Attempt current = running.merge(check.id(), fresh, (old, next) -> old.check.equals(next.check) ? old : next);
         if (current == fresh) {
             fresh.thread.start();
+            if (closed) {
+                fresh.end(); // close() may have been through already
+            }
         }
         return current;
+    }
+
+    /**
+     * When the server stops: whoever waits for a check gets the answer that
+     * there is none, right away. Otherwise one that hangs would hold up the
+     * {@code TaskScheduler}, which waits for the work it was given.
+     */
+    @Override
+    public void close() {
+        closed = true;
+        running.values().forEach(Attempt::end);
     }
 
     private List<DoctorLine> answer(Attempt attempt) {
@@ -86,6 +102,8 @@ public final class DoctorService {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return failed(check, HealthResult.warn("doctor.no-answer", limit.toSeconds()));
+        } catch (CancellationException e) {
+            return failed(check, HealthResult.warn("doctor.no-answer", limit.toSeconds())); // the server stops
         } catch (ExecutionException e) {
             if (logged.add(check.id())) {
                 logger.log(Level.WARNING, "Doctor: the check " + check.id() + " failed.", e.getCause());
@@ -110,6 +128,11 @@ public final class DoctorService {
             this.check = check;
             this.deadline = deadline;
             this.thread = Thread.ofPlatform().daemon().name("UniversalAdmin doctor - " + check.id()).unstarted(this::run);
+        }
+
+        private void end() {
+            answer.cancel(false);
+            thread.interrupt();
         }
 
         private void run() {

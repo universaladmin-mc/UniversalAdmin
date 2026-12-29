@@ -1,6 +1,8 @@
 package dev.universaladmin.doctor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.core.id.Key;
@@ -256,12 +258,53 @@ class DoctorServiceTest {
     void whatAnExtensionPassesIsNotTakenForOurOwnWords() {
         HealthCheckRegistry registry = new HealthCheckRegistry();
         registry.register(entry(Key.of("example", "bot"), () -> HealthResult.warn("example.bot", "token")));
-        registry.register(entry(Key.core("whitelist-file"), () -> HealthResult.warn("whitelist.file", "whitelist.json")));
-        DoctorService service = new DoctorService(() -> registry.all().stream().map(DoctorCheck::of).toList(), PATIENT, logger());
+        List<DoctorCheck> all = new ArrayList<>(registry.all().stream().map(DoctorCheck::of).toList());
+        all.add(DoctorCheck.core("disk", () -> List.of(HealthResult.warn("doctor.disk.low"))));
 
-        List<DoctorLine> lines = service.examine().lines();
+        List<DoctorLine> lines = new DoctorService(() -> all, PATIENT, logger()).examine().lines();
 
-        assertEquals(List.of(true, false), lines.stream().map(DoctorLine::ownWords).toList());
+        assertEquals(List.of(false, true), lines.stream().map(DoctorLine::ownWords).toList());
+        assertFalse(DoctorCheck.of(entry(Key.core("disk"), () -> null)).builtIn(), "what counts is who made it, not what it calls itself");
+    }
+
+    /** Whatever is in our lines may be in the report, so nobody else can put one there. */
+    @Test
+    void theNamespaceOfUniversalAdminIsTaken() {
+        HealthCheckRegistry registry = new HealthCheckRegistry();
+        HealthCheckRegistry.Entry entry = entry(Key.core("disk"), () -> HealthResult.ok("example.bot"));
+
+        assertThrows(IllegalArgumentException.class, () -> registry.register(entry));
+        assertTrue(registry.all().isEmpty());
+    }
+
+    @Test
+    void aCheckThatDoesNotConcernThisServerHasNoLine() {
+        HealthCheckRegistry registry = new HealthCheckRegistry();
+        registry.register(entry(Key.of("example", "bot"), () -> null));
+        registry.register(entry(Key.of("example", "web"), () -> HealthResult.ok("fine")));
+
+        assertEquals(List.of("web fine"),
+                summary(new DoctorService(() -> registry.all().stream().map(DoctorCheck::of).toList(), PATIENT, logger()).examine()));
+        assertEquals(List.of(), log);
+    }
+
+    /** Somebody looks at the page while the server stops: that must not cost the five seconds. */
+    @Test
+    void whenTheServerStopsNobodyWaitsAnyLonger() throws Exception {
+        CountDownLatch running = new CountDownLatch(1);
+        check("hanging", () -> {
+            running.countDown();
+            return hang();
+        });
+        CompletableFuture<DoctorReport> viewer = CompletableFuture.supplyAsync(doctor::examine);
+        running.await();
+
+        doctor.close();
+
+        assertEquals(List.of("hanging doctor.no-answer"), summary(viewer.get(PATIENT.toSeconds() / 2, TimeUnit.SECONDS)));
+        check("other", this::hang);
+        assertEquals(List.of("hanging doctor.no-answer", "other doctor.no-answer"),
+                summary(CompletableFuture.supplyAsync(doctor::examine).get(PATIENT.toSeconds() / 2, TimeUnit.SECONDS)), "nor for a new one");
     }
 
     private static HealthCheckRegistry.Entry entry(Key id, HealthCheck check) {

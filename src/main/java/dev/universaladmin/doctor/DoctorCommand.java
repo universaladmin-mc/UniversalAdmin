@@ -9,6 +9,8 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.permission.PermissionNode;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.bukkit.Bukkit;
+import org.bukkit.command.RemoteConsoleCommandSender;
 
 /**
  * {@code /admin doctor} - what is wrong with this server: the menu page for a
@@ -53,13 +55,29 @@ final class DoctorCommand implements AdminCommand {
     @Override
     public void execute(CommandInvocation invocation) {
         if (invocation.arg(0).isEmpty()) {
-            invocation.player().ifPresentOrElse(page::open,
-                    () -> invocation.<Void, DoctorReport>run(DoctorActions.RUN, null, report -> print(invocation, report)));
+            invocation.player().ifPresentOrElse(page::open, () -> {
+                CommandInvocation reader = reader(invocation);
+                reader.<Void, DoctorReport>run(DoctorActions.RUN, null, report -> print(reader, report));
+            });
         } else if (invocation.argCount() == 1 && invocation.arg(0).get().equalsIgnoreCase(REPORT)) {
-            invocation.run(DoctorActions.REPORT, null);
+            reader(invocation).run(DoctorActions.REPORT, null);
         } else {
             invocation.usage(this);
         }
+    }
+
+    /**
+     * Who gets to read the result. A remote console (RCON) hangs up as soon as
+     * the command has returned, long before the checks are done: it is told
+     * where to look, and the console prints the rest into the log.
+     */
+    private static CommandInvocation reader(CommandInvocation invocation) {
+        if (!(invocation.sender() instanceof RemoteConsoleCommandSender)) {
+            return invocation;
+        }
+        invocation.reply("command.doctor.in-log");
+        return new CommandInvocation(Bukkit.getConsoleSender(), invocation.actor(), invocation.label(), invocation.args(),
+                invocation.environment());
     }
 
     private static void print(CommandInvocation invocation, DoctorReport report) {
