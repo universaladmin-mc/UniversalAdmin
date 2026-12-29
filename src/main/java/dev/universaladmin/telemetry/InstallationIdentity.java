@@ -5,8 +5,9 @@ import java.util.HexFormat;
 import java.util.Objects;
 
 /**
- * The random identifier for <b>one UniversalAdmin installation</b> - the only
- * identifying value telemetry ever transmits (see docs/user/telemetry.md).
+ * The random identifier for <b>one installation</b> of UniversalAdmin or of one
+ * of its official extensions - the only identifying value telemetry ever
+ * transmits (see docs/user/telemetry.md).
  *
  * <p>Deliberately <b>not</b> derived from anything: not the machine, not a MAC
  * address, not an IP, not the server address or port, not a hostname, not a
@@ -33,7 +34,7 @@ public record InstallationIdentity(String value) {
         }
     }
 
-    /** A fresh, cryptographically random identity. Called once per installation, never per restart. */
+    /** A fresh, cryptographically random identity. Called once per installed plugin, never per restart. */
     public static InstallationIdentity generate() {
         byte[] bytes = new byte[LENGTH_BYTES];
         RANDOM.nextBytes(bytes);

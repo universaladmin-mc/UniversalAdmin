@@ -35,7 +35,8 @@ permission listed is checked by the action itself, not just by the command.
 | `/admin alerts <alert> [on\|off]` | - | `universaladmin.menu.open` | Switches one, e.g. `/admin alerts reports off` |
 | `/admin ranks` | - | `universaladmin.ranks.view` | Who has which [staff rank](team.md), since when, and how to give one |
 | `/admin ranks forget <player>` | - | `universaladmin.ranks.forget` | Remove somebody from that list who lost their rank while offline, or what other servers of the network still have written down about it |
-| `/admin update` | - | `universaladmin.update.apply` | Downloads the newest release of UniversalAdmin and every official extension; applied on the next restart |
+| `/admin update` | - | `universaladmin.update.apply` | Shows the installed and the newest version of UniversalAdmin and its extensions, with what is new. Installs nothing (see [Updating](installation.md#updating)) |
+| `/admin update confirm [plugin]` | - | `universaladmin.update.apply` | Downloads what the list showed, or only one plugin from it; applied on the next restart |
 | `/admin settings [list [section] \| get <path> \| set <path> <value> \| reset <path>]` | - | `universaladmin.settings.manage` | Settings GUI, or read/change settings from chat |
 
 ## Moderation

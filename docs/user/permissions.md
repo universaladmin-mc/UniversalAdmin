@@ -34,7 +34,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.doctor` | op | `/admin doctor` and its report file. Shows error messages and the names of servers and plugins, so give it to people who look after the server |
 | `universaladmin.reload` | op | `/admin reload` |
 | `universaladmin.update.notify` | op | Be told when a new version is out |
-| `universaladmin.update.apply` | op | `/admin update` |
+| `universaladmin.update.apply` | op | `/admin update`: see new versions and install them |
 | `universaladmin.settings.manage` | op | Settings GUI and `/admin settings` |
 | **Players** | | |
 | `universaladmin.players.view` | op | Player browser, profiles, `/admin info` |

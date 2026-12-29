@@ -1,25 +1,15 @@
 package dev.universaladmin.update;
 
 /**
- * What {@code /admin update} did for one plugin.
+ * What became of one plugin {@code /admin update confirm} was to install.
  *
- * @param name          the plugin - UniversalAdmin or an extension
- * @param updateApplied {@code false} means nothing was downloaded: it already runs the latest release, or {@code failure} says why not
- * @param version       the latest release's version, whether or not it was actually applied; the running version if the check failed
- * @param failure       why this plugin could not be checked or downloaded, {@code null} if it could
+ * @param name    the plugin - UniversalAdmin or an extension
+ * @param version the version that was to be installed
+ * @param problem why it was not, {@code null} if it is downloaded and waits for the restart
  */
-public record UpdateApplyResult(String name, boolean updateApplied, String version, String failure) {
+public record UpdateApplyResult(String name, String version, UpdateProblem problem) {
 
-    public UpdateApplyResult(String name, boolean updateApplied, String version) {
-        this(name, updateApplied, version, null);
-    }
-
-    /** This plugin could not be checked or downloaded - the others still were. */
-    public static UpdateApplyResult failed(String name, String currentVersion, String failure) {
-        return new UpdateApplyResult(name, false, currentVersion, failure);
-    }
-
-    public boolean failed() {
-        return failure != null;
+    public boolean applied() {
+        return problem == null;
     }
 }

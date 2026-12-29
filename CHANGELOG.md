@@ -7,6 +7,32 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+### Added
+
+- **Updates with a look first.** `/admin update` shows the installed and the newest
+  version of UniversalAdmin and of every extension, with a link to what is new, and
+  installs nothing yet. **[Install all]** or **[Only this one]** does, in the console
+  `/admin update confirm` or `/admin update confirm <plugin>`. There is a page for it,
+  too: `/admin` → Server → Updates. See [Updating](docs/user/installation.md#updating).
+- The list says beforehand what would go wrong: a new major version, an extension
+  that needs a newer UniversalAdmin (the two are then installed together), and an
+  official extension that would not run any more with the new UniversalAdmin.
+- An official extension that switched itself off at the start is in the list as well
+  and can be updated there. The log says what it is missing.
+- **Anonymous usage statistics count the official extensions, too**, with the same few
+  values as UniversalAdmin and a random id of its own for each. The same switch,
+  `telemetry.enabled: false`, turns all of it off. What is sent, and what this cannot
+  hide, is in [Usage statistics](docs/user/telemetry.md#official-extensions).
+
+### Changed
+
+- `/admin update` no longer installs right away. If you have it in a script, use
+  `update.auto-download`: the console has to look before it may confirm.
+- The audit log says which versions were installed, which could not be and why, and
+  what `update.auto-download` downloaded.
+- An update whose jar says another version than its release is refused. It would have
+  been offered again after every restart.
+
 ### Fixed
 
 - A database outage is really only two lines in the log now: the connection pool
@@ -23,6 +49,25 @@ dated, versioned section below it (see
   For up to five seconds they could be "no longer online", so that `/kick` or
   `/admin tp` did not find them. The same way somebody who had left could still
   be listed.
+- If the server died at the end of a download, the next start could put the temporary
+  file, `update-<number>.jar.tmp`, in the place of the old jar. One start later the
+  plugin was gone, because the server loads no files with that name. Downloads are
+  written to a place of their own now, and leftovers are removed at the start.
+- With `settings.update-folder: ''` in `bukkit.yml`, an update replaced the jar that
+  was running. It is refused now, because the server does not install updates then.
+- With another name in `settings.update-folder`, the log still said `plugins/update/`.
+- With a second jar of the same plugin in the update folder, the server installed one
+  now and the other one restart later. An update waits now until you have moved yours.
+- A download that stalls ends after ten minutes instead of never, and files of an
+  absurd size are not read into the memory.
+- A version such as "3" is understood as 3.0.0. Before, any other version was taken for
+  a newer one.
+
+### For extension developers
+
+- A release with the file `needs-universaladmin-<version>.txt` is only installed with or
+  after that UniversalAdmin. The version in your `plugin.yml` has to be that of the
+  release. See [Writing an extension](docs/extensions/getting-started.md).
 
 ## [2.5.0] - 2026-12-29
 

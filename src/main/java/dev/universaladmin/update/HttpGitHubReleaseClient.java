@@ -2,21 +2,23 @@ package dev.universaladmin.update;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Reads {@code GET /repos/{owner}/{repo}/releases/latest} from the public
  * GitHub REST API - unauthenticated (this plugin has no GitHub token to use,
  * and doesn't need one for a public repository's own release list), over
- * the JDK's built-in {@link HttpClient}, same reasoning as {@code
- * telemetry.HttpTelemetryClient}: no new dependency, short timeouts.
+ * the JDK's built-in HTTP client ({@link LimitedHttp}), same reasoning as
+ * {@code telemetry.HttpTelemetryClient}: no new dependency, short timeouts.
  * Redirects are followed: GitHub answers with one when a repository moved
  * (as UniversalAdmin's did to the {@code universaladmin-mc} organization),
  * and the update check should keep working after such a move.
@@ -27,21 +29,19 @@ import java.util.Objects;
  */
 public final class HttpGitHubReleaseClient implements GitHubReleaseClient {
 
-    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration COMPLETE_WITHIN = Duration.ofSeconds(30);
+    /** The longest notes GitHub allows and hundreds of files are not half of it. */
+    private static final int MOST_MEGABYTES = 8;
 
     private final URI endpoint;
     private final String userAgent;
-    private final HttpClient httpClient;
+    private final LimitedHttp http = new LimitedHttp();
 
     /** @param repository {@code "owner/name"} on GitHub */
     public HttpGitHubReleaseClient(String repository, String universalAdminVersion) {
         this.endpoint = URI.create("https://api.github.com/repos/" + repository + "/releases/latest");
         this.userAgent = "UniversalAdmin/" + Objects.requireNonNull(universalAdminVersion, "universalAdminVersion");
-        this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(CONNECT_TIMEOUT)
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .build();
     }
 
     @Override
@@ -53,23 +53,30 @@ public final class HttpGitHubReleaseClient implements GitHubReleaseClient {
                 .GET()
                 .build();
 
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<byte[]> response = http.get(request, COMPLETE_WITHIN, MOST_MEGABYTES);
         int status = response.statusCode();
         if (status < 200 || status >= 300) {
-            throw new IOException(failureFor(status));
+            throw failureFor(status);
         }
-        return toRelease(response.body());
+        return toRelease(new String(response.body(), StandardCharsets.UTF_8));
     }
 
     /** What a non-2xx answer of the releases endpoint means, in words a server owner can act on. */
-    static String failureFor(int status) {
+    static UpdateException failureFor(int status) {
         return switch (status) {
             // A repository without a published release (or one that does not exist).
-            case 404 -> "no release published yet (HTTP 404)";
+            case 404 -> new UpdateException("no release published yet (HTTP 404)", UpdateProblem.Reason.NO_RELEASE);
             // Unauthenticated requests share 60 per hour per IP address.
-            case 403, 429 -> "GitHub's request limit for this address is used up - try again within the hour (HTTP " + status + ")";
-            default -> "GitHub releases endpoint returned HTTP " + status;
+            case 403, 429 -> new UpdateException(
+                    "GitHub's request limit for this address is used up - try again within the hour (HTTP " + status + ")",
+                    UpdateProblem.Reason.LIMIT);
+            default -> new UpdateException("GitHub releases endpoint returned HTTP " + status,
+                    UpdateProblem.Reason.STATUS, Integer.toString(status));
         };
+    }
+
+    private static UpdateException unreadable(String message) {
+        return new UpdateException(message, UpdateProblem.Reason.OTHER, message);
     }
 
     /** Package-visible for {@code HttpGitHubReleaseClientTest} - avoids a real HTTP call to exercise the parsing itself. */
@@ -78,10 +85,10 @@ public final class HttpGitHubReleaseClient implements GitHubReleaseClient {
         try {
             parsed = Json.parse(body);
         } catch (RuntimeException e) {
-            throw new IOException("Could not parse the GitHub releases response as JSON: " + e.getMessage(), e);
+            throw unreadable("Could not parse the GitHub releases response as JSON: " + e.getMessage());
         }
         if (!(parsed instanceof Map<?, ?> root)) {
-            throw new IOException("Unexpected GitHub releases response shape (not a JSON object).");
+            throw unreadable("Unexpected GitHub releases response shape (not a JSON object).");
         }
         String tagName = requireString(root, "tag_name");
         String htmlUrl = requireString(root, "html_url");
@@ -92,27 +99,33 @@ public final class HttpGitHubReleaseClient implements GitHubReleaseClient {
 
     private static List<ReleaseAsset> parseAssets(Object rawAssets) throws IOException {
         if (!(rawAssets instanceof List<?> list)) {
-            throw new IOException("Unexpected GitHub releases response shape (\"assets\" is not an array).");
+            throw unreadable("Unexpected GitHub releases response shape (\"assets\" is not an array).");
         }
         List<ReleaseAsset> assets = new ArrayList<>();
         for (Object entry : list) {
             if (!(entry instanceof Map<?, ?> assetMap)) {
-                throw new IOException("Unexpected GitHub releases response shape (an asset entry is not an object).");
+                throw unreadable("Unexpected GitHub releases response shape (an asset entry is not an object).");
             }
-            assets.add(new ReleaseAsset(requireString(assetMap, "name"), requireString(assetMap, "browser_download_url")));
+            assets.add(new ReleaseAsset(requireString(assetMap, "name"), requireString(assetMap, "browser_download_url"), stamp(assetMap)));
         }
         return assets;
+    }
+
+    /** The file behind an asset cannot be changed, only deleted and uploaded again - which gives it another id. */
+    private static String stamp(Map<?, ?> asset) {
+        return Stream.of("id", "updated_at", "size", "digest").map(asset::get).filter(Objects::nonNull)
+                .map(String::valueOf).collect(Collectors.joining(" "));
     }
 
     private static String requireString(Map<?, ?> map, String key) throws IOException {
         Object value = map.get(key);
         if (!(value instanceof String string)) {
-            throw new IOException("Unexpected GitHub releases response shape (\"" + key + "\" is missing or not a string).");
+            throw unreadable("Unexpected GitHub releases response shape (\"" + key + "\" is missing or not a string).");
         }
         return string;
     }
 
     public void close() {
-        httpClient.shutdownNow();
+        http.close();
     }
 }
