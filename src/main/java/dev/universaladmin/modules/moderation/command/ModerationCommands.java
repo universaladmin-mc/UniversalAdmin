@@ -539,6 +539,9 @@ public final class ModerationCommands {
      */
     static final class Moderate extends BaseAdminCommand {
 
+        /** Straight to the mute form - for buttons in the chat, such as the chat protection's. */
+        private static final String MUTE = "mute";
+
         private final Dependencies deps;
 
         Moderate(Dependencies deps) {
@@ -555,13 +558,23 @@ public final class ModerationCommands {
                 return;
             }
             Player viewer = invocation.player().orElseThrow();
-            invocation.withPlayer(0, target ->
-                    new ModeratePlayerPage(deps.gui(), target.id(), target.name()).open(viewer));
+            boolean mute = invocation.arg(1).filter(MUTE::equalsIgnoreCase).isPresent();
+            invocation.withPlayer(0, target -> {
+                if (mute) {
+                    ModeratePlayerPage.openMuteForm(deps.gui(), viewer, target.id(), target.name());
+                } else {
+                    new ModeratePlayerPage(deps.gui(), target.id(), target.name()).open(viewer);
+                }
+            });
         }
 
         @Override
         public List<String> complete(CommandInvocation invocation) {
-            return invocation.argCount() <= 1 ? Arguments.visiblePlayerNames(invocation.sender()) : List.of();
+            return switch (invocation.argCount()) {
+                case 0, 1 -> Arguments.visiblePlayerNames(invocation.sender());
+                case 2 -> List.of(MUTE);
+                default -> List.of();
+            };
         }
     }
 

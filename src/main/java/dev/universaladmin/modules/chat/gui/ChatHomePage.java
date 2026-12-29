@@ -13,6 +13,7 @@ import dev.universaladmin.gui.GuiClickType;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiPageId;
+import dev.universaladmin.gui.GuiRegistry;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.GuiView;
@@ -21,6 +22,8 @@ import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.chat.ChatPermissions;
 import dev.universaladmin.modules.chat.ChatService;
 import dev.universaladmin.modules.chat.action.ChatActions;
+import dev.universaladmin.modules.chat.protection.ProtectionPermissions;
+import dev.universaladmin.modules.chat.protection.gui.ProtectionPage;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Duration;
 import java.util.List;
@@ -31,8 +34,8 @@ import org.bukkit.entity.Player;
 
 /**
  * {@code /admin} → Chat: lock/unlock the chat, cycle slow mode (right-click
- * for a custom value), clear the chat, and switch your own staff chat on or
- * off. Every button runs a {@link ChatActions} action.
+ * for a custom value), clear the chat, switch your own staff chat on or off,
+ * and the way to the chat protection. Every button runs a {@link ChatActions} action.
  */
 public final class ChatHomePage extends AbstractGuiPage {
 
@@ -44,12 +47,15 @@ public final class ChatHomePage extends AbstractGuiPage {
     private final ChatService chat;
     private final ActionExecutor actions;
     private final TaskScheduler scheduler;
+    private final GuiRegistry pages;
 
-    public ChatHomePage(GuiFramework framework, MessageService messages, ChatService chat, ActionExecutor actions, TaskScheduler scheduler) {
+    public ChatHomePage(GuiFramework framework, MessageService messages, ChatService chat, ActionExecutor actions, TaskScheduler scheduler,
+            GuiRegistry pages) {
         super(ID, framework, messages);
         this.chat = chat;
         this.actions = actions;
         this.scheduler = scheduler;
+        this.pages = pages;
     }
 
     @Override
@@ -86,6 +92,10 @@ public final class ChatHomePage extends AbstractGuiPage {
         view.place(31, new GuiButton(GuiItem.of(staffChat ? Material.LIME_DYE : Material.GRAY_DYE, text("chat.gui.staffchat"),
                         List.of(text(staffChat ? "chat.gui.staffchat-on" : "chat.gui.staffchat-off"))),
                 ChatPermissions.STAFF_CHAT, ctx -> run(ctx.viewer(), ChatActions.STAFF_TOGGLE, null)), viewer);
+
+        view.place(33, new GuiButton(GuiItem.of(Material.SHIELD, text("chat.gui.protection"), List.of(text("chat.gui.protection-hint"))),
+                ProtectionPermissions.MANAGE,
+                ctx -> pages.get(ProtectionPage.ID).ifPresent(ctx::open)), viewer);
     }
 
     private void onSlowMode(GuiClickContext ctx, Duration current) {

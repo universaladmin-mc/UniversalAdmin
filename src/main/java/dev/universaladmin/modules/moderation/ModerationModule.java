@@ -1,12 +1,15 @@
 package dev.universaladmin.modules.moderation;
 
+import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionDefinition;
 import dev.universaladmin.action.ActionEvent;
 import dev.universaladmin.action.ActionRegistry;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.action.ActionValidator;
+import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.AuditDetails;
+import dev.universaladmin.action.Source;
 import dev.universaladmin.action.ValidationError;
 import dev.universaladmin.core.PlayerDirectory;
 import dev.universaladmin.core.PlayerNames;
@@ -43,6 +46,7 @@ import dev.universaladmin.modules.moderation.action.MuteInput;
 import dev.universaladmin.modules.moderation.action.NoCollisionAction;
 import dev.universaladmin.modules.moderation.action.RecoverStaffSnapshotAction;
 import dev.universaladmin.modules.moderation.action.RemoveWarnAction;
+import dev.universaladmin.modules.moderation.action.TemplateInput;
 import dev.universaladmin.modules.moderation.action.UnbanAction;
 import dev.universaladmin.modules.moderation.action.UnfreezeAction;
 import dev.universaladmin.modules.moderation.action.UnmuteAction;
@@ -83,6 +87,7 @@ import dev.universaladmin.modules.moderation.notes.PlayerNotesMigration;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplateService;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.punishment.TemplatePunisher;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.ReloadConfigAction;
@@ -101,6 +106,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -570,6 +576,19 @@ public final class ModerationModule implements Module {
                 // The punishment it issues is audited by its own action.
                 .notAudited()
                 .build());
+        // For the chat protection, which knows nothing of this module.
+        context.registerService(TemplatePunisher.class, new TemplatePunisher() {
+            @Override
+            public List<Template> templates() {
+                return templates.templates().stream().map(template -> new Template(template.id(), template.name())).toList();
+            }
+
+            @Override
+            public CompletableFuture<? extends ActionResult<?>> punish(String issuer, UUID targetId, String template, String note) {
+                return platform.actionExecutor().execute(ModerationActionIds.PUNISH,
+                        new ActionContext(Actor.system(issuer), Source.SYSTEM), new TemplateInput(targetId, template, note));
+            }
+        });
         return templates;
     }
 

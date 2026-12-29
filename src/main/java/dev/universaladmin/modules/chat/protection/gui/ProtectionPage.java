@@ -55,16 +55,16 @@ public final class ProtectionPage extends AbstractGuiPage {
         boolean active = ctx.settings().get(ProtectionSettings.ENABLED);
 
         List<GuiButton> rules = new ArrayList<>();
+        int column = 1;
         for (ProtectionRule rule : ProtectionRule.values()) {
-            rules.add(ruleButton(rule, active));
+            boolean on = ctx.settings().get(ProtectionSettings.of(rule).enabled());
+            Component name = text(on ? "chat.protection.gui.rule-on" : "chat.protection.gui.rule-off", ctx.texts().name(rule));
+            List<Component> lore = lore(rule, on, active);
+            rules.add(new GuiButton(GuiItem.of(icon(rule), name, lore), ProtectionPermissions.MANAGE, onRule(rule)));
+            view.place(GuiRows.slot(1, column++), new GuiButton(GuiItem.glass(active && on ? GuiGlass.LIME : GuiGlass.RED, name, lore),
+                    ProtectionPermissions.MANAGE, onRule(rule)), viewer);
         }
         GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("chat.protection.gui.rules"), rules);
-        for (int i = 0; i < rules.size(); i++) {
-            boolean on = active && ctx.settings().get(ProtectionSettings.of(ProtectionRule.values()[i]).enabled());
-            GuiItem item = rules.get(i).item();
-            view.place(GuiRows.slot(1, i + 1), new GuiButton(GuiItem.glass(on ? GuiGlass.LIME : GuiGlass.RED, item.name(), item.lore()),
-                    ProtectionPermissions.MANAGE, onRule(ProtectionRule.values()[i])), viewer);
-        }
 
         GuiRows.place(view, viewer, 2, 0, GuiGlass.CYAN, text("chat.protection.gui.surfaces"), List.of(
                 switchButton(ProtectionSettings.COMMANDS, "command", Material.PAPER),
@@ -85,9 +85,8 @@ public final class ProtectionPage extends AbstractGuiPage {
                         ProtectionPermissions.MANAGE, click -> click.open(new ViolationListPage(ctx, null)))));
     }
 
-    private GuiButton ruleButton(ProtectionRule rule, boolean active) {
+    private List<Component> lore(ProtectionRule rule, boolean on, boolean active) {
         ProtectionSettings.RuleKeys keys = ProtectionSettings.of(rule);
-        boolean on = ctx.settings().get(keys.enabled());
         List<Component> lore = new ArrayList<>();
         lore.add(active || !on ? status(on) : text("chat.protection.gui.all-off"));
         for (String line : ctx.messages().get(MessageKey.of("chat.protection.rule." + rule.id() + ".explained")).split("\n")) {
@@ -101,8 +100,7 @@ public final class ProtectionPage extends AbstractGuiPage {
         lore.add(Component.empty());
         lore.add(text("chat.protection.gui.click-toggle"));
         lore.add(text("chat.protection.gui.click-form"));
-        return new GuiButton(GuiItem.of(icon(rule), text(on ? "chat.protection.gui.rule-on" : "chat.protection.gui.rule-off",
-                ctx.texts().name(rule)), lore), ProtectionPermissions.MANAGE, onRule(rule));
+        return lore;
     }
 
     private GuiButton.ClickHandler onRule(ProtectionRule rule) {

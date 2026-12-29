@@ -10,6 +10,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 /**
@@ -28,6 +30,7 @@ public final class BlockedWordsFile {
     private final Path file;
     private final Logger logger;
     private volatile BlockedWords words = BlockedWords.EMPTY;
+    private final Set<String> reported = ConcurrentHashMap.newKeySet();
 
     public BlockedWordsFile(Path file, Logger logger) {
         this.file = file;
@@ -84,6 +87,16 @@ public final class BlockedWordsFile {
         return Optional.of(removed);
     }
 
+    /** Tells the owner once about each expression that took too long and was switched off. */
+    void reportDisabled() {
+        for (String expression : words.disabledExpressions()) {
+            if (reported.add(expression)) {
+                logger.warning(FILE_NAME + ": " + expression + " takes too long to check and was switched off until the next /admin reload. "
+                        + "Repetitions inside repetitions, such as (a+)+, are the usual reason.");
+            }
+        }
+    }
+
     private List<String> lines() throws IOException {
         return Files.exists(file) ? new ArrayList<>(Files.readAllLines(file, StandardCharsets.UTF_8)) : new ArrayList<>();
     }
@@ -131,5 +144,6 @@ public final class BlockedWordsFile {
             }
         }
         words = BlockedWords.of(entries);
+        reported.clear();
     }
 }

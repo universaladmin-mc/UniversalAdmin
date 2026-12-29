@@ -8,6 +8,7 @@ import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiClickType;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
+import dev.universaladmin.gui.GuiPage;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiSession;
@@ -35,6 +36,7 @@ import org.bukkit.entity.Player;
 final class ViolationListPage extends AbstractListGuiPage<Violation> {
 
     private static final GuiPageId ID = GuiPageId.core("chat.protection.violations");
+    private static final GuiPageId PROFILE = GuiPageId.core("chat.protection.profile");
     private static final String FILTER = ID + ".rule";
     private static final int LIMIT = 500;
     private static final int WRAP = 45;
@@ -121,10 +123,18 @@ final class ViolationListPage extends AbstractListGuiPage<Violation> {
         if (player != null) {
             return;
         }
-        ctx.services().get(PlayersGui.class).ifPresent(profiles -> {
-            context.session().pushHistory(() -> this.open(context.viewer()));
-            profiles.openProfile(context.viewer(), new PlayerRef(violation.playerId(), violation.playerName()));
-        });
+        // Opened as a page of its own, so that "back" leads here again.
+        ctx.services().get(PlayersGui.class).ifPresent(profiles -> context.open(new GuiPage() {
+            @Override
+            public GuiPageId id() {
+                return PROFILE;
+            }
+
+            @Override
+            public void open(Player viewer) {
+                profiles.openProfile(viewer, new PlayerRef(violation.playerId(), violation.playerName()));
+            }
+        }));
     }
 
     private static String age(Instant at) {
