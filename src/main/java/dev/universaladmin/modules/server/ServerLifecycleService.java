@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.NavigableSet;
 import java.util.TreeSet;
+import java.util.function.LongSupplier;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
@@ -67,6 +68,7 @@ public final class ServerLifecycleService {
     private final NotificationService notifications;
     private final MessageService messages;
     private final SettingsService settings;
+    private final LongSupplier nanoTime;
 
     private volatile PendingAction pending = PendingAction.NONE;
     private volatile int remainingSeconds;
@@ -78,11 +80,17 @@ public final class ServerLifecycleService {
 
     public ServerLifecycleService(
             Plugin plugin, ModuleResources resources, NotificationService notifications, MessageService messages, SettingsService settings) {
+        this(plugin, resources, notifications, messages, settings, System::nanoTime);
+    }
+
+    ServerLifecycleService(Plugin plugin, ModuleResources resources, NotificationService notifications, MessageService messages,
+            SettingsService settings, LongSupplier nanoTime) {
         this.plugin = plugin;
         this.resources = resources;
         this.notifications = notifications;
         this.messages = messages;
         this.settings = settings;
+        this.nanoTime = nanoTime;
     }
 
     public synchronized boolean scheduleShutdown(String reason) {
@@ -146,7 +154,7 @@ public final class ServerLifecycleService {
         pending = action;
         pendingReason = reason;
         listener = watcher;
-        deadlineNanos = System.nanoTime() + remaining.toNanos();
+        deadlineNanos = nanoTime.getAsLong() + remaining.toNanos();
         remainingSeconds = secondsLeft();
         openWarnings = new TreeSet<>(warnings).headSet(remainingSeconds, true);
         activeTask = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> tick(action), 0L, TICK_PERIOD);
@@ -156,7 +164,7 @@ public final class ServerLifecycleService {
 
     /** By the clock instead of by ticks: on a server that runs slowly, a minute is still a minute. */
     private int secondsLeft() {
-        return (int) Math.max(0, Math.ceilDiv(deadlineNanos - System.nanoTime(), 1_000_000_000L));
+        return (int) Math.max(0, Math.ceilDiv(deadlineNanos - nanoTime.getAsLong(), 1_000_000_000L));
     }
 
     private void tick(PendingAction action) {
