@@ -24,6 +24,8 @@ who may act against whom. This is the first answer that comes with the plugin.
   admins; with the ranks in it everybody who has it would have become an owner.
   A wildcard over everything (`*`, `uarank.*`) is recognised by a permission
   nobody is ever given, `uarank.every-permission`, and counts as an operator.
+  Whether a rank was given next to it shows in the list of permissions the
+  player was given by name.
 - **The rights are closed.** Servers install updates on their own. If a rank got
   the permission of every new feature, an update would hand out rights the owner
   has not seen. A test fails when a permission is in no rank and not on the list

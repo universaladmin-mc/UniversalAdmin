@@ -2,7 +2,9 @@ package dev.universaladmin.modules.ranks;
 
 import dev.universaladmin.permission.PermissionNode;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * Where somebody stands among the staff: a {@link StaffRank}, or none but all
@@ -49,13 +51,22 @@ public enum Standing {
         return "ranks.standing." + name().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 
-    /** What somebody with these permissions is; a rank they were given counts more than being an operator. */
-    static Standing of(Predicate<PermissionNode> permissions, boolean operator) {
-        if (permissions.test(WILDCARD_PROBE)) {
-            return operator ? OPERATOR : ALL_PERMISSIONS;
+    /**
+     * What somebody with these permissions is; a rank they were given counts
+     * more than being an operator or having {@code *}.
+     *
+     * @param given every permission they were given by name, asked for only if
+     *              {@code permissions} says yes to everything
+     */
+    static Standing of(Predicate<PermissionNode> permissions, boolean operator, Supplier<Set<String>> given) {
+        if (!permissions.test(WILDCARD_PROBE)) {
+            Standing rank = rankOf(permissions);
+            return rank == NONE && operator ? OPERATOR : rank;
         }
-        Standing rank = rankOf(permissions);
-        return rank == NONE && operator ? OPERATOR : rank;
+        Set<String> names = given.get();
+        // A permission plugin that writes out what "*" means lists every rank - and the probe.
+        Standing rank = names.contains(WILDCARD_PROBE.value()) ? NONE : rankOf(node -> names.contains(node.value()));
+        return rank != NONE ? rank : operator ? OPERATOR : ALL_PERMISSIONS;
     }
 
     /** The highest rank among {@code permissions}, {@link #NONE} without one. */

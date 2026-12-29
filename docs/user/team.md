@@ -103,7 +103,8 @@ comes with its own permission and no rank gets it by itself - you decide.
 **`universaladmin.*`** gives every permission, but no rank. Whoever has only
 that is not protected from the others; give them `uarank.admin` as well.
 
-**`*`** (every permission there is) counts like an operator.
+**`*`** (every permission there is) counts like an operator. If somebody has a
+rank as well, the rank counts.
 
 ## Networks
 
@@ -129,7 +130,8 @@ bot:
       - "universaladmin.moderation.*"
 ```
 
-On Discord a rank does not bring its rights along, so list both.
+On Discord a rank does not bring its rights along, so list both - and use
+`universaladmin.*` for everything: next to `*` a rank is not recognised.
 
 ## If you update from an older version
 

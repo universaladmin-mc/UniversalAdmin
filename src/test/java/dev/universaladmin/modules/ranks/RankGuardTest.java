@@ -18,7 +18,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -225,16 +224,29 @@ class RankGuardTest {
         assertEquals("-", key(asked.check(player(Set.of()), BAN, ActionTarget.of(ActionTarget.PLAYER_TYPE, "Steve", "Steve"))));
     }
 
-    @Test
-    void theHighestRankCountsAndEveryPermissionIsNone() {
-        Map<String, Standing> expected = Map.of("uarank.helper uarank.moderator", Standing.MODERATOR,
-                "uarank.owner", Standing.OWNER, "universaladmin.moderation.ban", Standing.NONE);
-        expected.forEach((nodes, standing) -> assertEquals(standing,
-                Standing.of(node -> List.of(nodes.split(" ")).contains(node.value()), false), nodes));
+    private static Standing standing(boolean operator, String... permissions) {
+        Set<String> given = Set.of(permissions);
+        return Standing.of(node -> given.contains(node.value()) || given.contains("*"), operator, () -> given);
+    }
 
-        assertEquals(Standing.OPERATOR, Standing.of(node -> false, true));
-        assertEquals(Standing.MODERATOR, Standing.of(node -> node.value().equals("uarank.moderator"), true));
-        assertEquals(Standing.ALL_PERMISSIONS, Standing.of(node -> true, false));
-        assertEquals(Standing.OPERATOR, Standing.of(node -> true, true));
+    @Test
+    void theHighestRankCountsAlsoForAnOperator() {
+        assertEquals(Standing.MODERATOR, standing(false, "uarank.helper", "uarank.moderator"));
+        assertEquals(Standing.OWNER, standing(false, "uarank.owner"));
+        assertEquals(Standing.NONE, standing(false, "universaladmin.moderation.ban"));
+        assertEquals(Standing.OPERATOR, standing(true));
+        assertEquals(Standing.MODERATOR, standing(true, "uarank.moderator"));
+    }
+
+    /** Every rank at once is none - but an owner who has it can still say that they are the owner. */
+    @Test
+    void everyPermissionIsNoRankButARankNextToItCounts() {
+        assertEquals(Standing.ALL_PERMISSIONS, standing(false, "*"));
+        assertEquals(Standing.OPERATOR, standing(true, "*"));
+        assertEquals(Standing.OWNER, standing(false, "*", "uarank.owner"));
+        assertEquals(Standing.OWNER, standing(true, "*", "uarank.owner"));
+        // Permission plugins that list everything instead of "*".
+        assertEquals(Standing.ALL_PERMISSIONS, standing(false, "uarank.helper", "uarank.moderator", "uarank.admin", "uarank.owner",
+                "uarank.every-permission"));
     }
 }
