@@ -72,7 +72,7 @@ export async function render (folder, language) {
     writeFileSync(join(folder, 'pictures.json'), JSON.stringify(index, null, 1))
     console.log(`${language}: ${index.length} pictures in ${join(folder, 'png')}`)
   } finally {
-    browser.close()
+    await browser.close()
   }
 }
 
@@ -204,6 +204,7 @@ function leadsTo (edge, { pages }) {
   if (edge.form) return `${click}→ form ${edge.form}`
   if (acts) return `${click}→ acts at once: ${acts}`
   if (target) return `${click}→ ${edge.to} ${plain(target.title)}${edge.inPlace ? ' (changes this page)' : ''}`
+  if (edge.again) return `${click}→ another page like this`
   if (edge.closes) return `${click}→ closes the menu`
   if (edge.says) return `${click}→ says: ${edge.says.at(-1)}`
   return null
@@ -215,7 +216,7 @@ function formCard (form) {
     if (type === 'single_option') return `${name}<div class="input">◂ ${text((options.find(option => option.initial) ?? options[0]).text)} ▸</div><div class="options">${options.map(option => text(option.text)).join(' · ')}</div>`
     if (type === 'boolean') return `<div class="label">${initial ? '☑' : '☐'} ${text(label)}</div>`
     if (type === 'number_range') return `${name}<div class="input">${initial ?? ''} <small>slider ${from} – ${to}${step ? `, step ${step}` : ''}</small></div>`
-    return `${name}<div class="input"${lines ? ` style="min-height:${lines * 17}px"` : ''}>${escape(initial ?? '')}&nbsp;<small>text, up to ${maxLength}</small></div>`
+    return `${name}<div class="input"${lines ? ` style="min-height:${lines * 17}px"` : ''}>${escape(initial ?? '')}&nbsp;<small>text, up to ${maxLength ?? 32}</small></div>`
   }
   return `<article class="form"><h3><b class="no">form ${form.number}</b></h3>
 <p class="path">/admin${form.path.map(step => ` › ${escape(step.label)}`).join('')}</p>

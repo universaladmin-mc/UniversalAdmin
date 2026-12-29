@@ -49,6 +49,9 @@ export async function fill (server) {
   await sql(server, 'before.sql', [
     ...OFFLINE.map((name, index) => 'INSERT INTO player_profiles (id, last_known_name, first_join, last_seen) VALUES ' +
       `('${offlineId(name)}', '${name}', ${now - (400 - index * 7) * DAY}, ${now - (index * 31 % 90 + 1) * DAY - index * HOUR})`),
+    // The servers of a network share their profiles.
+    ...Object.values(ELSEWHERE).flat().map((name, index) => 'INSERT INTO player_profiles (id, last_known_name, first_join, last_seen) VALUES ' +
+      `('${offlineId(name)}', '${name}', ${now - (300 - index * 6) * DAY}, ${now - index * 7 * 60_000})`),
     ...[['survival', 100, 19.8, '2.0.0'], ['creative', 60, 16.4, '1.10.0'], ['events', 50, 0, '2.0.0']].map(([name, max, tps, version]) =>
       'INSERT INTO ua_network_servers (name, online_players, max_players, tps, version, started_at, last_seen) VALUES ' +
       `('${name}', ${ELSEWHERE[name]?.length ?? 0}, ${max}, ${tps}, '${version}', ${now - DAY}, ${now})`),

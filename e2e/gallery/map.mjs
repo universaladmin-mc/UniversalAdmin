@@ -7,7 +7,8 @@ import { plain } from './capture.mjs'
 
 /** Pages nobody can open, and why. */
 const NOT_FOR_EYES = {
-  PlaceholderGuiPage: 'stands in for a module without a page of its own; no module uses it now'
+  PlaceholderGuiPage: 'stands in for a module without a page of its own; no module uses it now',
+  PlayerBrowserHomePage: 'registered, but nothing opens it: "Players" in the main menu leads to the online list'
 }
 
 export function writeMap (out, language) {
@@ -74,14 +75,16 @@ ${list(all.filter(found => found.to.size === 0).map(name))}
 
 ## Buttons that act at once, without a confirmation
 
-${list([...new Set(acting.map(({ page, edge }) => `${page.number} ${plain(page.title)}: "${edge.label}"${edge.right ? ' (right-click)' : ''} runs \`${edge.actions.join('`, `')}\``))])}
+The crawler was refused every one of these actions, so nothing changed while it looked.
+
+${list([...grouped(acting)].map(([what, numbers]) => `${what} - on ${numbers.join(', ')}`))}
 
 ## Buttons that do nothing one could see
 
 Reported when the page looked the same afterwards, no action ran and nothing was said in the chat. Entries of a list that
 only show something are among them.
 
-${list(pages.flatMap(page => page.edges.filter(edge => edge.nothing && !edge.says).map(edge => `${page.number} ${plain(page.title)} (${page.class}): slot ${edge.slot} "${edge.label}"${edge.right ? ' (right-click)' : ''}`)))}
+${list(pages.flatMap(page => page.edges.filter(edge => edge.nothing && !edge.says && page.buttons.includes(edge.slot)).map(edge => `${page.number} ${plain(page.title)} (${page.class}): slot ${edge.slot} "${edge.label}"${edge.right ? ' (right-click)' : ''}`)))}
 
 ## Buttons that close the menu
 
@@ -103,6 +106,16 @@ ${list(missing.map(({ name, file }) => `\`${name}\` (${file}): ${NOT_FOR_EYES[na
 /** Dialogs share one class and one id; there it is the title that tells them apart. */
 function kindOf (page) {
   return page.id.startsWith('core:internal.') ? `${page.id}|${plain(page.title)}` : page.id
+}
+
+/** The same button on several pages is one line. */
+function grouped (found) {
+  const lines = new Map()
+  for (const { page, edge } of found) {
+    const what = `${page.class}: "${edge.label}"${edge.right ? ' (right-click)' : ''} runs \`${edge.actions.join('`, `')}\``
+    lines.set(what, [...new Set([...(lines.get(what) ?? []), page.number])])
+  }
+  return lines
 }
 
 const way = path => ['/admin', ...path.map(step => escape(step.label) + (step.answers ? ' (form)' : ''))].join(' › ')

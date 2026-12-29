@@ -75,9 +75,12 @@ export class Browser {
     return Buffer.from(data, 'base64')
   }
 
-  close () {
+  async close () {
+    const ended = new Promise(resolve => this.process.once('exit', resolve))
     this.socket.close()
-    this.process.once('exit', () => rmSync(this.profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }))
     this.process.kill()
+    await ended
+    // Its helpers let go of their files a moment later.
+    rmSync(this.profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
   }
 }

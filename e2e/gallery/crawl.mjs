@@ -199,27 +199,33 @@ export class Crawler {
         node.unreachable = true
         return
       }
-      const item = node.items.find(candidate => candidate.slot === slot)
+      // A list may have moved on since it was kept: what counts is what is there now.
+      const { page: before } = await this.look()
+      const item = before.items.find(candidate => candidate.slot === slot) ?? node.items.find(candidate => candidate.slot === slot)
       const edge = { slot, item: item.item, label: plain(item.name), ...(right && { right }) }
       node.edges.push(edge)
       const step = { slot, ...(right && { right }) }
       const seen = await this.step(step)
       this.#note(edge, seen, node)
       if (seen.form) await this.#answer(node, edge, step, seen)
-      else if (seen.page) await this.#arrive(node, edge, [...node.path, { ...step, label: edge.label }], seen.page)
+      else if (seen.page) await this.#arrive(node, edge, [...node.path, { ...step, label: edge.label }], seen.page, before)
     }
   }
 
   #note (edge, seen) {
     if (seen.actions.length) edge.actions = seen.actions
     const said = seen.messages.filter(text => !/^\S+ (?:joined|left) the game/.test(text))
-    if (said.length) edge.says = said
+    // After an action it is only the guard that spoke.
+    if (said.length && !edge.actions) edge.says = said
     if (!seen.form && !seen.page) edge.closes = true
   }
 
-  async #arrive (node, edge, path, page) {
+  async #arrive (node, edge, path, page, before = node) {
     if (page.key === node.key) {
-      if (!edge.actions) edge.nothing = true
+      if (edge.actions) return
+      // The next page of a list, the next player: another one of what is already there.
+      if (contents(page) !== contents(before)) edge.again = true
+      else edge.nothing = true
       return
     }
     const target = this.#keep(page, path)
@@ -242,7 +248,7 @@ export class Crawler {
   async #answer (node, edge, step, seen) {
     // Every setting has a form called like the setting; one of each sort is enough.
     const title = node.id === 'core:settings.section' ? '' : plain(seen.form.title).replaceAll(this.#names(), '@')
-    const kind = `${node.id}|${title}|${seen.form.fields.map(field => field.key + field.type).join()}`
+    const kind = `${node.id}|${title}|${node.id === 'core:settings.section' ? '' : seen.form.text.map(plain).join().replaceAll(this.#names(), '@')}|${seen.form.fields.map(field => field.key + field.type).join()}`
     const known = this.forms.find(form => form.kind === kind)
     if (known) {
       edge.form = known.number
@@ -277,7 +283,7 @@ export class Crawler {
     for (const slot of node.buttons) {
       if (CHROME.has(slot) || (node.list && slot === PREVIOUS)) continue
       const item = node.items.find(candidate => candidate.slot === slot)
-      if (!item) continue
+      if (!item || !plain(item.name).trim()) continue
       if (node.list && slot >= 9 && slot < 45) {
         const kind = `${item.item}|${item.name[0]?.color}${node.id === 'core:settings.section' ? '' : `|${item.lore.length}`}`
         if (!EVERY_ENTRY.has(node.id) && (kinds.has(kind) || kinds.size >= ENTRIES)) continue
@@ -326,6 +332,11 @@ export class Crawler {
     }
     return this
   }
+}
+
+/** What a page says, without the numbers: they change on their own. */
+function contents (page) {
+  return (plain(page.title) + page.items.map(item => `${item.slot}${item.item}${plain(item.name)}`).join('|')).replace(/\d+/g, (digits, at, all) => /[a-z_-]/i.test(all[at - 1] ?? '') ? digits : '#')
 }
 
 /** Dialogs share one class and one id; there it is the title that tells them apart. */
