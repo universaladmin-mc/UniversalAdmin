@@ -57,9 +57,10 @@ game, and every text can be changed.
 
 Every listed version is started and tried before it is added; new Minecraft
 versions are tested every week. The tests with real game clients run on 1.21.7,
-1.21.11 and 26.4.1. They do not cover networks yet. Purpur is built on Paper and
-can run it, too, but is not tested. Spigot, CraftBukkit, Folia and versions
-below 1.21.7 are not supported.
+1.21.11 and 26.4.1. Two servers that share a database are tested with MySQL 8.4
+and MariaDB 11.8 on 1.21.11; a real Velocity or BungeeCord proxy is not part of
+these tests. Purpur is built on Paper and can run it, too, but is not tested.
+Spigot, CraftBukkit, Folia and versions below 1.21.7 are not supported.
 
 ## Installation
 

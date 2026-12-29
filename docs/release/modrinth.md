@@ -78,7 +78,7 @@ The modules you do not need can be switched off. Menus and messages are in Engli
 | Database | none to set up (SQLite); MySQL or MariaDB for a network |
 | Proxy, for a network | Velocity 3.4 or newer, BungeeCord or Waterfall for 1.21 or newer |
 
-Every listed version is started and tried before it is added; new Minecraft versions are tested every week. The tests with real game clients run on 1.21.7, 1.21.11 and 26.4.1. They do not cover networks yet. Purpur is built on Paper and can run it, too, but is not tested. Spigot, CraftBukkit, Folia and versions below 1.21.7 are not supported.
+Every listed version is started and tried before it is added; new Minecraft versions are tested every week. The tests with real game clients run on 1.21.7, 1.21.11 and 26.4.1. Two servers that share a database are tested with MySQL 8.4 and MariaDB 11.8 on 1.21.11; a real Velocity or BungeeCord proxy is not part of these tests. Purpur is built on Paper and can run it, too, but is not tested. Spigot, CraftBukkit, Folia and versions below 1.21.7 are not supported.
 
 ## Installation
 
