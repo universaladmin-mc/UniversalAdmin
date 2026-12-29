@@ -2153,6 +2153,7 @@ reports:
     detail:
       title: "<gold>Meldung #{0}"
       not-found: "<red>Diese Meldung existiert nicht mehr."
+      open-profile: "<yellow>Klick: Profil öffnen"
       claim: "<yellow>Übernehmen (ich kümmere mich)"
       resolve: "<green>Erledigt"
       reject: "<red>Ablehnen"

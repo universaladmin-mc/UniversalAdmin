@@ -2156,6 +2156,7 @@ reports:
     detail:
       title: "<gold>Report #{0}"
       not-found: "<red>This report no longer exists."
+      open-profile: "<yellow>Click: open the profile"
       claim: "<yellow>Claim (I will handle it)"
       resolve: "<green>Resolve"
       reject: "<red>Reject"

@@ -30,21 +30,21 @@ every page bringing its own `InventoryClickListener`. See
 
 | Building block | Class | Purpose |
 |---|---|---|
-| Page | [`GuiPage`](../../src/main/java/dev/universaladmin/gui/GuiPage.java) | The minimal interface from ADR-0004 (`id()`, `open(Player)`). Every framework page implements it via `AbstractGuiPage`. |
-| Base class | [`AbstractGuiPage`](../../src/main/java/dev/universaladmin/gui/AbstractGuiPage.java) | Renders the navigation bar (back/refresh/close), the rest is `renderContent(...)`. |
-| List base class | [`AbstractListGuiPage<T>`](../../src/main/java/dev/universaladmin/gui/AbstractListGuiPage.java) | Async loading + pagination + loading/empty/error state, implemented once. |
-| Session | [`GuiSession`](../../src/main/java/dev/universaladmin/gui/GuiSession.java) / [`GuiSessionManager`](../../src/main/java/dev/universaladmin/gui/GuiSessionManager.java) | Per-player state (navigation history, attributes) - see "Player Session". |
-| Visible element | [`GuiItem`](../../src/main/java/dev/universaladmin/gui/GuiItem.java) / [`GuiButton`](../../src/main/java/dev/universaladmin/gui/GuiButton.java) | `GuiItem` is purely visual, `GuiButton` additionally has a click handler + optional permission. |
-| Rendering | [`GuiView`](../../src/main/java/dev/universaladmin/gui/GuiView.java) | A rendered inventory for one player; the only place that calls `Bukkit.createInventory`. |
-| Layout | [`GuiLayout`](../../src/main/java/dev/universaladmin/gui/GuiLayout.java) | The one slot table - see "Slots". |
-| Pagination | [`Pagination<T>`](../../src/main/java/dev/universaladmin/gui/Pagination.java) | Pure logic (no Bukkit), used by `AbstractListGuiPage`. |
+| Page | [`GuiPage`](../../api/src/main/java/dev/universaladmin/gui/GuiPage.java) | The minimal interface from ADR-0004 (`id()`, `open(Player)`). Every framework page implements it via `AbstractGuiPage`. |
+| Base class | [`AbstractGuiPage`](../../api/src/main/java/dev/universaladmin/gui/AbstractGuiPage.java) | Renders the navigation bar (back/refresh/close), the rest is `renderContent(...)`. |
+| List base class | [`AbstractListGuiPage<T>`](../../api/src/main/java/dev/universaladmin/gui/AbstractListGuiPage.java) | Async loading + pagination + loading/empty/error state, implemented once. |
+| Session | [`GuiSession`](../../api/src/main/java/dev/universaladmin/gui/GuiSession.java) / [`GuiSessionManager`](../../api/src/main/java/dev/universaladmin/gui/GuiSessionManager.java) | Per-player state (navigation history, attributes) - see "Player Session". |
+| Visible element | [`GuiItem`](../../api/src/main/java/dev/universaladmin/gui/GuiItem.java) / [`GuiButton`](../../api/src/main/java/dev/universaladmin/gui/GuiButton.java) | `GuiItem` is purely visual, `GuiButton` additionally has a click handler + optional permission. |
+| Rendering | [`GuiView`](../../api/src/main/java/dev/universaladmin/gui/GuiView.java) | A rendered inventory for one player; the only place that calls `Bukkit.createInventory`. |
+| Layout | [`GuiLayout`](../../api/src/main/java/dev/universaladmin/gui/GuiLayout.java) | The one slot table - see "Slots". |
+| Pagination | [`Pagination<T>`](../../api/src/main/java/dev/universaladmin/gui/Pagination.java) | Pure logic (no Bukkit), used by `AbstractListGuiPage`. |
 | Click routing | [`GuiListener`](../../src/main/java/dev/universaladmin/gui/GuiListener.java) | The one Bukkit listener for every GUI. |
-| Icons | [`IconProvider`](../../src/main/java/dev/universaladmin/gui/IconProvider.java) / [`MaterialIconProvider`](../../src/main/java/dev/universaladmin/gui/MaterialIconProvider.java) | See "Icons". |
-| Confirmation | [`ConfirmationDialog`](../../src/main/java/dev/universaladmin/gui/ConfirmationDialog.java) | Yes/no with a danger level. |
-| Selection | [`SelectionDialog`](../../src/main/java/dev/universaladmin/gui/SelectionDialog.java) | Pick one from a list, built on `AbstractListGuiPage`. |
-| Text input | [`GuiTextInput`](../../src/main/java/dev/universaladmin/gui/GuiTextInput.java) | Free text via the Paper dialog API - see "Search". |
+| Icons | [`IconProvider`](../../api/src/main/java/dev/universaladmin/gui/IconProvider.java) / [`MaterialIconProvider`](../../src/main/java/dev/universaladmin/gui/MaterialIconProvider.java) | See "Icons". |
+| Confirmation | [`ConfirmationDialog`](../../api/src/main/java/dev/universaladmin/gui/ConfirmationDialog.java) | Yes/no with a danger level. |
+| Selection | [`SelectionDialog`](../../api/src/main/java/dev/universaladmin/gui/SelectionDialog.java) | Pick one from a list, built on `AbstractListGuiPage`. |
+| Text input | [`GuiTextInput`](../../api/src/main/java/dev/universaladmin/gui/GuiTextInput.java) | Free text via the Paper dialog API - see "Search". |
 | Form | [`GuiForm`](../../api/src/main/java/dev/universaladmin/gui/GuiForm.java) | Several inputs in one Paper dialog - text, sliders, checkboxes, option lists - see "Forms". |
-| Bundle | [`GuiFramework`](../../src/main/java/dev/universaladmin/gui/GuiFramework.java) | `GuiSessionManager` + `IconProvider`, passed to every page via the constructor (`UniversalAdmin#guiFramework()`). |
+| Bundle | [`GuiFramework`](../../api/src/main/java/dev/universaladmin/gui/GuiFramework.java) | `GuiSessionManager` + `IconProvider`, passed to every page via the constructor (`UniversalAdmin#guiFramework()`). |
 
 ## Slots
 
@@ -139,7 +139,7 @@ renders its own `GuiItem` (with no click handler) instead of a
 ## Icons
 
 No `Material` scattered through feature code. `IconProvider#resolve(GuiIcon)`
-is the only place that turns a [`GuiIcon`](../../src/main/java/dev/universaladmin/module/GuiIcon.java)
+is the only place that turns a [`GuiIcon`](../../api/src/main/java/dev/universaladmin/module/GuiIcon.java)
 (materialKey + label, see `ModuleDescriptor.icon()`) into a `Material`;
 `MaterialIconProvider` is the default implementation (unknown key →
 `PAPER` + a one-time warning, the same fallback principle as
@@ -170,7 +170,7 @@ associated inventory closes for a "real" reason (`PLAYER`, `DISCONNECT`,
 ...) - not on `OPEN_NEW` (that's us navigating to the next page ourselves).
 `PlayerQuitEvent` additionally removes it defensively, independent of the
 close-event ordering. See
-[`GuiSessionManager`](../../src/main/java/dev/universaladmin/gui/GuiSessionManager.java)'s
+[`GuiSessionManager`](../../api/src/main/java/dev/universaladmin/gui/GuiSessionManager.java)'s
 class comment for the full argument.
 
 ## Click Handling
@@ -247,6 +247,10 @@ adapter over `AbstractListGuiPage` - the same pagination/async machinery
 as any other list page, just with a one-off callback instead of a
 registered `GuiPageId`.
 
+"Back" returns to the page the selection was opened from, if there was one.
+Once something is selected, the history is that page's again, so the callback
+can simply call `this.open(viewer)`.
+
 ## Search
 
 Minecraft inventories have no text field, and this project rules out
@@ -269,7 +273,7 @@ Options considered:
   target Paper version (confirmed in this project's `paper-api` jar.
   **Chosen.**
 
-[`GuiTextInput.request(...)`](../../src/main/java/dev/universaladmin/gui/GuiTextInput.java)
+[`GuiTextInput.request(...)`](../../api/src/main/java/dev/universaladmin/gui/GuiTextInput.java)
 builds a `Dialog` with a text field plus submit/cancel button; each button
 is a `DialogAction.customClick(...)` callback with `uses(1)` and a
 lifetime of 30 minutes (`GuiTextInput.CALLBACK_LIFETIME`) - long enough to

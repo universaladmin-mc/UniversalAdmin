@@ -49,7 +49,8 @@ them.
 **On the left**, what is known about them, in four items (hover for the
 details): the player (online status, UUID), **where** (server, world,
 coordinates, respawn location), **playtime** (first and last join, session,
-total) and **condition** (gamemode, health, food and saturation, level and
+total - the first join is the earliest one known, in a network the one on any
+server; the total counts for this server) and **condition** (gamemode, health, food and saturation, level and
 XP, ping, locale, active effects, and the IP address if the viewer holds
 `universaladmin.players.ip`). A field that genuinely isn't available
 (everything live-state-only, for an offline target) is **omitted**, not
@@ -74,9 +75,9 @@ the UUID can be copied into the chat.
 
 IP address is never attached to the profile data at all (not just hidden in
 the GUI) unless the viewer holds the permission - see
-`GetPlayerIpAddressAction`'s javadoc. Viewing a profile or an IP address is
-not audited (read-only, `.notAudited()`); every field below the profile
-that changes something is.
+`GetPlayerIpAddressAction`'s javadoc. Viewing a profile is not audited;
+seeing somebody's IP address is, and so is everything below the profile that
+changes something.
 
 ## Actions
 
