@@ -46,6 +46,29 @@ suite('config', ({ server, scenario }) => {
     await admin.run('/admin settings reset reports.max-open-per-player', t('settings.changed', t('settings.entry.reports.max-open-per-player.name'), '5', '3'))
   })
 
+  scenario('two on one page of the settings: a click does what its button said, or nothing', async () => {
+    const [first, second] = [await server.join('FirstAdmin', { op: true }), await server.join('SecondAdmin', { op: true })]
+    const title = t('settings.entry.reports.notify-sound.name')
+    const name = new RegExp(`^${title.pattern}: `)
+    for (const admin of [first, second]) {
+      await admin.open('/admin settings', t('settings.gui.home.title'))
+      await admin.menu.open(t('settings.topic.reports.name'), t('settings.topic.reports.name'))
+    }
+    const before = server.config('reports.notify-sound')
+    const since = first.now()
+    await first.menu.click(name)
+    await first.sees(t('settings.changed', title, ANY, ANY), { since })
+    // It still offers what the first one just did.
+    const seen = second.now()
+    await second.menu.click(name)
+    await second.sees(t('gui.changed-meanwhile', title, t(before ? 'gui.off' : 'gui.on')), { since: seen })
+    assert.equal(server.config('reports.notify-sound'), !before)
+    // The page shows it as it is by now, and the next click changes it.
+    await second.menu.click(name)
+    await second.sees(t('settings.changed', title, ANY, ANY), { since: seen })
+    assert.equal(server.config('reports.notify-sound'), before)
+  })
+
   scenario('an edit nobody reloaded yet survives a change in the game', async () => {
     server.configure({ 'reports.min-reason-length': 9 })
     await server.command('admin settings set reports.max-open-per-player 4', t('settings.changed', t('settings.entry.reports.max-open-per-player.name'), '3', '4'))

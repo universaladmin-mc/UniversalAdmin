@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.alerts.gui;
 
 import dev.universaladmin.action.ActionExecutor;
+import dev.universaladmin.command.builtin.CorePermissions;
 import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiClickContext;
@@ -39,6 +40,11 @@ public final class AlertsPage extends AbstractListGuiPage<AlertKind> {
         this.alerts = alerts;
         this.actions = actions;
         this.scheduler = scheduler;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, CorePermissions.MENU);
     }
 
     @Override

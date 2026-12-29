@@ -9,7 +9,6 @@ import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -59,7 +58,7 @@ public final class PlayerHead {
     }
 
     private static GuiItem item(PlayerRef player, boolean online, Component name, List<Component> lore) {
-        return online ? GuiItem.playerHead(Bukkit.getOfflinePlayer(player.id()), name, lore) : GuiItem.of(Material.SKELETON_SKULL, name, lore);
+        return online ? GuiItem.playerHead(player, name, lore) : GuiItem.of(Material.SKELETON_SKULL, name, lore);
     }
 
     private static List<Component> lines(List<Component> first, List<Component> inForce, List<Component> last) {

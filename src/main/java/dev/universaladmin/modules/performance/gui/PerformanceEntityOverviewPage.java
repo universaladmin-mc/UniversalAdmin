@@ -40,6 +40,11 @@ public final class PerformanceEntityOverviewPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PerformancePermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("performance.gui.entities.title");
     }

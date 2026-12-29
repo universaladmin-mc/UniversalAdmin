@@ -16,6 +16,7 @@ import dev.universaladmin.gui.TextLines;
 import dev.universaladmin.localization.Dates;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.moderation.ModerationFormat;
+import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentNumbers;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -55,6 +56,12 @@ public final class PunishmentNotesPage extends AbstractListGuiPage<PunishmentNot
     /** "Ban #1234". */
     private String name() {
         return ModerationFormat.typeName(punishment, messages) + PunishmentNumbers.suffix(punishment);
+    }
+
+    /** Not for the player themselves, see {@link AddPunishmentNoteAction}. */
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ModerationPermissions.NOTES) && !viewer.getUniqueId().equals(punishment.targetId());
     }
 
     @Override

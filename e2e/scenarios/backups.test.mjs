@@ -247,7 +247,7 @@ suite('backups', ({ server, scenario }) => {
     await menu.click('Old Friend')
     await menu.find(t('gui.cancel'))
     assert.equal(await swords('ItemGuest'), 1, 'given again without asking')
-    await menu.click(t('gui.confirm'))
+    await menu.click(t('backups.gui.take-again.confirm'))
     await staff.sees(t('backups.result.item-given', 'ItemGuest', 1, ANY), { since })
     assert.equal(await swords('ItemGuest'), 2)
 

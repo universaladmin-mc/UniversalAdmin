@@ -3,15 +3,15 @@ package dev.universaladmin.modules.reports.action;
 import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
-import dev.universaladmin.action.ActionResult.FailureReason;
 import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.action.ActionResult.FailureReason;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.reports.Report;
 import dev.universaladmin.modules.reports.ReportComment;
 import dev.universaladmin.modules.reports.ReportCommentRepository;
-import dev.universaladmin.modules.reports.ReportService.UpdateResult;
 import dev.universaladmin.modules.reports.ReportService;
+import dev.universaladmin.modules.reports.ReportService.UpdateResult;
 import dev.universaladmin.modules.reports.ReportsPermissions;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Instant;
@@ -109,6 +109,11 @@ public final class HandleReportActions {
                 if (found.isEmpty()) {
                     return CompletableFuture.completedFuture(ActionResult.<Void>failure(
                             FailureReason.NOT_FOUND, MessageKey.of("reports.action.not-found"), id));
+                }
+                if (reports.isTheirOwn(found.get(), context.actor().playerId())) {
+                    // They do not see the comments either.
+                    return CompletableFuture.completedFuture(ActionResult.<Void>failure(
+                            FailureReason.NOT_PERMITTED, MessageKey.of("reports.action.about-yourself"), id));
                 }
                 return comments.add(new ReportComment(0, input.reportId(), context.actor().playerId(), context.actor().displayName(),
                                 input.text().trim(), Instant.now()))

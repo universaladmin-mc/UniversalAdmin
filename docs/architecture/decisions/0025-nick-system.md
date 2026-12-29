@@ -53,6 +53,14 @@ The rules forbid packet hacks and NMS in the core.
   name next to the nick in UniversalAdmin's player lists, on the profile and
   in `/admin nick list`; everyone else sees a nicked player like any other.
   Commands find a nicked player by the nick and by the real name.
+  In a menu, somebody without that permission has two players in front of
+  them: the nick, who is online, and the real name, who is not. The search,
+  the filters and the pages about a player keep them apart - whether they are
+  here, on which server, in which skin (`Whereabouts`, `PlayerNames#shownTo`,
+  `#isBehindNick`). What was recorded about a player is called by the nick
+  where the page was opened for the nick (`#inRecordOf`). A list about
+  everybody keeps the real name of a record: staff who may read all records
+  can put two and two together, as they can in the audit log.
 - **Names.** A nick is a valid Minecraft name that nobody is shown under
   right now (online here, online elsewhere in the network, another nick)
   and - unless `nick.allow-known-names` - that no player who has played here

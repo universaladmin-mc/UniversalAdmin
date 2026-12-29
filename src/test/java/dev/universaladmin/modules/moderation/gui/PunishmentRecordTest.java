@@ -12,6 +12,8 @@ import dev.universaladmin.modules.moderation.PunishmentType;
 import dev.universaladmin.status.MuteKind;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -52,6 +54,21 @@ class PunishmentRecordTest {
         assertEquals("one warning", text(List.of(warned), english));
         assertEquals("clean", text(List.of(), english));
         assertTrue(PunishmentRecord.standing(List.of(muted), english, now).inForce());
+    }
+
+    /** A tooltip does not scroll: with fifty warnings the end of it was below the screen, and the ban among them. */
+    @Test
+    void theTooltipNamesFiveAndCountsTheRest() {
+        List<Punishment> many = new ArrayList<>(Collections.nCopies(48, warned));
+        many.add(punishment(PunishmentType.TEMP_BAN, Duration.ofDays(1)));
+
+        List<String> lines = PunishmentRecord.standing(many, english, now).lines().stream()
+                .map(PlainTextComponentSerializer.plainText()::serialize).toList();
+
+        assertEquals(6, lines.size(), lines.toString());
+        assertTrue(lines.getFirst().contains("1 day"), lines.toString());
+        assertEquals("and 44 more", lines.getLast());
+        assertEquals(5, PunishmentRecord.standing(many.subList(0, 5), english, now).lines().size());
     }
 
     private String text(List<Punishment> inForce, MessageService messages) {

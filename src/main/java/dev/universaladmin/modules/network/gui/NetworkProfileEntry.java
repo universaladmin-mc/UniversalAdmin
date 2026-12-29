@@ -11,8 +11,8 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.network.NetworkPermissions;
 import dev.universaladmin.modules.network.action.NetworkActions;
 import dev.universaladmin.network.NetworkPlayer;
-import dev.universaladmin.network.NetworkVisibility;
 import dev.universaladmin.permission.PermissionNode;
+import dev.universaladmin.player.Whereabouts;
 import java.util.List;
 import java.util.Optional;
 import org.bukkit.Material;
@@ -58,7 +58,7 @@ public final class NetworkProfileEntry implements PlayerMenuEntry {
     @Override
     public GuiItem icon(Player viewer, PlayerRef target) {
         String server = elsewhere(viewer, target).map(NetworkPlayer::server).orElse("?");
-        return GuiItem.of(Material.ENDER_EYE,
+        return GuiItem.of(Material.ENDER_PEARL,
                 ComponentMessages.render(ctx.messages().get(MessageKey.of("network.gui.profile.on-server"), server)),
                 List.of(ComponentMessages.render(ctx.messages().get(MessageKey.of("network.gui.profile.click"), target.name()))));
     }
@@ -72,8 +72,6 @@ public final class NetworkProfileEntry implements PlayerMenuEntry {
 
     /** The player's network location, if they are online on another server - and {@code viewer} may see them there. */
     private Optional<NetworkPlayer> elsewhere(Player viewer, PlayerRef target) {
-        return ctx.network().player(target.id())
-                .filter(player -> !player.server().equalsIgnoreCase(ctx.network().serverName()))
-                .filter(player -> NetworkVisibility.canSee(viewer, ctx.network(), player));
+        return Whereabouts.elsewhere(viewer, ctx.network(), target);
     }
 }

@@ -57,6 +57,11 @@ public final class PerformanceEntityPlacesPage extends AbstractListGuiPage<Entit
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PerformancePermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         if (type != null) {
             return text("performance.gui.places.title-type", GameNames.arg(GameNames.entity(type)));

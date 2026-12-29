@@ -2,6 +2,7 @@ package dev.universaladmin.e2e;
 
 import io.papermc.paper.inventory.tooltip.TooltipContext;
 import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,6 +35,9 @@ import org.bukkit.plugin.java.JavaPlugin;
  *
  * <p>{@code e2e broken <visible|icon|click>} is an extension whose button on every profile throws there, as it does
  * once a plugin it needs is disabled; {@code e2e broken <visible|icon|click> off} takes the button away.
+ *
+ * <p>{@code e2e extensions <count>} stands in for that many extensions, each with a page in the main menu ("Extra 1")
+ * and a setting of its own. They stay until the server is restarted.
  */
 public final class HelperPlugin extends JavaPlugin implements Listener {
 
@@ -112,7 +116,55 @@ public final class HelperPlugin extends JavaPlugin implements Listener {
             }
             return true;
         }
+        if (args.length == 2 && args[0].equals("extensions")) {
+            try {
+                for (int number = 1; number <= Integer.parseInt(args[1]); number++) {
+                    extension("extra" + number, "Extra " + number);
+                }
+            } catch (ReflectiveOperationException e) {
+                sender.sendMessage(e.toString());
+            }
+            return true;
+        }
         return false;
+    }
+
+    private void extension(String id, String name) throws ReflectiveOperationException {
+        ClassLoader loader = getServer().getPluginManager().getPlugin("UniversalAdmin").getClass().getClassLoader();
+        Object plugin = loader.loadClass("dev.universaladmin.core.UniversalAdminProvider").getMethod("get").invoke(null);
+        Class<?> api = loader.loadClass("dev.universaladmin.core.UniversalAdmin");
+        Class<?> moduleId = loader.loadClass("dev.universaladmin.module.ModuleId");
+        Class<?> pageId = loader.loadClass("dev.universaladmin.gui.GuiPageId");
+        Class<?> permission = loader.loadClass("dev.universaladmin.permission.PermissionNode");
+        Class<?> builders = loader.loadClass("dev.universaladmin.module.ModuleDescriptor$Builder");
+        Object key = moduleId.getMethod("of", String.class, String.class).invoke(null, id, id);
+        Object builder = loader.loadClass("dev.universaladmin.module.ModuleDescriptor").getMethod("builder", moduleId, String.class)
+                .invoke(null, key, name);
+        // The page behind the button is not what matters: the help for the team is there on every server.
+        builders.getMethod("menu", pageId, permission).invoke(builder, pageId.getMethod("core", String.class).invoke(null, "team.help"),
+                permission.getMethod("core", String.class).invoke(null, "menu.open"));
+        Class<?> groups = loader.loadClass("dev.universaladmin.module.MenuGroup");
+        builders.getMethod("menuGroup", groups).invoke(builder, groups.getField("PLAYERS").get(null));
+        Object descriptor = builders.getMethod("build").invoke(builder);
+
+        Class<?> modules = loader.loadClass("dev.universaladmin.module.Module");
+        Object module = Proxy.newProxyInstance(loader, new Class<?>[] {modules},
+                (proxy, method, values) -> method.getName().equals("descriptor") ? descriptor : null);
+        Object registry = api.getMethod("moduleRegistry").invoke(plugin);
+        registry.getClass().getMethod("register", modules).invoke(registry, module);
+        Class<?> states = loader.loadClass("dev.universaladmin.module.ModuleState");
+        Method transition = registry.getClass().getDeclaredMethod("transition", moduleId, states);
+        transition.setAccessible(true);
+        transition.invoke(registry, key, states.getField("ENABLED").get(null));
+
+        Class<?> keys = loader.loadClass("dev.universaladmin.settings.SettingKey");
+        Class<?> types = loader.loadClass("dev.universaladmin.settings.SettingType");
+        Class<?> definitions = loader.loadClass("dev.universaladmin.settings.SettingDefinition");
+        Object setting = definitions.getMethod("builder", keys, types, Object.class).invoke(null,
+                keys.getMethod("of", String.class, String.class).invoke(null, id, id + ".enabled"),
+                loader.loadClass("dev.universaladmin.settings.SettingTypes").getField("BOOLEAN").get(null), Boolean.TRUE);
+        Object settings = api.getMethod("settingRegistry").invoke(plugin);
+        settings.getClass().getMethod("register", definitions).invoke(settings, setting.getClass().getMethod("build").invoke(setting));
     }
 
     private void broken(String part, boolean on) throws ReflectiveOperationException {

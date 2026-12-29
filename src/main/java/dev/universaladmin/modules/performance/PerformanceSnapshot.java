@@ -15,7 +15,7 @@ import java.time.Instant;
  * @param mspt              {@code Server#getAverageTickTime()} - average milliseconds per tick
  * @param usedMemoryBytes   {@code Runtime#totalMemory() - Runtime#freeMemory()}
  * @param maxMemoryBytes    {@code Runtime#maxMemory()}
- * @param onlinePlayers     {@code Bukkit#getOnlinePlayers().size()}
+ * @param onlinePlayers     {@code Bukkit#getOnlinePlayers().size()} - with vanished staff, so no number for a page
  * @param loadedChunks      sum of {@code World#getChunkCount()} across every loaded world
  * @param entityCount       sum of non-player entities across every loaded world - see {@link PerformanceSamplingService}
  * @param worldCount        {@code Bukkit#getWorlds().size()}

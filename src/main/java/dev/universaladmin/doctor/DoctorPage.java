@@ -43,6 +43,11 @@ public final class DoctorPage extends AbstractListGuiPage<List<DoctorLine>> {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, CorePermissions.DOCTOR);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("doctor.gui.title");
     }

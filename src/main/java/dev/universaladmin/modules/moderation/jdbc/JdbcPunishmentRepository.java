@@ -22,13 +22,14 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.IntUnaryOperator;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.sql.DataSource;
 
 public final class JdbcPunishmentRepository implements PunishmentRepository {
 
-    /** The number of a punishment, as it is shown. */
-    private static final Pattern NUMBER = Pattern.compile("#\\d{1,18}");
+    /** The number of a punishment, as it is shown or without the hash. */
+    private static final Pattern NUMBER = Pattern.compile("#?(\\d{1,18})");
     /** Leaves out names that are addresses, see {@link Punishment#withoutPlayer()} - no name of a player has a colon or three dots. */
     private static final String NO_ADDRESS =
             " AND NOT (type = 'IP_BAN' AND (target_last_known_name LIKE '%:%' OR target_last_known_name LIKE '%.%.%.%'))";
@@ -320,13 +321,18 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
     }
 
     private static void search(String text, boolean addresses, List<String> conditions, List<Object> values) {
-        if (NUMBER.matcher(text).matches()) {
+        Matcher number = NUMBER.matcher(text);
+        boolean isNumber = number.matches();
+        if (isNumber) {
+            values.add(Long.parseLong(number.group(1)));
+        }
+        if (text.startsWith("#") && isNumber) {
             conditions.add("id = ?");
-            values.add(Long.parseLong(text.substring(1)));
             return;
         }
+        // Without the hash it may as well be a part of a name or a reason.
         Set<String> spellings = spellings(text);
-        conditions.add("(" + String.join(" OR ", Collections.nCopies(spellings.size(),
+        conditions.add("(" + (isNumber ? "id = ? OR " : "") + String.join(" OR ", Collections.nCopies(spellings.size(),
                 "(LOWER(target_last_known_name) LIKE ? ESCAPE '!'" + (addresses ? "" : NO_ADDRESS) + ") OR LOWER(reason) LIKE ? ESCAPE '!'")) + ")");
         for (String spelling : spellings) {
             String anywhere = "%" + spelling.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";

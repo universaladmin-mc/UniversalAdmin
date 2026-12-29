@@ -1,4 +1,4 @@
-import { ANY, assert, suite, t, until } from '../lib/harness.mjs'
+import { ANY, appearsIn, assert, suite, t, until } from '../lib/harness.mjs'
 
 // "own" keeps the player's skin: looking one up needs Mojang's servers, and the tests reach nobody.
 suite('nick', ({ server, scenario }) => {
@@ -68,6 +68,53 @@ suite('nick', ({ server, scenario }) => {
     await star.run('/nick Somebody own', /Somebody/)
     assert.ok(!star.saw(t('nick.set-own-skin', 'Somebody')))
     await star.run('/unnick', t('nick.not-nicked'))
+  })
+
+  scenario('staff who may not look behind a nick do not find out in the menus either', async () => {
+    const star = await server.join('HiddenStar', { permissions: ['nick.use'] })
+    await star.run('/nick Moonbeam own', t('nick.set-own-skin', 'Moonbeam'))
+    await server.command('warn HiddenStar too bright', t('moderation.result.warn', 'HiddenStar', 'too bright'))
+    const helper = await server.join('NickHelper', { permissions: ['menu.open', 'players.view', 'moderation.use', 'moderation.view'] })
+    const { menu } = helper
+    const search = async (typed, title) => {
+      await helper.open('/admin', t('gui.main-menu.title'))
+      await menu.click(t('gui.find-player.button'))
+      const form = await helper.asked(t('gui.find-player.title'))
+      form.submit({ [form.inputs[0].key]: typed })
+      return menu.shown(title)
+    }
+    const nobody = text => assert.ok(!menu.texts.some(line => line.includes(text)), `"${text}" is on the page. ${menu}`)
+
+    // By the nick they are here, by the real name they are somebody who is not.
+    await search('moonb', 'Moonbeam')
+    await until(() => menu.texts.some(text => appearsIn(t('players.gui.field.status-online'), text)), { message: () => `the profile of the nick. ${menu}` })
+    nobody('HiddenStar')
+    await menu.find(t('players.gui.profile.next', ANY))
+    await menu.open(t('moderation.gui.moderate.history-count', 1), t('moderation.gui.list.title.all'))
+    nobody('HiddenStar')
+    await menu.open(/#\d+ - Moonbeam$/, t('moderation.gui.detail.title', 'Moonbeam'))
+    nobody('HiddenStar')
+    await search('hidden', 'HiddenStar')
+    await until(() => menu.texts.some(text => appearsIn(t('players.gui.field.status-offline'), text)), { message: () => `the profile of the real name. ${menu}` })
+    nobody('Moonbeam')
+    // Nobody comes before or after somebody who is not here.
+    assert.ok(!menu.item(t('players.gui.profile.previous', ANY)) && !menu.item(t('players.gui.profile.next', ANY)), `${menu}`)
+    await helper.open('/admin player HiddenStar', 'HiddenStar')
+    nobody('Moonbeam')
+
+    // A filter asks for a player, too.
+    await helper.open('/admin', t('gui.main-menu.title'))
+    await menu.open(t('menu.core.moderation.name'), t('moderation.gui.home.title'))
+    await menu.open(t('moderation.gui.home.recent-count', ANY), t('moderation.gui.list.title.all'))
+    await menu.open(t('moderation.gui.list.filter.open'), t('moderation.gui.list.filter.page-title'))
+    await menu.open(t('gui.filter.online'), t('moderation.gui.list.filter.player-title'))
+    await menu.find('Moonbeam')
+    nobody('HiddenStar')
+
+    // With the permission one is told both.
+    await server.permission('NickHelper', 'nick.see', true)
+    await search('hidden', 'HiddenStar')
+    await until(() => menu.texts.some(text => appearsIn(t('players.gui.field.status-online'), text)), { message: () => `the profile, online now. ${menu}` })
   })
 
   scenario('staff end the nick of somebody else, and can punish by the real name', async () => {

@@ -17,8 +17,8 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.localization.MessageService;
-import dev.universaladmin.modules.nick.NickNames;
 import dev.universaladmin.modules.nick.NickAudience;
+import dev.universaladmin.modules.nick.NickNames;
 import dev.universaladmin.modules.nick.NickPermissions;
 import dev.universaladmin.modules.nick.action.NickActions;
 import dev.universaladmin.modules.nick.action.NickInput;
@@ -56,6 +56,11 @@ public final class NickHomePage extends AbstractGuiPage {
         this.audience = audience;
         this.actions = actions;
         this.scheduler = scheduler;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, NickPermissions.USE, NickPermissions.SEE);
     }
 
     @Override
@@ -98,7 +103,8 @@ public final class NickHomePage extends AbstractGuiPage {
         List<Nicks.Nick> active = audience.nicksFor(viewer);
         int room = GuiLayout.contentSize() - FIRST_LIST_INDEX;
         if (active.isEmpty()) {
-            view.place(GuiLayout.contentSlot(FIRST_LIST_INDEX + 4), GuiItem.of(framework.icons().empty(), text("nick.gui.none-active")));
+            view.place(GuiLayout.contentSlot(FIRST_LIST_INDEX + 4), GuiItem.of(framework.icons().empty(), text("nick.gui.none-active"),
+                    wrapped("nick.gui.none-active-hint")));
             return;
         }
         for (int i = 0; i < Math.min(active.size(), room); i++) {
@@ -127,10 +133,12 @@ public final class NickHomePage extends AbstractGuiPage {
     }
 
     private void confirmRemove(GuiClickContext ctx, Nicks.Nick nick) {
-        ConfirmationDialog.open(ctx.viewer(), framework, messages, text("nick.gui.remove-other", nick.name()),
-                List.of(text("nick.gui.remove-other-confirm", nick.name(), nick.realName())), ConfirmationDialog.DangerLevel.WARNING,
-                confirm -> run(confirm.viewer(), NickActions.CLEAR, new PlayerRef(nick.playerId(), nick.realName())),
-                GuiClickContext::back);
+        ConfirmationDialog.ask(text("nick.gui.remove-other", nick.name()))
+                .line(text("nick.gui.remove-other-confirm", nick.name(), nick.realName()))
+                .danger(ConfirmationDialog.DangerLevel.WARNING)
+                .confirmLabel(text("nick.gui.remove-other-yes"))
+                .open(ctx.viewer(), framework, messages,
+                        confirm -> run(confirm.viewer(), NickActions.CLEAR, new PlayerRef(nick.playerId(), nick.realName())));
     }
 
     /** One form: the name, and where the skin comes from. */

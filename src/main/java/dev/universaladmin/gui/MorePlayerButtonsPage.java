@@ -32,6 +32,12 @@ public final class MorePlayerButtonsPage extends AbstractGuiPage {
         return GuiButton.of(GuiItem.of(Material.BUNDLE, page.text("gui.more-buttons", entries.size())), click -> click.open(page));
     }
 
+    /** Every button here has its own permission; with none of them left there is nothing to see. */
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return entries.stream().anyMatch(entry -> entry.permission() == null || hasOneOf(viewer, entry.permission()));
+    }
+
     @Override
     protected Component title(Player viewer) {
         return text("gui.more-buttons-title", target.name());

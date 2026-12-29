@@ -142,7 +142,7 @@ public final class ModerationQuickEntry implements PlayerMenuEntry {
     public GuiButton button(Player viewer, PlayerRef target) {
         // Drawn into the page it is asked for, so its click knows where to come back to.
         GuiButton button = PlayerMenuEntry.super.button(viewer, target);
-        if (kind == PunishKind.KICK && !ctx.online(viewer, target.id())) {
+        if (kind == PunishKind.KICK && !ctx.online(viewer, target)) {
             return button.unavailable(ctx.text("moderation.gui.moderate.not-online"));
         }
         return kind == null && ctx.templates().templates().isEmpty()

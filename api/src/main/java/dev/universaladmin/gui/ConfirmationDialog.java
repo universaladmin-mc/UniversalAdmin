@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -93,7 +95,10 @@ public final class ConfirmationDialog {
             return this;
         }
 
-        /** What the confirming button says instead of "Confirm" - the action itself, e.g. "Restart now". */
+        /**
+         * What the confirming button says instead of "Confirm" - the action itself, e.g. "Restart now". It is
+         * written in the colour of the button, whatever colour the text has.
+         */
         public Builder confirmLabel(Component label) {
             this.confirmLabel = label;
             return this;
@@ -183,6 +188,19 @@ public final class ConfirmationDialog {
         };
     }
 
+    /** Like the button from {@link IconProvider#confirm}: a red one that says "Confirm" in green says two things. */
+    static TextColor labelColour(DangerLevel danger) {
+        return switch (danger) {
+            case NORMAL -> NamedTextColor.GREEN;
+            case WARNING -> NamedTextColor.YELLOW;
+            case DANGEROUS -> NamedTextColor.RED;
+        };
+    }
+
+    static Component inOneColour(Component text, TextColor colour) {
+        return text.color(colour).children(text.children().stream().map(part -> inOneColour(part, colour)).toList());
+    }
+
     private static final class DialogPage extends AbstractGuiPage {
 
         private static final int ROWS = 3;
@@ -249,7 +267,8 @@ public final class ConfirmationDialog {
             view.place(DESCRIPTION_SLOT, GuiItem.of(icon(), question.title, question.lines));
             // The items either side of a choice are part of it - a bigger target to click, in the colour of the choice.
             GuiItem confirm = GuiItem.of(framework.icons().confirm(question.danger),
-                    question.confirmLabel != null ? question.confirmLabel : text("gui.confirm"), question.lines);
+                    inOneColour(question.confirmLabel != null ? question.confirmLabel : text("gui.confirm"), labelColour(question.danger)),
+                    question.lines);
             GuiItem cancel = GuiItem.of(framework.icons().cancel(),
                     question.cancelLabel != null ? question.cancelLabel : text("gui.cancel"));
             for (int offset = -1; offset <= 1; offset++) {

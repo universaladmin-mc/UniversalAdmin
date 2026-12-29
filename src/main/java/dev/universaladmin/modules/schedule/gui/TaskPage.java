@@ -50,6 +50,11 @@ final class TaskPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, SchedulePermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("schedule.gui.task-title", gui.schedule().task(taskId).map(view -> view.task().name()).orElse("#" + taskId));
     }
@@ -58,7 +63,7 @@ final class TaskPage extends AbstractGuiPage {
     protected void renderContent(GuiRenderContext context) {
         Player viewer = context.viewer();
         context.view().place(GuiLayout.TOOL_LEFT_1, GuiButton.of(
-                GuiItem.of(Material.CLOCK, text("schedule.gui.all-tasks")), ctx -> gui.openHome(ctx.viewer())), viewer);
+                GuiItem.of(Material.DAYLIGHT_DETECTOR, text("schedule.gui.all-tasks")), ctx -> gui.openHome(ctx.viewer())), viewer);
         Optional<TaskView> found = gui.schedule().task(taskId);
         if (found.isEmpty()) {
             context.view().place(GuiLayout.CENTER_SLOT, nothingHere(text("schedule.gui.gone"), text("schedule.gui.gone-hint")));

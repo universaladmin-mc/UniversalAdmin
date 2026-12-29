@@ -101,7 +101,8 @@ public final class ReportService {
     /**
      * Whether {@code report} is about {@code staffId} and therefore for
      * somebody else to handle: taking, resolving and rejecting it is refused,
-     * looking at it is not. Whoever has nobody above them is excepted.
+     * and so is what the team wrote about it. Looking at the report itself is
+     * not. Whoever has nobody above them is excepted.
      */
     public boolean isTheirOwn(Report report, UUID staffId) {
         return report.targetId().equals(staffId) && !topStaff.test(staffId);

@@ -556,8 +556,8 @@ moderation:
       only-in-force: "<white>Nur was gerade gilt"
       search: "<white>Suchen"
       searching: "<white>Suche: {0}"
-      search-hint: "<gray>Im Namen des Spielers und im Grund. Oder eine Nummer: #1234"
-      search-prompt: "Name oder Grund, auch nur ein Teil"
+      search-hint: "<gray>Im Namen des Spielers und im Grund. Oder die Nummer einer Strafe."
+      search-prompt: "Name, Grund oder Nummer - ein Teil des Textes genügt"
       filter:
         open: "<gold>Filter..."
         active: "<gold>Filter: {0}"
@@ -653,6 +653,8 @@ moderation:
       ban-lore: "<gray>Runter vom Server, auf Zeit oder für immer"
       ipban-lore: "<gray>Trifft auch alle anderen, die von derselben Adresse spielen"
       history-lore: "<gray>Alle Strafen bisher, auch die abgelaufenen"
+      nothing-to-lift: "<gray>Nichts, was du aufheben kannst"
+      nothing-to-lift-hint: "<gray>Eine Strafe ist in Kraft, aber dir fehlt das Recht, sie aufzuheben."
     form:
       warn:
         title: "{0} verwarnen"
@@ -1326,7 +1328,7 @@ performance:
           name: "<gold>Tiere ({0})"
           ask: "<red>{0} Tiere entfernen?"
           lore: "<red>Auch die Kühe und Hühner aus den Farmen deiner Spieler! Sie kommen nicht wieder."
-          stays: "<gray>Es bleiben: Tiere mit Namen, Zahme, Angeleinte und Pferde mit Sattel oder Truhe."
+          stays: "<gray>Es bleiben: Tiere mit Namen, Sattel, Geschirr, Rüstung oder Truhe, und alle, die zahm oder angeleint sind."
         minecarts:
           name: "<yellow>Leere Loren ({0})"
           ask: "<red>{0} leere Loren entfernen?"
@@ -1336,7 +1338,7 @@ performance:
           name: "<red>Alles davon ({0})"
           ask: "<red>{0} Items, Monster, Tiere und Loren entfernen?"
           lore: "<red>Auch die Kühe und Hühner aus den Farmen deiner Spieler! Sie kommen nicht wieder."
-          stays: "<gray>Es bleiben: Dorfbewohner, Golems, Boote, Rüstungsständer und alles, was einen Namen hat, zahm oder angeleint ist."
+          stays: "<gray>Es bleiben: Dorfbewohner, Golems, Boote, Rüstungsständer und alles, was einen Namen oder Sattel hat, zahm oder angeleint ist."
     places:
       title: "<gold>Wo die meisten Entities sind"
       title-type: "<gold>Wo die meisten sind: {0}"
@@ -1967,6 +1969,12 @@ gui:
     name: "<gray>Gerade nicht verfügbar"
     hint: "<gray>Dieser Knopf funktioniert im Moment nicht. Der Grund steht im Server-Log."
     click: "<red>Das funktioniert im Moment nicht. Der Grund steht im Server-Log."
+  not-allowed: "<red>Du hast keine Berechtigung, diese Seite zu sehen."
+  and-more: "<gray>und {0} weitere"
+  names-and-more: "{0} und {1} weitere"
+  changed-meanwhile: "<yellow>Inzwischen geändert: <white>{0}</white> ist jetzt <white>{1}</white>. Dabei bleibt es."
+  nothing-allowed: "<gray>Hier gibt es nichts für dich"
+  nothing-allowed-why: "<gray>Für das, was es auf dieser Seite gibt, fehlen dir die Rechte."
 
 error:
   no-permission: "<red>Du hast keine Berechtigung dafür."
@@ -2411,7 +2419,7 @@ menu:
       description: "<gray>Wähle, was dir ungefragt gemeldet wird."
     reports:
       name: "<gold>Meldungen"
-      description: "<gray>Spieler-Meldungen - übernehmen, erledigen, hinteleportieren."
+      description: "<gray>Was Spieler gemeldet haben - übernehmen, erledigen, ablehnen, hinteleportieren."
     backups:
       name: "<blue>Inventar-Sicherungen"
       description: "<gray>Spielern zurückgeben, was sie verloren haben."
@@ -3086,6 +3094,7 @@ settings:
     reset:
       title: "<yellow>Zurück auf den Standard?"
       body: "<gray><white>{0}</white> wieder auf <white>{1}</white>?"
+      confirm: "<yellow>Zurück auf den Standard"
     warning:
       "off": "<dark_red>Ausschalten: {0}?"
       change: "<dark_red>{0}: {1}?"
@@ -3301,6 +3310,8 @@ reports:
       no-other: "<gray>Es gibt keine andere offene Meldung"
       position: "<white>{0} von {1} offenen"
       position-closed: "<white>{0,choice,0#Keine offenen Meldungen|1#1 offene Meldung|1<{0} offene Meldungen}"
+      comments-of-others: "<yellow>Kommentare"
+      comments-about-you: "<gray>Diese Meldung geht über dich, deshalb ist nicht für dich, was die anderen dazu schreiben."
     profile-button-open: "<gold>Meldungen ({0} offen)"
     profile-button-count: "<gold>Meldungen ({0})"
     back: "<gold>Zurück zu Meldung #{0}"
@@ -3532,6 +3543,7 @@ backups:
     take-again:
       title: "<red>{0} das noch einmal geben?"
       twice: "<gray>Danach hat {0} es vielleicht doppelt"
+      confirm: "<red>Noch einmal geben"
     restore:
       title: "<red>#{1} für {0} wiederherstellen?"
       replaces:
@@ -3546,6 +3558,7 @@ backups:
       other-world: "<yellow>⚠ Gesichert in <white>{0}</white>, der Spieler ist jetzt in <white>{1}</white> - wichtig, wenn Welten eigene Inventare haben"
       undo: "<gray>Der jetzige Stand wird vorher gesichert"
       no-undo: "<red>Der jetzige Stand geht verloren (backups.keep.before-restore ist 0)"
+      confirm: "<yellow>Wiederherstellen"
     waiting:
       title: "<yellow>Eine Wiederherstellung wartet"
       what: "<gray>Sicherung <white>#{0}</white> ({1})"
@@ -3616,6 +3629,8 @@ nick:
       skin-random: "Ein zufälliger Skin"
       skin-account: "Skin des Accounts unten"
       account: "Account für den Skin"
+    remove-other-yes: "<yellow>Nick beenden"
+    none-active-hint: "<gray>Wer einen trägt, steht hier mit dem echten Namen."
 
 # Zeitspannen und Aufzählungen, in anderen Texten verwendet.
 words:
@@ -3942,6 +3957,7 @@ ranks:
     forget: "<red>{0} aus den Rängen entfernen?"
     forget-confirm-1: "<gray>Was über den Rang notiert ist, schützt sie dann nicht mehr."
     forget-confirm-2: "<gray>Hat sie den Rang noch, steht sie nach dem nächsten Join wieder hier."
+    forget-yes: "<yellow>Aus den Rängen entfernen"
 
 chat:
   toggle:

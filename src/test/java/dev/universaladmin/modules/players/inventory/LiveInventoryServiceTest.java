@@ -2,6 +2,7 @@ package dev.universaladmin.modules.players.inventory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -10,10 +11,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.players.PlayerPermissions;
 import dev.universaladmin.modules.players.action.PlayerActionIds;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.List;
@@ -29,6 +32,7 @@ import org.bukkit.inventory.PlayerInventory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
@@ -119,6 +123,43 @@ class LiveInventoryServiceTest {
         verify(executor, never()).execute(any(), any(), any());
     }
 
+    /** What was changed until then stays, and is in the audit log. */
+    @Test
+    void whoLosesThePermissionIsOutOfTheEditor() {
+        ItemStack[] shown = new ItemStack[54];
+        service.start(view(shown, true), staff, target, LiveInventoryKind.INVENTORY, true, SLOTS);
+        shown[10] = new FakeItem(Material.DIAMOND, 5);
+        service.tick();
+        verify(staff, never()).closeInventory();
+
+        when(staff.hasPermission(PlayerPermissions.INVENTORY_EDIT.value())).thenReturn(false);
+        service.tick();
+
+        verify(staff).closeInventory();
+        verify(messages).get(eq(staff), eq(MessageKey.of("error.no-permission")), any(Object[].class));
+        ArgumentCaptor<ActionContext> by = ArgumentCaptor.forClass(ActionContext.class);
+        verify(executor).execute(eq(PlayerActionIds.INVENTORY_EDIT), by.capture(), any());
+        assertTrue(by.getValue().actor().hasPermission(PlayerPermissions.INVENTORY_EDIT), "or the change would not be recorded");
+
+        shown[10] = null;
+        service.tick();
+        assertEquals(new FakeItem(Material.DIAMOND, 5), targetItems[0], "nothing reaches the player any more");
+    }
+
+    @Test
+    void whoMayNotEvenLookAnyMoreSeesNothingMore() {
+        ItemStack[] shown = new ItemStack[54];
+        service.start(view(shown, true), staff, target, LiveInventoryKind.INVENTORY, false, SLOTS);
+        when(staff.hasPermission(PlayerPermissions.INVENTORY_VIEW.value())).thenReturn(false);
+
+        targetItems[0] = new FakeItem(Material.DIAMOND, 5);
+        service.tick();
+
+        assertNull(shown[10]);
+        verify(staff).closeInventory();
+        verify(messages).get(eq(staff), eq(MessageKey.of("gui.not-allowed")), any(Object[].class));
+    }
+
     private GuiView view(ItemStack[] items, boolean open) {
         Inventory inventory = LiveInventorySessionTest.inventory(Inventory.class, items);
         GuiView view = mock(GuiView.class);
@@ -135,6 +176,7 @@ class LiveInventoryServiceTest {
         when(player.getName()).thenReturn("Steve");
         when(player.getInventory()).thenReturn(inventory);
         when(player.isOnline()).thenReturn(true);
+        when(player.hasPermission(any(String.class))).thenReturn(true);
         doAnswer(call -> null).when(player).closeInventory();
         return player;
     }

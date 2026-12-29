@@ -434,7 +434,7 @@ moderation:
     error:
       running: "<red>An import is already running."
       not-found: "<red>No {0} data found on this server."
-      storage: "<red>Could not write to UniversalAdmin''s database - see the console."
+      storage: "<red>Could not write to UniversalAdmin's database - see the console."
       connect: "<red>Could not open the database of {0}: <white>{1}</white>"
       server-key: "<red>The database of {0} on <white>{1}</white> only takes the password over an encrypted connection (the default since MySQL 8), and the import has none. Start the server once with {0}, so that it logs in there, and import again - or copy the database to this machine."
       driver: "<red>{0}''s database needs the {1} driver that comes with {0}. Keep {0} in the plugins folder until the import is done."
@@ -559,8 +559,8 @@ moderation:
       only-in-force: "<white>Only what is in force"
       search: "<white>Search"
       searching: "<white>Search: {0}"
-      search-hint: "<gray>In the player''s name and in the reason. Or a number: #1234"
-      search-prompt: "Name or reason, or a part of it"
+      search-hint: "<gray>In the player's name and in the reason. Or the number of a punishment."
+      search-prompt: "Name, reason or number - a part of the text is enough"
       filter:
         open: "<gold>Filter..."
         active: "<gold>Filter: {0}"
@@ -656,6 +656,8 @@ moderation:
       ban-lore: "<gray>Off the server, for a while or for good"
       ipban-lore: "<gray>Also everybody else who plays from the same address"
       history-lore: "<gray>Every punishment so far, also those that are over"
+      nothing-to-lift: "<gray>Nothing you can lift"
+      nothing-to-lift-hint: "<gray>A punishment is in force, but you do not have the permission to lift it."
     form:
       warn:
         title: "Warn {0}"
@@ -1329,7 +1331,7 @@ performance:
           name: "<gold>Animals ({0})"
           ask: "<red>Remove {0} animals?"
           lore: "<red>The cows and chickens of your players' farms, too! They do not come back."
-          stays: "<gray>What stays: named, tamed and leashed animals, and horses with a saddle or a chest."
+          stays: "<gray>What stays: animals with a name, a saddle, a harness, armor or a chest, and those that are tame or on a lead."
         minecarts:
           name: "<yellow>Empty minecarts ({0})"
           ask: "<red>Remove {0} empty minecarts?"
@@ -1339,7 +1341,7 @@ performance:
           name: "<red>All of it ({0})"
           ask: "<red>Remove {0} items, monsters, animals and minecarts?"
           lore: "<red>The cows and chickens of your players' farms, too! They do not come back."
-          stays: "<gray>What stays: villagers, golems, boats, armor stands, and everything named, tamed or leashed."
+          stays: "<gray>What stays: villagers, golems, boats, armor stands, and whatever has a name or a saddle, is tame or on a lead."
     places:
       title: "<gold>Where the most entities are"
       title-type: "<gold>Where the most are: {0}"
@@ -1970,6 +1972,12 @@ gui:
     name: "<gray>Not available right now"
     hint: "<gray>This button does not work at the moment. The server log says why."
     click: "<red>That does not work at the moment. The server log says why."
+  not-allowed: "<red>You do not have permission to see this page."
+  and-more: "<gray>and {0} more"
+  names-and-more: "{0} and {1} more"
+  changed-meanwhile: "<yellow>Changed in the meantime: <white>{0}</white> is <white>{1}</white> now. It stays that way."
+  nothing-allowed: "<gray>There is nothing here for you"
+  nothing-allowed-why: "<gray>What this page offers needs permissions that you do not have."
 
 error:
   no-permission: "<red>You do not have permission to do that."
@@ -2414,7 +2422,7 @@ menu:
       description: "<gray>Choose what you are told without asking."
     reports:
       name: "<gold>Reports"
-      description: "<gray>Player reports - claim, resolve, teleport."
+      description: "<gray>What players reported - take it, resolve or reject it, teleport there."
     backups:
       name: "<blue>Inventory backups"
       description: "<gray>Give players back what they lost."
@@ -3089,6 +3097,7 @@ settings:
     reset:
       title: "<yellow>Back to the default?"
       body: "<gray><white>{0}</white> back to <white>{1}</white>?"
+      confirm: "<yellow>Back to the default"
     warning:
       "off": "<dark_red>Switch off: {0}?"
       change: "<dark_red>{0}: {1}?"
@@ -3304,6 +3313,8 @@ reports:
       no-other: "<gray>There is no other open report"
       position: "<white>{0} of {1} open ones"
       position-closed: "<white>{0,choice,0#No open reports|1#1 open report|1<{0} open reports}"
+      comments-of-others: "<yellow>Comments"
+      comments-about-you: "<gray>This report is about you, so what the others write about it is not for you."
     profile-button-open: "<gold>Reports ({0} open)"
     profile-button-count: "<gold>Reports ({0})"
     back: "<gold>Back to report #{0}"
@@ -3535,6 +3546,7 @@ backups:
     take-again:
       title: "<red>Give it to {0} once more?"
       twice: "<gray>After that {0} may have it twice"
+      confirm: "<red>Give it once more"
     restore:
       title: "<red>Restore #{1} for {0}?"
       replaces:
@@ -3549,6 +3561,7 @@ backups:
       other-world: "<yellow>⚠ Taken in <white>{0}</white>, but they are in <white>{1}</white> now - matters if worlds have their own inventories"
       undo: "<gray>What they carry now is backed up first"
       no-undo: "<red>What they carry now is lost (backups.keep.before-restore is 0)"
+      confirm: "<yellow>Restore"
     waiting:
       title: "<yellow>A restore is waiting"
       what: "<gray>Backup <white>#{0}</white> ({1})"
@@ -3619,6 +3632,8 @@ nick:
       skin-random: "A random skin"
       skin-account: "Skin of the account below"
       account: "Account for the skin"
+    remove-other-yes: "<yellow>End the nick"
+    none-active-hint: "<gray>Who uses one is listed here, with the real name."
 
 # Durations and enumerations, used inside other texts.
 words:
@@ -3945,6 +3960,7 @@ ranks:
     forget: "<red>Remove {0} from the ranks?"
     forget-confirm-1: "<gray>What is noted about their rank no longer protects them."
     forget-confirm-2: "<gray>If they still have the rank, they are back here at their next join."
+    forget-yes: "<yellow>Remove from the ranks"
 
 chat:
   toggle:

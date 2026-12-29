@@ -48,6 +48,11 @@ public final class PlayerEnderChestPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.ENDERCHEST_VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text(mayEdit(viewer) && objection(viewer).isEmpty()
                 ? "players.gui.enderchest.title" : "players.gui.enderchest.title-view-only", targetName);

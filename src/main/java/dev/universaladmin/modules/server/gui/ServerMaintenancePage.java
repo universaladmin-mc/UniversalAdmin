@@ -2,6 +2,7 @@ package dev.universaladmin.modules.server.gui;
 
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.gui.AbstractGuiPage;
+import dev.universaladmin.gui.AndMore;
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiForm;
@@ -21,9 +22,7 @@ import dev.universaladmin.modules.server.ServerPermissions;
 import dev.universaladmin.modules.server.action.EnableMaintenanceInput;
 import dev.universaladmin.modules.server.action.ServerActionIds;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -46,6 +45,11 @@ public final class ServerMaintenancePage extends AbstractGuiPage {
     public ServerMaintenancePage(ServerGuiContext ctx) {
         super(ID, ctx.framework(), ctx.messages());
         this.ctx = ctx;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ServerPermissions.MAINTENANCE);
     }
 
     @Override
@@ -82,7 +86,7 @@ public final class ServerMaintenancePage extends AbstractGuiPage {
         lore.add(text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"));
         List<Component> allowed = new ArrayList<>(wrapped("server.gui.maintenance.allowed-players-lore"));
         if (!state.allowedPlayers().isEmpty()) {
-            allowed.addAll(GuiLore.wrap(Component.text(names(state), NamedTextColor.WHITE)));
+            allowed.addAll(GuiLore.wrap(Component.text(AndMore.names(messages, state.allowedPlayers()), NamedTextColor.WHITE)));
         }
         allowed.add(text("gui.hint.change"));
         return List.of(
@@ -143,12 +147,8 @@ public final class ServerMaintenancePage extends AbstractGuiPage {
         String initial = names(state);
         GuiTextInput.request(viewer, text(key(scope, "allowed-players")), text("server.gui.prompt.allowed-players"), initial,
                 text("gui.save"), text("gui.cancel"),
-                submitted -> {
-                    Set<String> names = submitted == null || submitted.isBlank()
-                            ? Set.of()
-                            : Arrays.stream(submitted.split(",")).map(String::trim).filter(name -> !name.isEmpty()).collect(Collectors.toSet());
-                    ServerGuiActions.runAction(ctx, viewer, action, names, () -> this.open(viewer));
-                },
+                submitted -> ServerGuiActions.runAction(ctx, viewer, action,
+                        ctx.maintenanceService().current(scope).allowedAfterEdit(state.allowedPlayers(), submitted), () -> this.open(viewer)),
                 () -> this.open(viewer));
     }
 }

@@ -52,14 +52,18 @@ These are filled in:
 - **An icon of its own:** put a PNG of 64 x 64 pixels at
   `plugins/UniversalAdminMiniMOTD/maintenance.png`. It needs no restart.
 
+- **Links and hover texts** are left out, nobody can click them in the server
+  list. A text that is far too long for two lines is cut.
+
 With "Maintenance" in place of the player count the game shows the server as
 if it had another version. Staff can still join.
 
 ## Vanish
 
 Vanished players are not counted, and their names are not in the list over
-the player count. MiniMOTD's fake players and "just x more" start from the
-corrected number. There is no setting for it.
+the player count: another visible player takes the free place. MiniMOTD's fake
+players and "just x more" start from the corrected number. There is no setting
+for it.
 
 ## Menu
 
@@ -91,7 +95,8 @@ MiniMOTD are there, too.
 | `universaladmin.minimotd.reload` | op | Reload MiniMOTD |
 
 They are not part of UniversalAdmin's staff ranks: give them out with your
-permission plugin.
+permission plugin. How many players are vanished is only shown to those who see
+them anyway (`universaladmin.bypass.vanish`).
 
 ## Settings
 
@@ -126,7 +131,8 @@ this extension does on a Paper server does not reach it. The page says so.
   proxy, players see this extension's text.
 
 This follows from the source of the plugins and has not been tried with a
-proxy yet.
+proxy yet. With `proxy-protocol: true` in `config/paper-global.yml` the server
+answers only the proxy, and the page says so, too.
 
 ## Limits
 
@@ -134,4 +140,5 @@ proxy yet.
   still names everybody. Some server list websites use it.
 - MiniMOTD's own texts cannot be edited in the menu, only reloaded.
 
-Every change has an entry in the audit log.
+Every change has an entry in the audit log, the expected end with date and
+time.

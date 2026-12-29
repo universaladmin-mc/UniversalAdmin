@@ -16,9 +16,12 @@ import dev.universaladmin.modules.chat.ChatService;
 import dev.universaladmin.modules.chat.ChatSettings;
 import dev.universaladmin.modules.chat.StaffChatHub;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.player.Whereabouts;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -141,17 +144,18 @@ public final class ChatActions {
             int lines = settings.get(ChatSettings.CLEAR_LINES);
             String actor = context.actor().displayName();
             return scheduler.supplyOnMainThread(() -> {
-                int cleared = 0;
+                List<Player> cleared = new ArrayList<>();
                 for (Player player : Bukkit.getOnlinePlayers()) {
                     if (!player.hasPermission(ChatPermissions.BYPASS.value())) {
                         for (int i = 0; i < lines; i++) {
                             player.sendMessage(Component.empty());
                         }
-                        cleared++;
+                        cleared.add(player);
                     }
                     player.sendMessage(ComponentMessages.render(messages.get(player, MessageKey.of("chat.cleared-broadcast"), actor)));
                 }
-                return ActionResult.success(cleared, MessageKey.of("chat.clear-done"), Integer.toString(cleared));
+                int seen = Whereabouts.seen(context, cleared);
+                return ActionResult.success(seen, MessageKey.of("chat.clear-done"), Integer.toString(seen));
             });
         }
     }

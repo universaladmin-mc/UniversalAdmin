@@ -49,6 +49,11 @@ public final class WorldBorderPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, WorldsPermissions.BORDER);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("worlds.gui.border.title", worldName);
     }

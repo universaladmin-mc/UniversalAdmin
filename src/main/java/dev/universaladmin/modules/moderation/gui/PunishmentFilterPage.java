@@ -14,6 +14,7 @@ import dev.universaladmin.gui.PlayerChoice;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.gui.PunishmentFilter.Kind;
 import dev.universaladmin.modules.moderation.gui.PunishmentFilter.Standing;
 import java.util.ArrayList;
@@ -46,6 +47,11 @@ final class PunishmentFilterPage extends AbstractGuiPage {
     @Override
     protected boolean refreshable() {
         return false;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ModerationPermissions.VIEW);
     }
 
     @Override

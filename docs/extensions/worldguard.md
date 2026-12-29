@@ -14,7 +14,8 @@ regions in the admin menu, and an answer to "why can't I build here?".
    `plugins/` (it needs UniversalAdmin 2.3 or newer).
 3. Restart. `/admin modules` lists **WorldGuard**.
 
-Without WorldGuard or WorldEdit the extension disables itself.
+Without WorldGuard or WorldEdit the extension disables itself, also when one
+of them is switched off while the server runs.
 
 ## Profile
 
@@ -49,8 +50,9 @@ can be deleted.
   refused and the menu shows how it is now.
 - **Deleting** asks first and says how many regions inherit from this one.
   They stay, without what they had from it. There is no undo, but the audit
-  log keeps shape, corners, priority, parent, owners, members and flags.
-  `__global__` cannot be deleted.
+  log keeps shape, corners, priority, parent, owners, members, flags and the
+  regions that inherited from it - of a list with more than 10,000 characters
+  only the beginning. `__global__` cannot be deleted.
 - **`__global__`:** a flag there counts for the whole world, so the menu asks
   again. The first owner or member of it protects the whole world against
   everybody else. Without the last one everybody may build again where no

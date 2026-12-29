@@ -4,6 +4,7 @@ import dev.universaladmin.action.ActionId;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
+import dev.universaladmin.gui.AndMore;
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiForm;
@@ -141,7 +142,7 @@ final class PunishForm {
                 .confirmLabel(lasts == null ? text(keys + ".confirm-for-ever") : text(keys + ".confirm", lasts))
                 .onCancel(click -> back.run());
         if (!reach.others().isEmpty()) {
-            question.line(reach.named() ? text("moderation.gui.form.ipban.others", String.join(", ", reach.others()))
+            question.line(reach.named() ? text("moderation.gui.form.ipban.others", AndMore.names(ctx.messages(), reach.others()))
                     : text("moderation.gui.form.ipban.others-count", reach.others().size()));
         }
         if (reach.viewer()) {

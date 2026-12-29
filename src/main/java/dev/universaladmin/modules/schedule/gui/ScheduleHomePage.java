@@ -42,13 +42,18 @@ public final class ScheduleHomePage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, SchedulePermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("schedule.gui.title");
     }
 
     @Override
     protected GuiItem header(Player viewer) {
-        return GuiItem.of(Material.CLOCK, title(viewer), List.of(
+        return GuiItem.of(Material.DAYLIGHT_DETECTOR, title(viewer), List.of(
                 text("schedule.gui.header-hint"),
                 text("schedule.gui.header-zone", gui.texts().clock(gui.schedule().now(), gui.schedule().zone()),
                         gui.schedule().zone().getId())));

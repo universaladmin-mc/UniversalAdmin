@@ -15,6 +15,10 @@ suite('worlds', ({ server, scenario }) => {
     await summon('pig', 'leashed', 'leash:[I;5,-60,5]')
     await summon('pig', 'ridden')
     await summon('horse', 'ridden_tame', 'Tame:1b')
+    // Neither named nor tame, and yet somebody's.
+    await summon('pig', 'saddled', 'equipment:{saddle:{id:"minecraft:saddle",count:1}}')
+    await summon('happy_ghast', 'harnessed', 'NoAI:1b,equipment:{body:{id:"minecraft:red_harness",count:1}}')
+    await summon('donkey', 'with_chest', 'ChestedHorse:1b')
     await summon('chest_minecart', 'full', 'Items:[{Slot:0b,id:"minecraft:diamond",count:1}]')
     await summon('villager', 'protected')
     await summon('item_display', 'placed', 'item:{id:"minecraft:stone",count:1}')
@@ -24,7 +28,7 @@ suite('worlds', ({ server, scenario }) => {
     assert.match(await server.query('ride EntityRider mount @e[tag=ridden,limit=1]'), /started riding/)
     await server.tick()
     const left = async tag => Number(/count: (\d+)/i.exec(await server.query(`execute if entity @e[tag=${tag}]`))?.[1] ?? 0)
-    const kept = ['named', 'leashed', 'ridden', 'ridden_tame', 'full', 'protected', 'placed', 'shown', 'carrying', 'carried']
+    const kept = ['named', 'leashed', 'ridden', 'ridden_tame', 'saddled', 'harnessed', 'with_chest', 'full', 'protected', 'placed', 'shown', 'carrying', 'carried']
     for (const tag of kept) assert.equal(await left(tag), 1, `${tag} is not there to begin with`)
     assert.equal(await left('ordinary'), 6)
 
@@ -55,6 +59,34 @@ suite('worlds', ({ server, scenario }) => {
     await admin.run('/admin world world gamerule randomTickSpeed many', t('worlds.action.invalid-gamerule-value', 'many', ANY))
     await admin.run('/admin world world gamerule randomTickSpeed 5', t('worlds.result.gamerule-set', 'world', ANY, '5'))
     await admin.run('/admin world world gamerule randomTickSpeed 3', t('worlds.result.gamerule-set', 'world', ANY, '3'))
+  })
+
+  scenario('taking back a game rule leaves alone what somebody else chose since', async () => {
+    const admin = await server.join('UndoAdmin', { op: true })
+    await admin.open('/admin', t('gui.main-menu.title'))
+    await admin.menu.open(t('menu.core.worlds.name'), t('worlds.gui.home.title'))
+    await admin.menu.open(/^world$/, /^world$/)
+    await admin.menu.open(t('worlds.gui.buttons.gamerules'), t('worlds.gui.gamerules.title', 'world'))
+    const set = async value => {
+      await admin.menu.click(/./, { where: item => item.lore.some(line => /^players_?sleeping_?percentage$/i.test(line)) })
+      ;(await admin.asked()).submit({ value: String(value) })
+    }
+    const since = admin.now()
+    await set(7)
+    await admin.sees(t('worlds.result.gamerule-set', 'world', ANY, '7'), { since })
+    assert.equal(await asleep(), 7)
+    await server.command('admin world world gamerule playersSleepingPercentage 9', t('worlds.result.gamerule-set', 'world', ANY, '9'))
+    await admin.press(t('gui.undo.button'), { since })
+    await admin.sees(t('gui.changed-meanwhile', ANY, '9'), { since })
+    assert.equal(await asleep(), 9)
+
+    // Nobody touched it after this one.
+    await admin.menu.click(t('gui.refresh'))
+    const again = admin.now()
+    await set(100)
+    await admin.press(t('gui.undo.button'), { since: again })
+    await until(async () => await asleep() === 9, { message: 'the rule to be back' })
+    await server.command('admin world world gamerule playersSleepingPercentage 100', t('worlds.result.gamerule-set', 'world', ANY, '100'))
   })
 
   scenario('a world border takes effect, and one out of range is refused', async () => {
@@ -107,11 +139,14 @@ suite('worlds', ({ server, scenario }) => {
   }
 
   /** Asks the game itself, by whichever name this version knows the rule. */
-  async function keepsInventory () {
-    for (const name of ['keep_inventory', 'keepInventory']) {
+  async function rule (...names) {
+    for (const name of names) {
       const found = /currently set to:? (\w+)/.exec(await server.query(`gamerule ${name}`))
-      if (found) return found[1] === 'true'
+      if (found) return found[1]
     }
-    throw new Error('the game knows no such rule')
+    throw new Error(`the game knows no rule ${names}`)
   }
+
+  const keepsInventory = async () => await rule('keep_inventory', 'keepInventory') === 'true'
+  const asleep = async () => Number(await rule('players_sleeping_percentage', 'playersSleepingPercentage'))
 })

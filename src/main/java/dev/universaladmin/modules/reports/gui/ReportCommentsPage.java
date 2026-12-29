@@ -11,6 +11,7 @@ import dev.universaladmin.gui.GuiLore;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.localization.Dates;
+import dev.universaladmin.modules.reports.Report;
 import dev.universaladmin.modules.reports.ReportComment;
 import dev.universaladmin.modules.reports.ReportsPermissions;
 import dev.universaladmin.modules.reports.action.HandleReportActions;
@@ -29,12 +30,20 @@ final class ReportCommentsPage extends AbstractListGuiPage<ReportComment> {
     private static final GuiPageId ID = GuiPageId.core("reports.comments");
 
     private final ReportsGuiContext ctx;
+    private final Report report;
     private final long reportId;
 
-    ReportCommentsPage(ReportsGuiContext ctx, long reportId) {
+    ReportCommentsPage(ReportsGuiContext ctx, Report report) {
         super(ID, ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
-        this.reportId = reportId;
+        this.report = report;
+        this.reportId = report.id();
+    }
+
+    /** What the team says about a report is not for whoever it is about, though they may look at the report itself. */
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ReportsPermissions.VIEW) && !ctx.reports().isTheirOwn(report, viewer.getUniqueId());
     }
 
     @Override

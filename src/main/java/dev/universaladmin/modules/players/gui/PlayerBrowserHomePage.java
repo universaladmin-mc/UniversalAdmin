@@ -12,6 +12,7 @@ import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.PlayerMenuRegistry;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.players.PlayerPermissions;
 import dev.universaladmin.modules.players.PlayerService;
 import dev.universaladmin.modules.players.inventory.LiveInventoryService;
 import dev.universaladmin.network.NetworkService;
@@ -49,6 +50,11 @@ public final class PlayerBrowserHomePage extends AbstractGuiPage {
     @Override
     protected boolean refreshable() {
         return false;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.VIEW);
     }
 
     @Override

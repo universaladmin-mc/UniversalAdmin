@@ -24,7 +24,7 @@ import dev.universaladmin.modules.players.PlayerSnapshot;
 import dev.universaladmin.modules.players.action.GetPlayerIpAddressAction;
 import dev.universaladmin.modules.players.action.PlayerTargetInput;
 import dev.universaladmin.network.NetworkPlayer;
-import dev.universaladmin.network.NetworkVisibility;
+import dev.universaladmin.player.Whereabouts;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -79,6 +79,11 @@ public final class PlayerProfilePage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return Component.text(targetName);
     }
@@ -88,7 +93,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         renderPlaceholder(context.view(), framework.icons().loading(), text("gui.loading"));
         Player viewer = context.viewer();
 
-        ctx.playerService().snapshot(targetId, viewer)
+        ctx.playerService().snapshot(target, viewer)
                 .whenComplete((snapshot, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!stillOpen(context)) {
                         return;
@@ -192,10 +197,13 @@ public final class PlayerProfilePage extends AbstractGuiPage {
     /** The previous and next online player (by name) either side, UUID and address in the middle. */
     private void placeToolbar(GuiView view, Player viewer, PlayerSnapshot snapshot) {
         view.place(ProfilePlaces.UUID, GuiButton.of(
-                GuiItem.of(Material.NAME_TAG, text("players.gui.profile.uuid"),
+                GuiItem.of(Material.PAPER, text("players.gui.profile.uuid"),
                         List.of(Component.text(targetId.toString(), NamedTextColor.GRAY), text("players.gui.profile.copy-hint"))),
                 click -> toCopy(click.viewer(), "players.gui.profile.uuid-chat", targetId.toString())), viewer);
         placeAddress(view, viewer, snapshot.online());
+        if (!snapshot.online()) {
+            return; // with neighbours, somebody behind a nick would be told from somebody who has left
+        }
 
         List<Player> online = new ArrayList<>();
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -252,27 +260,26 @@ public final class PlayerProfilePage extends AbstractGuiPage {
 
     /** Where the player is, if they are online on another server of the network - and the viewer may see them there. */
     private Optional<NetworkPlayer> elsewhere(Player viewer) {
-        if (!ctx.network().enabled()) {
-            return Optional.empty();
-        }
-        return ctx.network().player(targetId)
-                .filter(player -> !player.server().equalsIgnoreCase(ctx.network().serverName()))
-                .filter(player -> NetworkVisibility.canSee(viewer, ctx.network(), player));
+        return Whereabouts.elsewhere(viewer, ctx.network(), target);
     }
 
     private GuiItem location(PlayerSnapshot snapshot, Optional<NetworkPlayer> elsewhere) {
         List<Component> lines = new ArrayList<>();
-        if (ctx.network().enabled() && (snapshot.online() || elsewhere.isPresent())) {
-            lines.add(line("players.gui.field.server", elsewhere.map(NetworkPlayer::server).orElse(ctx.network().serverName())));
+        // The name says where: on which other server, or in which world of this one. That is not said again.
+        boolean here = snapshot.online() && elsewhere.isEmpty();
+        if (ctx.network().enabled() && here) {
+            lines.add(line("players.gui.field.server", ctx.network().serverName()));
         }
         if (snapshot.world() != null) {
-            lines.add(line("players.gui.field.world", snapshot.world()));
+            if (!here) {
+                lines.add(line("players.gui.field.world", snapshot.world()));
+            }
             lines.add(line("players.gui.field.coordinates", PlayerGuiFormat.coordinates(snapshot.x(), snapshot.y(), snapshot.z())));
         }
         if (snapshot.respawnLocation() != null) {
             lines.add(line("players.gui.field.respawn-location", snapshot.respawnLocation()));
         }
-        String where = elsewhere.map(NetworkPlayer::server).orElse(snapshot.online() ? snapshot.world() : null);
+        String where = elsewhere.map(NetworkPlayer::server).orElse(here ? snapshot.world() : null);
         return GuiItem.of(Material.COMPASS, where == null ? text("players.gui.profile.info.nowhere") : text("players.gui.profile.info.where", where), lines);
     }
 
@@ -285,7 +292,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
             lines.add(line("players.gui.field.session-duration", Durations.left(messages, snapshot.sessionDuration())));
         }
         String played = snapshot.totalPlaytime() == null ? "-" : Durations.left(messages, snapshot.totalPlaytime());
-        return GuiItem.of(Material.CLOCK, text(ctx.network().enabled() ? "players.gui.profile.info.played-here" : "players.gui.profile.info.played", played), lines);
+        return GuiItem.of(Material.CANDLE, text(ctx.network().enabled() ? "players.gui.profile.info.played-here" : "players.gui.profile.info.played", played), lines);
     }
 
     private String date(Instant instant) {
@@ -318,7 +325,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         Component name = snapshot.health() == null ? text("players.gui.profile.info.condition-unknown")
                 : text("players.gui.profile.info.condition", "%.0f / %.0f".formatted(Math.ceil(snapshot.health()),
                         snapshot.maxHealth() == null ? 20.0 : snapshot.maxHealth()));
-        return GuiItem.of(Material.GOLDEN_APPLE, name, lines);
+        return GuiItem.of(Material.GLISTERING_MELON_SLICE, name, lines);
     }
 
     /** "Speed 2 (1:30)" with the effect's name in the reader's language. */

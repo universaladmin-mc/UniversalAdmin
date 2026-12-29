@@ -5,6 +5,7 @@ import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
+import dev.universaladmin.modules.players.PlayerPermissions;
 import dev.universaladmin.modules.players.PlayerProfile;
 import dev.universaladmin.modules.players.PlayerSearchQuery;
 import dev.universaladmin.modules.players.PlayerSort;
@@ -24,6 +25,11 @@ public final class RecentlySeenPlayersListPage extends AbstractListGuiPage<Playe
     public RecentlySeenPlayersListPage(PlayerGuiContext ctx) {
         super(ID, ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.VIEW);
     }
 
     @Override

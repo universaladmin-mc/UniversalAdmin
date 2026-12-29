@@ -78,6 +78,8 @@ they hold for pages of modules and extensions alike.
    setting's from `SettingTexts`, "on" and "off" from `GuiSwitch`.
 8. **Each part of a page opens the page**: whoever holds the permission of one
    part finds it in the main menu - see "Main Menu" below.
+9. **A page says who may see it**: override `mayOpen(viewer)` - see
+   "Permissions" below.
 
 Hints are written the same way everywhere: `gui.hint.open`, `gui.hint.change`,
 `gui.hint.choose`, `gui.hint.switch-on`, `gui.hint.switch-off`; the button of a
@@ -162,8 +164,25 @@ A `GuiButton` optionally carries a `PermissionNode`. The rule is
 mechanically enforced, not just documented: `GuiView#place(int, GuiButton, Player)`
 only places the button if `viewer.hasPermission(...)` is true - otherwise
 the slot stays empty ("hide by default").
-`GuiButton#handle` checks again on click as a safety net (defense against
-a click racing a permission change).
+`GuiButton#handle` checks again on click: whoever lost the permission while the
+page was open is told so, and the page is drawn again without the button.
+
+**A page has a permission as well**, because its button is not the only way to
+it: other pages, a command and "back" lead there, and it may be open while the
+permission is taken away. So a page answers for itself:
+
+```java
+@Override
+protected boolean mayOpen(Player viewer) {
+    return hasOneOf(viewer, BackupsPermissions.VIEW);
+}
+```
+
+It is asked each time the page is drawn - also by refresh, "back", the paging
+and once a second on a live page - and on every click. Whoever may not see it
+is told so, and the menu closes. The default is `true`; a test of the core
+fails for a page of its own that does not say (`PagePermissionTest`). A page
+that only shows a part of itself to some viewers checks each part, too.
 
 **GUI permission is display only.** The service/action a button ultimately
 calls must re-authorize itself - see
@@ -297,7 +316,10 @@ ConfirmationDialog.ask(text("whitelist.gui.switch.on"))
 ```
 
 "Cancel" leads back to where the question was asked, unless `onCancel` says
-otherwise. The older `ConfirmationDialog.open(...)` still works.
+otherwise. The older `ConfirmationDialog.open(...)` still works, but its button
+can only say "Confirm" - name the action wherever you know it. The name is
+always written in the colour of the button (green, yellow, red), whatever colour
+the text has.
 
 ## Selection
 
@@ -381,6 +403,10 @@ GuiForm.builder(title)
   characters. `GuiTextInput` uses 255.
 - Like `GuiTextInput`: single-use callbacks with a lifetime of 30 minutes,
   run by Paper on the main thread.
+- A form has no background, its title stands on the landscape. So the colours of
+  the title are lightened until they can be read there, as those of a page are
+  darkened for the chest; dark green becomes a light green. `GuiTextInput` does
+  the same, and neither needs a change.
 - Tests hand code that handles a form a `GuiForm.Response.of(Map)`.
 
 ## Main Menu
@@ -403,7 +429,9 @@ section of the [development rules](architecture-rules.md).
 
 A module registers its main page in `GuiRegistry` and names it in its
 descriptor (`.menu(HomePage.ID, permission)`); modules of extensions appear in
-the row their `MenuGroup` says.
+the row their `MenuGroup` says. Every group keeps a row of its own, whatever is
+installed: with more than eight buttons the last place is "More", a page with
+the rest (`MoreButtonsPage`). The same goes for the extensions in the settings.
 
 **A page whose parts have permissions of their own** is declared with
 `.menuForAnyOf(HomePage.ID, first, others...)`: whoever holds one of them gets
@@ -447,6 +475,11 @@ public final class PlayerListPage extends AbstractListGuiPage<PlayerProfile> {
             GuiFramework framework, MessageService messages, TaskScheduler scheduler, PlayerService playerService) {
         super(ID, framework, messages, scheduler);
         this.playerService = playerService;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.VIEW); // however they got here
     }
 
     @Override
@@ -504,6 +537,19 @@ See "Rules for Every Page" and
   game writes into a tooltip on its own, such as the attack damage of a sword.
   To show a real item with everything it says, use `new GuiItem(itemStack)`.
 - **`AbstractListGuiPage#emptyItem(viewer)`** and `nothingHere(name, hint)`.
+- **A page without anything for the viewer says so**, if it left out buttons for
+  lack of a permission. Leave the permission to the `GuiButton` instead of
+  asking for it before, and it works by itself.
+- **`GuiClickContext#canGoBack()`**: whether `back()` leads to a page - it does
+  not on a page that was opened by a command.
+- **`GuiItem#playerHead(player, name, lore)`** also takes a `PlayerRef`: the head
+  of the real skin, of a record for example, also while the player has a nick.
+- **`PlayerNames`**: `shownTo(viewer, player)`, `isBehindNick(viewer, player)` and
+  `inRecordOf(viewer, asked, recorded)` - what a menu may call a player, see
+  [ADR 0025](../architecture/decisions/0025-nick-system.md).
+- **`AbstractGuiPage#mayOpen(viewer)`** and `hasOneOf(viewer, permissions...)` -
+  see "Permissions". A page of an extension from before 2.5 stays open to
+  whoever gets to it, as it was.
 - **`ConfirmationDialog.ask(title)`** - see "Confirmations".
 - **`GuiStyle#windowTitle(title)`**: the colours of a title are darkened until
   they can be read on the grey of a chest. A page needs no change; override it

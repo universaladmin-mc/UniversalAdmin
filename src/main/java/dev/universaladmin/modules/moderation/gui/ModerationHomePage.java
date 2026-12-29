@@ -56,6 +56,11 @@ public final class ModerationHomePage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ModerationPermissions.USE);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("moderation.gui.home.title");
     }

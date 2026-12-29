@@ -48,7 +48,7 @@ public final class PlayerChoice {
         Component name = current == null ? text(key + "-all") : text(key, current.name());
         List<Component> lore = List.of(text("gui.filter.type-hint"));
         buttons.add(GuiButton.of(current == null ? GuiItem.of(Material.NAME_TAG, name, lore)
-                : GuiItem.playerHead(Bukkit.getOfflinePlayer(current.id()), name, lore).glint(true), click -> askForName(click, key, reopen, chosen)));
+                : GuiItem.playerHead(current, name, lore).glint(true), click -> askForName(click, key, reopen, chosen)));
         buttons.add(GuiButton.of(GuiItem.of(Material.PLAYER_HEAD, text("gui.filter.online"), List.of(text("gui.hint.choose"))),
                 click -> pickOnline(click, key, chosen)));
         GuiButton everybody = GuiButton.of(GuiItem.of(Material.BARRIER, text("gui.filter.everything")), click -> chosen.accept(click, null));
@@ -58,8 +58,8 @@ public final class PlayerChoice {
 
     private void pickOnline(GuiClickContext click, String key, BiConsumer<GuiClickContext, PlayerRef> chosen) {
         SelectionDialog.open(click.viewer(), framework, messages, scheduler, text(key + "-title"), onlinePlayers(click.viewer()),
-                player -> GuiItem.playerHead(player, Component.text(PlayerNames.of(player.getUniqueId()), NamedTextColor.WHITE), List.of()),
-                (choice, player) -> chosen.accept(choice, new PlayerRef(player.getUniqueId(), PlayerNames.of(player.getUniqueId()))));
+                player -> GuiItem.playerHead(player, Component.text(PlayerNames.shownTo(click.viewer(), player), NamedTextColor.WHITE), List.of()),
+                (choice, player) -> chosen.accept(choice, new PlayerRef(player.getUniqueId(), PlayerNames.shownTo(choice.viewer(), player))));
     }
 
     /** Vanished staff stay hidden from a viewer who may not see them - as everywhere else. */
@@ -79,13 +79,19 @@ public final class PlayerChoice {
                             reopen.accept(viewer);
                         } else {
                             PlayerNames.remember(found.get().id(), found.get().name());
-                            chosen.accept(click, found.get());
+                            chosen.accept(click, called(viewer, name, found.get()));
                         }
                     }));
                     find(services, name).whenComplete((found, error) -> scheduler.runOnMainThread(
                             () -> next.accept(error == null ? found : Optional.empty())));
                 },
                 () -> reopen.accept(viewer));
+    }
+
+    /** By the real name for whoever may see it, by what they typed for everybody else. */
+    static PlayerRef called(Player viewer, String typed, PlayerRef found) {
+        return PlayerNames.revealedTo(viewer, found.id()).map(real -> new PlayerRef(found.id(), real))
+                .orElseGet(() -> PlayerNames.asTyped(viewer, typed, found));
     }
 
     /** By the whole name, the way the commands do: online, in the server's cache, or in the player directory. */

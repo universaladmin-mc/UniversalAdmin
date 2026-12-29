@@ -423,7 +423,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                 dev.universaladmin.permission.PermissionDefault.OP));
         guiPages.register(new TeamHelpPage(guiFramework, messages, guiPages));
         guiPages.register(new MainMenuPage(guiFramework, messages, moduleRegistry, guiPages, platform.statusToggles(),
-                services, platform.network(), new FindPlayer(guiFramework, messages, scheduler, services)));
+                services, platform.network(), new FindPlayer(guiFramework, messages, scheduler, services), scheduler));
         registerCoreCommands(platform);
         updates.register(platform);
         doctor = DoctorBootstrap.install(platform, new DoctorBootstrap.Sources(configFile, settingsService::unusableValues,

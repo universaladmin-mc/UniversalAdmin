@@ -37,6 +37,11 @@ final class PlanPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, SchedulePermissions.MANAGE);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("schedule.gui.when-title", draft.name());
     }

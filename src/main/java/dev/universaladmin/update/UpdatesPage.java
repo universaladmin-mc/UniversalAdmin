@@ -3,6 +3,7 @@ package dev.universaladmin.update;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.command.builtin.CorePermissions;
 import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiActions;
@@ -53,6 +54,11 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
         this.actions = actions;
         this.settings = settings;
         this.texts = texts;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, CorePermissions.UPDATE_APPLY);
     }
 
     @Override

@@ -23,7 +23,6 @@ import java.util.Map;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -54,6 +53,11 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
     @Override
     protected boolean refreshable() {
         return false;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ctx.viewPermission()) && hasOneOf(viewer, ctx.detailsPermission());
     }
 
     @Override
@@ -139,13 +143,13 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
         List<GuiButton> more = new ArrayList<>();
         if (event.actor().type() == ActorType.PLAYER && event.actor().playerId() != null) {
             PlayerRef actor = new PlayerRef(event.actor().playerId(), event.actor().displayName());
-            more.add(list(GuiItem.playerHead(Bukkit.getOfflinePlayer(actor.id()), text("audit.gui.more.by", actor.name()),
+            more.add(list(GuiItem.playerHead(actor, text("audit.gui.more.by", actor.name()),
                     List.of(text("gui.hint.open"))), AuditLogFilter.NONE.by(actor)));
         }
         UUID target = event.target() == null ? null : event.target().playerId();
         if (target != null && !target.equals(event.actor().playerId())) {
             PlayerRef player = new PlayerRef(target, event.target().displayName() == null ? "?" : event.target().displayName());
-            more.add(list(GuiItem.playerHead(Bukkit.getOfflinePlayer(target), text("audit.gui.more.about", player.name()),
+            more.add(list(GuiItem.playerHead(player, text("audit.gui.more.about", player.name()),
                     List.of(text("gui.hint.open"))), AuditLogFilter.NONE.about(player)));
         }
         if (event.module() != null) {
@@ -173,7 +177,7 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
     private GuiItem person(UUID player, Material otherwise, String key, String name) {
         Component label = text(key, name == null ? "?" : name);
         return player == null ? GuiItem.of(otherwise, label)
-                : GuiItem.playerHead(Bukkit.getOfflinePlayer(player), label, List.of(Component.text(player.toString(), NamedTextColor.DARK_GRAY)));
+                : GuiItem.playerHead(new PlayerRef(player, name == null ? "" : name), label, List.of(Component.text(player.toString(), NamedTextColor.DARK_GRAY)));
     }
 
     /** A value may be a whole text, such as the one of a deleted note: in the chat if it does not fit on the screen. */

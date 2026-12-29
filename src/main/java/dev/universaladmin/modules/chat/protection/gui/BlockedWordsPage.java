@@ -40,6 +40,11 @@ final class BlockedWordsPage extends AbstractListGuiPage<WordEntry> {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ProtectionPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("chat.protection.gui.words-title");
     }

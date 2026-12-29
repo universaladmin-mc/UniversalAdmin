@@ -7,6 +7,7 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.player.Whereabouts;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.Bukkit;
@@ -35,7 +36,7 @@ public final class BroadcastActionbarAction implements Action<String, Void> {
         scheduler.runOnMainThread(() -> {
             notifications.broadcastActionBar(ComponentMessages.render(message));
             future.complete(ActionResult.success(null, MessageKey.of("server.result.actionbar"),
-                    Integer.toString(Bukkit.getOnlinePlayers().size())));
+                    Integer.toString(Whereabouts.seen(context, Bukkit.getOnlinePlayers()))));
         });
         return future;
     }

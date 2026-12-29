@@ -122,7 +122,7 @@ public final class CommandInvocation {
         Optional<PlayerRef> known = Arguments.knownPlayer(name);
         if (known.isPresent()) {
             PlayerNames.remember(known.get().id(), known.get().name());
-            then.accept(known.get());
+            then.accept(PlayerNames.asTyped(sender, name, known.get()));
             return;
         }
         Optional<PlayerDirectory> directory = UniversalAdminProvider.find()
@@ -148,7 +148,7 @@ public final class CommandInvocation {
      */
     public Optional<PlayerRef> knownPlayer(int index) {
         String name = args.get(index);
-        Optional<PlayerRef> player = Arguments.knownPlayer(name);
+        Optional<PlayerRef> player = Arguments.knownPlayer(name).map(found -> PlayerNames.asTyped(sender, name, found));
         if (player.isEmpty()) {
             reply(CommandMessages.PLAYER_NOT_FOUND, name);
         }

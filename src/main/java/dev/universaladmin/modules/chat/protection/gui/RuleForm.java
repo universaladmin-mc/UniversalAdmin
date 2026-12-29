@@ -10,8 +10,10 @@ import dev.universaladmin.modules.chat.protection.Reaction;
 import dev.universaladmin.punishment.TemplatePunisher;
 import dev.universaladmin.settings.SettingKey;
 import dev.universaladmin.settings.SettingTypes;
+import dev.universaladmin.settings.SettingValue;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +32,8 @@ final class RuleForm {
     private final GuiForm.Builder form;
     /** How to read each setting's new value from the answer, in the order they are asked. */
     private final Map<SettingKey<?>, Function<GuiForm.Response, String>> answers = new LinkedHashMap<>();
+    /** What the form showed. What was left at that is not written: somebody else may have changed it since. */
+    private final Map<SettingKey<?>, String> shown = new HashMap<>();
 
     RuleForm(ProtectionGuiContext ctx, ProtectionRule rule) {
         this.ctx = ctx;
@@ -52,16 +56,23 @@ final class RuleForm {
         form.toggle("notify", text("chat.protection.form.notify"), ctx.settings().get(keys.notifyStaff()));
         answers.put(keys.notifyStaff(), response -> Boolean.toString(response.toggle("notify")));
         punishment();
+        answers.keySet().forEach(key -> shown.put(key, written(key)));
         form.open(viewer, text("gui.save"), text("gui.cancel"), response -> {
             Map<SettingKey<?>, String> values = new LinkedHashMap<>();
             answers.forEach((key, answer) -> {
                 String value = answer.apply(response);
-                if (value != null) {
+                if (value != null && !value.equals(shown.get(key))) {
                     values.put(key, value);
                 }
             });
             ProtectionPage.change(ctx, viewer, ProtectionTexts.nameKey(rule), values, afterwards);
         }, afterwards);
+    }
+
+    /** The value the way it is typed. */
+    private <T> String written(SettingKey<T> key) {
+        SettingValue<T> value = ctx.settings().getValue(key);
+        return value.definition().type().format(value.value());
     }
 
     private void limits() {

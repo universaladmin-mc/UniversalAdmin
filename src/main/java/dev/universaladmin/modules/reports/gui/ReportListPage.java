@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.reports.gui;
 
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.GuiButton;
@@ -13,6 +14,7 @@ import dev.universaladmin.gui.GuiSession;
 import dev.universaladmin.modules.reports.Report;
 import dev.universaladmin.modules.reports.ReportFilter;
 import dev.universaladmin.modules.reports.ReportStatus;
+import dev.universaladmin.modules.reports.ReportsPermissions;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -55,6 +57,11 @@ public final class ReportListPage extends AbstractListGuiPage<Report> {
         super(target == null ? ID : GuiPageId.core("reports.about"), ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
         this.target = target;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ReportsPermissions.VIEW);
     }
 
     @Override
@@ -103,7 +110,8 @@ public final class ReportListPage extends AbstractListGuiPage<Report> {
     @Override
     protected CompletableFuture<List<Report>> loadItems(Player viewer) {
         if (target != null) {
-            return ctx.reports().about(target.id(), LIMIT);
+            return ctx.reports().about(target.id(), LIMIT).thenCompose(reports -> ctx.scheduler().supplyOnMainThread(() ->
+                    reports.stream().map(report -> report.calling(PlayerNames.inRecordOf(viewer, target, report.targetName()))).toList()));
         }
         ReportFilter filter = filter(ctx.framework().sessions().sessionFor(viewer.getUniqueId()));
         return filter == ReportFilter.ALL ? ctx.reports().recent(LIMIT)
@@ -136,7 +144,7 @@ public final class ReportListPage extends AbstractListGuiPage<Report> {
 
     @Override
     protected void onSelect(GuiClickContext context, Report report) {
-        context.open(new ReportDetailPage(ctx, report.id()));
+        context.open(new ReportDetailPage(ctx, report.id(), target));
     }
 
     static Material iconFor(ReportStatus status) {

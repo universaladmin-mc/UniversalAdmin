@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.players.gui;
 
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.GameNames;
@@ -57,7 +58,7 @@ final class PlayerGuiItems {
         List<Component> lore = List.of(
                 line(messages, "players.gui.row.last-seen", PlayerGuiFormat.instant(profile.lastSeen())),
                 line(messages, "players.gui.row.first-join", PlayerGuiFormat.instant(profile.firstJoin())));
-        return GuiItem.playerHead(Bukkit.getOfflinePlayer(profile.id()), Component.text(profile.lastKnownName(), NamedTextColor.GRAY), lore);
+        return GuiItem.playerHead(new PlayerRef(profile.id(), profile.lastKnownName()), Component.text(profile.lastKnownName(), NamedTextColor.GRAY), lore);
     }
 
     private static Component line(MessageService messages, String key, Object arg) {

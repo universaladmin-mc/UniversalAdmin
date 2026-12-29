@@ -37,6 +37,11 @@ final class BackupPartsPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, BackupsPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("backups.gui.parts.title", backup.summary().playerName(), String.valueOf(backup.summary().id()));
     }

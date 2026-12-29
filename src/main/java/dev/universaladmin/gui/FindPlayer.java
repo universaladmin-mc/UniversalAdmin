@@ -1,34 +1,41 @@
 package dev.universaladmin.gui;
 
 import dev.universaladmin.core.PlayerDirectory;
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.ServiceRegistry;
+import dev.universaladmin.core.UniversalAdmin;
+import dev.universaladmin.core.UniversalAdminProvider;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.player.Whereabouts;
 import dev.universaladmin.scheduler.TaskScheduler;
+import dev.universaladmin.status.Nicks;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 /**
  * "Find a player" - how nearly every job in the menu starts: type a name or a
  * part of it, one hit opens the profile, several are a list. Finds everybody
  * who was ever here, in a network on any of its servers. Who is online but
- * hidden from the viewer is in the list like somebody who is not there.
+ * hidden from the viewer is in the list like somebody who is not there, and so
+ * is somebody nicked under their real name: whoever may not look behind nicks
+ * finds them online by the nick, and by the nick only.
  */
 public final class FindPlayer {
 
@@ -86,9 +93,24 @@ public final class FindPlayer {
                         viewer.sendMessage(text("gui.error"));
                         onCancel.run();
                     } else {
+                        found.addAll(nicked(viewer, typed, found, services.get(Nicks.class).map(Nicks::active).orElse(List.of()),
+                                UniversalAdminProvider.find().map(UniversalAdmin::network).orElse(null)));
                         show(viewer, typed, found, onCancel);
                     }
                 }))));
+    }
+
+    /** Who is shown under a nick with {@code typed} in it - the directory knows real names only. */
+    static List<PlayerRef> nicked(Player viewer, String typed, Collection<PlayerRef> found, Collection<Nicks.Nick> nicks, NetworkService network) {
+        String part = typed.toLowerCase(Locale.ROOT);
+        return nicks.stream()
+                .filter(nick -> nick.name().toLowerCase(Locale.ROOT).contains(part))
+                .map(nick -> new PlayerRef(nick.playerId(), nick.name()))
+                .filter(player -> Whereabouts.here(viewer, player).isPresent()
+                        || network != null && Whereabouts.inNetwork(viewer, network, player).isPresent())
+                // Whoever may look behind the nick has them in the list already, if the real name fits as well.
+                .filter(player -> found.stream().noneMatch(known -> known.id().equals(player.id()) && !PlayerNames.isBehindNick(viewer, known)))
+                .toList();
     }
 
     private void show(Player viewer, String typed, Collection<PlayerRef> found, Runnable onCancel) {
@@ -106,15 +128,20 @@ public final class FindPlayer {
         if (found.size() >= LIMIT) {
             viewer.sendMessage(text("gui.find-player.more"));
         }
-        Set<UUID> online = Bukkit.getOnlinePlayers().stream()
-                .filter(player -> player.equals(viewer) || viewer.canSee(player))
-                .map(Player::getUniqueId).collect(Collectors.toSet());
+        Set<PlayerRef> online = found.stream().filter(player -> Whereabouts.here(viewer, player).isPresent()).collect(Collectors.toSet());
         SelectionDialog.open(viewer, framework, messages, scheduler, text("gui.find-player.results", typed), ranked(found, typed, online),
-                player -> GuiItem.playerHead(Bukkit.getOfflinePlayer(player.id()),
-                        Component.text(player.name(), online.contains(player.id()) ? NamedTextColor.GREEN : NamedTextColor.WHITE),
-                        List.of(text(online.contains(player.id()) ? "gui.find-player.online" : "gui.find-player.offline"),
-                                text("gui.find-player.open"))),
+                player -> GuiItem.playerHead(player,
+                        Component.text(player.name(), online.contains(player) ? NamedTextColor.GREEN : NamedTextColor.WHITE), lore(viewer, player, online)),
                 (context, player) -> open(viewer, player));
+    }
+
+    private List<Component> lore(Player viewer, PlayerRef player, Set<PlayerRef> online) {
+        List<Component> lore = new ArrayList<>();
+        lore.add(text(online.contains(player) ? "gui.find-player.online" : "gui.find-player.offline"));
+        PlayerNames.revealedTo(viewer, player.id()).filter(real -> !real.equalsIgnoreCase(player.name()))
+                .ifPresent(real -> lore.add(text("players.gui.row.nick", real)));
+        lore.add(text("gui.find-player.open"));
+        return lore;
     }
 
     private void open(Player viewer, PlayerRef player) {
@@ -122,11 +149,11 @@ public final class FindPlayer {
     }
 
     /** Whoever is called exactly that, then who is online, then whose name starts with it, each by name. */
-    static List<PlayerRef> ranked(Collection<PlayerRef> found, String typed, Set<UUID> online) {
+    static List<PlayerRef> ranked(Collection<PlayerRef> found, String typed, Set<PlayerRef> online) {
         String needle = typed.toLowerCase(Locale.ROOT);
         return found.stream()
                 .sorted(Comparator.comparing((PlayerRef player) -> !player.name().equalsIgnoreCase(typed))
-                        .thenComparing(player -> !online.contains(player.id()))
+                        .thenComparing(player -> !online.contains(player))
                         .thenComparing(player -> !player.name().toLowerCase(Locale.ROOT).startsWith(needle))
                         .thenComparing(PlayerRef::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();

@@ -15,8 +15,10 @@ import dev.universaladmin.settings.SettingsService;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 
 /** What every settings page needs - same bundling idea as the other modules' GUI contexts. */
 public record SettingsGuiContext(
@@ -38,6 +40,9 @@ public record SettingsGuiContext(
     private static final Set<String> HIDDEN = Set.of("config-version",
             CoreSettings.MAINTENANCE_ENABLED.configPath(), CoreSettings.WEB_ENABLED.configPath());
 
+    /** The namespace of everything that is built in. */
+    private static final String CORE = "core";
+
     /** What is offered in the menu, in the order it was registered. */
     List<SettingDefinition<?>> offered() {
         return registry.all().stream().filter(definition -> !HIDDEN.contains(definition.key().configPath())).toList();
@@ -53,10 +58,35 @@ public record SettingsGuiContext(
         return sections;
     }
 
-    /** The settings of an extension have the name of the extension. */
+    /**
+     * The settings of an extension have the name of the extension. Usually its module says that they are its own
+     * ({@link ModuleDescriptor#settingsNamespace()}); one that does not is found by its id, or by the id its settings
+     * are registered with - unless these are in several sections, which would then all have the same name.
+     */
     String nameOf(String section) {
-        return modules.all().stream().map(Module::descriptor).filter(module -> section.equals(module.settingsNamespace()))
-                .map(ModuleDescriptor::displayName).findFirst().orElse(section);
+        List<ModuleDescriptor> descriptors = modules.all().stream().map(Module::descriptor).toList();
+        return named(descriptors, module -> section.equalsIgnoreCase(module.settingsNamespace()))
+                .or(() -> named(descriptors, module -> section.equalsIgnoreCase(module.id().key().name())))
+                .or(() -> named(descriptors, module -> section.equalsIgnoreCase(module.id().key().namespace())))
+                .or(() -> owner(section).flatMap(owner -> named(descriptors, module -> owner.equals(module.id().key().namespace()))))
+                .orElseGet(() -> capitalised(section));
+    }
+
+    private static Optional<String> named(List<ModuleDescriptor> modules, Predicate<ModuleDescriptor> which) {
+        return modules.stream().filter(which).map(ModuleDescriptor::displayName).findFirst();
+    }
+
+    /** Whose settings are in {@code section} and nowhere else. The ones of the core are nobody's. */
+    private Optional<String> owner(String section) {
+        List<SettingDefinition<?>> offered = offered();
+        return offered.stream().filter(setting -> section.equals(sectionOf(setting))).map(setting -> setting.key().namespace()).findFirst()
+                .filter(owner -> !owner.equals(CORE))
+                .filter(owner -> offered.stream().filter(setting -> owner.equals(setting.key().namespace()))
+                        .allMatch(setting -> section.equals(sectionOf(setting))));
+    }
+
+    private static String capitalised(String section) {
+        return section.isEmpty() ? section : section.substring(0, 1).toUpperCase(Locale.ROOT) + section.substring(1).replace('-', ' ');
     }
 
     public static String sectionOf(SettingDefinition<?> definition) {

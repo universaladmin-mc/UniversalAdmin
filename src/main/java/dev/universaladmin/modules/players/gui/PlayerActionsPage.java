@@ -14,7 +14,9 @@ import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiSwitch;
 import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.gui.Meanwhile;
 import dev.universaladmin.gui.SelectionDialog;
+import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.players.PlayerPermissions;
 import dev.universaladmin.modules.players.action.PlayerActionIds;
 import dev.universaladmin.modules.players.action.PlayerTargetInput;
@@ -33,6 +35,7 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.function.DoubleConsumer;
 import java.util.function.IntConsumer;
+import java.util.function.Predicate;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -81,6 +84,11 @@ public final class PlayerActionsPage extends AbstractGuiPage {
     @Override
     protected boolean refreshable() {
         return false;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PlayerPermissions.VIEW);
     }
 
     @Override
@@ -143,14 +151,11 @@ public final class PlayerActionsPage extends AbstractGuiPage {
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.WALK_SPEED, new SetFloatValueInput(targetId, (float) v)))));
 
         buttons.add(toggleButton(Material.GLOWSTONE_DUST, "players.gui.actions.toggle-glow", PlayerPermissions.GLOW, PlayerActionIds.GLOW_TOGGLE,
-                target != null && target.isGlowing(),
-                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.GLOW_TOGGLE, new PlayerTargetInput(targetId))));
+                target, Player::isGlowing));
         buttons.add(toggleButton(Material.FEATHER, "players.gui.actions.toggle-gravity", PlayerPermissions.GRAVITY, PlayerActionIds.GRAVITY_TOGGLE,
-                target != null && target.hasGravity(),
-                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.GRAVITY_TOGGLE, new PlayerTargetInput(targetId))));
+                target, Player::hasGravity));
         buttons.add(toggleButton(Material.IRON_BARS, "players.gui.actions.toggle-collision", PlayerPermissions.COLLISION, PlayerActionIds.COLLISION_TOGGLE,
-                target != null && target.isCollidable(),
-                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.COLLISION_TOGGLE, new PlayerTargetInput(targetId))));
+                target, Player::isCollidable));
 
         int slot = GuiLayout.CONTENT_START_SLOT;
         for (GuiButton button : buttons) {
@@ -185,8 +190,7 @@ public final class PlayerActionsPage extends AbstractGuiPage {
     /** @param target {@code null} if they are not on this server */
     GuiButton fly(Player target) {
         return toggleButton(Material.FEATHER, "players.gui.actions.toggle-fly", PlayerPermissions.FLY_TOGGLE, PlayerActionIds.FLY_TOGGLE,
-                target != null && target.getAllowFlight(),
-                clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.FLY_TOGGLE, new PlayerTargetInput(targetId)));
+                target, Player::getAllowFlight);
     }
 
     private GuiButton gamemodeButton(Material material, GameMode gamemode) {
@@ -207,11 +211,29 @@ public final class PlayerActionsPage extends AbstractGuiPage {
         return new GuiButton(item, permission, handler).against(action, ActionTarget.player(targetId, targetName));
     }
 
-    /** Like {@link #button}, with how it is right now in its name. */
-    private GuiButton toggleButton(Material material, String labelKey, PermissionNode permission, ActionId action, boolean on,
-            GuiButton.ClickHandler handler) {
+    /**
+     * Like {@link #button}, with how it is right now in its name. The action turns it around, so it only runs
+     * while the player still is as the button says.
+     *
+     * @param target {@code null} if they are not on this server
+     */
+    private GuiButton toggleButton(Material material, String labelKey, PermissionNode permission, ActionId action, Player target,
+            Predicate<Player> state) {
+        boolean on = target != null && state.test(target);
         return button(GuiSwitch.item(messages, material, on, text(labelKey), List.of(text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"))),
-                permission, action, handler);
+                permission, action, click -> {
+                    Player player = Bukkit.getPlayer(targetId);
+                    if (player != null && state.test(player) != on) {
+                        Meanwhile.changed(click.viewer(), messages, MessageKey.of(labelKey), Meanwhile.state(!on));
+                        afterwards(click.viewer());
+                    } else {
+                        runAction(click.viewer(), action, new PlayerTargetInput(targetId));
+                    }
+                });
+    }
+
+    private void afterwards(Player viewer) {
+        (returnTo != null ? returnTo : this).open(viewer);
     }
 
     private void promptPlayerToPlayer(Player viewer) {
@@ -296,7 +318,7 @@ public final class PlayerActionsPage extends AbstractGuiPage {
     }
 
     private <I> void runAction(Player viewer, ActionId id, I input) {
-        Runnable next = GuiActions.ifStillThere(viewer, () -> (returnTo != null ? returnTo : this).open(viewer));
+        Runnable next = GuiActions.ifStillThere(viewer, () -> afterwards(viewer));
         ctx.actionExecutor().<I, Object>execute(id, PlayerGuiActions.contextFor(viewer), input)
                 .whenComplete((result, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!viewer.isOnline()) {

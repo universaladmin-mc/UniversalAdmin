@@ -178,38 +178,36 @@ UniversalAdmin reports anonymous usage statistics every 30 to 45 minutes: a rand
 
 ## Gallery
 
-Images (1920×1080 or 1280×720 PNG, GUI scale 3 or "auto" in a clean world,
-resource packs off). Title / description for each:
+Screenshots from a real game, 1920×1080 PNG, no resource pack, nothing drawn on
+top. In this order, the first one is the title picture; a description says only
+what the picture shows:
 
-1. **Main menu** - "Everything in one menu" - `/admin`, an operator with all
-   permissions, every module visible.
-2. **Punishment wizard** - "Ban, mute or warn in three clicks" - profile →
-   Ban → the form (and the question behind it as a second shot).
-3. **Punishment history in chat** - "Full history with one command" -
-   `/history <player>` with 4-6 mixed entries, plus `/checkban`.
-4. **Report alert** - "Reports arrive instantly" - chat showing the
-   clickable `[Report #3] ... [View]` line, then the report detail page
-   with claim/resolve/teleport buttons.
-5. **Staff mode** - "Staff mode with its own toolbar" - hotbar with the
-   tools, action bar "Looking at: <player>".
-6. **Player profile** - "Every player at a glance" - profile page with the
-   Moderate/Notes/Reports buttons.
-7. **Live inventory editor** - "Edit inventories live" - `/invsee`.
-8. **Server dashboard** - "Your server at a glance" - Server home page.
-9. **Performance** - "Find lag fast" - performance dashboard and the
-   entity-by-type page.
-10. **Gamerule editor** - "Every gamerule, per world" - Worlds → Gamerules.
-11. **Audit log** - "Know who did what" - audit list with filters, plus a
-    detail page.
-12. **Settings** - "Change settings without touching files" - Settings →
-    moderation section.
-13. **Discord** - "Punishments in your Discord" - a Discord channel with 2-3
-    embeds from the Discord extension.
-14. **Network** - "Your whole network in one menu" - Network page with 2-3
-    servers and their player heads, plus `/admin find` in chat.
-
-Optional: a 20-30 s clip (main menu → player → moderate → ban → audit log)
-for the description, uploaded to YouTube and embedded.
+1. **Everything in one menu** - Type /admin: players, reports, inventory
+   backups, the server and the settings are one click away.
+2. **Players at a glance** - History, notes, inventory, punishments and help
+   for one player, all on one page.
+3. **Punish with one form** - Reason and duration together: choose one of the
+   usual ones or write your own.
+4. **Find every punishment** - Bans, mutes, kicks and warnings in one list,
+   each with its number, reason and who gave it. Filter and search are below.
+5. **One page per report** - Both players, the way to them, punishing and
+   closing the report - all on one page.
+6. **Staff see each other** - Willow is in staff mode: the team still sees her,
+   in the world and in the list.
+7. **Players do not** - The same moment for a player: Willow is neither in the
+   world nor in the list.
+8. **Give lost items back** - What somebody carried when they died, with the
+   time, the place and the cause - and the buttons that restore it.
+9. **A doctor for the server** - Says what is wrong with your server and what
+   to do about it, the worst first.
+10. **Chat protection** - Rules against advertising, spam, capital letters and
+    blocked words. Each can be switched, and says how it reacts.
+11. **A ban with a number** - The ban screen says why and until when, with the
+    number of the ban and a line of your own.
+12. **Maintenance, seen from outside** - The server list tells players about it
+    before they try to join, with a text of your own.
+13. **Frozen, and who did it** - Staff see above a frozen player who froze
+    them, and for how long.
 
 ## Version uploads
 
