@@ -55,6 +55,10 @@ happen twice, and a network of servers sharing one database.
   knows the other modules; a module that is switched off makes its kind of
   task unavailable. Announcements go to `NotificationService` directly: the
   entry "ran the scheduled task" says everything a second one would.
+- **Clean-ups only remove what comes back**: items, orbs, arrows, monsters.
+  The manual entity clear offers every type, after a preview and a
+  confirmation; a schedule has neither, and an hourly "all entities" would
+  take livestock, chest minecarts and holograms.
 - **No detour around permissions.** Creating, changing, switching on and
   running a task needs `schedule.manage` and the permission of the action it
   runs. Stopping things - switching off, deleting, skipping, postponing -

@@ -27,8 +27,19 @@ public sealed interface TaskAction {
         IN_TURN, RANDOM
     }
 
+    /**
+     * Only things that come back by themselves: nobody looks at what is about
+     * to go, so animals, boats, minecarts and holograms are no choice here.
+     */
     enum EntityGroup {
-        ITEMS, DROPS, HOSTILE, ALL
+        /** Dropped items. */
+        ITEMS,
+        /** Items, experience orbs and arrows. */
+        DROPS,
+        /** Monsters that spawn again. */
+        HOSTILE,
+        /** {@link #DROPS} and {@link #HOSTILE}. */
+        BOTH
     }
 
     enum Weather {

@@ -2198,7 +2198,7 @@ schedule:
       description: "<gray>Leert den Chat für alle"
     clear-entities:
       name: "Aufräumen"
-      description: "<gray>Entfernt herumliegende Items oder andere Entities, mit Vorwarnung"
+      description: "<gray>Entfernt herumliegende Items oder Monster, mit Vorwarnung"
     world:
       name: "Welt-Einstellungen"
       description: "<gray>Stellt Uhrzeit, Wetter oder Schwierigkeit ein"
@@ -2226,7 +2226,7 @@ schedule:
     items: "herumliegende Items"
     drops: "herumliegende Items, Erfahrungskugeln und Pfeile"
     hostile: "Monster"
-    all: "alle Entities"
+    both: "herumliegende Items, Kugeln, Pfeile und Monster"
   # Ein Zeitplan in Worten.
   plan:
     every-minute: "jede Minute"
@@ -2353,7 +2353,7 @@ schedule:
       restart: "<gray>Der Neustart passiert zur geplanten Zeit, die Warnungen kommen davor."
       stop: "<gray>Der Server stoppt zur geplanten Zeit, die Warnungen kommen davor. Er startet nicht von selbst wieder."
       maintenance: "<gray>Meist sind es zwei Aufgaben: eine schaltet ein, eine wieder aus."
-      clear-entities: "<gray>Spieler, Haustiere, angeleinte und benannte Entities und die geschützten Arten aus den Einstellungen bleiben immer."
+      clear-entities: "<gray>Benannte und angeleinte Entities und die geschützten Arten aus den Einstellungen bleiben immer. Tiere, Boote und Loren werden nie entfernt."
       world: "<gray>Uhrzeit und Wetter ändern sich nur in Oberwelten."
       commands: "<gray>Ein Befehl pro Zeile, ohne <white>/</white>. Sie laufen als Konsole und dürfen alles."
     no-restart-script: "<yellow>Hinweis: Es gibt kein Neustart-Skript (<white>{0}</white>, siehe spigot.yml), ein Neustart stoppt den Server also nur. Das passt, wenn Dein Hoster oder Dein Startskript ihn wieder startet."

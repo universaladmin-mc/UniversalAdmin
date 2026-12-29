@@ -28,7 +28,7 @@ happen?* and *When?*
 | **Restart**, **Stop** | At the planned time, after a countdown with your own warnings, such as `15m, 5m, 1m, 10s` |
 | **Maintenance** | On (and kick players without access) or off - usually two tasks |
 | **Clear chat** | As with `/admin chat clear`: staff keep their history |
-| **Clean up** | Dropped items; items, experience orbs and arrows; monsters; or all entities - in one world or all. Players, pets, leashed and named entities and `performance.entity-clear.protected-types` always stay. Players can be warned before. |
+| **Clean up** | Dropped items; items, experience orbs and arrows; monsters; or both - in one world or all. Named and leashed ones and `performance.entity-clear.protected-types` always stay, and so do bosses and monsters that never come back (shulkers, elder guardians, piglin brutes, evokers, vindicators). Animals, boats, minecarts and holograms are no choice: nobody looks before a scheduled clean-up. Players can be warned before. |
 | **World settings** | Time, weather, difficulty - in one world or all |
 | **Console commands** | Up to 20 commands. Off until you allow them, see [below](#console-commands). |
 

@@ -71,6 +71,9 @@ final class PaperTaskOperations implements TaskOperations {
     private static final Duration TITLE_FADE_OUT = Duration.ofSeconds(1);
     /** Staff can still do something about a restart this many seconds away. */
     private static final int STAFF_MESSAGE_FROM = 60;
+    /** Bosses, and monsters that belong to a structure: once removed, they are gone for good. */
+    private static final Set<EntityType> NEVER_BACK = EnumSet.of(EntityType.ENDER_DRAGON, EntityType.WITHER, EntityType.ELDER_GUARDIAN,
+            EntityType.SHULKER, EntityType.PIGLIN_BRUTE, EntityType.EVOKER, EntityType.VINDICATOR);
 
     private final Plugin plugin;
     private final ModuleResources resources;
@@ -112,8 +115,7 @@ final class PaperTaskOperations implements TaskOperations {
         if (!(action instanceof TaskAction.Announcement announcement)) {
             return Optional.empty();
         }
-        // Vanished staff do not count: "at least 5 players" must not give them away.
-        int online = Bukkit.getOnlinePlayers().size() - services.get(PlayerStatus.class).map(PlayerStatus::vanishedOnline).orElse(0);
+        int online = visiblyOnline();
         if (online <= 0) {
             return Optional.of(RunOutcome.skipped("schedule.result.nobody-online"));
         }
@@ -162,10 +164,15 @@ final class PaperTaskOperations implements TaskOperations {
                 player.playSound(sound);
             }
         }
-        int online = Bukkit.getOnlinePlayers().size();
+        int online = visiblyOnline();
         return done(CompletableFuture.completedFuture(announcement.texts().size() == 1
                 ? RunOutcome.done("schedule.result.announced", online)
                 : RunOutcome.done("schedule.result.announced-text", online, index + 1, announcement.texts().size())), index);
+    }
+
+    /** Vanished staff do not count: "at least 5 players" must not give them away. */
+    private int visiblyOnline() {
+        return Bukkit.getOnlinePlayers().size() - services.get(PlayerStatus.class).map(PlayerStatus::vanishedOnline).orElse(0);
     }
 
     private int nextText(TaskAction.Announcement announcement, int last) {
@@ -269,13 +276,17 @@ final class PaperTaskOperations implements TaskOperations {
             case HOSTILE -> {
                 Set<EntityType> hostile = EnumSet.noneOf(EntityType.class);
                 for (EntityType type : EntityType.values()) {
-                    if (type.getEntityClass() != null && Enemy.class.isAssignableFrom(type.getEntityClass())) {
+                    if (type.getEntityClass() != null && Enemy.class.isAssignableFrom(type.getEntityClass()) && !NEVER_BACK.contains(type)) {
                         hostile.add(type);
                     }
                 }
                 yield hostile;
             }
-            case ALL -> EnumSet.allOf(EntityType.class);
+            case BOTH -> {
+                Set<EntityType> both = EnumSet.copyOf(types(TaskAction.EntityGroup.DROPS));
+                both.addAll(types(TaskAction.EntityGroup.HOSTILE));
+                yield both;
+            }
         };
     }
 

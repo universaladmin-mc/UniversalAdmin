@@ -2201,7 +2201,7 @@ schedule:
       description: "<gray>Empties the chat for everyone"
     clear-entities:
       name: "Clean up"
-      description: "<gray>Removes dropped items or other entities, after a warning"
+      description: "<gray>Removes dropped items or monsters, after a warning"
     world:
       name: "World settings"
       description: "<gray>Sets time, weather or difficulty"
@@ -2229,7 +2229,7 @@ schedule:
     items: "dropped items"
     drops: "dropped items, experience orbs and arrows"
     hostile: "monsters"
-    all: "all entities"
+    both: "dropped items, orbs, arrows and monsters"
   # A time plan in words.
   plan:
     every-minute: "every minute"
@@ -2356,7 +2356,7 @@ schedule:
       restart: "<gray>The restart happens at the planned time, the warnings before it."
       stop: "<gray>The server stops at the planned time, the warnings come before it. It does not start again by itself."
       maintenance: "<gray>Usually two tasks: one switches it on, one off again."
-      clear-entities: "<gray>Players, pets, leashed and named entities and the protected types from the settings always stay."
+      clear-entities: "<gray>Named and leashed entities and the protected types from the settings always stay. Animals, boats and minecarts are never removed."
       world: "<gray>Time and weather only change in overworlds."
       commands: "<gray>One command per line, without <white>/</white>. They run as the console and can do everything."
     no-restart-script: "<yellow>Note: there is no restart script (<white>{0}</white>, see spigot.yml), so a restart only stops the server. That is fine if your host or your start script starts it again."
