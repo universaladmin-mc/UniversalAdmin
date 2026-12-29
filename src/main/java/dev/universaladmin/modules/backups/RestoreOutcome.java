@@ -27,7 +27,7 @@ public sealed interface RestoreOutcome {
     record AlreadyWaiting(RestoreOrder order) implements RestoreOutcome {
     }
 
-    /** Somebody else restored it since the staff member last looked. {@code backup} is what it is now. */
+    /** Somebody else restored it, or gave out items of it, since the staff member last looked. {@code backup} is what it is now. */
     record RestoredMeanwhile(BackupSummary backup) implements RestoreOutcome {
     }
 
@@ -37,6 +37,20 @@ public sealed interface RestoreOutcome {
 
     /** The player's inventory did not keep still long enough; nothing was changed. */
     record Unsteady() implements RestoreOutcome {
+    }
+
+    /** A waiting restore that did not work out again and again: it stays stored until the player joins again. */
+    record GivenUp(RestoreOrder order, Obstacle obstacle) implements RestoreOutcome {
+    }
+
+    /** Why a waiting restore was given up for now. */
+    enum Obstacle {
+        /** Something in the inventory never keeps still. */
+        UNSTEADY,
+        /** The backup is gone or cannot be read on this server. */
+        UNREADABLE,
+        /** An error, e.g. of the database - it is in the log. */
+        ERROR
     }
 
     /** What a waiting restore waits for. */

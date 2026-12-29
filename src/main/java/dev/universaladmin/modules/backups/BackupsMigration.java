@@ -6,7 +6,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 /**
- * Creates {@code ua_inventory_backups} and {@code ua_inventory_restores}.
+ * Creates {@code ua_inventory_backups}, {@code ua_inventory_restores} and
+ * {@code ua_inventory_handouts}.
  *
  * <p>The items are the last two columns: SQLite then reads a row of a list
  * without touching them. On MySQL they are {@code MEDIUMBLOB}s (16 MB - a
@@ -32,7 +33,7 @@ public final class BackupsMigration implements Migration {
 
     @Override
     public String description() {
-        return "Create ua_inventory_backups and ua_inventory_restores tables";
+        return "Create ua_inventory_backups, ua_inventory_restores and ua_inventory_handouts tables";
     }
 
     @Override
@@ -74,6 +75,7 @@ public final class BackupsMigration implements Migration {
                         restored_at BIGINT,
                         restored_by VARCHAR(255),
                         fingerprint VARCHAR(64) NOT NULL,
+                        stored_bytes INTEGER NOT NULL,
                         inventory %s NOT NULL,
                         ender_chest %s NOT NULL%s
                     )%s
@@ -91,7 +93,19 @@ public final class BackupsMigration implements Migration {
                         server VARCHAR(255),
                         requested_by VARCHAR(255) NOT NULL,
                         requested_by_id VARCHAR(36),
-                        requested_at BIGINT NOT NULL
+                        requested_at BIGINT NOT NULL,
+                        running_on VARCHAR(255)
+                    )%s
+                    """.formatted(options));
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS ua_inventory_handouts (
+                        backup_id BIGINT NOT NULL,
+                        ender_chest BOOLEAN NOT NULL,
+                        slot INTEGER NOT NULL,
+                        times INTEGER NOT NULL,
+                        given_by VARCHAR(255) NOT NULL,
+                        given_at BIGINT NOT NULL,
+                        PRIMARY KEY (backup_id, ender_chest, slot)
                     )%s
                     """.formatted(options));
         }

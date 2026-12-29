@@ -14,11 +14,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.network.NetworkServer;
 import dev.universaladmin.network.NetworkService;
-import java.util.Arrays;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
@@ -35,65 +36,21 @@ import org.junit.jupiter.api.Test;
  */
 class RestoreServiceTest {
 
+    private int keep = 10;
+    private Duration joinDelay = Duration.ofSeconds(2);
     private final InMemoryBackups database = new InMemoryBackups();
     private final ManualScheduler scheduler = new ManualScheduler();
     private final Items codec = new Items();
     private final Logger logger = Logger.getLogger("RestoreServiceTest");
     private final NetworkService network = mock(NetworkService.class);
     private final BackupService backups =
-            new BackupService(database, new InventoryPacker(codec, logger), cause -> 10, scheduler, logger);
+            new BackupService(database, new InventoryPacker(codec, logger), cause -> keep, () -> 0, scheduler, logger);
     private final Steve steve = new Steve();
-    private final RestoreService restores = new RestoreService(backups, database, steve, network, scheduler, logger);
+    private final RestoreService restores = service(steve, network);
 
-    /** The only player of this server. */
-    private static final class Steve implements PlayerInventories {
-
-        State state = State.READY;
-        int level;
-        ItemStack[] inventory = Items.inventory();
-        ItemStack[] enderChest = new ItemStack[27];
-        int replaced;
-
-        void carries(ItemStack... items) {
-            inventory = Items.inventory(items);
-        }
-
-        @Override
-        public State state(UUID playerId) {
-            return state;
-        }
-
-        @Override
-        public Optional<InventoryCapture> capture(UUID playerId, BackupCause cause, String takenBy) {
-            return state != State.READY ? Optional.empty()
-                    : Optional.of(Captures.of(cause, level, inventory.clone(), enderChest.clone()));
-        }
-
-        @Override
-        public Replaced replace(InventoryCapture expected, BackupService.Loaded backup, RestoreScope scope) {
-            if (state != State.READY) {
-                return Replaced.NOT_READY;
-            }
-            if (!Arrays.equals(expected.inventory(), inventory) || !Arrays.equals(expected.enderChest(), enderChest)) {
-                return Replaced.CHANGED;
-            }
-            replaced++;
-            if (scope.inventory()) {
-                inventory = backup.contents().inventory().items().clone();
-            }
-            if (scope.enderChest()) {
-                enderChest = backup.contents().enderChest().items().clone();
-            }
-            if (scope.experience()) {
-                level = backup.summary().vitals().level();
-            }
-            return Replaced.DONE;
-        }
-
-        @Override
-        public Given give(UUID playerId, ItemStack item) {
-            throw new UnsupportedOperationException();
-        }
+    /** A server that starts: it knows what is in the database, and nothing else. */
+    private RestoreService service(Steve player, NetworkService of) {
+        return new RestoreService(backups, database, player, of, () -> joinDelay, scheduler, logger);
     }
 
     @BeforeEach
@@ -110,7 +67,7 @@ class RestoreServiceTest {
 
     private CompletableFuture<RestoreOutcome> restore(BackupSummary backup, RestoreScope scope, String by) {
         return restores.restore(new RestoreService.Request(
-                Captures.STEVE, "Steve", backup.id(), scope, false, backup.restores(), by, null));
+                Captures.STEVE, "Steve", backup.id(), scope, false, backup.restores(), backup.handedOut(), by, null));
     }
 
     private RestoreOutcome restoreNow(BackupSummary backup, RestoreScope scope) {
@@ -119,10 +76,36 @@ class RestoreServiceTest {
         return restore.join();
     }
 
-    private Optional<RestoreOutcome.Applied> applyWaiting() {
-        CompletableFuture<Optional<RestoreOutcome.Applied>> applied = restores.applyWaiting(Captures.STEVE);
+    private RestoreOutcome applyWaiting() {
+        return applyWaiting(restores);
+    }
+
+    private RestoreOutcome applyWaiting(RestoreService on) {
+        CompletableFuture<RestoreOutcome> applied = on.applyWaiting(Captures.STEVE);
         scheduler.runAll();
         return applied.join();
+    }
+
+    /** The waiting restore of {@code backup}, made while Steve was offline; he is back now. */
+    private RestoreOrder waiting(BackupSummary backup) {
+        steve.state = PlayerInventories.State.OFFLINE;
+        RestoreOrder order = assertInstanceOf(RestoreOutcome.Waiting.class, restoreNow(backup, RestoreScope.EVERYTHING)).order();
+        steve.state = PlayerInventories.State.READY;
+        restores.onJoin(Captures.STEVE).join();
+        return order;
+    }
+
+    /** Something in the inventory changes every tick - the counter of a plugin's item, a farm. */
+    private RestoreOutcome neverStill(CompletableFuture<RestoreOutcome> restore) {
+        for (int amount = 1; !restore.isDone(); amount++) {
+            steve.carries(item("counter", amount));
+            scheduler.tick();
+        }
+        return restore.join();
+    }
+
+    private List<Long> backupsOf(BackupCause cause) {
+        return backups.of(Captures.STEVE, cause, 100).join().stream().map(BackupSummary::id).toList();
     }
 
     private void assertCarries(ItemStack... items) {
@@ -219,7 +202,7 @@ class RestoreServiceTest {
         BackupSummary death = died();
 
         CompletableFuture<RestoreOutcome> restore = restores.restore(new RestoreService.Request(
-                UUID.randomUUID(), "Alex", death.id(), RestoreScope.EVERYTHING, false, 0, "Admin", null));
+                UUID.randomUUID(), "Alex", death.id(), RestoreScope.EVERYTHING, false, 0, 0, "Admin", null));
         scheduler.runAll();
 
         assertInstanceOf(RestoreOutcome.NotFound.class, restore.join());
@@ -288,11 +271,11 @@ class RestoreServiceTest {
         restores.onJoin(Captures.STEVE).join();
         assertEquals(List.of(), restores.due(), "not in the first moments after the join");
 
-        assertTrue(applyWaiting().isPresent());
+        assertInstanceOf(RestoreOutcome.Applied.class, applyWaiting());
         assertCarries(item("sword", 1));
         assertEquals(1, restoreCount(death));
         assertTrue(restores.waitingFor(Captures.STEVE).join().isEmpty());
-        assertTrue(applyWaiting().isEmpty(), "once only");
+        assertInstanceOf(RestoreOutcome.NotFound.class, applyWaiting(), "once only");
         assertEquals(1, steve.replaced);
     }
 
@@ -307,7 +290,7 @@ class RestoreServiceTest {
         assertTrue(restores.cancel(order).join());
         assertFalse(restores.cancel(order).join(), "only one staff member cancels it");
 
-        assertTrue(applyWaiting().isEmpty());
+        assertInstanceOf(RestoreOutcome.NotFound.class, applyWaiting());
         assertCarries(item("dirt", 5));
         assertEquals(List.of(), restores.due());
     }
@@ -344,7 +327,7 @@ class RestoreServiceTest {
         assertEquals(0, restoreCount(death));
 
         steve.state = PlayerInventories.State.READY;
-        assertTrue(applyWaiting().isPresent());
+        assertInstanceOf(RestoreOutcome.Applied.class, applyWaiting());
         assertCarries(item("sword", 1));
         assertEquals(1, steve.replaced);
     }
@@ -356,15 +339,15 @@ class RestoreServiceTest {
         restoreNow(death, RestoreScope.EVERYTHING);
         steve.state = PlayerInventories.State.READY;
 
-        CompletableFuture<Optional<RestoreOutcome.Applied>> applied = restores.applyWaiting(Captures.STEVE);
+        CompletableFuture<RestoreOutcome> applied = restores.applyWaiting(Captures.STEVE);
         steve.state = PlayerInventories.State.OFFLINE;
         scheduler.runAll();
 
-        assertTrue(applied.join().isEmpty());
+        assertInstanceOf(RestoreOutcome.Waiting.class, applied.join());
         assertEquals(0, steve.replaced);
         assertTrue(restores.waitingFor(Captures.STEVE).join().isPresent());
         steve.state = PlayerInventories.State.READY;
-        assertTrue(applyWaiting().isPresent());
+        assertInstanceOf(RestoreOutcome.Applied.class, applyWaiting());
         assertCarries(item("sword", 1));
     }
 
@@ -391,18 +374,205 @@ class RestoreServiceTest {
     @Test
     void aWaitingRestoreWhoseBackupIsGoneOrUnreadableChangesNothing() {
         BackupSummary death = died();
-        steve.state = PlayerInventories.State.OFFLINE;
-        restoreNow(death, RestoreScope.EVERYTHING);
-        steve.state = PlayerInventories.State.READY;
+        RestoreOrder order = waiting(death);
         codec.unreadable.add("sword");
 
-        assertTrue(applyWaiting().isEmpty());
+        assertEquals(new RestoreOutcome.GivenUp(order, RestoreOutcome.Obstacle.UNREADABLE), applyWaiting());
         assertCarries(item("dirt", 5));
         assertTrue(restores.waitingFor(Captures.STEVE).join().isPresent(), "staff can see it");
 
         database.delete(death.id());
-        assertTrue(applyWaiting().isEmpty());
+        assertEquals(new RestoreOutcome.GivenUp(order, RestoreOutcome.Obstacle.UNREADABLE), applyWaiting());
         assertCarries(item("dirt", 5));
+    }
+
+    // --- It does not work out ---------------------------------------------------
+
+    @Test
+    void aRestoreLeavesOneBackupOfBeforeHoweverOftenItWasTried() {
+        BackupSummary death = died();
+
+        CompletableFuture<RestoreOutcome> restore = restore(death, RestoreScope.EVERYTHING, "Admin");
+        scheduler.tick(); // state
+        for (int amount = 1; amount <= 3; amount++) {
+            scheduler.tick();
+            steve.carries(item("dirt", 5), item("diamond", amount));
+        }
+        scheduler.runAll();
+
+        RestoreOutcome.Applied applied = assertInstanceOf(RestoreOutcome.Applied.class, restore.join());
+        assertEquals(List.of(applied.before().id()), backupsOf(BackupCause.RESTORE));
+        assertCarries(item("sword", 1));
+    }
+
+    @Test
+    void aRestoreThatDoesNotHappenCostsNoBackupThatUndoesAnEarlierOne() {
+        keep = 2;
+        BackupSummary death = died();
+        restoreNow(death, RestoreScope.EVERYTHING);
+        steve.carries(item("bread", 3));
+        restoreNow(backups.find(death.id()).join().orElseThrow(), RestoreScope.EVERYTHING);
+        List<Long> undo = backupsOf(BackupCause.RESTORE);
+        assertEquals(2, undo.size());
+
+        BackupSummary now = backups.find(death.id()).join().orElseThrow();
+        assertInstanceOf(RestoreOutcome.Unsteady.class, neverStill(restore(now, RestoreScope.EVERYTHING, "Admin")));
+
+        assertEquals(undo, backupsOf(BackupCause.RESTORE));
+        assertEquals(0, steve.windowsClosed);
+    }
+
+    /** They left with exactly that: it is the backup of their quit now, and stays. */
+    @Test
+    void aBackupOfBeforeIsKeptIfItBecameTheNewestOne() {
+        BackupSummary death = died();
+        CompletableFuture<RestoreOutcome> restore = restore(death, RestoreScope.EVERYTHING, "Admin");
+        scheduler.tick(); // state
+        scheduler.tick(); // capture
+        steve.state = PlayerInventories.State.OFFLINE;
+        BackupService.Saved quit = backups.save(Captures.of(BackupCause.QUIT, item("dirt", 5))).join();
+        assertEquals(BackupRules.Decision.UNCHANGED, quit.decision());
+        scheduler.runAll();
+
+        assertInstanceOf(RestoreOutcome.Waiting.class, restore.join());
+        assertTrue(backups.find(quit.backup().id()).join().isPresent());
+    }
+
+    @Test
+    void aWaitingRestoreIsGivenUpAfterAFewRoundsUntilTheNextJoin() {
+        joinDelay = Duration.ZERO;
+        RestoreOrder order = waiting(died());
+        assertEquals(List.of(order), restores.due());
+
+        for (int round = 1; round < RestoreService.ROUNDS; round++) {
+            assertInstanceOf(RestoreOutcome.Unsteady.class, neverStill(restores.applyWaiting(Captures.STEVE)));
+            assertEquals(List.of(), restores.due(), "not again right away");
+        }
+        assertEquals(new RestoreOutcome.GivenUp(order, RestoreOutcome.Obstacle.UNSTEADY),
+                neverStill(restores.applyWaiting(Captures.STEVE)), "staff hear of it once");
+
+        assertEquals(List.of(), restores.due());
+        assertEquals(List.of(), backupsOf(BackupCause.RESTORE), "none of the attempts left a backup");
+        assertEquals(0, steve.windowsClosed);
+        assertEquals(order, restores.waitingFor(Captures.STEVE).join().orElseThrow(), "it stays stored");
+
+        restores.onQuit(Captures.STEVE);
+        restores.onJoin(Captures.STEVE).join();
+        assertEquals(List.of(order), restores.due());
+        steve.carries(item("dirt", 5));
+        assertInstanceOf(RestoreOutcome.Applied.class, applyWaiting());
+        assertCarries(item("sword", 1));
+    }
+
+    @Test
+    void aWaitingRestoreThatFailsEveryTimeIsGivenUp() {
+        joinDelay = Duration.ZERO;
+        RestoreOrder order = waiting(died());
+        database.broken = true;
+
+        for (int round = 1; round < RestoreService.ROUNDS; round++) {
+            assertInstanceOf(RestoreOutcome.Unsteady.class, applyWaiting());
+        }
+        assertEquals(new RestoreOutcome.GivenUp(order, RestoreOutcome.Obstacle.ERROR), applyWaiting());
+
+        assertEquals(List.of(), restores.due());
+        assertCarries(item("dirt", 5));
+        assertEquals(order, restores.waitingFor(Captures.STEVE).join().orElseThrow());
+    }
+
+    // --- The server stops in the middle -----------------------------------------
+
+    @Test
+    void aServerThatStopsBeforeThePlayerGotItStillKnowsTheRestore() {
+        BackupSummary death = died();
+        waiting(death);
+        restores.applyWaiting(Captures.STEVE);
+        scheduler.tick(); // received?
+        scheduler.tick(); // capture
+        scheduler.crash();
+
+        RestoreService restarted = service(steve, network);
+        restarted.resume().join();
+        restarted.onJoin(Captures.STEVE).join();
+
+        assertInstanceOf(RestoreOutcome.Applied.class, applyWaiting(restarted));
+        assertCarries(item("sword", 1));
+        assertEquals(1, steve.replaced);
+        assertEquals(1, restoreCount(death));
+        assertTrue(restarted.waitingFor(Captures.STEVE).join().isEmpty());
+    }
+
+    @Test
+    void aServerThatStopsRightAfterThePlayerGotItDoesNotGiveItTwice() {
+        BackupSummary death = died();
+        waiting(death);
+        database.cannotFinish = true;
+        assertInstanceOf(RestoreOutcome.Applied.class, applyWaiting());
+        assertCarries(item("sword", 1));
+        assertTrue(restores.waitingFor(Captures.STEVE).join().isPresent());
+
+        database.cannotFinish = false;
+        steve.carries(); // put into a chest
+        RestoreService restarted = service(steve, network);
+        restarted.resume().join();
+        restarted.onJoin(Captures.STEVE).join();
+        assertInstanceOf(RestoreOutcome.NotFound.class, applyWaiting(restarted));
+
+        assertCarries();
+        assertEquals(1, steve.replaced);
+        assertEquals(1, restoreCount(death), "and the backup says that it was restored");
+        assertTrue(restarted.waitingFor(Captures.STEVE).join().isEmpty());
+        // The same backup can still be ordered once more: that is another order.
+        waiting(backups.find(death.id()).join().orElseThrow());
+        assertInstanceOf(RestoreOutcome.Applied.class, applyWaiting());
+        assertCarries(item("sword", 1));
+    }
+
+    @Test
+    void aRestoreThatIsHappeningCannotBeCancelledAnyMore() {
+        RestoreOrder order = waiting(died());
+
+        CompletableFuture<RestoreOutcome> applied = restores.applyWaiting(Captures.STEVE);
+        assertFalse(restores.cancel(order).join());
+        scheduler.runAll();
+
+        assertInstanceOf(RestoreOutcome.Applied.class, applied.join());
+    }
+
+    // --- Who sees whom ----------------------------------------------------------
+
+    @Test
+    void aVanishedPlayerIsOfflineToStaffWhoCannotSeeThem() {
+        BackupSummary death = died();
+        steve.hidden = true;
+        joinDelay = Duration.ZERO;
+
+        CompletableFuture<RestoreOutcome> restore = restores.restore(new RestoreService.Request(Captures.STEVE, "Steve", death.id(),
+                RestoreScope.EVERYTHING, false, 0, 0, "Helper", UUID.randomUUID()));
+        scheduler.runAll();
+
+        assertEquals(RestoreOutcome.Until.JOIN, assertInstanceOf(RestoreOutcome.Waiting.class, restore.join()).until());
+        assertEquals(List.of(), restores.due(), "happening now would tell them that Steve is here");
+        assertCarries(item("dirt", 5));
+
+        restores.onQuit(Captures.STEVE);
+        restores.onJoin(Captures.STEVE).join();
+        assertEquals(1, restores.due().size());
+    }
+
+    // --- Single items -----------------------------------------------------------
+
+    @Test
+    void aBackupItemsWereGivenOutOfSinceTheyLookedIsNotRestored() {
+        BackupSummary death = died();
+        database.markHandedOut(death, new Handout(false, 0, 1, "Helper", Instant.now()), null).join();
+
+        RestoreOutcome.RestoredMeanwhile outcome =
+                assertInstanceOf(RestoreOutcome.RestoredMeanwhile.class, restoreNow(death, RestoreScope.EVERYTHING));
+
+        assertEquals(1, outcome.backup().handedOut());
+        assertCarries(item("dirt", 5));
+        assertInstanceOf(RestoreOutcome.Applied.class, restoreNow(outcome.backup(), RestoreScope.EVERYTHING), "having seen it, they can");
     }
 
     // --- Network ----------------------------------------------------------------
@@ -425,7 +595,7 @@ class RestoreServiceTest {
         assertEquals("skyblock", waiting.order().server());
         verify(network).publish(RestoreService.NETWORK_TOPIC, Map.of("player", Captures.STEVE.toString()));
         restores.onJoin(Captures.STEVE).join();
-        assertTrue(applyWaiting().isEmpty(), "this server is not the one");
+        assertInstanceOf(RestoreOutcome.NotFound.class, applyWaiting(), "this server is not the one");
         assertCarries(item("dirt", 5));
 
         // On skyblock:
@@ -433,7 +603,7 @@ class RestoreServiceTest {
         when(skyblock.enabled()).thenReturn(true);
         when(skyblock.serverName()).thenReturn("skyblock");
         Steve there = new Steve();
-        RestoreService restoresThere = new RestoreService(backups, database, there, skyblock, scheduler, logger);
+        RestoreService restoresThere = service(there, skyblock);
         restoresThere.onAnnounced(Captures.STEVE).join();
         assertEquals(List.of(waiting.order()), restoresThere.due());
         restoresThere.applyWaiting(Captures.STEVE);
@@ -446,7 +616,7 @@ class RestoreServiceTest {
         BackupSummary death = diedOn("skyblock");
 
         CompletableFuture<RestoreOutcome> restore = restores.restore(new RestoreService.Request(
-                Captures.STEVE, "Steve", death.id(), RestoreScope.EVERYTHING, true, 0, "Admin", null));
+                Captures.STEVE, "Steve", death.id(), RestoreScope.EVERYTHING, true, 0, 0, "Admin", null));
         scheduler.runAll();
 
         assertInstanceOf(RestoreOutcome.Applied.class, restore.join());
@@ -462,5 +632,32 @@ class RestoreServiceTest {
         assertInstanceOf(RestoreOutcome.Applied.class, restoreNow(death, RestoreScope.EVERYTHING));
         assertNull(steve.inventory[1]);
         verify(network, never()).publish(eq(RestoreService.NETWORK_TOPIC), any());
+    }
+
+    /** A server that crashed in the middle of it and never comes back must not block the player for ever. */
+    @Test
+    void onlyAServerThatIsUpKeepsARestoreFromBeingCancelled() {
+        BackupSummary death = diedOn("skyblock");
+        RestoreOrder order = assertInstanceOf(RestoreOutcome.Waiting.class, restoreNow(death, RestoreScope.EVERYTHING)).order();
+        database.claim(order, "server:skyblock").join();
+
+        when(network.servers()).thenReturn(List.of(new NetworkServer("skyblock", true, true, 1, 20, 20, "2.1.0", Instant.now())));
+        assertFalse(restores.cancel(order).join());
+
+        when(network.servers()).thenReturn(List.of(new NetworkServer("skyblock", true, false, 0, 20, 0, "2.1.0", Instant.now())));
+        assertTrue(restores.cancel(order).join());
+    }
+
+    @Test
+    void anotherServerIsNotToldAboutARestoreForSomebodyVanishedThere() {
+        BackupSummary death = diedOn("skyblock");
+        steve.hidden = true;
+
+        restores.restore(new RestoreService.Request(Captures.STEVE, "Steve", death.id(),
+                RestoreScope.EVERYTHING, false, 0, 0, "Helper", UUID.randomUUID()));
+        scheduler.runAll();
+
+        verify(network, never()).publish(any(), any());
+        assertTrue(restores.waitingFor(Captures.STEVE).join().isPresent());
     }
 }

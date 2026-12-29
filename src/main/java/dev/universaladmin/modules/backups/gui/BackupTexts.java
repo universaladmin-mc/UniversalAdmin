@@ -92,6 +92,9 @@ final class BackupTexts {
             lines.add(text("backups.gui.warning.restored", backup.restoredBy() == null ? "?" : backup.restoredBy(),
                     BackupTimes.age(backup.restoredAt())));
         }
+        if (backup.handedOut() > 0) {
+            lines.add(text("backups.gui.warning.items-given", String.valueOf(backup.handedOut())));
+        }
         return lines;
     }
 

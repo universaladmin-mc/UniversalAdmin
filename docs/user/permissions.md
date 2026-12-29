@@ -133,7 +133,7 @@ universaladmin.*
 | **Inventory backups** | | |
 | `universaladmin.backups.view` | op | See inventory backups and what is in them |
 | `universaladmin.backups.create` | op | Take a backup by hand |
-| `universaladmin.backups.restore` | op | Restore a backup or a part of it, cancel a waiting restore |
+| `universaladmin.backups.restore` | op | Restore a backup or a part of it, cancel a waiting restore, hear when one did not work out |
 | `universaladmin.backups.take` | op | Give a player single items out of a backup |
 | `universaladmin.backups.teleport` | op | Teleport to where a backup was taken |
 | **Server** | | |

@@ -46,6 +46,11 @@ final class ManualScheduler implements TaskScheduler {
         }
     }
 
+    /** The server is killed: what was to happen next does not. */
+    void crash() {
+        mainThread.clear();
+    }
+
     @Override
     public void close() {
     }

@@ -47,7 +47,7 @@ public final class TeleportToBackupAction implements Action<TeleportToBackupActi
         if (staffId == null) {
             return CompletableFuture.completedFuture(ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("command.error.player-only")));
         }
-        return backups.find(input.backupId()).thenCompose(found -> found
+        return backups.find(input.backupId()).thenCompose(found -> found.filter(backup -> backup.playerId().equals(input.playerId()))
                 .map(backup -> scheduler.supplyOnMainThread(() -> teleport(staffId, backup)).thenCompose(result -> result))
                 .orElseGet(() -> CompletableFuture.completedFuture(BackupFailures.notFound(input.backupId()))));
     }

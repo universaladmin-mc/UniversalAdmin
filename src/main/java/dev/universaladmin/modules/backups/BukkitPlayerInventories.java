@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
@@ -20,10 +21,13 @@ import org.bukkit.inventory.CraftingInventory;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.persistence.PersistentDataType;
 
 /** {@link PlayerInventories} on the running server. Main thread only. */
 public final class BukkitPlayerInventories implements PlayerInventories {
 
+    /** On the player: {@link RestoreOrder#receipt()} of the last waiting restore they received. */
+    private static final NamespacedKey RECEIVED = new NamespacedKey("universaladmin", "received_restore");
     /** The 2x2 grid of the player's own inventory - a crafting table has nine. */
     private static final int OWN_GRID = 4;
 
@@ -47,6 +51,12 @@ public final class BukkitPlayerInventories implements PlayerInventories {
         return player.isDead() ? State.DEAD : State.READY;
     }
 
+    @Override
+    public boolean hidden(UUID playerId, UUID viewerId) {
+        Player viewer = viewerId == null ? null : Bukkit.getPlayer(viewerId);
+        return viewer != null && HiddenPlayers.hidden(viewer, playerId, network);
+    }
+
     /** {@code false} while they hold the tools of staff mode - also after a crash, until their own things are back. */
     private boolean ownInventory(Player player) {
         return services.get(PlayerStatus.class).map(status -> status.ownInventory(player)).orElse(true);
@@ -57,10 +67,15 @@ public final class BukkitPlayerInventories implements PlayerInventories {
         if (state(playerId) != State.READY) {
             return Optional.empty();
         }
+        return capture(Bukkit.getPlayer(playerId), cause, takenBy);
+    }
+
+    @Override
+    public void closeWindow(UUID playerId) {
         Player player = Bukkit.getPlayer(playerId);
-        // Puts what they hold on the cursor or in the crafting grid back into the inventory.
-        player.closeInventory();
-        return capture(player, cause, takenBy);
+        if (player != null) {
+            player.closeInventory();
+        }
     }
 
     /**
@@ -119,14 +134,23 @@ public final class BukkitPlayerInventories implements PlayerInventories {
     }
 
     @Override
-    public Replaced replace(InventoryCapture expected, BackupService.Loaded backup, RestoreScope scope) {
+    public Replaced replace(InventoryCapture expected, BackupService.Loaded backup, RestoreScope scope, RestoreOrder waited) {
         UUID playerId = expected.playerId();
         if (state(playerId) != State.READY) {
             return Replaced.NOT_READY;
         }
         Player player = Bukkit.getPlayer(playerId);
+        // Compared first: a window is only closed if the restore can happen, not again and again
+        // for an inventory in which a plugin changes something every tick.
+        if (!unchanged(player, expected)) {
+            return Replaced.CHANGED;
+        }
         player.closeInventory();
-        if (!expected.sameItems(capture(player, expected.cause(), expected.takenBy()).orElseThrow())) {
+        if (state(playerId) != State.READY) {
+            return Replaced.NOT_READY;
+        }
+        // What was on the cursor, in the crafting grid or in an anvil is back in the inventory now.
+        if (!unchanged(player, expected)) {
             return Replaced.CHANGED;
         }
         if (scope.inventory()) {
@@ -143,7 +167,23 @@ public final class BukkitPlayerInventories implements PlayerInventories {
         if (scope == RestoreScope.EVERYTHING) {
             heal(player, summary);
         }
+        if (waited != null) {
+            player.getPersistentDataContainer().set(RECEIVED, PersistentDataType.STRING, waited.receipt());
+        }
+        // Not only with the next autosave: a crash until then would take back what the database says they have.
+        player.saveData();
         return Replaced.DONE;
+    }
+
+    private boolean unchanged(Player player, InventoryCapture expected) {
+        return capture(player, expected.cause(), expected.takenBy()).filter(expected::sameItems).isPresent();
+    }
+
+    @Override
+    public boolean received(RestoreOrder order) {
+        Player player = Bukkit.getPlayer(order.playerId());
+        return player != null && order.receipt().equals(
+                player.getPersistentDataContainer().get(RECEIVED, PersistentDataType.STRING));
     }
 
     private static void fill(Inventory inventory, ItemStack[] items) {
