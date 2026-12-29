@@ -7,7 +7,6 @@
 
 plugin:
   enabled: "UniversalAdmin enabled."
-  disabled: "UniversalAdmin disabled."
   startup-banner:
     header: "<gradient:#55ddff:#3399ff><bold>UniversalAdmin</bold></gradient> <gray>v{0}</gray>"
     separator: "<dark_gray>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬</dark_gray>"
@@ -2052,7 +2051,6 @@ command:
   reload:
     usage: ""
     description: "Reloads config.yml and the language files."
-    unavailable: "<red>Reload is not available right now."
     success: "<green>Configuration reloaded. Settings applied: {0}"
     pending-restart: "<yellow>Changed but only applied after a restart: {0}"
     errors: "<red>Some values were invalid and fell back to their default: {0}"
@@ -2060,7 +2058,6 @@ command:
   staff:
     recover:
       usage: "<red>Usage: /admin staff recover [player] - the player must be online; leave it out to recover yourself."
-      error: "<red>Failed to recover the staff-mode snapshot: {0}"
   update:
     usage: "[confirm [plugin]]"
     description: "Shows new versions of UniversalAdmin and its extensions and installs them once you confirm."
