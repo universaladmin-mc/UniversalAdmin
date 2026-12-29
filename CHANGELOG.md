@@ -47,11 +47,15 @@ What a player lost can be given back.
   experience, or single items. What the player carried until then is backed up
   first, so a wrong restore can be undone.
 - Works for offline players: the restore waits until they join and can be
-  cancelled until then.
+  cancelled until then. It survives a crash and arrives once; if it cannot be
+  done, staff are told and it is tried again at the next join.
+- What was already given back is marked, and giving it a second time asks
+  first.
 - `/admin backup <player>` takes a backup by hand, `/admin backups <player>`
   (`/invbackups`) lists them. New permissions `universaladmin.backups.view`,
   `.create`, `.restore`, `.take` and `.teleport`; new settings under `backups`
-  in `config.yml`, including how many are kept and for how long. See
+  in `config.yml`, including how many are kept, for how long and up to which
+  size (50 MB per player). See
   [Inventory backups](docs/user/modules/backups.md).
 
 ### Fixed
