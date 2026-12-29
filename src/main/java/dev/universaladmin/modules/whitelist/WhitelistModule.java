@@ -10,6 +10,7 @@ import dev.universaladmin.action.ValidationError;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.login.LoginGuard;
 import dev.universaladmin.module.GuiIcon;
 import dev.universaladmin.module.MenuGroup;
 import dev.universaladmin.module.Module;
@@ -99,7 +100,8 @@ public final class WhitelistModule implements Module {
                 new JdbcWhitelistEntryRepository(dataSource, scheduler, () -> ScopeKeys.NETWORK),
                 new JdbcWhitelistStateRepository(dataSource, scheduler), network, context.logger());
         registerActions(context.platform().actions(), scheduler, whitelistService, networkWhitelist, network);
-        context.resources().listener(new WhitelistJoinListener(repository, context.platform().actionExecutor(), context.platform().messages()));
+        context.resources().listener(new WhitelistJoinListener(repository, context.platform().actionExecutor(), context.platform().messages(),
+                context.platform().services().require(LoginGuard.class)));
         if (network.enabled()) {
             adoptSharedEntries(context, repository);
             context.resources().listener(new NetworkWhitelistJoinListener(networkWhitelist, context.platform().messages()));

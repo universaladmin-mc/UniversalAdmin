@@ -28,9 +28,10 @@ import java.util.stream.Collectors;
  * staff ({@link StaffPunishmentNotifier}, tagged with the other server's
  * name).
  *
- * <p>Bans and mutes need no message to be <em>enforced</em> - every server
- * reads the same database on join and on chat. The message is about what
- * happens right now: the banned player is online somewhere else.
+ * <p>What applies to a player who logs in needs no message - every server
+ * reads the same database then. The message is about what happens right now:
+ * the banned or muted player is online somewhere else. Should one get lost, a
+ * mute still applies there within a minute ({@link ModerationPlayerStatus#refreshAll}).
  */
 final class NetworkModerationBridge implements ActionEventListener, NetworkListener {
 
@@ -47,18 +48,18 @@ final class NetworkModerationBridge implements ActionEventListener, NetworkListe
     private final PunishmentEnforcer enforcer;
     private final StaffPunishmentNotifier notifier;
     private final TaskScheduler scheduler;
-    private final Consumer<UUID> changed;
+    private final Consumer<Punishment> changed;
 
     NetworkModerationBridge(
             NetworkService network, PunishmentService punishments, PunishmentEnforcer enforcer,
             StaffPunishmentNotifier notifier, TaskScheduler scheduler) {
-        this(network, punishments, enforcer, notifier, scheduler, playerId -> { });
+        this(network, punishments, enforcer, notifier, scheduler, punishment -> { });
     }
 
-    /** @param changed told about every player another server punished or pardoned - {@link ModerationPlayerStatus#refreshIfOnline} */
+    /** @param changed told about every punishment another server issued or lifted - {@link ModerationPlayerStatus#changed} */
     NetworkModerationBridge(
             NetworkService network, PunishmentService punishments, PunishmentEnforcer enforcer,
-            StaffPunishmentNotifier notifier, TaskScheduler scheduler, Consumer<UUID> changed) {
+            StaffPunishmentNotifier notifier, TaskScheduler scheduler, Consumer<Punishment> changed) {
         this.network = network;
         this.punishments = punishments;
         this.enforcer = enforcer;
@@ -120,7 +121,7 @@ final class NetworkModerationBridge implements ActionEventListener, NetworkListe
                     continue;
                 }
                 Punishment punishment = found.get();
-                changed.accept(punishment.targetId());
+                changed.accept(punishment);
                 if (issuing) {
                     enforcer.enforce(punishment);
                 } else {

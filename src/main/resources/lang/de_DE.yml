@@ -393,6 +393,7 @@ moderation:
     chat-muted-temp: "<red>Du bist im Chat vorübergehend stummgeschaltet.\n<gray>Grund: {0}\n<gray>Läuft ab: {1}"
     voice-muted-permanent: "<red>Du bist im Voice-Chat dauerhaft stummgeschaltet.\n<gray>Grund: {0}"
     voice-muted-temp: "<red>Du bist im Voice-Chat vorübergehend stummgeschaltet.\n<gray>Grund: {0}\n<gray>Läuft ab: {1}"
+    chat-unchecked: "<yellow>Deine Nachricht wurde nicht gesendet - der Server kann gerade nicht prüfen, ob du schreiben darfst. Bitte versuche es gleich noch einmal."
     frozen: "<aqua>Du wurdest von einem Teammitglied eingefroren.\n<gray>Grund: {0}"
     warned: "<yellow>Du wurdest verwarnt.\n<gray>Grund: {0}"
     fake-leave: "<yellow>{0} hat das Spiel verlassen"
@@ -1300,6 +1301,10 @@ error:
 common:
   none: "keine"
 
+# Der Bildschirm, wenn die Datenbank während eines Logins keine Antwort gibt.
+login:
+  unchecked: "<yellow>Bitte versuche es gleich noch einmal.\n\n<gray>Der Server kann deinen Login gerade nicht prüfen.\n<gray>Mit dir hat das nichts zu tun, und meistens ist es schnell vorbei."
+
 command:
   # Wird jeder Befehlsantwort vorangestellt. Auf "" setzen, um es zu entfernen.
   prefix: "<dark_gray>[<gradient:#55ddff:#3399ff>UA</gradient>]</dark_gray> "
@@ -1737,6 +1742,9 @@ settings:
       username:
         name: "Datenbank-Benutzer"
         description: "Der Benutzer, mit dem sich UniversalAdmin anmeldet."
+      when-login-check-fails:
+        name: "Login ohne Datenbank"
+        description: "Die Datenbank antwortet nicht, niemand weiß also, wer gebannt ist: Login vorerst ablehnen (refuse) oder erlauben (allow)."
     general:
       per-player-language:
         name: "Sprache pro Spieler"
@@ -1975,6 +1983,9 @@ settings:
       auto-download:
         name: "Updates herunterladen"
         description: "Neue Versionen selbst laden; sie gelten nach dem nächsten Neustart."
+      backups:
+        name: "Kopien vor Updates"
+        description: "So viele Kopien von Einstellungen und Datenbank aus der Zeit vor Updates bleiben. 0: Es werden keine gemacht."
       check-for-updates:
         name: "Nach Updates suchen"
         description: "Nach neuen UniversalAdmin-Versionen suchen und das Team informieren."

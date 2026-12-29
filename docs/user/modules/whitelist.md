@@ -75,6 +75,8 @@ hold one without the other). Expiry is enforced two ways:
    cleaned up immediately. This is the case vanilla's own whitelist check
    can't catch on its own: the player is *still* on the native list at that
    instant.
+   If the database gives no answer, `database.when-login-check-fails`
+   decides, see [Database](../database.md#when-the-database-stops-answering).
 2. **Periodic sweep** (hourly, same pattern as the Moderation module's
    punishment-expiry sweep) - catches entries whose owner never tries to
    join again, so `whitelist.json` stays accurate over time even without a
