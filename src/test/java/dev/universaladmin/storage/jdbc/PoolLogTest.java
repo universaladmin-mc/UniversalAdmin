@@ -58,6 +58,7 @@ class PoolLogTest {
         // As on a server, whose root logger comes from a file.
         Configurator.setRootLevel(Level.INFO);
         root.setAdditive(false);
+        forgetTheSettingOfThePool(); // other tests open a storage, too
         pool = PoolLog.install(outage, Logger.getAnonymousLogger());
     }
 
@@ -67,6 +68,10 @@ class PoolLogTest {
         context.getRootLogger().removeAppender(server);
         Configurator.setRootLevel(levelBefore);
         root.setAdditive(additiveBefore);
+        forgetTheSettingOfThePool();
+    }
+
+    private void forgetTheSettingOfThePool() {
         context.getConfiguration().removeLogger("com.zaxxer.hikari");
         context.updateLoggers();
     }
@@ -111,7 +116,7 @@ class PoolLogTest {
     void whoeverConfiguredThisLoggerOnTheServerKeepsTheirSetting() {
         pool.close();
         LoggerConfig own = new LoggerConfig("com.zaxxer.hikari", Level.ERROR, false);
-        context.getConfiguration().removeLogger("com.zaxxer.hikari");
+        forgetTheSettingOfThePool();
         context.getConfiguration().addLogger("com.zaxxer.hikari", own);
         context.updateLoggers();
 
