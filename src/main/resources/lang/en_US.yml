@@ -420,6 +420,7 @@ moderation:
     staffmode-no-snapshot: "<red>That player has no pending staff-mode snapshot to recover."
     staffmode-busy: "<red>Staff mode is still switching - try again in a moment."
     staffmode-recovering: "<red>Your inventory is still being checked - try again in a moment."
+    staffmode-recovering-other: "<red>The inventory of <white>{0}</white> is still being checked - try again in a moment."
     ipban-other-server: "<red>An IP ban needs the player on this server - <white>{0}</white> is on <white>{1}</white>. Use <white>/admin tp {0}</white> first, or ban by name."
     ipban-shared-address: "<red>Somebody you may not act against plays from the same address - an IP ban would lock them out, too. Ban by name instead."
     no-voice-chat: "<red>No voice chat is connected to UniversalAdmin. Install UniversalAdmin Voice Chat to mute players in Simple Voice Chat."
@@ -621,6 +622,11 @@ server:
     executing-now: "<red>{0} now."
     countdown-cancelled: "<green>{0} cancelled."
     network-required: "<red>Network maintenance needs network mode (network.enabled in config.yml)."
+  # What the server list shows during maintenance. The first two lines come from the maintenance message, as far as it has them.
+  server-list:
+    line-1: "<red><bold>Maintenance"
+    line-2: "<gray>We will be back soon."
+    instead-of-player-count: "Maintenance"
   gui:
     action:
       success: "<green>Done."
@@ -2327,6 +2333,9 @@ settings:
       kick-message:
         name: "Maintenance message"
         description: "What others see when they try to join during maintenance."
+      show-in-server-list:
+        name: "Maintenance in the server list"
+        description: "Shows the maintenance message there, and \"Maintenance\" instead of the player count. Not behind a proxy."
     moderation:
       alts:
         enabled:

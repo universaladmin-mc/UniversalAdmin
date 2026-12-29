@@ -181,6 +181,7 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
 - [x] Every character on MySQL/MariaDB, whatever the database is set to
       ([ADR 0042](docs/architecture/decisions/0042-utf8mb4-tables.md))
 - [x] Login to MySQL 8 with its default method, also without SSL
+- [x] The server list shows maintenance and leaves vanished players out
 
 ## Next - 2.x
 

@@ -2,6 +2,7 @@ package dev.universaladmin.network;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -10,35 +11,46 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.universaladmin.network.NetworkRepository.MessageRow;
+import dev.universaladmin.network.NetworkRepository.PlayerRow;
 import dev.universaladmin.network.NetworkRepository.ServerRow;
 import dev.universaladmin.scheduler.TaskScheduler;
+import dev.universaladmin.storage.StorageException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
 
 /** The timers of network mode, run by hand against a repository that answers at once. */
 class DefaultNetworkServiceTest {
 
+    private static final long HEARTBEAT_DELAY = 1L;
     private static final long REFRESH_DELAY = 20L;
     private static final long POLL_DELAY = 40L;
+    private static final UUID STEVE = UUID.randomUUID();
 
     private final Plugin plugin = mock(Plugin.class, RETURNS_DEEP_STUBS);
     private final NetworkRepository repository = mock(NetworkRepository.class);
@@ -132,6 +144,113 @@ class DefaultNetworkServiceTest {
         timers.get(POLL_DELAY).run();
 
         assertFalse(received.contains("old"));
+    }
+
+    // --- Where somebody is now ------------------------------------------------------
+
+    private void inTheDatabase(PlayerRow... players) {
+        Instant now = Instant.now();
+        when(repository.servers()).thenReturn(CompletableFuture.completedFuture(List.of(
+                new ServerRow("lobby", 0, 20, 20.0, "2.5.0", now, now), new ServerRow("survival", 1, 20, 20.0, "2.5.0", now, now))));
+        when(repository.players()).thenReturn(CompletableFuture.completedFuture(List.of(players)));
+    }
+
+    /** For up to five seconds the list does not know of it. */
+    @Test
+    void whoJustJoinedIsFoundAndSoIsThatTheyAreVanished() {
+        try (MockedStatic<Bukkit> ignored = mockStatic(Bukkit.class)) {
+            timersOfAStartedService().get(REFRESH_DELAY).run();
+            inTheDatabase(new PlayerRow(STEVE, "Steve", "survival", Instant.now(), true));
+            assertTrue(network.player(STEVE).isEmpty());
+
+            assertEquals("survival", network.locate(STEVE).join().orElseThrow().server());
+
+            assertTrue(network.vanished(STEVE), "whoever may not see vanished players must not find them this way either");
+            assertEquals("survival", network.player("steve").orElseThrow().server());
+        }
+    }
+
+    @Test
+    void whoHasLeftIsNotFoundAlthoughTheListStillHasThem() {
+        try (MockedStatic<Bukkit> ignored = mockStatic(Bukkit.class)) {
+            inTheDatabase(new PlayerRow(STEVE, "Steve", "survival", Instant.now()));
+            timersOfAStartedService().get(REFRESH_DELAY).run();
+            assertTrue(network.player("Steve").isPresent());
+            inTheDatabase();
+
+            assertTrue(network.locate("Steve").join().isEmpty());
+            assertTrue(network.player("Steve").isEmpty());
+
+            // Written down as being on this server but not here: they have left this very moment.
+            inTheDatabase(new PlayerRow(STEVE, "Steve", "lobby", Instant.now()));
+            assertTrue(network.locate(STEVE).join().isEmpty());
+        }
+    }
+
+    @Test
+    void aReadThatTookLongerDoesNotBringBackWhatIsOver() {
+        try (MockedStatic<Bukkit> ignored = mockStatic(Bukkit.class)) {
+            inTheDatabase(new PlayerRow(STEVE, "Steve", "lobby", Instant.now()));
+            CompletableFuture<List<PlayerRow>> slow = new CompletableFuture<>();
+            List<PlayerRow> before = repository.players().join();
+            when(repository.players()).thenReturn(slow);
+            timersOfAStartedService().get(REFRESH_DELAY).run();
+
+            inTheDatabase(new PlayerRow(STEVE, "Steve", "survival", Instant.now()));
+            network.locate(STEVE).join();
+            slow.complete(before);
+
+            assertEquals("survival", network.player(STEVE).orElseThrow().server());
+        }
+    }
+
+    @Test
+    void withoutTheDatabaseNobodyClaimsToKnow() {
+        try (MockedStatic<Bukkit> ignored = mockStatic(Bukkit.class)) {
+            inTheDatabase(new PlayerRow(STEVE, "Steve", "survival", Instant.now()));
+            timersOfAStartedService().get(REFRESH_DELAY).run();
+            when(repository.players()).thenReturn(CompletableFuture.failedFuture(new IllegalStateException("connection refused")));
+
+            assertThrows(CompletionException.class, () -> network.locate(STEVE).join());
+            assertTrue(network.player(STEVE).isPresent());
+        }
+    }
+
+    private Map<Long, Runnable> timersOfAStartedService() {
+        network.start();
+        return timers;
+    }
+
+    // --- What the log says ----------------------------------------------------------
+
+    /** An outage is said once for the whole plugin (DatabaseOutage), anything else that keeps the heartbeat back once here. */
+    @Test
+    void aHeartbeatThatCannotBeWrittenIsOneWarning() {
+        List<LogRecord> log = new ArrayList<>();
+        Logger logger = Logger.getAnonymousLogger();
+        logger.setUseParentHandlers(false);
+        logger.setFilter(entry -> {
+            log.add(entry);
+            return false;
+        });
+        DefaultNetworkService service = new DefaultNetworkService(plugin, repository, scheduler, logger, "2.5.0", true, "lobby",
+                Duration.ofSeconds(1), () -> true, player -> false);
+        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+            bukkit.when(Bukkit::getTPS).thenReturn(new double[] {20});
+            when(repository.heartbeat(any(), any())).thenReturn(CompletableFuture.failedFuture(
+                    new StorageException("write failed", new SQLException("gone", "08S01"))));
+            service.start();
+            log.clear();
+            timers.get(HEARTBEAT_DELAY).run();
+            timers.get(HEARTBEAT_DELAY).run();
+            assertEquals(List.of(), log);
+
+            Throwable full = new StorageException("write failed", new SQLException("The table is full", "HY000"));
+            when(repository.heartbeat(any(), any())).thenReturn(CompletableFuture.failedFuture(full));
+            timers.get(HEARTBEAT_DELAY).run();
+            timers.get(HEARTBEAT_DELAY).run();
+            assertEquals(List.of(full), log.stream().map(LogRecord::getThrown).toList());
+        }
     }
 
     // --- The name -------------------------------------------------------------------

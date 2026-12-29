@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.zaxxer.hikari.HikariDataSource;
 import dev.universaladmin.storage.DatabaseConfig;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -40,7 +39,7 @@ class JdbcStorageServiceTest {
 
         storage.storeEveryCharacter();
 
-        assertTrue(storage.dataSource() instanceof HikariDataSource);
+        assertFalse(storage.dataSource().isWrapperFor(StorableTextDataSource.class));
         try (Connection connection = storage.dataSource().getConnection();
                 Statement statement = connection.createStatement();
                 ResultSet result = statement.executeQuery("SELECT reason FROM punishments")) {

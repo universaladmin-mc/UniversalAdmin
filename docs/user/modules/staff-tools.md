@@ -47,6 +47,12 @@ What it does, per toggle:
   tridents that stick in the ground.
 - **Death and advancement messages** - never announced for a vanished
   player.
+- **Server list** - vanished players are neither in the player count of the
+  server list nor among the names it shows, also in the seconds after they
+  leave. There is no setting for it: anybody can read the server list
+  without joining. Plugins that work out a number of their own (MiniMOTD)
+  start from the corrected one. Behind a proxy players see the proxy's count
+  instead, which has everybody in it.
 - **Join/quit messages** - optional (`moderation.vanish.hide-join-message`/
   `hide-quit-message`, both default on): nulled via `PlayerJoinEvent#joinMessage(null)`/
   `PlayerQuitEvent#quitMessage(null)` for the real connect/disconnect of a
@@ -86,6 +92,8 @@ a surprise:
   console, or by another plugin reading `Bukkit.getOnlinePlayers()`
   directly instead of going through visibility-aware APIs) is not filtered
   by this module. A vanished player still counts as "online" at that level.
+- **Query** (`enable-query` in `server.properties`, off by default) - names
+  everybody online, vanished or not.
 - **Other plugins** - any plugin that tracks players via its own listener
   or a raw entity/player list (rather than checking `Player#canSee`) may
   still reveal a vanished player through its own UI (e.g. a separate
@@ -275,14 +283,18 @@ flight and protection are back after the respawn.
 ### Live target display
 
 `StaffModeTargetTracker` runs every 10 ticks (twice a second) for every
-online Staff-Mode-active player. Unlike a vanilla ray trace, it deliberately
-does **not** stop at walls: it searches every online player within
-`moderation.staffmode.target-range-blocks` (default 128 blocks, ignores line
-of sight entirely) for whoever is closest to your exact look direction,
-within a narrow angular tolerance. **The tools use the same search**: a
-right-click in the air acts on exactly the player the actionbar names, as
-far away as that range - you don't have to walk up to them. Right-clicking
-a player directly still works too. If it finds someone:
+online Staff-Mode-active player. It finds the player whose body your
+crosshair is on - head, chest or feet, and the nearest one if several stand
+behind each other - within `moderation.staffmode.target-range-blocks`
+(default 128 blocks). Unlike a click in vanilla it deliberately does **not**
+stop at walls. Only if the crosshair is on nobody, whoever is closest to it
+counts, up to about the size of the crosshair beside them: far away a player
+is thinner than that. Players who are hidden from you are never found.
+
+**The tools use the same search**: a right-click in the air acts on exactly
+the player the actionbar names, as far away as that range - you don't have to
+walk up to them. Right-clicking a player directly still works too. If it
+finds someone:
 
 - The Player Inspector tool always shows their real skin, name, and a quick
   Frozen/Vanished status line, whichever tool you're actually holding.
@@ -294,10 +306,11 @@ a player directly still works too. If it finds someone:
   is resent every tick a target exists, keeping it visible continuously
   instead of fading out after Minecraft's default few seconds.
 
-A tool click searches again at the moment of the click (it never acts on
-a stale target), and one physical click runs a tool only once - even when
-Minecraft reports it as both "clicked a player" and "clicked the air"
-(otherwise the Freeze Tool would freeze and immediately unfreeze).
+A tool click searches again at the moment of the click: it never acts on
+a stale target, and the actionbar names whoever it was at once. One physical
+click runs a tool only once - even when Minecraft reports it as both
+"clicked a player" and "clicked the air" (otherwise the Freeze Tool would
+freeze and immediately unfreeze).
 
 ### Tool kit is locked
 

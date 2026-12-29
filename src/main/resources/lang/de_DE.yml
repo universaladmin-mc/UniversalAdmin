@@ -417,6 +417,7 @@ moderation:
     staffmode-no-snapshot: "<red>Für diesen Spieler gibt es keinen wiederherzustellenden Staff-Modus-Snapshot."
     staffmode-busy: "<red>Der Staff-Modus wird gerade umgeschaltet - versuche es gleich noch einmal."
     staffmode-recovering: "<red>Dein Inventar wird noch geprüft - versuche es gleich noch einmal."
+    staffmode-recovering-other: "<red>Das Inventar von <white>{0}</white> wird noch geprüft - versuche es gleich noch einmal."
     ipban-other-server: "<red>Ein IP-Bann braucht den Spieler auf diesem Server - <white>{0}</white> ist auf <white>{1}</white>. Erst <white>/admin tp {0}</white>, oder per Name bannen."
     ipban-shared-address: "<red>Von derselben Adresse spielt jemand, gegen den du nicht vorgehen darfst - ein IP-Bann würde auch diese Person aussperren. Banne stattdessen per Name."
     no-voice-chat: "<red>Mit UniversalAdmin ist kein Voice-Chat verbunden. Installiere UniversalAdmin Voice Chat, um Spieler in Simple Voice Chat stummzuschalten."
@@ -618,6 +619,11 @@ server:
     executing-now: "<red>{0} jetzt."
     countdown-cancelled: "<green>{0} abgebrochen."
     network-required: "<red>Netzwerk-Wartung braucht den Netzwerkmodus (network.enabled in der config.yml)."
+  # Was die Serverliste während der Wartung zeigt. Die ersten beiden Zeilen kommen aus der Wartungs-Nachricht, soweit sie welche hat.
+  server-list:
+    line-1: "<red><bold>Wartung"
+    line-2: "<gray>Wir sind bald wieder da."
+    instead-of-player-count: "Wartung"
   gui:
     action:
       success: "<green>Erledigt."
@@ -2324,6 +2330,9 @@ settings:
       kick-message:
         name: "Wartungs-Nachricht"
         description: "Was andere sehen, wenn sie während der Wartung joinen wollen."
+      show-in-server-list:
+        name: "Wartung in der Serverliste"
+        description: "Zeigt dort die Wartungs-Nachricht und statt der Spielerzahl „Wartung“. Nicht hinter einem Proxy."
     moderation:
       alts:
         enabled:

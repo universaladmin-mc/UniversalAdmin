@@ -261,6 +261,7 @@ public final class ModerationModule implements Module {
         context.resources().listener(new ModerationChatListener(
                 punishmentService, status, enforcer, loginGuard, messages, context.logger()));
         context.resources().listener(new VanishReconnectListener(vanishService, vanishRuntimeState, network, loginGuard));
+        context.resources().listener(new VanishServerListListener(plugin.getServer(), vanishRuntimeState));
         context.resources().listener(new VanishEnforcementListener(vanishRuntimeState, context.platform().settings()));
         context.resources().listener(new FreezeGuardListener(freezeRuntimeState, context.platform().settings()));
         context.resources().listener(new FreezeDisconnectListener(freezeRuntimeState, context.platform().actionExecutor()));
@@ -552,12 +553,12 @@ public final class ModerationModule implements Module {
         return number == 0 ? List.of(PlayerNames.of(targetId)) : List.of(PlayerNames.of(targetId), Long.toString(number));
     }
 
-    /** {@code " (template spam)"} for a punishment issued through a template, else empty. */
     /** How long a temporary punishment runs, for the audit sentence - "-" without an end. */
     private static String until(Instant expiresAt) {
         return expiresAt == null ? "-" : DurationParser.formatRemaining(expiresAt);
     }
 
+    /** {@code " (template spam)"} for a punishment issued through a template, else empty. */
     private static String templateSuffix(String template) {
         return template == null ? "" : " (template " + template + ")";
     }
@@ -856,7 +857,7 @@ public final class ModerationModule implements Module {
         Plugin plugin = context.platform().plugin();
         BukkitTask task = plugin.getServer().getScheduler().runTaskTimer(plugin,
                 () -> punishmentService.expireOverdue().exceptionally(error -> {
-                    context.logger().warning("Punishment expiry sweep failed: " + error.getMessage());
+                    context.logger().log(Level.WARNING, "Punishment expiry sweep failed", error);
                     return 0;
                 }),
                 CLEANUP_PERIOD_TICKS, CLEANUP_PERIOD_TICKS);

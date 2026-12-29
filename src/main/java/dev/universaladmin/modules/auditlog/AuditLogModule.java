@@ -14,6 +14,7 @@ import dev.universaladmin.modules.auditlog.gui.AuditLogListPage;
 import dev.universaladmin.permission.PermissionDefault;
 import dev.universaladmin.permission.PermissionDefinition;
 import dev.universaladmin.permission.PermissionNode;
+import java.util.logging.Level;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -71,7 +72,7 @@ public final class AuditLogModule implements Module {
         Plugin plugin = context.platform().plugin();
         BukkitTask task = plugin.getServer().getScheduler().runTaskTimer(plugin,
                 () -> auditService.cleanupExpired().exceptionally(error -> {
-                    context.logger().warning("Audit retention cleanup failed: " + error.getMessage());
+                    context.logger().log(Level.WARNING, "Audit retention cleanup failed", error);
                     return 0;
                 }),
                 CLEANUP_PERIOD_TICKS, CLEANUP_PERIOD_TICKS);

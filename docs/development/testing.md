@@ -180,7 +180,8 @@ network('network-kick', ({ lobby, survival, scenario }) => {
 gives it back.
 
 - **Check the effect, not only the reply**: what another client sees, what
-  `server.nbt(...)` says, what is in the file after a restart.
+  `server.nbt(...)` says, what is in the file after a restart, what
+  `server.ping()` shows in the server list.
 - **Texts come from the language files** (`t(key, ...arguments)`, `de(...)`
   for German), never typed again; `ANY` stands for an argument that does not
   matter.

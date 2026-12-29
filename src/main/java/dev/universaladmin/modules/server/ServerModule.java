@@ -107,6 +107,12 @@ public final class ServerModule implements Module {
         context.platform().services().register(MaintenanceService.class, maintenanceService);
         context.registerService(MaintenanceStatus.class, maintenanceService::active);
         context.resources().listener(new MaintenanceJoinListener(maintenanceService));
+        // Behind a proxy players see the proxy's entry. Some proxies pass a
+        // server's own on: one server's maintenance is not the network's.
+        if (!network.enabled() && !plugin.getServer().getServerConfig().isProxyEnabled()) {
+            context.resources().listener(new MaintenanceServerListListener(
+                    new MaintenanceServerListEntry(maintenanceService, settings, context.platform().messages())));
+        }
         if (network.enabled()) {
             // The network's maintenance, switched on another server: at once by
             // message, and re-read every few seconds in case one was missed.

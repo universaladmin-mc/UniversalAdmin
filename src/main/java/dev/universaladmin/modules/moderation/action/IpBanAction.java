@@ -13,7 +13,6 @@ import dev.universaladmin.modules.moderation.PunishmentEnforcer;
 import dev.universaladmin.modules.moderation.PunishmentService;
 import dev.universaladmin.modules.moderation.PunishmentType;
 import dev.universaladmin.modules.moderation.alts.AltService;
-import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.net.InetSocketAddress;
@@ -70,11 +69,12 @@ public final class IpBanAction implements Action<IpBanInput, Punishment> {
             if (target == null || address == null || address.getAddress() == null) {
                 // The address is only known while the player is connected
                 // here - on another server of the network, say where.
-                Optional<NetworkPlayer> elsewhere = network.player(input.targetId());
-                future.complete(elsewhere.isPresent()
-                        ? ActionResult.failure(ActionResult.FailureReason.CONFLICT, MessageKey.of("moderation.action.ipban-other-server"),
-                                elsewhere.get().name(), elsewhere.get().server())
-                        : ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.no-ip-address")));
+                network.locate(input.targetId()).whenComplete((elsewhere, error) -> future.complete(error != null
+                        ? ActionResult.internalError(error)
+                        : elsewhere.<ActionResult<Punishment>>map(player -> ActionResult.failure(ActionResult.FailureReason.CONFLICT,
+                                        MessageKey.of("moderation.action.ipban-other-server"), player.name(), player.server()))
+                                .orElseGet(() -> ActionResult.failure(ActionResult.FailureReason.NOT_FOUND,
+                                        MessageKey.of("moderation.action.no-ip-address")))));
                 return;
             }
             String ip = address.getAddress().getHostAddress();

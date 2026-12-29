@@ -69,7 +69,11 @@ HikariCP is the only connection-pool library in the project (see
 [decisions/0003-repository-storage.md](decisions/0003-repository-storage.md))
 - no pool implementation of our own. For SQLite the pool is deliberately
 limited to size 1 (see above); for MySQL/MariaDB it uses the configured
-`database.pool-size`. HikariCP also resets the state of every connection
+`database.pool-size`. Who waits for a connection gives up after 10 seconds
+with MySQL/MariaDB (5 on the proxies) and after HikariCP's 30 with SQLite,
+where one long write keeps everybody waiting. The start does not depend on
+that: it makes a single attempt to connect, for which the driver has its own
+30 seconds. HikariCP also resets the state of every connection
 (autocommit, read-only, catalog) before returning it to the pool -
 `Transactions` (see below) deliberately relies on that instead of
 restoring `setAutoCommit(true)` itself.
@@ -294,6 +298,18 @@ possible, but is deliberately deferred: it would need a recurring task
 and the practical benefit without an auto-reconnect or auto-restart
 strategy behind it is limited. What a login does in the meantime is decided
 per login: [ADR 0033](decisions/0033-login-without-the-database.md).
+
+**The log says once that the database is gone, and once that it is back.**
+`storage.DatabaseOutage` hears of both from the pool (`WatchedDataSource`,
+around every `getConnection()`): the first failure is a warning with the
+reason, the first connection afterwards a line with how long it took. In
+between, its log filter keeps back what the plugin and the modules log about
+a lost connection (SQL state 08, or a pool that cannot connect) - warnings go
+to `FINE`, something severe stays as one line without the stack trace - and
+the last line counts and names it. Every other error passes unchanged. The
+filter sits on the plugin's logger and, through `ModuleContext`, on the
+logger of every module, extensions included. All a module has to do is to
+hand the exception to its logger.
 
 **Decision: a complete DB failure at startup disables the whole plugin, no
 degraded operation.** `StorageService` is a *critical* bootstrap component

@@ -42,7 +42,8 @@ one closed server to the next.
   every login (cached for 3 seconds) and the server list. It fails open:
   if the row cannot be read the servers still check on join. A server's own
   maintenance stays the server's business - the proxy cannot know which
-  server a player will end up on.
+  server a player will end up on. For the same reason a server shows its own
+  maintenance in the server list only without a proxy (since 2.5.0).
 
 ## Consequences
 

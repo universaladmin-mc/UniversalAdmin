@@ -1,5 +1,5 @@
 import { MINECRAFT_VERSION } from '../lib/config.mjs'
-import { ANY, appearsIn, assert, de, equals, foreignTo, sleep, suite, t, until } from '../lib/harness.mjs'
+import { ANY, appearsIn, assert, de, equals, foreignTo, sleep, stays, suite, t, until } from '../lib/harness.mjs'
 
 const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'ranks', 'schedule', 'alerts', 'settings']
 const TITLES = {
@@ -29,6 +29,18 @@ suite('menus', ({ server, scenario }) => {
       assertClean(`the page "${admin.menu.title}"`, admin.menu.texts)
       await main.open(t('gui.back'), t('gui.main-menu.title'))
     }
+  })
+
+  scenario('heads in an open menu do not ask Mojang for their skins again and again', async () => {
+    const admin = await server.join('HeadAdmin', { op: true })
+    await server.join('HeadGuest')
+    const since = server.log.length
+    const asked = () => server.log.slice(since).filter(({ text }) => text.startsWith("Couldn't look up profile properties")).length
+    await admin.open('/admin', t('gui.main-menu.title'))
+    // It draws itself again every second.
+    await stays(() => asked() === 0, { duration: 3_000, message: 'nobody to be looked up for the main menu' })
+    await admin.menu.open(t('menu.core.players.name'), t('players.gui.home.title'))
+    await stays(() => asked() === 0, { duration: 1_000, message: 'nobody to be looked up for the list of players' })
   })
 
   scenario('the main menu only offers what somebody may use', async () => {

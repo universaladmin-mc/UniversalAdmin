@@ -52,6 +52,10 @@ There is a doctor in the house.
   example reports, punishments, performance, updates or scheduled tasks.
   Everything stays on until you switch it off. See
   [Alerts for staff](docs/user/alerts.md).
+- A server without a proxy shows maintenance in the server list: its message,
+  and "Maintenance" instead of the player count. Off with
+  `maintenance.show-in-server-list: false`. See
+  [Maintenance mode](docs/user/modules/server.md#maintenance-mode).
 
 ### Changed
 
@@ -77,10 +81,27 @@ There is a doctor in the house.
   option `database.trust-server-key`. The same goes for the proxy plugins, and
   the import from LiteBans and AdvancedBan has its own message. See
   [MySQL 8 without SSL](docs/user/database.md#mysql-8-without-ssl).
+- A database outage is one warning with the reason and one line when it is
+  over, instead of a stack trace from every module.
+- MySQL/MariaDB: during an outage a command says after about 10 seconds that it
+  did not work, not after 30.
+- Network: `/kick`, `/admin tp`, `tphere`, `send` and `find` work right after a
+  player changed servers, and nobody is reported as kicked who had already
+  left.
 - A wrong link or a broken tag in a text could replace a whole ban, kick,
   maintenance or whitelist screen with an error.
+- Staff mode: the action bar and the tools mean the player your crosshair is
+  on. With somebody standing further behind, they could name, and freeze, the
+  wrong one.
+- Vanished players are no longer counted or named in the server list, not even
+  in the seconds after they leave.
+- The text for network maintenance stays when MiniMOTD runs on the Velocity or
+  BungeeCord proxy.
+- Player heads in menus and in staff mode no longer ask Mojang for a skin with
+  every refresh, which also filled the log on servers in offline mode.
 - `/staff` right after joining on a slow database said staff mode was "still
-  switching"; now it says that your inventory is still being checked.
+  switching"; now it says that your inventory is still being checked. The same
+  goes for `/admin staff recover`.
 - The punishment list showed the address of imported IP bans to staff without
   `universaladmin.players.ip`.
 
@@ -97,8 +118,9 @@ There is a doctor in the house.
   apply after a restart.
 - `ComponentMessages#renderScreen` for texts on a disconnect screen,
   `AbstractListGuiPage#render(item, viewer)` for a list that does not show
-  everybody the same, and `AuditDetails.NUMBER` for a number behind the sentence
-  of an audit entry.
+  everybody the same, `AuditDetails.NUMBER` for a number behind the sentence of
+  an audit entry, and `NetworkService#locate` for where a player of the network
+  is right now.
 
 ## [2.4.0] - 2026-12-29
 
