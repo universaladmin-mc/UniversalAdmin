@@ -1332,30 +1332,32 @@ gui:
   cancel: "<white>Abbrechen"
   main-menu:
     status:
-      players: "<green>{0} online"
-      players-vanished: "<gray>+ {0} im Vanish"
-      reports: "<gold>{0} offene Meldung(en)"
+      players: "<green>Online: {0}"
+      players-vanished: "<gray>Im Vanish: {0}"
+      reports: "<gold>Offene Meldungen: {0}"
       reports-none: "<green>Keine offenen Meldungen"
-      tps: "<white>TPS {0}"
       tps-hint: "<gray>Ticks pro Sekunde - 20 ist volle Geschwindigkeit"
-      maintenance-on: "<red>Wartung ist an"
-      maintenance-off: "<green>Wartung ist aus"
+      maintenance-on: "<red>Wartung: an"
+      maintenance-off: "<white>Wartung: aus"
       network: "<aqua>{0} Server · {1} Spieler"
-      me: "<white>{0}"
+      me: "<white>Mein Profil: {0}"
       me-vanished: "<gray>Im Vanish"
       me-staff-mode: "<gray>Im Staff-Modus"
       me-godmode: "<gray>Godmode"
       me-nick: "<gray>Genickt als <white>{0}"
       me-plain: "<gray>Nichts eingeschaltet"
+      tps-good: "<green>TPS {0} - gut"
+      tps-slow: "<yellow>TPS {0} - etwas langsam"
+      tps-bad: "<red>TPS {0} - der Server laggt"
+      maintenance-on-hint: "<gray>Nur das Team und die erlaubten Spieler können beitreten."
+      maintenance-off-hint: "<gray>Alle können beitreten."
     group:
-      players: "<white>Spieler & Moderation"
-      server: "<white>Server & Welten"
-      system: "<white>System & Erweiterungen"
+      players: "<white>Spieler"
+      server: "<white>Server"
+      system: "<white>Verwaltung"
     my-status: "<white>Mein Status"
     toggle-on: "<green>{0}: an"
-    toggle-off: "<red>{0}: aus"
-    toggle-on-hint: "<dark_gray>Klicken zum Ausschalten"
-    toggle-off-hint: "<dark_gray>Klicken zum Einschalten"
+    toggle-off: "<gray>{0}: aus"
     title: "<gold><bold>UniversalAdmin"
   placeholder:
     body: "<gray>{0} ist noch nicht fertig - kommt in einem zukünftigen Update."
@@ -1369,6 +1371,21 @@ gui:
   undo:
     button: "<yellow>[Rückgängig]"
     hint: "<gray>Klicken, um es zurückzunehmen"
+  find-player:
+    button: "<gold>Spieler suchen..."
+    button-hint: "<gray>Alle, die je hier waren. Ein Teil des Namens genügt."
+    title: "Spieler suchen"
+    label: "Name oder ein Teil davon"
+    results: "<dark_aqua>Spieler mit \"{0}\""
+    nobody: "<red>Hier war noch nie jemand mit <white>{0}</white> im Namen."
+    more: "<yellow>Es gibt mehr Treffer, als hier Platz haben - gib mehr vom Namen ein."
+    online: "<green>Online"
+    offline: "<gray>Offline"
+    open: "<gray>Klicken für das Profil"
+  help:
+    button: "<white>Hilfe"
+    button-hint: "<gray>Alle Befehle, die du benutzen darfst, im Chat - und der Link zur Anleitung."
+    documentation: "<gold>Die Anleitung (englisch): <click:open_url:'https://universaladmin-mc.github.io/UniversalAdmin/'><aqua><u>universaladmin-mc.github.io/UniversalAdmin</u></aqua></click>"
 
 error:
   no-permission: "<red>Du hast keine Berechtigung dafür."
@@ -1765,37 +1782,37 @@ menu:
       description: "<gray>Spielern zurückgeben, was sie verloren haben."
     chat:
       name: "<aqua>Chat"
-      description: "<gray>Team-Chat, Chat sperren, Slowmode, Chat leeren, Chatschutz."
+      description: "<gray>Chat sperren und leeren, Langsam-Modus, Chatschutz."
     nick:
       name: "<light_purple>Nick"
       description: "<gray>Unter einem anderen Namen und Skin spielen."
     players:
       name: "<gold>Spieler"
-      description: "<gray>Spieler, Profile, Inventare und Aktionen."
+      description: "<gray>Wer online ist, Profile, Inventare, Teleportieren."
     moderation:
       name: "<red>Moderation"
-      description: "<gray>Strafen, Historie, Vanish und Staff-Modus."
+      description: "<gray>Bans, Mutes und alles andere, was bestraft wurde."
     server:
       name: "<aqua>Server"
-      description: "<gray>Dashboard, Broadcasts, Wartung und Neustarts."
+      description: "<gray>Neustart, Wartung, Nachrichten an alle."
     worlds:
       name: "<green>Welten"
-      description: "<gray>Zeit, Wetter, Weltgrenzen, Spawn und Spielregeln."
+      description: "<gray>Zeit, Wetter, Spawn, Weltgrenze und Spielregeln."
     whitelist:
       name: "<white>Whitelist"
-      description: "<gray>Wer joinen darf - auch zeitlich begrenzt."
+      description: "<gray>Wer beitreten darf - auch nur für eine Zeit."
     performance:
       name: "<yellow>Performance"
-      description: "<gray>TPS, Speicher, Welten und Entity-Aufräumen."
+      description: "<gray>Warum es laggt, und Entities aufräumen."
     audit-log:
-      name: "<light_purple>Audit-Log"
-      description: "<gray>Jede Admin-Aktion, durchsuch- und filterbar."
+      name: "<light_purple>Protokoll"
+      description: "<gray>Wer hat was gemacht?"
     settings:
       name: "<gray>Einstellungen"
-      description: "<gray>UniversalAdmin-Einstellungen im Spiel ändern."
+      description: "<gray>Sprache, Funktionen, Strafen - alles aus der config.yml."
     network:
       name: "<dark_aqua>Netzwerk"
-      description: "<gray>Alle Server, wo Spieler sind, Spieler zwischen Servern verschieben."
+      description: "<gray>Alle Server, wer wo ist, Spieler verschicken."
 
 settings:
   entry:
@@ -2935,3 +2952,50 @@ network:
 format:
   date: "dd.MM.yyyy"
   date-time: "dd.MM.yyyy HH:mm"
+toggle:
+  core:
+    moderation:
+      vanish:
+        description: "<gray>Niemand außer dem Team sieht dich."
+      staffmode:
+        description: "<gray>Werkzeuge statt deiner Items, unsichtbar, fliegend. Deine Items kommen zurück."
+      godmode:
+        description: "<gray>Nichts kann dich verletzen."
+    nick:
+      nick:
+        description: "<gray>Unter einem anderen Namen spielen."
+        hint-off: "<gray>Klicken zum Auswählen"
+    chat:
+      staff:
+        description: "<gray>Was du schreibst, geht nur ans Team."
+team:
+  help:
+    button: "<gold>Team & Rechte"
+    button-hint: "<gray>Ein Freund darf helfen - aber nicht alles."
+    title: "<dark_aqua><bold>Team & Rechte"
+    row:
+      plugin: "<blue><bold>Wer Rechte vergibt"
+      roles: "<green><bold>Die Rollen"
+      look: "<gold><bold>Nachsehen"
+    plugin:
+      found: "<green>{0} ist installiert"
+      found-lore: "<gray>Damit werden Rechte vergeben. Such dir unten eine Rolle aus, dann steht der Befehl dafür im Chat."
+      missing: "<gold>Kein Rechte-Plugin gefunden"
+      missing-lore: "<gray>Ohne gibt es nur OP, und OP darf alles: den Server stoppen, dich bannen, Items geben. LuckPerms ist kostenlos und genügt.\n<yellow>Klicken: Link im Chat"
+      link: "<gold>LuckPerms, kostenlos: <click:open_url:'https://luckperms.net/download'><aqua><u>luckperms.net/download</u></aqua></click> <gray>- in den Ordner plugins legen, neu starten, wieder hierher kommen."
+    role:
+      click: "<yellow>Klicken: der Befehl im Chat"
+      helper:
+        name: "<green>Helfer"
+        may: "<gray>Kümmert sich um Meldungen, verwarnt, schaltet stumm, kickt, friert ein, schreibt Notizen, teleportiert sich hin. Kann nicht bannen."
+      moderator:
+        name: "<aqua>Moderator"
+        may: "<gray>Das alles, dazu: bannen und entbannen, Staff-Modus, in Inventare schauen, den Chat sperren, das Protokoll lesen."
+      admin:
+        name: "<red>Admin"
+        may: "<gray>Das alles, dazu: heilen, Spielmodi, Inventare bearbeiten, Wartung, Neustart, Welten, Whitelist. Nicht die Einstellungen."
+      luckperms: "<gold>{0}: <click:suggest_command:''/lp user NAME permission set {1}''><hover:show_text:''<gray>Anklicken, dann NAME ersetzen''><aqua>/lp user NAME permission set {1}</aqua></hover></click> <gray>(anklicken, dann den Namen eintragen)"
+      permission: "<gold>{0}: <gray>Gib dem Spieler diese Berechtigung: <click:copy_to_clipboard:''{1}''><aqua>{1}</aqua></click> <gray>(anklicken zum Kopieren)"
+      lists: "<gold>{0}: <gray>Die fertige Liste der Rechte steht in der <click:open_url:''https://universaladmin-mc.github.io/UniversalAdmin/user/permissions/#role-templates''><aqua><u>Anleitung</u></aqua></click>."
+    ranks: "<gold>Wer hat welchen Rang?"
+    ranks-lore: "<gray>Alle aus dem Team und seit wann."

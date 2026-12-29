@@ -12,6 +12,10 @@ Wildcards work as usual - `universaladmin.*` grants everything,
 
 ## Role templates
 
+In the game, `/admin` → **Team & rights** says whether a permission plugin is
+installed and what the usual roles may do, and puts the command for a role
+into the chat (needs `universaladmin.settings.manage`).
+
 Copy-paste starting points for LuckPerms (`/lp group <group> permission set
 <node>`). Adjust to taste.
 

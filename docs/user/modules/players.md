@@ -12,6 +12,11 @@ Open via `/admin` → **Players** (needs `universaladmin.players.view`).
 
 ## Player Browser
 
+**Find a player...** in the main menu asks for a name or a part of it: one hit
+opens the profile, several are a list. It finds everybody who was ever on the
+server - in a network, on any server of it. Somebody in vanish whom you may
+not see is listed like a player who is offline.
+
 The **Players** button of the main menu opens the online players. The
 three lists are tabs in the header - **Online**, **Offline** and
 **Recently seen**; the open one is white:

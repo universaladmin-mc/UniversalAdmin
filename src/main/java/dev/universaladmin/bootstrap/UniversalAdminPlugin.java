@@ -27,6 +27,7 @@ import dev.universaladmin.config.ConfigMigrationRunner;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.core.UniversalAdmin;
 import dev.universaladmin.core.UniversalAdminProvider;
+import dev.universaladmin.gui.FindPlayer;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiListener;
 import dev.universaladmin.gui.GuiRegistry;
@@ -39,6 +40,7 @@ import dev.universaladmin.gui.PlayerMenuRegistry;
 import dev.universaladmin.gui.StaffWelcome;
 import dev.universaladmin.gui.StatusLine;
 import dev.universaladmin.gui.StatusToggleRegistry;
+import dev.universaladmin.gui.TeamHelpPage;
 import dev.universaladmin.localization.LanguageFiles;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -399,8 +401,9 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                 .permission(PermissionNode.core("update.apply"))
                 .auditDetails((input, result) -> ApplyUpdateAction.auditDetails(result))
                 .build());
+        guiPages.register(new TeamHelpPage(guiFramework, messages, guiPages));
         guiPages.register(new MainMenuPage(guiFramework, messages, moduleRegistry, guiPages, platform.statusToggles(),
-                services, platform.network()));
+                services, platform.network(), new FindPlayer(guiFramework, messages, scheduler, services)));
         registerCoreCommands(platform);
 
         return platform;
