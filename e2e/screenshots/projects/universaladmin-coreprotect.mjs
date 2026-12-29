@@ -174,8 +174,6 @@ async function fromReport ({ path, client }) {
   await client.click('More (')
   await client.screen('More about')
   await client.click('What happened there?')
-  await client.screen('Which report?')
-  await client.click('Report #')
   await client.screen('What happened at')
 }
 
