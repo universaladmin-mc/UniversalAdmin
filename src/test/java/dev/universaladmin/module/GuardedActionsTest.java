@@ -25,12 +25,6 @@ import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.core.UniversalAdmin;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.login.LoginGuard;
-import dev.universaladmin.modules.auditlog.AuditLogModule;
-import dev.universaladmin.modules.chat.ChatModule;
-import dev.universaladmin.modules.moderation.ModerationModule;
-import dev.universaladmin.modules.network.NetworkModule;
-import dev.universaladmin.modules.nick.NickModule;
-import dev.universaladmin.modules.performance.PerformanceModule;
 import dev.universaladmin.modules.players.PlayersModule;
 import dev.universaladmin.modules.players.action.AddEffectInput;
 import dev.universaladmin.modules.players.action.PlayerActionIds;
@@ -42,21 +36,19 @@ import dev.universaladmin.modules.players.action.SetGamemodeInput;
 import dev.universaladmin.modules.players.action.SetIntValueInput;
 import dev.universaladmin.modules.players.action.TeleportInput;
 import dev.universaladmin.modules.players.action.TeleportKind;
-import dev.universaladmin.modules.reports.ReportsModule;
-import dev.universaladmin.modules.server.ServerModule;
-import dev.universaladmin.modules.settings.SettingsModule;
-import dev.universaladmin.modules.whitelist.WhitelistModule;
-import dev.universaladmin.modules.worlds.WorldsModule;
 import dev.universaladmin.permission.PermissionEvaluator;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingDefinition;
 import dev.universaladmin.settings.SettingKey;
 import dev.universaladmin.settings.SettingRegistry;
+import java.io.IOException;
 import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -64,6 +56,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.logging.Logger;
+import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.BeforeEach;
@@ -142,14 +135,12 @@ class GuardedActionsTest {
     }
 
     @Test
-    void everyActionAgainstAPlayerIsGuarded() throws ReflectiveOperationException {
+    void everyActionAgainstAPlayerIsGuarded() throws ReflectiveOperationException, IOException {
         Set<String> without = new TreeSet<>();
         try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class, RETURNS_DEEP_STUBS)) {
             bukkit.when(Bukkit::getTPS).thenReturn(new double[] {20, 20, 20});
             when(Bukkit.getServer().getTPS()).thenReturn(new double[] {20, 20, 20});
-            for (Module module : List.of(new AuditLogModule(), new ChatModule(), new ModerationModule(), new NetworkModule(),
-                    new NickModule(), new PerformanceModule(), new PlayersModule(), new ReportsModule(), new ServerModule(),
-                    new SettingsModule(), new WhitelistModule(), new WorldsModule())) {
+            for (Module module : builtInModules()) {
                 module.onEnable(ModuleContext.of(module.descriptor().id(), platform));
             }
             for (ActionDefinition<?, ?> definition : actions.all()) {
@@ -198,6 +189,22 @@ class GuardedActionsTest {
 
         extension.resources().closeAll(Logger.getAnonymousLogger());
         assertEquals(Optional.empty(), executor.objection(helper, PlayerActionIds.HEAL, owner));
+    }
+
+    /** Every {@code modules/<name>/<Name>Module.java}, so that a new module is looked at, too. */
+    private static List<Module> builtInModules() throws ReflectiveOperationException, IOException {
+        List<Path> files;
+        try (Stream<Path> tree = Files.walk(Path.of("src/main/java/dev/universaladmin/modules"), 2)) {
+            files = tree.filter(file -> file.toString().endsWith("Module.java")).toList();
+        }
+        assertTrue(files.size() >= 12, "Looked in the wrong place: " + files);
+        List<Module> modules = new ArrayList<>();
+        for (Path file : files) {
+            String name = "dev.universaladmin.modules." + file.getParent().getFileName() + "."
+                    + file.getFileName().toString().replace(".java", "");
+            modules.add((Module) Class.forName(name).getDeclaredConstructor().newInstance());
+        }
+        return modules;
     }
 
     /** What the action says for an input that names {@link #PLAYER} wherever it can. */
