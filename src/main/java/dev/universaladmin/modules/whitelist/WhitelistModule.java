@@ -63,7 +63,7 @@ public final class WhitelistModule implements Module {
     private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Whitelist")
             .description("Native whitelist plus UniversalAdmin metadata: added-by/at, reason, notes, and optional expiry.")
             .icon(new GuiIcon("name_tag", "Whitelist"))
-            .menu(WhitelistHomePage.ID, WhitelistPermissions.VIEW)
+            .menuForAnyOf(WhitelistHomePage.ID, WhitelistPermissions.VIEW, WhitelistPermissions.TOGGLE, WhitelistPermissions.ADD)
             .menuOrder(50)
             .menuGroup(MenuGroup.SERVER)
             .color(GuiGlass.WHITE)

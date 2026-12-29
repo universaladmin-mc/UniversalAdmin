@@ -56,6 +56,6 @@ public final class PerformanceEntityByTypePage extends AbstractListGuiPage<Entit
 
     @Override
     protected void onSelect(GuiClickContext click, EntityTypeCount kind) {
-        click.open(new PerformanceEntityPlacesPage(ctx, kind.type(), null));
+        click.open(new PerformanceEntityPlacesPage(ctx, click.viewer(), kind.type(), null));
     }
 }

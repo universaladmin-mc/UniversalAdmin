@@ -40,17 +40,17 @@ public final class ConfigCompletion {
                     "New: chat protection against advertising, blocked words, spam and shouting. It is switched OFF, so your chat works "
                             + "as before.",
                     "To switch it on: /admin filter on, or /admin -> Chat -> Chat protection."),
+            // Nothing players notice, but the team should hear from its owner that its commands are written down.
+            new UpdateValue("audit.staff-commands", false, "audit.enabled",
+                    "New: the audit log can also record commands like /op, /give, /gamemode and /lp when somebody of the team types them. "
+                            + "It is switched OFF.",
+                    "To switch it on: /admin settings set audit.staff-commands true, or /admin -> Settings -> Audit log."),
             // The ranks have no switch under "modules", so theirs always counts as on.
             new UpdateValue("ranks.protect-operators", false, "modules.ranks",
                     "New: operators can be protected from staff who are not operators. It is switched OFF, so everybody can act against "
                             + "the same players as before.",
                     "Recommended. To switch it on: ranks.protect-operators: true in config.yml, then /admin reload. If you are not an "
-                            + "operator yourself, give yourself the permission uarank.owner first."),
-            // Nothing players notice, but the team should hear from its owner that its commands are written down.
-            new UpdateValue("audit.staff-commands", false, "audit.enabled",
-                    "New: the audit log can also record commands like /op, /give, /gamemode and /lp when somebody of the team types them. "
-                            + "It is switched OFF.",
-                    "To switch it on: /admin settings set audit.staff-commands true, or /admin -> Settings -> Audit log."));
+                            + "operator yourself, give yourself the permission uarank.owner first."));
 
     private ConfigCompletion() {
     }

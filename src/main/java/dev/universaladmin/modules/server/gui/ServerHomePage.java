@@ -65,7 +65,10 @@ public final class ServerHomePage extends AbstractGuiPage {
     protected void renderContent(GuiRenderContext context) {
         GuiView view = context.view();
         Player viewer = context.viewer();
-        GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("server.gui.home.row.status"), statusTiles());
+        boolean mayView = viewer.hasPermission(ServerPermissions.VIEW.value());
+        if (mayView) {
+            GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("server.gui.home.row.status"), statusTiles());
+        }
         GuiRows.place(view, viewer, 1, 0, GuiGlass.LIME, text("server.gui.home.row.broadcast"), List.of(
                 new GuiButton(GuiItem.of(Material.PAPER, text("server.gui.home.broadcast-message"), wrapped("server.gui.home.broadcast-message-lore")),
                         ServerPermissions.BROADCAST, clickCtx -> promptBroadcastMessage(clickCtx.viewer())),
@@ -74,7 +77,9 @@ public final class ServerHomePage extends AbstractGuiPage {
                 new GuiButton(GuiItem.of(Material.NAME_TAG, text("server.gui.home.broadcast-actionbar"),
                         wrapped("server.gui.home.broadcast-actionbar-lore")),
                         ServerPermissions.BROADCAST, clickCtx -> promptBroadcastActionbar(clickCtx.viewer()))));
-        GuiRows.place(view, viewer, 2, 0, GuiGlass.ORANGE, text("server.gui.home.row.maintenance"), List.of(maintenanceTile(viewer)));
+        if (mayView || viewer.hasPermission(ServerPermissions.MAINTENANCE.value())) {
+            GuiRows.place(view, viewer, 2, 0, GuiGlass.ORANGE, text("server.gui.home.row.maintenance"), List.of(maintenanceTile(viewer)));
+        }
         GuiRows.place(view, viewer, 3, 0, GuiGlass.RED, text("server.gui.home.row.lifecycle"), lifecycleButtons(viewer));
     }
 
@@ -85,9 +90,9 @@ public final class ServerHomePage extends AbstractGuiPage {
                 ? String.format(Locale.ROOT, "%.0f%%", snapshot.cpuLoadPercent().getAsDouble())
                 : plain("server.gui.home.cpu-unavailable");
         return List.of(
-                tile(Material.BOOK, "server.gui.home.version", "v" + snapshot.pluginVersion(), List.of(
-                        text("server.gui.home.version-lore", snapshot.pluginVersion(), snapshot.paperVersion(),
-                                snapshot.minecraftVersion(), snapshot.javaVersion()))),
+                tile(Material.BOOK, "server.gui.home.version", "v" + snapshot.pluginVersion(),
+                        wrapped("server.gui.home.version-lore", snapshot.pluginVersion(), snapshot.paperVersion(),
+                                snapshot.minecraftVersion(), snapshot.javaVersion())),
                 tile(Material.CLOCK, "server.gui.home.uptime", DurationParser.format(snapshot.uptime()), List.of()),
                 tile(Material.PLAYER_HEAD, "server.gui.home.players", snapshot.onlinePlayers() + " / " + snapshot.maxPlayers(), List.of()),
                 tile(Material.GRASS_BLOCK, "server.gui.home.worlds", String.valueOf(snapshot.worldCount()), List.of()),

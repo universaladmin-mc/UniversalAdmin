@@ -708,7 +708,7 @@ server:
         lifecycle: "<red><bold>Restart & stop"
       cores: "<gray>{0} cores"
       version: "<gray>Version"
-      version-lore: "<white>v{0} | {1} | MC {2} | Java {3}"
+      version-lore: "<gray>{1}\n<gray>Minecraft {2}\n<gray>Java {3}"
       uptime: "<gray>Uptime"
       players: "<gray>Players"
       worlds: "<gray>Worlds"
@@ -869,7 +869,6 @@ worlds:
       set-time: "<dark_aqua>Set the time"
       set-weather: "<dark_aqua>Choose the weather"
       set-difficulty: "<dark_red>Choose the difficulty"
-      border: "<yellow>World border"
       gamerules: "<gold>Game rules"
       set-spawn-lore: "<gray>To where you are standing right now. You are asked first."
       set-spawn-elsewhere: "<gray>You have to stand in this world."
@@ -1138,7 +1137,6 @@ performance:
       kind: "<gray>{0}x {1}"
       more-kinds: "<dark_gray>and {0} other kinds"
       teleport: "<yellow>Click to teleport there"
-      no-teleport: "<red>You are not allowed to teleport there."
       none: "<gray>Nothing here right now"
       none-hint: "<gray>Only what is near players counts: entities exist where chunks are loaded."
       remove: "<red>Remove {0}x {1}"
@@ -1836,7 +1834,7 @@ commands:
     section-header: "<gold>Settings in <white>{0}</white> <gray>({1}):"
     entry: "<gray>{0}: <white>{1}"
     entry-restart: "<gray>{0}: <white>{1}</white> <yellow>(restart)"
-    entry-hidden: "<gray>{0}: <dark_gray>only in config.yml"
+    entry-hidden: "<white>{0}: <dark_gray>only in config.yml"
     value: "<gold>{0}</gold><gray> = <white>{1}</white> (default {2})</gray>\n<dark_gray>{3}"
     value-hidden: "<gold>{0}</gold> <gray>can only be seen and changed in config.yml.</gray>\n<dark_gray>{1}"
   toggle:
@@ -2545,13 +2543,6 @@ settings:
         restore-on-reconnect:
           name: "Still in vanish after coming back"
           description: "Who leaves invisible is invisible when they come back."
-      mute:
-        block-writing:
-          name: "Muted players write nowhere else"
-          description: "Muted players cannot write on signs, in books or on items."
-        blocked-commands:
-          name: "Commands muted players cannot use"
-          description: "Commands others would read, without the slash. Empty: only the chat is blocked."
     modules:
       audit:
         name: "Audit log"
@@ -3455,7 +3446,6 @@ chat:
       main-hint: "<gray>The rules that are on apply to everyone except staff."
       main-off-hint: "<gray>Nothing is checked. Switched on, the rules that are on apply."
       words-hint: "<gray>Click to see and change them"
-      words-look: "<gray>Click to see them"
       words-title: "<gold>Blocked words"
       words-add: "<green>Add a word"
       words-add-hint: "<gray>Applies at once."
@@ -3580,6 +3570,8 @@ network:
     server-off-hint: "<gray>As soon as it is running again, its players are listed here."
     nobody: "<white>Nobody is online here"
     nobody-hint: "<gray>Players who are on this server are listed here."
+    hidden: "<white>You do not see the servers here"
+    hidden-hint: "<gray>The bell below sends a message to all of them."
   profile:
     click: "<gray>Click to teleport to <white>{0}</white>, on that server"
 format:
@@ -3609,7 +3601,6 @@ toggle:
     nick:
       nick:
         description: "<gray>Play under another name."
-        hint-off: "<gray>Click to choose one"
     chat:
       staff:
         description: "<gray>What you write only goes to staff."

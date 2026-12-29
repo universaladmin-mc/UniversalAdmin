@@ -76,6 +76,8 @@ they hold for pages of modules and extensions alike.
 7. **One word per thing**, in both languages: look up what the thing is called
    elsewhere before you name it. A module's name comes from `ModuleNames`, a
    setting's from `SettingTexts`, "on" and "off" from `GuiSwitch`.
+8. **Each part of a page opens the page**: whoever holds the permission of one
+   part finds it in the main menu - see "Main Menu" below.
 
 Hints are written the same way everywhere: `gui.hint.open`, `gui.hint.change`,
 `gui.hint.choose`, `gui.hint.switch-on`, `gui.hint.switch-off`; the button of a
@@ -389,8 +391,8 @@ status". A module's button is there if
 
 1. **the module is `ENABLED`** (`ModuleRegistry#state(...)`) - one that is
    switched off in `config.yml` or failed does not show up at all, and
-2. **the viewer has the permission** of its menu
-   (`ModuleDescriptor#menuPermission`).
+2. **the viewer has the permission** of its menu, or one of them
+   (`ModuleDescriptor#menuPermissions`, `#opensFor`).
 
 `MainMenuPage` only references modules through their `ModuleId`
 (`ModuleId.core("players")`) and through services of the core packages
@@ -402,6 +404,13 @@ section of the [development rules](architecture-rules.md).
 A module registers its main page in `GuiRegistry` and names it in its
 descriptor (`.menu(HomePage.ID, permission)`); modules of extensions appear in
 the row their `MenuGroup` says.
+
+**A page whose parts have permissions of their own** is declared with
+`.menuForAnyOf(HomePage.ID, first, others...)`: whoever holds one of them gets
+the button. The page then leaves out everything the viewer may not use - a
+`GuiButton` with a permission does that by itself, what only shows something
+has to ask. `ModuleMenuTest` reads every main page and fails if a part has a
+permission that does not open the page.
 
 ## The `/admin` Command
 
@@ -492,6 +501,8 @@ See "Rules for Every Page" and
   they can be read on the grey of a chest. A page needs no change; override it
   in a style of your own.
 - **`GuiLayout.CENTER_SLOT`**, the middle of the content area.
+- **`ModuleDescriptor.Builder#menuForAnyOf(page, permissions...)`**,
+  `ModuleDescriptor#menuPermissions` and `#opensFor(viewer)` - see "Main Menu".
 
 ## Added in 2.2
 

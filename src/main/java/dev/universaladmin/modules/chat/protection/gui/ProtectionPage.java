@@ -55,13 +55,12 @@ public final class ProtectionPage extends AbstractGuiPage {
         boolean active = ctx.settings().get(ProtectionSettings.ENABLED);
         boolean mayChange = viewer.hasPermission(ProtectionPermissions.MANAGE.value());
 
-        List<Component> main = hinted(mayChange, active,
-                wrapped(active ? "chat.protection.gui.main-hint" : "chat.protection.gui.main-off-hint"));
+        List<Component> main = switchLore(mayChange, active, wrapped(active ? "chat.protection.gui.main-hint" : "chat.protection.gui.main-off-hint"));
         GuiRows.place(view, viewer, 0, 0, GuiGlass.YELLOW, text("chat.protection.gui.title"), List.of(
                 changing(mayChange, GuiSwitch.item(messages, active, text("chat.protection.gui.main"), main),
                         click -> change(ctx, click.viewer(), ProtectionActions.Change.mainSwitch(!active), () -> this.open(click.viewer()))),
                 new GuiButton(GuiItem.of(Material.BOOK, text("chat.protection.gui.words-with-count", ctx.words().entries().size()),
-                                List.of(text(mayChange ? "chat.protection.gui.words-hint" : "chat.protection.gui.words-look"))),
+                                List.of(text(mayChange ? "chat.protection.gui.words-hint" : "gui.hint.open"))),
                         ProtectionPermissions.VIEW, click -> click.open(new BlockedWordsPage(ctx, mayChange))),
                 new GuiButton(GuiItem.of(Material.BELL, text("chat.protection.gui.violations"),
                                 List.of(text("chat.protection.gui.violations-hint"), text("gui.hint.open"))),
@@ -91,8 +90,8 @@ public final class ProtectionPage extends AbstractGuiPage {
         return mayChange ? new GuiButton(item, ProtectionPermissions.MANAGE, onClick) : GuiButton.display(item);
     }
 
-    /** {@code lore}, and what a click does - for whoever may click. */
-    private List<Component> hinted(boolean mayChange, boolean on, List<Component> lore) {
+    /** {@code lore} with what a click does, for whoever may click. */
+    private List<Component> switchLore(boolean mayChange, boolean on, List<Component> lore) {
         List<Component> lines = new ArrayList<>(lore);
         if (mayChange) {
             lines.add(text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"));
@@ -112,7 +111,9 @@ public final class ProtectionPage extends AbstractGuiPage {
         lore.add(text("chat.protection.gui.reaction", MessageService.markup(ctx.texts().reaction(rule))));
         lore.add(text(ctx.settings().get(keys.notifyStaff()) ? "chat.protection.gui.notifies" : "chat.protection.gui.silent"));
         lore.add(text("chat.protection.gui.punishment", MessageService.markup(ctx.texts().punishment(rule))));
-        lore.add(Component.empty());
+        if (!active || mayChange) {
+            lore.add(Component.empty());
+        }
         if (!active) {
             lore.add(text("chat.protection.gui.all-off"));
         }
@@ -126,13 +127,13 @@ public final class ProtectionPage extends AbstractGuiPage {
         MessageKey name = MessageKey.of("chat.protection.surface." + surface);
         boolean on = ctx.settings().get(key);
         return changing(mayChange, GuiSwitch.item(messages, icon, on, text("chat.protection.gui.rule", messages.get(name)),
-                        hinted(mayChange, on, List.of(text("chat.protection.gui.surface-hint." + surface)))),
+                switchLore(mayChange, on, List.of(text("chat.protection.gui.surface-hint." + surface)))),
                 click -> toggle(click.viewer(), name, key));
     }
 
     private GuiButton switchButton(boolean mayChange, SettingKey<Boolean> key, MessageKey name, List<Component> before) {
         boolean on = ctx.settings().get(key);
-        return changing(mayChange, GuiSwitch.item(messages, on, text("chat.protection.gui.rule", messages.get(name)), hinted(mayChange, on, before)),
+        return changing(mayChange, GuiSwitch.item(messages, on, text("chat.protection.gui.rule", messages.get(name)), switchLore(mayChange, on, before)),
                 click -> toggle(click.viewer(), name, key));
     }
 

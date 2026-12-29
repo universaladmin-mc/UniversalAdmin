@@ -34,7 +34,7 @@ held up. What did not were the same few things on many pages:
 
 ## Decision
 
-Seven rules hold for every page, built in or of an extension:
+Eight rules hold for every page, built in or of an extension:
 
 1. **A button keeps its place.** If it cannot work right now it stays, grey,
    and says why (`GuiButton#unavailable`). Without the permission it is
@@ -57,6 +57,11 @@ Seven rules hold for every page, built in or of an extension:
 7. **One word per thing**, in the menu, in chat, in the audit log and in the
    documentation. German without English leftovers; ban, kick and mute are
    German words by now.
+8. **Each part of a page opens the page.** If the parts of a module's main page
+   have permissions of their own, whoever holds one of them gets the button in
+   the main menu (`ModuleDescriptor.Builder#menuForAnyOf`), and the page shows
+   them that part and nothing else. A part that acts on something in a list -
+   a world, a player, the entities - needs the permission to see the list.
 
 What ADR 0027 decided stays: the frame, the rows behind glass panes, staff
 status in the action bar. There is still no sidebar and no boss bar.

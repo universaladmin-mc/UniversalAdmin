@@ -2,6 +2,7 @@ package dev.universaladmin.gui;
 
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.permission.PermissionNode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -23,6 +24,8 @@ public final class TeamHelpPage extends AbstractGuiPage {
 
     /** The page of the ranks module, if there is one: who has which rank. */
     static final GuiPageId RANKS = GuiPageId.core("ranks.home");
+    /** The one that module asks for before it shows its page. */
+    private static final PermissionNode RANKS_PERMISSION = PermissionNode.core("ranks.view");
 
     /** The three roles most servers have, each with the permission that brings everything it needs. */
     enum Role {
@@ -77,8 +80,8 @@ public final class TeamHelpPage extends AbstractGuiPage {
                 role(Role.HELPER, plugin), role(Role.MODERATOR, plugin), role(Role.ADMIN, plugin)));
 
         pages.get(RANKS).ifPresent(ranks -> GuiRows.place(view, viewer, 2, 0, GuiGlass.BROWN, text("team.help.row.look"), List.of(
-                GuiButton.of(GuiItem.of(Material.GOLDEN_HELMET, text("team.help.ranks"), List.of(text("team.help.ranks-lore"), text("gui.hint.open"))),
-                        click -> click.open(ranks)))));
+                new GuiButton(GuiItem.of(Material.GOLDEN_HELMET, text("team.help.ranks"), List.of(text("team.help.ranks-lore"), text("gui.hint.open"))),
+                        RANKS_PERMISSION, click -> click.open(ranks)))));
     }
 
     private GuiButton role(Role role, Optional<String> plugin) {

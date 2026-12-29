@@ -25,6 +25,7 @@ import dev.universaladmin.modules.chat.action.ChatActions;
 import dev.universaladmin.modules.chat.protection.ProtectionPermissions;
 import dev.universaladmin.modules.chat.protection.ProtectionSettings;
 import dev.universaladmin.modules.chat.protection.gui.ProtectionPage;
+import dev.universaladmin.modules.chat.protection.gui.ViolationListPage;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Duration;
@@ -37,13 +38,15 @@ import org.bukkit.entity.Player;
 
 /**
  * {@code /admin} → Chat: lock/unlock the chat, slow mode, clear the chat,
- * switch your own staff chat on or off, and the way to the chat protection.
+ * switch your own staff chat on or off, and the way to the chat protection -
+ * for a viewer who may only see its violations, straight to those.
  * Every button runs a {@link ChatActions} action.
  */
 public final class ChatHomePage extends AbstractGuiPage {
 
     public static final GuiPageId ID = GuiPageId.core("chat.home");
 
+    private static final int PROTECTION_SLOT = 33;
     private static final List<Duration> SLOW_PRESETS = List.of(
             Duration.ZERO, Duration.ofSeconds(3), Duration.ofSeconds(5), Duration.ofSeconds(10), Duration.ofSeconds(30), Duration.ofMinutes(1));
 
@@ -98,15 +101,24 @@ public final class ChatHomePage extends AbstractGuiPage {
         view.place(31, new GuiButton(GuiSwitch.item(messages, staffChat, text("chat.gui.staffchat"), staffLore),
                 ChatPermissions.STAFF_CHAT, ctx -> run(ctx.viewer(), ChatActions.STAFF_TOGGLE, null)), viewer);
 
-        boolean checked = settings.get(ProtectionSettings.ENABLED);
-        boolean mayChange = viewer.hasPermission(ProtectionPermissions.MANAGE.value());
-        List<Component> protection = new ArrayList<>(wrapped(checked ? "chat.gui.protection-hint" : "chat.gui.protection-off-does"));
-        if (!checked && mayChange) {
-            protection.addAll(wrapped("chat.gui.protection-off-mild"));
+        if (viewer.hasPermission(ProtectionPermissions.VIEW.value()) || viewer.hasPermission(ProtectionPermissions.MANAGE.value())) {
+            view.place(PROTECTION_SLOT, protection(), viewer);
+        } else {
+            view.place(PROTECTION_SLOT, new GuiButton(GuiItem.of(Material.BELL, text("chat.protection.gui.violations"),
+                            List.of(text("chat.protection.gui.violations-hint"), text("gui.hint.open"))),
+                    ProtectionPermissions.VIOLATIONS, ctx -> pages.get(ViolationListPage.ID).ifPresent(ctx::open)), viewer);
         }
-        protection.add(text("gui.hint.open"));
-        view.place(33, new GuiButton(GuiSwitch.item(messages, Material.SHIELD, checked, text("chat.gui.protection"), protection),
-                ProtectionPermissions.VIEW, ctx -> pages.get(ProtectionPage.ID).ifPresent(ctx::open)), viewer);
+    }
+
+    private GuiButton protection() {
+        boolean checked = settings.get(ProtectionSettings.ENABLED);
+        List<Component> lore = new ArrayList<>(wrapped(checked ? "chat.gui.protection-hint" : "chat.gui.protection-off-does"));
+        if (!checked) {
+            lore.addAll(wrapped("chat.gui.protection-off-mild"));
+        }
+        lore.add(text("gui.hint.open"));
+        return GuiButton.of(GuiSwitch.item(messages, Material.SHIELD, checked, text("chat.gui.protection"), lore),
+                ctx -> pages.get(ProtectionPage.ID).ifPresent(ctx::open));
     }
 
     private String slowMode(Duration delay) {

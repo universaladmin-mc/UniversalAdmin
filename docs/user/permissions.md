@@ -12,12 +12,10 @@ Wildcards work as usual - `universaladmin.*` grants everything,
 
 ## Role templates
 
-In the game, `/admin` → **Staff & rights** says whether a permission plugin is
-installed and what the usual roles may do, and puts the command for a role
-into the chat (needs `universaladmin.settings.manage`).
-
 For a helper, moderator, admin or owner you do not have to pick nodes: each
-has one permission that brings the usual ones along.
+has one permission that brings the usual ones along. In the game, `/admin` →
+**Staff & rights** says what each of them may do and puts the command into the
+chat (needs `universaladmin.settings.manage`).
 
 ```
 /lp user Mia permission set uarank.moderator
@@ -83,7 +81,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.chat.manage` | op | Lock, slow mode, clear chat |
 | `universaladmin.chat.bypass` | op | Chat while locked/slowed; history survives a clear |
 | `universaladmin.chat.protection.notify` | op | Be told when a rule found something |
-| `universaladmin.chat.protection.violations` | op | See who broke a rule, with the text (profile, list) |
+| `universaladmin.chat.protection.violations` | op | See who broke a rule, with the text (`/admin` → Chat, and on the profile) |
 | `universaladmin.chat.protection.view` | op | Look at the rules and the blocked words, `/admin filter status`, `list` and `test` |
 | `universaladmin.chat.protection.manage` | op | Change the chat protection and the blocked words; comes with the two above. With `apply-bukkit-child-permissions: false` in LuckPerms, or if you set this one to `false`, give the two above themselves |
 | `universaladmin.chat.protection.bypass` | op | Write without being checked by the chat protection |

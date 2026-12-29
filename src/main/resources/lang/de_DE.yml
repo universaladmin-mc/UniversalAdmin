@@ -705,7 +705,7 @@ server:
         lifecycle: "<red><bold>Neustart & Stopp"
       cores: "<gray>{0} Kerne"
       version: "<gray>Version"
-      version-lore: "<white>v{0} | {1} | MC {2} | Java {3}"
+      version-lore: "<gray>{1}\n<gray>Minecraft {2}\n<gray>Java {3}"
       uptime: "<gray>Laufzeit"
       players: "<gray>Spieler"
       worlds: "<gray>Welten"
@@ -866,7 +866,6 @@ worlds:
       set-time: "<dark_aqua>Uhrzeit stellen"
       set-weather: "<dark_aqua>Wetter wählen"
       set-difficulty: "<dark_red>Schwierigkeit wählen"
-      border: "<yellow>Weltgrenze"
       gamerules: "<gold>Spielregeln"
       set-spawn-lore: "<gray>Dorthin, wo du gerade stehst. Du wirst vorher gefragt."
       set-spawn-elsewhere: "<gray>Dafür musst du in dieser Welt stehen."
@@ -1135,7 +1134,6 @@ performance:
       kind: "<gray>{0}x {1}"
       more-kinds: "<dark_gray>und {0} weitere Arten"
       teleport: "<yellow>Klicken zum Hinteleportieren"
-      no-teleport: "<red>Du darfst dich nicht dorthin teleportieren."
       none: "<gray>Gerade ist hier nichts"
       none-hint: "<gray>Gezählt wird nur, was in der Nähe von Spielern ist: Entities gibt es dort, wo Chunks geladen sind."
       remove: "<red>{0}x {1} entfernen"
@@ -1833,7 +1831,7 @@ commands:
     section-header: "<gold>Einstellungen in <white>{0}</white> <gray>({1}):"
     entry: "<gray>{0}: <white>{1}"
     entry-restart: "<gray>{0}: <white>{1}</white> <yellow>(Neustart)"
-    entry-hidden: "<gray>{0}: <dark_gray>nur in der config.yml"
+    entry-hidden: "<white>{0}: <dark_gray>nur in der config.yml"
     value: "<gold>{0}</gold><gray> = <white>{1}</white> (Standard {2})</gray>\n<dark_gray>{3}"
     value-hidden: "<gold>{0}</gold> <gray>ist nur in der config.yml zu sehen und zu ändern.</gray>\n<dark_gray>{1}"
   toggle:
@@ -2542,13 +2540,6 @@ settings:
         restore-on-reconnect:
           name: "Weiter im Vanish nach dem Wiederkommen"
           description: "Wer unsichtbar geht, ist beim Wiederkommen unsichtbar."
-      mute:
-        block-writing:
-          name: "Stumme schreiben auch nirgends sonst"
-          description: "Stummgeschaltete können keine Schilder, Bücher und Amboss-Namen schreiben."
-        blocked-commands:
-          name: "Gesperrte Befehle für Stumme"
-          description: "Befehle, die andere lesen würden, ohne Schrägstrich. Leer: Nur der Chat ist gesperrt."
     modules:
       audit:
         name: "Protokoll"
@@ -3452,7 +3443,6 @@ chat:
       main-hint: "<gray>Die eingeschalteten Regeln gelten für alle außer dem Team."
       main-off-hint: "<gray>Nichts wird geprüft. Eingeschaltet gelten die Regeln, die an sind."
       words-hint: "<gray>Klicken zum Ansehen und Ändern"
-      words-look: "<gray>Klicken zum Ansehen"
       words-title: "<gold>Verbotene Wörter"
       words-add: "<green>Wort hinzufügen"
       words-add-hint: "<gray>Gilt sofort."
@@ -3577,6 +3567,8 @@ network:
     server-off-hint: "<gray>Sobald er wieder läuft, stehen hier seine Spieler."
     nobody: "<white>Hier ist niemand online"
     nobody-hint: "<gray>Hier stehen die Spieler, die auf diesem Server sind."
+    hidden: "<white>Die Server siehst du hier nicht"
+    hidden-hint: "<gray>Mit der Glocke unten schreibst du an alle."
   profile:
     click: "<gray>Klicken zum Teleportieren zu <white>{0}</white> auf diesem Server"
 format:
@@ -3606,7 +3598,6 @@ toggle:
     nick:
       nick:
         description: "<gray>Unter einem anderen Namen spielen."
-        hint-off: "<gray>Klicken zum Auswählen"
     chat:
       staff:
         description: "<gray>Was du schreibst, geht nur ans Team."

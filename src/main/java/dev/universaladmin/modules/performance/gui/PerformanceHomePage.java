@@ -66,7 +66,7 @@ public final class PerformanceHomePage extends AbstractGuiPage {
                         clickCtx -> clickCtx.open(new PerformanceEntityOverviewPage(ctx))),
                 GuiButton.of(GuiItem.of(Material.LODESTONE, text("performance.gui.places.title-button"),
                         List.of(text("performance.gui.places.title-lore"), text("gui.hint.open"))),
-                        clickCtx -> clickCtx.open(new PerformanceEntityPlacesPage(ctx, null, null)))));
+                        clickCtx -> clickCtx.open(new PerformanceEntityPlacesPage(ctx, clickCtx.viewer(), null, null)))));
     }
 
     /** The value in the name - readable without hovering. */

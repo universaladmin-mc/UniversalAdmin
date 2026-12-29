@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -48,7 +49,7 @@ import org.bukkit.entity.Player;
  *       module with a main-menu entry - built-in modules and extensions
  *       alike - and what belongs to no module: finding a player, help with
  *       the team's rights, and help. A button is hidden when the viewer lacks
- *       the module's {@link ModuleDescriptor#menuPermission()}.</li>
+ *       the module's {@link ModuleDescriptor#menuPermissions()}.</li>
  *   <li>Row 5: "My status" - every {@link StatusToggle} the viewer may use,
  *       a lime dye while on, a grey one while off.</li>
  * </ul>
@@ -135,7 +136,7 @@ public final class MainMenuPage extends AbstractGuiPage {
                         String.format(Locale.ROOT, "%.1f", tps)), lore));
         services.get(MaintenanceStatus.class).ifPresent(maintenance -> {
             boolean on = maintenance.active();
-            tile(view, viewer, 13, page(MAINTENANCE, MAINTENANCE_PERMISSION),
+            tile(view, viewer, 13, page(MAINTENANCE, has(MAINTENANCE_PERMISSION)),
                     wrapped(on ? "gui.main-menu.status.maintenance-on-hint" : "gui.main-menu.status.maintenance-off-hint"),
                     lore -> GuiItem.of(Material.IRON_DOOR,
                             text(on ? "gui.main-menu.status.maintenance-on" : "gui.main-menu.status.maintenance-off"), lore).glint(on));
@@ -144,14 +145,18 @@ public final class MainMenuPage extends AbstractGuiPage {
             tile(view, viewer, 14, module("network"), List.of(), lore -> GuiItem.of(Material.ENDER_EYE,
                     text("gui.main-menu.status.network", network.servers().size(), NetworkVisibility.players(viewer, network).size()), lore));
         }
-        tile(view, viewer, 16, services.get(PlayerTools.class).map(tools -> new Target(PLAYERS_PERMISSION, ctx -> {
+        tile(view, viewer, 16, services.get(PlayerTools.class).map(tools -> new Target(has(PLAYERS_PERMISSION), ctx -> {
             framework.sessions().sessionFor(viewer.getUniqueId()).pushHistory(() -> this.open(viewer));
             tools.openProfile(viewer, new PlayerRef(viewer.getUniqueId(), viewer.getName()));
         })), me(viewer), lore -> GuiItem.playerHead(viewer, text("gui.main-menu.status.me", viewer.getName()), lore));
     }
 
     /** What a click on a tile opens, and who may. */
-    private record Target(PermissionNode permission, GuiButton.ClickHandler open) {
+    private record Target(Predicate<Player> openTo, GuiButton.ClickHandler open) {
+    }
+
+    private static Predicate<Player> has(PermissionNode permission) {
+        return viewer -> viewer.hasPermission(permission.value());
     }
 
     /** The main page of a built-in module, if it is running and has one. */
@@ -160,16 +165,16 @@ public final class MainMenuPage extends AbstractGuiPage {
                 .filter(found -> moduleRegistry.state(found.descriptor().id()) == ModuleState.ENABLED)
                 .map(Module::descriptor)
                 .filter(descriptor -> descriptor.homePage() != null)
-                .flatMap(descriptor -> page(descriptor.homePage(), descriptor.menuPermission()));
+                .flatMap(descriptor -> page(descriptor.homePage(), descriptor::opensFor));
     }
 
-    private Optional<Target> page(GuiPageId page, PermissionNode permission) {
-        return guiPages.get(page).map(found -> new Target(permission, ctx -> ctx.open(found)));
+    private Optional<Target> page(GuiPageId page, Predicate<Player> openTo) {
+        return guiPages.get(page).map(found -> new Target(openTo, ctx -> ctx.open(found)));
     }
 
     /** A tile that opens what it is about - or only shows it, to somebody who may not go there. */
     private void tile(GuiView view, Player viewer, int slot, Optional<Target> target, List<Component> facts, Function<List<Component>, GuiItem> item) {
-        if (target.isEmpty() || target.get().permission() != null && !viewer.hasPermission(target.get().permission().value())) {
+        if (target.isEmpty() || !target.get().openTo().test(viewer)) {
             view.place(slot, item.apply(facts));
             return;
         }
@@ -222,11 +227,12 @@ public final class MainMenuPage extends AbstractGuiPage {
         return moduleRegistry.withState(ModuleState.ENABLED).stream()
                 .map(Module::descriptor)
                 .filter(descriptor -> descriptor.homePage() != null && guiPages.get(descriptor.homePage()).isPresent())
-                // Whoever gets "Team & rights" finds the ranks there - one door is enough.
+                .filter(descriptor -> descriptor.opensFor(viewer))
+                // Whoever gets "Staff & rights" finds the ranks there - one door is enough.
                 .filter(descriptor -> !(descriptor.homePage().equals(TeamHelpPage.RANKS) && viewer.hasPermission(TEAM_PERMISSION.value())))
                 .map(descriptor -> new Entry(descriptor.menuGroup(), descriptor.menuOrder(), descriptor.displayName(),
-                        new GuiButton(item(descriptor), descriptor.menuPermission(),
-                                ctx -> guiPages.get(descriptor.homePage()).ifPresent(ctx::open))));
+                        GuiButton.of(item(descriptor), ctx -> guiPages.get(descriptor.homePage())
+                                .filter(page -> descriptor.opensFor(ctx.viewer())).ifPresent(ctx::open))));
     }
 
     /** What belongs to no module. */
@@ -288,7 +294,7 @@ public final class MainMenuPage extends AbstractGuiPage {
             }
             GuiItem item = GuiItem.of(on ? Material.LIME_DYE : Material.GRAY_DYE,
                     text(on ? "gui.main-menu.toggle-on" : "gui.main-menu.toggle-off", PlainTextComponentSerializer.plainText().serialize(label)),
-                    toggleLore(toggle, on));
+                    toggleLore(toggle, on, hint));
             view.place(slot++, GuiButton.of(item, ctx -> toggle.toggle(ctx, () -> {
                 if (ctx.viewer().isOnline()) {
                     this.open(ctx.viewer());
@@ -300,16 +306,15 @@ public final class MainMenuPage extends AbstractGuiPage {
     /**
      * What the switch does, if the language files say so under its id
      * ({@code toggle.<namespace>.<name>.description}), and what a click does -
-     * {@code .hint-off} there if it does something else than switching it on.
+     * {@code hint} if it does something else than switching it on or off.
      */
-    private List<Component> toggleLore(StatusToggle toggle, boolean on) {
+    private List<Component> toggleLore(StatusToggle toggle, boolean on, Component hint) {
         String base = "toggle." + toggle.id().replace(':', '.');
         List<Component> lore = new ArrayList<>();
         if (messages.has(MessageKey.of(base + ".description"))) {
             lore.addAll(wrapped(base + ".description"));
         }
-        MessageKey ownHint = MessageKey.of(base + ".hint-off");
-        lore.add(!on && messages.has(ownHint) ? text(ownHint.value()) : text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"));
+        lore.add(hint != null ? hint : text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"));
         return lore;
     }
 

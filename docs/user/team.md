@@ -7,7 +7,9 @@ against somebody with a higher or the same rank.
 ## Give somebody a rank
 
 A rank is given where your permissions live - in your permission plugin, not
-in the game. These are the commands for LuckPerms.
+in the game. These are the commands for LuckPerms. `/admin` →
+**Staff & rights** says the same in the game and puts the command for a role into
+the chat.
 
 **1. Give yourself `uarank.owner` first**, or the group you as the owner are in:
 
@@ -365,5 +367,8 @@ universaladmin.whitelist.network
 universaladmin.moderation.import
 ```
 
-Not in any rank: `universaladmin.reports.create`, because everybody has it, and
-the permissions of extensions such as `universaladmin.discord.manage`.
+Not in any rank: `universaladmin.reports.create`, because everybody has it, the
+permissions of extensions such as `universaladmin.discord.manage`, and what came
+after the ranks, because an update never gives anybody a right:
+`universaladmin.performance.teleport` (go to the places with the most entities) -
+your admins will probably want it.

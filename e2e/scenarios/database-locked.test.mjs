@@ -20,7 +20,7 @@ suite('database-locked', ({ server, scenario }) => {
   scenario('with "allow" everybody gets in unchecked, and the ban counts again once the database answers', async () => {
     await banned('AllowedBanned')
     await server.command('admin settings set database.when-login-check-fails allow',
-      t('settings.changed', 'database.when-login-check-fails', ANY, ANY))
+      t('settings.changed', t('settings.entry.database.when-login-check-fails.name'), ANY, ANY))
     await withoutDatabase(async () => {
       const logins = await Promise.all(['AllowedGuest', 'AllowedBanned'].map(name => server.tryJoin(name)))
       for (const login of logins) assert.equal(login.refused, null, `${login.name} was refused: ${login.refused}`)

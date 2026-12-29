@@ -19,6 +19,7 @@ import dev.universaladmin.modules.chat.action.ChatActions;
 import dev.universaladmin.modules.chat.command.ChatCommands;
 import dev.universaladmin.modules.chat.gui.ChatHomePage;
 import dev.universaladmin.modules.chat.protection.ChatProtectionSupport;
+import dev.universaladmin.modules.chat.protection.ProtectionPermissions;
 import dev.universaladmin.network.NetworkListener;
 import java.time.Duration;
 import java.util.List;
@@ -39,7 +40,8 @@ public final class ChatModule implements Module {
     private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Chat")
             .description("Staff chat, chat lock, slow mode, clear chat and chat protection.")
             .icon(new GuiIcon("writable_book", "Chat"))
-            .menu(ChatHomePage.ID, ChatPermissions.MANAGE)
+            .menuForAnyOf(ChatHomePage.ID, ChatPermissions.MANAGE, ChatPermissions.STAFF_CHAT,
+                    ProtectionPermissions.VIEW, ProtectionPermissions.MANAGE, ProtectionPermissions.VIOLATIONS)
             .menuOrder(35)
             .menuGroup(MenuGroup.PLAYERS)
             .color(GuiGlass.LIGHT_BLUE)

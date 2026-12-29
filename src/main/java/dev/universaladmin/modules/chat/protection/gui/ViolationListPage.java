@@ -33,9 +33,9 @@ import org.bukkit.entity.Player;
  * wanted, or one player's from their profile. A click opens the player's
  * profile.
  */
-final class ViolationListPage extends AbstractListGuiPage<Violation> {
+public final class ViolationListPage extends AbstractListGuiPage<Violation> {
 
-    private static final GuiPageId ID = GuiPageId.core("chat.protection.violations");
+    public static final GuiPageId ID = GuiPageId.core("chat.protection.violations");
     private static final GuiPageId PROFILE = GuiPageId.core("chat.protection.profile");
     private static final String FILTER = ID + ".rule";
     private static final int LIMIT = 500;
@@ -46,7 +46,7 @@ final class ViolationListPage extends AbstractListGuiPage<Violation> {
     private final PlayerRef player;
 
     /** @param player only this player's violations, or {@code null} for everybody's */
-    ViolationListPage(ProtectionGuiContext ctx, PlayerRef player) {
+    public ViolationListPage(ProtectionGuiContext ctx, PlayerRef player) {
         super(player == null ? ID : GuiPageId.core("chat.protection.violations-of"), ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
         this.player = player;

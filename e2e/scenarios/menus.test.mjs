@@ -1,7 +1,7 @@
 import { MINECRAFT_VERSION } from '../lib/config.mjs'
 import { ANY, appearsIn, assert, de, foreignTo, sleep, suite, t, until } from '../lib/harness.mjs'
 
-const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'ranks', 'settings']
+const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'settings']
 const TITLES = {
   players: 'players.gui.home.title',
   moderation: 'moderation.gui.home.title',
@@ -14,7 +14,6 @@ const TITLES = {
   whitelist: 'whitelist.gui.home.title',
   performance: 'performance.gui.home.title',
   'audit-log': 'audit.gui.title',
-  ranks: 'ranks.gui.title',
   settings: 'settings.gui.home.title'
 }
 
@@ -27,6 +26,10 @@ suite('menus', ({ server, scenario }) => {
       assertClean(`the page "${admin.menu.title}"`, admin.menu.texts)
       await main.open(t('gui.back'), t('gui.main-menu.title'))
     }
+    // The ranks are one click further, behind what the rights of the staff have to do with.
+    await main.open(t('team.help.button'), t('team.help.title'))
+    await main.open(t('team.help.ranks'), t('ranks.gui.title'))
+    assertClean(`the page "${admin.menu.title}"`, admin.menu.texts)
   })
 
   scenario('the main menu only offers what somebody may use', async () => {
@@ -39,6 +42,38 @@ suite('menus', ({ server, scenario }) => {
     }
     await guest.run('/admin', /./)
     assert.ok(!guest.menu.isOpen)
+  })
+
+  scenario('one permission is enough for the page it belongs to, and the page shows only that part', async () => {
+    const parts = [
+      ['chat.protection.violations', 'chat', ['chat.protection.gui.violations']],
+      ['chat.protection.view', 'chat', ['chat.gui.protection']],
+      ['chat.staff', 'chat', ['chat.gui.staffchat']],
+      ['chat.manage', 'chat', ['chat.gui.open', 'chat.gui.slowmode', 'chat.gui.clear']],
+      ['server.broadcast', 'server', ['server.gui.home.row.broadcast', 'server.gui.home.broadcast-message',
+        'server.gui.home.broadcast-title', 'server.gui.home.broadcast-actionbar']],
+      ['server.maintenance', 'server', ['server.gui.home.row.maintenance', 'server.gui.maintenance.switch']],
+      ['server.restart', 'server', ['server.gui.home.row.lifecycle', 'server.gui.home.restart', 'server.gui.home.cancel']],
+      ['whitelist.add', 'whitelist', ['whitelist.gui.row.server', 'whitelist.gui.home.add']],
+      ['nick.see', 'nick', ['nick.gui.none-active']]
+    ]
+    const helper = await server.join('MenuParts', { permissions: ['menu.open'] })
+    for (const [permission, module, expected] of parts) {
+      await server.permission('MenuParts', permission, true)
+      await helper.open('/admin', t('gui.main-menu.title'))
+      const offered = MODULES.filter(name => helper.menu.item(t(`menu.core.${name}.name`)))
+      assert.deepEqual(offered, [module], permission)
+      await helper.menu.open(t(`menu.core.${module}.name`), t(TITLES[module]))
+      const shown = helper.menu.items.filter(item => item.slot >= 9).map(item => item.name)
+      assert.equal(shown.length, expected.length, `${permission}: ${shown}`)
+      for (const key of expected) {
+        assert.ok(shown.some(name => appearsIn(t(key), name)), `${permission}: ${key} in ${shown}`)
+      }
+      if (permission === 'chat.protection.violations') {
+        await helper.menu.open(t('chat.protection.gui.violations'), t('chat.protection.gui.violations-title'))
+      }
+      await server.permission('MenuParts', permission, false)
+    }
   })
 
   async function openWorld (player) {
@@ -84,11 +119,13 @@ suite('menus', ({ server, scenario }) => {
       const admin = await server.join('LeftThePage', { op: true })
       const main = t('gui.main-menu.title')
       const openMain = () => admin.open('/admin', main)
-      const setSpawn = () => admin.menu.clickSlot(admin.menu.items.find(item =>
-        item.lore.some(line => appearsIn(t('worlds.gui.buttons.set-spawn'), line))).slot)
+      const setSpawn = async () => {
+        await admin.menu.open(t('worlds.gui.buttons.set-spawn'), t('worlds.gui.spawn.title', 'world'))
+        await admin.menu.click(t('worlds.gui.spawn.confirm'))
+      }
       const setTime = async () => {
         await admin.menu.click(CLOCK)
-        ;(await admin.asked(t('worlds.gui.buttons.set-time'))).submit({ value: '6000' })
+        ;(await admin.asked(t('worlds.gui.buttons.set-time'))).submit({ own: '6000' })
       }
       const SPAWN_SET = t('worlds.result.spawn-set', ANY, ANY)
       const ways = [
@@ -130,8 +167,8 @@ suite('menus', ({ server, scenario }) => {
         await admin.menu.open(t('menu.core.audit-log.name'), t('audit.gui.title'))
         await admin.menu.open(t('audit.gui.filter.open'), t('audit.gui.filter.page-title'))
         return async () => {
-          await admin.menu.click(t('audit.gui.filter.enter-actor'))
-          ;(await admin.asked(t('audit.gui.filter.enter-actor'))).submit({ value: 'NobodyKnowsMe' })
+          await admin.menu.click(t('audit.gui.filter.who-all'))
+          ;(await admin.asked(t('audit.gui.filter.who-title'))).submit({ value: 'NobodyKnowsMe' })
         }
       }
     }
@@ -160,7 +197,7 @@ suite('menus', ({ server, scenario }) => {
     await openWorld(admin)
     await forward(t('worlds.result.time-set', ANY, ANY, ANY), async () => {
       await admin.menu.click(CLOCK)
-      ;(await admin.asked(t('worlds.gui.buttons.set-time'))).submit({ value: '6000' })
+      ;(await admin.asked(t('worlds.gui.buttons.set-time'))).submit({ own: '6000' })
     })
     await admin.menu.shown(/^world$/)
 
@@ -182,8 +219,8 @@ suite('menus', ({ server, scenario }) => {
     await admin.menu.open(t('menu.core.performance.name'), t('performance.gui.home.title'))
     await admin.menu.open(t('performance.gui.home.entities-nav'), t('performance.gui.entities.title'))
     await forward(t('performance.result.entities-cleared', ANY, ANY, ANY), async () => {
-      await admin.menu.open(t('performance.gui.entities.clear-all'), t('performance.gui.entities.clear-all'))
-      await admin.menu.click(t('gui.confirm'))
+      await admin.menu.open(t('performance.gui.entities.group.all.name', ANY), t('performance.gui.entities.group.all.ask', ANY))
+      await admin.menu.click(t('performance.gui.entities.clear-confirm', ANY))
     })
     await admin.menu.shown(t('performance.gui.entities.title'))
   })
@@ -314,6 +351,8 @@ class Crawler {
   }
 
   #candidates (kind) {
+    // A question: the button beside "cancel" is named after what it does.
+    if (this.menu.item(this.t('gui.cancel'))) return []
     const items = this.menu.items.filter(item => item.slot !== 4 && !this.never.some(text => appearsIn(text, item.name)))
     // Settings have a test of their own; changing all of them here would change what the crawl sees.
     if (appearsIn(this.t('settings.gui.section.title', ANY), kind)) return items.slice(0, 1).map(item => item.name)

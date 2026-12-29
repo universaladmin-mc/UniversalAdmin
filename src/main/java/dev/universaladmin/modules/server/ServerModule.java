@@ -66,7 +66,8 @@ public final class ServerModule implements Module {
     private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Server")
             .description("Server dashboard, broadcasts, maintenance mode, and confirmed shutdown/restart.")
             .icon(new GuiIcon("command_block", "Server"))
-            .menu(ServerHomePage.ID, ServerPermissions.VIEW)
+            .menuForAnyOf(ServerHomePage.ID, ServerPermissions.VIEW, ServerPermissions.BROADCAST, ServerPermissions.MAINTENANCE,
+                    ServerPermissions.RESTART, ServerPermissions.SHUTDOWN)
             .menuOrder(30)
             .menuGroup(MenuGroup.SERVER)
             .color(GuiGlass.CYAN)

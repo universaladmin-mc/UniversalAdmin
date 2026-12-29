@@ -8,7 +8,8 @@ Extension-Friendly"). Every mutation is an `Action` run through
 `ActionExecutor`, so it is permission-checked and audited the same way
 whether it's clicked in the GUI or run from `/admin server ...`.
 
-Open via `/admin` → **Server** (needs `universaladmin.server.view`).
+Open via `/admin` → **Server**. The dashboard needs `universaladmin.server.view`;
+whoever may only broadcast, restart or switch maintenance finds just that there.
 
 ## Dashboard
 
