@@ -104,5 +104,9 @@ API like any third-party extension
   ([repository](https://github.com/universaladmin-mc/universaladmin-vault)) -
   money and group on the profile, audited changes. User docs:
   [docs/extensions/vault.md](../extensions/vault.md).
+- **UniversalAdmin MiniMOTD**
+  ([repository](https://github.com/universaladmin-mc/universaladmin-minimotd)) -
+  maintenance in the server list, no vanished players in it. User docs:
+  [docs/extensions/minimotd.md](../extensions/minimotd.md).
 - **Example extension** (`examples/example-extension`) - not for production;
   a complete, commented template that uses every extension point above.

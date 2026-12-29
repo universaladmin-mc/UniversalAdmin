@@ -70,7 +70,7 @@ to be the one admin plugin your server needs.
 | **Switching** | `/admin import` brings bans, mutes, warnings and kicks over from LiteBans, AdvancedBan, the vanilla ban lists and EssentialsX - preview first, repeatable. |
 | **Network** | Velocity/BungeeCord: every server and its players in one menu, `/admin find`, cross-server teleports and `/admin send`, network-wide bans, staff chat, alerts and audit log. Optional Velocity plugin that keeps banned players out at the proxy. |
 | **Settings** | Edit every setting in-game - validated, saved with comments intact. |
-| **Extensions** | A public API for other plugins - see below. Official: **Discord** (log, two-way staff chat, moderation from Discord, report buttons), **PlaceholderAPI placeholders**, **Simple Voice Chat**, **TAB**, **Vault**. |
+| **Extensions** | A public API for other plugins - see below. Official: **Discord** (log, two-way staff chat, moderation from Discord, report buttons), **PlaceholderAPI placeholders**, **Simple Voice Chat**, **TAB**, **Vault**, **MiniMOTD**. |
 
 ## Requirements
 
@@ -206,6 +206,10 @@ Also official, to download from GitHub:
   staff give, take and set money, with a reason and both balances in the audit
   log: [docs/extensions/vault.md](docs/extensions/vault.md) ·
   [source](https://github.com/universaladmin-mc/universaladmin-vault).
+- **UniversalAdmin MiniMOTD** shows a maintenance text of your own in the
+  server list, with the expected end and an icon, and keeps vanished staff out
+  of it: [docs/extensions/minimotd.md](docs/extensions/minimotd.md) ·
+  [source](https://github.com/universaladmin-mc/universaladmin-minimotd).
 
 ## Anonymous statistics
 

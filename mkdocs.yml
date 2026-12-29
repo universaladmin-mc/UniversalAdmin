@@ -90,6 +90,7 @@ nav:
       - extensions/voicechat.md
       - extensions/tab.md
       - extensions/vault.md
+      - extensions/minimotd.md
       - extensions/getting-started.md
   - Development:
       - development/setup.md

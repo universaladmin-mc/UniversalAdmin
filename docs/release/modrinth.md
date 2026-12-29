@@ -237,6 +237,9 @@ Also official, to download from GitHub:
 - [**UniversalAdmin Vault**](https://github.com/universaladmin-mc/universaladmin-vault) -
   shows a player's money and group on the profile; staff give, take and set
   money, with a reason and both balances in the audit log.
+- [**UniversalAdmin MiniMOTD**](https://github.com/universaladmin-mc/universaladmin-minimotd) -
+  shows a maintenance text of your own in the server list, with the expected
+  end and an icon, and keeps vanished staff out of it.
 
 Developers: see the
 [extension guide](https://github.com/universaladmin-mc/UniversalAdmin/blob/main/docs/extensions/getting-started.md).

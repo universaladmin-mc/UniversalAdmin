@@ -185,6 +185,9 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
 - [x] **Vault** as an official extension: money and group on the player
       profile, and giving, taking and setting money with an entry in the audit
       log ([docs](docs/extensions/vault.md))
+- [x] **MiniMOTD** as an official extension: a maintenance text with the
+      expected end in the server list, and a player count without vanished
+      players ([docs](docs/extensions/minimotd.md))
 
 ## Next - 2.x
 
@@ -194,8 +197,6 @@ New features release by release, no breaking changes.
       from the player profile, e.g. together with a griefing ban
 - [ ] **WorldGuard** as an official extension: the regions at a player's
       position on the profile, regions and their flags in the menu
-- [ ] **MiniMOTD** as an official extension: a maintenance MOTD and a
-      player count without vanished players
 - [ ] Forms for whole settings sections (checkboxes, sliders, option lists)
 - [ ] Ticket/support system as an official extension built on the API
 - [ ] More languages (community translations - `lang/<locale>.yml` is all it
