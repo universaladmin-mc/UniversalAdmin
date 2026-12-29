@@ -200,7 +200,8 @@ Modules with a numbering of their own: `core:backups` 1
 `ua_chat_violations` (see [ADR 0031](decisions/0031-chat-protection.md)),
 `core:notices` 1 `ua_player_notices` (what waits for a player who was offline,
 and whether they have seen it: see
-[Warnings for somebody who is offline](../user/modules/moderation.md#warnings-for-somebody-who-is-offline)).
+[Warnings for somebody who is offline](../user/modules/moderation.md#warnings-for-somebody-who-is-offline)),
+`core:alerts` 1 `ua_alerts_off` (see [ADR 0041](decisions/0041-staff-alerts.md)).
 
 A migration registered after the start-up run - from a module's
 `onEnable` rather than its `onLoad` - runs right away when it is

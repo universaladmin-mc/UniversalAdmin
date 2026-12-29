@@ -2,9 +2,9 @@ package dev.universaladmin.update;
 
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.notification.AlertKind;
 import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
-import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
@@ -45,7 +45,7 @@ public final class UpdateCheckService {
     private final UpdateStager stager;
     private final NotificationService notifications;
     private final MessageService messages;
-    private final PermissionNode notifyPermission;
+    private final AlertKind alert;
     private final Logger logger;
 
     /** The latest release seen per target name. */
@@ -67,7 +67,7 @@ public final class UpdateCheckService {
             UpdateStager stager,
             NotificationService notifications,
             MessageService messages,
-            PermissionNode notifyPermission,
+            AlertKind alert,
             Logger logger) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
@@ -76,7 +76,7 @@ public final class UpdateCheckService {
         this.stager = Objects.requireNonNull(stager, "stager");
         this.notifications = Objects.requireNonNull(notifications, "notifications");
         this.messages = Objects.requireNonNull(messages, "messages");
-        this.notifyPermission = Objects.requireNonNull(notifyPermission, "notifyPermission");
+        this.alert = Objects.requireNonNull(alert, "alert");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
 
@@ -181,7 +181,7 @@ public final class UpdateCheckService {
                 : "A new version of " + target.name() + " is available: " + release.version() + " (currently running "
                         + target.currentVersion() + "). Run /admin update to download it, then restart the server to "
                         + "apply it. " + release.htmlUrl());
-        notifications.notifyStaff(notifyPermission, Notification.localized(() -> notice(target, release)));
+        notifications.notifyStaff(alert, Notification.localized(() -> notice(target, release)));
     }
 
     /**

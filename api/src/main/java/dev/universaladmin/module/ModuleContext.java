@@ -9,6 +9,7 @@ import dev.universaladmin.core.UniversalAdmin;
 import dev.universaladmin.gui.GuiPage;
 import dev.universaladmin.gui.PlayerMenuEntry;
 import dev.universaladmin.gui.StatusToggle;
+import dev.universaladmin.notification.AlertKind;
 import dev.universaladmin.permission.PermissionDefinition;
 import dev.universaladmin.settings.SettingDefinition;
 import dev.universaladmin.storage.Migration;
@@ -69,6 +70,17 @@ public record ModuleContext(ModuleId moduleId, UniversalAdmin platform, Logger l
     public void registerStatusToggle(StatusToggle toggle) {
         platform.statusToggles().register(toggle);
         resources.closeable(() -> platform.statusToggles().unregister(toggle.id()));
+    }
+
+    /**
+     * Gives an alert a switch in {@code /admin alerts}, for everybody with its
+     * permission - see {@link AlertKind}.
+     *
+     * @since 2.5
+     */
+    public void registerAlert(AlertKind kind) {
+        platform.alerts().register(kind);
+        resources.closeable(() -> platform.alerts().unregister(kind));
     }
 
     /**

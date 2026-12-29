@@ -26,7 +26,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | Node | Default | What it allows |
 |---|---|---|
 | **Core** | | |
-| `universaladmin.menu.open` | op | Open the `/admin` main menu |
+| `universaladmin.menu.open` | op | Open the `/admin` main menu, choose your own [alerts](alerts.md) |
 | `universaladmin.status` | op | `/admin status`, `/admin modules` |
 | `universaladmin.reload` | op | `/admin reload` |
 | `universaladmin.update.notify` | op | Be told when a new version is out |
@@ -127,6 +127,9 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | **Proxy plugins** (on the proxy) | | |
 | `universaladmin.velocity.status` | - | `/uavelocity` (Velocity) |
 | `universaladmin.bungee.status` | - | `/uabungee` (BungeeCord) |
+
+Everybody can switch off for themselves what a permission tells them - see
+[Alerts for staff](alerts.md).
 
 ## How checks work
 

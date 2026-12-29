@@ -290,7 +290,9 @@ public final class ModerationModule implements Module {
         registerNotes(context);
         registerAlts(context, alts);
         registerImport(context);
-        StaffPunishmentNotifier notifier = new StaffPunishmentNotifier(messages, context.platform().settings(), scheduler);
+        StaffPunishmentNotifier notifier = new StaffPunishmentNotifier(
+                messages, context.platform().settings(), scheduler, context.platform().alerts());
+        ModerationAlerts.all().forEach(context::registerAlert);
         context.subscribe(notifier);
         // Network mode: punishments issued on another server take effect
         // here too (kick, ban screen, mute notice, freeze, the player's

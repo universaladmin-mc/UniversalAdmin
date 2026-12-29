@@ -1414,6 +1414,9 @@ command:
 # (kein MiniMessage) hinter dem Befehl, "description" die Zeile in
 # /admin help. Die übrigen Schlüssel sind die Antworten des Befehls.
 commands:
+  alerts:
+    usage: "[list | <art> [on|off]]"
+    description: "Wähle, welche Benachrichtigungen du bekommst."
   import:
     usage: "[litebans|advancedban|vanilla|essentials] [confirm]"
     description: "Importiert Bans, Mutes, Verwarnungen und Kicks aus einem anderen Plugin - erst Vorschau, dann confirm."
@@ -1728,6 +1731,9 @@ commands:
 # menu.<namespace>.<modul>.name/description ergänzen.
 menu:
   core:
+    alerts:
+      name: "<#e0b040>Benachrichtigungen"
+      description: "<gray>Wähle, was dir ungefragt gemeldet wird."
     reports:
       name: "<gold>Meldungen"
       description: "<gray>Spieler-Meldungen - übernehmen, erledigen, hinteleportieren."
@@ -2425,6 +2431,59 @@ notices:
     hours: "vor {0} Stunden"
     day: "vor einem Tag"
     days: "vor {0} Tagen"
+
+alerts:
+  unknown: "<red>Die Benachrichtigung <white>{0}</white> gibt es für dich nicht - <white>/admin alerts list</white> zeigt, welche es gibt."
+  none: "<gray>Für das, was du auf diesem Server darfst, gibt es keine Benachrichtigungen."
+  switched-on: "<green>Darüber wirst du wieder informiert: <white>{0}"
+  switched-off: "<gray>Darüber wirst du nicht mehr informiert: <white>{0}"
+  list:
+    header: "<gold>Deine Benachrichtigungen <gray>(zum Umschalten anklicken):"
+    wanted: "<click:run_command:''/admin alerts {0} off''><hover:show_text:''<gray>Klicken zum Ausschalten''><dark_gray>-</dark_gray> <green>an</green> <white>{1}</white> <dark_gray>({0})</dark_gray></hover></click>"
+    unwanted: "<click:run_command:''/admin alerts {0} on''><hover:show_text:''<gray>Klicken zum Einschalten''><dark_gray>-</dark_gray> <red>aus</red> <white>{1}</white> <dark_gray>({0})</dark_gray></hover></click>"
+  gui:
+    title: "<#8a6d1a><bold>Deine Benachrichtigungen"
+    about: "<gold>Nur für dich"
+    about-1: "<gray>Wähle, was dir ungefragt gemeldet wird."
+    about-2: "<gray>Das gilt auf jedem Server des Netzwerks."
+    about-3: "<gray>Was niemand verpassen darf, hat keinen Schalter."
+    kind: "<gold>{0}"
+    what: "<gray>{0}"
+    wanted: "<green>{0}: an"
+    unwanted: "<red>{0}: aus"
+    click-off: "<dark_gray>Klicken zum Ausschalten"
+    click-on: "<dark_gray>Klicken zum Einschalten"
+  kind:
+    punishments:
+      name: "Strafen"
+      description: "Jemand wird bestraft, oder eine Strafe wird aufgehoben."
+    freeze-quits:
+      name: "Verlassen trotz Freeze"
+      description: "Jemand verlässt den Server, obwohl er eingefroren ist."
+    notes:
+      name: "Spieler mit Notizen"
+      description: "Jemand kommt auf den Server, über den es Team-Notizen gibt."
+    alts:
+      name: "Mögliche Zweitaccounts"
+      description: "Jemand kommt mit der Adresse eines gebannten Spielers."
+    reports:
+      name: "Neue Meldungen"
+      description: "Ein Spieler meldet einen anderen - der Text und der Ton."
+    open-reports:
+      name: "Offene Meldungen"
+      description: "Wie viele Meldungen warten, jedes Mal wenn du auf den Server kommst."
+    chat-protection:
+      name: "Chatschutz"
+      description: "Eine Regel des Chatschutzes hat etwas gefunden."
+    performance:
+      name: "Performance"
+      description: "Der Server läuft langsam, oder der Speicher wird knapp."
+    updates:
+      name: "Updates"
+      description: "Es gibt eine neue Version - sofort und jedes Mal, wenn du auf den Server kommst."
+    failed-restores:
+      name: "Gescheiterte Wiederherstellungen"
+      description: "Ein Inventar, das auf den Spieler gewartet hat, ließ sich nicht wiederherstellen."
 
 backups:
   cause:

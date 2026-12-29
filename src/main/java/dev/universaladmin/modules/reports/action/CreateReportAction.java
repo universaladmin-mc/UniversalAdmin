@@ -12,11 +12,13 @@ import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.reports.Report;
 import dev.universaladmin.modules.reports.ReportService;
 import dev.universaladmin.modules.reports.ReportService.CreateResult;
+import dev.universaladmin.modules.reports.ReportsAlerts;
 import dev.universaladmin.modules.reports.ReportsPermissions;
 import dev.universaladmin.modules.reports.ReportsSettings;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Duration;
@@ -54,16 +56,18 @@ public final class CreateReportAction implements Action<CreateReportAction.Input
     private final MessageService messages;
     private final TaskScheduler scheduler;
     private final NetworkService network;
+    private final StaffAlerts alerts;
 
     public CreateReportAction(
             ReportService reports, SettingsService settings, NotificationService notifications,
-            MessageService messages, TaskScheduler scheduler, NetworkService network) {
+            MessageService messages, TaskScheduler scheduler, NetworkService network, StaffAlerts alerts) {
         this.reports = reports;
         this.settings = settings;
         this.notifications = notifications;
         this.messages = messages;
         this.scheduler = scheduler;
         this.network = network;
+        this.alerts = alerts;
     }
 
     @Override
@@ -132,10 +136,9 @@ public final class CreateReportAction implements Action<CreateReportAction.Input
                 + messages.get(MessageKey.of("reports.notify.new"), reporter, target, reason, Long.toString(id)));
         boolean sound = settings.get(ReportsSettings.NOTIFY_SOUND);
         scheduler.runOnMainThread(() -> {
-            notifications.notifyStaff(ReportsPermissions.VIEW, alert);
+            notifications.notifyStaff(ReportsAlerts.NEW, alert);
             if (sound) {
-                Bukkit.getOnlinePlayers().stream()
-                        .filter(player -> player.hasPermission(ReportsPermissions.VIEW.value()))
+                alerts.receivers(ReportsAlerts.NEW)
                         .forEach(player -> player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.4f));
             }
         });

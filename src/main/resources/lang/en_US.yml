@@ -1417,6 +1417,9 @@ command:
 # after the command label (not MiniMessage), "description" the line in
 # /admin help. The other keys are that command's own replies.
 commands:
+  alerts:
+    usage: "[list | <alert> [on|off]]"
+    description: "Choose which alerts you get."
   import:
     usage: "[litebans|advancedban|vanilla|essentials] [confirm]"
     description: "Imports bans, mutes, warnings and kicks from another plugin - preview first, then confirm."
@@ -1731,6 +1734,9 @@ commands:
 # menu.<namespace>.<module>.name/description.
 menu:
   core:
+    alerts:
+      name: "<#e0b040>Alerts"
+      description: "<gray>Choose what you are told without asking."
     reports:
       name: "<gold>Reports"
       description: "<gray>Player reports - claim, resolve, teleport."
@@ -2428,6 +2434,59 @@ notices:
     hours: "{0} hours ago"
     day: "a day ago"
     days: "{0} days ago"
+
+alerts:
+  unknown: "<red>There is no alert <white>{0}</white> for you - <white>/admin alerts list</white> shows the ones there are."
+  none: "<gray>There are no alerts for what you may do on this server."
+  switched-on: "<green>You are told about this again: <white>{0}"
+  switched-off: "<gray>You are no longer told about this: <white>{0}"
+  list:
+    header: "<gold>Your alerts <gray>(click one to switch it):"
+    wanted: "<click:run_command:''/admin alerts {0} off''><hover:show_text:''<gray>Click to switch off''><dark_gray>-</dark_gray> <green>on</green> <white>{1}</white> <dark_gray>({0})</dark_gray></hover></click>"
+    unwanted: "<click:run_command:''/admin alerts {0} on''><hover:show_text:''<gray>Click to switch on''><dark_gray>-</dark_gray> <red>off</red> <white>{1}</white> <dark_gray>({0})</dark_gray></hover></click>"
+  gui:
+    title: "<#8a6d1a><bold>Your alerts"
+    about: "<gold>Only for you"
+    about-1: "<gray>Choose what you are told without asking."
+    about-2: "<gray>It counts on every server of the network."
+    about-3: "<gray>What nobody may miss has no switch."
+    kind: "<gold>{0}"
+    what: "<gray>{0}"
+    wanted: "<green>{0}: on"
+    unwanted: "<red>{0}: off"
+    click-off: "<dark_gray>Click to switch off"
+    click-on: "<dark_gray>Click to switch on"
+  kind:
+    punishments:
+      name: "Punishments"
+      description: "Somebody is punished, or a punishment is lifted."
+    freeze-quits:
+      name: "Quits while frozen"
+      description: "Somebody leaves the server although they are frozen."
+    notes:
+      name: "Players with notes"
+      description: "Somebody joins whom the team has notes about."
+    alts:
+      name: "Possible second accounts"
+      description: "Somebody joins from the address of a banned player."
+    reports:
+      name: "New reports"
+      description: "A player reports another one - the text and the sound."
+    open-reports:
+      name: "Open reports"
+      description: "How many reports are waiting, each time you join."
+    chat-protection:
+      name: "Chat protection"
+      description: "A rule of the chat protection found something."
+    performance:
+      name: "Performance"
+      description: "The server is slow or short of memory."
+    updates:
+      name: "Updates"
+      description: "There is a new version - at once, and each time you join."
+    failed-restores:
+      name: "Failed restores"
+      description: "An inventory could not be restored although it was waiting for the player."
 
 backups:
   cause:

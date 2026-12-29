@@ -85,7 +85,9 @@ feature, not part of this core version.
 
 `PerformanceSamplingService` checks three thresholds after every sample and,
 on a breach, notifies every online player holding
-`universaladmin.performance.view` via `NotificationService#notifyStaff` -
+`universaladmin.performance.view` who has not switched the alert off for
+themselves (`/admin alerts performance off`, see
+[Alerts for staff](../alerts.md)) via `NotificationService#notifyStaff` -
 the same interface a future Discord/web-push channel would implement,
 rather than a bespoke transport for this module:
 

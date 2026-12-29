@@ -60,6 +60,7 @@ nav:
   - Server owners:
       - user/installation.md
       - user/team.md
+      - user/alerts.md
       - user/configuration.md
       - user/commands.md
       - user/permissions.md
@@ -141,6 +142,7 @@ nav:
           - architecture/decisions/0034-backup-before-an-update.md
           - architecture/decisions/0035-guards-in-the-action-pipeline.md
           - architecture/decisions/0036-staff-ranks.md
+          - architecture/decisions/0041-staff-alerts.md
   - Releases:
       - release/releasing.md
       - release/licensing.md

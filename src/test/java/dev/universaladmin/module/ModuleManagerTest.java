@@ -24,6 +24,7 @@ import dev.universaladmin.gui.StatusToggleRegistry;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.permission.PermissionRegistry;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingRegistry;
@@ -81,6 +82,7 @@ class ModuleManagerTest {
                 mock(AuditService.class),
                 mock(MessageService.class),
                 mock(NotificationService.class),
+                mock(StaffAlerts.class),
                 mock(NetworkService.class));
         return new ModuleManager(platform);
     }

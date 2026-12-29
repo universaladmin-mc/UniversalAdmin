@@ -9,6 +9,7 @@ import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.moderation.action.ModerationActionIds;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.MuteKind;
@@ -18,11 +19,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 /**
- * Tells every other online staff member ({@link ModerationPermissions#NOTIFY})
+ * Tells every other online staff member ({@link ModerationAlerts#PUNISHMENTS})
  * when someone is punished or pardoned - "Mod banned Steve (7d): griefing" -
  * so the whole team sees what happens without reading the audit log. Driven
  * by the action pipeline's {@link ActionEvent.Executed} events, so a
@@ -53,11 +53,13 @@ public final class StaffPunishmentNotifier implements ActionEventListener {
     private final MessageService messages;
     private final SettingsService settings;
     private final TaskScheduler scheduler;
+    private final StaffAlerts alerts;
 
-    public StaffPunishmentNotifier(MessageService messages, SettingsService settings, TaskScheduler scheduler) {
+    public StaffPunishmentNotifier(MessageService messages, SettingsService settings, TaskScheduler scheduler, StaffAlerts alerts) {
         this.messages = messages;
         this.settings = settings;
         this.scheduler = scheduler;
+        this.alerts = alerts;
     }
 
     /** Whether {@code id} is one of the actions this notifier announces. */
@@ -103,8 +105,8 @@ public final class StaffPunishmentNotifier implements ActionEventListener {
             return ComponentMessages.render(text);
         };
         scheduler.runOnMainThread(() -> {
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                if (!player.getUniqueId().equals(actorId) && player.hasPermission(ModerationPermissions.NOTIFY.value())) {
+            for (Player player : alerts.receivers(ModerationAlerts.PUNISHMENTS)) {
+                if (!player.getUniqueId().equals(actorId)) {
                     player.sendMessage(LocaleScope.call(messages.localeOf(player), rendered));
                 }
             }

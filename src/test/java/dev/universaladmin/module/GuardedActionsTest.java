@@ -48,6 +48,7 @@ class GuardedActionsTest {
 
     /** Done to the server, a world, everybody at once or the one who does it. */
     private static final Set<String> NOT_AGAINST_A_PLAYER = Set.of(
+            "alerts.choose",
             "chat.clear", "chat.lock", "chat.protection.change", "chat.protection.word-add", "chat.protection.word-remove",
             "chat.slowmode", "chat.staff.message", "chat.staff.toggle", "chat.unlock",
             "moderation.godmode", "moderation.import", "moderation.no-collision", "moderation.staffmode.enter",

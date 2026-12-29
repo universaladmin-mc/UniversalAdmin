@@ -31,7 +31,9 @@ scene later.
 
 - **Notification:** everyone with `universaladmin.reports.view` sees
   `[Report #12] Alice reported Bob: ... [View]` plus a short sound
-  (`reports.notify-sound`). Click **[View]** to open the report.
+  (`reports.notify-sound`). Click **[View]** to open the report. Whoever does
+  not want them switches them off for themselves: `/admin alerts reports off`
+  ([Alerts for staff](../alerts.md)).
 - **On join:** staff are reminded how many reports are open
   (`reports.remind-staff-on-join`).
 - **GUI:** `/admin` → **Reports** - open reports by default, the hopper in

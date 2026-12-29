@@ -285,8 +285,9 @@ contain addresses anyway.
 
 Every punishment and pardon - from the GUI, a command or an extension - is
 announced to other online staff with `universaladmin.moderation.notify`:
-"Mod banned Steve (7d): griefing". Switch it off with
-`moderation.notify-staff: false`.
+"Mod banned Steve (7d): griefing". Switch it off for everybody with
+`moderation.notify-staff: false`, or only for yourself with
+`/admin alerts punishments off` - see [Alerts for staff](../alerts.md).
 
 ## Staff notes
 

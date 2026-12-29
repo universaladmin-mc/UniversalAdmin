@@ -63,7 +63,7 @@ class PerformanceAlertsTest {
     }
 
     private void verifyAlerts(int count) {
-        verify(notifications, times(count)).notifyStaff(eq(PerformancePermissions.VIEW), any());
+        verify(notifications, times(count)).notifyStaff(eq(PerformanceSamplingService.ALERT), any());
     }
 
     private static PerformanceSnapshot memory(int second, int percent) {
