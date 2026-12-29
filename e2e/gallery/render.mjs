@@ -19,9 +19,10 @@ export function groups (folder) {
   const module = page => {
     if (!page.id.startsWith('core:internal.')) return page.id.replace(/^core:/, '').split('.')[0]
     // A dialog belongs to the page that opened it.
-    const from = pages.find(other => other.edges.some(edge => edge.to === page.number)) ??
-      pages.find(other => other.number === forms.find(form => form.submitted?.to === page.number)?.openedFrom)
-    return from && from !== page ? module(from) : 'internal'
+    // They were found in this order, so whoever opened it has a lower number.
+    const from = pages.find(other => other.number < page.number && other.edges.some(edge => edge.to === page.number)) ??
+      pages.find(other => other.number < page.number && other.number === forms.find(form => form.submitted?.to === page.number)?.openedFrom)
+    return from ? module(from) : 'internal'
   }
   const found = new Map()
   const group = name => found.get(name) ?? found.set(name, { name, pages: [], forms: [] }).get(name)

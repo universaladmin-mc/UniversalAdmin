@@ -172,6 +172,29 @@ export async function populate (server) {
   return players
 }
 
+/** Turns on what the menus have a switch for: of the viewer, and of the server. */
+export async function switchOn (server) {
+  await server.gallery('visitor', 'nobody')
+  const viewer = await server.join(VIEWER, { op: true })
+  for (const command of ['vanish', 'god', 'nocollision']) await ensure(viewer, command)
+  await run(server, viewer, 'nick Notch_Fan own', 'staffchat', 'admin chat lock', 'admin maintenance on Moving to the new version',
+    'admin whitelist on', 'admin whitelist network on')
+}
+
+export async function switchOff (server) {
+  await server.gallery('visitor', 'nobody')
+  await run(server, await server.join(VIEWER, { op: true }), 'nick off', 'admin chat unlock', 'admin maintenance off', 'admin whitelist off',
+    'admin whitelist network off', 'vanish')
+}
+
+async function run (server, player, ...commands) {
+  for (const command of commands) {
+    player.say(`/${command}`)
+    await server.tick()
+    await sleep(400)
+  }
+}
+
 /** Switches a toggle command on if its first answer says it went off. */
 async function ensure (player, command) {
   const reply = async () => {
