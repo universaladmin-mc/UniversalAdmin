@@ -2,6 +2,7 @@ package dev.universaladmin.modules.reports;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.modules.reports.ReportService.CreateResult;
@@ -18,6 +19,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
@@ -105,6 +107,40 @@ class ReportServiceTest {
         assertInstanceOf(UpdateResult.AlreadyClosed.class, service.close(report.id(), ReportStatus.RESOLVED, STAFF, "Mod", null).join());
     }
 
+    /** Read as open, closed by someone else a moment later: the claim must not open it again. */
+    @Test
+    void whoClosesFirstDecides() {
+        Report report = ((CreateResult.Created) service.create(draft(REPORTER, TARGET), Duration.ZERO, 0).join()).report();
+        repository.afterRead = () -> service.close(report.id(), ReportStatus.RESOLVED, STAFF, "Mod", "banned").join();
+
+        UpdateResult claimed = service.claim(report.id(), UUID.randomUUID(), "Alex").join();
+
+        assertEquals(ReportStatus.RESOLVED, assertInstanceOf(UpdateResult.AlreadyClosed.class, claimed).report().status());
+        assertEquals("banned", service.find(report.id()).join().orElseThrow().resolution());
+    }
+
+    /** /report twice in the same moment: the second must not slip through while the first still asks the database. */
+    @Test
+    void theCooldownCountsWhileAReportIsBeingFiled() {
+        CompletableFuture<Integer> counting = new CompletableFuture<>();
+        repository.openCount = counting;
+        CompletableFuture<CreateResult> first = service.create(draft(REPORTER, TARGET), Duration.ofSeconds(60), 3);
+        CompletableFuture<CreateResult> second = service.create(draft(REPORTER, TARGET), Duration.ofSeconds(60), 3);
+        counting.complete(0);
+
+        assertInstanceOf(CreateResult.Created.class, first.join());
+        assertEquals(ReportService.Rejection.COOLDOWN, assertInstanceOf(CreateResult.Rejected.class, second.join()).reason());
+    }
+
+    @Test
+    void aReportThatCouldNotBeStoredStartsNoCooldown() {
+        repository.openCount = CompletableFuture.failedFuture(new IllegalStateException("database is away"));
+        assertThrows(CompletionException.class, () -> service.create(draft(REPORTER, TARGET), Duration.ofSeconds(60), 3).join());
+
+        repository.openCount = null;
+        assertInstanceOf(CreateResult.Created.class, service.create(draft(REPORTER, TARGET), Duration.ofSeconds(60), 3).join());
+    }
+
     @Test
     void unknownReportsAreReportedAsNotFound() {
         assertInstanceOf(UpdateResult.NotFound.class, service.claim(999, STAFF, "Mod").join());
@@ -145,10 +181,29 @@ class ReportServiceTest {
     private static final class FakeReportRepository implements ReportRepository {
         private final Map<Long, Report> reports = new ConcurrentHashMap<>();
         private final AtomicLong ids = new AtomicLong();
+        /** Runs once, right after the next read. */
+        private Runnable afterRead;
+        /** The answer of the database to the open-report count, instead of the real one. */
+        private CompletableFuture<Integer> openCount;
 
         @Override
         public CompletableFuture<Optional<Report>> findById(Long id) {
-            return CompletableFuture.completedFuture(Optional.ofNullable(reports.get(id)));
+            Optional<Report> found = Optional.ofNullable(reports.get(id));
+            if (afterRead != null) {
+                Runnable once = afterRead;
+                afterRead = null;
+                once.run();
+            }
+            return CompletableFuture.completedFuture(found);
+        }
+
+        @Override
+        public CompletableFuture<Boolean> updateIfOpen(Report report) {
+            boolean open = reports.containsKey(report.id()) && reports.get(report.id()).status().isOpen();
+            if (open) {
+                reports.put(report.id(), report);
+            }
+            return CompletableFuture.completedFuture(open);
         }
 
         @Override
@@ -183,6 +238,9 @@ class ReportServiceTest {
 
         @Override
         public CompletableFuture<Integer> countOpenByReporter(UUID reporterId) {
+            if (openCount != null) {
+                return openCount;
+            }
             return CompletableFuture.completedFuture((int) reports.values().stream()
                     .filter(report -> report.reporterId().equals(reporterId) && report.status().isOpen()).count());
         }

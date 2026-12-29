@@ -26,6 +26,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /** The network whitelist against in-memory repositories: who it lets in, and that changes reach the other servers. */
@@ -89,6 +90,19 @@ class NetworkWhitelistServiceTest {
         assertTrue(service.allows(STEVE, Instant.now()));
         assertThrows(CompletionException.class, () -> service.setEnabled(true, admin).join());
         assertThrows(CompletionException.class, () -> service.add(STEVE, "Steve", admin, null, null, null).join());
+    }
+
+    /** Every one of them gets in at once, not only after the next full read of the list. */
+    @Test
+    void playersAddedAtTheSameTimeAllCount() {
+        NetworkWhitelistService service = service(network(true));
+        CompletableFuture<?>[] adding = IntStream.range(0, 500)
+                .mapToObj(i -> CompletableFuture.runAsync(() -> service.add(UUID.randomUUID(), "Player" + i, admin, null, null, null).join()))
+                .toArray(CompletableFuture[]::new);
+
+        CompletableFuture.allOf(adding).join();
+
+        assertEquals(500, service.size());
     }
 
     @Test
