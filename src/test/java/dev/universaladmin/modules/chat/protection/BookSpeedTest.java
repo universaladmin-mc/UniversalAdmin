@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.modules.chat.protection.detect.BlockedWords;
 import dev.universaladmin.modules.chat.protection.detect.Effort;
+import dev.universaladmin.modules.chat.protection.detect.Efforts;
 import dev.universaladmin.modules.chat.protection.detect.WordEntry;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -13,6 +14,9 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -35,6 +39,7 @@ class BookSpeedTest {
         texts.put("sentences", SENTENCE);
         texts.put("one letter", "a");
         texts.put("invisible", "a\u200B");
+        texts.put("chinese", "\u4E00");
         texts.put("emoji", "\uD83D\uDE02");
         texts.put("broken emoji", "\uD83D");
         texts.put("ligature", "\uFDFA");
@@ -55,6 +60,12 @@ class BookSpeedTest {
         lists.put("2000 x*", list("", "*", 2000));
         lists.put("50 regexes", BlockedWords.of(new Random(3).ints(50, 'a', 'z' + 1)
                 .mapToObj(c -> WordEntry.parse("regex:.+" + (char) c + ".+" + (char) c + ".*q\\d")).toList()));
+
+        // Lists nobody writes on purpose, but nobody is warned of either: every entry has the same part, or one look costs hundreds of comparisons.
+        lists.put("1000 *aa*..*", entries(1_000, word -> "*aa*" + word + "*"));
+        lists.put("5000 a ...", entries(5_000, word -> "a " + word));
+        String costly = "[" + new Random(4).ints(280, 0x4E00, 0x9FA5).distinct().mapToObj(Character::toString).collect(Collectors.joining()) + "]";
+        lists.put("50 costly regexes", BlockedWords.of(IntStream.range(0, 50).mapToObj(i -> WordEntry.parse("regex:" + costly + "*x" + i)).toList()));
 
         List<String> slow = new ArrayList<>();
         StringBuilder report = new StringBuilder();
@@ -78,7 +89,7 @@ class BookSpeedTest {
         BlockedWords list = list("*", "*", 2000);
         List<String> pages = new ArrayList<>(List.of(pages("different words", null)));
         pages.set(PAGES - 1, "and here somebody is " + list.entries().getLast().line().replace("*", ""));
-        Effort effort = new Effort();
+        Effort effort = Efforts.withoutClock();
         ChatProtection protection = protection(list);
 
         List<ChatProtection.Verdict> verdicts = pages.stream().map(page -> protection.check(message(page), effort)).toList();
@@ -125,6 +136,11 @@ class BookSpeedTest {
             entries.add(WordEntry.parse(before + word(random, 5 + random.nextInt(5)) + after));
         }
         return BlockedWords.of(entries);
+    }
+
+    private static BlockedWords entries(int size, UnaryOperator<String> line) {
+        Random random = new Random(5);
+        return BlockedWords.of(IntStream.range(0, size).mapToObj(i -> WordEntry.parse(line.apply(word(random, 5)))).toList());
     }
 
     private static String word(Random random, int length) {

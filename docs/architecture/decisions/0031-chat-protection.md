@@ -65,9 +65,13 @@ nobody makes a rule stricter without seeing whom it hits.
 **Checking has a budget.** Signs, books and commands are checked on the main
 thread, and a book has a hundred pages. Everything somebody writes at once
 shares one `Effort`, counted in characters looked at: about 20 ms, several
-times what a full book needs. What is over it goes through without being
-compared with the word list - a text made to be expensive must not be worse
-than one that is not checked. Within it, each different word is looked up
+times what a full book needs. That count is the same on every machine, but it
+does not know what looking at a character costs - a class with 300 characters
+in an owner's expression is 300 comparisons. So there is a second limit, 50 ms
+on the clock, looked at every 2,000 characters, also inside a word and inside
+an expression. What is over either goes through without being compared with
+the word list - a text made to be expensive must not be worse than one that
+is not checked. Within it, each different word is looked up
 once, and entries with `*` are found with one pass over the word (a trie with
 fallbacks, as in Aho-Corasick), whether there are ten or two thousand.
 
@@ -79,7 +83,8 @@ grows with the square of the length, because the usual slow expression reads
 the text again from every position, and stopping skips only that message:
 otherwise one long, harmless message would switch off a rule for everybody.
 Only an expression that fails several times with texts of up to 32
-characters - which takes an exploding one - is switched off until the next
+characters (by the count, not by the clock: a server that stood still for a
+moment is not its fault) - which takes an exploding one - is switched off until the next
 reload, and staff are told at once. A `.*` at the beginning or end is left
 out: a match may be anywhere, so it changes nothing but the time.
 

@@ -92,6 +92,9 @@ final class WordIndex {
             if (WordPattern.sameWord(candidate.form(), word)) {
                 return candidate.entry();
             }
+            if (effort.exhausted()) {
+                return null;
+            }
         }
         if (!withWildcards || wild.isEmpty()) {
             return null;
@@ -106,6 +109,10 @@ final class WordIndex {
         TreeSet<Item> found = new TreeSet<>(BY_RANK);
         effort.spend(word.length());
         for (Item candidate : whole.getOrDefault(WordPattern.squeezed(word), List.of())) {
+            effort.spend(candidate.form().length());
+            if (effort.exhausted()) {
+                break;
+            }
             if (WordPattern.sameWord(candidate.form(), word)) {
                 found.add(candidate);
             }
@@ -135,9 +142,13 @@ final class WordIndex {
         literals.find(word, (literal, end) -> {
             Wild candidate = wild.get(literal);
             effort.spend(candidate.simple() ? 1 : word.length());
+            if (effort.exhausted()) {
+                return false;
+            }
             if (candidate.matches(word, end)) {
                 found.item(candidate.item());
             }
+            return true;
         });
     }
 
@@ -150,6 +161,9 @@ final class WordIndex {
     WordEntry masked(String word, Effort effort) {
         for (Item candidate : wholeByLength.getOrDefault(word.length(), List.of())) {
             effort.spend(2);
+            if (effort.exhausted()) {
+                return null;
+            }
             if (sameExceptMasks(candidate.form(), word, 0)) {
                 return candidate.entry();
             }
@@ -158,6 +172,9 @@ final class WordIndex {
         for (int start = 0; start < word.length(); start++) {
             for (Wild candidate : wildByLetter.getOrDefault(word.charAt(start), List.of())) {
                 effort.spend(2);
+                if (effort.exhausted()) {
+                    return first == null ? null : first.entry();
+                }
                 int end = start + candidate.literal().length();
                 boolean fits = end <= word.length() && (!candidate.atStart() || start == 0) && (!candidate.atEnd() || end == word.length());
                 if (fits && !isMask(word.charAt(end - 1)) && sameExceptMasks(candidate.literal(), word, start)

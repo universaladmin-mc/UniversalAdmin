@@ -2,6 +2,7 @@ package dev.universaladmin.modules.chat.protection.detect;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.LongSupplier;
 
 /**
  * What one check of the word list may still cost, and what it already knows.
@@ -11,14 +12,30 @@ import java.util.Map;
  * no reason to stop the server.
  *
  * <p>Counted in characters looked at. An ordinary message needs a few
- * thousand, a book filled to the last page about a million. For one thread.
+ * thousand, a book filled to the last page about a million. What looking at
+ * one costs is up to the owner's list, though - a regular expression may
+ * compare it with hundreds of others - so there is a time limit as well. The
+ * clock starts with the first {@value #STEPS} characters: an ordinary message
+ * is done before it matters, however slow a server is that just started.
+ *
+ * <p>For one thread.
  */
 public final class Effort {
 
     /** About 20 ms on an ordinary computer. */
     static final int LIMIT = 2_000_000;
 
+    /** One tick. */
+    static final long NANOS = 50_000_000;
+    /** After so many characters it looks at the clock again. */
+    static final int STEPS = 2_000;
+
+    private final LongSupplier clock;
     private int left;
+    private int sinceClock;
+    private boolean started;
+    private long startedAt;
+    private boolean outOfTime;
     private BlockedWords list;
     private final Map<String, String> plain = new HashMap<>();
     private final Map<String, String> disguised = new HashMap<>();
@@ -28,19 +45,33 @@ public final class Effort {
     }
 
     Effort(int limit) {
+        this(limit, System::nanoTime);
+    }
+
+    Effort(int limit, LongSupplier clock) {
         this.left = limit;
+        this.clock = clock;
     }
 
     void spend(int characters) {
         left -= characters;
+        sinceClock += characters;
+        if (sinceClock >= STEPS) {
+            sinceClock = 0;
+            long now = clock.getAsLong();
+            startedAt = started ? startedAt : now;
+            started = true;
+            outOfTime |= now - startedAt > NANOS;
+        }
     }
 
-    int left() {
-        return Math.max(0, left);
-    }
-
+    /** Whether nothing more is looked at, because either is used up. */
     boolean exhausted() {
-        return left <= 0;
+        return left <= 0 || outOfTime;
+    }
+
+    boolean outOfTime() {
+        return outOfTime;
     }
 
     /** The entries found for words as typed, by word; an empty one for "none". Books repeat themselves, and so do spammers. */

@@ -60,10 +60,10 @@ form), with `/admin settings` or in `config.yml`.
 | **Capital letters** | At least 70 % capital letters in a message with 10 or more letters. Names of online players do not count | Lower case |
 
 Ordinary sentences are left alone: "ok.dann bis gleich", "3.5 hearts",
-"1.21.11" and "e.g. this" are no addresses, and `ass` on the word list does
-not match "class". In doubt a message is sent. That also means that some
-adverts get through: `example.fun` alone may be somebody who forgot a space,
-"join example.fun" is not. Names at hosts where every address is somebody's
+"1.21.11", "e.g. this", "where are you from.uk?" and "at 100.64.200.70" are
+no addresses, and `ass` on the word list does not match "class". In doubt a
+message is sent. That also means that some adverts get through:
+`example.fun` may be somebody who forgot a space, "join example.fun" is not. Names at hosts where every address is somebody's
 server (`example.aternos.me`, `example.minehut.gg`) always count.
 
 **What happens to the message** (`reaction`):
@@ -141,9 +141,9 @@ named in the log.
 
 **A regular expression may match anywhere**, so `regex:free nitro` is enough;
 `.*` before and after it is left out, and stars only cover "free nitro".
-Checking cannot hold up the server, however long the list and the text: a
-message, or the rest of a book, that would take too long is sent without
-being compared any further. An expression that already takes too long for a
+Checking cannot hold up the server, however long the list and the text: what
+is left of a message or a book after about 50 ms is sent without being
+compared with the list. An expression that already takes too long for a
 few short messages is switched off until the next reload; staff with
 `universaladmin.chat.protection.notify` and the log are told at once.
 

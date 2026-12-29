@@ -271,10 +271,14 @@ class ChatProtectionTest {
             assertEquals(List.of(ProtectionRule.WORDS), found("you " + word + " there"), word);
         }
         for (String address : List.of("example.com", "example . com", "example (dot) com", "example(dot)com", "http://example.unknownending",
-                "www.example.unknownending", "85.214.132.117", "discord.gg/abcdef")) {
+                "www.example.unknownending", "85.214.132.117:25565", "discord.gg/abcdef")) {
             assertEquals(List.of(ProtectionRule.ADVERTISING), found("look at " + address), address);
         }
-        for (String harmless : List.of("ok.dann bis gleich", "3.5 hearts", "1.21.11", "e.g. this", "a badwords collection")) {
+        for (String address : List.of("85.214.132.117", "join 85.214.132.117", "example.uk", "join example.uk", "join example.fun")) {
+            assertEquals(List.of(ProtectionRule.ADVERTISING), found(address), address);
+        }
+        for (String harmless : List.of("ok.dann bis gleich", "3.5 hearts", "1.21.11", "e.g. this", "a badwords collection",
+                "das tat weh.au", "where are you from.uk?", "at 100.64.200.70")) {
             assertEquals(List.of(), found(harmless), harmless);
         }
     }
