@@ -449,6 +449,8 @@ moderation:
       kick: "\n<gray>Kick #{0}"
       mute: "\n<gray>Mute #{0}"
       warn: "\n<gray>Warning #{0}"
+      # Behind a warning somebody was offline for, see moderation.notice.
+      warn-offline: " <gray>(warning #{0})"
   gui:
     action:
       success: "<green>Done."

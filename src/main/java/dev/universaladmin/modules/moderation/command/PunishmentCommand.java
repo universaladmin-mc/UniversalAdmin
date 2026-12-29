@@ -12,16 +12,19 @@ import dev.universaladmin.modules.moderation.ModerationFormat;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.RecentNumbers;
+import dev.universaladmin.modules.moderation.WarningNotices;
 import dev.universaladmin.modules.moderation.gui.PunishmentDetailPage;
 import dev.universaladmin.modules.moderation.punishmentnotes.AddPunishmentNoteAction;
 import dev.universaladmin.modules.moderation.punishmentnotes.NoteText;
 import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNote;
 import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNoteRepository;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplate;
+import dev.universaladmin.notice.NoticeReceipt;
 import dev.universaladmin.permission.PermissionNode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.CompletableFuture;
@@ -155,13 +158,16 @@ public final class PunishmentCommand extends BaseAdminCommand {
                 failed(invocation, punishment.id(), error);
                 return;
             }
-            facts(invocation, punishment);
-            if (list != null) {
-                notes(invocation, list);
-            }
-            if (invocation.player().isPresent()) {
-                buttons(invocation, punishment);
-            }
+            // Whether a warning was seen is an extra: without it, the rest is still worth reading.
+            WarningNotices.receipts(deps.services(), List.of(punishment)).exceptionally(unread -> Map.of()).thenAccept(receipts -> {
+                facts(invocation, punishment, receipts.get(punishment.id()));
+                if (list != null) {
+                    notes(invocation, list);
+                }
+                if (invocation.player().isPresent()) {
+                    buttons(invocation, punishment);
+                }
+            });
         });
     }
 
@@ -171,11 +177,13 @@ public final class PunishmentCommand extends BaseAdminCommand {
                 && !punishment.targetId().equals(invocation.actor().playerId());
     }
 
-    private void facts(CommandInvocation invocation, Punishment punishment) {
+    /** @param receipt whether the player has seen the warning, {@code null} if that is not known */
+    private void facts(CommandInvocation invocation, Punishment punishment, NoticeReceipt receipt) {
         MessageService messages = invocation.messages();
+        String seen = WarningNotices.describe(receipt, punishment, "commands.history.seen", messages, deps.settings());
         invocation.line("moderation.punishment.header", ModerationFormat.typeName(punishment, messages), Long.toString(punishment.id()),
                 ModerationFormat.targetName(punishment, invocation.hasPermission(ModerationPermissions.ADDRESSES), messages),
-                MessageService.markup(ModerationCommands.status(messages, punishment)));
+                MessageService.markup(ModerationCommands.status(messages, punishment) + (seen.isEmpty() ? "" : " " + seen)));
         invocation.line("moderation.punishment.reason", punishment.reason() == null || punishment.reason().isBlank()
                 ? messages.get(MessageKey.of("common.none")) : punishment.reason());
         invocation.line("moderation.punishment.by", punishment.actorName() == null ? "CONSOLE" : punishment.actorName(),

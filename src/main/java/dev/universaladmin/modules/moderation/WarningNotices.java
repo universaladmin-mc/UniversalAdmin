@@ -75,9 +75,10 @@ public final class WarningNotices implements ActionEventListener, NoticeSource {
     }
 
     private UnaryOperator<String> text(Punishment warning) {
-        return ago -> warning.reason() == null || warning.reason().isBlank()
+        return ago -> (warning.reason() == null || warning.reason().isBlank()
                 ? messages.get(MessageKey.of("moderation.notice.warned-no-reason"), ago)
-                : messages.get(MessageKey.of("moderation.notice.warned"), ago, warning.reason());
+                : messages.get(MessageKey.of("moderation.notice.warned"), ago, warning.reason()))
+                + messages.get(MessageKey.of("moderation.enforcement.number.warn-offline"), Long.toString(warning.id()));
     }
 
     /** Whether their players have seen the warnings among {@code punishments}; nothing for one from before that was written down. */

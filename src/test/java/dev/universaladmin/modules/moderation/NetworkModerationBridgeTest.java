@@ -18,6 +18,7 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.Source;
 import dev.universaladmin.audit.AuditService;
+import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.modules.moderation.action.Lifting;
@@ -26,6 +27,7 @@ import dev.universaladmin.modules.moderation.action.UnfreezeAction;
 import dev.universaladmin.modules.moderation.action.UnfreezeInput;
 import dev.universaladmin.network.NetworkMessage;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.notification.DefaultStaffAlerts;
 import dev.universaladmin.scheduler.ImmediateScheduler;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Instant;
@@ -84,7 +86,7 @@ class NetworkModerationBridgeTest {
                 .execute(admin, new UnfreezeInput(steve, 4)).join();
         NetworkModerationBridge bridge = new NetworkModerationBridge(network, punishments,
                 new PunishmentEnforcer(messages, settings, network, frozen),
-                new StaffPunishmentNotifier(messages, settings, new ImmediateScheduler()), new ImmediateScheduler());
+                new StaffPunishmentNotifier(messages, settings, new ImmediateScheduler(), new DefaultStaffAlerts(new ServiceRegistry())), new ImmediateScheduler());
         bridge.onActionEvent(new ActionEvent.Executed<>(id, admin, null, (ActionResult.Success<List<Punishment>>) lifted));
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, String>> sent = ArgumentCaptor.forClass(Map.class);

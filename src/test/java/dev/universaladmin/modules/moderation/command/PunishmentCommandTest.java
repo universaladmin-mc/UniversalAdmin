@@ -45,6 +45,8 @@ import dev.universaladmin.modules.moderation.punishmentnotes.AddPunishmentNoteAc
 import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNote;
 import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNotesMigration;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplateService;
+import dev.universaladmin.notice.NoticeReceipt;
+import dev.universaladmin.notice.PlayerNotices;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.scheduler.ImmediateScheduler;
 import dev.universaladmin.settings.SettingsService;
@@ -59,6 +61,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -204,6 +207,20 @@ class PunishmentCommandTest {
 
         assertEquals(List.of("Bann #1 - Steve [aktiv]", "Grund: X-ray", "Von: Admin, " + today, "Notizen:", "- Mod, " + today + ": Clip"),
                 run(console(), "1"));
+    }
+
+    /** The player asks about "warning 1", and whether they ever saw it is the first question. */
+    @Test
+    void saysWhetherAWarningWasSeen() {
+        Punishment warning = punishments.issue(PunishmentType.WARN, STEVE, "Steve", null, null, "Admin", "Spam", null).join();
+        PlayerNotices waiting = mock(PlayerNotices.class);
+        dependencies.services().register(PlayerNotices.class, waiting);
+        when(waiting.receipts("warning", List.of(warning.id())))
+                .thenReturn(CompletableFuture.completedFuture(Map.of(warning.id(), new NoticeReceipt(null, null))))
+                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("database away")));
+
+        assertEquals("Warning #1 - Steve [active] [not seen yet]", run("1").getFirst());
+        assertEquals("Warning #1 - Steve [active]", run("1").getFirst(), "the rest is still worth reading");
     }
 
     private ConsoleCommandSender console() {

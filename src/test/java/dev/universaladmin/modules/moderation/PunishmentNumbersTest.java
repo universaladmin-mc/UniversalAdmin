@@ -13,12 +13,14 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.action.Source;
+import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.modules.moderation.action.ModerationActionIds;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.notification.DefaultStaffAlerts;
 import dev.universaladmin.scheduler.ImmediateScheduler;
 import dev.universaladmin.settings.SettingsService;
 import java.util.ArrayList;
@@ -149,7 +151,7 @@ class PunishmentNumbersTest {
         when(settings.get(ModerationSettings.NOTIFY_STAFF)).thenReturn(true);
         List<Component> seen = new ArrayList<>();
         Mockito.doAnswer(sent -> seen.add(sent.getArgument(0))).when(helper).sendMessage(any(Component.class));
-        StaffPunishmentNotifier notifier = new StaffPunishmentNotifier(messages, settings, new ImmediateScheduler());
+        StaffPunishmentNotifier notifier = new StaffPunishmentNotifier(messages, settings, new ImmediateScheduler(), new DefaultStaffAlerts(new ServiceRegistry()));
         try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
             bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(helper));
             notifier.announce(ModerationActionIds.BAN, punishment(PunishmentType.BAN, 77), false, "Admin", null, null);
@@ -196,7 +198,7 @@ class PunishmentNumbersTest {
         Mockito.doAnswer(sent -> seen.add(sent.getArgument(0))).when(reader).sendMessage(any(Component.class));
         try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
             bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(reader));
-            new StaffPunishmentNotifier(messages, settings, new ImmediateScheduler())
+            new StaffPunishmentNotifier(messages, settings, new ImmediateScheduler(), new DefaultStaffAlerts(new ServiceRegistry()))
                     .announce(action, punishment, othersInForce, "Admin", null, null);
         }
         return seen.stream().map(PunishmentNumbersTest::plain).toList();

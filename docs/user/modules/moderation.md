@@ -192,7 +192,7 @@ A warning - from the menu, a command, a [template](#punishment-templates),
 Discord, the chat protection or another server - waits for a player who is
 offline. When they are back they read
 
-> You were warned 2 days ago: spam [Understood]
+> You were warned 2 days ago: spam (warning #1234) [Understood]
 
 Several of them, and [what came of their reports](reports.md#for-players),
 are one message.
@@ -212,10 +212,10 @@ are one message.
   for itself, and what one does not tell waits for the others.
 - As in the message to a player who is online, the staff member is not named.
 
-**Staff see whether it was read:** the detail page of a warning and
-`/history` say "not seen yet", when the player saw it, or when they confirmed
-it. That is kept for a year; older warnings, and those from before 2.5, say
-nothing about it.
+**Staff see whether it was read:** the detail page of a warning, `/history` and
+`/admin punishment <number>` say "not seen yet", when the player saw it, or when
+they confirmed it. That is kept for a year; older warnings, and those from
+before 2.5, say nothing about it.
 
 ## Commands
 

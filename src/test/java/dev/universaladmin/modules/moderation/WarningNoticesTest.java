@@ -122,8 +122,8 @@ class WarningNoticesTest {
         Punishment without = warn(null);
         Map<Long, UnaryOperator<String>> texts = warnings.texts(mia, List.of(warning.id(), without.id())).join();
 
-        assertEquals("<yellow>You were warned 2 days ago:</yellow> <white>spam \\<red>", texts.get(warning.id()).apply("2 days ago"));
-        assertEquals("<yellow>You were warned 2 days ago.", texts.get(without.id()).apply("2 days ago"));
+        assertEquals("<yellow>You were warned 2 days ago:</yellow> <white>spam \\<red> <gray>(warning #" + warning.id() + ")", texts.get(warning.id()).apply("2 days ago"));
+        assertEquals("<yellow>You were warned 2 days ago. <gray>(warning #" + without.id() + ")", texts.get(without.id()).apply("2 days ago"));
     }
 
     @Test
