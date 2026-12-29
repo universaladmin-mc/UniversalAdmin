@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -256,6 +257,32 @@ class DoctorServiceTest {
         impatient.examine();
         assertEquals(3, log.size(), "whatever still hangs once the database answers has another reason");
         assertNotNull(log.getLast().getThrown());
+    }
+
+    /** Staff who have just joined and the one who typed the command wait for the same run - for one of them its time is up first. */
+    @Test
+    void aCheckThatRanOutOfTimeForSomebodyElseHasNotFailed() throws Exception {
+        silent = true;
+        CompletableFuture<Thread> running = new CompletableFuture<>();
+        check("network", () -> {
+            running.complete(Thread.currentThread());
+            return new CompletableFuture<List<HealthResult>>().get(); // ends when it is interrupted, as our own do
+        });
+        CompletableFuture<DoctorReport> first = CompletableFuture.supplyAsync(impatient::examine);
+        Thread network = running.join();
+        Thread.sleep(LIMIT.dividedBy(2));
+        check("before", () -> {
+            network.join(); // the second one gets to it when the first one has interrupted it
+            return List.of(HealthResult.ok("fine"));
+        });
+        Collections.reverse(checks);
+
+        DoctorReport second = impatient.examine();
+
+        assertEquals(List.of("network doctor.no-answer"), summary(first.join()));
+        assertEquals(List.of("network doctor.no-answer", "before fine"), summary(second));
+        assertEquals(1, log.size());
+        assertNull(log.getFirst().getThrown());
     }
 
     @Test

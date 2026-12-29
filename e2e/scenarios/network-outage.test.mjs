@@ -55,7 +55,9 @@ network('network-outage', ({ lobby, survival, scenario }) => {
     const guest = await lobby.join('FailGuest')
     const log = lobby.log.length
     await withoutDatabase([lobby], async () => {
-      // The doctor asks before the first one has given up waiting for a connection.
+      // Before the first one has given up waiting for a connection, but not with one that was in use a moment ago: the pool
+      // hands that out without a look, and the doctor knows at once that it is dead.
+      await sleep(1_000)
       mod.say('/admin doctor')
       await until(() => said(lobby, 'Doctor: ', log).length, { timeout: 30_000, message: 'the doctor to have looked' })
       await until(() => said(lobby, AWAY, log).length, { timeout: 30_000, message: 'the log to say that the database is away' })

@@ -46,13 +46,12 @@ public final class Transactions {
         });
     }
 
+    /** If the connection is lost this fails as well, and only with "Connection is closed": the reason is {@code cause}. */
     private static void rollback(Connection connection, Exception cause) {
         try {
             connection.rollback();
         } catch (SQLException e) {
-            StorageException rollbackFailure = new StorageException("Failed to roll back transaction", e);
-            rollbackFailure.addSuppressed(cause);
-            throw rollbackFailure;
+            cause.addSuppressed(e);
         }
     }
 

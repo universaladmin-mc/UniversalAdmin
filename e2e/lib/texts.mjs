@@ -8,7 +8,8 @@ import { parse } from 'yaml'
 
 const languages = new Map()
 
-function language (locale) {
+/** The texts of one language by their keys, as they are in the file. */
+export function textsOf (locale) {
   if (languages.size === 0) {
     const folder = process.env.E2E_LANG_DIR
     for (const file of readdirSync(folder).filter(name => name.endsWith('.yml'))) {
@@ -43,7 +44,7 @@ export const ANY = Symbol('any')
 /** The texts of one language: texts('de_DE')('gui.close'). */
 export function texts (locale) {
   return (key, ...args) => {
-    const template = language(locale)?.get(key)
+    const template = textsOf(locale)?.get(key)
     if (template === undefined) throw new Error(`There is no text ${key} in ${locale}.yml`)
     const text = plain(chosen(template, args))
     return new Text(`${key}${args.length ? ` (${args.map(String).join(', ')})` : ''} "${text}"`, toPattern(text, args))
@@ -56,8 +57,8 @@ export function texts (locale) {
  * also names of settings and commands.
  */
 export function foreignTo (locale, other) {
-  const own = new Set(language(locale).values().map(plain))
-  const foreign = new Set(language(other).values().map(plain).filter(text => /^\P{Ll}| /u.test(text) && /\p{L}{3}/u.test(text) && !text.includes('{') && !own.has(text)))
+  const own = new Set(textsOf(locale).values().map(plain))
+  const foreign = new Set(textsOf(other).values().map(plain).filter(text => /^\P{Ll}| /u.test(text) && /\p{L}{3}/u.test(text) && !text.includes('{') && !own.has(text)))
   return text => foreign.has(text)
 }
 

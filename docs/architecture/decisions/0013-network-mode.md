@@ -26,6 +26,12 @@ for servers to tell each other about events (a ban, a staff chat message,
   a dedupe set so rows committed out of order are not lost. Old rows are
   pruned. No extra infrastructure (Redis, a message broker) and no proxy
   plugin are required.
+- **A server reports its whole state, one report at a time** (since 2.6.0;
+  before, joins and quits were writes of their own that could overtake each
+  other and the heartbeat). Each report says everybody who is there; what
+  changes while one is being written goes into the next. A server only
+  removes its own rows and takes a player from another server unless they
+  joined there later, in database time.
 - **The proxy is used only for what only it can do** - moving a player to
   another server, removing a player from the whole network, and listing
   servers and players without UniversalAdmin - through the standard

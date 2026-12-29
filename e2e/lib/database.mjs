@@ -143,6 +143,14 @@ export class DatabaseServer {
  */
 export class DatabaseLine {
   #connections = new Set()
+  #opened = 0
+
+  /**
+   * Set before the server starts: its connections are not equally fast, the second takes this many milliseconds longer
+   * for every message, the third twice as long and so on, up to the fourth. So whatever the server hands in at the same
+   * time reaches the database in another order.
+   */
+  uneven = 0
 
   constructor (server) { this.server = server }
 
@@ -158,7 +166,9 @@ export class DatabaseLine {
           this.#connections.delete(connection)
         })
       }
-      near.pipe(far)
+      const slower = this.uneven * (this.#opened++ % 4)
+      if (slower) near.on('data', data => setTimeout(() => far.write(data), slower))
+      else near.pipe(far)
       far.pipe(near)
     })
     await new Promise((resolve, reject) => {

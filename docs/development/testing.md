@@ -118,6 +118,14 @@ npm --prefix e2e test -- vanish staff-mode
 npm --prefix e2e test -- "temporary ban"
 ```
 
+Without playing anything, in a few seconds: whether every name in `e2e/` is
+defined, every import exported and every text asked for in the language file.
+The CI does this first.
+
+```bash
+npm --prefix e2e run check
+```
+
 | Variable | Default | Meaning |
 |---|---|---|
 | `E2E_MINECRAFT_VERSION` | `1.21.11` | Version of the Paper server. If no client speaks it yet, ViaVersion and ViaBackwards on the server translate for the newest one |

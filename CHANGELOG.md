@@ -41,10 +41,16 @@ dated, versioned section below it (see
   [When the database stops answering](docs/user/database.md#when-the-database-stops-answering).
 - `/admin doctor` during an outage writes one line to the log for each run
   instead of a stack trace for each check.
+- What an outage cuts off in the middle of writing belongs to those two lines as
+  well, instead of a stack trace about "Connection is closed".
 - "The database answers again, after ... seconds" counts from the first attempt
   that failed, not from the moment it gave up.
 - The proxy plugins say why they cannot log in to the database, for example
   that the password is wrong, instead of "Connection is not available".
+- Network: whoever reconnects or changes servers is there for the other servers.
+  For up to five seconds they could be "no longer online", so that `/kick` or
+  `/admin tp` did not find them. The same way somebody who had left could still
+  be listed.
 - If the server died at the end of a download, the next start could put the temporary
   file, `update-<number>.jar.tmp`, in the place of the old jar. One start later the
   plugin was gone, because the server loads no files with that name. Downloads are
