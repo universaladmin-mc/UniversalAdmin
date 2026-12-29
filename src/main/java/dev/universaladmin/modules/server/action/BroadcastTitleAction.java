@@ -7,6 +7,7 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.player.Whereabouts;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
@@ -44,7 +45,7 @@ public final class BroadcastTitleAction implements Action<BroadcastTitleInput, V
                     ? Component.empty() : ComponentMessages.render(input.subtitle());
             notifications.broadcastTitle(title, subtitle, FADE_IN, STAY, FADE_OUT);
             future.complete(ActionResult.success(null, MessageKey.of("server.result.title"),
-                    Integer.toString(Bukkit.getOnlinePlayers().size())));
+                    Integer.toString(Whereabouts.seen(context, Bukkit.getOnlinePlayers()))));
         });
         return future;
     }

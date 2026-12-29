@@ -1,5 +1,6 @@
 package dev.universaladmin.player;
 
+import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.network.NetworkPlayer;
@@ -36,6 +37,12 @@ public final class Whereabouts {
     public static int seen(CommandSender viewer, Collection<? extends Player> players) {
         return viewer instanceof Player player
                 ? (int) players.stream().filter(online -> online.equals(player) || player.canSee(online)).count() : players.size();
+    }
+
+    /** The same for whoever runs an action, for example the one a broadcast reports its number to. */
+    public static int seen(ActionContext context, Collection<? extends Player> players) {
+        Player actor = context.actor().playerId() == null ? null : Bukkit.getPlayer(context.actor().playerId());
+        return actor == null ? players.size() : seen(actor, players);
     }
 
     /** {@code player} on another server of the network. */
