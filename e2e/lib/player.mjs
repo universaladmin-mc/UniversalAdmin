@@ -1,8 +1,9 @@
 // A Minecraft client: everything a scenario needs to act and to see what a real player would see.
 
 import mineflayer from 'mineflayer'
+import nbt from 'prismarine-nbt'
 import { plainText } from './component.mjs'
-import { Form, Menu, windowClick } from './menu.mjs'
+import { Form, Menu, sendClickAction, windowClick } from './menu.mjs'
 import { appearsIn } from './texts.mjs'
 import { until } from './wait.mjs'
 
@@ -14,7 +15,7 @@ export class Player {
     this.language = language
     /**
      * Everything shown to the player: {position: 'chat' | 'system' | 'actionbar' | 'title' | 'subtitle', text}, and in
-     * the chat also `commands`, what a click on its buttons runs.
+     * the chat also `commands`, what a click on its buttons runs, and `callbacks`, the buttons only the server knows.
      */
     this.messages = []
     this.menu = new Menu(this)
@@ -43,7 +44,7 @@ export class Player {
       // A message the server changed comes with the original its writer signed; the game shows the changed one.
       if (position === 'game_info') return
       const shown = message.unsigned ?? message
-      this.messages.push({ position, text: shown.toString(), commands: commandsIn(shown.json) })
+      this.messages.push({ position, text: shown.toString(), commands: commandsIn(shown.json), callbacks: callbacksIn(shown.json) })
     })
     const client = bot._client
     this.menu.listen(client)
@@ -101,6 +102,15 @@ export class Player {
   async offered (expected, { since = this.messages.length, timeout } = {}) {
     await this.sees(expected, { since, timeout })
     return this.messages.slice(since).find(message => message.commands && appearsIn(expected, message.text)).commands
+  }
+
+  /** Waits like sees(), and clicks the button of that message that runs no command, such as [Undo]. */
+  async press (expected, { since = this.messages.length, timeout } = {}) {
+    await this.sees(expected, { since, timeout })
+    const [button] = this.messages.slice(since).find(message => message.callbacks?.length && appearsIn(expected, message.text)).callbacks
+    // The library shows the button's number as a UUID; the server reads it as the four numbers it sent.
+    const id = button.payload.id.replaceAll('-', '').match(/.{8}/g).map(part => Number.parseInt(part, 16) | 0)
+    sendClickAction(this.bot._client, button.id, { id: nbt.intArray(id) })
   }
 
   /** The current end of the messages, to look only at later ones with sees() and saw(). */
@@ -258,8 +268,17 @@ export class Player {
 }
 
 function commandsIn (component) {
-  if (Array.isArray(component)) return component.flatMap(commandsIn)
+  return clicksIn(component).filter(click => click.action === 'run_command').map(click => click.command ?? click.value)
+}
+
+function callbacksIn (component) {
+  return clicksIn(component).filter(click => click.action === 'custom')
+}
+
+/** What the buttons of a message do, from left to right. */
+function clicksIn (component) {
+  if (Array.isArray(component)) return component.flatMap(clicksIn)
   if (!component || typeof component !== 'object') return []
   const click = component.click_event ?? component.clickEvent
-  return [...(click?.action === 'run_command' ? [click.command ?? click.value] : []), ...commandsIn(component.extra)]
+  return [...(click ? [click] : []), ...clicksIn(component.extra)]
 }

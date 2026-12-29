@@ -3354,7 +3354,6 @@ schedule:
     about-created: "<gray>Angelegt von <white>{0}</white>, {1}"
     about-server: "<gray>Läuft auf: <white>{0}"
     about-all-servers: "<gray>Läuft auf: <white>allen Servern"
-    # MySQL ohne Netzwerkmodus; auf der Seite einer Aufgabe und in ihrem Formular.
     about-not-yours-1: "<red>Für mehr als die eigenen Aufgaben dieses Servers"
     about-not-yours-2: "<red>brauchst du <white>{0}"
     run: "<green>Jetzt ausführen"
@@ -3388,6 +3387,7 @@ schedule:
     plan-current: "<green>Jetzt: {0}"
     name-unknown: "<yellow>Dieser Server kennt seinen eigenen Namen noch nicht: Es muss einmal ein Spieler beitreten, oder setze <white>network.server-name</white>."
     unknown: "<gray>Das Modul oder die Erweiterung dafür ist ausgeschaltet oder weg. Die Aufgabe wartet, bis sie wieder da ist."
+    # MySQL ohne Netzwerkmodus; auf der Seite einer Aufgabe und in ihrem Formular.
     shared: "<yellow>Alle Server mit dieser Datenbank führen diese Aufgabe aus. Nur auf einem Server? Schalte den Netzwerkmodus ein."
     switch: "<white>Diese Aufgabe"
     info-last-failed: "<gold>Letzte Läufe: <red>der letzte schlug fehl"

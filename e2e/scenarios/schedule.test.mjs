@@ -117,6 +117,34 @@ suite('schedule', { config: { 'schedule.console-commands': true, 'ranks.rights-v
     await server.command('admin server cancel', t('server.action.nothing-pending'))
   })
 
+  scenario('the page of a task keeps its buttons: what cannot be done says why, and switching off is taken back from the chat', async () => {
+    const admin = await server.join('PageAdmin', { op: true })
+    await plan(admin, ANNOUNCEMENT, { task_name: 'Page news', texts: 'hello' }, AT_FOUR)
+    await admin.open('/admin schedule', t('schedule.gui.title'))
+    await admin.menu.open(t('schedule.gui.entry-on', 'Page news'), t('schedule.gui.task-title', 'Page news'))
+    const works = await admin.menu.find(t('schedule.gui.skip'))
+
+    const switchedOff = admin.now()
+    await admin.menu.click(switched('on'))
+    await admin.menu.find(switched('off'))
+    const useless = await admin.menu.find(t('schedule.gui.skip'))
+    assert.equal(useless.slot, works.slot)
+    assert.notEqual(useless.type, works.type)
+    assert.ok(useless.lore.some(line => appearsIn(t('schedule.gui.state-off'), line)), useless.lore.join(' | '))
+
+    await admin.press(t('schedule.done.disabled', 'Page news'), { since: switchedOff })
+    await admin.sees(t('schedule.done.enabled', 'Page news'), { since: switchedOff })
+    await admin.open('/admin schedule', t('schedule.gui.title'))
+    await admin.menu.open(t('schedule.gui.entry-on', 'Page news'), t('schedule.gui.task-title', 'Page news'))
+
+    // A run that is left out does not come back: that is asked first.
+    await admin.menu.open(t('schedule.gui.skip'), t('schedule.gui.skip-title', 'Page news'))
+    const since = admin.now()
+    await admin.menu.click(t('schedule.gui.skip'))
+    await admin.sees(t('schedule.done.skipped', 'Page news', ANY, ANY), { since })
+    await admin.menu.shown(t('schedule.gui.task-title', 'Page news'))
+  })
+
   scenario('a moderator sees the tasks, an admin plans them - but no console commands', async () => {
     await server.query('e2e permission RankMod uarank.moderator true')
     await server.query('e2e permission RankAdmin uarank.admin true')
@@ -163,6 +191,11 @@ suite('schedule', { config: { 'schedule.console-commands': true, 'ranks.rights-v
     await player.sees(t('schedule.done.created', answers.task_name, ANY), { since })
   }
 })
+
+/** The switch on the page of a task: "This task: on". */
+function switched (state) {
+  return new RegExp(`^${t('schedule.gui.switch').pattern}: ${t(`gui.${state}`).pattern}$`)
+}
 
 /** The day and the minute of a moment on the clock of this machine, which is also the server's. */
 function day (moment) {

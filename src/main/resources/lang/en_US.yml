@@ -3357,7 +3357,6 @@ schedule:
     about-created: "<gray>Created by <white>{0}</white>, {1}"
     about-server: "<gray>Runs on: <white>{0}"
     about-all-servers: "<gray>Runs on: <white>every server"
-    # MySQL without network mode; on the page of a task and in its form.
     about-not-yours-1: "<red>To plan more than this server's own tasks,"
     about-not-yours-2: "<red>you need <white>{0}"
     run: "<green>Run now"
@@ -3391,6 +3390,7 @@ schedule:
     plan-current: "<green>Now: {0}"
     name-unknown: "<yellow>This server does not know its own name yet: a player has to join once, or set <white>network.server-name</white>."
     unknown: "<gray>The module or extension it belongs to is switched off or gone. The task waits until it is back."
+    # MySQL without network mode; on the page of a task and in its form.
     shared: "<yellow>Every server on this database runs this task. For one server only, switch on network mode."
     switch: "<white>This task"
     info-last-failed: "<gold>Last runs: <red>the last one failed"

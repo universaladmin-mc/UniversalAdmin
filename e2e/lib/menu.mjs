@@ -155,13 +155,17 @@ export class Form {
     const payload = { ...additions?.value }
     for (const input of this.inputs) payload[input.key] = answer(input, values[input.key])
     this.player.form = null
-    const client = this.player.bot._client
-    client.writeRaw(clickAction(client.version, id.value, nbt.comp(payload)))
+    sendClickAction(this.player.bot._client, id.value, payload)
   }
 
   toString () {
     return `Form "${this.title}" with ${this.inputs.map(input => `${input.key} (${input.type})`).join(', ') || 'no inputs'}`
   }
+}
+
+/** What the game sends for a button of a dialog, or for one in the chat that runs no command. */
+export function sendClickAction (client, id, payload) {
+  client.writeRaw(clickAction(client.version, id, nbt.comp(payload)))
 }
 
 /**
