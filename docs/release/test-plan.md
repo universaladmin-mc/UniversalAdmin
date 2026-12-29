@@ -342,6 +342,8 @@ settings, issue some bans, then upgrade):
       all] download; after a restart the new version runs.
 - [ ] `/admin` → Server → Updates shows the same, and the notice after joining
       leads to the list.
+- [ ] An official extension that switched itself off (e.g. UniversalAdmin TAB
+      with a TAB that is too old) is in the list, marked "switched off".
 
 ## 21. Import
 

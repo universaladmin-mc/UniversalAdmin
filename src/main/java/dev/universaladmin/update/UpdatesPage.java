@@ -23,6 +23,7 @@ import dev.universaladmin.settings.SettingsService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -37,8 +38,8 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
 
     public static final GuiPageId ID = GuiPageId.core("server.updates");
 
-    /** @param entry a plugin, {@code null} for the item that installs {@code all} */
-    record Row(UpdateEntry entry, List<UpdateEntry> all) {
+    /** @param entry a plugin of {@code list}, {@code null} for the item that installs everything in it */
+    record Row(UpdateEntry entry, UpdateList list) {
     }
 
     private final TaskScheduler scheduler;
@@ -67,9 +68,9 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
                 throw new IllegalStateException("Not allowed or failed: " + result);
             }
             UpdateList list = success.value();
-            List<Row> rows = new ArrayList<>(list.entries().stream().map(entry -> new Row(entry, null)).toList());
+            List<Row> rows = new ArrayList<>(list.entries().stream().map(entry -> new Row(entry, list)).toList());
             if (list.installable().size() > 1) {
-                rows.add(new Row(null, list.installable()));
+                rows.add(new Row(null, list));
             }
             return rows;
         });
@@ -78,7 +79,7 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
     @Override
     protected GuiItem render(Row row) {
         if (row.entry() == null) {
-            return GuiItem.of(Material.NETHER_STAR, text("update.gui.all", row.all().size()), List.of(text("update.gui.all-lore")));
+            return GuiItem.of(Material.NETHER_STAR, text("update.gui.all", row.list().installable().size()), List.of(text("update.gui.all-lore")));
         }
         UpdateEntry entry = row.entry();
         List<Component> lore = new ArrayList<>();
@@ -91,6 +92,12 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
         }
         if (entry.withCore()) {
             lore.add(text("update.gui.with-core"));
+        }
+        if (!entry.target().running()) {
+            lore.add(text("update.gui.switched-off"));
+        }
+        if (entry.target().isCore()) {
+            lore.addAll(stops(row.list().stopped()));
         }
         GuiGlass colour = switch (entry.status()) {
             case CURRENT -> {
@@ -122,6 +129,13 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
         return GuiItem.glass(colour, text("update.gui.name", entry.name()), lore);
     }
 
+    /** What the new UniversalAdmin would switch off, two lines each. */
+    private List<Component> stops(List<StoppedExtension> extensions) {
+        return extensions.stream().flatMap(extension -> Stream.of(
+                text("update.gui.stops", extension.name(), extension.installed()),
+                text("update.gui.stops-oldest", extension.oldest()))).toList();
+    }
+
     private List<Component> reason(UpdateEntry entry) {
         String plain = PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(entry.problem().text(messages)));
         return TextLines.wrap(plain).stream().<Component>map(line -> Component.text(line, NamedTextColor.GRAY)).toList();
@@ -136,7 +150,9 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
         Player viewer = context.viewer();
         UpdateEntry entry = row.entry();
         if (entry == null) {
-            confirm(viewer, null, row.all().stream().map(this::change).toList());
+            List<Component> changes = new ArrayList<>(row.list().installable().stream().map(this::change).toList());
+            changes.addAll(stops(row.list().stopped().stream().filter(extension -> !row.list().offersNewerOf(extension)).toList()));
+            confirm(viewer, null, changes);
         } else if (context.clickType() == GuiClickType.RIGHT) {
             if (hasNews(entry)) {
                 viewer.sendMessage(text("update.gui.notes", entry.name(), entry.newest(), entry.releaseNotes().orElseThrow()));
@@ -145,6 +161,9 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
             List<Component> changes = new ArrayList<>(List.of(change(entry)));
             if (entry.withCore()) {
                 changes.add(text("update.gui.with-core"));
+            }
+            if (entry.target().isCore()) {
+                changes.addAll(stops(row.list().stopped()));
             }
             confirm(viewer, entry.name(), changes);
         }

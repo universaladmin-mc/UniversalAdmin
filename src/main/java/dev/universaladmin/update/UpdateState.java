@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -80,6 +81,19 @@ public final class UpdateState {
     boolean fitsUniversalAdmin(UpdateTarget target, GitHubRelease release) {
         return target.isCore() || release.neededUniversalAdmin()
                 .map(needed -> SemanticVersion.isAtLeast(universalAdminAfterRestart(), needed)).orElse(true);
+    }
+
+    /**
+     * The extensions that run now and would not with {@code release} of
+     * UniversalAdmin, as far as it says so ({@link GitHubRelease#oldestExtension}).
+     * One whose newer version already waits for the restart is asked for that one.
+     */
+    List<StoppedExtension> stoppedBy(GitHubRelease release) {
+        return targets.all().stream().filter(UpdateTarget::running)
+                .flatMap(target -> OfficialExtensions.idOf(target.repository()).flatMap(release::oldestExtension)
+                        .filter(oldest -> SemanticVersion.isOlder(staged.getOrDefault(target.name(), target.currentVersion()), oldest))
+                        .map(oldest -> new StoppedExtension(target.name(), target.currentVersion(), oldest)).stream())
+                .toList();
     }
 
     private String universalAdminAfterRestart() {

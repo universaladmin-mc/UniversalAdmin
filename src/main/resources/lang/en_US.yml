@@ -3560,6 +3560,10 @@ update:
     unknown: "<red>●</red> <white>{0}</white> <gray>{1}</gray> <dark_gray>-</dark_gray> <red>could not be checked: {2}</red>"
     major: " <gold><bold>NEW MAJOR VERSION</bold> (read what is new first)</gold>"
     with-core: " <gray>- needs the new UniversalAdmin, which is installed with it</gray>"
+    switched-off: " <red>- switched off, the server log says why</red>"
+    # Below UniversalAdmin. {0}: an extension, {1}: its version, {2}: the oldest one that runs with the new UniversalAdmin
+    stops: "    <red>{0} {1} will not run with it, only {2} or newer</red>"
+    stops-both: "    <red>{0} {1} will not run with it: install both</red>"
   # What a player can click in the list ...
   button:
     notes: " <click:open_url:''{0}''><hover:show_text:''<gray>{0}''><aqua>[What is new]</aqua></hover></click>"
@@ -3607,6 +3611,9 @@ update:
     newest: "<gray>New: <yellow>{0}"
     major: "<gold>New major version: read what is new first"
     with-core: "<gray>Needs the new UniversalAdmin, which is installed with it"
+    switched-off: "<red>Switched off, the server log says why"
+    stops: "<red>{0} {1} will not run with it,"
+    stops-oldest: "<red>only {0} or newer"
     current: "<green>Up to date"
     waiting: "<aqua>Downloaded, in use after the next restart"
     blocked: "<red>Cannot be installed:"

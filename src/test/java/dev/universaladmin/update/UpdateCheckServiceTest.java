@@ -105,6 +105,36 @@ class UpdateCheckServiceTest {
         assertEquals(Map.of("UniversalAdmin", "2.0.0"), state.notDownloaded());
     }
 
+    @Test
+    void aUniversalAdminThatStopsAnExtensionWaitsForAStaffMember() {
+        core("2.0.0");
+        targets.add(new UpdateTarget("Tab", "universaladmin-mc/universaladmin-tab", "universaladmin-tab-", "2.1.0", Path.of("tab.jar")));
+        UpdateCheckService service = serviceWith(releaseWithMarker("v2.1.0", "needs-universaladmin-tab-2.2.0.txt"), settings());
+
+        service.checkNow();
+        assertEquals(List.of(), staged);
+        assertEquals(Map.of("UniversalAdmin", "2.1.0"), state.notDownloaded(), "staff hear about it");
+
+        targets.remove("Tab");
+        service.checkNow();
+        assertEquals(List.of("UniversalAdmin 2.1.0"), staged);
+    }
+
+    /** What is only recognized could still be somebody's own version. */
+    @Test
+    void anExtensionThatDidNotNameItsRepositoryIsNotDownloadedOnItsOwn() {
+        UpdateTargets withRecognized = new UpdateTargets(() -> List.of(new UpdateTarget("Tab", "universaladmin-mc/universaladmin-tab",
+                "universaladmin-tab-", "2.0.0", Path.of("tab.jar"), false, true)));
+        state = new UpdateState(withRecognized, Clock.systemUTC());
+        UpdateFinder finder = new UpdateFinder(scheduler, withRecognized, fixedRelease("v2.1.0"), state, Clock.systemUTC(), LOGGER);
+
+        new UpdateCheckService(settings(), scheduler, withRecognized, finder, state, stager, () -> notices++, LOGGER).checkNow();
+
+        assertEquals(List.of(), staged);
+        assertEquals(Map.of("Tab", "2.1.0"), state.notDownloaded());
+        assertEquals(1, notices);
+    }
+
     private static Function<String, GitHubReleaseClient> releaseWithMarker(String tagName, String marker) {
         return repository -> () -> new GitHubRelease(tagName, "https://example.com/" + tagName, false,
                 List.of(new ReleaseAsset("universaladmin-core-2.1.0.jar", "https://example.com/jar"),

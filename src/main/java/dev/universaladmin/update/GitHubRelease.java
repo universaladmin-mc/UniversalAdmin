@@ -2,6 +2,7 @@ package dev.universaladmin.update;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * The handful of fields this plugin actually reads from a GitHub Releases
@@ -26,6 +27,13 @@ public record GitHubRelease(String tagName, String htmlUrl, boolean prerelease, 
      * name is the message: known before anything is downloaded.
      */
     static final String NEEDS_UNIVERSALADMIN_PREFIX = "needs-universaladmin-";
+    /**
+     * The other way round, an asset of a UniversalAdmin release named
+     * {@code needs-universaladmin-tab-<version>.txt} says: older versions of
+     * this extension do not run with it. Only for the extensions of this
+     * project ({@link OfficialExtensions}).
+     */
+    private static final String NEEDS_PREFIX = "needs-";
     private static final String MARKER_SUFFIX = ".txt";
 
     public String version() {
@@ -53,7 +61,7 @@ public record GitHubRelease(String tagName, String htmlUrl, boolean prerelease, 
         if (SemanticVersion.sameMajor(version(), currentVersion)) {
             return true;
         }
-        return marker(AUTO_UPDATE_FROM_PREFIX).filter(oldest -> SemanticVersion.isAtLeast(currentVersion, oldest)).isPresent();
+        return markers(AUTO_UPDATE_FROM_PREFIX).findFirst().filter(oldest -> SemanticVersion.isAtLeast(currentVersion, oldest)).isPresent();
     }
 
     /**
@@ -63,16 +71,26 @@ public record GitHubRelease(String tagName, String htmlUrl, boolean prerelease, 
      * it, so nothing is installed that may not start.
      */
     public Optional<String> neededUniversalAdmin() {
-        return marker(NEEDS_UNIVERSALADMIN_PREFIX);
+        return markers(NEEDS_UNIVERSALADMIN_PREFIX).findFirst();
     }
 
-    /** What stands between {@code prefix} and {@code .txt} in the name of an asset. */
-    private Optional<String> marker(String prefix) {
+    /**
+     * The oldest version of an extension that runs with this release of
+     * UniversalAdmin, empty if it does not say - which is not a promise that
+     * every version does. What is no version says nothing.
+     *
+     * @param extension the name of its repository, {@link OfficialExtensions#idOf}
+     */
+    Optional<String> oldestExtension(String extension) {
+        return markers(NEEDS_PREFIX + extension + "-").filter(version -> SemanticVersion.parse(version).isPresent()).findFirst();
+    }
+
+    /** What stands between {@code prefix} and {@code .txt} in the names of the assets. */
+    private Stream<String> markers(String prefix) {
         return assets.stream()
                 .map(ReleaseAsset::name)
                 .filter(name -> name.startsWith(prefix) && name.endsWith(MARKER_SUFFIX))
-                .map(name -> name.substring(prefix.length(), name.length() - MARKER_SUFFIX.length()))
-                .findFirst();
+                .map(name -> name.substring(prefix.length(), name.length() - MARKER_SUFFIX.length()));
     }
 
     /** The checksum file published next to {@code jar} ({@code <jar>.sha256}), if any - see {@code release.yml}. */

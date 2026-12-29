@@ -28,7 +28,9 @@ final class UpdateBench {
     static final Actor ADMIN = Actor.console();
 
     final InlineTaskScheduler scheduler = new InlineTaskScheduler();
-    final UpdateTargets targets = new UpdateTargets();
+    /** Official extensions that said nothing themselves. */
+    private final List<UpdateTarget> recognized = new ArrayList<>();
+    final UpdateTargets targets = new UpdateTargets(() -> recognized);
     /** What GitHub answers per repository: a release, or an exception. */
     private final Map<String, Object> answers = new HashMap<>();
     final List<String> asked = new ArrayList<>();
@@ -75,6 +77,18 @@ final class UpdateBench {
         return release(name, newest, assets);
     }
 
+    /** An extension of this project, e.g. {@code tab}. */
+    UpdateBench official(String id, String installed, String newest, String... assets) {
+        targets.add(new UpdateTarget(id, repository(id), id + "-", installed, Path.of(id + ".jar")));
+        return release(id, newest, assets);
+    }
+
+    /** One that switched itself off when the server started. */
+    UpdateBench switchedOff(String id, String installed, String newest, String... assets) {
+        recognized.add(new UpdateTarget(id, repository(id), id + "-", installed, Path.of(id + ".jar"), false, true));
+        return release(id, newest, assets);
+    }
+
     UpdateBench release(String name, String newest, String... assets) {
         answers.put(repository(name), new GitHubRelease("v" + newest, "https://github.com/" + repository(name) + "/releases/tag/v" + newest,
                 false, Stream.of(assets).map(asset -> new ReleaseAsset(asset, "https://example.com/" + asset)).toList()));
@@ -90,7 +104,8 @@ final class UpdateBench {
     }
 
     private static String repository(String name) {
-        return name.equals(CORE) ? UpdateTargets.CORE_REPOSITORY : "someone/" + name;
+        return name.equals(CORE) ? UpdateTargets.CORE_REPOSITORY
+                : name.startsWith("universaladmin-") ? "universaladmin-mc/" + name : "someone/" + name;
     }
 
     private GitHubRelease answer(String repository) throws IOException {

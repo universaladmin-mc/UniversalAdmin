@@ -498,9 +498,10 @@ update:
   # Requires a restart.
   check-interval: 6h
   # Download a new release of UniversalAdmin or an extension on its own into
-  # plugins/update/ - applied at the next restart. A major version with breaking
-  # changes waits for /admin update, and so does an extension that needs a newer
-  # UniversalAdmin than there is.
+  # plugins/update/ - applied at the next restart. What needs a decision waits
+  # for /admin update: a major version with breaking changes, an extension that
+  # needs a newer UniversalAdmin than there is, one that is switched off, and a
+  # UniversalAdmin that an installed extension would not run with.
   auto-download: true
   # Before a new version starts for the first time, the settings, texts and the
   # SQLite database are copied into plugins/UniversalAdmin/backups/. This many

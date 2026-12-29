@@ -65,6 +65,56 @@ class UpdateFinderTest {
         assertEquals(List.of("UniversalAdmin"), list.installable().stream().map(UpdateEntry::name).toList());
     }
 
+    @Test
+    void anExtensionThatIsSwitchedOffIsInTheListAndCanBeUpdated() {
+        UpdateBench bench = new UpdateBench("2.5.0").switchedOff("universaladmin-tab", "2.0.0", "2.1.0");
+
+        UpdateEntry tab = entry(bench.look(), "universaladmin-tab");
+        bench.confirm("universaladmin-tab");
+
+        assertEquals(Status.AVAILABLE, tab.status());
+        assertFalse(tab.target().running());
+        assertEquals(List.of("universaladmin-tab 2.1.0"), bench.downloaded);
+    }
+
+    @Test
+    void theNewUniversalAdminSaysWhichExtensionsItLeavesBehind() {
+        UpdateBench bench = new UpdateBench("3.0.0")
+                .official("universaladmin-tab", "2.0.0", "3.0.0")
+                .official("universaladmin-vault", "2.0.0", "2.0.0")
+                .official("universaladmin-discord", "2.0.0", "2.0.0")
+                .extension("universaladminish", "1.0.0", "1.0.0")
+                .switchedOff("universaladmin-minimotd", "1.0.0", "1.0.0")
+                .release(UpdateBench.CORE, "3.0.0", "needs-universaladmin-tab-3.0.0.txt", "needs-universaladmin-vault-2.1.txt",
+                        "needs-universaladmin-discord-2.0.0.txt", "needs-universaladminish-9.0.0.txt",
+                        "needs-universaladmin-minimotd-2.0.0.txt");
+
+        UpdateList list = bench.look();
+
+        assertEquals(List.of(new StoppedExtension("universaladmin-tab", "2.0.0", "3.0.0"),
+                new StoppedExtension("universaladmin-vault", "2.0.0", "2.1")), list.stopped());
+        assertTrue(list.offersNewerOf(list.stopped().getFirst()));
+        assertFalse(list.offersNewerOf(list.stopped().getLast()));
+        assertEquals(Status.AVAILABLE, entry(list, UpdateBench.CORE).status(), "a warning, not a ban");
+
+        bench.confirm("universaladmin-tab");
+        assertEquals(List.of("universaladmin-vault"), bench.look().stopped().stream().map(StoppedExtension::name).toList(),
+                "the new version already waits for the same restart");
+    }
+
+    @Test
+    void whatIsNotKnownIsNotSaid() {
+        UpdateBench bench = new UpdateBench("3.0.0")
+                .official("universaladmin-tab", "2.0.0", "2.0.0")
+                .official("universaladmin-vault", "my-own-build", "2.0.0")
+                .release(UpdateBench.CORE, "3.0.0", "needs-universaladmin-tab-new.txt", "needs-universaladmin-vault-9.0.0.txt");
+        assertEquals(List.of(), bench.look().stopped());
+
+        UpdateBench upToDate = new UpdateBench("2.5.0").official("universaladmin-tab", "2.0.0", "2.0.0")
+                .release(UpdateBench.CORE, "2.5.0", "needs-universaladmin-tab-3.0.0.txt");
+        assertEquals(List.of(), upToDate.look().stopped(), "this UniversalAdmin runs already");
+    }
+
     /** Nobody knows then whether the UniversalAdmin it needs can be had. */
     @Test
     void itCannotBeInstalledEitherWhileUniversalAdminCannotBeChecked() {

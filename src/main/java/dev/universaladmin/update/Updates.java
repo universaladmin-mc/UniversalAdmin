@@ -20,7 +20,7 @@ import org.bukkit.plugin.Plugin;
  */
 public final class Updates implements AutoCloseable {
 
-    private final UpdateTargets targets = new UpdateTargets();
+    private final UpdateTargets targets;
     private final UpdateState state;
     private final UpdateCheckBootstrap.ReleaseClients clients;
     private final UpdateFinder finder;
@@ -34,6 +34,8 @@ public final class Updates implements AutoCloseable {
         String version = plugin.getPluginMeta().getVersion();
         Clock clock = Clock.systemUTC();
         this.logger = plugin.getLogger();
+        this.targets = new UpdateTargets(() ->
+                OfficialExtensions.among(server.getPluginManager().getPlugins(), UpdateTarget::jarOf));
         targets.add(new UpdateTarget(plugin.getName(), UpdateTargets.CORE_REPOSITORY, UpdateTargets.CORE_ASSET_PREFIX, version, jar));
         this.state = new UpdateState(targets, clock);
         this.clients = new UpdateCheckBootstrap.ReleaseClients(version);

@@ -31,12 +31,18 @@ public final class UpdateTexts {
             if (entry.withCore()) {
                 line.append(messages.get(MessageKey.of("update.list.with-core")));
             }
+            if (!entry.target().running()) {
+                line.append(messages.get(MessageKey.of("update.list.switched-off")));
+            }
+            List<String> stops = entry.target().isCore() ? stops(messages, list) : List.of();
             List<String> offers = offers(messages, entry, buttons ? "update.button." : "update.console.");
             if (buttons) {
                 offers.forEach(line::append);
                 lines.add(line.toString());
+                lines.addAll(stops);
             } else {
                 lines.add(line.toString());
+                lines.addAll(stops);
                 lines.addAll(offers);
             }
         }
@@ -56,6 +62,13 @@ public final class UpdateTexts {
             case UNKNOWN -> messages.get(MessageKey.of("update.list.unknown"), entry.name(), entry.installed(),
                     MessageService.markup(entry.problem().text(messages)));
         };
+    }
+
+    /** A line for each extension that would not run any more with the new UniversalAdmin. */
+    private static List<String> stops(MessageService messages, UpdateList list) {
+        return list.stopped().stream().map(extension -> messages.get(
+                MessageKey.of(list.offersNewerOf(extension) ? "update.list.stops-both" : "update.list.stops"),
+                extension.name(), extension.installed(), extension.oldest())).toList();
     }
 
     /** What is new, and installing only this one. */

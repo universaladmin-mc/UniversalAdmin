@@ -56,6 +56,22 @@ class UpdateTextsTest {
     }
 
     @Test
+    void whatIsSwitchedOffAndWhatTheNewUniversalAdminStopsIsSaid() {
+        UpdateBench bench = new UpdateBench("3.0.0")
+                .official("universaladmin-tab", "2.0.0", "3.1.0")
+                .official("universaladmin-vault", "2.0.0", "2.0.0")
+                .switchedOff("universaladmin-discord", "2.0.0", "2.0.0")
+                .release(UpdateBench.CORE, "3.0.0", "needs-universaladmin-tab-3.0.0.txt", "needs-universaladmin-vault-2.1.0.txt");
+
+        List<String> lines = plain(texts.list(ENGLISH, bench.look(), true));
+
+        assertEquals(List.of("    universaladmin-tab 2.0.0 will not run with it: install both",
+                "    universaladmin-vault 2.0.0 will not run with it, only 2.1.0 or newer",
+                "● universaladmin-discord 2.0.0 - up to date - switched off, the server log says why"), lines.subList(2, 5));
+        assertEquals(lines.subList(2, 4), plain(texts.list(ENGLISH, bench.look(), false)).subList(2, 4), "above the commands");
+    }
+
+    @Test
     void aPlayerGetsButtons() {
         List<String> lines = texts.list(ENGLISH, bench().look(), true);
 

@@ -112,6 +112,35 @@ the extension together with that UniversalAdmin, or not at all, and says so in
 one. Older versions of UniversalAdmin do not know the file and install the
 extension as before.
 
+### Extensions a new UniversalAdmin leaves behind
+
+The other way round, a new UniversalAdmin can be too new for an official
+extension that is installed. Name the oldest version that still runs with it in
+`gradle.properties`:
+
+```properties
+oldestExtension.tab=3.0.0
+```
+
+`release.yml` then attaches `needs-universaladmin-tab-3.0.0.txt` to the release.
+UniversalAdmin 2.6 and newer reads the asset's **name**: `/admin update` warns
+whoever runs an older version of that extension, and `update.auto-download`
+leaves this UniversalAdmin to a staff member.
+
+- Only what was tried and does not run belongs there. Without a line the update
+  list says nothing, which is not a promise that everything runs.
+- Keep the line for the whole life of the major version, a server may skip
+  releases.
+- It is for the official extensions only. Nobody can know this about the
+  extensions of others.
+
+### Extensions that are switched off
+
+An official extension that switches itself off when it starts is updated as
+well: UniversalAdmin recognizes it by its plugin name and the package of its
+main class (`OfficialExtensions`). A new official extension has to be added to
+that list, and neither of the two may ever change.
+
 ## Releasing a stable version
 
 1. Make sure `CHANGELOG.md` has the section `## [<version>] - <date>` with

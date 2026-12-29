@@ -20,7 +20,10 @@ import java.util.logging.Logger;
  * the release declares safe) is downloaded into {@code plugins/update/} right
  * away and applied at the next restart - unless it needs a newer
  * UniversalAdmin than there will be then
- * ({@link GitHubRelease#neededUniversalAdmin}). The <i>what</i>;
+ * ({@link GitHubRelease#neededUniversalAdmin}). What would break something or
+ * is not sure waits for a staff member as well: a UniversalAdmin that stops an
+ * extension ({@link UpdateState#stoppedBy}), and an extension that did not name
+ * its repository itself ({@link UpdateTarget#recognized}). The <i>what</i>;
  * {@link UpdateCheckScheduler} owns the <i>when</i>, same split as
  * {@code telemetry.TelemetryService}/{@code TelemetryScheduler}.
  *
@@ -95,7 +98,8 @@ public final class UpdateCheckService {
             failing.remove(target.name());
             if (SemanticVersion.isNewer(release.version(), target.currentVersion())
                     && isAutoDownload() && release.installsOnItsOwnOver(target.currentVersion())
-                    && state.fitsUniversalAdmin(target, release) && !state.isStaged(target, release.version())) {
+                    && state.fitsUniversalAdmin(target, release) && !state.isStaged(target, release.version())
+                    && !target.recognized() && !(target.isCore() && !state.stoppedBy(release).isEmpty())) {
                 download(target, release);
             }
             return true;

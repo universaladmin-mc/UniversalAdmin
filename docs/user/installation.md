@@ -55,7 +55,8 @@ Optional:
   releases - of itself and of the official extensions - and downloads a new
   one into `plugins/update/`; the server applies it at the next restart.
   A new major version is only installed like this if it has no breaking
-  changes; otherwise it waits for you. Switch it off with
+  changes; otherwise it waits for you, like everything else that needs a
+  decision (see below). Switch it off with
   `update.auto-download: false`. Staff with
   `universaladmin.update.notify` are told - right away and when they join -
   and so is the console.
@@ -68,6 +69,13 @@ Optional:
     you looked more than 10 minutes ago, you get the new list first.
   - Some versions of an extension need a newer UniversalAdmin. The list says so
     and installs the two together, or tells you that it is not possible yet.
+  - The other way round, it warns you if an official extension would not run
+    any more with the new UniversalAdmin, and whether there is a version that
+    does. It only knows what the release says: no warning is not a promise.
+  - An official extension that switched itself off when the server started is
+    marked "switched off" and can be updated here as well. The server log says
+    what it is missing. If the server did not even load an extension because
+    the plugin it is made for is not installed, it is not in the list.
   - "Could not be checked" comes with the reason. GitHub only answers 60
     questions per hour from one address; with several servers on one machine
     that can be used up, try again later.

@@ -173,6 +173,13 @@ class ExtensionTelemetryTest {
         }
     }
 
+    /** /admin update shows it, the statistics are about what is used. */
+    @Test
+    void oneThatIsSwitchedOffDoesNotCount() {
+        assertEquals(Optional.empty(), CountedExtension.of(new UpdateTarget("Tab", "universaladmin-mc/universaladmin-tab", "tab-",
+                "2.0.0", Path.of("tab.jar"), false, true)));
+    }
+
     private static Optional<CountedExtension> counted(String repository) {
         return CountedExtension.of(new UpdateTarget("Tab", repository, "tab-", "2.0.0", Path.of("tab.jar")));
     }

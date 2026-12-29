@@ -72,6 +72,13 @@ record SemanticVersion(long major, long minor, long patch, List<String> preRelea
         return a.isPresent() && b.isPresent() && a.get().compareTo(b.get()) >= 0;
     }
 
+    /** Whether {@code version} is known to be older than {@code minimum}. {@code false} if either cannot be parsed. */
+    static boolean isOlder(String version, String minimum) {
+        Optional<SemanticVersion> a = parse(version);
+        Optional<SemanticVersion> b = parse(minimum);
+        return a.isPresent() && b.isPresent() && a.get().compareTo(b.get()) < 0;
+    }
+
     @Override
     public int compareTo(SemanticVersion other) {
         int result = Long.compare(major, other.major);

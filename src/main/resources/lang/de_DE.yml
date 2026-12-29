@@ -3557,6 +3557,10 @@ update:
     unknown: "<red>●</red> <white>{0}</white> <gray>{1}</gray> <dark_gray>-</dark_gray> <red>konnte nicht geprüft werden: {2}</red>"
     major: " <gold><bold>NEUE HAUPTVERSION</bold> (lies vorher, was neu ist)</gold>"
     with-core: " <gray>- braucht das neue UniversalAdmin, das wird mit installiert</gray>"
+    switched-off: " <red>- ausgeschaltet, warum steht im Server-Log</red>"
+    # Unter UniversalAdmin. {0}: eine Erweiterung, {1}: ihre Version, {2}: die älteste, die mit dem neuen UniversalAdmin läuft
+    stops: "    <red>{0} {1} läuft damit nicht mehr, erst ab Version {2}</red>"
+    stops-both: "    <red>{0} {1} läuft damit nicht mehr: installiere beide</red>"
   # Was ein Spieler in der Liste anklicken kann ...
   button:
     notes: " <click:open_url:''{0}''><hover:show_text:''<gray>{0}''><aqua>[Was ist neu?]</aqua></hover></click>"
@@ -3604,6 +3608,9 @@ update:
     newest: "<gray>Neu: <yellow>{0}"
     major: "<gold>Neue Hauptversion: lies vorher, was neu ist"
     with-core: "<gray>Braucht das neue UniversalAdmin, das wird mit installiert"
+    switched-off: "<red>Ausgeschaltet, warum steht im Server-Log"
+    stops: "<red>{0} {1} läuft damit nicht mehr,"
+    stops-oldest: "<red>erst ab Version {0}"
     current: "<green>Aktuell"
     waiting: "<aqua>Heruntergeladen, läuft ab dem nächsten Neustart"
     blocked: "<red>Lässt sich nicht installieren:"

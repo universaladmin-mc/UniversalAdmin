@@ -35,7 +35,7 @@ that nothing is ever said about another plugin on the server.
 
 - The backend leaves ids that start with `universaladmin-` out of its totals.
   UniversalAdmin has already counted that server and its players.
-- An extension that switches itself off at the start is not counted, one that
-  does not name an update source (`ExtensionManager#updatesFrom`) neither.
+- An extension that is switched off is not counted, although `/admin update`
+  shows it ([0043](0043-updates-are-shown-first.md)).
 - Whoever switched the statistics off before 2.6.0 sends nothing for the
   extensions either.

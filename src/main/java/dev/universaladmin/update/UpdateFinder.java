@@ -80,7 +80,8 @@ public final class UpdateFinder {
 
     private UpdateList list(List<Found> found) {
         Optional<Found> core = found.stream().filter(each -> each.target().isCore()).findFirst();
-        return new UpdateList(clock.instant(), found.stream().map(each -> entry(each, core)).toList());
+        return new UpdateList(clock.instant(), found.stream().map(each -> entry(each, core)).toList(),
+                core.filter(Found::isNewer).map(newer -> state.stoppedBy(newer.release())).orElse(List.of()));
     }
 
     private UpdateEntry entry(Found found, Optional<Found> core) {
