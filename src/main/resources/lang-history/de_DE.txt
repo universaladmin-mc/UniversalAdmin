@@ -1509,10 +1509,10 @@ schedule.form.unit-minutes	135cc4d303fb5a34
 schedule.form.warn-seconds	815d53f09ba1dbef
 schedule.form.warnings	6dc13bd8b6780d34
 schedule.form.weather	8a305c39be2d4a77
-schedule.form.weather-clear	05045ef3745c9d71
-schedule.form.weather-keep	49ac9fa4a37041c6
-schedule.form.weather-rain	ab98e5d7e5cda3be
-schedule.form.weather-thunder	97b03e9ce109bf2e
+schedule.form.weathers.clear	05045ef3745c9d71
+schedule.form.weathers.keep	49ac9fa4a37041c6
+schedule.form.weathers.rain	ab98e5d7e5cda3be
+schedule.form.weathers.thunder	97b03e9ce109bf2e
 schedule.form.world	e339011b9533aeab
 schedule.form.zone	c7fc97abf44d4a8c
 schedule.group.both	c47ec1ae1c22e761
@@ -1646,7 +1646,7 @@ schedule.result.clear-announced	bd67870b8722bbf1
 schedule.result.command-failed	01ab2bd526336d79
 schedule.result.commands	d9177195acde0f18
 schedule.result.countdown-cancelled	6fb5f362828ff91c
-schedule.result.entities-cleared	350b8bd5308e11dd
+schedule.result.entities-cleared	2b792c609e957cd6
 schedule.result.error	2802b76edda5cf06
 schedule.result.failed-with	a00644508de97e85
 schedule.result.maintenance-off	9099d17984f4414c
@@ -1691,7 +1691,10 @@ schedule.what.restart	c510cfdd3e1e4a59
 schedule.what.restart-now	63de5461eefb388b
 schedule.what.stop	4d24014256ff1610
 schedule.what.stop-now	4ab57ae8f8497709
-schedule.what.world	750e530abd54da06
+schedule.what.world	c5958c62aaeffa92
+schedule.what.world-difficulty	89e8e84626aa9e69
+schedule.what.world-time	0d70475c13583ef5
+schedule.what.world-weather	bcbab216d40b878c
 server.action.already-pending	2cc94827df88f189
 server.action.countdown-cancelled	9cae6588db75a1d1
 server.action.countdown-warning	50d81b9acaa61601

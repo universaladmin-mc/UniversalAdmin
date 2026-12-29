@@ -197,13 +197,15 @@ final class PaperTaskOperations implements TaskOperations {
         }
         ServerLifecycleService lifecycle = found.get();
         Instant at = clock.instant().plus(remaining);
+        // Rounded up: a countdown of a minute begins a moment after the mark, with 59.9 seconds left.
+        long seconds = Math.ceilDiv(remaining.toMillis(), 1000L);
         boolean started = lifecycle.schedule(
                 shutdown.restart() ? ServerLifecycleService.PendingAction.RESTART : ServerLifecycleService.PendingAction.SHUTDOWN,
                 task.name(), remaining, shutdown.warnings(), new ServerLifecycleService.CountdownListener() {
                     @Override
                     public void warned(int remainingSeconds) {
                         // The first warning usually is the start, and staff was told about that already.
-                        if (remainingSeconds >= STAFF_MESSAGE_FROM && remainingSeconds < remaining.toSeconds()) {
+                        if (remainingSeconds >= STAFF_MESSAGE_FROM && remainingSeconds < seconds) {
                             tellStaff(task, shutdown, at, Duration.ofSeconds(remainingSeconds));
                         }
                     }
@@ -216,7 +218,7 @@ final class PaperTaskOperations implements TaskOperations {
         if (!started) {
             return done(CompletableFuture.completedFuture(RunOutcome.failed("server.action.already-pending")), rotation);
         }
-        if (remaining.toSeconds() >= STAFF_MESSAGE_FROM) {
+        if (seconds >= STAFF_MESSAGE_FROM) {
             tellStaff(task, shutdown, at, remaining);
         }
         return new Started(CompletableFuture.completedFuture(RunOutcome.done(
@@ -303,10 +305,13 @@ final class PaperTaskOperations implements TaskOperations {
             }
             worlds.add(world);
         }
+        if (wanted.world() == null && wanted.difficulty() == null) {
+            // Only the overworld has a time of day and weather; "all worlds" leaves the others out.
+            worlds.removeIf(world -> world.getEnvironment() != World.Environment.NORMAL);
+        }
         RunOutcome done = RunOutcome.done("schedule.result.world", worlds.size());
         CompletableFuture<RunOutcome> all = CompletableFuture.completedFuture(done);
         for (World world : worlds) {
-            // Only the overworld has a time of day and weather; "all worlds" leaves the others out.
             boolean sky = wanted.world() != null || world.getEnvironment() == World.Environment.NORMAL;
             if (wanted.time() != null && sky) {
                 all = firstFailure(all, run(WorldActionIds.SET_TIME, new SetWorldTimeInput(world.getName(), wanted.time()), done));

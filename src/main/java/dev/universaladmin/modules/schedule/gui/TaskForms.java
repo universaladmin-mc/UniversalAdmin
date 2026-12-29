@@ -8,6 +8,7 @@ import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.schedule.ScheduleInput;
 import dev.universaladmin.modules.schedule.SchedulePlan;
+import dev.universaladmin.modules.schedule.ScheduleTexts;
 import dev.universaladmin.modules.schedule.ScheduledTask;
 import dev.universaladmin.modules.schedule.TaskAction;
 import dev.universaladmin.modules.schedule.TaskDraft;
@@ -48,7 +49,6 @@ final class TaskForms {
     static final int DEFAULT_CLEAR_WARNING = 30;
 
     /** What a time of the day in the form means in ticks. */
-    private static final Map<String, Long> TIMES = Map.of("day", 1000L, "noon", 6000L, "evening", 12000L, "night", 13000L, "midnight", 18000L);
     private static final List<String> TIME_ORDER = List.of("day", "noon", "evening", "night", "midnight");
     private static final List<String> SOUNDS = List.of("block.note_block.bell", "block.note_block.pling",
             "entity.experience_orb.pickup", "entity.player.levelup", "ui.toast.challenge_complete");
@@ -201,7 +201,7 @@ final class TaskForms {
                     .choice("world", text("schedule.form.world"), worlds(values.choice("world")), values.choice("world"))
                     .choice("time", text("schedule.form.time"), times(), values.choice("time"))
                     .choice("weather", text("schedule.form.weather"),
-                            options("schedule.form.weather-", KEEP, "clear", "rain", "thunder"), values.choice("weather"))
+                            options("schedule.form.weathers.", KEEP, "clear", "rain", "thunder"), values.choice("weather"))
                     .choice("difficulty", text("schedule.form.difficulty"), difficulties(), values.choice("difficulty"));
             case COMMANDS -> form.multilineText("commands", text("schedule.form.commands"), values.text("commands"), TEXT_LENGTH, 5);
         }
@@ -282,8 +282,7 @@ final class TaskForms {
             }
             case TaskAction.WorldSettings world -> {
                 values.put("world", world.world() == null ? ALL : world.world());
-                values.put("time", world.time() == null ? KEEP : TIMES.entrySet().stream()
-                        .filter(entry -> entry.getValue().equals(world.time())).map(Map.Entry::getKey).findFirst().orElse(KEEP));
+                values.put("time", world.time() == null ? KEEP : ScheduleTexts.timeOfDay(world.time()).orElse(KEEP));
                 values.put("weather", world.weather() == null ? KEEP : id(world.weather()));
                 values.put("difficulty", world.difficulty() == null ? KEEP : id(world.difficulty()));
             }
@@ -478,7 +477,7 @@ final class TaskForms {
     }
 
     private static Long ticks(String time) {
-        return TIMES.get(time);
+        return ScheduleTexts.TIMES_OF_DAY.get(time);
     }
 
     private static String orNull(String choice) {

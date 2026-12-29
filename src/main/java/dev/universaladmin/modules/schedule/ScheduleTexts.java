@@ -14,9 +14,12 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.time.format.TextStyle;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -28,6 +31,9 @@ public final class ScheduleTexts {
 
     private static final Set<DayOfWeek> WORKDAYS = EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY);
     private static final Set<DayOfWeek> WEEKEND = EnumSet.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY);
+    /** The times of day a task can set, in ticks: the ones {@code /time set} knows by name. */
+    public static final Map<String, Long> TIMES_OF_DAY =
+            Map.of("day", 1000L, "noon", 6000L, "evening", 12000L, "night", 13000L, "midnight", 18000L);
     /** Below this, seconds matter. */
     private static final Duration WITH_SECONDS = Duration.ofMinutes(10);
 
@@ -158,9 +164,29 @@ public final class ScheduleTexts {
                     : maintenance.kick() ? "schedule.what.maintenance-on-kick" : "schedule.what.maintenance-on");
             case TaskAction.ClearChat ignored -> text("schedule.what.clear-chat");
             case TaskAction.ClearEntities clear -> text("schedule.what.clear-entities", group(clear.group()), world(clear.world()));
-            case TaskAction.WorldSettings world -> text("schedule.what.world", world(world.world()));
+            case TaskAction.WorldSettings world -> text("schedule.what.world", worldSettings(world), world(world.world()));
             case TaskAction.Commands commands -> text("schedule.what.commands", String.valueOf(commands.commands().size()));
         };
+    }
+
+    private String worldSettings(TaskAction.WorldSettings world) {
+        List<String> parts = new ArrayList<>();
+        if (world.time() != null) {
+            parts.add(text("schedule.what.world-time", timeOfDay(world.time()).map(id -> text("schedule.form.times-of-day." + id))
+                    .orElse(String.valueOf(world.time()))));
+        }
+        if (world.weather() != null) {
+            parts.add(text("schedule.what.world-weather", text("schedule.form.weathers." + world.weather().name().toLowerCase(Locale.ROOT))));
+        }
+        if (world.difficulty() != null) {
+            parts.add(text("schedule.what.world-difficulty", text("worlds.difficulty." + world.difficulty().name().toLowerCase(Locale.ROOT))));
+        }
+        return String.join(", ", parts);
+    }
+
+    /** The name of {@code ticks} in {@link #TIMES_OF_DAY}. */
+    public static Optional<String> timeOfDay(long ticks) {
+        return TIMES_OF_DAY.entrySet().stream().filter(entry -> entry.getValue() == ticks).map(Map.Entry::getKey).findFirst();
     }
 
     public String warnings(List<Integer> seconds) {
