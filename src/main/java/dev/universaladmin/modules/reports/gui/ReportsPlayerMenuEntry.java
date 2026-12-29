@@ -5,10 +5,9 @@ import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.PlayerMenuEntry;
 import dev.universaladmin.gui.PlayerMenuGroup;
-import dev.universaladmin.localization.ComponentMessages;
-import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.reports.ReportsPermissions;
 import dev.universaladmin.permission.PermissionNode;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import org.bukkit.Material;
@@ -45,7 +44,7 @@ public final class ReportsPlayerMenuEntry implements PlayerMenuEntry {
 
     @Override
     public GuiItem icon(Player viewer, PlayerRef target) {
-        return GuiItem.of(Material.BELL, ComponentMessages.render(ctx.messages().get(MessageKey.of("reports.gui.profile-button"))));
+        return GuiItem.of(Material.BELL, ctx.text("reports.gui.profile-button"), List.of(ctx.text("reports.gui.profile-button-lore")));
     }
 
     @Override
@@ -53,8 +52,8 @@ public final class ReportsPlayerMenuEntry implements PlayerMenuEntry {
         return ctx.reports().tallyAbout(target.id()).thenApply(tally -> () -> {
             boolean open = tally.open() > 0;
             int number = open ? tally.open() : tally.all();
-            return GuiItem.of(Material.BELL, ComponentMessages.render(ctx.messages().get(MessageKey.of(open
-                    ? "reports.gui.profile-button-open" : "reports.gui.profile-button-count"), number))).amount(number).glint(open);
+            return GuiItem.of(Material.BELL, ctx.text(open ? "reports.gui.profile-button-open" : "reports.gui.profile-button-count", number),
+                    List.of(ctx.text("reports.gui.profile-button-lore"))).amount(number).glint(open);
         });
     }
 

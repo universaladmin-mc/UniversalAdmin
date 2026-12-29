@@ -25,6 +25,7 @@ import dev.universaladmin.settings.SettingsService;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -72,19 +73,24 @@ public final class NotesSupport {
 
             @Override
             public GuiItem icon(Player viewer, PlayerRef target) {
-                return GuiItem.of(Material.WRITABLE_BOOK, ComponentMessages.render(ctx.messages().get(MessageKey.of("moderation.notes.gui.button"))));
+                return GuiItem.of(Material.WRITABLE_BOOK, text("moderation.notes.gui.button"),
+                        List.of(text("moderation.notes.gui.button-lore")));
             }
 
             @Override
             public CompletableFuture<Supplier<GuiItem>> detailedIcon(Player viewer, PlayerRef target) {
                 return ctx.notes().countByTarget(target.id()).thenApply(count -> () -> GuiItem.of(Material.WRITABLE_BOOK,
-                        ComponentMessages.render(ctx.messages().get(MessageKey.of("moderation.notes.gui.button-count"), count)))
+                        text("moderation.notes.gui.button-count", count), List.of(text("moderation.notes.gui.button-lore")))
                         .amount(count).glint(count > 0));
             }
 
             @Override
             public void onClick(GuiClickContext context, PlayerRef target) {
                 context.open(new NotesPage(ctx.framework(), ctx.messages(), ctx.scheduler(), ctx.notes(), ctx.actions(), target));
+            }
+
+            private Component text(String key, Object... args) {
+                return ComponentMessages.render(ctx.messages().get(MessageKey.of(key), args));
             }
         };
     }

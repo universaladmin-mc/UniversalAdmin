@@ -80,13 +80,14 @@ public final class ModerationQuickEntry implements PlayerMenuEntry {
 
             @Override
             public GuiItem icon(Player viewer, PlayerRef target) {
-                return GuiItem.of(Material.WRITTEN_BOOK, ctx.text("moderation.gui.moderate.history"));
+                return GuiItem.of(Material.WRITTEN_BOOK, ctx.text("moderation.gui.moderate.history"), List.of(ctx.text("moderation.gui.moderate.history-lore")));
             }
 
             @Override
             public CompletableFuture<Supplier<GuiItem>> detailedIcon(Player viewer, PlayerRef target) {
                 return ctx.punishmentService().count(new PunishmentQuery(target.id(), null, null, 1)).thenApply(count ->
-                        () -> GuiItem.of(Material.WRITTEN_BOOK, ctx.text("moderation.gui.moderate.history-count", count)).amount(count));
+                        () -> GuiItem.of(Material.WRITTEN_BOOK, ctx.text("moderation.gui.moderate.history-count", count),
+                                List.of(ctx.text("moderation.gui.moderate.history-lore"))).amount(count));
             }
 
             @Override
@@ -133,8 +134,8 @@ public final class ModerationQuickEntry implements PlayerMenuEntry {
         if (kind == null) {
             return GuiItem.of(Material.ANVIL, ctx.text("moderation.gui.moderate.template"), List.of(ctx.text("moderation.gui.moderate.template-lore")));
         }
-        return unfreezes(target) ? GuiItem.of(kind.material(), ctx.text("moderation.gui.moderate.unfreeze")).glint(true)
-                : GuiItem.of(kind.material(), ctx.text("moderation.gui.moderate." + kind.key()));
+        return unfreezes(target) ? GuiItem.of(kind.material(), ctx.text("moderation.gui.moderate.unfreeze"),
+                List.of(ctx.text("moderation.gui.moderate.unfreeze-lore"))).glint(true) : kind.item(ctx);
     }
 
     @Override

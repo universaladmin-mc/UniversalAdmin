@@ -6,6 +6,7 @@ import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.PlayerMenuEntry;
 import dev.universaladmin.modules.reports.ReportsPermissions;
 import dev.universaladmin.permission.PermissionNode;
+import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -36,7 +37,7 @@ public final class BackToReportEntry implements PlayerMenuEntry {
     @Override
     public GuiItem icon(Player viewer, PlayerRef target) {
         long report = ctx.visits().reportAbout(viewer.getUniqueId(), target.id()).orElse(0L);
-        return GuiItem.of(Material.BELL, ctx.text("reports.gui.back", Long.toString(report)));
+        return GuiItem.of(Material.BELL, ctx.text("reports.gui.back", Long.toString(report)), List.of(ctx.text("reports.gui.back-lore")));
     }
 
     @Override

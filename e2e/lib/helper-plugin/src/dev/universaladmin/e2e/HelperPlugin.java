@@ -1,7 +1,14 @@
 package dev.universaladmin.e2e;
 
+import io.papermc.paper.inventory.tooltip.TooltipContext;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -9,6 +16,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerLoginEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.permissions.PermissionAttachment;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -17,6 +25,10 @@ import org.bukkit.plugin.java.JavaPlugin;
  * ({@code e2e permission <player> <node> <true|false>}), prints a marker that tells the tests that the
  * output of a console command is complete ({@code e2e mark <text>}), and ends the server when the test
  * process is gone - so a killed test run never leaves a server behind.
+ *
+ * <p>It also tells what the game writes into a tooltip below the text of a menu, as the client would show it:
+ * {@code e2e tooltips <player>} for the menu a player has open, {@code e2e icons} for every item there is, made
+ * into an icon by the plugin.
  */
 public final class HelperPlugin extends JavaPlugin implements Listener {
 
@@ -61,7 +73,40 @@ public final class HelperPlugin extends JavaPlugin implements Listener {
             }
             return true;
         }
+        if (args.length == 2 && args[0].equals("tooltips")) {
+            Player player = getServer().getPlayerExact(args[1]);
+            for (ItemStack item : player.getOpenInventory().getTopInventory().getContents()) {
+                // A real item in an inventory editor has no name of ours.
+                if (item != null && item.hasItemMeta() && item.getItemMeta().hasDisplayName() && !item.getItemMeta().isHideTooltip()) {
+                    addedByTheGame(item, player).ifPresent(sender::sendMessage);
+                }
+            }
+            return true;
+        }
+        if (args.length == 1 && args[0].equals("icons")) {
+            try {
+                Class<?> icons = getServer().getPluginManager().getPlugin("UniversalAdmin").getClass().getClassLoader()
+                        .loadClass("dev.universaladmin.gui.GuiItem");
+                for (Material material : Material.values()) {
+                    if (!material.isLegacy() && material.isItem() && !material.isAir()) {
+                        Object icon = icons.getMethod("of", Material.class, Component.class, List.class)
+                                .invoke(null, material, Component.text("Name"), List.of(Component.text("Lore")));
+                        addedByTheGame((ItemStack) icons.getMethod("itemStack").invoke(icon), null).ifPresent(sender::sendMessage);
+                    }
+                }
+            } catch (ReflectiveOperationException e) {
+                sender.sendMessage(e.toString());
+            }
+            return true;
+        }
         return false;
+    }
+
+    private static Optional<String> addedByTheGame(ItemStack item, Player viewer) {
+        List<Component> lines = item.computeTooltipLines(TooltipContext.create(false, false), viewer);
+        int ours = 1 + (item.getItemMeta().hasLore() ? item.getItemMeta().lore().size() : 0);
+        return lines.size() <= ours ? Optional.empty() : Optional.of(item.getType().name() + ": "
+                + lines.stream().map(PlainTextComponentSerializer.plainText()::serialize).collect(Collectors.joining(" | ")));
     }
 
     private void apply(Player player) {

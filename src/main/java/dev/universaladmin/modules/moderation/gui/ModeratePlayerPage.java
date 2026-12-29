@@ -111,7 +111,7 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
 
     /** The button of {@code kind} - here and in the profile's row -, grey while it cannot work. */
     static GuiButton punish(ModerationGuiContext ctx, Player viewer, PlayerRef target, PunishKind kind, Runnable back) {
-        GuiButton button = new GuiButton(GuiItem.of(kind.material(), ctx.text("moderation.gui.moderate." + kind.key())),
+        GuiButton button = new GuiButton(kind.item(ctx),
                 kind.allowedBy(viewer).orElse(null), click -> PunishForm.open(ctx, click.viewer(), target, kind, back));
         if (kind == PunishKind.KICK && !ctx.online(viewer, target.id())) {
             return button.unavailable(ctx.text("moderation.gui.moderate.not-online"));

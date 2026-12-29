@@ -163,22 +163,22 @@ public final class PlayerActionsPage extends AbstractGuiPage {
         boolean seen = viewer.hasPermission(VANISH.value()) && ctx.services().get(PlayerStatus.class)
                 .filter(status -> !status.vanished(viewer.getUniqueId())).isPresent();
         return new GuiButton(GuiItem.of(Material.ENDER_PEARL, text("players.gui.actions.teleport-to-player"),
-                seen ? List.of(text("players.gui.actions.you-are-visible")) : List.of()), PlayerPermissions.TELEPORT,
+                List.of(text(seen ? "players.gui.actions.you-are-visible" : "players.gui.actions.teleport-to-player-lore"))), PlayerPermissions.TELEPORT,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.ADMIN_TO_PLAYER, targetId)));
     }
 
     GuiButton bring() {
-        return button(Material.FISHING_ROD, "players.gui.actions.bring", PlayerPermissions.TELEPORT, PlayerActionIds.TELEPORT,
+        return described(Material.FISHING_ROD, "players.gui.actions.bring", PlayerPermissions.TELEPORT, PlayerActionIds.TELEPORT,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.BRING_TO_ADMIN, targetId)));
     }
 
     GuiButton heal() {
-        return button(Material.GOLDEN_APPLE, "players.gui.actions.heal", PlayerPermissions.HEAL, PlayerActionIds.HEAL,
+        return described(Material.GOLDEN_APPLE, "players.gui.actions.heal", PlayerPermissions.HEAL, PlayerActionIds.HEAL,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.HEAL, new PlayerTargetInput(targetId)));
     }
 
     GuiButton feed() {
-        return button(Material.COOKED_BEEF, "players.gui.actions.feed", PlayerPermissions.FEED, PlayerActionIds.FEED,
+        return described(Material.COOKED_BEEF, "players.gui.actions.feed", PlayerPermissions.FEED, PlayerActionIds.FEED,
                 clickCtx -> runAction(clickCtx.viewer(), PlayerActionIds.FEED, new PlayerTargetInput(targetId)));
     }
 
@@ -197,14 +197,23 @@ public final class PlayerActionsPage extends AbstractGuiPage {
 
     /** Leads to {@code action} being done to the player - greyed out for somebody who may not. */
     private GuiButton button(Material material, String labelKey, PermissionNode permission, ActionId action, GuiButton.ClickHandler handler) {
-        return new GuiButton(GuiItem.of(material, text(labelKey)), permission, handler).against(action, ActionTarget.player(targetId, targetName));
+        return button(GuiItem.of(material, text(labelKey)), permission, action, handler);
+    }
+
+    /** The same with a line about what a click does - these are on the profile, too. */
+    private GuiButton described(Material material, String labelKey, PermissionNode permission, ActionId action, GuiButton.ClickHandler handler) {
+        return button(GuiItem.of(material, text(labelKey), List.of(text(labelKey + "-lore"))), permission, action, handler);
+    }
+
+    private GuiButton button(GuiItem item, PermissionNode permission, ActionId action, GuiButton.ClickHandler handler) {
+        return new GuiButton(item, permission, handler).against(action, ActionTarget.player(targetId, targetName));
     }
 
     /** Like {@link #button}, with how it is right now in its name. */
     private GuiButton toggleButton(Material material, String labelKey, PermissionNode permission, ActionId action, boolean on,
             GuiButton.ClickHandler handler) {
-        return new GuiButton(GuiSwitch.item(messages, material, on, text(labelKey), List.of()), permission, handler)
-                .against(action, ActionTarget.player(targetId, targetName));
+        return button(GuiSwitch.item(messages, material, on, text(labelKey), List.of(text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"))),
+                permission, action, handler);
     }
 
     private void promptPlayerToPlayer(Player viewer) {

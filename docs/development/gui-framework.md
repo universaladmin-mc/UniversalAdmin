@@ -495,6 +495,9 @@ See "Rules for Every Page" and
 - **`GuiLore`**: `wrap(text)` breaks a text into lore lines, `fit(lore)` does it
   for lines that are too wide - `GuiItem` calls it for every item. A page has
   `wrapped(key, args)`.
+- **Icons have our text only**: `GuiItem.of` and `#playerHead` hide what the
+  game writes into a tooltip on its own, such as the attack damage of a sword.
+  To show a real item with everything it says, use `new GuiItem(itemStack)`.
 - **`AbstractListGuiPage#emptyItem(viewer)`** and `nothingHere(name, hint)`.
 - **`ConfirmationDialog.ask(title)`** - see "Confirmations".
 - **`GuiStyle#windowTitle(title)`**: the colours of a title are darkened until

@@ -134,6 +134,11 @@ players:
       ip-hint: "<gray>That you looked is in the audit log afterwards."
       ip-shown: "<white>IP address: {0}"
       ip-chat: "<gray>IP address of {0}: "
+      moderate-lore: "<gray>Every punishment, lifting one, and what is in force"
+      actions-lore: "<gray>Game mode, speed, food, teleports and more"
+      effects-lore: "<gray>The potion effects they have right now"
+      inventory-lore: "<gray>What they carry and wear right now"
+      enderchest-lore: "<gray>What is in their ender chest right now"
     actions:
       title: "<gold>Actions - {0}"
       heal: "<green>Heal"
@@ -171,6 +176,10 @@ players:
       gamemode-spectator: "<green>Gamemode: Spectator"
       select-reference: "Select the destination player"
       you-are-visible: "<yellow>You are visible right now."
+      teleport-to-player-lore: "<gray>Takes you to where they are"
+      bring-lore: "<gray>Takes them to where you are"
+      heal-lore: "<gray>Fills up their hearts"
+      feed-lore: "<gray>Fills up their food bar"
     effects:
       title: "<gold>Effects - {0}"
       none: "<gray>No active effects."
@@ -290,6 +299,7 @@ moderation:
       delete: "<red>Delete"
       empty: "<white>No notes about {0}"
       empty-hint: "<gray>Only staff see notes. Write one in the bottom right."
+      button-lore: "<gray>What staff wrote down about them"
   alts:
     disabled: "<yellow>Detecting second accounts is off (moderation.alts.enabled) - no new addresses are being recorded."
     none: "<gray>No second accounts of <white>{0}</white> found."
@@ -313,6 +323,7 @@ moderation:
       empty-hint: "<gray>Other accounts that connected from the same address as {0} are listed here."
       note: "<yellow>This proves nothing yet"
       note-lore: "<gray>The same address can also mean siblings, a shared flat, a school or a mobile network."
+      button-lore: "<gray>Who else plays from the same address"
   template:
     unknown: "<red>There is no template <white>{0}</white>. Templates: {1}"
     applied: "<gray>Template <white>{0}</white>, step {1} of {2}:</gray> {3}"
@@ -561,6 +572,14 @@ moderation:
       template-question: "<gold>Punish {0}?"
       template-confirm: "<yellow>{0}"
       confirm-template: "<gray>Template: <white>{0}</white> - <yellow>{1}</yellow> <dark_gray>(step {2} of {3})"
+      warn-lore: "<gray>They read the reason, and it stays on record"
+      mute-lore: "<gray>No chat, for a while or for good"
+      kick-lore: "<gray>Off the server, but they may come back at once"
+      freeze-lore: "<gray>They stay where they are until somebody unfreezes them"
+      unfreeze-lore: "<gray>They can move again"
+      ban-lore: "<gray>Off the server, for a while or for good"
+      ipban-lore: "<gray>Also everybody else who plays from the same address"
+      history-lore: "<gray>Every punishment so far, also those that are over"
     form:
       warn:
         title: "Warn {0}"
@@ -3165,6 +3184,8 @@ reports:
       prompt: "What should the others know?"
       hint: "<gray>For whoever goes on with the report. Only staff read it."
       empty: "<gray>No comments yet"
+    profile-button-lore: "<gray>What others reported them for"
+    back-lore: "<gray>The report you came from"
   teleported-target: "<gray>Teleported to <white>{1}</white> <dark_gray>(report #{0} · {2})</dark_gray>."
   teleported-location: "<gray>Teleported to where report <white>#{0}</white> about <white>{1}</white> was made <dark_gray>({2})</dark_gray>."
   teleported-remote: "<gray>Sending you to <aqua>{2}</aqua> for report <white>#{0}</white> about <white>{1}</white>..."
@@ -3931,6 +3952,7 @@ chat:
       violations-empty-off: "<gray>The chat protection is off - nothing is checked."
       violations-empty-filtered: "<gray>None of this rule. The hopper below switches to another one."
       violations-empty-of: "<gray>The chat protection found nothing from {0}."
+      profile-button-lore: "<gray>Messages the chat protection stopped"
   # What the schedule can do with this module.
   task:
     name: "Clear chat"

@@ -1,9 +1,11 @@
 package dev.universaladmin.modules.moderation.gui;
 
 import dev.universaladmin.action.ActionId;
+import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.action.ModerationActionIds;
 import dev.universaladmin.permission.PermissionNode;
+import java.util.List;
 import java.util.Optional;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -51,6 +53,11 @@ enum PunishKind {
             case BAN -> "ban";
             case IP_BAN -> "ipban";
         };
+    }
+
+    /** The button that leads to its form, the same on every page: the name, and one line about what it does. */
+    GuiItem item(ModerationGuiContext ctx) {
+        return GuiItem.of(material, ctx.text("moderation.gui.moderate." + key()), List.of(ctx.text("moderation.gui.moderate." + key() + "-lore")));
     }
 
     boolean hasDuration() {

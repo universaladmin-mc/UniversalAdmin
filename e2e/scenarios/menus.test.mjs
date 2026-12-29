@@ -227,6 +227,28 @@ suite('menus', ({ server, scenario }) => {
     await admin.menu.shown(t('performance.gui.entities.title'))
   })
 
+  scenario('below an icon there is our text only, whatever item it is', async () => {
+    const lines = await gameLines(server, 'icons')
+    // Nothing hides the lines of these two, so they are no icons for a menu.
+    const known = /^(\w+_SMITHING_TEMPLATE|DISC_FRAGMENT_5): /
+    assert.ok(lines.some(line => known.test(line)), `the check itself finds nothing any more: ${lines}`)
+    assert.deepEqual(lines.filter(line => !known.test(line)), [])
+  })
+
+  scenario('the profile of a player says below every button what it does', async () => {
+    const admin = await server.join('ToldAdmin', { op: true })
+    await server.join('ToldGuest')
+    await admin.open('/punish ToldGuest', t('moderation.gui.moderate.title', 'ToldGuest'))
+    await admin.menu.open(t('moderation.gui.moderate.profile', 'ToldGuest'), /^ToldGuest$/)
+    // The numbers are looked up after the page is drawn, and bring an item of their own.
+    await admin.menu.find(t('moderation.gui.moderate.history-count', 0))
+    const everywhere = ['gui.back', 'gui.home', 'gui.close', 'gui.refresh'].map(key => t(key))
+    // In slot 4 is whose profile this is.
+    const silent = admin.menu.items.filter(({ slot, name, lore, type }) =>
+      slot !== 4 && name && lore.length === 0 && !type.endsWith('_stained_glass_pane') && !everywhere.some(text => equals(text, name)))
+    assert.deepEqual(silent.map(item => item.name), [])
+  })
+
   // Later versions leave a menu open when its player is teleported: there this would prove nothing.
   if (MINECRAFT_VERSION === '1.21.7') {
     scenario('a teleport closes the menu, and afterwards the page is there again', async () => {
@@ -261,6 +283,12 @@ suite('menus', ({ server, scenario }) => {
     assert.ok(crawler.pages.size > 25, `only ${crawler.pages.size} pages: ${[...crawler.pages].join(', ')}`)
   })
 })
+
+/** The tooltips in which the game says something below our text, "MATERIAL: line | line" - see the helper plugin. */
+async function gameLines (server, command) {
+  // The server may be logging something else at the same time, such as a skin it cannot look up.
+  return (await server.query(`e2e ${command}`)).split('\n').filter(line => /^[A-Z][A-Z0-9_]*: .* \| /.test(line))
+}
 
 /** The time on the page of a world, e.g. "Time: 12:00". */
 const CLOCK = new RegExp(`^${t('worlds.gui.field.time').pattern}: `)
@@ -343,6 +371,8 @@ class Crawler {
   /** Everything worth a click on the page that is open now, then on to what it leads to. */
   async #visit (path) {
     assertClean(`the page "${this.menu.title}"`, this.menu.texts, this.foreign)
+    assert.deepEqual(await gameLines(this.player.server, `tooltips ${this.player.name}`), [],
+      `lines of the game in a tooltip on the page "${this.menu.title}"`)
     const kind = this.#page
     this.pages.add(kind)
     if (path.length >= this.depth) return

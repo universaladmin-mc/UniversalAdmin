@@ -133,19 +133,24 @@ public final class PlayerProfilePage extends AbstractGuiPage {
                 .orElseGet(() -> text("players.gui.unavailable.offline"));
         Map<Integer, GuiButton> own = new LinkedHashMap<>();
         own.put(ProfilePlaces.TELEPORT, actions.goThere(viewer));
-        own.put(ProfilePlaces.INVENTORY, new GuiButton(GuiItem.of(Material.CHEST, text("players.gui.profile.inventory")),
+        own.put(ProfilePlaces.INVENTORY, new GuiButton(described(Material.CHEST, "players.gui.profile.inventory"),
                 PlayerPermissions.INVENTORY_VIEW, click -> click.open(new PlayerInventoryPage(ctx, targetId, targetName))));
-        own.put(ProfilePlaces.ENDER_CHEST, new GuiButton(GuiItem.of(Material.ENDER_CHEST, text("players.gui.profile.enderchest")),
+        own.put(ProfilePlaces.ENDER_CHEST, new GuiButton(described(Material.ENDER_CHEST, "players.gui.profile.enderchest"),
                 PlayerPermissions.ENDERCHEST_VIEW, click -> click.open(new PlayerEnderChestPage(ctx, targetId, targetName))));
-        own.put(ProfilePlaces.EFFECTS, GuiButton.of(GuiItem.of(Material.BREWING_STAND, text("players.gui.profile.effects")),
+        own.put(ProfilePlaces.EFFECTS, GuiButton.of(described(Material.BREWING_STAND, "players.gui.profile.effects"),
                 click -> click.open(new PlayerEffectsPage(ctx, targetId, targetName))));
         own.put(ProfilePlaces.BRING, actions.bring());
         own.put(ProfilePlaces.HEAL, actions.heal());
         own.put(ProfilePlaces.FEED, actions.feed());
         own.put(ProfilePlaces.FLY, actions.fly(Bukkit.getPlayer(targetId)));
-        own.put(ProfilePlaces.ACTIONS, GuiButton.of(GuiItem.of(Material.COMMAND_BLOCK, text("players.gui.profile.actions")),
+        own.put(ProfilePlaces.ACTIONS, GuiButton.of(described(Material.COMMAND_BLOCK, "players.gui.profile.actions"),
                 click -> click.open(new PlayerActionsPage(ctx, targetId, targetName))));
         own.forEach((slot, button) -> view.place(slot, snapshot.online() ? button : button.unavailable(missing), viewer));
+    }
+
+    /** What a click opens is said in one line below the name. */
+    private GuiItem described(Material material, String key) {
+        return GuiItem.of(material, text(key), List.of(text(key + "-lore")));
     }
 
     /**
@@ -241,7 +246,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
 
     /** In place of this profile - "back" still leads to where the first one was opened from. */
     private GuiButton neighbour(Player player, String labelKey) {
-        return GuiButton.of(GuiItem.playerHead(player, text(labelKey, player.getName()), List.of()),
+        return GuiButton.of(GuiItem.playerHead(player, text(labelKey, player.getName()), List.of(text("gui.hint.open"))),
                 click -> new PlayerProfilePage(ctx, player.getUniqueId(), player.getName()).open(click.viewer()));
     }
 

@@ -131,6 +131,11 @@ players:
       ip-hint: "<gray>Dass du nachsiehst, steht danach im Protokoll."
       ip-shown: "<white>IP-Adresse: {0}"
       ip-chat: "<gray>IP-Adresse von {0}: "
+      moderate-lore: "<gray>Jede Strafe, das Aufheben und was gerade gilt"
+      actions-lore: "<gray>Spielmodus, Tempo, Hunger, Teleports und mehr"
+      effects-lore: "<gray>Welche Trankeffekte der Spieler gerade hat"
+      inventory-lore: "<gray>Was der Spieler gerade bei sich hat und trägt"
+      enderchest-lore: "<gray>Was gerade in der Endertruhe liegt"
     actions:
       title: "<gold>Aktionen - {0}"
       heal: "<green>Heilen"
@@ -168,6 +173,10 @@ players:
       gamemode-spectator: "<green>Spielmodus: Zuschauer"
       select-reference: "Zielspieler auswählen"
       you-are-visible: "<yellow>Du bist gerade sichtbar."
+      teleport-to-player-lore: "<gray>Bringt dich dorthin, wo der Spieler ist"
+      bring-lore: "<gray>Holt den Spieler dorthin, wo du bist"
+      heal-lore: "<gray>Füllt die Herzen auf"
+      feed-lore: "<gray>Füllt den Hungerbalken auf"
     effects:
       title: "<gold>Effekte - {0}"
       none: "<gray>Keine aktiven Effekte."
@@ -287,6 +296,7 @@ moderation:
       delete: "<red>Löschen"
       empty: "<white>Keine Notizen über {0}"
       empty-hint: "<gray>Notizen sieht nur das Team. Unten rechts schreibst du eine."
+      button-lore: "<gray>Was sich das Team über den Spieler notiert hat"
   alts:
     disabled: "<yellow>Die Erkennung von Zweitaccounts ist aus (moderation.alts.enabled) - es werden keine neuen Adressen gespeichert."
     none: "<gray>Keine Zweitaccounts von <white>{0}</white> gefunden."
@@ -310,6 +320,7 @@ moderation:
       empty-hint: "<gray>Hier stehen andere Accounts, die sich von derselben Adresse wie {0} verbunden haben."
       note: "<yellow>Das beweist noch nichts"
       note-lore: "<gray>Die gleiche Adresse kann auch heißen: Geschwister, eine WG, eine Schule oder ein Handynetz."
+      button-lore: "<gray>Wer noch von derselben Adresse spielt"
   template:
     unknown: "<red>Es gibt keine Vorlage <white>{0}</white>. Vorlagen: {1}"
     applied: "<gray>Vorlage <white>{0}</white>, Stufe {1} von {2}:</gray> {3}"
@@ -558,6 +569,14 @@ moderation:
       template-question: "<gold>{0} bestrafen?"
       template-confirm: "<yellow>{0}"
       confirm-template: "<gray>Vorlage: <white>{0}</white> - <yellow>{1}</yellow> <dark_gray>(Stufe {2} von {3})"
+      warn-lore: "<gray>Der Spieler liest den Grund, und er bleibt vermerkt"
+      mute-lore: "<gray>Kein Chat, auf Zeit oder für immer"
+      kick-lore: "<gray>Runter vom Server, darf aber gleich wieder rein"
+      freeze-lore: "<gray>Bleibt an der Stelle stehen, bis jemand den Spieler auftaut"
+      unfreeze-lore: "<gray>Der Spieler kann sich wieder bewegen"
+      ban-lore: "<gray>Runter vom Server, auf Zeit oder für immer"
+      ipban-lore: "<gray>Trifft auch alle anderen, die von derselben Adresse spielen"
+      history-lore: "<gray>Alle Strafen bisher, auch die abgelaufenen"
     form:
       warn:
         title: "{0} verwarnen"
@@ -3162,6 +3181,8 @@ reports:
       prompt: "Was sollen die anderen wissen?"
       hint: "<gray>Für alle, die an der Meldung weiterarbeiten. Nur das Team liest ihn."
       empty: "<gray>Noch keine Kommentare"
+    profile-button-lore: "<gray>Wofür andere den Spieler gemeldet haben"
+    back-lore: "<gray>Die Meldung, von der du kommst"
   teleported-target: "<gray>Zu <white>{1}</white> teleportiert <dark_gray>(Meldung #{0} · {2})</dark_gray>."
   teleported-location: "<gray>Zum Ort der Meldung <white>#{0}</white> über <white>{1}</white> teleportiert <dark_gray>({2})</dark_gray>."
   teleported-remote: "<gray>Du wirst für Meldung <white>#{0}</white> über <white>{1}</white> zu <aqua>{2}</aqua> geschickt..."
@@ -3928,6 +3949,7 @@ chat:
       violations-empty-off: "<gray>Der Chatschutz ist aus - es wird nichts geprüft."
       violations-empty-filtered: "<gray>Keine von dieser Regel. Der Trichter unten zeigt eine andere."
       violations-empty-of: "<gray>Von {0} hat der Chatschutz nichts gefunden."
+      profile-button-lore: "<gray>Nachrichten, die der Chatschutz gestoppt hat"
   # Was der Zeitplan mit diesem Modul tun kann.
   task:
     name: "Chat leeren"

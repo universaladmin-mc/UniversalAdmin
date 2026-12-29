@@ -14,6 +14,10 @@ import org.bukkit.inventory.meta.SkullMeta;
  * A purely visual slot in a {@link GuiView} - no click behavior. Use
  * {@link GuiButton} instead for anything the viewer can interact with.
  * Immutable: building one never touches an already-open inventory.
+ *
+ * <p>What {@link #of} and {@link #playerHead} make are icons: since 2.5 their
+ * tooltip has only the given name and lore, none of the game's own lines. To
+ * show a real item with everything it says, use the constructor.
  */
 public record GuiItem(ItemStack itemStack) {
 
@@ -26,7 +30,7 @@ public record GuiItem(ItemStack itemStack) {
     }
 
     public static GuiItem of(Material material, Component name, List<Component> lore) {
-        ItemStack stack = new ItemStack(material);
+        ItemStack stack = IconTooltip.clean(new ItemStack(material));
         stack.editMeta(meta -> {
             meta.displayName(name(name));
             if (!lore.isEmpty()) {
@@ -89,7 +93,7 @@ public record GuiItem(ItemStack itemStack) {
      * same as a vanilla player-head item obtained in survival.
      */
     public static GuiItem playerHead(OfflinePlayer player, Component name, List<Component> lore) {
-        ItemStack stack = new ItemStack(Material.PLAYER_HEAD);
+        ItemStack stack = IconTooltip.clean(new ItemStack(Material.PLAYER_HEAD));
         stack.editMeta(SkullMeta.class, meta -> {
             meta.setOwningPlayer(player);
             meta.displayName(name(name));

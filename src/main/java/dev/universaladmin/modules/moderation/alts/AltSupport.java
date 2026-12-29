@@ -35,6 +35,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -96,7 +97,7 @@ public final class AltSupport {
 
             @Override
             public GuiItem icon(Player viewer, PlayerRef target) {
-                return GuiItem.of(Material.SPYGLASS, ComponentMessages.render(ctx.messages().get(MessageKey.of("moderation.alts.gui.button"))));
+                return GuiItem.of(Material.SPYGLASS, text("moderation.alts.gui.button"), List.of(text("moderation.alts.gui.button-lore")));
             }
 
             /** Only the numbers - which accounts these are is behind the click, and that is written down. */
@@ -104,10 +105,14 @@ public final class AltSupport {
             public CompletableFuture<Supplier<GuiItem>> detailedIcon(Player viewer, PlayerRef target) {
                 return ctx.alts().alts(target.id()).thenApply(alts -> () -> {
                     long banned = alts.stream().filter(AltMatch::banned).count();
-                    return GuiItem.of(banned > 0 ? Material.REDSTONE_TORCH : Material.SPYGLASS, ComponentMessages.render(ctx.messages().get(
-                            MessageKey.of(banned > 0 ? "moderation.alts.gui.button-banned" : "moderation.alts.gui.button-count"),
-                            alts.size(), banned))).amount(alts.size());
+                    return GuiItem.of(banned > 0 ? Material.REDSTONE_TORCH : Material.SPYGLASS,
+                            text(banned > 0 ? "moderation.alts.gui.button-banned" : "moderation.alts.gui.button-count", alts.size(), banned),
+                            List.of(text("moderation.alts.gui.button-lore"))).amount(alts.size());
                 });
+            }
+
+            private Component text(String key, Object... args) {
+                return ComponentMessages.render(ctx.messages().get(MessageKey.of(key), args));
             }
 
             @Override

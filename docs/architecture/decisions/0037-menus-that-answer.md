@@ -72,6 +72,14 @@ get it without a change:
 - `GuiItem` wraps every lore line (`GuiLore#fit`), and a page's window title is
   darkened until it can be read on the chest (`GuiStyle#windowTitle`, at least
   5 : 1). The item in the header keeps the colours the page gave it.
+- `GuiItem.of` and `#playerHead` make icons, and an icon has our text only: what
+  the game writes into a tooltip on its own ("6 Attack Damage" on a sword,
+  "Original" on a written book, "Dynamic" on a player's head) is hidden, with
+  every item flag there is and with the tooltip component for the two parts
+  that have no flag. A real item - in an inventory, a backup - goes through the
+  constructor of `GuiItem` and keeps its lines. Nothing helps with smithing
+  templates and the disc fragment, so they are no icons. The menu scenarios ask
+  the server for the finished tooltips, on every version they run on.
 - `AbstractListGuiPage#emptyItem` and `AbstractGuiPage#nothingHere` draw the
   empty page.
 - `ConfirmationDialog.ask(title)` builds a question with an icon, wrapped lines
@@ -94,6 +102,8 @@ What the rules mean there:
   they were registered; what does not fit is behind "More". A row whose
   buttons have places of their own gets its label from `GuiRows#label`, and
   only if something is in it.
+- **Every button says in one line below its name what it does**, as long as it
+  works; one that does not says why instead.
 - **The page never waits for a number.** "Notes (2)" is drawn as "Notes" and gets
   its number when the database has answered
   (`PlayerMenuEntry#detailedIcon`, `GuiButton#withItem`) - in place, so nothing
