@@ -66,6 +66,17 @@ There is a doctor in the house.
   once; in a network the other servers can keep running. If your log says that a
   table could not be converted, see
   [Every character](docs/user/database.md#every-character).
+- UniversalAdmin could not log in to MySQL 8 with its default login method
+  (`caching_sha2_password`) and switched itself off, with and without SSL. It
+  has been like that since the first version: the database driver in the
+  plugin did not find its own login methods. The same went for MariaDB users
+  with `ed25519`. Both work now. A user you changed to
+  `mysql_native_password` because of this can stay as it is.
+- MySQL 8 with `ssl: false`: a database on the same machine works on its own.
+  For one on another machine the log says what to do: `ssl: true`, or the new
+  option `database.trust-server-key`. The same goes for the proxy plugins, and
+  the import from LiteBans and AdvancedBan has its own message. See
+  [MySQL 8 without SSL](docs/user/database.md#mysql-8-without-ssl).
 - A wrong link or a broken tag in a text could replace a whole ban, kick,
   maintenance or whitelist screen with an error.
 - `/staff` right after joining on a slow database said staff mode was "still

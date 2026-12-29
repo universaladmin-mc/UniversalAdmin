@@ -90,6 +90,18 @@ public final class DoctorService implements AutoCloseable {
     }
 
     /**
+     * For a report that is about to replace the last one: once the server
+     * stops, every check seems to hang and every module to be switched off.
+     *
+     * @throws CancellationException when the server stops
+     */
+    void ensureRunning() {
+        if (closed) {
+            throw new CancellationException("The server is stopping");
+        }
+    }
+
+    /**
      * When the server stops: whoever waits for a check gets the answer that
      * there is none, right away. Otherwise one that hangs would hold up the
      * {@code TaskScheduler}, which waits for the work it was given.

@@ -18,8 +18,12 @@ const ENTRY = /^\[\d\d:\d\d:\d\d (\w+)\]: (.*)$/
 /** Paper rewrites its own and every plugin's jar on their first start; kept, so only the first server of a run waits for it. */
 const REMAPPED = join(CACHE, 'paper', MINECRAFT_VERSION, 'remapped')
 
-/** Left out of error messages: ours, and Paper's update check that may not reach anybody (see start()). */
-const NOISE = /^\[E2EHelper\]|^\[PaperVersionFetcher\]/
+/**
+ * Left out of answers and error messages, because it comes in between at any time: ours, Paper's update check, and
+ * Minecraft asking for Mojang's keys again. Both may not reach anybody, see start().
+ */
+const NOISE = [/^\[E2EHelper\]/, /^\[PaperVersionFetcher\]/, /^Failed to connect\n\s*com\.mojang\.authlib\./, /^Services are unavailable, /]
+const isNoise = ({ text }) => NOISE.some(pattern => pattern.test(text))
 
 const running = new Set()
 
@@ -245,7 +249,7 @@ export class Server {
     const since = this.log.length
     this.console(command)
     await this.#mark()
-    return this.log.slice(since).map(entry => entry.text).filter(text => !text.startsWith('[E2EHelper]')).join('\n')
+    return this.log.slice(since).filter(entry => !isNoise(entry)).map(entry => entry.text).join('\n')
   }
 
   /** Waits until the server has done at least one whole tick from now on. */
@@ -322,7 +326,7 @@ export class Server {
   }
 
   tail (since = Math.max(0, this.log.length - 40)) {
-    return this.log.slice(since).filter(({ text }) => !NOISE.test(text)).slice(-40)
+    return this.log.slice(since).filter(entry => !isNoise(entry)).slice(-40)
       .map(({ level, text }) => `    ${level}: ${text.replaceAll('\n', '\n      ')}`).join('\n')
   }
 

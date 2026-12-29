@@ -45,6 +45,8 @@ dependencies {
     testImplementation("net.kyori:adventure-text-serializer-plain:$adventureVersion")
     testImplementation("org.yaml:snakeyaml:2.2")
     testImplementation("org.xerial:sqlite-jdbc:3.49.1.0")
+    // For the pool; at runtime it comes from the proxy.
+    testRuntimeOnly("org.slf4j:slf4j-api:2.0.17")
 }
 
 tasks.withType<JavaCompile>().configureEach {

@@ -9,6 +9,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -65,7 +66,11 @@ public final class JdbcNoticeRepository implements NoticeRepository {
                 statement.setLong(2, notice.ref());
                 statement.setString(3, notice.playerId().toString());
                 statement.setLong(4, notice.happenedAt().toEpochMilli());
-                statement.setObject(5, notice.receipt().seen() ? notice.receipt().seenAt().toEpochMilli() : null);
+                if (notice.receipt().seen()) {
+                    statement.setLong(5, notice.receipt().seenAt().toEpochMilli());
+                } else {
+                    statement.setNull(5, Types.BIGINT);
+                }
                 statement.executeUpdate();
                 return null;
             }

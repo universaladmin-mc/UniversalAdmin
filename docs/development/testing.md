@@ -81,6 +81,21 @@ the plugin's own classes use in the server's API against Paper 1.21.7,
 (`gradle/binary-check/BinCheck.java`, Java 25). The CI runs it once more
 with the jar built against the newest Paper version.
 
+## The Shaded Jars
+
+The tests run with the libraries as they were published, the plugin with the
+copies in its jar: moved to another package, and without the classes that seem
+unused. What breaks on the way only shows in the built jar, so two tasks look
+at that one (both part of `check`, so of every `build`):
+
+- `verifyShadedJarDrivers` (core): opens a SQLite database and logs in to an
+  imitation of MySQL 8, with nothing but the jar
+  (`ShadedJarDriverSmokeTestMain`).
+- `verifyServiceFiles` (core and both proxy plugins): everything named in
+  `META-INF/services` is in the jar, and the MariaDB driver finds its login
+  methods, value types and TLS plugin
+  (`gradle/service-check/ServiceCheck.java`).
+
 ## End-to-End Tests: a Real Server, Real Clients
 
 What only shows on a running server - what other players see, what is in an

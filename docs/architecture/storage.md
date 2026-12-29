@@ -38,6 +38,7 @@ database:
   username: universaladmin
   password: ""
   ssl: true
+  trust-server-key: false
   pool-size: 10
 ```
 
@@ -51,7 +52,10 @@ typed `database.*` settings (see
 (SQLite has no real concurrent write concurrency), MySQL/MariaDB gets the
 configured pool size. The MariaDB JDBC driver is also used for "real" MySQL
 - it speaks the MySQL protocol, and a second driver just for MySQL would be
-an additional dependency without benefit. User documentation (SQLite vs.
+an additional dependency without benefit. `MySqlLogin` decides whether the
+driver may ask MySQL 8 for the key it encrypts the password with when there is no
+SSL (`allowPublicKeyRetrieval`): only on the same machine, or if the owner says
+so. User documentation (SQLite vs.
 MySQL, when which makes sense) is in
 [docs/user/database.md](../user/database.md).
 

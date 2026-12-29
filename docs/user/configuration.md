@@ -55,6 +55,7 @@ the file but did not reload yet survive an in-game change.
 | `database.username` | string | `universaladmin` | yes |
 | `database.password` | string | `""` | yes |
 | `database.ssl` | boolean | `true` | yes |
+| `database.trust-server-key` | boolean | `false` | yes |
 | `database.pool-size` | integer, 1-100 | `10` | yes |
 | `database.when-login-check-fails` | `refuse` \| `allow` | `refuse` | no |
 

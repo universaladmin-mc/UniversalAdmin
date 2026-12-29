@@ -19,6 +19,12 @@ database:
   username: universaladmin
   password: ""
   ssl: true
+  # Only matters with ssl: false. MySQL 8 then wants the password encrypted with
+  # a key it sends itself, and nobody checks whether that key is really from the
+  # database. On this machine that is safe and works on its own. For a database
+  # on another machine true allows it there, too: whoever is on the network
+  # between the two could read the password.
+  trust-server-key: false
   # The proxy only reads a row or two per login - a small pool is plenty.
   pool-size: 3
 
