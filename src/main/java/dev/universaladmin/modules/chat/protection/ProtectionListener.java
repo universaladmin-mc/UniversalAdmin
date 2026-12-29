@@ -165,7 +165,10 @@ public final class ProtectionListener implements Listener {
             if (event.isSigning() && book.title() != null) {
                 book.title(parts.getFirst());
             }
-            book.pages(parts.subList(1, parts.size()));
+            // Page by page: setting all at once needs a newer Paper than 1.21.7.
+            for (int page = 1; page < parts.size(); page++) {
+                book.page(page, parts.get(page));
+            }
             event.setNewBookMeta(book);
         }
     }
