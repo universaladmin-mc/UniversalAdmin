@@ -1,5 +1,7 @@
 package dev.universaladmin.gui;
 
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -7,8 +9,8 @@ import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.SkullMeta;
 
 /**
  * A purely visual slot in a {@link GuiView} - no click behavior. Use
@@ -30,14 +32,14 @@ public record GuiItem(ItemStack itemStack) {
     }
 
     public static GuiItem of(Material material, Component name, List<Component> lore) {
-        ItemStack stack = IconTooltip.clean(new ItemStack(material));
+        ItemStack stack = new ItemStack(material);
         stack.editMeta(meta -> {
             meta.displayName(name(name));
             if (!lore.isEmpty()) {
                 meta.lore(GuiLore.fit(lore).stream().map(GuiItem::loreLine).toList());
             }
         });
-        return new GuiItem(stack);
+        return new GuiItem(IconTooltip.clean(stack));
     }
 
     /**
@@ -91,16 +93,19 @@ public record GuiItem(ItemStack itemStack) {
      * would render. Works for both online and offline players - the client
      * resolves the skin from {@code player}'s cached profile either way, the
      * same as a vanilla player-head item obtained in survival.
+     *
+     * <p>Set as a component, not with {@code SkullMeta#setOwningPlayer}: if
+     * the skin is not known here - an offline player, or anybody on a server
+     * in offline mode - the server would ask Mojang for it every time the
+     * item is built, which in an open menu is once a second, and never use
+     * the answer. Editing the meta of the finished head asks again, so the
+     * owner comes last.
      */
     public static GuiItem playerHead(OfflinePlayer player, Component name, List<Component> lore) {
-        ItemStack stack = IconTooltip.clean(new ItemStack(Material.PLAYER_HEAD));
-        stack.editMeta(SkullMeta.class, meta -> {
-            meta.setOwningPlayer(player);
-            meta.displayName(name(name));
-            if (!lore.isEmpty()) {
-                meta.lore(GuiLore.fit(lore).stream().map(GuiItem::loreLine).toList());
-            }
-        });
+        ItemStack stack = of(Material.PLAYER_HEAD, name, lore).itemStack();
+        stack.setData(DataComponentTypes.PROFILE, player instanceof Player online
+                ? ResolvableProfile.resolvableProfile(online.getPlayerProfile())
+                : ResolvableProfile.resolvableProfile().uuid(player.getUniqueId()).build());
         return new GuiItem(stack);
     }
 
@@ -112,7 +117,8 @@ public record GuiItem(ItemStack itemStack) {
      */
     public GuiItem glint(boolean glint) {
         ItemStack stack = itemStack.clone();
-        stack.editMeta(meta -> meta.setEnchantmentGlintOverride(glint));
+        // Not through the meta: on a head that would look the skin up again, see #playerHead.
+        stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, glint);
         return new GuiItem(stack);
     }
 

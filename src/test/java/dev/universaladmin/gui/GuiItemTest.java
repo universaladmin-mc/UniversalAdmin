@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -42,7 +41,7 @@ class GuiItemTest {
         try (MockedConstruction<ItemStack> stacks = mockConstruction(ItemStack.class, (stack, context) -> when(stack.clone()).thenReturn(stack))) {
             GuiItem.of(Material.IRON_SWORD, Component.text("Punish"));
             GuiItem.of(Material.WRITTEN_BOOK, Component.text("History"), List.of(Component.text("Every punishment")));
-            GuiItem.playerHead(mock(OfflinePlayer.class), Component.text("Mia"), List.of());
+            GuiItem.glass(GuiGlass.GREEN, Component.text("On"), List.of());
 
             assertEquals(3, stacks.constructed().size());
             assertEquals(stacks.constructed(), cleaned);
