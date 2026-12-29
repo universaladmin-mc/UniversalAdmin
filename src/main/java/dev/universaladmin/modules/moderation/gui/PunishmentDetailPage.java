@@ -147,7 +147,7 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
 
     /** Stays, grey, once it is over; a kick was over at once, so there never is one. */
     private void placeRevoke(GuiView view, Player viewer, Instant now) {
-        Revoke revoke = revoke();
+        RevokeAction revoke = revoke();
         if (revoke == null) {
             return;
         }
@@ -156,18 +156,18 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
         if (PunishmentState.of(punishment, now) != PunishmentState.IN_FORCE) {
             button = button.unavailable(PunishmentTexts.state(punishment, messages, now));
         } else {
-            button = button.against(revoke.action(), player);
+            button = button.against(revoke.actionId(), player);
             if (punishment.actorId() != null) {
-                button = button.undoing(revoke.action(), ActionTarget.player(punishment.actorId(), punishment.actorName()));
+                button = button.undoing(revoke.actionId(), ActionTarget.player(punishment.actorId(), punishment.actorName()));
             }
         }
         view.place(REVOKE_SLOT, button, viewer);
     }
 
     /** Lifting a ban asks first, as on the punish page: the reason and the rest of the time are gone with it. */
-    private void revoke(GuiClickContext click, Revoke revoke) {
+    private void revoke(GuiClickContext click, RevokeAction revoke) {
         Player viewer = click.viewer();
-        Runnable lift = () -> ModerationGuiActions.runAction(ctx, viewer, revoke.action(), revoke.input(), click::back);
+        Runnable lift = () -> ModerationGuiActions.runAction(ctx, viewer, revoke.actionId(), revoke.input(), click::back);
         if (!PunishmentService.BANS.contains(punishment.type())) {
             lift.run();
             return;
@@ -179,20 +179,20 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
                 .confirmLabel(text(revoke.labelKey())), lift);
     }
 
-    private Revoke revoke() {
+    private RevokeAction revoke() {
         return switch (punishment.type()) {
-            case BAN, TEMP_BAN, IP_BAN -> new Revoke(
+            case BAN, TEMP_BAN, IP_BAN -> new RevokeAction(
                     ModerationActionIds.UNBAN, new UnbanInput(punishment.targetId()), ModerationPermissions.UNBAN, "moderation.gui.moderate.unban");
-            case MUTE, TEMP_MUTE -> new Revoke(
+            case MUTE, TEMP_MUTE -> new RevokeAction(
                     ModerationActionIds.UNMUTE, new UnmuteInput(punishment.targetId()), ModerationPermissions.UNMUTE, "moderation.gui.moderate.unmute");
-            case WARN -> new Revoke(ModerationActionIds.REMOVE_WARN, new RemoveWarnInput(punishment.id(), punishment.targetId()),
+            case WARN -> new RevokeAction(ModerationActionIds.REMOVE_WARN, new RemoveWarnInput(punishment.id(), punishment.targetId()),
                     ModerationPermissions.REMOVE_WARN, "moderation.gui.detail.remove-warn");
-            case FREEZE -> new Revoke(
+            case FREEZE -> new RevokeAction(
                     ModerationActionIds.UNFREEZE, new UnfreezeInput(punishment.targetId()), ModerationPermissions.UNFREEZE, "moderation.gui.moderate.unfreeze");
             case KICK -> null;
         };
     }
 
-    private record Revoke(ActionId action, Object input, PermissionNode permission, String labelKey) {
+    private record RevokeAction(ActionId actionId, Object input, PermissionNode permission, String labelKey) {
     }
 }

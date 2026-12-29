@@ -307,7 +307,7 @@ class Crawler {
       'gui.close', 'gui.back', 'gui.home', 'gui.refresh', 'gui.loading', 'gui.confirm', 'gui.cancel',
       'gui.next-page', 'gui.previous-page', 'gui.page-indicator',
       // Takes the own inventory (and with it the way back) or moves the crawler away from the menu.
-      'moderation.gui.home.staffmode-enter'
+      'moderation.gui.home.staffmode'
     ].map(key => texts(key))
     this.never.push(texts('gui.main-menu.toggle-off', texts('moderation.toggle.staff-mode')))
     // The world stays peaceful: a monster that kills the crawler closes the menu.

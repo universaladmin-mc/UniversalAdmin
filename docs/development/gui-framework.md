@@ -503,6 +503,16 @@ See "Rules for Every Page" and
 - **`GuiLayout.CENTER_SLOT`**, the middle of the content area.
 - **`ModuleDescriptor.Builder#menuForAnyOf(page, permissions...)`**,
   `ModuleDescriptor#menuPermissions` and `#opensFor(viewer)` - see "Main Menu".
+- **`GuiRows.label(view, slot, glass, label)`**: the label of a row whose buttons
+  have slots of their own. Place the buttons first; without one to its right
+  there is no label.
+- **`GuiButton#withItem(item)`**: the same button with another icon, for a name
+  that gets a number once it is loaded.
+- **`PlayerMenuEntry#detailedIcon(viewer, target)`**: looks up what a profile
+  button should also say - "Notes (2)". The profile is drawn without waiting
+  for it.
+- **`cancelLabel`** of a confirmation: where "Cancel" is not what the other
+  button does ("Not yet").
 
 ## Added in 2.2
 

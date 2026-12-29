@@ -1,4 +1,4 @@
-import { ANY, assert, sleep, suite, t, until } from '../lib/harness.mjs'
+import { ANY, appearsIn, assert, sleep, suite, t, until } from '../lib/harness.mjs'
 
 suite('punishments', ({ server, scenario }) => {
   scenario('a warning reaches the player, the other staff and the history, and can be taken back', async () => {
@@ -137,21 +137,27 @@ suite('punishments', ({ server, scenario }) => {
     await server.join('ShortGuest')
   })
 
-  scenario('banning through the menus: wizard, form and confirmation', async () => {
+  scenario('banning through the menus: form and question', async () => {
     const mod = await server.join('MenuBanMod', { op: true })
     const guest = await server.join('MenuBanGuest')
     await mod.open('/punish MenuBanGuest', t('moderation.gui.moderate.title', 'MenuBanGuest'))
-    await mod.menu.click(t('moderation.gui.moderate.tempban'))
-    const form = await mod.asked(t('moderation.gui.moderate.title', 'MenuBanGuest'))
-    form.submit({ own_reason: 'menu reason', own_duration: '2h' })
-    await mod.menu.shown(t('moderation.gui.moderate.tempban'))
+    await mod.menu.click(t('moderation.gui.moderate.ban'))
+    let form = await mod.asked(t('moderation.gui.form.ban.title', 'MenuBanGuest'))
+    // What does not work is said in the form, and what was typed is still there.
+    form.submit({ own_reason: 'menu reason', own_duration: 'two hours' })
+    form = await mod.asked(t('moderation.gui.form.ban.title', 'MenuBanGuest'))
+    assert.ok(form.body.some(line => appearsIn(t('moderation.gui.form.not-a-duration', 'two hours'), line)), form.body.join(' | '))
+    form.submit({ own_duration: '2h' })
+    await mod.menu.shown(t('moderation.gui.form.ban.question', 'MenuBanGuest'))
+    assert.ok(mod.menu.texts.some(line => line.includes('menu reason')), String(mod.menu))
     const since = mod.now()
-    await mod.menu.click(t('gui.confirm'))
+    await mod.menu.click(t('moderation.gui.form.ban.confirm', /2 hours/))
     await mod.sees(t('moderation.result.tempban', 'MenuBanGuest', 'menu reason'), { since })
     assert.match(await guest.kicked(), /menu reason/)
 
     // The same page lifts it again.
     await mod.menu.shown(t('moderation.gui.moderate.title', 'MenuBanGuest'))
+    await mod.menu.open(t('moderation.gui.moderate.unban'), t('moderation.gui.moderate.unban-question', 'MenuBanGuest'))
     await mod.menu.click(t('moderation.gui.moderate.unban'))
     await mod.sees(t('moderation.result.unban', 'MenuBanGuest', 1), { since })
     await server.join('MenuBanGuest')
@@ -162,12 +168,13 @@ suite('punishments', ({ server, scenario }) => {
     const guest = await server.join('CancelGuest')
     const page = t('moderation.gui.moderate.title', 'CancelGuest')
     await mod.open('/punish CancelGuest', page)
+    const form = t('moderation.gui.form.ban.title', 'CancelGuest')
     await mod.menu.click(t('moderation.gui.moderate.ban'))
-    ;(await mod.asked(page)).cancel()
+    ;(await mod.asked(form)).cancel()
     await mod.menu.shown(page)
     await mod.menu.click(t('moderation.gui.moderate.ban'))
-    ;(await mod.asked(page)).submit()
-    await mod.menu.shown(t('moderation.gui.moderate.ban'))
+    ;(await mod.asked(form)).submit({ own_reason: 'changed my mind', own_duration: '1h' })
+    await mod.menu.shown(t('moderation.gui.form.ban.question', 'CancelGuest'))
     await mod.menu.click(t('gui.cancel'))
     await mod.menu.shown(page)
     await mod.run('/history CancelGuest', t('commands.history.empty', 'CancelGuest'))
@@ -177,17 +184,17 @@ suite('punishments', ({ server, scenario }) => {
   scenario('a template goes one step further each time', async () => {
     const mod = await server.join('StepMod', { op: true })
     const guest = await server.join('StepGuest')
-    const second = t('moderation.template.step.mute', '1h')
+    const second = t('moderation.template.step.mute', '1 hour')
     await mod.run('/punish StepGuest spam', t('moderation.template.applied', 'Spam', 1, 4, t('moderation.result.warn', 'StepGuest', 'Spam')))
 
     // The menu knows about the first one and offers the second.
     await mod.open('/punish StepGuest', t('moderation.gui.moderate.title', 'StepGuest'))
-    await mod.menu.open(t('moderation.gui.moderate.template'), t('moderation.gui.moderate.select-template'))
+    await mod.menu.open(t('moderation.gui.moderate.template'), t('moderation.gui.moderate.select-template', 'StepGuest'))
     const choice = await mod.menu.find('Spam')
     assert.match(choice.lore.join('\n'), new RegExp(t('moderation.gui.moderate.template-next', second, 2, 4).pattern))
-    await mod.menu.open('Spam', t('moderation.gui.moderate.template'))
+    await mod.menu.open('Spam', t('moderation.gui.moderate.template-question', 'StepGuest'))
     let since = mod.now()
-    await mod.menu.click(t('gui.confirm'))
+    await mod.menu.click(t('moderation.gui.moderate.template-confirm', second))
     await mod.sees(t('moderation.template.applied', 'Spam', 2, 4, t('moderation.result.tempmute', 'StepGuest', 'Spam', '1h')), { since })
     await silent(mod, guest, 'more spam', t('moderation.enforcement.muted-temp', 'Spam'))
 
@@ -212,17 +219,52 @@ suite('punishments', ({ server, scenario }) => {
     }
 
     await mod.open('/punish HistoryGuest', t('moderation.gui.moderate.title', 'HistoryGuest'))
-    await mod.menu.open(t('moderation.gui.moderate.history'), t('moderation.gui.list.target-title'))
+    await mod.menu.open(t('moderation.gui.moderate.history-count', 3), t('moderation.gui.list.title.all'))
     const reasons = mod.menu.items.flatMap(item => item.lore).filter(line => /first|second|third/.test(line))
     assert.equal(reasons.length, 3, String(mod.menu))
 
     // Lifting the mute from its detail page.
     const mute = mod.menu.items.find(item => item.lore.some(line => line.includes('second')))
     await mod.menu.clickSlot(mute.slot)
-    await mod.menu.shown(t('moderation.gui.detail.title'))
+    await mod.menu.shown(t('moderation.gui.detail.title', 'HistoryGuest'))
     since = mod.now()
-    await mod.menu.click(t('moderation.gui.detail.unmute'))
+    await mod.menu.click(t('moderation.gui.moderate.unmute'))
     await mod.sees(t('moderation.result.unmute', 'HistoryGuest', 1), { since })
+  })
+
+  scenario('the list of punishments: what is in force, filter, search and every page', async () => {
+    const mod = await server.join('ListMod', { op: true })
+    await server.join('ListMuted')
+    await mod.run('/mute ListMuted 1h shouting', t('moderation.result.tempmute', 'ListMuted', 'shouting'))
+    await mod.run('/warn ListMuted swearing', t('moderation.result.warn', 'ListMuted', 'swearing'))
+    // Everybody else in this file was punished before; with these the list has more than one page.
+    for (let i = 1; i <= 40; i++) await server.command(`warn ListMuted number ${i}`, t('moderation.result.warn', 'ListMuted', `number ${i}`))
+
+    await mod.open('/admin', t('gui.main-menu.title'))
+    await mod.menu.open(t('menu.core.moderation.name'), t('moderation.gui.home.title'))
+    await mod.menu.open(t('moderation.gui.home.active-count', ANY), t('moderation.gui.list.title.in-force'))
+    // A warning holds nobody back: it is not among what is in force.
+    const shown = () => mod.menu.items.filter(item => item.slot >= 9 && item.slot < 45)
+    const says = text => shown().filter(item => item.lore.some(line => line.includes(text)))
+    assert.equal(says('shouting').length, 1, String(mod.menu))
+    assert.equal(says('number').length + says('swearing').length, 0, String(mod.menu))
+
+    await mod.menu.open(t('gui.back'), t('moderation.gui.home.title'))
+    await mod.menu.open(t('moderation.gui.home.recent-count', ANY), t('moderation.gui.list.title.all'))
+    assert.equal(shown().length, 36, String(mod.menu))
+    await mod.menu.click(t('gui.next-page'))
+    await until(() => says('shouting').length === 1, { message: () => `the second page. ${mod.menu}` })
+
+    await mod.menu.click(t('moderation.gui.list.search'))
+    let form = await mod.asked()
+    form.submit({ [form.inputs[0].key]: 'SWEAR' })
+    await until(() => shown().length === 1 && says('swearing').length === 1, { message: () => `what was searched for. ${mod.menu}` })
+    await mod.menu.click(t('moderation.gui.list.filter.clear'))
+    await until(() => shown().length === 36, { message: () => `everything again. ${mod.menu}` })
+
+    await mod.menu.open(t('moderation.gui.list.filter.open'), t('moderation.gui.list.filter.page-title'))
+    await mod.menu.open(t('moderation.gui.list.filter.kind.mutes'), t('moderation.gui.list.title.mutes'))
+    assert.ok(says('shouting').length === 1 && says('number').length === 0, String(mod.menu))
   })
 
   scenario('staff can only do what their permissions allow', async () => {
@@ -232,7 +274,7 @@ suite('punishments', ({ server, scenario }) => {
     await helper.run('/admin warn PermGuest allowed', t('moderation.result.warn', 'PermGuest', 'allowed'))
     await helper.open('/admin moderate PermGuest', t('moderation.gui.moderate.title', 'PermGuest'))
     assert.ok(helper.menu.item(t('moderation.gui.moderate.warn')))
-    for (const button of ['kick', 'ban', 'tempban', 'ipban', 'mute', 'freeze', 'unban']) {
+    for (const button of ['kick', 'ban', 'ipban', 'mute', 'freeze', 'unban']) {
       assert.equal(helper.menu.item(t(`moderation.gui.moderate.${button}`)), undefined, button)
     }
     await guest.run('/admin warn PermHelper revenge', /./)

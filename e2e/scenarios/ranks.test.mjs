@@ -175,7 +175,7 @@ suite('ranks', { config: { 'ranks.protect-operators': true } }, ({ server, scena
     await menu.click(t('moderation.gui.moderate.kick'))
     await stays(() => moderator.online && !helper.form, { message: 'nothing to happen' })
     // Looking is not refused.
-    assert.notEqual((await menu.find(t('moderation.gui.moderate.history'))).type, 'gray_stained_glass_pane')
+    assert.notEqual((await menu.find(t('moderation.gui.moderate.history-count', ANY))).type, 'gray_stained_glass_pane')
 
     await helper.open('/admin moderate MenuGuest', t('moderation.gui.moderate.title', 'MenuGuest'))
     assert.notEqual((await menu.find(t('moderation.gui.moderate.kick'))).type, 'gray_stained_glass_pane')

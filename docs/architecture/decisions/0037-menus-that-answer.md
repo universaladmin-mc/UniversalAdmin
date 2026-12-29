@@ -83,6 +83,43 @@ counts for a fresh installation and is no longer in the settings menu;
 `modules.settings` can only be switched off in `config.yml`, because the way
 back would be gone with it.
 
+### The pages about people
+
+Profile, punishing, punishment lists and reports are the pages used in a hurry.
+What the rules mean there:
+
+- **Fixed slots.** The profile, the page of a report and the page for punishing
+  give each button a slot (`ReportPlaces` in the reports module). Buttons of
+  extensions go into the slots left in the row of their group, in the order
+  they were registered; what does not fit is behind "More". A row whose
+  buttons have places of their own gets its label from `GuiRows#label`, and
+  only if something is in it.
+- **The page never waits for a number.** "Notes (2)" is drawn as "Notes" and gets
+  its number when the database has answered
+  (`PlayerMenuEntry#detailedIcon`, `GuiButton#withItem`) - in place, so nothing
+  moves.
+- **One form for one punishment.** Kind first, then reason and duration in one
+  form. Nothing is preselected: a reason and a duration somebody did not
+  choose are how the wrong punishment is handed out. What does not work comes
+  back in the same form, with everything that was typed. Only bans and IP bans
+  ask afterwards, and the button says for how long; the question before an IP
+  ban names who else plays from that address.
+- **An IP address is behind a click** of its own, which is in the audit log. It
+  used to be on the profile, for everybody who looked over a shoulder.
+- **One list of punishments** with a filter instead of one page per question. A
+  button is a start filter, so "Banned (3)" and "Punishment history" are the
+  same page. Every page is a query of its own, counted by the database: there
+  is no limit after which old punishments are out of reach.
+- **A warning is not "in force".** It counts, but it holds nobody back; between
+  every warning ever, the two bans that mattered were not found.
+- **A report about oneself** can be read, but somebody else has to take, resolve
+  or reject it. Operators and holders of `uarank.owner` are excepted: a server
+  may have nobody else. This is the one thing staff could do before 2.5 and
+  cannot do any more.
+- **After closing a report the next one opens** that nobody else is handling.
+  Reports are worked through, and the way back to the list was the most
+  frequent click of all.
+
 ## Consequences
 
 - Muscle memory works: the same action is in the same slot whether it is
@@ -96,9 +133,14 @@ back would be gone with it.
 - API 2.5 adds `GuiLore`, `GuiSwitch`, `GuiItem#unavailable`, `#glint` and
   `#amount`, `GuiButton#unavailable`, `GuiLayout#CENTER_SLOT`,
   `AbstractListGuiPage#emptyItem`, `AbstractGuiPage#nothingHere` and
-  `#wrapped`, `GuiStyle#windowTitle` and `ConfirmationDialog.ask`. Everything
+  `#wrapped`, `GuiStyle#windowTitle`, `ConfirmationDialog.ask`,
+  `GuiButton#withItem`, `GuiRows#label` and `PlayerMenuEntry#detailedIcon`. Everything
   has a default; extensions built against older versions keep working, and
   their long lore lines and gold titles are readable, too.
+- `PunishmentListPage` pages by offset, not from the last entry seen: staff want
+  "page 2 of 7", and one punishment more or less while turning a page costs
+  nothing. It orders by time before number, because punishments imported from
+  another plugin are older than their numbers.
 - Rejected: hiding what cannot work and moving the rest together (saves space,
   but nobody learns where things are); a second question after every form
   (people stop reading questions); red for "off" (half of a normal page would
