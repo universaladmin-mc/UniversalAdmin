@@ -656,6 +656,8 @@ moderation:
       ban-lore: "<gray>Off the server, for a while or for good"
       ipban-lore: "<gray>Also everybody else who plays from the same address"
       history-lore: "<gray>Every punishment so far, also those that are over"
+      nothing-to-lift: "<gray>Nothing you can lift"
+      nothing-to-lift-hint: "<gray>A punishment is in force, but you do not have the permission to lift it."
     form:
       warn:
         title: "Warn {0}"
@@ -3627,6 +3629,7 @@ nick:
       skin-account: "Skin of the account below"
       account: "Account for the skin"
     remove-other-yes: "<yellow>End the nick"
+    none-active-hint: "<gray>Who uses one is listed here, with the real name."
 
 # Durations and enumerations, used inside other texts.
 words:

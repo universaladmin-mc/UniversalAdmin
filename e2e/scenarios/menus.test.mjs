@@ -93,6 +93,26 @@ suite('menus', ({ server, scenario }) => {
     }
   })
 
+  scenario('a page that has nothing for somebody says so instead of being empty', async () => {
+    await server.join('NothingGuest')
+    const helper = await server.join('NothingHelper', { permissions: ['menu.open', 'players.view', 'moderation.use'] })
+    const { menu } = helper
+    await helper.open('/admin player NothingGuest', 'NothingGuest')
+    await menu.open(t('players.gui.profile.actions'), t('players.gui.actions.title', 'NothingGuest'))
+    await menu.find(t('gui.nothing-allowed'))
+    assert.deepEqual(menu.items.filter(item => item.slot >= 9).map(item => item.name).length, 1, String(menu))
+
+    // Something is in force, but it is not theirs to lift.
+    await server.permission('NothingHelper', 'moderation.unban', true)
+    await server.command('mute NothingGuest shouting', t('moderation.result.mute', 'NothingGuest', 'shouting'))
+    await helper.open('/admin moderate NothingGuest', t('moderation.gui.moderate.title', 'NothingGuest'))
+    await menu.find(t('moderation.gui.moderate.nothing-to-lift'))
+    await server.permission('NothingHelper', 'moderation.unmute', true)
+    await menu.click(t('gui.refresh'))
+    await menu.gone(t('moderation.gui.moderate.nothing-to-lift'))
+    await server.command('unmute NothingGuest', t('moderation.result.unmute', 'NothingGuest', 1))
+  })
+
   async function openWorld (player) {
     await player.open('/admin', t('gui.main-menu.title'))
     await player.menu.open(t('menu.core.worlds.name'), t('worlds.gui.home.title'))

@@ -48,6 +48,8 @@ public final class GuiRows {
         for (GuiButton entry : entries) {
             if (entry.isVisibleTo(viewer)) {
                 visible.add(entry);
+            } else {
+                view.withhold();
             }
         }
         if (visible.isEmpty()) {

@@ -103,7 +103,8 @@ public final class NickHomePage extends AbstractGuiPage {
         List<Nicks.Nick> active = audience.nicksFor(viewer);
         int room = GuiLayout.contentSize() - FIRST_LIST_INDEX;
         if (active.isEmpty()) {
-            view.place(GuiLayout.contentSlot(FIRST_LIST_INDEX + 4), GuiItem.of(framework.icons().empty(), text("nick.gui.none-active")));
+            view.place(GuiLayout.contentSlot(FIRST_LIST_INDEX + 4), GuiItem.of(framework.icons().empty(), text("nick.gui.none-active"),
+                    wrapped("nick.gui.none-active-hint")));
             return;
         }
         for (int i = 0; i < Math.min(active.size(), room); i++) {

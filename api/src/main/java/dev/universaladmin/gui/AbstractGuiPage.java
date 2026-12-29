@@ -175,7 +175,10 @@ public abstract class AbstractGuiPage implements GuiPage {
         GuiView view = new GuiView(this, window, framework.objections());
         window.current(view);
         renderChrome(view, session, viewer);
+        view.frameDrawn();
         renderContent(new GuiRenderContext(view, session, viewer));
+        view.explainEmptiness(() -> GuiItem.of(framework.icons().empty(), text("gui.nothing-allowed"),
+                GuiLore.wrap(text("gui.nothing-allowed-why"))));
         view.fillEmpty();
         if (reusable.isEmpty()) {
             viewer.openInventory(window.getInventory());

@@ -653,6 +653,8 @@ moderation:
       ban-lore: "<gray>Runter vom Server, auf Zeit oder für immer"
       ipban-lore: "<gray>Trifft auch alle anderen, die von derselben Adresse spielen"
       history-lore: "<gray>Alle Strafen bisher, auch die abgelaufenen"
+      nothing-to-lift: "<gray>Nichts, was du aufheben kannst"
+      nothing-to-lift-hint: "<gray>Eine Strafe ist in Kraft, aber dir fehlt das Recht, sie aufzuheben."
     form:
       warn:
         title: "{0} verwarnen"
@@ -3624,6 +3626,7 @@ nick:
       skin-account: "Skin des Accounts unten"
       account: "Account für den Skin"
     remove-other-yes: "<yellow>Nick beenden"
+    none-active-hint: "<gray>Wer einen trägt, steht hier mit dem echten Namen."
 
 # Zeitspannen und Aufzählungen, in anderen Texten verwendet.
 words:

@@ -8,6 +8,7 @@ import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.gui.GuiItem;
+import dev.universaladmin.gui.GuiLore;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
@@ -168,10 +169,10 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
                     List.of(text("moderation.gui.moderate.nothing-in-force-hint"))));
             return;
         }
-        lift(view, viewer, 1, bans, "unban", ModerationPermissions.UNBAN, ModerationActionIds.UNBAN, () -> askUnban(viewer, bans));
-        lift(view, viewer, 2, mutes, "unmute", ModerationPermissions.UNMUTE, ModerationActionIds.UNMUTE,
+        boolean any = lift(view, viewer, 1, bans, "unban", ModerationPermissions.UNBAN, ModerationActionIds.UNBAN, () -> askUnban(viewer, bans));
+        any |= lift(view, viewer, 2, mutes, "unmute", ModerationPermissions.UNMUTE, ModerationActionIds.UNMUTE,
                 () -> run(viewer, ModerationActionIds.UNMUTE, new UnmuteInput(target.id())));
-        lift(view, viewer, 3, freezes, "unfreeze", ModerationPermissions.UNFREEZE, ModerationActionIds.UNFREEZE,
+        any |= lift(view, viewer, 3, freezes, "unfreeze", ModerationPermissions.UNFREEZE, ModerationActionIds.UNFREEZE,
                 () -> run(viewer, ModerationActionIds.UNFREEZE, new UnfreezeInput(target.id())));
         if (!warnings.isEmpty()) {
             // One warning at a time: which one is chosen in the list, and taken back on its page.
@@ -179,14 +180,23 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
                     List.of(text("moderation.gui.moderate.removewarn-lore"))).amount(warnings.size()), ModerationPermissions.REMOVE_WARN,
                     click -> click.open(PunishmentListPage.warningsForTarget(ctx, target)))
                     .against(ModerationActionIds.REMOVE_WARN, actionTarget()), viewer);
+            any |= viewer.hasPermission(ModerationPermissions.REMOVE_WARN.value());
+        }
+        if (!any) {
+            view.place(GuiRows.slot(LIFT_ROW, 1), GuiItem.glass(GuiGlass.GRAY, text("moderation.gui.moderate.nothing-to-lift"),
+                    GuiLore.wrap(text("moderation.gui.moderate.nothing-to-lift-hint"))));
         }
     }
 
-    /** Lifts all of {@code punishments} at once, so whoever may not undo one of their issuers' decisions may not lift any. */
-    private void lift(GuiView view, Player viewer, int column, List<Punishment> punishments, String key, PermissionNode permission,
+    /**
+     * Lifts all of {@code punishments} at once, so whoever may not undo one of their issuers' decisions may not lift any.
+     *
+     * @return whether there is a button now
+     */
+    private boolean lift(GuiView view, Player viewer, int column, List<Punishment> punishments, String key, PermissionNode permission,
             ActionId action, Runnable onClick) {
         if (punishments.isEmpty()) {
-            return;
+            return false;
         }
         GuiButton button = new GuiButton(GuiItem.of(Material.LIME_DYE, text("moderation.gui.moderate." + key),
                 PunishmentTexts.inForce(punishments, messages)), permission, click -> onClick.run())
@@ -197,6 +207,7 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
             }
         }
         view.place(GuiRows.slot(LIFT_ROW, column), button, viewer);
+        return button.isVisibleTo(viewer);
     }
 
     /** The reason and the rest of the time are gone with the ban, so one click is not enough. */
