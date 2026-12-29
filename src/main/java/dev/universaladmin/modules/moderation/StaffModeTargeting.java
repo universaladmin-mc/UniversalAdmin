@@ -37,7 +37,9 @@ final class StaffModeTargeting {
         Player best = null;
         double bestDot = COS_THRESHOLD;
         for (Player candidate : Bukkit.getOnlinePlayers()) {
-            if (candidate.getUniqueId().equals(staff.getUniqueId()) || !candidate.getWorld().equals(staff.getWorld())) {
+            // Nobody the staff member may not see: a vanished player must not be named by the actionbar.
+            if (candidate.getUniqueId().equals(staff.getUniqueId()) || !candidate.getWorld().equals(staff.getWorld())
+                    || !staff.canSee(candidate)) {
                 continue;
             }
             Location candidateEye = candidate.getEyeLocation();

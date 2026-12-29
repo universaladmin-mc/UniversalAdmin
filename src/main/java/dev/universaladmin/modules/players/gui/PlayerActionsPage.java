@@ -25,10 +25,12 @@ import dev.universaladmin.modules.players.action.TeleportInput;
 import dev.universaladmin.modules.players.action.TeleportKind;
 import dev.universaladmin.permission.PermissionNode;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.function.DoubleConsumer;
+import java.util.function.IntConsumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -119,8 +121,8 @@ public final class PlayerActionsPage extends AbstractGuiPage {
                         current(p -> p.getExp() * 100, 0),
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.SET_XP, new SetFloatValueInput(targetId, (float) (v / 100.0))))));
         buttons.add(button(Material.ENCHANTED_BOOK, "players.gui.actions.set-level", PlayerPermissions.SET_LEVEL,
-                clickCtx -> promptNumber(clickCtx.viewer(), "players.gui.actions.prompt-level",
-                        v -> runAction(clickCtx.viewer(), PlayerActionIds.SET_LEVEL, new SetIntValueInput(targetId, (int) v)))));
+                clickCtx -> promptWholeNumber(clickCtx.viewer(), "players.gui.actions.prompt-level",
+                        v -> runAction(clickCtx.viewer(), PlayerActionIds.SET_LEVEL, new SetIntValueInput(targetId, v)))));
 
         buttons.add(toggleButton(Material.FEATHER, "players.gui.actions.toggle-fly", PlayerPermissions.FLY_TOGGLE,
                 target == null ? null : target.getAllowFlight(),
@@ -190,6 +192,8 @@ public final class PlayerActionsPage extends AbstractGuiPage {
 
     private void promptPlayerToPlayer(Player viewer) {
         List<Player> onlinePlayers = new ArrayList<>(Bukkit.getOnlinePlayers());
+        onlinePlayers.removeIf(player -> player.getUniqueId().equals(targetId) || !player.equals(viewer) && !viewer.canSee(player));
+        onlinePlayers.sort(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER));
         SelectionDialog.open(viewer, framework, messages, ctx.scheduler(), text("players.gui.actions.select-reference"),
                 onlinePlayers,
                 p -> GuiItem.playerHead(p, Component.text(p.getName()), List.of()),
@@ -252,12 +256,12 @@ public final class PlayerActionsPage extends AbstractGuiPage {
         return attribute == null ? 20 : (float) attribute.getValue();
     }
 
-    private void promptNumber(Player viewer, String promptKey, DoubleConsumer onValue) {
+    private void promptWholeNumber(Player viewer, String promptKey, IntConsumer onValue) {
         GuiTextInput.request(viewer, text("players.gui.actions.title", targetName), text(promptKey), "",
                 text("gui.confirm"), text("gui.cancel"),
                 submitted -> {
                     try {
-                        onValue.accept(Double.parseDouble(submitted.trim()));
+                        onValue.accept(Integer.parseInt(submitted.trim()));
                     } catch (NumberFormatException | NullPointerException e) {
                         PlayerGuiActions.notifyError(viewer, messages);
                         this.open(viewer);

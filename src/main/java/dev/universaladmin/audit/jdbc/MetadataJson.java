@@ -1,5 +1,7 @@
 package dev.universaladmin.audit.jdbc;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -41,7 +43,12 @@ final class MetadataJson {
         if (json == null || json.isBlank()) {
             return Map.of();
         }
-        return new Parser(json).parseObject();
+        try {
+            return new Parser(json).parseObject();
+        } catch (IllegalArgumentException | StringIndexOutOfBoundsException e) {
+            // The entry itself is worth more than its extras: one damaged row must not hide a whole page.
+            return Map.of();
+        }
     }
 
     private static String encodeValue(Object value) {
@@ -51,11 +58,16 @@ final class MetadataJson {
         if (value instanceof String s) {
             return quote(s);
         }
-        if (value instanceof Boolean || value instanceof Number) {
+        if (value instanceof Boolean || value instanceof Number && isFinite((Number) value)) {
             return value.toString();
         }
-        throw new IllegalArgumentException(
-                "Unsupported audit metadata value type " + value.getClass() + " - only String/Number/Boolean/null are allowed");
+        // Anything else an extension puts in - an enum, a UUID, a NaN that JSON
+        // has no word for - is kept as text rather than losing the entry.
+        return quote(value.toString());
+    }
+
+    private static boolean isFinite(Number value) {
+        return Double.isFinite(value.doubleValue()) || value instanceof BigInteger || value instanceof BigDecimal;
     }
 
     private static String quote(String value) {

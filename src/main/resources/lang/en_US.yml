@@ -23,6 +23,7 @@ players:
       player-to-player: "teleported the player to another"
       world-spawn: "teleported the player to the world spawn"
       bed-respawn: "teleported the player to their bed"
+      coordinates: "teleported the player to coordinates"
   not-found: "No profile known for {0}."
   action:
     offline: "<red>That player is no longer online."
@@ -32,6 +33,10 @@ players:
     unknown-world: "<red>Unknown world: {0}"
     invalid-duration: "<red>Duration must be a positive number of seconds."
     out-of-range: "<red>Value must be between {0} and {1}."
+    invalid-amplifier: "<red>The amplifier must be between 0 and {0}."
+    invalid-coordinates: "<red>Those coordinates are not a place in the world."
+    dead: "<red>{0} is dead - wait until they have respawned."
+    teleport-refused: "<red>{0} could not be teleported - another plugin or the server refused it."
   gui:
     not-found: "<red>No profile known for that player."
     action:
@@ -170,7 +175,8 @@ players:
       add: "<green>Add Effect"
       remove: "<red>Remove Effect"
       clear: "<red>Clear Effects"
-      prompt-duration-amplifier: "Enter: seconds amplifier (e.g. 30 1)"
+      prompt-duration-amplifier: "Enter: seconds amplifier (e.g. 30 1 for 30 seconds of level 2)"
+      invalid-input: "<red>Enter the seconds and the amplifier as two whole numbers, e.g. 30 1."
     inventory:
       title: "<gold>Inventory · {0} <dark_gray>live"
       clear: "<red>Clear Inventory"
@@ -376,6 +382,7 @@ moderation:
     staffmode-already-active: "<red>You are already in staff mode."
     staffmode-not-active: "<red>You are not in staff mode."
     staffmode-no-snapshot: "<red>That player has no pending staff-mode snapshot to recover."
+    staffmode-busy: "<red>Staff mode is still switching - try again in a moment."
     ipban-other-server: "<red>An IP ban needs the player on this server - <white>{0}</white> is on <white>{1}</white>. Use <white>/admin tp {0}</white> first, or ban by name."
     no-voice-chat: "<red>No voice chat is connected to UniversalAdmin. Install UniversalAdmin Voice Chat to mute players in Simple Voice Chat."
   enforcement:
@@ -389,12 +396,14 @@ moderation:
     chat-muted-temp: "<red>You are temporarily muted in the chat.\n<gray>Reason: {0}\n<gray>Expires: {1}"
     voice-muted-permanent: "<red>You are permanently muted in the voice chat.\n<gray>Reason: {0}"
     voice-muted-temp: "<red>You are temporarily muted in the voice chat.\n<gray>Reason: {0}\n<gray>Expires: {1}"
+    chat-unchecked: "<yellow>Your message was not sent - the server cannot check right now whether you may write. Please try again in a moment."
     frozen: "<aqua>You have been frozen by a staff member.\n<gray>Reason: {0}"
     warned: "<yellow>You have been warned.\n<gray>Reason: {0}"
     fake-leave: "<yellow>{0} left the game"
     fake-join: "<yellow>{0} joined the game"
     frozen-disconnect: "<yellow>{0} disconnected while frozen."
     staffmode-recovered: "<yellow>Your staff-mode session was not exited cleanly - your original inventory has been restored."
+    permission-lost: "<yellow>{0} was switched off - you no longer have the permission for it."
   gui:
     action:
       success: "<green>Done."
@@ -498,6 +507,7 @@ moderation:
         exit: "<red>Exit Staff Mode"
         status-frozen: "<gray>Frozen: {0}"
         status-vanished: "<gray>Vanished: {0}"
+        freeze-reason: "Frozen in staff mode"
       actionbar:
         target: "<gold>Looking at: <white>{0}"
         no-target: "<gray>Looking at: <dark_gray>nobody"
@@ -639,6 +649,15 @@ worlds:
     actor-offline: "<red>You must be online to do that."
     invalid-gamerule-value: "<red><white>{0}</white> is not a valid value for <white>{1}</white>."
     gamerule-name-required: "<red>A gamerule name is required."
+    unknown-gamerule: "<red>This Minecraft version has no game rule <white>{0}</white>."
+    other-world: "<red>You are not in <white>{0}</white> - go there first."
+    spawn-refused: "<red>The spawn was not changed - another plugin or the server refused it."
+    teleport-refused: "<red>You could not be teleported - another plugin or the server refused it."
+    border-size-range: "<red>A world border is between {0} and {1} blocks wide."
+    border-center-range: "<red>The centre can be at most {0} blocks away from 0 in each direction."
+    border-damage-range: "<red>Damage and safe distance cannot be negative."
+    border-distance-range: "<red>The warning distance cannot be negative."
+    border-time-range: "<red>The time must be between 0 and {0} seconds."
   gui:
     row:
       world: "<aqua><bold>World"
@@ -801,6 +820,7 @@ whitelist:
 performance:
   audit:
     all-worlds: "all worlds"
+    all-types: "every type that is not protected"
   action:
     no-clearable-types: "<red>Every selected type is protected or reserved for players - nothing to clear."
     no-types-selected: "<red>Select at least one entity type."
@@ -1199,7 +1219,7 @@ audit:
       enter-actor: "Enter Actor Name"
       enter-actor-label: "Type a player name"
       clear-actor: "<red>Clear Actor Filter"
-      actor-not-found: "<red>No cached player found with that name - try picking from the online list instead."
+      actor-not-found: "<red>No player with that name has ever been on this server."
       pick-module: "<yellow>Filter by Module"
       clear-module: "<red>Clear Module Filter"
       clear-time: "<red>Clear Time Range"
@@ -1284,6 +1304,10 @@ error:
 common:
   none: "none"
 
+# The disconnect screen when the database gives no answer during a login.
+login:
+  unchecked: "<yellow>Please try again in a moment.\n\n<gray>The server cannot check your login right now.\n<gray>It has nothing to do with you and is usually over quickly."
+
 command:
   # Prepended to every command reply. Set to "" to remove it.
   prefix: "<dark_gray>[<gradient:#55ddff:#3399ff>UA</gradient>]</dark_gray> "
@@ -1295,6 +1319,7 @@ command:
     not-found: "<red>Not found: {0}"
     disabled: "<red>This feature is currently disabled."
     invalid: "<red>{0}"
+    self-target: "<red>You cannot do that to yourself."
     internal: "<red>Something went wrong - the details are in the server log."
     player-not-found: "<red>No player named <white>{0}</white> has played on this server."
     player-not-online: "<red><white>{0}</white> is not online."
@@ -1597,8 +1622,8 @@ commands:
     description: "Shows the newest audit log entries, optionally for one player."
     header: "<gold>Audit log</gold> <gray>(page {0}/{1}, {2} entries)"
     header-actor: "<gold>Audit log of <white>{3}</white></gold> <gray>(page {0}/{1}, {2} entries)"
-    entry: "<dark_gray>{0}</dark_gray> <white>{1}</white> <gray>{3}"
-    entry-failed: "<dark_gray>{0}</dark_gray> <white>{1}</white> <red>(failed)</red> <gray>{3}"
+    entry: "<hover:show_text:\"{2}\"><dark_gray>{0}</dark_gray> <gray>{3}"
+    entry-failed: "<hover:show_text:\"{2}\"><dark_gray>{0}</dark_gray> <red>(failed)</red> <gray>{3}"
     more: "<gray>More: <white>/{0} {1}{2}"
     empty: "<gray>No audit entries found."
   network:
@@ -1720,6 +1745,9 @@ settings:
       username:
         name: "Database user"
         description: "The user UniversalAdmin logs in with."
+      when-login-check-fails:
+        name: "Login without the database"
+        description: "The database does not answer, so nobody knows who is banned: refuse the login for now, or allow it."
     general:
       per-player-language:
         name: "Language per player"
@@ -1731,9 +1759,6 @@ settings:
       confirmations:
         name: "Ask before risky clicks"
         description: "Ask before bans and other risky actions in menus."
-      page-size:
-        name: "Menu size"
-        description: "Slots of a menu page, a multiple of 9 up to 54."
       status-line:
         name: "Status line"
         description: "Staff see what they have switched on (vanish, godmode, nick ...) in the action bar."
@@ -1961,6 +1986,9 @@ settings:
       auto-download:
         name: "Download updates"
         description: "Download new versions on their own; they are used after the next restart."
+      backups:
+        name: "Copies before updates"
+        description: "How many copies of settings and database are kept from before updates. 0: none are made."
       check-for-updates:
         name: "Look for updates"
         description: "Check for a new UniversalAdmin release and tell staff."
@@ -1981,6 +2009,7 @@ settings:
     unknown: "<red>There is no setting called <white>{0}</white>."
     sensitive: "<red><white>{0}</white> can only be changed in config.yml."
     invalid: "<red>Invalid value for <white>{0}</white>: {1}"
+    not-saved: "<red><white>{0}</white> was not changed: {1}"
   gui:
     home:
       title: "<gold><bold>Settings"
@@ -2087,6 +2116,7 @@ nick:
   others-denied: "<red>You may only change your own nick."
   removed-by-staff: "<yellow>Your nick was ended - you are shown as yourself again."
   lost-name: "<yellow>Your nick <white>{0}</white> belongs to someone who is online now - you are shown as yourself."
+  lost-permission: "<yellow>You are shown as yourself again - you no longer have the permission for your nick <white>{0}</white>."
   skin-own: "own skin"
   list-empty: "<gray>Nobody is nicked right now."
   list-header: "<gold>Nicks shown right now ({0}):"
@@ -2182,6 +2212,7 @@ network:
     player-not-found: "<red><white>{0}</white> is not online anywhere in the network."
     no-proxy: "<red>This server is not behind a proxy - players cannot be moved between servers."
     unknown-server: "<red>Unknown server: <white>{0}</white>"
+    server-offline: "<red><white>{0}</white> is offline right now."
     already-there: "<yellow><white>{0}</white> is already on <white>{1}</white>."
     you-are-there: "<yellow>You are already on <white>{0}</white>."
     no-carrier: "<red>Nobody is online on this server to carry the request to the proxy - try it in-game."
@@ -2190,6 +2221,7 @@ network:
     goto-here: "<gray>Teleported to <white>{0}</white>."
     goto-server-only: "<gray>Sending you to <aqua>{1}</aqua> - <white>{0}</white> is there <dark_gray>(no UniversalAdmin on that server, so no teleport next to them)</dark_gray>."
     bring: "<gray>Bringing <white>{0}</white> from <aqua>{1}</aqua> to you..."
+    bring-here: "<gray>Brought <white>{0}</white> to you."
     send: "<gray>Sending <white>{0}</white> to <aqua>{1}</aqua>..."
     connect: "<gray>Connecting you to <aqua>{0}</aqua>..."
     alert: "<gray>Alert sent to the whole network <dark_gray>({0} server(s) with UniversalAdmin)</dark_gray>."

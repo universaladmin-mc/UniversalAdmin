@@ -137,7 +137,7 @@ public abstract class AbstractGuiPage implements GuiPage {
     private void renderChrome(GuiView view, GuiSession session, Player viewer) {
         GuiItem accent = GuiItem.pane(accent());
         for (int slot = 0; slot < GuiLayout.COLUMNS; slot++) {
-            view.place(slot, accent);
+            view.placeFrame(slot, accent);
         }
         if (session.hasHistory()) {
             view.place(GuiLayout.BACK_SLOT,
@@ -152,7 +152,7 @@ public abstract class AbstractGuiPage implements GuiPage {
                             home.open(ctx.viewer());
                         }),
                         viewer));
-        view.place(GuiLayout.HEADER_SLOT, header(viewer));
+        view.placeFrame(GuiLayout.HEADER_SLOT, header(viewer));
         if (refreshable()) {
             view.place(GuiLayout.REFRESH_SLOT,
                     GuiButton.of(GuiItem.of(framework.icons().refresh(), text("gui.refresh")),

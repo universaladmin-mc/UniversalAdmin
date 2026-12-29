@@ -14,6 +14,8 @@ import dev.universaladmin.gui.PlayerMenuGroup;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.login.LoginGuard;
+import dev.universaladmin.login.NoAnswerException;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.ModerationSettings;
 import dev.universaladmin.network.NetworkListener;
@@ -30,8 +32,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -41,7 +41,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerLoginEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 
 /**
  * The frontends of alt detection: the "Possible Alts" profile button,
@@ -60,7 +59,7 @@ public final class AltSupport {
     /** Everything the alt frontends need. */
     public record Context(
             GuiFramework framework, MessageService messages, TaskScheduler scheduler, ActionExecutor actions, AltService alts,
-            SettingsService settings, NotificationService notifications, NetworkService network, Logger logger) {
+            SettingsService settings, NotificationService notifications, NetworkService network, LoginGuard guard) {
     }
 
     private AltSupport() {
@@ -163,7 +162,11 @@ public final class AltSupport {
     public static final class JoinListener implements Listener, NetworkListener {
 
         private final Context ctx;
-        /** Banned accounts found at pre-login, until the player joined or left. */
+        /**
+         * Banned accounts found at pre-login, until the player joined. A quit
+         * does not clear it: a second login throws the first session out
+         * before this one is through.
+         */
         private final Map<UUID, List<AltMatch>> pending = new ConcurrentHashMap<>();
 
         public JoinListener(Context ctx) {
@@ -172,16 +175,19 @@ public final class AltSupport {
 
         @EventHandler(priority = EventPriority.HIGHEST)
         public void onPreLogin(AsyncPlayerPreLoginEvent event) {
+            // Whatever an earlier login that never finished left behind.
+            pending.remove(event.getUniqueId());
             if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED || !ctx.alts().enabled()) {
                 return;
             }
             try {
-                List<AltMatch> banned = ctx.alts().checkLogin(event.getUniqueId(), event.getName(), event.getAddress()).join();
+                List<AltMatch> banned = ctx.guard().await(
+                        ctx.alts().checkLogin(event.getUniqueId(), event.getName(), event.getAddress()));
                 if (!banned.isEmpty()) {
                     pending.put(event.getUniqueId(), banned);
                 }
-            } catch (RuntimeException e) {
-                ctx.logger().log(Level.WARNING, "Alt detection failed for " + event.getName() + " - letting them in", e);
+            } catch (NoAnswerException e) {
+                ctx.guard().incomplete(event, "Alt detection failed for " + event.getName() + " - letting them in", e);
             }
         }
 
@@ -209,10 +215,6 @@ public final class AltSupport {
             }
         }
 
-        @EventHandler
-        public void onQuit(PlayerQuitEvent event) {
-            pending.remove(event.getPlayer().getUniqueId());
-        }
 
         /** The hint on another server of the network. */
         @Override

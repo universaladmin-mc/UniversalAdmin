@@ -22,6 +22,7 @@ import dev.universaladmin.command.builtin.StatusCommand;
 import dev.universaladmin.command.builtin.UpdateCommand;
 import dev.universaladmin.command.paper.ShortcutCommands;
 import dev.universaladmin.config.ConfigCompletion;
+import dev.universaladmin.config.ConfigFile;
 import dev.universaladmin.config.ConfigMigrationRunner;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.core.UniversalAdmin;
@@ -42,6 +43,7 @@ import dev.universaladmin.localization.LanguageFiles;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.YamlLocaleMessageService;
+import dev.universaladmin.login.LoginGuard;
 import dev.universaladmin.module.Module;
 import dev.universaladmin.module.ModuleManager;
 import dev.universaladmin.module.ModuleRegistry;
@@ -78,6 +80,7 @@ import dev.universaladmin.settings.YamlSettingsService;
 import dev.universaladmin.status.PlayerStatus;
 import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.DatabaseType;
+import dev.universaladmin.storage.backup.DataBackup;
 import dev.universaladmin.storage.jdbc.JdbcStorageService;
 import dev.universaladmin.telemetry.PlayerCounts;
 import dev.universaladmin.telemetry.TelemetryBootstrap;
@@ -91,6 +94,7 @@ import dev.universaladmin.update.UpdateTargets;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Random;
@@ -98,7 +102,6 @@ import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.random.RandomGenerator;
 import org.bukkit.configuration.InvalidConfigurationException;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -129,7 +132,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  *       itself. There is nothing a partially-initialized UniversalAdmin
  *       could safely do. A bad *value* in config.yml is different - see
  *       {@link YamlSettingsService}, which falls back to defaults instead of
- *       throwing, so a typo in {@code gui.page-size} never reaches here.
+ *       throwing, so a typo in {@code audit.retention-days} never reaches here.
  *   <li>{@link #onEnable()} module phase - {@link ModuleManager#loadAll()}
  *       then {@link ModuleManager#enableAll()}, for whichever built-in
  *       modules are enabled in {@code modules.*} (see {@link CoreSettings}).
@@ -165,6 +168,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
     private UpdateCheckBootstrap.ReleaseClients releaseClients;
     private UpdateDownloader updateDownloader;
     private DefaultNetworkService network;
+    private GuiListener guiListener;
 
     @Override
     public void onLoad() {
@@ -199,8 +203,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
 
         // Every built-in module registers its own Migration(s) during its
         // onLoad (see adding-module.md step 3) - never onEnable, precisely so
-        // this second runPending() call, sitting *between* loadAll() and
-        // enableAll(), has already applied every module-owned table
+        // this second run, sitting *between* loadAll() and enableAll(), has
+        // already applied every module-owned table
         // (player_profiles, punishments, server_maintenance_state,
         // whitelist_entries, vanish_state, ...) before any module's onEnable
         // runs. That ordering matters: several modules construct a service in
@@ -208,12 +212,13 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         // asynchronously (e.g. ServerModule's DefaultMaintenanceService) - if
         // migrations were applied only after every module finished enabling,
         // that first read would race the table's own creation and lose.
-        // MigrationRunner.runPending() is idempotent (see
-        // MigrationRunnerTest), so this only ever applies what's newly
-        // registered, never re-applies anything bootstrapCore's earlier call
-        // already handled. Still synchronous/main-thread, still before
-        // players can join, same justification as the first call.
-        storage.migrations().runPending();
+        // MigrationRunner is idempotent (see MigrationRunnerTest), so this
+        // only ever applies what's newly registered, never re-applies
+        // anything bootstrapCore's earlier call already handled. Still
+        // synchronous/main-thread, still before players can join, same
+        // justification as the first call. A module whose own migration
+        // fails is left out here, see ModuleManager#applyMigrations.
+        moduleManager.applyMigrations();
 
         moduleManager.enableAll();
 
@@ -237,6 +242,9 @@ public final class UniversalAdminPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (guiListener != null) {
+            guiListener.closeAll(getServer().getOnlinePlayers());
+        }
         if (platform != null) {
             UniversalAdminProvider.unregister(platform);
             getServer().getServicesManager().unregisterAll(this);
@@ -255,20 +263,16 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         if (network != null) {
             network.stop();
         }
-        if (storage != null) {
-            storage.close();
-        }
+        // The database last: what is still being saved (audit entries, a
+        // staff member's inventory) finishes first.
         if (scheduler != null) {
             scheduler.close();
         }
+        if (storage != null) {
+            storage.close();
+        }
     }
 
-    /**
-     * Builds every critical core component and the {@link UniversalAdmin}
-     * composition root. "Critical" here means: nothing built-in or external
-     * can function without it, so a failure here is a whole-plugin failure,
-     * not something to isolate per-module. See docs/architecture/modules.md.
-     */
     /** The config.yml inside the jar, comments included - what {@link ConfigCompletion} adds from. */
     private YamlConfiguration bundledConfig() {
         YamlConfiguration bundled = new YamlConfiguration();
@@ -282,7 +286,15 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         return bundled;
     }
 
+    /**
+     * Builds every critical core component and the {@link UniversalAdmin}
+     * composition root. "Critical" here means: nothing built-in or external
+     * can function without it, so a failure here is a whole-plugin failure,
+     * not something to isolate per-module. See docs/architecture/modules.md.
+     */
     private UniversalAdmin bootstrapCore(Instant startedAt) {
+        // Before anything below changes a file or a table for this version.
+        new DataBackup(getDataFolder().toPath(), Clock.systemDefaultZone(), getLogger()).beforeUpdate(getPluginMeta().getVersion());
         saveDefaultConfig();
         // lang/<locale>.yml holds only the server owner's own texts; an old
         // full copy is cleaned once - see LanguageFiles and ADR 0026.
@@ -292,22 +304,13 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         // an old user config.yml is upgraded in place rather than silently
         // reinterpreted (or overwritten) under the current schema. Reused by
         // /admin reload - see ReloadConfigAction.
-        ConfigMigrationRunner migrationRunner = ConfigMigrationRunner.withBuiltInMigrations(getLogger());
-        reloadConfig();
-        boolean changed = migrationRunner.run(getConfig());
-        // Options added in this version are written into an existing file with
-        // their explanation, so they can be found next to the others.
-        List<String> added = ConfigCompletion.complete(getConfig(), bundledConfig());
-        if (!added.isEmpty()) {
-            getLogger().info(() -> "Added " + added.size() + " new option(s) to config.yml: " + String.join(", ", added));
-        }
-        if (changed || !added.isEmpty()) {
-            saveConfig();
-        }
+        ConfigFile configFile = new ConfigFile(getDataFolder().toPath().resolve("config.yml"), this::bundledConfig,
+                ConfigMigrationRunner.withBuiltInMigrations(getLogger()), getLogger());
+        configFile.load();
 
         SettingRegistry settingRegistry = new SettingRegistry();
         CoreSettings.registerAll(settingRegistry);
-        SettingsService settingsService = new YamlSettingsService(settingRegistry, this::getConfig, this::saveConfig, getLogger());
+        SettingsService settingsService = new YamlSettingsService(settingRegistry, configFile, getLogger());
 
         scheduler = new PaperTaskScheduler(this);
         DatabaseConfig databaseConfig = CoreSettings.readDatabaseConfig(settingsService);
@@ -325,8 +328,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         MaterialIconProvider icons = new MaterialIconProvider(getLogger());
         GuiFramework guiFramework = new GuiFramework(guiSessions, icons, new ModuleGuiStyle(moduleRegistry, icons, guiPages));
         // The one GuiListener for the whole plugin - see docs/development/gui-framework.md.
-        getServer().getPluginManager().registerEvents(new GuiListener(guiSessions, this,
-                player -> platform == null ? null : platform.messages().localeOf(player)), this);
+        guiListener = new GuiListener(guiSessions, this, player -> platform == null ? null : platform.messages().localeOf(player));
+        getServer().getPluginManager().registerEvents(guiListener, this);
         PermissionRegistry permissions = new PermissionRegistry();
         permissionSync = new BukkitPermissionSync(getServer().getPluginManager(), permissions);
         updateTargets = new UpdateTargets();
@@ -338,10 +341,11 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         network = createNetwork(settingsService, services);
         DefaultNetworkService networkService = network;
         AuditService auditService = new DefaultAuditService(new JdbcAuditEventRepository(storage.dataSource(), scheduler),
-                settingsService, () -> networkService.enabled() ? networkService.serverName() : null);
+                settingsService, () -> networkService.enabled() ? networkService.serverName() : null, scheduler::runAsync);
         ActionExecutor actionExecutor = new ActionExecutor(actions, auditService, getLogger());
         MessageService messages = new YamlLocaleMessageService(
                 getDataFolder().toPath().resolve("lang"), this::getResource, BUNDLED_LOCALES, settingsService, getLogger());
+        services.register(LoginGuard.class, new LoginGuard(settingsService, messages, getLogger()));
         StatusToggleRegistry statusToggles = new StatusToggleRegistry();
         NotificationService notifications = new InGameNotificationService(statusToggles, messages);
 
@@ -350,8 +354,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                 scheduler, storage, services, actions, actionExecutor, guiPages, guiFramework, new PlayerMenuRegistry(), statusToggles,
                 new CommandRegistry(), extensions, permissions, moduleRegistry, auditService, messages, notifications, network);
 
-        // First of two runPending() calls (see the second one in onEnable(),
-        // after moduleManager.enableAll()): this one only covers the two
+        // First of two migration runs (see the second one in onEnable(),
+        // before moduleManager.enableAll()): this one only covers the two
         // core audit migrations registered just above, since no module has
         // registered its own migrations yet at this point in bootstrap.
         // Migrations run synchronously here, before any module is considered
@@ -370,12 +374,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         platform.permissions().register(new PermissionDefinition(
                 PermissionNode.core("reload"), "Reload UniversalAdmin's configuration",
                 dev.universaladmin.permission.PermissionDefault.OP));
-        Supplier<FileConfiguration> configReloader = () -> {
-            reloadConfig();
-            return getConfig();
-        };
         actions.register(ActionDefinition.builder(new ReloadConfigAction(
-                        configReloader, this::saveConfig, migrationRunner, settingsService, messages::reload, scheduler))
+                        configFile::reload, settingsService, messages::reload, scheduler))
                 .permission(PermissionNode.core("reload"))
                 .build());
 
@@ -417,7 +417,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         }
         return new DefaultNetworkService(this, new JdbcNetworkRepository(storage.dataSource(), scheduler), scheduler, getLogger(),
                 getPluginMeta().getVersion(), requested && shared, settings.get(CoreSettings.NETWORK_SERVER_NAME),
-                settings.get(CoreSettings.NETWORK_POLL_INTERVAL), settings.get(CoreSettings.NETWORK_PROXY_SERVER_LIST),
+                settings.get(CoreSettings.NETWORK_POLL_INTERVAL), () -> settings.get(CoreSettings.NETWORK_PROXY_SERVER_LIST),
                 // Vanish belongs to the Moderation module; its PlayerStatus answers from memory.
                 playerId -> services.get(PlayerStatus.class).map(status -> status.vanished(playerId)).orElse(false));
     }
@@ -527,8 +527,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
 
     /**
      * Starts the background "is a newer UniversalAdmin release out" check -
-     * see {@link UpdateCheckBootstrap} for the two possible outcomes (checks
-     * disabled entirely vs. a periodic background timer) and {@code
+     * see {@link UpdateCheckBootstrap} for the background timer and {@code
      * ApplyUpdateAction} (registered in {@link #bootstrapCore}) for what
      * {@code /admin update} itself does. Wrapped the same way {@link
      * #startTelemetry} is: this must never be able to affect a server that
@@ -541,7 +540,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                     platform.notifications(), platform.messages(), UPDATE_NOTIFY_PERMISSION, randomGenerator(),
                     getLogger());
             getServer().getPluginManager().registerEvents(new UpdateJoinListener(this,
-                    () -> updateChecks == null ? null : updateChecks.service(), UPDATE_NOTIFY_PERMISSION), this);
+                    () -> updateChecks == null ? null : updateChecks.service(), UPDATE_NOTIFY_PERMISSION,
+                    platform.messages()), this);
         } catch (RuntimeException e) {
             getLogger().log(Level.WARNING,
                     "Update checks could not be started. The server is unaffected; "

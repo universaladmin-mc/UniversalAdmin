@@ -63,14 +63,14 @@ public final class NetworkModule implements Module {
                 .auditSummary(name -> "Went to " + name + " (network)")
                 .auditDetails((name, result) -> serverOf(result))
                 .build());
-        context.registerAction(ActionDefinition.builder(new NetworkActions.Bring(network, platform.scheduler()))
+        context.registerAction(ActionDefinition.builder(new NetworkActions.Bring(network, platform.scheduler(), platform.services()))
                 .permission(NetworkPermissions.SEND).module(module)
                 .target(name -> targetOf(network, name))
                 .auditArgs(name -> List.of(name, network.serverName()))
                 .auditSummary(name -> "Brought " + name + " to " + network.serverName())
                 .auditDetails((name, result) -> serverOf(result))
                 .build());
-        context.registerAction(ActionDefinition.builder(new NetworkActions.Send(network, platform.scheduler()))
+        context.registerAction(ActionDefinition.builder(new NetworkActions.Send(network, platform.scheduler(), platform.services()))
                 .permission(NetworkPermissions.SEND).module(module)
                 .target(input -> targetOf(network, input.playerName()))
                 .auditArgs(input -> List.of(input.playerName(), input.server()))

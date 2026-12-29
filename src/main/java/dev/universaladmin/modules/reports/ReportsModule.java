@@ -28,7 +28,6 @@ import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.ReportOverview;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Player reports: {@code /report <player> <reason>} for everyone, with a
@@ -78,17 +77,12 @@ public final class ReportsModule implements Module {
         context.registerService(ReportService.class, reports);
         // Open-report count for scoreboards and placeholders: refreshed after
         // every report action and every few seconds (reports from other servers).
-        AtomicInteger openReports = new AtomicInteger();
-        Runnable refreshOpenReports = () -> reports.openCount().thenAccept(openReports::set);
-        context.registerService(ReportOverview.class, openReports::get);
-        context.subscribeAudit(event -> {
-            if (ID.key().name().equals(event.module())) {
-                refreshOpenReports.run();
-            }
-        });
-        refreshOpenReports.run();
+        OpenReportCount openReports = new OpenReportCount(reports);
+        context.registerService(ReportOverview.class, openReports);
+        context.subscribe(openReports);
+        openReports.refresh();
         context.resources().task(platform.plugin().getServer().getScheduler().runTaskTimer(
-                platform.plugin(), refreshOpenReports, OPEN_REPORTS_REFRESH_TICKS, OPEN_REPORTS_REFRESH_TICKS));
+                platform.plugin(), openReports::refresh, OPEN_REPORTS_REFRESH_TICKS, OPEN_REPORTS_REFRESH_TICKS));
 
         String module = ID.key().name();
         CreateReportAction create = new CreateReportAction(
@@ -112,8 +106,15 @@ public final class ReportsModule implements Module {
                         : AuditDetails.EMPTY)
                 .build());
         for (UpdateReportAction.Kind kind : UpdateReportAction.Kind.values()) {
-            context.registerAction(ActionDefinition.builder(new UpdateReportAction(
-                            kind, reports, settings, platform.notifications(), platform.messages(), platform.scheduler()))
+            UpdateReportAction update = new UpdateReportAction(
+                    kind, reports, settings, platform.notifications(), platform.messages(), platform.scheduler(), platform.network());
+            if (kind == UpdateReportAction.Kind.RESOLVE) {
+                // One listener for both ways to close a report - the message says which.
+                NetworkListener remoteClosed = update::onNetworkMessage;
+                platform.network().subscribe(UpdateReportAction.NETWORK_TOPIC, remoteClosed);
+                context.resources().closeable(() -> platform.network().unsubscribe(UpdateReportAction.NETWORK_TOPIC, remoteClosed));
+            }
+            context.registerAction(ActionDefinition.builder(update)
                     .permission(ReportsPermissions.MANAGE)
                     .module(module)
                     .target(input -> Optional.of(ActionTarget.of("report", String.valueOf(input.reportId()), "#" + input.reportId())))

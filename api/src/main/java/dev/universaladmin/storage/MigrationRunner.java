@@ -1,5 +1,6 @@
 package dev.universaladmin.storage;
 
+import dev.universaladmin.core.id.Key;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -7,9 +8,13 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -19,19 +24,24 @@ import javax.sql.DataSource;
  * Applies pending {@link Migration}s in version order and tracks what has
  * already run in a {@code schema_version} table.
  *
- * <p>Modules call {@link #register} during {@code onEnable}; nothing runs
- * until {@link #runPending()} is called once by {@link StorageService}
- * during plugin startup, after every module has had a chance to register its
- * migrations.
+ * <p>Modules register theirs during {@code onLoad}
+ * ({@code ModuleContext#registerMigration}); they run once every module had
+ * the chance to, before the first one is enabled.
  */
 public final class MigrationRunner {
 
     private static final String LOCK_NAME = "universaladmin_migrations";
     private static final int LOCK_TIMEOUT_SECONDS = 120;
+    /** Of the ids of UniversalAdmin's own modules - no extension's module can have it. */
+    private static final String BUILT_IN_NAMESPACE = "core";
 
     private final DataSource dataSource;
     private final Logger logger;
     private final List<Migration> migrations = new ArrayList<>();
+    /** Migrations that failed since the server started - not tried again until their owner registers them again. */
+    private final Set<String> failed = new HashSet<>();
+    /** Who a migration was registered for - only what is known, a migration can also be registered without. */
+    private final Map<String, Key> owners = new HashMap<>();
     private boolean ran;
 
     public MigrationRunner(DataSource dataSource, Logger logger) {
@@ -41,7 +51,8 @@ public final class MigrationRunner {
 
     /**
      * Registers a migration. Registering the same migration class again (an
-     * extension whose plugin was reloaded) is a no-op.
+     * extension whose plugin was reloaded) replaces it, and tries it again if
+     * it failed.
      *
      * <p>A migration registered after the migrations already ran - from a
      * module's {@code onEnable} instead of its {@code onLoad} - runs right
@@ -51,9 +62,26 @@ public final class MigrationRunner {
      *                               same {@link Migration#namespace() namespace}
      */
     public synchronized void register(Migration migration) {
-        for (Migration existing : migrations) {
+        register(migration, null);
+    }
+
+    /**
+     * Like {@link #register(Migration)}, for the module {@code owner} - so a
+     * failure can be put down to it, see {@link #runPendingByOwner()}. What
+     * {@code ModuleContext#registerMigration} calls.
+     *
+     * @param owner the id of the module, {@code null} if there is none
+     * @since 2.0
+     */
+    public synchronized void register(Migration migration, Key owner) {
+        for (int i = 0; i < migrations.size(); i++) {
+            Migration existing = migrations.get(i);
             if (existing.version() == migration.version() && existing.namespace().equals(migration.namespace())) {
-                if (existing.getClass().equals(migration.getClass())) {
+                // By name: a reloaded plugin brings the same class from a new class loader.
+                if (existing.getClass().getName().equals(migration.getClass().getName())) {
+                    migrations.set(i, migration);
+                    owners.put(id(migration), owner);
+                    failed.remove(id(migration));
                     return;
                 }
                 throw new IllegalStateException("Migration version " + migration.version()
@@ -62,6 +90,7 @@ public final class MigrationRunner {
             }
         }
         migrations.add(migration);
+        owners.put(id(migration), owner);
         if (ran) {
             runPending();
         }
@@ -82,8 +111,38 @@ public final class MigrationRunner {
      * time against one database; a named database lock makes them run the
      * migrations one after the other, so each one sees what the previous one
      * applied.
+     *
+     * <p>A failing migration with a {@link Migration#namespace() namespace}
+     * ends that namespace only. It is reported once, to whoever triggered the
+     * run it failed in, and then left out - the next extension to start does
+     * not fail because of it.
+     *
+     * @throws IllegalStateException if a migration failed in this run
      */
     public synchronized void runPending() {
+        run(null);
+    }
+
+    /**
+     * Like {@link #runPending()}, for several modules at once: a failure in
+     * the {@link Migration#namespace() namespace} of a module is returned
+     * instead of thrown, so that whoever starts the modules can leave out
+     * that one. A failure of the shared numbering, or of a migration
+     * registered without an owner, is still thrown.
+     *
+     * @return the reason for every module whose migrations did not all run -
+     *         empty if all is well
+     * @throws IllegalStateException if a migration failed that belongs to nobody
+     * @since 2.0
+     */
+    public synchronized Map<Key, RuntimeException> runPendingByOwner() {
+        Map<Key, RuntimeException> failures = new LinkedHashMap<>();
+        run(failures);
+        return failures;
+    }
+
+    /** @param byOwner takes the failures that have an owner; {@code null} to throw every failure */
+    private void run(Map<Key, RuntimeException> byOwner) {
         ran = true;
         // The shared numbering (UniversalAdmin's own tables) first - an
         // extension's migrations may build on them.
@@ -92,19 +151,47 @@ public final class MigrationRunner {
                 .thenComparing(Migration::namespace)
                 .thenComparingInt(Migration::version));
 
+        RuntimeException failure = null;
         try (Connection connection = dataSource.getConnection()) {
             boolean locked = lock(connection);
             try {
                 ensureSchemaVersionTable(connection);
                 Set<String> applied = appliedVersions(connection);
+                // Namespaces that end here, with the reason if it came up in this run.
+                Map<String, Optional<RuntimeException>> stopped = new HashMap<>();
                 for (Migration migration : ordered) {
-                    if (applied.contains(id(migration.namespace(), migration.version()))) {
+                    if (applied.contains(id(migration))) {
                         continue;
                     }
-                    logger.info(() -> "Applying migration " + (migration.namespace().isEmpty() ? "" : migration.namespace() + ":")
-                            + migration.version() + ": " + migration.description());
-                    migration.migrate(connection);
-                    recordVersion(connection, migration);
+                    Key owner = byOwner == null ? null : owners.get(id(migration));
+                    if (stopped.containsKey(migration.namespace())) {
+                        if (owner != null) {
+                            stopped.get(migration.namespace()).ifPresent(reason -> byOwner.putIfAbsent(owner, reason));
+                        }
+                        continue;
+                    }
+                    if (failed.contains(id(migration))) {
+                        stopAfter(migration, Optional.empty(), stopped);
+                        continue;
+                    }
+                    logger.info(() -> "Applying migration " + name(migration) + ": " + migration.description());
+                    try {
+                        apply(connection, migration);
+                    } catch (SQLException | RuntimeException | LinkageError e) {
+                        failed.add(id(migration));
+                        if (migration.namespace().isEmpty()) {
+                            throw e;
+                        }
+                        IllegalStateException named = new IllegalStateException("Migration " + name(migration) + " failed", e);
+                        stopAfter(migration, Optional.of(named), stopped);
+                        if (owner != null) {
+                            byOwner.putIfAbsent(owner, named);
+                        } else if (failure == null) {
+                            failure = named;
+                        } else {
+                            failure.addSuppressed(named);
+                        }
+                    }
                 }
             } finally {
                 if (locked) {
@@ -114,11 +201,63 @@ public final class MigrationRunner {
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to run database migrations", e);
         }
+        if (failure != null) {
+            throw new IllegalStateException("Failed to run database migrations", failure);
+        }
+    }
+
+    /** An extension's later migrations build on the one that failed; the shared numbering has no such owner. */
+    private static void stopAfter(Migration migration, Optional<RuntimeException> reason, Map<String, Optional<RuntimeException>> stopped) {
+        if (!migration.namespace().isEmpty()) {
+            stopped.put(migration.namespace(), reason);
+        }
+    }
+
+    /**
+     * Runs one migration and notes it as applied. With SQLite - which can
+     * take a schema change back - both in one transaction for UniversalAdmin's
+     * own ones, whichever numbering they use: a server killed halfway through
+     * starts it again from the beginning, instead of failing on "duplicate
+     * column" at every start from then on. MySQL/MariaDB commit every schema
+     * change on their own.
+     */
+    private void apply(Connection connection, Migration migration) throws SQLException {
+        boolean transaction = builtIn(migration) && product(connection).contains("sqlite");
+        if (!transaction) {
+            migration.migrate(connection);
+            recordVersion(connection, migration);
+            return;
+        }
+        boolean autoCommit = connection.getAutoCommit();
+        connection.setAutoCommit(false);
+        try {
+            migration.migrate(connection);
+            recordVersion(connection, migration);
+            if (!connection.getAutoCommit()) {
+                connection.commit();
+            }
+        } catch (SQLException | RuntimeException | LinkageError e) {
+            if (!connection.getAutoCommit()) {
+                connection.rollback();
+            }
+            throw e;
+        } finally {
+            connection.setAutoCommit(autoCommit);
+        }
+    }
+
+    private boolean builtIn(Migration migration) {
+        Key owner = owners.get(id(migration));
+        return migration.namespace().isEmpty() || (owner != null && BUILT_IN_NAMESPACE.equals(owner.namespace()));
+    }
+
+    private static String product(Connection connection) throws SQLException {
+        return connection.getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT);
     }
 
     /** MySQL/MariaDB only - SQLite is one file for one server. */
     private boolean lock(Connection connection) throws SQLException {
-        String product = connection.getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT);
+        String product = product(connection);
         if (!product.contains("mysql") && !product.contains("mariadb")) {
             return false;
         }
@@ -167,6 +306,14 @@ public final class MigrationRunner {
 
     private static String id(String namespace, int version) {
         return namespace + ":" + version;
+    }
+
+    private static String id(Migration migration) {
+        return id(migration.namespace(), migration.version());
+    }
+
+    private static String name(Migration migration) {
+        return migration.namespace().isEmpty() ? Integer.toString(migration.version()) : id(migration);
     }
 
     private Set<String> appliedVersions(Connection connection) throws SQLException {

@@ -65,21 +65,22 @@ Open via `/admin` → **Audit Log** (needs `universaladmin.audit.view`):
 - **List**: newest first, paginated. A filter button in the top row cycles
   All → Success only → Failures only. A second "Filters..." button opens a
   dedicated filter page: pick an actor (from the online-player list, or by
-  typing a cached name), a module, and/or a time range (Last Hour/24h/7d, or
+  typing the name of anyone who ever joined - in network mode on any
+  server), a module (built-in or from an extension), and/or a time range (Last Hour/24h/7d, or
   All Time) - each combines with the success/failure toggle into one
-  `AuditQuery`. Every filter is stored per-session and cleared individually
+  `AuditQuery`. Vanished staff are only offered to those who can see them. Every filter is stored per-session and cleared individually
   from the same page.
 - **Detail**: click an entry (needs `universaladmin.audit.details` - a
   viewer without it still sees the list row, just not a clickable detail
   page) to see Actor/Action/Target/Time/Source/Result/Reason/Old-New/
   Metadata laid out in full.
 
-Entries read in the server's language: a short title ("Ban") and a
+Entries read in the reader's language: a short title ("Ban") and a
 sentence ("Admin banned Notch for 7d: Griefing") from the language files
 (`audit.entry.*`, see [ADR 0028](../architecture/decisions/0028-audit-log-in-the-servers-language.md)).
-The English summary each entry was saved with stays in the database for the
-console, Discord and exports; an entry from before 1.9 shows it where its
-sentence would need a value that was not stored then.
+The English summary each entry was saved with stays in the database for
+Discord and exports; an entry from before 1.9 shows it, after the name of who
+did it, where its sentence would need a value that was not stored then.
 
 The list loads the most recent 200 entries matching the current filter and
 paginates over that batch in memory - the same "load once, slice
@@ -102,7 +103,8 @@ deleted). When set above `0`, `AuditLogModule` runs a cleanup once an hour
 window via `AuditService#cleanupExpired()`. Disabling the whole Audit Log
 *module* (`modules.audit: false`) stops this cleanup task from running at
 all, but does not affect whether `AuditService` itself records events -
-that is `audit.enabled`, a separate switch.
+that is `audit.enabled`, a separate switch. No feature depends on the log:
+mutes, displays and extensions work the same with `audit.enabled: false`.
 
 ## Database
 
@@ -117,10 +119,17 @@ deliberately not more (see `AuditSchemaMigrationV2`'s Javadoc).
 ## Commands
 
 `/admin audit [player] [page]` shows the newest entries in chat or the
-console. Targets and summaries use player names (since 1.0).
+console, with the same sentences as the menu. Pointing at a line in chat shows
+the entry's type.
 
 ## For extensions
 
-Every recorded entry is also published to `AuditListener`s
+Every entry is also handed to `AuditListener`s
 (`ModuleContext#subscribeAudit`) - the official Discord extension uses this
 to mirror selected events into a channel.
+
+That does not depend on the log: with `audit.enabled: false`, or when an
+entry could not be saved, listeners are told all the same, and the event has
+no id. The switch is about what this server *stores*; an extension that
+forwards events has its own switch. To send nothing to Discord, turn it off
+there.

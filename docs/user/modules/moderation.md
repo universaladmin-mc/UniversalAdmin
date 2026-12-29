@@ -48,13 +48,16 @@ and doesn't survive a restart cleanly; a query-time expiry check does both.
 | Ban | permanent | |
 | Temp Ban | temporary | Requires a duration |
 | IP Ban | permanent or temporary | Captures the target's current IP - requires them to be online |
-| Mute | permanent | Blocks chat, not commands |
+| Mute | permanent | Blocks the chat and the ways around it - see [Ways around a mute](#ways-around-a-mute) |
 | Temp Mute | temporary | Requires a duration |
 | Warn | permanent | Removed one at a time via Remove Warning, never bulk-cleared |
 | Freeze | permanent | Blocks movement/teleport/interaction/inventory/commands (configurable) - see [staff-tools.md](staff-tools.md#freeze) |
 
 Issuing a Ban/IP Ban immediately kicks the target if they're online; a Mute
-sends them a notice instead (they stay connected, just can't chat).
+sends them a notice instead (they stay connected, just can't chat). An IP
+Ban disconnects everyone who plays from that address, not only the player it
+was issued for - except the staff member who issued it. `/checkban` and the
+alt detection know a player's IP ban, too.
 
 ## Enforcement
 
@@ -62,11 +65,16 @@ sends them a notice instead (they stay connected, just can't chat).
   (before a `Player` object even exists, off the main thread): checks for
   an active ban by UUID, then by IP if none was found by UUID, and denies
   the login with a localized message (reason + expiry, if temporary) if
-  either matches.
+  either matches. If the database gives no answer,
+  `database.when-login-check-fails` decides - see
+  [Database](../database.md#when-the-database-stops-answering).
 - **Chat** - `ModerationChatListener` handles the modern Paper
   `io.papermc.paper.event.player.AsyncChatEvent` (not the deprecated Bukkit
   `AsyncPlayerChatEvent`): cancels the message and notifies the player if
-  they have an active mute.
+  they have an active mute. Mutes are loaded during the login and kept in
+  memory, so chatting does not ask the database.
+- **Commands and writing** - `MuteGuardListener`, see
+  [Ways around a mute](#ways-around-a-mute).
 
 Both listeners are pure event-to-service-call translation - the actual
 "is this in force" decision lives in `PunishmentService`, not the listener.
@@ -137,6 +145,21 @@ A mute has a kind ([ADR 0022](../../architecture/decisions/0022-mute-kinds-and-v
 - In a network, a mute reaches the voice chat on every server right away -
   the network message that announces it also refreshes the player's status
   there.
+
+### Ways around a mute
+
+A mute that covers the text chat also stops
+
+- **commands others read**: `me`, `say`, `msg`, `tell`, `w`, `whisper`, `m`,
+  `pm`, `dm`, `r`, `reply`, `mail`, `teammsg` and `tm`. Edit the list with
+  `moderation.mute.blocked-commands` (without the slash). Aliases and the
+  long form (`/minecraft:tell`) count as well, every other command works as
+  usual. An empty list means a mute only blocks the chat.
+- **writing in the world**: text on signs, in books, and new names in an
+  anvil. Repairing and combining still work. Off with
+  `moderation.mute.block-writing: false`.
+
+`/report` stays open to muted players, and muted staff can use staff chat.
 
 ## Punishment templates
 
@@ -302,6 +325,8 @@ for Vanish/Godmode/Collision/Staff Mode's nodes.
 |---|---|---|
 | `moderation.reasons.presets` | Cheating, Griefing, Spam, Advertising, Harassment, Bug Abuse, Other | Reason presets offered in the GUI wizard |
 | `moderation.durations.presets` | 10m, 30m, 1h, 6h, 1d, 3d, 7d, 30d, permanent | Duration presets offered in the GUI wizard (and in tab completion) |
+| `moderation.mute.blocked-commands` | me, say, msg, tell, w, whisper, m, pm, dm, r, reply, mail, teammsg, tm | Commands a muted player cannot use (empty = a mute only blocks the chat) |
+| `moderation.mute.block-writing` | true | A muted player cannot write on signs, in books and on items |
 | `moderation.notify-staff` | true | Announce punishments/pardons to staff |
 | `moderation.notes.join-alert` | true | Hint for staff when a player with notes joins |
 | `moderation.alts.enabled` | false | Alt detection on/off - see [Alt detection](#alt-detection) |
@@ -324,7 +349,7 @@ revoked_by, metadata, template, mute_kind) - created by `ModerationPunishmentMig
 1002), `template` added by `PunishmentTemplateMigration` (version 1013, with an
 index on `(target_id, template)`), `mute_kind` (`CHAT`/`VOICE`/`FULL`, empty
 reads as `FULL`) by `MuteKindMigration` (version 1016); `ModerationPunishmentIndexMigration` (version 1003) indexes
-`(target_id, type, active)` for the join/chat checks, `(active,
+`(target_id, type, active)` for the join check, `(active,
 expires_at)` for the housekeeping sweep, and `target_ip` for the IP-ban
 join check. Staff notes live in `ua_player_notes` (`PlayerNotesMigration`,
 version 1008); alt detection uses `ua_player_addresses` (player, address

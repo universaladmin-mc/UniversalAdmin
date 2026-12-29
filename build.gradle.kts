@@ -10,7 +10,7 @@ group = "dev.universaladmin"
 // breaking change without a major version - see
 // docs/architecture/decisions/0010-extension-api.md. The api/ and extension
 // projects take this same version.
-version = "1.10.0"
+version = "2.0.0"
 description = "UniversalAdmin - a universal admin platform for Paper servers"
 
 java {
@@ -105,6 +105,11 @@ tasks.named<ShadowJar>("shadowJar") {
     // native code either, so both relocate safely.
     relocate("org.mariadb", "$shadePrefix.mariadb")
     relocate("com.zaxxer.hikari", "$shadePrefix.hikari")
+    // The server brings SLF4J. A second, older copy in here is one an
+    // extension's library can pick up by mistake.
+    dependencies {
+        exclude(dependency("org.slf4j:.*"))
+    }
     // Both JDBC drivers are loaded reflectively by HikariCP
     // (HikariConfig#setDriverClassName -> Class.forName(...)), which
     // minimize()'s static-reachability analysis cannot see - left
@@ -143,7 +148,9 @@ val verifyShadedJarDrivers = tasks.register<JavaExec>("verifyShadedJarDrivers") 
     // that ambiguity unless both are named explicitly, even though
     // shadowJar already depends on jar and runs after it.
     dependsOn(tasks.jar, tasks.named("shadowJar"), tasks.compileTestJava)
-    classpath = files(tasks.named("shadowJar")) + sourceSets.test.get().output
+    // SLF4J comes from the server, not from the jar.
+    classpath = files(tasks.named("shadowJar")) + sourceSets.test.get().output +
+            sourceSets.main.get().compileClasspath.filter { it.name.startsWith("slf4j-api") }
     mainClass.set("dev.universaladmin.storage.jdbc.ShadedJarDriverSmokeTestMain")
 }
 
@@ -152,9 +159,10 @@ val verifyShadedJarDrivers = tasks.register<JavaExec>("verifyShadedJarDrivers") 
 // Adventure 5 (Paper 26) compiles and then fails with NoSuchMethodError on
 // the other one - 1.8.0's player profile did exactly that on 1.21. This
 // checks every API member the built jar uses against the oldest supported
-// version, the last 1.21 and the one compiled against
+// version, the last 1.21, the one compiled against and the newest there is
 // (gradle/binary-check/BinCheck.java).
-val binaryCompatibilityApis = listOf("1.21.7-R0.1-SNAPSHOT", "1.21.11-R0.1-SNAPSHOT", property("paperApiVersion").toString()).distinct()
+val binaryCompatibilityApis = listOf("1.21.7-R0.1-SNAPSHOT", "1.21.11-R0.1-SNAPSHOT",
+        property("paperApiVersion").toString(), property("paperApiNewest").toString()).distinct()
 val binaryCompatibility = tasks.register("binaryCompatibility") {
     group = "verification"
     description = "Checks every Paper/Adventure member the plugin jar uses against the oldest and newest supported Paper API."
@@ -196,6 +204,39 @@ tasks.register("printVersion") {
     description = "Prints the project version (used by the CI release tag check)."
     val projectVersion = project.version.toString()
     doLast { println(projectVersion) }
+}
+
+// The release asset that lets servers on an older major version install this
+// one on their own (GitHubRelease#installsOnItsOwnOver) - only when
+// gradle.properties has a line for this major version, so a release with
+// breaking changes is protected by default. Part of `assemble`, so a mistake
+// in that line fails every build and not first the release.
+val autoUpdateMarker = tasks.register("autoUpdateMarker") {
+    group = "distribution"
+    description = "Writes auto-update-from-<version>.txt if this major version may replace an older one automatically."
+    val releaseVersion = project.version.toString()
+    val key = "autoUpdateFrom." + releaseVersion.substringBefore('.')
+    val oldest = providers.gradleProperty(key).map { it.trim() }.orElse("")
+    val folder = layout.buildDirectory.dir("auto-update")
+    inputs.property("version", releaseVersion)
+    inputs.property("oldest", oldest)
+    outputs.dir(folder)
+    doLast {
+        val target = folder.get().asFile
+        target.deleteRecursively()
+        target.mkdirs()
+        val from = oldest.get()
+        if (from.isNotEmpty()) {
+            require(Regex("""\d+\.\d+\.\d+""").matches(from)) { "$key in gradle.properties is not a version like 1.0.0: '$from'" }
+            target.resolve("auto-update-from-$from.txt").writeText(
+                "UniversalAdmin $releaseVersion has no breaking changes compared with $from and newer versions: "
+                        + "servers running one of them may install it on their own.\n")
+        }
+    }
+}
+
+tasks.assemble {
+    dependsOn(autoUpdateMarker)
 }
 
 // Every jar carries the license it is distributed under as META-INF/LICENSE:

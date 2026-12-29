@@ -3,6 +3,7 @@ package dev.universaladmin.modules.players.inventory;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.modules.players.action.InventoryChangeSummary;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -74,17 +75,26 @@ final class LiveInventorySession {
         return editable;
     }
 
-    /** Copies whatever changed since the last tick to the other side. */
-    void sync(Player target) {
+    /**
+     * Copies whatever changed since the last tick to the other side. A change
+     * of {@code viewer} that does not go through is undone completely, items
+     * included - see {@link UndoneEdits}.
+     */
+    void sync(Player target, Player viewer) {
         Inventory real = kind.inventoryOf(target);
         Inventory mirror = view.getInventory();
+        // Whatever is put into the inventory of a player on the death screen
+        // is gone when they respawn, so nothing goes in until then.
+        boolean writable = editable && !(kind == LiveInventoryKind.INVENTORY && target.isDead());
+        UndoneEdits undone = new UndoneEdits();
+        List<Integer> written = new ArrayList<>();
         for (int i = 0; i < slots.size(); i++) {
             LiveInventorySlot slot = slots.get(i);
             ItemStack shown = copy(mirror.getItem(slot.viewSlot()));
             ItemStack actual = copy(real.getItem(slot.targetIndex()));
             SlotSync decision = SlotSync.decide(shown, actual, last[i], Objects::equals);
-            if (decision == SlotSync.TO_TARGET && !editable) {
-                // A view-only editor cancels every click, so this only
+            if (decision == SlotSync.TO_TARGET && !writable) {
+                // A view-only editor cancels every click, so there this only
                 // happens if something else wrote into the view - the
                 // player's inventory stays the truth either way.
                 decision = SlotSync.TO_VIEW;
@@ -94,8 +104,12 @@ final class LiveInventorySession {
                     real.setItem(slot.targetIndex(), copy(shown));
                     last[i] = shown;
                     changedByViewer.add(i);
+                    written.add(i);
                 }
                 case TO_VIEW -> {
+                    if (editable && !Objects.equals(shown, last[i])) {
+                        undone.add(last[i], shown);
+                    }
                     mirror.setItem(slot.viewSlot(), copy(actual));
                     last[i] = actual;
                 }
@@ -104,6 +118,29 @@ final class LiveInventorySession {
                 }
             }
         }
+        if (!undone.isEmpty()) {
+            settle(undone, viewer, real, written);
+        }
+    }
+
+    /**
+     * Collects what the staff member took in an undone change - from their
+     * cursor, from the slots they moved it to in this editor within the same
+     * tick, or from their own inventory - and returns what they had put in.
+     */
+    private void settle(UndoneEdits undone, Player viewer, Inventory real, List<Integer> written) {
+        for (ItemStack item : undone.taken()) {
+            UndoneEdits.collectFromCursor(viewer, item);
+            for (int i : written) {
+                if (item.getAmount() > 0 && last[i] != null && item.isSimilar(last[i])) {
+                    last[i] = UndoneEdits.reduce(last[i], item);
+                    real.setItem(slots.get(i).targetIndex(), copy(last[i]));
+                    view.getInventory().setItem(slots.get(i).viewSlot(), copy(last[i]));
+                }
+            }
+            UndoneEdits.collectFromInventory(viewer.getInventory(), item);
+        }
+        undone.giveBack(viewer);
     }
 
     /** Whether the staff member changed at least one slot during this session. */
@@ -118,6 +155,6 @@ final class LiveInventorySession {
 
     /** {@code null} for an empty slot (Bukkit mixes {@code null} and {@code AIR}); otherwise an independent copy, never a live mirror. */
     private static ItemStack copy(ItemStack item) {
-        return item == null || item.getType().isAir() ? null : item.clone();
+        return item == null || item.isEmpty() ? null : item.clone();
     }
 }

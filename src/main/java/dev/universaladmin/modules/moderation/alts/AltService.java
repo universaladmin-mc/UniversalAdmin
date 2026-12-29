@@ -59,7 +59,7 @@ public final class AltService {
     public CompletableFuture<List<AltMatch>> alts(UUID playerId) {
         return repository.findAlts(playerId, Instant.now().minus(retention()), LIMIT).thenCompose(found -> {
             List<CompletableFuture<AltMatch>> withBans = found.stream()
-                    .map(alt -> punishments.activeBan(alt.playerId()).thenApply(ban -> alt.withBanned(ban.isPresent())))
+                    .map(alt -> punishments.activeBanOfAnyKind(alt.playerId()).thenApply(ban -> alt.withBanned(ban.isPresent())))
                     .toList();
             return CompletableFuture.allOf(withBans.toArray(CompletableFuture[]::new))
                     .thenApply(ignored -> withBans.stream().map(CompletableFuture::join).toList());

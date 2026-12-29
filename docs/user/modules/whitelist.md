@@ -48,7 +48,8 @@ whitelist.
   by UniversalAdmin" (has a row - click through to see who added them, when,
   why, and any expiration) or "Externally managed" (no row - added outside
   UniversalAdmin; still a real whitelist member, just not one this module
-  annotated).
+  annotated). Players who never joined are listed by the name they were added
+  with.
 - **Search Offline Player** - part of the Add wizard: type a name substring,
   pick from the matches (`Bukkit.getOfflinePlayers()`, capped at
   `whitelist.gui.search-max-results`, default 50 - a plain scan is
@@ -74,6 +75,8 @@ hold one without the other). Expiry is enforced two ways:
    cleaned up immediately. This is the case vanilla's own whitelist check
    can't catch on its own: the player is *still* on the native list at that
    instant.
+   If the database gives no answer, `database.when-login-check-fails`
+   decides, see [Database](../database.md#when-the-database-stops-answering).
 2. **Periodic sweep** (hourly, same pattern as the Moderation module's
    punishment-expiry sweep) - catches entries whose owner never tries to
    join again, so `whitelist.json` stays accurate over time even without a
@@ -84,6 +87,9 @@ Both paths remove an entry by running the exact same `whitelist.remove`
 in place of an admin) that the GUI's Remove button uses - so an automatic
 expiry produces the same kind of audit entry a manual removal would,
 distinguishable by actor.
+
+If an entry cannot be stored, a player who was not whitelisted before is not
+whitelisted now either - otherwise a temporary access would have no end.
 
 ## Ownership & the expiry sweep
 

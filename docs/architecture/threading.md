@@ -30,6 +30,11 @@ for: every database call gets its own cheap thread instead of sharing a
 small fixed pool - without any repository code having to do anything
 async-specific beyond calling a blocking JDBC method inside a lambda.
 
+`close()` - the last thing before the storage closes - waits up to ten
+seconds for what is still running, including follow-up work that work
+submits: the audit entry of the last kick, a final inventory save. What is
+not finished by then is interrupted, with a warning in the log.
+
 ## The Way Back to the Main Thread
 
 `runOnMainThread` uses Bukkit's own scheduler
@@ -40,35 +45,38 @@ this way.
 
 ## The Documented Exception
 
-`UniversalAdminPlugin#onEnable` calls `storage.migrations().runPending()`
-synchronously on the main thread - twice, not once, because migrations get
+`UniversalAdminPlugin#onEnable` applies the database migrations
+synchronously on the main thread - twice, not once, because they get
 registered from two different places:
 
 1. Once in `bootstrapCore`, right after the two core audit migrations are
    registered - before `ModuleManager.loadAll()`/`enableAll()`.
-2. A second time in `onEnable`, right after `moduleManager.enableAll()` -
-   because every module only registers its own `Migration`(s) *during* its
-   own `onEnable` (see
-   [adding-module.md](../development/adding-module.md) step 3), so
-   necessarily *after* the first call. Without this second call, every
-   module-owned table (`player_profiles`, `punishments`,
-   `server_maintenance_state`, `whitelist_entries`, `vanish_state`, ...)
-   would never get created - that was a real bug until this second call
-   was added. `MigrationRunner.runPending()` is idempotent (see
-   `MigrationRunnerTest`), so the second call only applies whatever was
-   newly registered since the first, never anything twice.
+2. A second time in `onEnable` (`ModuleManager#applyMigrations`), between
+   `loadAll()` and `enableAll()` - every module registers its `Migration`(s)
+   in its `onLoad` (see [adding-module.md](../development/adding-module.md)
+   step 3), and may read its tables as soon as it is enabled.
+   `MigrationRunner` is idempotent (see `MigrationRunnerTest`), so the
+   second run only applies whatever was newly registered since the first,
+   never anything twice.
 
 Both calls run before players can join. That's a deliberate exception:
 
 - Paper offers no asynchronous `onEnable` lifecycle hook.
 - Migrations run at startup, not during live operation.
 - No module may rely on a database whose schema isn't current yet - so
-  every migration has to be finished before a player can join (not
-  necessarily before *every single* module's `onEnable`, since a module
-  only registers its own migration there in the first place).
+  every migration has to be finished before the first module is enabled,
+  and before a player can join. A module whose own migration failed is not
+  enabled at all.
 
 This is **not a template** for other code. Any other blocking operation
 belongs behind `TaskScheduler`.
+
+## Waiting on Purpose: the Login
+
+`AsyncPlayerPreLoginEvent` runs on a thread of its own, and the login has to
+wait for the answer. The checks there wait through `login.LoginGuard`, never
+with `join()`: it bounds the wait and knows what happens without an answer -
+see [ADR 0033](decisions/0033-login-without-the-database.md).
 
 ## No `Bukkit.reload()`
 

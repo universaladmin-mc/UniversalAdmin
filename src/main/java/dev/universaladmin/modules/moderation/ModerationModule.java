@@ -18,6 +18,7 @@ import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.login.LoginGuard;
 import dev.universaladmin.module.GuiIcon;
 import dev.universaladmin.module.MenuGroup;
 import dev.universaladmin.module.Module;
@@ -82,6 +83,7 @@ import dev.universaladmin.modules.moderation.notes.PlayerNoteRepository;
 import dev.universaladmin.modules.moderation.notes.PlayerNotesMigration;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplateService;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.network.ScopeKeys;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
@@ -139,6 +141,9 @@ public final class ModerationModule implements Module {
     /** How soon a changed vanish-bypass permission counts. */
     private static final long VANISH_REFRESH_TICKS = 40L;
 
+    /** See {@link StaffPermissionGuard}. */
+    private static final long PERMISSION_GUARD_TICKS = 40L;
+
     /** How often {@link ModerationPlayerStatus} reloads online players' mutes and warnings - catches changes made on other servers. */
     private static final long STATUS_REFRESH_TICKS = 20L * 60;
 
@@ -167,6 +172,7 @@ public final class ModerationModule implements Module {
         context.platform().storage().migrations().register(new AltsMigration());
         context.platform().storage().migrations().register(new VanishStateMigration());
         context.platform().storage().migrations().register(new StaffModeSnapshotMigration());
+        context.registerMigration(new StaffModeSnapshotScopeMigration());
         context.registerMigration(new PlayerNotesMigration());
         context.registerMigration(new ImportRecordsMigration());
     }
@@ -212,23 +218,36 @@ public final class ModerationModule implements Module {
         context.resources().task(plugin.getServer().getScheduler().runTaskTimer(
                 plugin, vanishService::refreshViewers, VANISH_REFRESH_TICKS, VANISH_REFRESH_TICKS));
 
-        StaffModeSnapshotRepository staffModeSnapshotRepository =
-                new JdbcStaffModeSnapshotRepository(context.platform().storage().dataSource(), scheduler);
+        NetworkService network = context.platform().network();
+        StaffModeSnapshotRepository staffModeSnapshotRepository = new JdbcStaffModeSnapshotRepository(
+                context.platform().storage().dataSource(), scheduler, () -> ScopeKeys.server(network));
         StaffToolItems toolItems = new StaffToolItems(plugin, messages);
         StaffModeService staffModeService = new StaffModeService(staffModeSnapshotRepository, staffModeState, godmodeState,
-                collisionState, vanishService, toolItems, context.platform().settings(), scheduler);
+                collisionState, vanishService, new PaperStaffModeLoadout(toolItems, context.platform().settings()),
+                context.platform().settings(), scheduler, context.logger());
+        // Minecraft saves the players after the plugins stopped - with their own inventories, not the tools.
+        context.resources().closeable(staffModeService::leaveAll);
+        context.resources().task(plugin.getServer().getScheduler().runTaskTimer(plugin,
+                new StaffPermissionGuard(staffModeService, vanishService, godmodeState, messages),
+                PERMISSION_GUARD_TICKS, PERMISSION_GUARD_TICKS));
 
-        NetworkService network = context.platform().network();
         PunishmentEnforcer enforcer = new PunishmentEnforcer(messages, context.platform().settings(), network, freezeRuntimeState);
+        LoginGuard loginGuard = services.require(LoginGuard.class);
+        // Read-only status for scoreboards, tab lists, placeholders and the
+        // voice chat extension - and what the mute checks ask.
+        ModerationPlayerStatus status = new ModerationPlayerStatus(
+                punishmentService, vanishRuntimeState, staffModeState, freezeRuntimeState, godmodeState);
 
-        context.resources().listener(new ModerationJoinListener(punishmentService, freezeRuntimeState, enforcer));
+        context.resources().listener(new ModerationJoinListener(punishmentService, freezeRuntimeState, enforcer, status, loginGuard));
         context.resources().listener(new GodmodeSyncListener(godmodeState, plugin));
-        context.resources().listener(new ModerationChatListener(punishmentService, enforcer));
-        context.resources().listener(new VanishReconnectListener(vanishService, vanishRuntimeState, network));
+        context.resources().listener(new ModerationChatListener(
+                punishmentService, status, enforcer, loginGuard, messages, context.logger()));
+        context.resources().listener(new VanishReconnectListener(vanishService, vanishRuntimeState, network, loginGuard));
         context.resources().listener(new VanishEnforcementListener(vanishRuntimeState, context.platform().settings()));
         context.resources().listener(new FreezeGuardListener(freezeRuntimeState, context.platform().settings()));
         context.resources().listener(new FreezeDisconnectListener(freezeRuntimeState, context.platform().actionExecutor()));
-        context.resources().listener(new StaffModeRecoveryListener(staffModeService, messages));
+        context.resources().listener(new StaffModeRecoveryListener(staffModeService, toolItems, messages));
+        context.resources().listener(new StaffStateListener(staffModeService, godmodeState, collisionState, vanishService, scheduler));
 
         ModerationSettings.registerAll(context.platform().settingRegistry());
         ModerationPermissions.registerAll(context.platform().permissions());
@@ -259,22 +278,18 @@ public final class ModerationModule implements Module {
         registerImport(context);
         StaffPunishmentNotifier notifier = new StaffPunishmentNotifier(messages, context.platform().settings(), scheduler);
         context.subscribe(notifier);
-        // Read-only status for scoreboards, tab lists, placeholders and the
-        // voice chat extension.
-        ModerationPlayerStatus status = new ModerationPlayerStatus(
-                punishmentService, vanishRuntimeState, staffModeState, freezeRuntimeState, godmodeState);
-
         // Network mode: punishments issued on another server take effect
         // here too (kick, ban screen, mute notice, freeze, the player's
         // status) and are announced to the staff on this server.
         NetworkModerationBridge bridge = new NetworkModerationBridge(
-                network, punishmentService, enforcer, notifier, scheduler, status::refreshIfOnline);
+                network, punishmentService, enforcer, notifier, scheduler, status::changed);
         context.subscribe(bridge);
         network.subscribe(NetworkModerationBridge.TOPIC, bridge);
         context.resources().closeable(() -> network.unsubscribe(NetworkModerationBridge.TOPIC, bridge));
 
         context.resources().listener(status);
-        context.subscribeAudit(status);
+        context.resources().listener(new MuteGuardListener(status::chatMutePunishment, enforcer, context.platform().settings()));
+        context.subscribe(status);
         plugin.getServer().getOnlinePlayers().forEach(player -> status.track(player.getUniqueId()));
         context.registerService(PlayerStatus.class, status);
         context.resources().task(plugin.getServer().getScheduler().runTaskTimer(
@@ -617,7 +632,8 @@ public final class ModerationModule implements Module {
                 .build());
 
         AltSupport.Context ctx = new AltSupport.Context(platform.guiFramework(), platform.messages(), platform.scheduler(),
-                platform.actionExecutor(), alts, platform.settings(), platform.notifications(), platform.network(), context.logger());
+                platform.actionExecutor(), alts, platform.settings(), platform.notifications(), platform.network(),
+                platform.services().require(LoginGuard.class));
         context.registerPlayerMenuEntry(AltSupport.menuEntry(ctx));
         context.registerCommand(new AltSupport.AltsCommand(ctx));
         AltSupport.JoinListener listener = new AltSupport.JoinListener(ctx);

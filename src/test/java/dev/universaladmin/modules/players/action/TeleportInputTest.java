@@ -1,7 +1,9 @@
 package dev.universaladmin.modules.players.action;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -43,5 +45,15 @@ class TeleportInputTest {
         assertEquals(1.0, input.x());
         assertEquals(2.0, input.y());
         assertEquals(3.0, input.z());
+    }
+
+    @Test
+    void onlyPlacesInsideTheWorldAreValid() {
+        UUID target = UUID.randomUUID();
+
+        assertTrue(TeleportInput.toCoordinates(target, "world", -120.5, 64, 29_999_984).validPosition());
+        assertFalse(TeleportInput.toCoordinates(target, "world", 30_000_000, 64, 0).validPosition());
+        assertFalse(TeleportInput.toCoordinates(target, "world", Double.NaN, 64, 0).validPosition());
+        assertFalse(TeleportInput.toCoordinates(target, "world", 0, Double.POSITIVE_INFINITY, 0).validPosition());
     }
 }

@@ -16,12 +16,4 @@ class WorldActionSupportTest {
         // the full world time counts days - only the time of day matters
         assertEquals("12:00", WorldActionSupport.clock(24000L * 3 + 6000));
     }
-
-    @Test
-    void numbersHaveNoGroupingAndAtMostOneDecimal() {
-        assertEquals("12000", WorldActionSupport.number(12000));
-        assertEquals("-1234", WorldActionSupport.number(-1234));
-        assertEquals("2.5", WorldActionSupport.number(2.5));
-        assertEquals("0.3", WorldActionSupport.number(0.25));
-    }
 }

@@ -69,9 +69,20 @@ Set a real `password` in `config.yml` before switching `type` to `mysql` -
 the shipped default is an empty string, which won't authenticate against
 most MySQL setups (and shouldn't be used even if it did).
 
+### SSL
+
+`ssl: true` encrypts the connection **and** checks the server's certificate:
+it must be issued for the configured `host` by an authority Java knows.
+Most database servers in a home network or on the same machine have no
+certificate, or one they made themselves - the plugin then does not start
+and says so in the log. For a database on the same machine or in a private
+network, set `ssl: false`. For one that is reached over the internet, give
+the database server a real certificate instead - without `ssl: true` the
+password and everything else can be read on the way.
+
 ## Changing the type
 
-Every `database.*` key requires a restart to take effect - see
+Every `database.*` key about the connection requires a restart to take effect - see
 [Configuration](configuration.md#database). Switching `type` does **not**
 migrate existing data between SQLite and MySQL; UniversalAdmin starts the
 new database empty (its own migrations create the tables, but not the rows)
@@ -88,17 +99,81 @@ reduced, storage-less mode. Check the server log for the error, fix the
 for why UniversalAdmin is deliberately strict about this instead of
 limping along.
 
+## When the database stops answering
+
+A database can fail while the server runs: the MySQL server restarts, a
+backup tool locks the SQLite file, the disk is full. Bans, freezes and
+temporary whitelist entries are in there, so during that time UniversalAdmin
+cannot tell whether someone who logs in may join. It waits up to 5 seconds
+for an answer, then this setting decides:
+
+```yaml
+database:
+  when-login-check-fails: refuse   # or: allow
+```
+
+- **`refuse`** (default): the player reads that the server cannot check
+  logins right now and that they should try again in a moment. Usually the
+  next try works.
+- **`allow`**: they join unchecked - banned players too, and they stay until
+  someone kicks them.
+
+`refuse` is the default because the usual hiccup lasts seconds: turning
+someone away costs them a second click, letting a griefer back in can cost
+your spawn. And while the database is down, staff cannot ban or mute anyone
+either. If it is down for longer, nobody new gets in, you included. Players
+who are online stay online. Fix the database, or open the server from the
+console: `/admin settings set database.when-login-check-fails allow`. It applies
+right away. `allow` is fine for a private server without a ban list.
+
+The server log has one line per login, with what the database answered:
+
+```
+Refused the login of Steve: the database could not be asked about bans (no
+answer within 5 seconds). See database.when-login-check-fails in config.yml.
+```
+
+On a network, the proxy plugins have a setting of their own - see
+[Network](network.md).
+
 ## Backups
 
-UniversalAdmin does not implement its own backup feature. Back up the
-database the same way you already back up the rest of your server:
+**Before an update** UniversalAdmin copies its own data: when a new version
+starts for the first time, the settings, language files, punishment templates
+and the SQLite database go to
+`plugins/UniversalAdmin/backups/<date>_before-<version>/` before anything is
+changed. The newest five of these copies are kept (`update.backups` in
+`config.yml`; 0 makes none).
 
-- **SQLite:** stop the server (or use a tool that understands SQLite's
-  WAL, so it doesn't copy the `.db` file mid-write) and copy `data.db`
-  together with `data.db-wal`/`data.db-shm` if present.
-- **MySQL/MariaDB:** use your existing database backup process
-  (`mysqldump`, a managed database's snapshot feature, etc.) - the same one
-  you'd use for any other plugin's tables in that database.
+This does not replace a backup of your server: the copies are on the same
+disk. Extensions keep their own settings in their own folders.
+
+- **SQLite:** for your own backups copy `data.db` from one of these folders,
+  or stop the server and copy `data.db` together with
+  `data.db-wal`/`data.db-shm` if present. Copying `data.db` alone while the
+  server runs can miss the newest entries.
+- **MySQL/MariaDB:** the database is **not** in the copies. Use your existing
+  database backup process (`mysqldump`, a managed database's snapshot
+  feature, etc.) - the same one you'd use for any other plugin's tables in
+  that database.
+
+A copy contains what the originals contain, including the database password in
+`config.yml` and entries you deleted later. Do not share the folder.
+
+### Going back to an earlier version
+
+1. Stop the server.
+2. Set aside `data.db`, `data.db-wal`, `data.db-shm` and `config.yml` in
+   `plugins/UniversalAdmin/`, and put the files from the copy in their place.
+   What happened since the update (new punishments, audit entries) is not in
+   it.
+3. Replace the plugin's jar with the earlier version from
+   [the releases](https://github.com/universaladmin-mc/UniversalAdmin/releases)
+   and delete `plugins/update/`.
+4. Set `update.auto-download: false`, or the next restart updates again.
+5. Start the server - and please
+   [report](https://github.com/universaladmin-mc/UniversalAdmin/issues) what
+   was wrong with the new version.
 
 ## Security
 

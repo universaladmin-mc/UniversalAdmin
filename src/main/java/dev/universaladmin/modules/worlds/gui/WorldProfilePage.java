@@ -13,6 +13,7 @@ import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.SelectionDialog;
 import dev.universaladmin.localization.GameNames;
 import dev.universaladmin.modules.worlds.WeatherState;
+import dev.universaladmin.modules.worlds.WorldFormat;
 import dev.universaladmin.modules.worlds.WorldProfileSnapshot;
 import dev.universaladmin.modules.worlds.WorldsPermissions;
 import dev.universaladmin.modules.worlds.action.SetWorldDifficultyInput;
@@ -44,7 +45,6 @@ public final class WorldProfilePage extends AbstractGuiPage {
 
     public static final GuiPageId ID = GuiPageId.core("worlds.profile");
 
-    /** How many trailing content slots the action-button row reserves - fields never spill into it. */
     private final WorldsGuiContext ctx;
     private final String worldName;
 
@@ -103,7 +103,7 @@ public final class WorldProfilePage extends AbstractGuiPage {
         Component change = text("worlds.gui.hint.change");
         return List.of(
                 new GuiButton(GuiItem.of(Material.CLOCK, value("worlds.gui.field.time", Component.text(GameNames.clock(snapshot.time()))),
-                        List.of(text("worlds.gui.field.ticks", snapshot.time()), change)),
+                        List.of(text("worlds.gui.field.ticks", Long.toString(snapshot.time())), change)),
                         WorldsPermissions.TIME, clickCtx -> promptTime(clickCtx.viewer())),
                 new GuiButton(GuiItem.of(snapshot.storm() ? Material.WATER_BUCKET : Material.SUNFLOWER, value("worlds.gui.field.weather",
                         Component.text(WorldsGuiFormat.weatherLabel(messages, snapshot.storm(), snapshot.thundering()))), List.of(change)),
@@ -114,7 +114,7 @@ public final class WorldProfilePage extends AbstractGuiPage {
                 new GuiButton(GuiItem.of(Material.RED_BED, value("worlds.gui.field.spawn", Component.text(WorldsGuiFormat.coordinates(snapshot.spawn()))),
                         List.of(text("worlds.gui.buttons.set-spawn"))),
                         WorldsPermissions.SPAWN, clickCtx -> setSpawn(clickCtx.viewer())),
-                new GuiButton(GuiItem.of(Material.BARRIER, value("worlds.gui.field.border-size", Component.text("%.0f".formatted(snapshot.border().size()))),
+                new GuiButton(GuiItem.of(Material.BARRIER, value("worlds.gui.field.border-size", Component.text(WorldFormat.number(snapshot.border().size()))),
                         List.of(text("gui.hint.open"))),
                         WorldsPermissions.BORDER, clickCtx -> clickCtx.open(new WorldBorderPage(ctx, worldName))),
                 new GuiButton(GuiItem.of(Material.COMMAND_BLOCK, text("worlds.gui.buttons.gamerules"), List.of(text("gui.hint.open"))),

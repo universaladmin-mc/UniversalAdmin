@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.action.ActionRegistry;
@@ -27,14 +28,23 @@ import dev.universaladmin.permission.PermissionRegistry;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingRegistry;
 import dev.universaladmin.settings.SettingsService;
+import dev.universaladmin.storage.DatabaseConfig;
+import dev.universaladmin.storage.Migration;
+import dev.universaladmin.storage.MigrationRunner;
 import dev.universaladmin.storage.StorageService;
+import dev.universaladmin.storage.jdbc.DataSourceFactory;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.logging.Logger;
+import javax.sql.DataSource;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Exercises {@link ModuleManager}/{@link ModuleRegistry} without a running
@@ -45,6 +55,10 @@ import org.junit.jupiter.api.Test;
 class ModuleManagerTest {
 
     private ModuleManager managerWithRegistry(ModuleRegistry registry) {
+        return managerWithRegistry(registry, mock(StorageService.class));
+    }
+
+    private ModuleManager managerWithRegistry(ModuleRegistry registry, StorageService storage) {
         UniversalAdmin platform = new UniversalAdminPlatform(
                 mock(Plugin.class),
                 "0.1.0-TEST",
@@ -53,7 +67,7 @@ class ModuleManagerTest {
                 new SettingRegistry(),
                 mock(SettingsService.class),
                 mock(TaskScheduler.class),
-                mock(StorageService.class),
+                storage,
                 new ServiceRegistry(),
                 new ActionRegistry(),
                 mock(ActionExecutor.class),
@@ -123,6 +137,103 @@ class ModuleManagerTest {
         assertEquals(ModuleState.FAILED, registry.state(failing.descriptor().id()));
         assertEquals(ModuleState.ENABLED, registry.state(ok.descriptor().id()));
         assertTrue(ok.calls().contains("ok:enable"));
+    }
+
+    /** An extension built against another API version fails with an Error, not an Exception. */
+    @Test
+    void aModuleThatDoesNotFitTheApiIsIsolatedFromOthers() {
+        ModuleRegistry registry = new ModuleRegistry();
+        ModuleManager manager = managerWithRegistry(registry);
+        List<String> events = new ArrayList<>();
+        Module onLoad = failingWith("on-load", true, events);
+        Module onEnable = failingWith("on-enable", false, events);
+        Module late = failingWith("late", true, events);
+        RecordingModule ok = new RecordingModule("ok");
+        manager.register(onLoad);
+        manager.register(onEnable);
+        manager.register(ok);
+
+        manager.loadAll();
+        manager.enableAll();
+
+        assertEquals(ModuleState.FAILED, registry.state(onLoad.descriptor().id()));
+        assertEquals(ModuleState.FAILED, registry.state(onEnable.descriptor().id()));
+        assertEquals(ModuleState.ENABLED, registry.state(ok.descriptor().id()));
+        assertEquals(ModuleState.FAILED, manager.loadAndEnable(late, () -> { }));
+        assertEquals(List.of("on-load released", "on-enable released", "late released"), events);
+    }
+
+    /** One module's tables cannot be created: that module stays off, and whoever needs it - not the plugin. */
+    @Test
+    void aFailingMigrationOnlyFailsTheModuleItBelongsTo(@TempDir Path dir) throws Exception {
+        DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("test.db"), dir);
+        try {
+            StorageService storage = mock(StorageService.class);
+            when(storage.migrations()).thenReturn(new MigrationRunner(dataSource, Logger.getLogger("ModuleManagerTest")));
+            ModuleRegistry registry = new ModuleRegistry();
+            ModuleManager manager = managerWithRegistry(registry, storage);
+            RecordingModule backups = new RecordingModule("backups").withMigration("test:backups", true);
+            RecordingModule schedule = new RecordingModule("schedule").withMigration("test:schedule", false);
+            RecordingModule needsBackups = new RecordingModule("needs-backups", Set.of(backups.descriptor().id()), new ArrayList<>());
+            List.of(backups, schedule, needsBackups).forEach(manager::register);
+
+            manager.loadAll();
+            manager.applyMigrations();
+            manager.enableAll();
+
+            assertEquals(ModuleState.FAILED, registry.state(backups.descriptor().id()));
+            assertEquals(List.of("backups:load", "backups:released"), backups.calls());
+            assertEquals(ModuleState.FAILED, registry.state(needsBackups.descriptor().id()));
+            assertFalse(needsBackups.calls().contains("needs-backups:enable"));
+            assertEquals(ModuleState.ENABLED, registry.state(schedule.descriptor().id()));
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    /** Built-in modules with the shared numbering: nobody can trust the tables after a failure there. */
+    @Test
+    void aFailingMigrationOfTheSharedNumberingStillEndsTheStart(@TempDir Path dir) throws Exception {
+        DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("test.db"), dir);
+        try {
+            StorageService storage = mock(StorageService.class);
+            when(storage.migrations()).thenReturn(new MigrationRunner(dataSource, Logger.getLogger("ModuleManagerTest")));
+            ModuleManager manager = managerWithRegistry(new ModuleRegistry(), storage);
+            manager.register(new RecordingModule("players").withMigration("", true));
+
+            manager.loadAll();
+
+            assertThrows(IllegalStateException.class, manager::applyMigrations);
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    private static Module failingWith(String name, boolean onLoad, List<String> events) {
+        ModuleDescriptor descriptor = ModuleDescriptor.builder(ModuleId.of("test", name), name).build();
+        return new Module() {
+            @Override
+            public ModuleDescriptor descriptor() {
+                return descriptor;
+            }
+
+            @Override
+            public void onLoad(ModuleContext context) {
+                if (onLoad) {
+                    fail(context);
+                }
+            }
+
+            @Override
+            public void onEnable(ModuleContext context) {
+                fail(context);
+            }
+
+            private void fail(ModuleContext context) {
+                context.resources().closeable(() -> events.add(name + " released"));
+                throw new NoSuchMethodError("dev.universaladmin.SomethingRemoved");
+            }
+        };
     }
 
     @Test
@@ -216,6 +327,7 @@ class ModuleManagerTest {
         private final List<String> calls;
         private boolean failOnLoad;
         private boolean failOnEnable;
+        private Migration migration;
 
         RecordingModule(String name) {
             this(name, Set.of(), new ArrayList<>());
@@ -238,6 +350,11 @@ class ModuleManagerTest {
             return this;
         }
 
+        RecordingModule withMigration(String namespace, boolean failing) {
+            migration = new TestMigration(namespace, failing);
+            return this;
+        }
+
         List<String> calls() {
             return calls;
         }
@@ -250,6 +367,10 @@ class ModuleManagerTest {
         @Override
         public void onLoad(ModuleContext context) {
             calls.add(name() + ":load");
+            if (migration != null) {
+                context.registerMigration(migration);
+                context.resources().closeable(() -> calls.add(name() + ":released"));
+            }
             if (failOnLoad) {
                 throw new RuntimeException("boom-load");
             }
@@ -270,6 +391,26 @@ class ModuleManagerTest {
 
         private String name() {
             return descriptor.id().key().name();
+        }
+    }
+
+    private record TestMigration(String namespace, boolean failing) implements Migration {
+
+        @Override
+        public int version() {
+            return 1;
+        }
+
+        @Override
+        public String description() {
+            return "test table";
+        }
+
+        @Override
+        public void migrate(Connection connection) throws SQLException {
+            if (failing) {
+                throw new SQLException("syntax error");
+            }
         }
     }
 }

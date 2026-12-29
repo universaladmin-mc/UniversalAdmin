@@ -1,8 +1,10 @@
 package dev.universaladmin.gui;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.bukkit.entity.Player;
@@ -28,8 +30,8 @@ public final class GuiView implements InventoryHolder {
     private final GuiPage page;
     private final GuiWindow window;
     private final Map<Integer, GuiButton> buttons = new HashMap<>();
+    private final Set<Integer> frame = new HashSet<>();
     private boolean editable;
-    private final ClickThrottle clickThrottle = new ClickThrottle(MIN_BUTTON_CLICK_INTERVAL_NANOS);
     private Consumer<GuiView> onClose;
     private Consumer<GuiView> onChange;
 
@@ -53,23 +55,6 @@ public final class GuiView implements InventoryHolder {
 
     public GuiPage page() {
         return page;
-    }
-
-    /**
-     * Minimum time between two dispatched button clicks in the same view -
-     * a double click (or a lagging client re-sending a click) must never run
-     * a "ban"/"clear inventory"/"shutdown" button twice.
-     */
-    static final long MIN_BUTTON_CLICK_INTERVAL_NANOS = 150_000_000L;
-
-    /**
-     * Records a button click at {@code nowNanos} ({@link System#nanoTime()})
-     * and returns whether it should be dispatched - {@code false} for a click
-     * that follows the previous dispatched one within
-     * {@link #MIN_BUTTON_CLICK_INTERVAL_NANOS}.
-     */
-    boolean acceptButtonClick(long nowNanos) {
-        return clickThrottle.tryAcquire(nowNanos);
     }
 
     public GuiPageId pageId() {
@@ -109,14 +94,14 @@ public final class GuiView implements InventoryHolder {
 
     /**
      * Registers a callback {@code GuiListener#onClose} runs when this view
-     * closes for a "real" reason (not {@code OPEN_NEW}, same distinction the
-     * session cleanup already makes) - the seam an {@code editable(true)}
-     * page uses to persist its final state without a separate Save button,
-     * since the close event fires only once every drag/click the player made
-     * has already been applied to {@link #getInventory()}. Not called for
-     * every {@code editable} view - only a page that registers one gets it;
-     * default is a no-op. A view with a close callback is never replaced in
-     * place: the next page opens a new window, so the callback runs.
+     * closes - the player closed it, left, or moved on to another page - the
+     * seam an {@code editable(true)} page uses to persist its final state
+     * without a separate Save button, since the close event fires only once
+     * every drag/click the player made has already been applied to
+     * {@link #getInventory()}. Not called for every {@code editable} view -
+     * only a page that registers one gets it; default is a no-op. A view with
+     * a close callback is never replaced in place: the next page opens a new
+     * window, so the callback runs.
      */
     public void onClose(Consumer<GuiView> callback) {
         this.onClose = callback;
@@ -126,7 +111,7 @@ public final class GuiView implements InventoryHolder {
         return onClose != null;
     }
 
-    /** Invoked by {@code GuiListener} once this view genuinely closes. */
+    /** Invoked by {@code GuiListener} once this view's window closes. */
     void handleClose() {
         if (onClose != null) {
             onClose.accept(this);
@@ -158,6 +143,23 @@ public final class GuiView implements InventoryHolder {
         }
     }
 
+    /**
+     * Places an item of the frame around a page: like {@link #place(int, GuiItem)},
+     * but it also stays put in an {@link #editable()} view - there, an item
+     * without this could be taken out like the mirrored ones.
+     */
+    void placeFrame(int slot, GuiItem item) {
+        place(slot, item);
+        if (isCurrent()) {
+            frame.add(slot);
+        }
+    }
+
+    /** Whether {@code slot} holds something of the menu itself - a button or its frame - that nobody may take. */
+    boolean isLocked(int slot) {
+        return buttons.containsKey(slot) || frame.contains(slot);
+    }
+
     /** Places a purely visual item - clears any button previously at {@code slot}. */
     public void place(int slot, GuiItem item) {
         if (!isCurrent()) {
@@ -165,6 +167,7 @@ public final class GuiView implements InventoryHolder {
         }
         window.getInventory().setItem(slot, item.itemStack());
         buttons.remove(slot);
+        frame.remove(slot);
     }
 
     /**
@@ -187,6 +190,7 @@ public final class GuiView implements InventoryHolder {
         }
         window.getInventory().setItem(slot, editable ? null : GuiItem.pane(GuiGlass.BLACK).itemStack());
         buttons.remove(slot);
+        frame.remove(slot);
     }
 
     /** Clears every slot in {@link GuiLayout}'s content area (rows 1-4), buttons included. */

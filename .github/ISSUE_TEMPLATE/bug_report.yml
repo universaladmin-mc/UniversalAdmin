@@ -54,7 +54,7 @@ body:
     attributes:
       label: UniversalAdmin version
       description: From `/version UniversalAdmin` or the jar file name.
-      placeholder: 0.1.0-alpha
+      placeholder: 2.0.0
     validations:
       required: true
 

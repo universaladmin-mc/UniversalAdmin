@@ -134,13 +134,22 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
       player's game language, broadcasts in the server's
       ([ADR 0029](docs/architecture/decisions/0029-language-per-player.md))
 
-## Later - 1.x
+## Done - 2.0.0
 
-Additive, no breaking changes.
+- [x] **Every module reviewed for bugs**, over 60 of them fixed - see the
+      [changelog](CHANGELOG.md)
+- [x] Minecraft 26.4 and 26.4.1
+- [x] A major version without breaking changes can install itself
 
-- [ ] **Rework of existing features**: go through the modules and polish
-      what grew step by step - behaviour, texts and settings that should
-      work more alike
+## Next - 2.x
+
+New features release by release, no breaking changes.
+
+- [ ] **Inventory backups**: a copy of a player's inventory at death, on
+      leaving and before staff changes it, to look at and give back
+- [ ] **Chat protection**: spam, advertising, word list and capitals, with
+      steps from a warning to a mute
+- [ ] **Schedule**: announcements, restarts and commands at set times
 - [ ] **Vault** as an official extension: balance and rank on the player
       profile
 - [ ] **CoreProtect** as an official extension: block lookups and rollbacks
@@ -157,7 +166,7 @@ Additive, no breaking changes.
 - [ ] Loading/unloading worlds from the Worlds module
 - [ ] A curated extension list in the docs
 
-## Later - 2.0 candidates
+## Later
 
 - [ ] **Web panel**: REST API over the same actions, live dashboard via
       WebSockets, web logins separate from Minecraft accounts - see

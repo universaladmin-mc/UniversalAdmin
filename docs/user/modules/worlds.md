@@ -20,7 +20,8 @@ permission-checked, audited wrapper around a `World`/`WorldBorder` call.
 One tile per currently **loaded** world (`Bukkit.getWorlds()` - never a
 file-system scan, deliberately no world file manipulation in the core),
 showing Name, Environment, Players, Loaded Chunks, Entities, Difficulty,
-Time, and Weather. Click a tile to open its profile.
+Time, and Weather. Click a tile to open its profile. More worlds than fit in
+one window get pages.
 
 ## World Profile
 
@@ -62,6 +63,13 @@ Each rule's declared type (`GameRule#getType()`) decides the edit widget:
 - **Integer** (and any other type a future Minecraft version introduces -
   "weitere Typen entsprechend API") open a text prompt for the new value.
 
+A value the rule cannot have (`yes`, `3o`, `2.5`) is refused - the server
+itself would turn it into `false` or `0` and call that a success. Minecraft
+1.21.11 renamed the rules (`keepInventory` is `keep_inventory` now, some have
+an entirely new name); tab completion and the list show the names your
+version uses, and the old spelling still works in the command where only the
+spelling changed.
+
 Setting a rule goes through `World#setGameRuleValue(String, String)`, the
 untyped string-based setter - the one fully generic mechanism that needs no
 per-rule branch. (This method, and its `getGameRuleValue`/`GameRule.getByName`
@@ -81,6 +89,11 @@ field per value ([ADR 0023](../../architecture/decisions/0023-dialog-forms.md)):
 the center as X and Z (or "use my current position"), the size with a
 transition slider (0-600 seconds; longer ones with `/admin world border`),
 damage amount and buffer, warning distance and time.
+
+Values Minecraft does not allow are refused with the limit: 1 to 59,999,968
+blocks for the size, 29,999,984 blocks from 0 for the centre, no negative
+damage, distances or times. "Use my current position" and "Set Spawn" need
+you to be in that world.
 
 ## Dangerous Features (out of scope)
 
@@ -115,4 +128,5 @@ Minecraft's own persisted world state - see the module overview above.
 ## Commands
 
 `/admin worlds` and `/admin world [world] info|tp|time|weather|difficulty|setspawn|border|gamerule` -
-see [commands.md](../commands.md#worlds).
+see [commands.md](../commands.md#worlds). A world name with spaces in it is
+typed as it is: `/admin world My World time day`.

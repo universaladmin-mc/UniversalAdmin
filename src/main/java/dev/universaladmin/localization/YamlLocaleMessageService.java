@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.text.Format;
 import java.text.MessageFormat;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -124,12 +125,15 @@ public final class YamlLocaleMessageService implements MessageService {
         if (args.length == 0) {
             return template;
         }
-        Object[] safeArgs = new Object[args.length];
-        for (int i = 0; i < args.length; i++) {
-            safeArgs[i] = sanitize(args[i]);
-        }
         try {
-            return MessageFormat.format(template, safeArgs);
+            MessageFormat pattern = new MessageFormat(template);
+            Format[] formats = pattern.getFormatsByArgumentIndex();
+            Object[] safeArgs = new Object[args.length];
+            for (int i = 0; i < args.length; i++) {
+                boolean ownFormat = i < formats.length && formats[i] != null;
+                safeArgs[i] = isWholeNumber(args[i]) && !ownFormat ? args[i].toString() : sanitize(args[i]);
+            }
+            return pattern.format(safeArgs);
         } catch (IllegalArgumentException e) {
             // A broken pattern in a server owner's override (an unbalanced
             // brace or quote) must not turn every use of the key into an
@@ -167,12 +171,29 @@ public final class YamlLocaleMessageService implements MessageService {
         return locales;
     }
 
+    /**
+     * Written as they are, unless the text has a format of its own
+     * ({@code {0,number}}): MessageFormat would turn warning 1234 into
+     * "1,234" - or "1.234", by the server's system language -, and the id
+     * staff type into the next command would not be one.
+     */
+    private static boolean isWholeNumber(Object arg) {
+        return arg instanceof Integer || arg instanceof Long || arg instanceof Short || arg instanceof Byte;
+    }
+
     private static Object sanitize(Object arg) {
         if (arg instanceof Markup markup) {
             return markup.value();
         }
         if (arg instanceof String text) {
-            return MiniMessage.miniMessage().escapeTags(text);
+            // A section sign from a name or a reason would colour the rest of the message.
+            String escaped = MiniMessage.miniMessage().escapeTags(text.replace('\u00a7', '&'));
+            // A single backslash at the end would escape the template's next tag.
+            int end = escaped.length();
+            while (end > 0 && escaped.charAt(end - 1) == '\\') {
+                end--;
+            }
+            return (escaped.length() - end) % 2 == 0 ? escaped : escaped + '\\';
         }
         return arg;
     }

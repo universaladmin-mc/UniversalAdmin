@@ -19,6 +19,7 @@ import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntFunction;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 
 /**
@@ -31,6 +32,9 @@ import org.bukkit.potion.PotionEffect;
 public final class PlayerActionRegistrar {
 
     private static final String MODULE = "players";
+
+    /** What Minecraft stores an effect's level as - anything higher would silently be cut to this. */
+    private static final int MAX_AMPLIFIER = 255;
 
     private PlayerActionRegistrar() {
     }
@@ -58,11 +62,11 @@ public final class PlayerActionRegistrar {
     private static ActionDefinition<PlayerTargetInput, Void> heal(TaskScheduler scheduler) {
         var action = new OnlinePlayerAction<PlayerTargetInput, Void>(
                 PlayerActionIds.HEAL, scheduler, PlayerTargetInput::targetId, (player, in) -> {
-                    var maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
-                    player.setHealth(maxHealth != null ? maxHealth.getValue() : 20.0);
+                    player.setHealth(maxHealth(player));
                     return null;
                 }).describedAs(MessageKey.of("players.result.heal"),
-                        (player, in, result) -> new Object[] {player.getName(), PlayerResults.number(player.getHealth())});
+                        (player, in, result) -> new Object[] {player.getName(), PlayerResults.number(player.getHealth())})
+                .checking((player, in) -> dead(player));
         return simple(action, PlayerPermissions.HEAL, PlayerTargetInput::targetId, "Healed");
     }
 
@@ -72,7 +76,8 @@ public final class PlayerActionRegistrar {
                     player.setFoodLevel(20);
                     player.setSaturation(20f);
                     return null;
-                }).describedAs(MessageKey.of("players.result.feed"), (player, in, result) -> new Object[] {player.getName()});
+                }).describedAs(MessageKey.of("players.result.feed"), (player, in, result) -> new Object[] {player.getName()})
+                .checking((player, in) -> dead(player));
         return simple(action, PlayerPermissions.FEED, PlayerTargetInput::targetId, "Fed");
     }
 
@@ -103,14 +108,21 @@ public final class PlayerActionRegistrar {
                     return null;
                 }).describedAs(MessageKey.of("players.result.effect-added"), (player, in, result) -> new Object[] {
                         player.getName(), PlayerResults.effect(in.type()), Integer.toString(in.amplifier() + 1),
-                        PlayerResults.duration(in.durationTicks())});
+                        PlayerResults.duration(in.durationTicks())})
+                .checking((player, in) -> dead(player));
         return ActionDefinition.builder(action)
                 .permission(PlayerPermissions.EFFECTS_ADD)
                 .module(MODULE)
                 .target(in -> Optional.of(target(in.targetId())))
-                .validator((context, in) -> in.durationTicks() <= 0
-                        ? Optional.of(ValidationError.of(FailureReason.VALIDATION, MessageKey.of("players.action.invalid-duration")))
-                        : Optional.empty())
+                .validator((context, in) -> {
+                    if (in.durationTicks() <= 0) {
+                        return Optional.of(ValidationError.of(FailureReason.VALIDATION, MessageKey.of("players.action.invalid-duration")));
+                    }
+                    return in.amplifier() < 0 || in.amplifier() > MAX_AMPLIFIER
+                            ? Optional.of(ValidationError.of(FailureReason.VALIDATION, MessageKey.of("players.action.invalid-amplifier"),
+                                    Integer.toString(MAX_AMPLIFIER)))
+                            : Optional.empty();
+                })
                 .auditArgs(in -> List.of(GameNames.auditArg(GameNames.effect(in.type())), in.amplifier() + 1))
                 .auditSummary(in -> "Added " + in.type().getKey().getKey() + " " + (in.amplifier() + 1) + " to " + PlayerNames.of(in.targetId()))
                 .build();
@@ -139,14 +151,17 @@ public final class PlayerActionRegistrar {
                     player.setHealth(in.value());
                     return null;
                 }).describedAs(MessageKey.of("players.result.health-set"),
-                        (player, in, result) -> new Object[] {player.getName(), PlayerResults.number(player.getHealth())});
+                        (player, in, result) -> new Object[] {player.getName(), PlayerResults.number(player.getHealth())})
+                .checking((player, in) -> dead(player).or(() -> in.value() > maxHealth(player)
+                        ? Optional.of(outOfRange(0.0, maxHealth(player)))
+                        : Optional.empty()));
         return ActionDefinition.builder(action)
                 .permission(PlayerPermissions.SET_HEALTH)
                 .module(MODULE)
                 .target(in -> Optional.of(target(in.targetId())))
                 .validator(rangeValidator(SetDoubleValueInput::value, 0.0, 2048.0))
-                .auditArgs(in -> List.of(in.value()))
-                .auditSummary(in -> "Set health of " + PlayerNames.of(in.targetId()) + " to " + in.value())
+                .auditArgs(in -> List.of(PlayerResults.number(in.value())))
+                .auditSummary(in -> "Set health of " + PlayerNames.of(in.targetId()) + " to " + PlayerResults.number(in.value()))
                 .build();
     }
 
@@ -227,8 +242,8 @@ public final class PlayerActionRegistrar {
                 .module(MODULE)
                 .target(in -> Optional.of(target(in.targetId())))
                 .validator(rangeValidator(in -> (double) in.value(), -1.0, 1.0))
-                .auditArgs(in -> List.of(in.value()))
-                .auditSummary(in -> "Set fly speed of " + PlayerNames.of(in.targetId()) + " to " + in.value())
+                .auditArgs(in -> List.of(PlayerResults.number(in.value() * 10.0) + "/10"))
+                .auditSummary(in -> "Set fly speed of " + PlayerNames.of(in.targetId()) + " to " + PlayerResults.number(in.value() * 10.0) + "/10")
                 .build();
     }
 
@@ -244,8 +259,8 @@ public final class PlayerActionRegistrar {
                 .module(MODULE)
                 .target(in -> Optional.of(target(in.targetId())))
                 .validator(rangeValidator(in -> (double) in.value(), -1.0, 1.0))
-                .auditArgs(in -> List.of(in.value()))
-                .auditSummary(in -> "Set walk speed of " + PlayerNames.of(in.targetId()) + " to " + in.value())
+                .auditArgs(in -> List.of(PlayerResults.number(in.value() * 10.0) + "/10"))
+                .auditSummary(in -> "Set walk speed of " + PlayerNames.of(in.targetId()) + " to " + PlayerResults.number(in.value() * 10.0) + "/10")
                 .build();
     }
 
@@ -313,21 +328,35 @@ public final class PlayerActionRegistrar {
         return ActionTarget.player(playerId, PlayerNames.of(playerId));
     }
 
+    /** Nothing can be done to the body of a player on the death screen: health would come back without them, everything else is reset when they respawn. */
+    private static Optional<ValidationError> dead(Player player) {
+        return player.isDead()
+                ? Optional.of(ValidationError.of(FailureReason.CONFLICT, MessageKey.of("players.action.dead"), player.getName()))
+                : Optional.empty();
+    }
+
+    private static double maxHealth(Player player) {
+        var maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
+        return maxHealth != null ? maxHealth.getValue() : 20.0;
+    }
+
+    private static ValidationError outOfRange(double min, double max) {
+        return ValidationError.of(FailureReason.VALIDATION, MessageKey.of("players.action.out-of-range"),
+                PlayerResults.number(min), PlayerResults.number(max));
+    }
+
     private static <I> ActionValidator<I> rangeValidator(ToDoubleFunction<I> value, double min, double max) {
         return (context, input) -> {
             double v = value.applyAsDouble(input);
-            return (v < min || v > max)
-                    ? Optional.of(ValidationError.of(FailureReason.VALIDATION, MessageKey.of("players.action.out-of-range"), min, max))
-                    : Optional.empty();
+            // Written so that NaN, which is neither below nor above, is refused too.
+            return v >= min && v <= max ? Optional.empty() : Optional.of(outOfRange(min, max));
         };
     }
 
     private static <I> ActionValidator<I> intRangeValidator(ToIntFunction<I> value, int min, int max) {
         return (context, input) -> {
             int v = value.applyAsInt(input);
-            return (v < min || v > max)
-                    ? Optional.of(ValidationError.of(FailureReason.VALIDATION, MessageKey.of("players.action.out-of-range"), min, max))
-                    : Optional.empty();
+            return (v < min || v > max) ? Optional.of(outOfRange(min, max)) : Optional.empty();
         };
     }
 }

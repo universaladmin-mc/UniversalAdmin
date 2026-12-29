@@ -37,6 +37,6 @@ public final class FreezeDisconnectListener implements Listener {
         // Harmless either way (freeze is re-derived from the DB on next
         // login, see ModerationJoinListener) - just avoids an unbounded
         // in-memory set across many distinct freeze/unfreeze/reconnect cycles.
-        freezeState.setFrozen(id, false);
+        freezeState.left(id);
     }
 }

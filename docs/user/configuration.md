@@ -22,6 +22,17 @@ UniversalAdmin writes it into your existing `config.yml` on the next start,
 with its default value and its explanation, so you find it next to the
 others - the console lists what was added. Nothing you set is changed; the
 file is formatted anew when that happens (your values and comments stay).
+
+**A mistake in the file never costs you the file.** If `config.yml` cannot
+be read - a tab instead of spaces, a missing quote - the console names the
+line, and UniversalAdmin leaves the file exactly as it is: at the start it
+runs with the settings of the last start (it keeps a copy of the last
+readable file in `config-last-good.yml` - with the database password, so
+treat it like `config.yml`) until you fixed it, with
+`/admin reload` it keeps the values in use. In-game changes are refused
+until then, and so are they while the file is read-only. Edits you made in
+the file but did not reload yet survive an in-game change.
+
 ## `general`
 
 | Key | Type | Default | Notes |
@@ -42,13 +53,18 @@ file is formatted anew when that happens (your values and comments stay).
 | `database.password` | string | `""` | yes |
 | `database.ssl` | boolean | `true` | yes |
 | `database.pool-size` | integer, 1-100 | `10` | yes |
+| `database.when-login-check-fails` | `refuse` \| `allow` | `refuse` | no |
 
 `type: mysql` is also used for MariaDB - the bundled driver speaks
 MariaDB's wire protocol, which MySQL servers accept too, so there's no
-separate `mariadb` value. All database settings require a restart: a live
+separate `mariadb` value. The settings of the connection require a restart: a live
 connection-pool swap mid-session is exactly the kind of "unsafe to change
 live" setting `/admin reload` deliberately refuses to attempt (see
 [Reload](#reload)).
+
+`when-login-check-fails` decides about players who log in while the database
+gives no answer, so nobody can tell whether they are banned - see
+[Database](database.md#when-the-database-stops-answering).
 
 See [Database](database.md) for SQLite vs. MySQL/MariaDB in more depth -
 when to use which, setting up a MySQL user, what happens if the database
@@ -58,7 +74,6 @@ is unreachable at startup, and backups.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `gui.page-size` | integer, multiple of 9, 9-54 | `45` | Reloadable live. |
 | `gui.confirmations` | boolean | `true` | Ask before destructive GUI actions. Reloadable live. |
 | `gui.status-line` | boolean | `true` | Show staff what they have switched on (vanish, staff mode, godmode, staff chat, nick, and switches of extensions) in the action bar, e.g. `Vanish · Godmode`, while something is on. Reloadable live. |
 
@@ -68,7 +83,7 @@ is unreachable at startup, and backups.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `audit.enabled` | boolean | `true` | Whether `AuditService` records events. Reloadable live. |
+| `audit.enabled` | boolean | `true` | Whether admin actions are stored in the audit log. Extensions that forward them, like Discord, work either way. Reloadable live. |
 | `audit.retention-days` | integer | `0` | How many days of audit history to keep; `0` = unlimited (never deleted). Cleanup runs hourly via `AuditLogModule`, not on every tick - see [docs/user/audit-log.md](audit-log.md#retention). |
 
 ## `modules`
@@ -84,7 +99,7 @@ is unreachable at startup, and backups.
 | `modules.worlds` | boolean | `true` | yes |
 | `modules.whitelist` | boolean | `true` | yes |
 | `modules.performance` | boolean | `true` | yes |
-| `modules.audit` | boolean | `true` | Controls the **Audit Log** module (its GUI/commands over `AuditService`) - not the same as `audit.enabled` above, which controls whether `AuditService` records anything at all. |
+| `modules.audit` | boolean | `true` | Controls the **Audit Log** module (its GUI/commands over `AuditService`) - not the same as `audit.enabled` above, which controls whether anything is stored at all. |
 | `modules.settings` | boolean | `true` | yes |
 
 Setting one to `false` means that module is never even registered with
@@ -151,7 +166,8 @@ Duration values accept a bare number of seconds, or a suffix: `30s`, `5m`,
 |---|---|---|---|
 | `update.check-for-updates` | boolean | `true` | Check GitHub for newer stable releases of UniversalAdmin and its extensions and tell staff and the console. `/admin update` works either way. |
 | `update.check-interval` | duration, 1h-7d | `6h` | Restart required. |
-| `update.auto-download` | boolean | `true` | Download a newer release into `plugins/update/` on its own - applied at the next restart. Only within the same major version; a new major version waits for `/admin update`. |
+| `update.auto-download` | boolean | `true` | Download a newer release into `plugins/update/` on its own - applied at the next restart. A major version with breaking changes waits for `/admin update`. |
+| `update.backups` | integer, 0-100 | `5` | Before the first start of a new version the settings and the SQLite database are copied into `backups/`; this many of these copies are kept, `0` makes none. See [Backups](database.md#backups). |
 
 ## `telemetry`
 
@@ -187,6 +203,8 @@ setting:
 - A value that fails to parse or validate falls back to its default and is
   reported, same as at startup - reload never leaves the plugin in a
   broken state.
+- A file that cannot be read at all changes nothing: the values in use stay,
+  and the command says what is wrong in which line.
 
 It also re-reads the language files in `lang/` and `punishment-templates.yml`.
 
@@ -257,3 +275,5 @@ examples. This does **not** apply to a future web client, which would
 render the same underlying message key differently (plain text/HTML
 instead of an Adventure `Component`) - see
 [docs/architecture/web-future.md](../architecture/web-future.md).
+The old codes with a section sign (`§c`) are understood too; `&c` is plain
+text.

@@ -50,10 +50,15 @@ class ProxyChecksTest {
                     expires_at BIGINT, PRIMARY KEY (scope, player_id))""", """
                 CREATE TABLE ua_whitelist_state (scope VARCHAR(100) PRIMARY KEY, enabled BOOLEAN NOT NULL,
                     updated_at BIGINT NOT NULL, updated_by VARCHAR(64))""");
+        checks = checks(true);
+    }
+
+    private static ProxyChecks checks(boolean allowOnError) {
         ProxySettings settings = new ProxySettings("localhost", 3306, "universaladmin", "universaladmin", "", false, 1,
-                true, true, "Banned: <reason>", "Banned: <reason> until <expires>", "no reason", "yyyy-MM-dd HH:mm",
-                true, "<red>Maintenance", "Maintenance", "Network maintenance", true, "Not whitelisted", true);
-        checks = new ProxyChecks(settings, new ProxyLog() {
+                true, allowOnError, "Banned: <reason>", "Banned: <reason> until <expires>", "no reason", "yyyy-MM-dd HH:mm",
+                true, "<red>Maintenance", "Maintenance", "Network maintenance", true, "Not whitelisted",
+                "<yellow>Try again in a moment", true);
+        return new ProxyChecks(settings, new ProxyLog() {
             @Override
             public void info(String message) {
             }
@@ -118,6 +123,63 @@ class ProxyChecksTest {
         // On the maintenance allow-list and the network whitelist: nothing to refuse.
         assertTrue(checks.check(ADMIN, "Nick", "10.0.0.2").isEmpty());
         assertTrue(checks.ping().isPresent());
+    }
+
+    /** Common in configs copied from elsewhere - MiniMessage throws on them, and the refusal was lost with it. */
+    @Test
+    void oldColourCodesInAMessageStillRefuse() throws SQLException {
+        execute("INSERT INTO ua_maintenance VALUES ('network', TRUE, 'update', '\u00a7cClosed', '', 1, 'Admin')");
+        ProxyChecks checks = started();
+
+        List<ProxyChecks.Refusal> refusals = checks.check(STEVE, "Steve", "10.0.0.1");
+
+        assertEquals("&cClosed", plain(checks.refusalFor(refusals, permission -> false).orElseThrow()));
+    }
+
+    @Test
+    void anErrorWithTagsInItDoesNotBreakTheStatus() throws SQLException {
+        ProxyChecks checks = started();
+        execute("DROP TABLE punishments");
+        checks.check(STEVE, "Steve", "10.0.0.1");
+
+        String status = PlainTextComponentSerializer.plainText().serialize(checks.status("UA"));
+
+        assertTrue(status.contains("last error"), status);
+        assertEquals("<red>x", PlainTextComponentSerializer.plainText().serialize(ProxyText.render(ProxyText.plain("<red>x"))));
+    }
+
+    /** The database is down: by default the servers decide, otherwise the configured screen. */
+    @Test
+    void withoutAnAnswerTheSettingDecides() throws SQLException {
+        execute("DROP TABLE punishments");
+
+        assertTrue(started().check(STEVE, "Steve", "10.0.0.1").isEmpty());
+
+        ProxyChecks strict = checks(false);
+        strict.use(dataSource);
+        List<ProxyChecks.Refusal> refusals = strict.check(STEVE, "Steve", "10.0.0.1");
+        assertEquals(List.of(ProxyChecks.Kind.CHECK_FAILED), refusals.stream().map(ProxyChecks.Refusal::kind).toList());
+        assertEquals("Try again in a moment", plain(strict.refusalFor(refusals, permission -> true).orElseThrow()));
+    }
+
+    /** The client gave up before the login finished; by the next try maintenance is over. */
+    @Test
+    void refusalsOfAnUnfinishedLoginDoNotCountForTheNextOne() throws SQLException {
+        execute("INSERT INTO ua_maintenance VALUES ('network', TRUE, 'update', NULL, '', 1, 'Admin')");
+        List<ProxyChecks.Refusal> refusals = started().check(STEVE, "Steve", "10.0.0.1");
+        PendingRefusals pending = new PendingRefusals();
+
+        pending.login(STEVE, refusals, 0);
+        pending.login(STEVE, List.of(), 5_000);
+        assertTrue(pending.take(STEVE).isEmpty());
+
+        pending.login(STEVE, refusals, 10_000);
+        assertEquals(refusals, pending.take(STEVE));
+        assertTrue(pending.take(STEVE).isEmpty());
+
+        pending.login(STEVE, refusals, 20_000);
+        pending.login(ADMIN, List.of(), 200_000);
+        assertEquals(0, pending.size(), "nobody comes back for it");
     }
 
     private static String plain(ProxyChecks.Refusal refusal) {

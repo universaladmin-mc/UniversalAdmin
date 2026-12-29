@@ -15,7 +15,11 @@ public enum GuiClickType {
     RIGHT,
     SHIFT_RIGHT,
     MIDDLE,
-    /** Anything not distinguished above (number-key swap, double-click, ...). */
+    /**
+     * Anything not distinguished above (number-key swap, drop key, ...). Not a
+     * double click: that arrives as two ordinary clicks, the third event the
+     * client sends for it never reaches a button.
+     */
     OTHER;
 
     static GuiClickType from(ClickType clickType) {

@@ -7,12 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.modules.moderation.StaffModeSnapshot;
 import dev.universaladmin.modules.moderation.StaffModeSnapshotMigration;
+import dev.universaladmin.modules.moderation.StaffModeSnapshotScopeMigration;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.MigrationRunner;
 import dev.universaladmin.storage.jdbc.DataSourceFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
@@ -63,9 +67,10 @@ class JdbcStaffModeSnapshotRepositoryTest {
         try {
             MigrationRunner migrations = new MigrationRunner(dataSource, Logger.getLogger("test"));
             migrations.register(new StaffModeSnapshotMigration());
+            migrations.register(new StaffModeSnapshotScopeMigration());
             migrations.runPending();
 
-            JdbcStaffModeSnapshotRepository repository = new JdbcStaffModeSnapshotRepository(dataSource, IMMEDIATE);
+            JdbcStaffModeSnapshotRepository repository = new JdbcStaffModeSnapshotRepository(dataSource, IMMEDIATE, () -> "local");
             UUID playerId = UUID.randomUUID();
             byte[] syntheticInventoryData = "not-real-itemstack-bytes, just proving the BLOB round-trip".getBytes(StandardCharsets.UTF_8);
             Instant createdAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);
@@ -96,9 +101,10 @@ class JdbcStaffModeSnapshotRepositoryTest {
         try {
             MigrationRunner migrations = new MigrationRunner(dataSource, Logger.getLogger("test"));
             migrations.register(new StaffModeSnapshotMigration());
+            migrations.register(new StaffModeSnapshotScopeMigration());
             migrations.runPending();
 
-            JdbcStaffModeSnapshotRepository repository = new JdbcStaffModeSnapshotRepository(dataSource, IMMEDIATE);
+            JdbcStaffModeSnapshotRepository repository = new JdbcStaffModeSnapshotRepository(dataSource, IMMEDIATE, () -> "local");
             UUID playerId = UUID.randomUUID();
             Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
             repository.save(new StaffModeSnapshot(playerId, "first".getBytes(StandardCharsets.UTF_8), GameMode.SURVIVAL, 0f, 0, false, false, now)).join();
@@ -111,5 +117,140 @@ class JdbcStaffModeSnapshotRepositoryTest {
         } finally {
             ((AutoCloseable) dataSource).close();
         }
+    }
+
+    /** Two servers of a network, one MySQL: each gives back its own inventory. */
+    @Test
+    void everyServerKeepsItsOwnSnapshot(@TempDir Path dir) throws Exception {
+        DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("staff-mode-servers.db"), dir);
+        try {
+            MigrationRunner migrations = new MigrationRunner(dataSource, Logger.getLogger("test"));
+            migrations.register(new StaffModeSnapshotMigration());
+            migrations.register(new StaffModeSnapshotScopeMigration());
+            migrations.runPending();
+
+            JdbcStaffModeSnapshotRepository lobby = new JdbcStaffModeSnapshotRepository(dataSource, IMMEDIATE, () -> "server:lobby");
+            JdbcStaffModeSnapshotRepository survival = new JdbcStaffModeSnapshotRepository(dataSource, IMMEDIATE, () -> "server:survival");
+            UUID playerId = UUID.randomUUID();
+            StaffModeSnapshot inLobby = snapshot(playerId, "compass", Instant.ofEpochMilli(1_000));
+            StaffModeSnapshot inSurvival = snapshot(playerId, "diamonds", Instant.ofEpochMilli(2_000));
+            lobby.save(inLobby).join();
+            assertTrue(survival.findById(playerId).join().isEmpty());
+            survival.save(inSurvival).join();
+
+            assertArrayEquals(inLobby.inventoryData(), lobby.findById(playerId).join().orElseThrow().inventoryData());
+            assertArrayEquals(inSurvival.inventoryData(), survival.findById(playerId).join().orElseThrow().inventoryData());
+
+            lobby.delete(inLobby).join();
+            assertTrue(lobby.findById(playerId).join().isEmpty());
+            assertTrue(survival.findById(playerId).join().isPresent());
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    @Test
+    void deletingAnOlderSnapshotLeavesTheCurrentOne(@TempDir Path dir) throws Exception {
+        DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("staff-mode-delete.db"), dir);
+        try {
+            MigrationRunner migrations = new MigrationRunner(dataSource, Logger.getLogger("test"));
+            migrations.register(new StaffModeSnapshotMigration());
+            migrations.register(new StaffModeSnapshotScopeMigration());
+            migrations.runPending();
+
+            JdbcStaffModeSnapshotRepository repository = new JdbcStaffModeSnapshotRepository(dataSource, IMMEDIATE, () -> "local");
+            UUID playerId = UUID.randomUUID();
+            StaffModeSnapshot older = snapshot(playerId, "older", Instant.ofEpochMilli(1_000));
+            StaffModeSnapshot current = snapshot(playerId, "current", Instant.ofEpochMilli(2_000));
+            repository.save(older).join();
+            repository.save(current).join();
+
+            repository.delete(older).join();
+            assertTrue(repository.findById(playerId).join().isPresent());
+            repository.delete(current).join();
+            assertTrue(repository.findById(playerId).join().isEmpty());
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    /**
+     * The servers of a network are updated one after another: the first one
+     * creates the new table while the others still store into the old one.
+     * Their staff must find their inventory again whenever their server follows.
+     */
+    @Test
+    void whatA110ServerStoredIsGivenBackWheneverItIsUpdated(@TempDir Path dir) throws Exception {
+        DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("staff-mode-rolling.db"), dir);
+        try {
+            UUID before = UUID.randomUUID();
+            UUID after = UUID.randomUUID();
+            MigrationRunner old = new MigrationRunner(dataSource, Logger.getLogger("test"));
+            old.register(new StaffModeSnapshotMigration());
+            old.runPending();
+            saveAs110(dataSource, before, "armor");
+
+            MigrationRunner first = new MigrationRunner(dataSource, Logger.getLogger("test"));
+            first.register(new StaffModeSnapshotMigration());
+            first.register(new StaffModeSnapshotScopeMigration());
+            first.runPending();
+            saveAs110(dataSource, after, "diamonds");
+            MigrationRunner second = new MigrationRunner(dataSource, Logger.getLogger("test"));
+            second.register(new StaffModeSnapshotMigration());
+            second.register(new StaffModeSnapshotScopeMigration());
+            second.runPending();
+
+            JdbcStaffModeSnapshotRepository survival = new JdbcStaffModeSnapshotRepository(dataSource, IMMEDIATE, () -> "server:survival");
+            assertEquals(2, survival.findAll().join().size());
+            StaffModeSnapshot found = survival.findById(before).join().orElseThrow();
+            assertArrayEquals("armor".getBytes(StandardCharsets.UTF_8), found.inventoryData());
+            assertEquals(GameMode.ADVENTURE, found.gameMode());
+            assertEquals(30, found.level());
+            assertEquals(Instant.ofEpochMilli(1_000), found.createdAt());
+            assertArrayEquals("diamonds".getBytes(StandardCharsets.UTF_8), survival.findById(after).join().orElseThrow().inventoryData());
+
+            survival.delete(found).join();
+            assertTrue(survival.findById(before).join().isEmpty(), "given back once");
+            survival.deleteById(after).join();
+            assertTrue(survival.findAll().join().isEmpty());
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    @Test
+    void theSnapshotOfThisServerComesBeforeAnOldOne(@TempDir Path dir) throws Exception {
+        DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("staff-mode-both.db"), dir);
+        try {
+            MigrationRunner migrations = new MigrationRunner(dataSource, Logger.getLogger("test"));
+            migrations.register(new StaffModeSnapshotMigration());
+            migrations.register(new StaffModeSnapshotScopeMigration());
+            migrations.runPending();
+            UUID playerId = UUID.randomUUID();
+            saveAs110(dataSource, playerId, "from the other server");
+            JdbcStaffModeSnapshotRepository lobby = new JdbcStaffModeSnapshotRepository(dataSource, IMMEDIATE, () -> "server:lobby");
+            lobby.save(snapshot(playerId, "compass", Instant.ofEpochMilli(2_000))).join();
+
+            assertArrayEquals("compass".getBytes(StandardCharsets.UTF_8), lobby.findById(playerId).join().orElseThrow().inventoryData());
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    private static void saveAs110(DataSource dataSource, UUID playerId, String content) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement insert = connection.prepareStatement("""
+                        INSERT INTO staff_mode_snapshots
+                            (player_id, inventory_data, gamemode, exp, level, allow_flight, flying, created_at)
+                        VALUES (?, ?, 'ADVENTURE', 0.25, 30, FALSE, FALSE, 1000)
+                        """)) {
+            insert.setString(1, playerId.toString());
+            insert.setBytes(2, content.getBytes(StandardCharsets.UTF_8));
+            insert.executeUpdate();
+        }
+    }
+
+    private static StaffModeSnapshot snapshot(UUID playerId, String content, Instant createdAt) {
+        return new StaffModeSnapshot(playerId, content.getBytes(StandardCharsets.UTF_8), GameMode.SURVIVAL, 0f, 0, false, false, createdAt);
     }
 }

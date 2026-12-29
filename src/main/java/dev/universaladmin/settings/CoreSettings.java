@@ -1,5 +1,6 @@
 package dev.universaladmin.settings;
 
+import dev.universaladmin.login.UncheckedLogin;
 import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.DatabaseType;
 import java.time.Duration;
@@ -30,8 +31,10 @@ public final class CoreSettings {
     public static final SettingKey<String> DATABASE_PASSWORD = SettingKey.of("core", "database.password");
     public static final SettingKey<Boolean> DATABASE_SSL = SettingKey.of("core", "database.ssl");
     public static final SettingKey<Integer> DATABASE_POOL_SIZE = SettingKey.of("core", "database.pool-size");
+    /** Applied by {@code login.LoginGuard} - see ADR 0033. */
+    public static final SettingKey<UncheckedLogin> DATABASE_WHEN_LOGIN_CHECK_FAILS =
+            SettingKey.of("core", "database.when-login-check-fails");
 
-    public static final SettingKey<Integer> GUI_PAGE_SIZE = SettingKey.of("core", "gui.page-size");
     public static final SettingKey<Boolean> GUI_CONFIRMATIONS = SettingKey.of("core", "gui.confirmations");
     public static final SettingKey<Boolean> GUI_STATUS_LINE = SettingKey.of("core", "gui.status-line");
 
@@ -62,8 +65,10 @@ public final class CoreSettings {
     /** The one switch {@code /admin update} and the background checker both respect - see {@code update.UpdateCheckService}. */
     public static final SettingKey<Boolean> UPDATE_CHECK_ENABLED = SettingKey.of("core", "update.check-for-updates");
     public static final SettingKey<Duration> UPDATE_CHECK_INTERVAL = SettingKey.of("core", "update.check-interval");
-    /** Download newer releases on their own (same major version only) - see {@code update.UpdateCheckService}. */
+    /** Download newer releases on their own (except breaking major versions) - see {@code update.UpdateCheckService}. */
     public static final SettingKey<Boolean> UPDATE_AUTO_DOWNLOAD = SettingKey.of("core", "update.auto-download");
+    /** Read from the file by {@code storage.backup.DataBackup}, before the settings are loaded. */
+    public static final SettingKey<Integer> UPDATE_BACKUPS = SettingKey.of("core", "update.backups");
 
     public static final SettingKey<Boolean> WEB_ENABLED = SettingKey.of("core", "web.enabled");
 
@@ -87,10 +92,6 @@ public final class CoreSettings {
 
         registerDatabaseSettings(registry);
 
-        registry.register(SettingDefinition.builder(GUI_PAGE_SIZE, SettingTypes.INTEGER, 45)
-                .description("Inventory GUI page size; must be a multiple of 9 between 9 and 54.")
-                .validator(SettingValidators.multipleOf(9).and(SettingValidators.intRange(9, 54)))
-                .build());
         registry.register(SettingDefinition.builder(GUI_CONFIRMATIONS, SettingTypes.BOOLEAN, true)
                 .description("Ask for confirmation before destructive GUI actions.")
                 .build());
@@ -197,10 +198,9 @@ public final class CoreSettings {
     }
 
     /**
-     * {@code UPDATE_CHECK_ENABLED} is live (checked fresh on every check, an
-     * {@code /admin update} works regardless either way) but, like {@code
-     * telemetry.enabled}, whether the background timer exists at all is
-     * still decided once at startup - see {@code update.UpdateCheckBootstrap}.
+     * {@code UPDATE_CHECK_ENABLED} is live: read on every tick of a timer
+     * that always runs, see {@code update.UpdateCheckBootstrap}
+     * ({@code /admin update} works either way).
      * {@code UPDATE_CHECK_INTERVAL} changes the timer itself, so that one
      * does require a restart, same reasoning as {@code TELEMETRY_INTERVAL}.
      */
@@ -215,8 +215,12 @@ public final class CoreSettings {
                 .build());
         registry.register(SettingDefinition.builder(UPDATE_AUTO_DOWNLOAD, SettingTypes.BOOLEAN, true)
                 .description("Download a newer release of UniversalAdmin and its extensions into plugins/update/ on its own; "
-                        + "it is applied at the next restart. Only within the same major version - a new major version "
-                        + "waits for /admin update.")
+                        + "it is applied at the next restart. A major version with breaking changes waits for /admin update.")
+                .build());
+        registry.register(SettingDefinition.builder(UPDATE_BACKUPS, SettingTypes.INTEGER, 5)
+                .description("Before the first start of another version the settings and the SQLite database are copied into backups/; "
+                        + "this many of these copies are kept, 0 makes none.")
+                .validator(SettingValidators.intRange(0, 100))
                 .build());
     }
 
@@ -252,6 +256,10 @@ public final class CoreSettings {
         registry.register(SettingDefinition.builder(DATABASE_POOL_SIZE, SettingTypes.INTEGER, 10)
                 .validator(SettingValidators.intRange(1, 100))
                 .requiresRestart(true)
+                .build());
+        registry.register(SettingDefinition.builder(
+                        DATABASE_WHEN_LOGIN_CHECK_FAILS, SettingTypes.enumOf(UncheckedLogin.class), UncheckedLogin.REFUSE)
+                .description("While the database does not answer, nobody can tell who is banned: refuse the login (try again in a moment) or allow it.")
                 .build());
     }
 

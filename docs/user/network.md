@@ -17,7 +17,7 @@ network mode, and the servers know each other.
 | Commands find **every player of the network**, also ones who only ever played on another server | shared player profiles |
 | **Maintenance for one server or the whole network**: `/admin maintenance on` closes this server, `/admin maintenance network on` every server at once | shared database + a message between the servers |
 | **A network whitelist**: `/admin whitelist network on` - one list for every server (and the proxy), on top of each server's own | shared database + a message between the servers |
-| **Vanish across the network**: a vanished player stays vanished when switching servers and does not show up in the network list, `/admin find` or player counts for anyone without `universaladmin.bypass.vanish` | heartbeat in the shared database |
+| **Vanish across the network**: a vanished player stays vanished when switching servers and does not show up in the network list, `/admin find` or player counts, and cannot be sent, brought or gone to, for anyone without `universaladmin.bypass.vanish` | heartbeat in the shared database |
 
 Optional: the **UniversalAdmin Velocity** or **BungeeCord** plugin turns banned players away at
 the proxy itself - before they reach any server, including servers without
@@ -110,8 +110,13 @@ logins they refused. Both plugins do the same; the file and its options are
 identical. It only reads from the database. If the proxy starts
 before the database is ready, it keeps checking on every login instead of
 giving up. `ban-check.allow-on-error` decides what happens while the database
-is unreachable: let players in (default - the servers still check on join)
-or keep everyone out. The ban screen texts are in the same file.
+is unreachable: pass players on to the servers (`true`, default) or keep
+everyone out (`false`, message `messages.check-unavailable`). With `true`,
+each server decides by its own
+[`database.when-login-check-fails`](database.md#when-the-database-stops-answering),
+which turns players away until the database answers. A server without
+UniversalAdmin lets everyone in: if your network has some, `false` is the safe
+choice. The ban screen texts are in the same file.
 
 During [network maintenance](#maintenance) the proxy refuses every login
 except players with `universaladmin.bypass.maintenance` - on the proxy, so
@@ -217,7 +222,9 @@ themselves: replace the jar and restart the proxy. Switch the notice off with
 - **Heartbeat.** Every 5 seconds each server writes its row (players, TPS,
   version) into `ua_network_servers` and its players into
   `ua_network_players`; joins and quits are written immediately. A server
-  without a heartbeat for 20 seconds shows as offline.
+  without a heartbeat for 20 seconds shows as offline. The times are the
+  database server's, so a game server with a wrong clock is not a problem
+  here (the log mentions it - bans and the audit log use its own clock).
 - **Messages.** A small table, `ua_network_messages`, is the channel between
   the servers: each server fetches what is new every `poll-interval`
   (usually within a second). Old messages are deleted after five minutes.
@@ -228,9 +235,9 @@ themselves: replace the jar and restart the proxy. Switch the notice off with
   requests travel through a player's connection, so they work while at least
   one player is online on the server sending them.
 - **The database** is the truth for everything that lasts: punishments,
-  notes, reports, the audit log, player profiles. Bans and mutes are checked
-  against it on join and on every chat message, so they apply on every
-  server even without a message.
+  notes, reports, the audit log, player profiles. Bans and mutes are read
+  from it on every login, and the mutes of everyone online once a minute, so
+  they apply on every server even if a message gets lost.
 
 ## Limits
 

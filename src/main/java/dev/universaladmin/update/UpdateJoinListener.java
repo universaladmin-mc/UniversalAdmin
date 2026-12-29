@@ -1,6 +1,8 @@
 package dev.universaladmin.update;
 
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.LocaleScope;
+import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.permission.PermissionNode;
 import java.util.List;
 import java.util.function.Supplier;
@@ -23,12 +25,15 @@ public final class UpdateJoinListener implements Listener {
     private final Plugin plugin;
     private final Supplier<UpdateCheckService> service;
     private final PermissionNode notifyPermission;
+    private final MessageService messages;
 
     /** @param service the running update check, {@code null} while there is none */
-    public UpdateJoinListener(Plugin plugin, Supplier<UpdateCheckService> service, PermissionNode notifyPermission) {
+    public UpdateJoinListener(Plugin plugin, Supplier<UpdateCheckService> service, PermissionNode notifyPermission,
+            MessageService messages) {
         this.plugin = plugin;
         this.service = service;
         this.notifyPermission = notifyPermission;
+        this.messages = messages;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -42,7 +47,7 @@ public final class UpdateJoinListener implements Listener {
             if (checks == null || !player.isOnline()) {
                 return;
             }
-            List<String> notices = checks.pendingNotices();
+            List<String> notices = LocaleScope.call(messages.localeOf(player), checks::pendingNotices);
             notices.forEach(notice -> player.sendMessage(ComponentMessages.render(notice)));
         }, DELAY_TICKS);
     }
