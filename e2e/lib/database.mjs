@@ -117,15 +117,20 @@ export class DatabaseServer {
   /**
    * Creates a user with every right on the database `schema`, nobody has logged in as it so far.
    *
-   * @param {{old?: boolean, only?: string}} options `old`: with the login from before MySQL 8, the only one releases before
-   *        2.5 know; `only`: a condition such as REQUIRE SSL
+   * @param {{old?: boolean, only?: string}} options `old`: with the login from before MySQL 8; `only`: a condition such as
+   *        REQUIRE SSL
    */
   async createUser (name, password, schema, { old = false, only = '' } = {}) {
-    const [[version]] = await this.query('SELECT version()')
-    // MariaDB has never changed its default.
-    const method = old && !/mariadb/i.test(version) ? 'WITH mysql_native_password BY' : 'BY'
+    // MariaDB has never changed its default, and has a syntax of its own for it.
+    const method = old && await this.isMySql8() ? 'WITH mysql_native_password BY' : 'BY'
     await this.query(`DROP USER IF EXISTS '${name}'@'%'; CREATE USER '${name}'@'%' IDENTIFIED ${method} '${password}' ${only};
       GRANT ALL PRIVILEGES ON ${schema}.* TO '${name}'@'%'; FLUSH PRIVILEGES`)
+  }
+
+  /** Whether it is MySQL with the login of today, caching_sha2_password: not MariaDB, not MySQL 5. */
+  async isMySql8 () {
+    const [[version]] = await this.query('SELECT version()')
+    return !/mariadb/i.test(version) && parseInt(version) >= 8
   }
 
   toString () { return `the database at ${this.host}:${this.port}` }

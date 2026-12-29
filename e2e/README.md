@@ -52,7 +52,10 @@ that share one MySQL or MariaDB database and need up to 3 GB of memory;
   **deletes** and creates databases and users there whose names begin with
   `e2e_`. If its certificate is valid for 127.0.0.1, name a trust store with it
   in `E2E_DATABASE_TRUST_STORE` (password `changeit`), otherwise the scenario
-  with SSL is skipped.
+  with SSL is skipped. On MySQL 8.4 a user with the old login method is only
+  tested if the server runs with `--mysql-native-password=ON`, and updating a
+  network one server at a time only from 2.5.0 on: older versions cannot log in
+  to MySQL 8.
 - **Neither**: they are skipped, and the run says so.
 
 ```bash

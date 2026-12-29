@@ -2,10 +2,11 @@ name: End-to-end tests
 
 # Starts a real Paper server with the built plugin and plays its features
 # through with Mineflayer clients - see docs/development/testing.md. Four
-# machines share the scenarios, a fifth plays the ones with a MySQL database,
-# most of them with two servers. A pull request is tested on Minecraft 1.21.11,
-# so that nobody waits long for it; every week also on the oldest and the newest
-# version the test clients know, and by hand on any other one.
+# machines share the scenarios, a fifth plays the ones with a database, most of
+# them with two servers. A pull request is tested on Minecraft 1.21.11 with
+# MySQL, so that nobody waits long for it; every week also on the oldest and the
+# newest version the test clients know, and by hand on any other one, both with
+# MySQL and with MariaDB.
 
 on:
   pull_request:
@@ -36,7 +37,7 @@ jobs:
       fail-fast: false
       matrix:
         minecraft: ${{ fromJSON(inputs.minecraft && format('["{0}"]', inputs.minecraft) || github.event_name == 'pull_request' && '["1.21.11"]' || '["1.21.7", "1.21.11", "26.4.1"]') }}
-        part: [1/4, 2/4, 3/4, 4/4, database]
+        part: ${{ fromJSON(github.event_name == 'pull_request' && '["1/4", "2/4", "3/4", "4/4", "MySQL"]' || '["1/4", "2/4", "3/4", "4/4", "MySQL", "MariaDB"]') }}
 
     steps:
       - name: Checkout
@@ -82,18 +83,18 @@ jobs:
       - name: Install the test clients
         run: npm --prefix e2e ci
 
-      # New users log in with caching_sha2_password, the default since MySQL 8.
-      # Releases before 2.5 only know the login from before that: the option is
-      # for the scenarios that update from one of them.
+      # On MySQL new users log in with caching_sha2_password. The last option is
+      # for the scenario with a user that still has the login from before that;
+      # MariaDB does not know it, and skips it because of the "loose".
       - name: Start a database
-        if: matrix.part == 'database'
+        if: matrix.part == 'MySQL' || matrix.part == 'MariaDB'
         run: |
           node e2e/lib/certificate.mjs "$RUNNER_TEMP/certificate" "$JAVA_HOME_21_X64/bin/keytool"
           chmod a+r "$RUNNER_TEMP/certificate/key.pem"
           docker run --detach --publish 127.0.0.1:3306:3306 --env MYSQL_ROOT_PASSWORD=e2e \
-            --volume "$RUNNER_TEMP/certificate:/certificate:ro" mysql:8.4 \
+            --volume "$RUNNER_TEMP/certificate:/certificate:ro" ${{ matrix.part == 'MySQL' && 'mysql:8.4' || 'mariadb:11.8' }} \
             --ssl-ca=/certificate/cert.pem --ssl-cert=/certificate/cert.pem --ssl-key=/certificate/key.pem \
-            --mysql-native-password=ON
+            --loose-mysql-native-password=ON
           echo "E2E_DATABASE=mysql://root:e2e@127.0.0.1:3306" >> "$GITHUB_ENV"
           echo "E2E_DATABASE_TRUST_STORE=$RUNNER_TEMP/certificate/trust.p12" >> "$GITHUB_ENV"
 
@@ -101,7 +102,7 @@ jobs:
         run: npm --prefix e2e test
         env:
           E2E_MINECRAFT_VERSION: ${{ matrix.minecraft }}
-          E2E_PART: ${{ matrix.part }}
+          E2E_PART: ${{ contains(matrix.part, '/') && matrix.part || 'database' }}
           E2E_TIMEOUT_FACTOR: 2
 
       - name: Upload the server logs

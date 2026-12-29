@@ -1,8 +1,12 @@
 import { ANY, assert, onDatabase, t } from '../lib/harness.mjs'
 import { TRUST_STORE_PASSWORD } from '../lib/certificate.mjs'
+import { DatabaseServer } from '../lib/database.mjs'
 
 const TRUST_STORE = process.env.E2E_DATABASE_TRUST_STORE
 const NO_CERTIFICATE = !TRUST_STORE && 'needs a database with a certificate, see "A database" in e2e/README.md'
+const [[oldLogin]] = await new DatabaseServer(process.env.E2E_DATABASE).query(
+  "SELECT plugin_status FROM information_schema.plugins WHERE plugin_name = 'mysql_native_password'")
+const NO_OLD_LOGIN = oldLogin !== 'ACTIVE' && 'needs a database with mysql_native_password switched on'
 const trusting = TRUST_STORE ? [`-Djavax.net.ssl.trustStore=${TRUST_STORE}`, `-Djavax.net.ssl.trustStorePassword=${TRUST_STORE_PASSWORD}`] : []
 
 // Written from docs/user/database.md, "Using MySQL or MariaDB" and "SSL". Each scenario is a start of its own, with a user
@@ -13,7 +17,12 @@ onDatabase('mysql-login', { start: false }, ({ server, database, schema, scenari
     await assertInUse('PlainGuest')
   })
 
-  scenario('with SSL the same kind of user logs in, and the connection is encrypted', async () => {
+  scenario('a user with the login from before MySQL 8 gets in as well', async () => {
+    await login('e2e_old', { ssl: false, old: true })
+    await assertInUse('OldLoginGuest')
+  }, { skip: NO_OLD_LOGIN })
+
+  scenario('with SSL a user as in the documentation logs in, and the connection is encrypted', async () => {
     server.flags = trusting
     // This user is refused by the database without encryption.
     await login('e2e_ssl', { ssl: true, only: 'REQUIRE SSL' })
@@ -27,12 +36,12 @@ onDatabase('mysql-login', { start: false }, ({ server, database, schema, scenari
     assert.ok(server.log.some(({ text }) => text.includes('Access denied for user')), server.tail())
   })
 
-  async function login (user, { ssl, only = '', password = 'a-real-password' }) {
+  async function login (user, { ssl, old = false, only = '', password = 'a-real-password' }) {
     await server.stop()
-    await database.createUser(user, 'a-real-password', schema, { only })
-    const [[plugin, version]] = await database.query(`SELECT plugin, version() FROM mysql.user WHERE user = '${user}'`)
+    await database.createUser(user, 'a-real-password', schema, { old, only })
+    const [[plugin]] = await database.query(`SELECT plugin FROM mysql.user WHERE user = '${user}'`)
     // Otherwise this would not test what it is for.
-    if (!/mariadb/i.test(version)) assert.equal(plugin, 'caching_sha2_password')
+    if (await database.isMySql8()) assert.equal(plugin, old ? 'mysql_native_password' : 'caching_sha2_password')
     server.configure({ 'database.username': user, 'database.password': password, 'database.ssl': ssl })
     await server.start()
   }

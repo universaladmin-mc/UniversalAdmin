@@ -1,16 +1,19 @@
+import { DatabaseServer } from '../lib/database.mjs'
 import { isBefore, release, releaseBefore } from '../lib/downloads.mjs'
 import { ANY, assert, joinKnown, network, t, until } from '../lib/harness.mjs'
 
 /** What the servers of the network ran before. */
 const OLD = await releaseBefore(process.env.E2E_PLUGIN_VERSION)
 
+// Before 2.5.0 the plugin did not find its own login methods and only got into a database that starts with the one from
+// before MySQL 8, as MariaDB does. Nobody updates such a version on MySQL 8, whatever login their user has.
+const skip = isBefore(OLD, '2.5.0') && await new DatabaseServer(process.env.E2E_DATABASE).isMySql8() && `${OLD} cannot log in to MySQL 8 - needs MariaDB`
+
 // Nobody stops a whole network for an update: one server is updated while the other one still runs the old version on
 // the same database. What the old version answers is compared with its effect, not with the texts of the new one.
-network('network-upgrade', { start: false, existing: true }, ({ lobby, survival, database, schema, scenario }) => {
+network('network-upgrade', { start: false, existing: true, skip }, ({ lobby, survival, database, schema, scenario }) => {
   scenario(`both servers are in use with ${OLD}`, async () => {
-    await database.createUser('e2e_upgrade', 'e2e', schema, { old: isBefore(OLD, '2.5.0') })
     for (const server of [lobby, survival]) {
-      server.configure({ 'database.username': 'e2e_upgrade', 'database.password': 'e2e' })
       server.install(await release(OLD))
       await server.start()
     }

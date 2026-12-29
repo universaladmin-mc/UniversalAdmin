@@ -65,7 +65,14 @@ export class Player {
 
   /** Waits until the player is in the world, or was refused. */
   async connected () {
-    await until(() => this.online || this.ended, { timeout: 30_000, message: `${this.name} to join` })
+    const settled = () => until(() => this.online || this.ended, { timeout: 30_000, message: `${this.name} to join` })
+    await settled()
+    // Windows sometimes hands out a local port that is still in use. The server has not heard of this attempt.
+    for (let i = 0; i < 5 && this.failure?.code === 'EADDRINUSE'; i++) {
+      Object.assign(this, { failure: null, refused: null, ended: false })
+      this.#connect()
+      await settled()
+    }
     if (this.ended) await this.#reasonFromServer()
     return this
   }

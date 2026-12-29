@@ -73,8 +73,9 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 
 let failed = 0
 let played = 0
+let skipped = 0
 // A file in which no name matches is reported as a passed test called like the file.
-const count = event => { if (event.details?.type !== 'suite' && event.name !== event.file && !event.skip) played++ }
+const count = event => { if (event.details?.type !== 'suite' && event.name !== event.file && !event.skip) played++; if (event.skip) skipped++ }
 run({
   files: files.map(name => join(E2E, 'scenarios', name)),
   // One server at a time: each takes up to 1.5 GB.
@@ -90,7 +91,7 @@ run({
   .on('end', () => {
     // Otherwise a mistyped name would look like a success.
     if (!played) {
-      console.log(`No scenario matches ${filters.join(', ')}. Files: ${all.map(nameOf).join(', ')}`)
+      console.log(skipped ? 'Nothing was played: see above why.' : `No scenario matches ${filters.join(', ')}. Files: ${all.map(nameOf).join(', ')}`)
       failed++
     }
     console.log(`${failed ? 'FAILED' : 'Passed'} after ${Math.round((Date.now() - started) / 1000)} s.`)

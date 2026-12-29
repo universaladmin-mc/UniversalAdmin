@@ -139,8 +139,9 @@ The [CI](../../.github/workflows/e2e.yml) runs them for every pull request on
 Minecraft 1.21.11, every week also on 1.21.7, the oldest supported version,
 and on 26.4.1, and by hand on any other. When a newer Minecraft is out and the
 test clients can join it, it takes the place of 26.4.1 in the workflow. Four
-machines share the scenarios, a fifth plays the ones with a
-database, most of them with two servers, on MySQL 8. If something fails, the server logs are attached.
+machines share the scenarios. A fifth plays the ones with a database, most of
+them with two servers, on MySQL 8.4; every week and by hand a sixth does the
+same on MariaDB. If something fails, the server logs are attached.
 
 ### Adding a Scenario
 

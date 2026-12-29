@@ -6,7 +6,9 @@ const BACK = /^\[UniversalAdmin\] The database answers again, after \d+ seconds\
 const SAID_MEANWHILE = [
   / - the database cannot be reached$/,
   /^\[UniversalAdmin\] Action [\w:.-]+ failed: [^\n]*$/,
-  // The only two with a stack trace: the connection pool about a query that was under way, and the doctor.
+  // The only two with a stack trace. To be taken out here with 2.6.0, which is to keep them out of the log as well: the
+  // connection pool has a logger of its own, which storage.DatabaseOutage does not see, and the doctor logs a
+  // TimeoutException, which does not tell that the database is the reason.
   /^\[dev\.universaladmin\.libs\.hikari\.pool\.ProxyConnection\] universaladmin-pool - Connection \S+ marked as broken because of SQLSTATE\(08/,
   /^\[UniversalAdmin\] Doctor: the check core:(database|network) gave no answer within/
 ]

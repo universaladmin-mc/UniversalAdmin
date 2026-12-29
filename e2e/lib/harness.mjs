@@ -74,7 +74,8 @@ function scenariosOn (servers) {
  * and nothing else: there is no proxy, so nobody can be moved from one to the other. The files are called network-*.
  *
  * @param {string} name also part of the name of the database and of the servers' folders
- * @param {object} options see Server, for both; `start: false` leaves starting them to the scenarios
+ * @param {object} options see Server, for both; `start: false` leaves starting them to the scenarios, `skip` is false, or
+ *        why none of them can be played here
  * @param {(context: {lobby: Server, survival: Server, database: DatabaseServer, schema: string, scenario: Function}) => void} define
  *        `lobby.line` and `survival.line` are their ways to the database, see DatabaseLine
  */
@@ -97,8 +98,8 @@ async function started (server) {
   if (server.log.some(({ text }) => text.includes('Disabling UniversalAdmin'))) throw new Error(`UniversalAdmin did not start:\n${server.tail()}`)
 }
 
-function onDatabaseServer (name, { start = true, config = {}, ...options }, wanted, define) {
-  describe(name, () => {
+function onDatabaseServer (name, { start = true, skip = false, config = {}, ...options }, wanted, define) {
+  describe(name, { skip }, () => {
     const database = new DatabaseServer(process.env.E2E_DATABASE)
     const schema = `e2e_${name.replaceAll('-', '_')}`
     const servers = wanted.map(({ name, which, config: own, ...defaults }) => Object.assign(
