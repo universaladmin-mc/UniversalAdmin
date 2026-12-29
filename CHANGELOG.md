@@ -29,6 +29,8 @@ The server looks after itself at four in the morning.
   them, also from the console.
 - In a network a task runs on one server or on every server. Tasks for other
   servers take `universaladmin.schedule.network`, which nobody has by default.
+  Servers that share a MySQL database **without** network mode all run every
+  task; the menu says so.
 - New permissions `universaladmin.schedule.view`, `.manage`, `.commands` and
   `.network`. Planning something also takes the permission for doing it by
   hand. Console commands are off until you set `schedule.console-commands` in

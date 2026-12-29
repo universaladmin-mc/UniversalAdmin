@@ -17,6 +17,10 @@ import java.util.UUID;
  * rank on any server counts, and players who are offline are known, too, from
  * the last time they were seen with it.
  *
+ * <p>Somebody who plays under a nick keeps their rank here. A display must not
+ * give them away with it: ask {@link Nicks#nick} first, and show no rank for
+ * a nicked player - as the Placeholders extension does.
+ *
  * <p>Whether somebody may act against somebody else is not decided here - run
  * the action, or ask {@link dev.universaladmin.action.ActionExecutor#objection}.
  *

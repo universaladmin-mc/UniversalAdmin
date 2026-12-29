@@ -13,7 +13,9 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.Source;
 import dev.universaladmin.core.id.Key;
+import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.RealMessages;
+import dev.universaladmin.localization.ResultMessages;
 import dev.universaladmin.modules.schedule.action.ScheduleActions;
 import dev.universaladmin.modules.schedule.action.ScheduleActions.EditInput;
 import dev.universaladmin.modules.schedule.action.ScheduleActions.PostponeInput;
@@ -28,6 +30,7 @@ import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -53,7 +56,7 @@ class OtherServersTest extends ScheduleBench {
             register(server);
         }
         texts = new ScheduleTexts(RealMessages.load("en_US"), build.kinds, () -> "en_US");
-        rules = new TaskRules(build.kinds, texts, build.network);
+        rules = new TaskRules(build.kinds, texts, build.network, false);
     }
 
     private void register(Server server) {
@@ -152,10 +155,50 @@ class OtherServersTest extends ScheduleBench {
     void aServerOfItsOwnNeedsNoSuchRight() {
         Server alone = new Server("local");
         register(alone);
-        TaskRules own = new TaskRules(alone.kinds, texts, alone.network);
+        TaskRules own = new TaskRules(alone.kinds, texts, alone.network, false);
 
         works(new ScheduleActions.Create(alone.service, own, texts, INLINE), builder(), STOP.draft("Stop", null, daily("12:30")));
         assertTrue(own.checkUse(GUARDED, TaskOptions.NONE, "somewhere-else", RESTART_SERVER::equals).isEmpty());
+    }
+
+    /** One MySQL database, network mode off: the servers cannot tell their tasks apart, so staff have to know. */
+    @Test
+    void serversThatOnlyShareTheDatabaseAllRunItAndStaffReadThat() {
+        Server lobby = new Server("lobby");
+        Server creative = new Server("creative");
+        List.of(lobby, creative).forEach(this::register);
+        TaskRules shared = new TaskRules(lobby.kinds, texts, lobby.network, true);
+        ScheduleActions.Create create = new ScheduleActions.Create(lobby.service, shared, texts, INLINE);
+
+        String answer = answer(create, STOP.draft("Stop", null, daily("12:30")));
+        assertTrue(answer.endsWith(". Every server on this database runs this task. For one server only, switch on network mode."), answer);
+        creative.service.reload().join();
+        for (int second = 0; second < 3600; second++) {
+            clock.advance(Duration.ofSeconds(1));
+            lobby.service.tick();
+            creative.service.tick();
+        }
+        assertEquals(1, lobby.operations.count("Stop"));
+        assertEquals(1, creative.operations.count("Stop"));
+
+        ScheduleActions.Edit edit = new ScheduleActions.Edit(lobby.service, shared, texts, INLINE);
+        long id = lobby.task("Stop").task().id();
+        assertTrue(answer(edit, new EditInput(id, STOP.draft("Stop", null, daily("13:30")))).contains("Every server on this database"));
+        assertFalse(answer(edit, new EditInput(id, STOP.draft("Stop", "lobby", daily("13:30")))).contains("database"), "a task of one server");
+
+        TaskRules alone = new TaskRules(lobby.kinds, texts, lobby.network, false);
+        assertEquals("Created Alone: every day at 12:30.",
+                answer(new ScheduleActions.Create(lobby.service, alone, texts, INLINE), STOP.draft("Alone", null, daily("12:30"))));
+        TaskRules inNetwork = new TaskRules(build.kinds, texts, build.network, true);
+        assertEquals("Created Everywhere: every day at 12:30.",
+                answer(new ScheduleActions.Create(build.service, inNetwork, texts, INLINE), STOP.draft("Everywhere", null, daily("12:30"))));
+    }
+
+    private static <I, R> String answer(Action<I, R> action, I input) {
+        ActionResult<R> result = action.execute(builder(SchedulePermissions.NETWORK, EVERYWHERE), input).join();
+        assertTrue(result instanceof ActionResult.Success, result::toString);
+        return PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(
+                ResultMessages.of(RealMessages.load("en_US"), result, null)));
     }
 
     /** An operator of the build server is one there only. */

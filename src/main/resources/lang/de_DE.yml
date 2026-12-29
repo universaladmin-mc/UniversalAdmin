@@ -2877,11 +2877,13 @@ schedule:
   # Davor, wenn es auf einem anderen Server des Netzwerks passiert ist.
   from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
   done:
-    created: "<gray><white>{0}</white> angelegt: <aqua>{1}</aqua>."
-    edited: "<gray><white>{0}</white> gespeichert: <aqua>{1}</aqua>."
+    # Der letzte Platzhalter ist leer oder der Text von "shared".
+    created: "<gray><white>{0}</white> angelegt: <aqua>{1}</aqua>.{2}"
+    edited: "<gray><white>{0}</white> gespeichert: <aqua>{1}</aqua>.{2}"
+    shared: " <yellow>Alle Server mit dieser Datenbank führen diese Aufgabe aus. Soll sie nur auf einem laufen, schalte den Netzwerkmodus ein."
     # Dasselbe für alles, was den Server stoppt, in den ersten fünf Minuten nach einem Start.
-    created-later: "<gray><white>{0}</white> angelegt: <aqua>{1}</aqua>. Erster Lauf: <aqua>{2}</aqua> - der Server ist gerade erst gestartet und wird nicht gleich wieder gestoppt."
-    edited-later: "<gray><white>{0}</white> gespeichert: <aqua>{1}</aqua>. Nächster Lauf: <aqua>{2}</aqua> - der Server ist gerade erst gestartet und wird nicht gleich wieder gestoppt."
+    created-later: "<gray><white>{0}</white> angelegt: <aqua>{1}</aqua>. Erster Lauf: <aqua>{2}</aqua> - der Server ist gerade erst gestartet und wird nicht gleich wieder gestoppt.{3}"
+    edited-later: "<gray><white>{0}</white> gespeichert: <aqua>{1}</aqua>. Nächster Lauf: <aqua>{2}</aqua> - der Server ist gerade erst gestartet und wird nicht gleich wieder gestoppt.{3}"
     deleted: "<gray><white>{0}</white> gelöscht."
     enabled: "<gray><white>{0}</white> ist jetzt <green>an</green>."
     disabled: "<gray><white>{0}</white> ist jetzt <red>aus</red>."
@@ -3012,6 +3014,9 @@ schedule:
     about-created: "<gray>Angelegt von <white>{0}</white>, {1}"
     about-server: "<gray>Läuft auf: <white>{0}"
     about-all-servers: "<gray>Läuft auf: <white>allen Servern"
+    # MySQL ohne Netzwerkmodus; auf der Seite einer Aufgabe und in ihrem Formular.
+    shared-1: "<yellow>Alle Server mit dieser Datenbank führen diese Aufgabe aus."
+    shared-2: "<yellow>Nur auf einem Server? Schalte den Netzwerkmodus ein."
     about-not-yours-1: "<red>Für mehr als die eigenen Aufgaben dieses Servers"
     about-not-yours-2: "<red>brauchst Du <white>{0}"
     is-on: "<green>An"

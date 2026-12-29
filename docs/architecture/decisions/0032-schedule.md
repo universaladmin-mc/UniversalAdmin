@@ -159,6 +159,10 @@ happen twice, and a network of servers sharing one database.
   no player sees it twice. A change is announced on the topic
   `core.schedule`; servers also read the tasks again every minute in case
   the message is lost.
+- **Without network mode a shared database means shared tasks.** The servers
+  have no names to tell them apart, so each runs everything and reads the
+  tasks again every minute. An id per server only for this would be a second,
+  half network mode; the menu says how it is instead.
 - **Skip and postpone are per server**, because the countdown they belong to
   is. Editing or switching off a task is for all.
 - **The state belongs to the server's name**, so a server has to know it from

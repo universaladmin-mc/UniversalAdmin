@@ -43,7 +43,7 @@ class TaskRulesTest {
     private final SettingsService settings = mock(SettingsService.class);
     private final TaskKindRegistry registry = new TaskKindRegistry();
     private final Kinds kinds = new Kinds(registry, LOGGER);
-    private final TaskRules rules = new TaskRules(kinds, new ScheduleTexts(messages, kinds, () -> "en_US"), mock(NetworkService.class));
+    private final TaskRules rules = new TaskRules(kinds, new ScheduleTexts(messages, kinds, () -> "en_US"), mock(NetworkService.class), false);
     private final TaskKind commands = new CommandsTask(messages, settings, LOGGER);
 
     @BeforeEach

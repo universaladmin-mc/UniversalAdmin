@@ -2880,11 +2880,13 @@ schedule:
   # In front of it, if it happened on another server of the network.
   from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
   done:
-    created: "<gray>Created <white>{0}</white>: <aqua>{1}</aqua>."
-    edited: "<gray>Saved <white>{0}</white>: <aqua>{1}</aqua>."
+    # The last placeholder is empty, or the text of "shared".
+    created: "<gray>Created <white>{0}</white>: <aqua>{1}</aqua>.{2}"
+    edited: "<gray>Saved <white>{0}</white>: <aqua>{1}</aqua>.{2}"
+    shared: " <yellow>Every server on this database runs this task. For one server only, switch on network mode."
     # The same for what stops the server, in the first five minutes after a start.
-    created-later: "<gray>Created <white>{0}</white>: <aqua>{1}</aqua>. First run: <aqua>{2}</aqua> - the server has only just started, and nothing stops it again right away."
-    edited-later: "<gray>Saved <white>{0}</white>: <aqua>{1}</aqua>. Next run: <aqua>{2}</aqua> - the server has only just started, and nothing stops it again right away."
+    created-later: "<gray>Created <white>{0}</white>: <aqua>{1}</aqua>. First run: <aqua>{2}</aqua> - the server has only just started, and nothing stops it again right away.{3}"
+    edited-later: "<gray>Saved <white>{0}</white>: <aqua>{1}</aqua>. Next run: <aqua>{2}</aqua> - the server has only just started, and nothing stops it again right away.{3}"
     deleted: "<gray>Deleted <white>{0}</white>."
     enabled: "<gray><white>{0}</white> is now <green>on</green>."
     disabled: "<gray><white>{0}</white> is now <red>off</red>."
@@ -3015,6 +3017,9 @@ schedule:
     about-created: "<gray>Created by <white>{0}</white>, {1}"
     about-server: "<gray>Runs on: <white>{0}"
     about-all-servers: "<gray>Runs on: <white>every server"
+    # MySQL without network mode; on the page of a task and in its form.
+    shared-1: "<yellow>Every server on this database runs this task."
+    shared-2: "<yellow>For one server only, switch on network mode."
     about-not-yours-1: "<red>To plan more than this server's own tasks,"
     about-not-yours-2: "<red>you need <white>{0}"
     is-on: "<green>On"

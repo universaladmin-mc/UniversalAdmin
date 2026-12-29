@@ -26,11 +26,29 @@ public final class TaskRules {
     private final Kinds kinds;
     private final ScheduleTexts texts;
     private final NetworkService network;
+    private final boolean sharedDatabase;
 
-    public TaskRules(Kinds kinds, ScheduleTexts texts, NetworkService network) {
+    /** @param sharedDatabase whether the database is one that other servers can use, too */
+    public TaskRules(Kinds kinds, ScheduleTexts texts, NetworkService network, boolean sharedDatabase) {
         this.kinds = kinds;
         this.texts = texts;
         this.network = network;
+        this.sharedDatabase = sharedDatabase;
+    }
+
+    /** Whether other servers may have the same tasks without this one knowing of them: network mode is off. */
+    public boolean sharedWithoutNetwork() {
+        return sharedDatabase && !network.enabled();
+    }
+
+    /**
+     * Whether every server on the database runs this task although nobody
+     * chose that.
+     *
+     * @param server where it runs, {@code null} for every server
+     */
+    public boolean runsEverywhereUnasked(String server) {
+        return server == null && sharedWithoutNetwork();
     }
 
     public List<TaskKind> kinds() {

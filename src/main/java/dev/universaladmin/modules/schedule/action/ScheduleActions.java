@@ -156,9 +156,10 @@ public final class ScheduleActions {
                 Optional<Instant> later = schedule.task(task.id()).filter(view -> view.next() != null && view.kind() != null
                         && rules.startsLate(task.plan(), view.kind(), task.server(), schedule.now(), schedule.zone(), schedule.quietUntil()))
                         .map(TaskView::next);
+                Object everywhere = rules.runsEverywhereUnasked(task.server()) ? MessageKey.of("schedule.done.shared") : "";
                 return new ActionResult.Success<>(task, before == null ? Map.of() : Map.of(BEFORE, before),
-                        MessageKey.of(later.isEmpty() ? key : key + "-later"), later.isEmpty() ? List.of(task.name(), plan)
-                                : List.of(task.name(), plan, texts.moment(later.get(), schedule.now(), schedule.zone())));
+                        MessageKey.of(later.isEmpty() ? key : key + "-later"), later.isEmpty() ? List.of(task.name(), plan, everywhere)
+                                : List.of(task.name(), plan, texts.moment(later.get(), schedule.now(), schedule.zone()), everywhere));
             });
         }
     }

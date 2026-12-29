@@ -122,6 +122,7 @@ final class TaskPage extends AbstractGuiPage {
         if (gui.network().enabled()) {
             lines.add(task.server() == null ? text("schedule.gui.about-all-servers") : text("schedule.gui.about-server", task.server()));
         }
+        lines.addAll(gui.sharedHint(task.server()));
         if (gui.mayManage(viewer) && !gui.mayUseServer(viewer, task.server())) {
             lines.add(text("schedule.gui.about-not-yours-1"));
             lines.add(text("schedule.gui.about-not-yours-2", SchedulePermissions.NETWORK.value()));
