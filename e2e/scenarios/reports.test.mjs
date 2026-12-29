@@ -100,6 +100,17 @@ suite('reports', { config: { 'reports.cooldown': '0s' } }, ({ server, scenario }
     assert.ok(!accused.form, 'a form opened')
 
     await helper.run(`/admin reports assign ${id} AccusedMod`, t('reports.action.about-receiver', 'AccusedMod'))
+
+    // Nor do they read what the others write about it, or write something themselves.
+    const others = await helper.open(`/admin reports view ${id}`, t('reports.gui.detail.title', id))
+    await others.click(t('reports.gui.comments.write'))
+    const form = await helper.asked()
+    form.submit({ [form.inputs[0].key]: 'the guest is right' })
+    await others.find(t('reports.gui.detail.comments', 1))
+    await accused.open(`/admin reports view ${id}`, t('reports.gui.detail.title', id))
+    const comments = await menu.find(t('reports.gui.detail.comments-of-others'))
+    assert.ok(appearsIn(t('reports.gui.detail.comments-about-you'), comments.lore.join(' ')), comments.lore.join(' | '))
+    assert.ok(!menu.texts.some(text => text.includes('the guest is right')), String(menu))
     await helper.run(`/admin reports reject ${id}`, t('reports.rejected', id, 'AccusedMod'))
   })
 
