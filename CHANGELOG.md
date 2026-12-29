@@ -7,6 +7,142 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-29
+
+A look at every corner. Each module was gone through line by line for bugs,
+and what turned up is fixed here - over 60 of them, several of which could
+cost items, settings or a ban.
+
+**2.0.0 follows 1.10.0 and is compatible with it**: nothing to change in
+your configuration, permissions or extensions. The number is new only
+because 1.10 reads like a step back from 1.9.
+
+### Upgrading
+
+- **Run `/admin update` once.** Versions up to 1.10.0 do not install a new
+  major version on their own, they only tell you about it. From 2.0.0 on, a
+  major version without breaking changes installs itself like any other.
+- If you wrote your own text for `commands.audit.entry` or
+  `commands.audit.entry-failed` in `lang/<locale>.yml`, remove `{1}` from it:
+  the sentence in `{3}` now names who did it.
+- A mute now also stops private messages and writing on signs, in books and
+  on items. To keep it to the chat, set `moderation.mute.blocked-commands`
+  to an empty list and `moderation.mute.block-writing` to `false`.
+
+### Added
+
+- **Minecraft 26.4 and 26.4.1.** Supported are 1.21.7 to 1.21.11 and 26.1.1
+  to 26.4.1, with the same jar.
+- **A mute has no way around it any more**: it also covers commands others
+  read (`/me`, `/msg`, `/tell`, ...) and text on signs, in books and on
+  renamed items.
+- In a network, the player who filed a report is told the outcome on
+  whichever server they are.
+- The audit log filter lists every module, including extensions, and finds
+  players known only from another server.
+
+### Changed
+
+- An IP ban disconnects everyone playing from that address, except whoever
+  issued it. `/checkban` and the alt list show IP bans.
+- Vanish, godmode and staff mode end when a player loses the permission for
+  them, within two seconds; a nick ends at the next login.
+- Staff-mode inventories are kept per server in a network.
+- `/admin audit` and `/admin settings get` answer in your language; restart
+  countdowns, chat lock announcements and network alerts reach every player
+  in theirs.
+- Clearing entities spares ridden mobs, leashed boats, everything that
+  carries items, NPCs, and - for "all types" - displays, markers and end
+  crystals.
+- Enabling maintenance again keeps the last reason and message unless you
+  enter new ones.
+
+### Fixed
+
+**Items and data**
+
+- A mistake in `config.yml` no longer replaces the file with defaults.
+  UniversalAdmin names the line and runs with the last working settings
+  until it is fixed.
+- Changing a setting in-game no longer undoes edits in `config.yml` that
+  were not reloaded yet, and a change that cannot be saved is reported.
+- Staff mode no longer loses or duplicates items when you leave, die, or
+  your inventory changes while switching.
+- Editing a player's inventory or ender chest no longer duplicates or loses
+  items when the player or a second staff member changes it at the same time.
+- The last audit entries and inventory saves before a shutdown are no longer
+  lost, and long texts or unusual values no longer cost an audit entry or
+  make a page unreadable.
+- Clearing an inventory also clears the cursor item and the crafting grid.
+
+**Moderation**
+
+- Frozen players can no longer use vehicles, portals, entities or attacks,
+  drop items or swap hands.
+- Logging in twice with the same account no longer clears freeze, vanish or
+  nick.
+- Vanished players are no longer revealed by death or advancement messages,
+  by network commands or in the player list of staff who may not see them.
+  They no longer pick up arrows, and mobs already chasing them give up.
+- Imported IPv6 bans now match at login, including ones imported earlier.
+- Unban and unmute no longer report success for punishments that had already
+  ended.
+- Ban, kick and maintenance texts with old colour codes (`§c`) keep players
+  out again, on the proxies too.
+- Staff-mode tools check the permission for what they open and say when
+  something is refused.
+
+**Chat, reports and whitelist**
+
+- Chat lock and slow mode cover `/me`, and rejoining no longer resets slow
+  mode.
+- Two reports at the same moment no longer get around the cooldown, and a
+  closed report cannot be reopened by a late claim.
+- Whitelisted players who never joined are listed and can be removed by name.
+- A whitelist entry that could not be saved no longer leaves the player
+  whitelisted without an end, and several network whitelist changes at the
+  same moment no longer overwrite each other.
+
+**Players, worlds and server**
+
+- Teleports work for players carrying passengers and always say whether they
+  succeeded.
+- Heal, feed, effects and health are refused for dead players.
+- World border and game rule values are checked; a typo no longer sets a rule
+  to 0 or false. The old spelling (`keepInventory`) works on every version.
+- World commands accept names with spaces; menus page through more than 36
+  worlds.
+- Performance alerts keep to their cooldown when a value swings around the
+  threshold.
+
+**Menus**
+
+- Glass panes and the icon of the inventory editor's header can no longer be
+  taken out, and a double click no longer presses a button on the next page.
+- Long texts typed into a dialog are no longer dropped after a few minutes.
+- Ids from 1000 on are shown without a separator, so they can be used in
+  commands.
+
+**Networks, proxies and extensions**
+
+- Network mode no longer repeats old messages after a restart, works with
+  servers whose clocks differ, and recognises the proxy when worlds are kept
+  in another folder.
+- Sending and fetching players works for nicked players and refuses servers
+  that are offline.
+- BungeeCord: players are no longer refused because of an earlier,
+  unfinished login. Both proxies: an invalid date format no longer switches
+  off the ban check.
+- An extension that does not fit the installed version no longer affects
+  other extensions, the main menu or `/admin update`.
+- `update.check-for-updates` and `network.list-other-servers` take effect
+  without a restart.
+- A clear message when the database refuses an encrypted connection.
+
+### Removed
+
+- The setting `gui.page-size`, which had no effect.
+
 ## [1.10.0] - 2026-12-06
 
 Everyone in their own language.
