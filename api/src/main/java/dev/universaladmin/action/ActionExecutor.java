@@ -102,7 +102,7 @@ public final class ActionExecutor {
      * that lifts something asks this once it knows whose doing it was; the
      * player it was done to is covered by {@link #objection}.
      *
-     * @since 2.1
+     * @since 2.3
      */
     public <R> Optional<ActionResult.Failure<R>> undoObjection(ActionContext context, ActionId action, ActionTarget issuer) {
         return ask(context, action, issuer, guard -> guard.checkUndo(context, action, issuer));
@@ -110,8 +110,7 @@ public final class ActionExecutor {
 
     private <R> Optional<ActionResult.Failure<R>> ask(ActionContext context, ActionId action, ActionTarget player,
             Function<ActionGuard, Optional<ValidationError>> question) {
-        Actor actor = context.actor();
-        if (actor.type() == ActorType.CONSOLE || actor.type() == ActorType.SYSTEM || isSelfTarget(actor, Optional.of(player))) {
+        if (neverRefused(context.actor()) || isSelfTarget(context.actor(), Optional.of(player))) {
             return Optional.empty();
         }
         for (ActionGuard guard : guards) {
@@ -224,9 +223,13 @@ public final class ActionExecutor {
         return definition.validator().validate(context, input).map(ActionExecutor::failure);
     }
 
-    /** Without a guard the definition is not even asked whom it affects - a mistake there must not break what needs no answer. */
+    private static boolean neverRefused(Actor actor) {
+        return actor.type() == ActorType.CONSOLE || actor.type() == ActorType.SYSTEM;
+    }
+
+    /** Without a question the definition is not even asked whom it affects - a mistake there must not break what needs no answer. */
     private <I, T> Optional<ActionResult.Failure<T>> guardsObject(ActionDefinition<I, ?> definition, ActionContext context, I input) {
-        return guards.isEmpty()
+        return guards.isEmpty() || neverRefused(context.actor())
                 ? Optional.empty()
                 : definition.affected().apply(input).flatMap(player -> objection(context, definition.id(), player));
     }

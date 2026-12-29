@@ -59,7 +59,7 @@ public interface PlayerMenuEntry {
      * The action against {@code target} a click leads to, if it is one: the
      * button is greyed out for a viewer who would be refused it.
      *
-     * @since 2.1
+     * @since 2.3
      */
     default Optional<ActionId> action(PlayerRef target) {
         return Optional.empty();
@@ -68,7 +68,7 @@ public interface PlayerMenuEntry {
     /**
      * This entry as a button on {@code target}'s profile.
      *
-     * @since 2.1
+     * @since 2.3
      */
     default GuiButton button(Player viewer, PlayerRef target) {
         GuiButton button = new GuiButton(icon(viewer, target), permission(), click -> onClick(click, target));

@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.backups.gui;
 
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiItem;
@@ -20,7 +21,9 @@ final class WaitingRestoreButton {
     }
 
     static GuiButton of(BackupsGuiContext ctx, Player viewer, RestoreOrder order, GuiPage page) {
-        boolean mayCancel = viewer.hasPermission(BackupsPermissions.RESTORE.value());
+        boolean mayCancel = viewer.hasPermission(BackupsPermissions.RESTORE.value())
+                && ctx.actionExecutor().objection(GuiActions.contextFor(viewer), BackupActionIds.CANCEL_WAITING,
+                        ActionTarget.player(order.playerId(), order.playerName())).isEmpty();
         List<Component> lore = new ArrayList<>(ctx.texts().describe(order));
         if (mayCancel) {
             lore.add(ctx.texts().text("backups.gui.waiting.cancel-hint"));

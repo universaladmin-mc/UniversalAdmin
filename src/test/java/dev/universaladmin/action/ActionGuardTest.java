@@ -214,6 +214,18 @@ class ActionGuardTest {
         assertEquals(List.of(nameOnly), asked);
     }
 
+    /** Nobody is asked about the console, so whom the action affects does not matter either. */
+    @Test
+    void aMistakeInTheTargetDoesNotStopTheConsole() {
+        register(definition -> definition.affects(id -> {
+            throw new IllegalStateException("a mistake in the extension");
+        }));
+        executor.addGuard(this::protectOwner);
+
+        assertDone(run(Actor.console(), owner));
+        assertInstanceOf(ActionResult.Failure.class, run(player, owner));
+    }
+
     @Test
     void undoingIsDoneToThemToo() {
         register(definition -> definition);

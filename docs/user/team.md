@@ -26,8 +26,8 @@ That is all. It counts right away, Mia does not have to rejoin.
 | Rank | Permission | May, on top of what the lower ranks may |
 |---|---|---|
 | Helper | `uarank.helper` | Answer reports, warn, mute, kick, freeze, vanish, staff chat and notes, teleport to players |
-| Moderator | `uarank.moderator` | Ban (also by address) and unban, punishment templates, staff mode, look into inventories, lock and clear the chat, read the audit log, add to the whitelist, move players in a network |
-| Admin | `uarank.admin` | Heal, gamemode, effects and everything else on the player page, edit inventories, broadcasts, maintenance, restart, worlds, whole whitelist, performance, nicks, see IP addresses and `/admin ranks` |
+| Moderator | `uarank.moderator` | Ban (also by address) and unban, punishment templates, staff mode, look into inventories and their backups, lock and clear the chat, read the audit log, add to the whitelist, move players in a network |
+| Admin | `uarank.admin` | Heal, gamemode, effects and everything else on the player page, edit inventories, restore backups, broadcasts, maintenance, restart, worlds, whole whitelist, performance, nicks, see IP addresses and `/admin ranks` |
 | Owner | `uarank.owner` | Settings, `/admin reload` and `/admin update`, shut the server down, maintenance and whitelist of the whole network, import punishments |
 
 Every permission of each rank is listed [below](#every-permission-of-each-rank).
@@ -204,6 +204,9 @@ universaladmin.chat.bypass
 universaladmin.nick.see
 universaladmin.players.inventory.view
 universaladmin.players.enderchest.view
+universaladmin.backups.view
+universaladmin.backups.create
+universaladmin.backups.teleport
 universaladmin.audit.view
 universaladmin.whitelist.view
 universaladmin.whitelist.add
@@ -241,6 +244,8 @@ universaladmin.players.collision
 universaladmin.players.gamemode
 universaladmin.players.inventory.edit
 universaladmin.players.enderchest.edit
+universaladmin.backups.restore
+universaladmin.backups.take
 universaladmin.server.view
 universaladmin.server.broadcast
 universaladmin.server.maintenance

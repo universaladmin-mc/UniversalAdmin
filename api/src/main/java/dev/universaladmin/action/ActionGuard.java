@@ -48,6 +48,7 @@ public interface ActionGuard {
      * @param context who wants to undo it
      * @param action  the action that undoes it
      * @param issuer  whose doing it was
+     * @since 2.3
      */
     default Optional<ValidationError> checkUndo(ActionContext context, ActionId action, ActionTarget issuer) {
         return Optional.empty();

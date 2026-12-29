@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.backups.gui;
 
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.EmptySlotPlaceholder;
 import dev.universaladmin.gui.GuiActions;
@@ -153,10 +154,14 @@ final class BackupDetailPage extends AbstractGuiPage {
         RestoreDialog restore = new RestoreDialog(ctx, loaded, this);
         view.place(PARTS_SLOT, new GuiButton(GuiItem.of(Material.CHEST, text("backups.gui.detail.parts"),
                 List.of(text("backups.gui.detail.parts-hint"))), BackupsPermissions.RESTORE,
-                click -> click.open(new BackupPartsPage(ctx, loaded))), viewer);
+                click -> click.open(new BackupPartsPage(ctx, loaded))).against(BackupActionIds.RESTORE, player()), viewer);
         view.place(RESTORE_SLOT, new GuiButton(GuiItem.of(Material.LIME_CONCRETE, text("backups.gui.detail.restore"),
                 restore.lines(RestoreScope.EVERYTHING)), BackupsPermissions.RESTORE,
-                click -> restore.confirm(click.viewer(), RestoreScope.EVERYTHING, false)), viewer);
+                click -> restore.confirm(click.viewer(), RestoreScope.EVERYTHING, false)).against(BackupActionIds.RESTORE, player()), viewer);
+    }
+
+    private ActionTarget player() {
+        return ActionTarget.player(backup.playerId(), backup.playerName());
     }
 
     private GuiButton tab() {
@@ -191,7 +196,9 @@ final class BackupDetailPage extends AbstractGuiPage {
             }
             return;
         }
-        if (!viewer.hasPermission(BackupsPermissions.TAKE.value())) {
+        // Not greyed out like a button: the page is there to show the item.
+        if (!viewer.hasPermission(BackupsPermissions.TAKE.value())
+                || ctx.actionExecutor().objection(GuiActions.contextFor(viewer), BackupActionIds.TAKE_ITEM, player()).isPresent()) {
             view.place(slot, new GuiItem(stored));
             return;
         }

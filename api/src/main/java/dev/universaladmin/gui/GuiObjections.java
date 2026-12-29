@@ -15,7 +15,7 @@ import org.bukkit.entity.Player;
  * the reason - see {@link GuiButton#against}. Only for showing: the action
  * asks again.
  *
- * @since 2.1
+ * @since 2.3
  */
 public interface GuiObjections {
 

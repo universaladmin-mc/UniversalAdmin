@@ -29,7 +29,7 @@ import org.mockito.MockedStatic;
 class RankRightsTest {
 
     /**
-     * Permissions that come with no rank. A permission added after 2.1 goes
+     * Permissions that come with no rank. A permission added after 2.3 goes
      * here and into docs/user/team.md, never into {@link RankRights}: servers
      * update on their own, and nobody is given a right by an update.
      */
@@ -43,7 +43,7 @@ class RankRightsTest {
         for (StaffRank rank : StaffRank.values()) {
             rank.rights().forEach(right -> now.add(rank.name().toLowerCase(Locale.ROOT) + " " + right.value()));
         }
-        try (InputStream file = RankRightsTest.class.getResourceAsStream("/ranks/rights-2.1.txt")) {
+        try (InputStream file = RankRightsTest.class.getResourceAsStream("/ranks/rights-2.3.txt")) {
             assertEquals(new String(file.readAllBytes(), StandardCharsets.UTF_8).lines().toList(), now);
         }
     }

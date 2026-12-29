@@ -6,7 +6,7 @@ import java.util.stream.Stream;
 
 /**
  * What comes with each {@link StaffRank}. Written out, without wildcards, and
- * closed since 2.1: servers install updates on their own, and an update must
+ * closed since 2.3: servers install updates on their own, and an update must
  * not give anybody a right their owner has not given them. A permission added
  * later is therefore never added here - {@code RankRightsTest} keeps both.
  *
@@ -35,6 +35,7 @@ final class RankRights {
             "chat.manage", "chat.bypass",
             "nick.see",
             "players.inventory.view", "players.enderchest.view",
+            "backups.view", "backups.create", "backups.teleport",
             "audit.view",
             "whitelist.view", "whitelist.add",
             "network.send");
@@ -49,6 +50,7 @@ final class RankRights {
             "players.fly.toggle", "players.fly.speed", "players.walk-speed",
             "players.glow", "players.gravity", "players.collision", "players.gamemode",
             "players.inventory.edit", "players.enderchest.edit",
+            "backups.restore", "backups.take",
             "server.view", "server.broadcast", "server.maintenance", "bypass.maintenance", "server.restart",
             "worlds.view", "worlds.view.seed", "worlds.teleport", "worlds.spawn.set", "worlds.time.set", "worlds.weather.set",
             "worlds.difficulty.set", "worlds.border.manage", "worlds.gamerule.manage",

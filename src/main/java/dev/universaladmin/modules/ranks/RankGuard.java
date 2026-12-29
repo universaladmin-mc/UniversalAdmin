@@ -8,6 +8,7 @@ import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.ActorType;
 import dev.universaladmin.action.ValidationError;
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkService;
@@ -115,12 +116,16 @@ public final class RankGuard implements ActionGuard {
         if (player.playerId() != null) {
             return Optional.of(player.playerId());
         }
-        return network.player(player.displayName()).map(NetworkPlayer::id).or(() -> staff.byName(player.displayName()));
+        String name = player.displayName();
+        return name == null ? Optional.empty() : network.player(name).map(NetworkPlayer::id).or(() -> staff.byName(name));
     }
 
     /** Trying to kick somebody must not tell who hides behind a nick. */
     private String nameFor(Actor actor, UUID player, ActionTarget target) {
         Optional<Nicks.Nick> nick = nicks.get().flatMap(known -> known.nick(player));
-        return nick.isPresent() && !actor.hasPermission(Nicks.SEE_REAL_NAME) ? nick.get().name() : target.displayName();
+        if (nick.isPresent() && !actor.hasPermission(Nicks.SEE_REAL_NAME)) {
+            return nick.get().name();
+        }
+        return target.displayName() != null ? target.displayName() : PlayerNames.of(player);
     }
 }

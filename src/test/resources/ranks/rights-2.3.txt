@@ -57,6 +57,9 @@ moderator universaladmin.chat.bypass
 moderator universaladmin.nick.see
 moderator universaladmin.players.inventory.view
 moderator universaladmin.players.enderchest.view
+moderator universaladmin.backups.view
+moderator universaladmin.backups.create
+moderator universaladmin.backups.teleport
 moderator universaladmin.audit.view
 moderator universaladmin.whitelist.view
 moderator universaladmin.whitelist.add
@@ -99,6 +102,9 @@ admin universaladmin.chat.bypass
 admin universaladmin.nick.see
 admin universaladmin.players.inventory.view
 admin universaladmin.players.enderchest.view
+admin universaladmin.backups.view
+admin universaladmin.backups.create
+admin universaladmin.backups.teleport
 admin universaladmin.audit.view
 admin universaladmin.whitelist.view
 admin universaladmin.whitelist.add
@@ -131,6 +137,8 @@ admin universaladmin.players.collision
 admin universaladmin.players.gamemode
 admin universaladmin.players.inventory.edit
 admin universaladmin.players.enderchest.edit
+admin universaladmin.backups.restore
+admin universaladmin.backups.take
 admin universaladmin.server.view
 admin universaladmin.server.broadcast
 admin universaladmin.server.maintenance
@@ -191,6 +199,9 @@ owner universaladmin.chat.bypass
 owner universaladmin.nick.see
 owner universaladmin.players.inventory.view
 owner universaladmin.players.enderchest.view
+owner universaladmin.backups.view
+owner universaladmin.backups.create
+owner universaladmin.backups.teleport
 owner universaladmin.audit.view
 owner universaladmin.whitelist.view
 owner universaladmin.whitelist.add
@@ -223,6 +234,8 @@ owner universaladmin.players.collision
 owner universaladmin.players.gamemode
 owner universaladmin.players.inventory.edit
 owner universaladmin.players.enderchest.edit
+owner universaladmin.backups.restore
+owner universaladmin.backups.take
 owner universaladmin.server.view
 owner universaladmin.server.broadcast
 owner universaladmin.server.maintenance

@@ -68,6 +68,7 @@ class GuardedActionsTest {
     private static final Set<String> NOT_ASKED_ABOUT = Set.of(
             "players.get-profile",      // reads what the menus show anyway
             "reports.create",           // everybody may report anybody
+            "backups.teleport",         // going to where it was taken
             "players.teleport",         // going there; the other kinds are asked, see below
             "players.inventory.edit",   // PlayerItemsPageTest
             "players.enderchest.edit",  // PlayerItemsPageTest

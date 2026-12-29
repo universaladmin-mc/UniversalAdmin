@@ -67,7 +67,7 @@ public record GuiItem(ItemStack itemStack) {
      * This item greyed out: a grey pane with the same name and, instead of
      * the description, {@code reason}. See {@link GuiButton#against}.
      *
-     * @since 2.1
+     * @since 2.3
      */
     public GuiItem unavailable(Component reason) {
         Component name = itemStack.getItemMeta() == null ? null : itemStack.getItemMeta().displayName();

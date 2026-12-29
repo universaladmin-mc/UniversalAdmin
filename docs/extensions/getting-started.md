@@ -250,10 +250,10 @@ context.registerGuard((who, action, player) -> {
   what you need in memory, do not load it here.
 - When your plugin is disabled, the rule is gone, and the permissions alone
   decide again.
-- `ActionGuard#checkUndo` is the same question about whoever issued something,
+- `ActionGuard#checkUndo` (since 2.3) is the same question about whoever issued something,
   asked before their ban, mute, freeze or warning is lifted. It has no
   objection unless you override it.
-- In a menu, `GuiButton#against(action, player)` greys a button out for a viewer
+- In a menu, `GuiButton#against(action, player)` (since 2.3) greys a button out for a viewer
   who would be refused, with your text as the reason.
 - Your own actions are covered if they name the player as their `target`. If
   that is not whom the action is done to, say so with

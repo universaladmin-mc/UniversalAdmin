@@ -70,7 +70,7 @@ public final class GuiButton {
      * This button, as one that leads to {@code action} being done to
      * {@code player}: greyed out for a viewer who would be refused that.
      *
-     * @since 2.1
+     * @since 2.3
      */
     public GuiButton against(ActionId action, ActionTarget player) {
         return asking((objections, viewer) -> objections.against(viewer, action, player));
@@ -80,7 +80,7 @@ public final class GuiButton {
      * This button, as one that undoes with {@code action} what
      * {@code issuer} did: greyed out for a viewer who would be refused that.
      *
-     * @since 2.1
+     * @since 2.3
      */
     public GuiButton undoing(ActionId action, ActionTarget issuer) {
         return asking((objections, viewer) -> objections.undoing(viewer, action, issuer));

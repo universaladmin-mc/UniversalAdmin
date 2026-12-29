@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2.1.0).
+Accepted (2.3.0).
 
 ## Context
 

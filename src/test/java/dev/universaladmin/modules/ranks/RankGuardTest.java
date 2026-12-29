@@ -2,7 +2,9 @@ package dev.universaladmin.modules.ranks;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import dev.universaladmin.action.ActionContext;
@@ -23,8 +25,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.logging.Logger;
+import org.bukkit.Bukkit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 
 /** Who may do something to whom, and whose punishments they may lift. */
 class RankGuardTest {
@@ -206,6 +210,19 @@ class RankGuardTest {
 
         assertEquals(List.of("Notch"), guard.check(player(Set.of()), BAN, owner).orElseThrow().messageArgs());
         assertEquals(List.of("Olivia"), guard.check(player(Set.of("universaladmin.nick.see")), BAN, owner).orElseThrow().messageArgs());
+    }
+
+    /** Actions of extensions may know less about their target than ours do. */
+    @Test
+    void aTargetWithoutANameOrAnIdDoesNotBreakTheGuard() {
+        assertEquals("-", key(guard.check(player(Set.of()), BAN, new ActionTarget(ActionTarget.PLAYER_TYPE, null, null))));
+
+        server.online.put(target, Standing.ADMIN);
+        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class, RETURNS_DEEP_STUBS)) {
+            ValidationError refused = guard.check(player(Set.of()), BAN,
+                    new ActionTarget(ActionTarget.PLAYER_TYPE, target.toString(), null)).orElseThrow();
+            assertEquals(1, refused.messageArgs().size());
+        }
     }
 
     /** Moving somebody through the network names them; the guard has to find out who that is. */
