@@ -59,6 +59,8 @@ run in the background in batches of 500; the server keeps running normally.
   no equivalent - they are counted as "no equivalent"), entries without a
   player or address. AdvancedBan does not record who lifted a punishment,
   so lifted and expired entries both import as no longer in force.
+- **IPv6 addresses** are stored in their short form, whatever form the old
+  plugin used, so an imported IP ban matches at login.
 - **Offline-mode servers:** AdvancedBan with its UUID fetcher switched off
   stores names instead of UUIDs; those entries get the offline-mode UUID.
 

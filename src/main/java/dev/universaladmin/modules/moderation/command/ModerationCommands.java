@@ -9,6 +9,7 @@ import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
+import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.moderation.ModerationFormat;
@@ -121,10 +122,16 @@ public final class ModerationCommands {
                 new Moderate(deps));
     }
 
-    /** Resolves {@code {1}} reasons: everything from {@code fromIndex} on, or the localized "no reason given". */
-    static String reason(CommandInvocation invocation, int fromIndex) {
+    /**
+     * Resolves {@code {1}} reasons: everything from {@code fromIndex} on, or
+     * "no reason given" - in the server's language, as it is stored and read
+     * by the player and every other staff member.
+     */
+    static String reason(CommandInvocation invocation, MessageService messages, int fromIndex) {
         String joined = invocation.joinArgs(fromIndex).trim();
-        return joined.isEmpty() ? invocation.messages().get(MessageKey.of("moderation.enforcement.no-reason")) : joined;
+        return joined.isEmpty()
+                ? LocaleScope.call(null, () -> messages.get(MessageKey.of("moderation.enforcement.no-reason")))
+                : joined;
     }
 
     /** The kinds of punishment a {@link Punish} command can issue. */
@@ -209,7 +216,7 @@ public final class ModerationCommands {
                     return;
                 }
 
-                String reason = reason(invocation, reasonIndex);
+                String reason = reason(invocation, deps.messages(), reasonIndex);
                 PlayerRef player = target;
                 UUID id = player.id();
                 switch (kind) {
@@ -233,8 +240,8 @@ public final class ModerationCommands {
                 return Arguments.visiblePlayerNames(invocation.sender());
             }
             if (invocation.argCount() == 2 && kind.acceptsDuration) {
-                List<String> suggestions = new ArrayList<>(deps.settings()
-                        .get(ModerationSettings.DURATION_PRESETS));
+                List<String> durations = deps.settings().get(ModerationSettings.DURATION_PRESETS);
+                List<String> suggestions = new ArrayList<>(kind.requiresDuration ? ModerationFormat.temporary(durations) : durations);
                 if (!kind.requiresDuration) {
                     suggestions.addAll(deps.settings().get(ModerationSettings.REASON_PRESETS));
                 }
@@ -418,7 +425,7 @@ public final class ModerationCommands {
             }
             invocation.withPlayer(0, player -> {
                 PunishmentService punishments = deps.punishments();
-                var ban = punishments.activeBan(player.id());
+                var ban = punishments.activeBanOfAnyKind(player.id());
                 var mute = punishments.activeMute(player.id());
                 var freeze = punishments.activeFreeze(player.id());
                 var warnings = punishments.history(new PunishmentQuery(player.id(), Set.of(PunishmentType.WARN), true, 500));

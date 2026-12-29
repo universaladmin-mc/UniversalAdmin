@@ -7,8 +7,6 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.concurrent.CompletableFuture;
-import org.bukkit.Bukkit;
-import org.bukkit.World;
 
 public final class SetWorldTimeAction implements Action<SetWorldTimeInput, Void> {
 
@@ -27,17 +25,10 @@ public final class SetWorldTimeAction implements Action<SetWorldTimeInput, Void>
 
     @Override
     public CompletableFuture<ActionResult<Void>> execute(ActionContext context, SetWorldTimeInput input) {
-        CompletableFuture<ActionResult<Void>> future = new CompletableFuture<>();
-        scheduler.runOnMainThread(() -> {
-            World world = Bukkit.getWorld(input.worldName());
-            if (world == null) {
-                future.complete(WorldActionSupport.worldNotFound());
-                return;
-            }
+        return WorldActionSupport.change(scheduler, input.worldName(), world -> {
             world.setTime(input.ticks());
-            future.complete(ActionResult.success(null, MessageKey.of("worlds.result.time-set"),
-                    world.getName(), WorldActionSupport.clock(world.getTime()), Long.toString(world.getTime())));
+            return ActionResult.success(null, MessageKey.of("worlds.result.time-set"),
+                    world.getName(), WorldActionSupport.clock(world.getTime()), Long.toString(world.getTime()));
         });
-        return future;
     }
 }

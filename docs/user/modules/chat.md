@@ -26,10 +26,13 @@ Muted staff can still use staff chat.
 | `/admin chat status` | Current lock and slow-mode state |
 
 The same is available in `/admin` → **Chat** (left-click cycles slow-mode
-presets, right-click sets a custom value). Everyone is told when the chat is
-locked, unlocked, slowed or cleared - and by whom. All of it is audited.
+presets, right-click sets a custom value). Everyone is told in their own
+language when the chat is locked, unlocked, slowed or cleared - and by whom.
+All of it is audited.
 
-Lock and slow mode are deliberately not saved - a restart lifts them.
+Both also cover `/me`, and leaving and joining again does not shorten the
+slow-mode wait. Lock and slow mode are deliberately not saved - a restart
+lifts them.
 
 ## Settings
 

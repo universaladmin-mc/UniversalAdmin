@@ -125,6 +125,57 @@ class ModuleManagerTest {
         assertTrue(ok.calls().contains("ok:enable"));
     }
 
+    /** An extension built against another API version fails with an Error, not an Exception. */
+    @Test
+    void aModuleThatDoesNotFitTheApiIsIsolatedFromOthers() {
+        ModuleRegistry registry = new ModuleRegistry();
+        ModuleManager manager = managerWithRegistry(registry);
+        List<String> events = new ArrayList<>();
+        Module onLoad = failingWith("on-load", true, events);
+        Module onEnable = failingWith("on-enable", false, events);
+        Module late = failingWith("late", true, events);
+        RecordingModule ok = new RecordingModule("ok");
+        manager.register(onLoad);
+        manager.register(onEnable);
+        manager.register(ok);
+
+        manager.loadAll();
+        manager.enableAll();
+
+        assertEquals(ModuleState.FAILED, registry.state(onLoad.descriptor().id()));
+        assertEquals(ModuleState.FAILED, registry.state(onEnable.descriptor().id()));
+        assertEquals(ModuleState.ENABLED, registry.state(ok.descriptor().id()));
+        assertEquals(ModuleState.FAILED, manager.loadAndEnable(late, () -> { }));
+        assertEquals(List.of("on-load released", "on-enable released", "late released"), events);
+    }
+
+    private static Module failingWith(String name, boolean onLoad, List<String> events) {
+        ModuleDescriptor descriptor = ModuleDescriptor.builder(ModuleId.of("test", name), name).build();
+        return new Module() {
+            @Override
+            public ModuleDescriptor descriptor() {
+                return descriptor;
+            }
+
+            @Override
+            public void onLoad(ModuleContext context) {
+                if (onLoad) {
+                    fail(context);
+                }
+            }
+
+            @Override
+            public void onEnable(ModuleContext context) {
+                fail(context);
+            }
+
+            private void fail(ModuleContext context) {
+                context.resources().closeable(() -> events.add(name + " released"));
+                throw new NoSuchMethodError("dev.universaladmin.SomethingRemoved");
+            }
+        };
+    }
+
     @Test
     void disableReleasesResourcesEvenWhenOnDisableThrows() {
         ModuleRegistry registry = new ModuleRegistry();

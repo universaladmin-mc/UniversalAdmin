@@ -1,5 +1,6 @@
 package dev.universaladmin.localization;
 
+import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 
@@ -16,21 +17,60 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
  * needs this class.
  *
  * <p><b>Caution with untrusted input:</b> this renders whatever string it's
- * given as MiniMessage markup. Message *templates* are trusted (they ship in
- * {@code lang/*.yml}), but a parameter substituted into a template - e.g. a
- * player's name - is not. A player named {@code <bold>Steve} could inject
- * formatting into a message that echoes their name back. None of the
- * built-in messages do this today; if a future message needs to safely
- * interpolate untrusted text, prefer MiniMessage's own placeholder resolvers
- * ({@code TagResolver}/{@code Placeholder.unparsed}) over string
- * substitution before rendering.
+ * given as MiniMessage markup. Hand player-written text to
+ * {@link MessageService#get} as an argument - it is escaped there (ADR 0012) -
+ * and never put it into the string yourself.
  */
 public final class ComponentMessages {
+
+    private static final char SECTION = '\u00a7';
+    private static final Pattern HEX = Pattern.compile("(?i)\u00a7x((?:\u00a7[0-9a-f]){6})");
+    private static final Pattern CODE = Pattern.compile("(?i)\u00a7([0-9a-fk-or])");
 
     private ComponentMessages() {
     }
 
+    /**
+     * Also accepts the old {@code \u00a7c} colour codes, which MiniMessage
+     * refuses with an exception: a server owner who puts one into a text must
+     * get a coloured text, not a kick message that never kicks.
+     */
     public static Component render(String resolvedText) {
-        return MiniMessage.miniMessage().deserialize(resolvedText);
+        return MiniMessage.miniMessage().deserialize(
+                resolvedText.indexOf(SECTION) < 0 ? resolvedText : withoutLegacyCodes(resolvedText));
+    }
+
+    private static String withoutLegacyCodes(String text) {
+        String hexDone = HEX.matcher(text).replaceAll(match ->
+                "<reset><#" + match.group(1).replace(String.valueOf(SECTION), "") + ">");
+        return CODE.matcher(hexDone).replaceAll(match -> tag(match.group(1).charAt(0))).replace(String.valueOf(SECTION), "");
+    }
+
+    /** A colour also ends bold, italic, ... - as it does in the old format. */
+    private static String tag(char code) {
+        return switch (Character.toLowerCase(code)) {
+            case '0' -> "<reset><black>";
+            case '1' -> "<reset><dark_blue>";
+            case '2' -> "<reset><dark_green>";
+            case '3' -> "<reset><dark_aqua>";
+            case '4' -> "<reset><dark_red>";
+            case '5' -> "<reset><dark_purple>";
+            case '6' -> "<reset><gold>";
+            case '7' -> "<reset><gray>";
+            case '8' -> "<reset><dark_gray>";
+            case '9' -> "<reset><blue>";
+            case 'a' -> "<reset><green>";
+            case 'b' -> "<reset><aqua>";
+            case 'c' -> "<reset><red>";
+            case 'd' -> "<reset><light_purple>";
+            case 'e' -> "<reset><yellow>";
+            case 'f' -> "<reset><white>";
+            case 'k' -> "<obfuscated>";
+            case 'l' -> "<bold>";
+            case 'm' -> "<strikethrough>";
+            case 'n' -> "<underlined>";
+            case 'o' -> "<italic>";
+            default -> "<reset>";
+        };
     }
 }

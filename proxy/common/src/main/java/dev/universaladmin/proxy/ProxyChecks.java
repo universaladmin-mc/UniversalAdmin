@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 import javax.sql.DataSource;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 
 /**
  * What UniversalAdmin checks at a proxy - the same for Velocity and
@@ -76,7 +75,7 @@ public final class ProxyChecks {
     public ProxyChecks(ProxySettings settings, ProxyLog log) {
         this.settings = settings;
         this.log = log;
-        this.screen = new BanScreen(settings.bannedPermanent(), settings.bannedTemporary(), settings.noReason(), settings.datePattern());
+        this.screen = new BanScreen(settings.bannedPermanent(), settings.bannedTemporary(), settings.noReason(), settings.datePattern(), log);
     }
 
     /** Connects to the database and switches on the configured checks - or says in the log why not. */
@@ -194,7 +193,7 @@ public final class ProxyChecks {
             }
             if (state.enabled() && !state.allows(playerName)) {
                 String message = state.message() == null || state.message().isBlank() ? settings.maintenanceMessage() : state.message();
-                refusals.add(new Refusal(Kind.MAINTENANCE, MiniMessage.miniMessage().deserialize(message), BYPASS_MAINTENANCE));
+                refusals.add(new Refusal(Kind.MAINTENANCE, ProxyText.render(message), BYPASS_MAINTENANCE));
             }
         }
         WhitelistLookup whitelistLookup = whitelist;
@@ -205,7 +204,7 @@ public final class ProxyChecks {
                         + " - letting players in, the servers check again on join.");
             }
             if (on && !whitelistLookup.listed(playerId, nowMillis)) {
-                refusals.add(new Refusal(Kind.NOT_WHITELISTED, MiniMessage.miniMessage().deserialize(settings.notWhitelisted()),
+                refusals.add(new Refusal(Kind.NOT_WHITELISTED, ProxyText.render(settings.notWhitelisted()),
                         BYPASS_NETWORK_WHITELIST));
             }
         }
@@ -233,7 +232,7 @@ public final class ProxyChecks {
                 || !maintenanceLookup.current(System.currentTimeMillis()).enabled()) {
             return Optional.empty();
         }
-        Component description = settings.maintenanceMotd().isBlank() ? null : MiniMessage.miniMessage().deserialize(settings.maintenanceMotd());
+        Component description = settings.maintenanceMotd().isBlank() ? null : ProxyText.render(settings.maintenanceMotd());
         String versionText = settings.maintenanceVersionText().isBlank() ? null : settings.maintenanceVersionText();
         return Optional.of(new PingOverride(description, versionText));
     }
@@ -242,14 +241,14 @@ public final class ProxyChecks {
     public Component status(String title) {
         long now = System.currentTimeMillis();
         String banState = bans == null ? "<red>off <gray>(see the proxy log)"
-                : lastBanError == null ? "<green>active" : "<yellow>active, last error: <white>" + lastBanError;
+                : lastBanError == null ? "<green>active" : "<yellow>active, last error: <white>" + ProxyText.plain(lastBanError);
         String maintenanceState;
         if (maintenance == null) {
             maintenanceState = "<red>off <gray>(see the proxy log)";
         } else {
             boolean on = maintenance.current(now).enabled();
             maintenanceState = maintenance.lastError() != null
-                    ? "<yellow>active, last error: <white>" + maintenance.lastError()
+                    ? "<yellow>active, last error: <white>" + ProxyText.plain(maintenance.lastError())
                     : "<green>active <gray>- network maintenance: " + (on ? "<red>on" : "<green>off");
         }
         String whitelistState;
@@ -258,10 +257,10 @@ public final class ProxyChecks {
         } else {
             boolean on = whitelist.enabled(now);
             whitelistState = whitelist.lastError() != null
-                    ? "<yellow>active, last error: <white>" + whitelist.lastError()
+                    ? "<yellow>active, last error: <white>" + ProxyText.plain(whitelist.lastError())
                     : "<green>active <gray>- network whitelist: " + (on ? "<red>on" : "<green>off");
         }
-        return MiniMessage.miniMessage().deserialize(title
+        return ProxyText.render(title
                 + "\n<gray>Ban check: " + banState
                 + "\n<gray>Maintenance check: " + maintenanceState
                 + "\n<gray>Network whitelist check: " + whitelistState
@@ -284,6 +283,7 @@ public final class ProxyChecks {
 
     private static boolean rateLimited(AtomicLong last) {
         long nowMillis = System.currentTimeMillis();
-        return nowMillis - last.getAndSet(nowMillis) > WARNING_INTERVAL_MILLIS;
+        long previous = last.get();
+        return nowMillis - previous > WARNING_INTERVAL_MILLIS && last.compareAndSet(previous, nowMillis);
     }
 }

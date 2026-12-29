@@ -301,13 +301,14 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
         return Transactions.run(dataSource, scheduler, connection -> {
             List<Punishment> candidates = new ArrayList<>();
             String selectSql = "SELECT * FROM punishments WHERE target_id = ? AND type IN (" + placeholders(types.size())
-                    + ") AND active = TRUE";
+                    + ") AND active = TRUE AND (expires_at IS NULL OR expires_at > ?)";
             try (PreparedStatement select = connection.prepareStatement(selectSql)) {
                 int index = 1;
                 select.setString(index++, targetId.toString());
                 for (PunishmentType type : types) {
                     select.setString(index++, type.name());
                 }
+                select.setLong(index, revokedAt.toEpochMilli());
                 try (ResultSet resultSet = select.executeQuery()) {
                     while (resultSet.next()) {
                         candidates.add(map(resultSet));

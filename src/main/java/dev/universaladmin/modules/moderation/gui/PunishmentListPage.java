@@ -10,6 +10,7 @@ import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentQuery;
 import dev.universaladmin.modules.moderation.PunishmentType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -102,9 +103,10 @@ public final class PunishmentListPage extends AbstractListGuiPage<Punishment> {
     @Override
     protected GuiItem render(Punishment punishment) {
         Material material = materialFor(punishment.type());
+        boolean inForce = punishment.isActiveAt(Instant.now());
         Component name = Component.text(
                 ModerationFormat.typeName(punishment, messages) + " - " + punishment.targetLastKnownName(),
-                punishment.active() ? NamedTextColor.RED : NamedTextColor.GRAY);
+                inForce ? NamedTextColor.RED : NamedTextColor.GRAY);
         String reason = punishment.reason() == null || punishment.reason().isBlank()
                 ? messages.get(MessageKey.of("common.none"))
                 : punishment.reason();
@@ -113,7 +115,7 @@ public final class PunishmentListPage extends AbstractListGuiPage<Punishment> {
                 text("moderation.gui.list.field-by", punishment.actorName()),
                 text("moderation.gui.list.field-created", ModerationFormat.instant(punishment.createdAt(), ctx.settings())),
                 text("moderation.gui.list.field-expires", ModerationFormat.expiry(punishment.expiresAt(), ctx.settings(), messages)),
-                punishment.active() ? text("moderation.gui.list.status-active") : text("moderation.gui.list.status-inactive"));
+                inForce ? text("moderation.gui.list.status-active") : text("moderation.gui.list.status-inactive"));
         return GuiItem.of(material, name, lore);
     }
 

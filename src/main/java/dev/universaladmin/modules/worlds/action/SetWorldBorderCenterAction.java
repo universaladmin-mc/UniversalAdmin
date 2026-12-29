@@ -5,10 +5,9 @@ import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.modules.worlds.WorldFormat;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.concurrent.CompletableFuture;
-import org.bukkit.Bukkit;
-import org.bukkit.World;
 
 public final class SetWorldBorderCenterAction implements Action<SetWorldBorderCenterInput, Void> {
 
@@ -27,17 +26,10 @@ public final class SetWorldBorderCenterAction implements Action<SetWorldBorderCe
 
     @Override
     public CompletableFuture<ActionResult<Void>> execute(ActionContext context, SetWorldBorderCenterInput input) {
-        CompletableFuture<ActionResult<Void>> future = new CompletableFuture<>();
-        scheduler.runOnMainThread(() -> {
-            World world = Bukkit.getWorld(input.worldName());
-            if (world == null) {
-                future.complete(WorldActionSupport.worldNotFound());
-                return;
-            }
+        return WorldActionSupport.change(scheduler, input.worldName(), world -> {
             world.getWorldBorder().setCenter(input.x(), input.z());
-            future.complete(ActionResult.success(null, MessageKey.of("worlds.result.border-center"),
-                    world.getName(), WorldActionSupport.number(input.x()), WorldActionSupport.number(input.z())));
+            return ActionResult.success(null, MessageKey.of("worlds.result.border-center"),
+                    world.getName(), WorldFormat.number(input.x()), WorldFormat.number(input.z()));
         });
-        return future;
     }
 }

@@ -51,7 +51,7 @@ public final class SettingsCommand extends BaseAdminCommand {
             case "list" -> list(invocation, invocation.arg(1).orElse(null));
             case "get" -> withDefinition(invocation, definition -> invocation.reply("commands.settings.value",
                     definition.key().configPath(), ctx.settings().display(definition), formatDefault(definition),
-                    definition.description()));
+                    SettingsGuiContext.description(invocation.messages(), definition)));
             case "set" -> {
                 if (invocation.argCount() < 3) {
                     invocation.usage(this);
@@ -81,7 +81,7 @@ public final class SettingsCommand extends BaseAdminCommand {
             invocation.reply("commands.settings.unknown-section", section);
             return;
         }
-        invocation.line("commands.settings.section-header", section, definitions.size());
+        invocation.line("commands.settings.section-header", section, Integer.toString(definitions.size()));
         for (SettingDefinition<?> definition : definitions) {
             invocation.line(definition.requiresRestart() ? "commands.settings.entry-restart" : "commands.settings.entry",
                     definition.key().configPath(), ctx.settings().display(definition));

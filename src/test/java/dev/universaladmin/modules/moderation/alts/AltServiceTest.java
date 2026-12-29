@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import dev.universaladmin.modules.moderation.ModerationSettings;
 import dev.universaladmin.modules.moderation.Punishment;
+import dev.universaladmin.modules.moderation.PunishmentQuery;
 import dev.universaladmin.modules.moderation.PunishmentRepository;
 import dev.universaladmin.modules.moderation.PunishmentService;
 import dev.universaladmin.modules.moderation.PunishmentType;
@@ -27,7 +28,6 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
@@ -89,10 +89,13 @@ class AltServiceTest {
         values.put(ModerationSettings.ALTS_ENABLED, true);
         values.put(ModerationSettings.ALTS_RETENTION, Duration.ofDays(90));
         PunishmentRepository punishments = mock(PunishmentRepository.class);
-        when(punishments.findActiveBan(any(UUID.class), any(Instant.class))).thenAnswer(invocation -> CompletableFuture.completedFuture(
-                STEVE.equals(invocation.getArgument(0))
-                        ? Optional.of(Punishment.issue(PunishmentType.BAN, STEVE, "Steve", null, null, "Mod", "cheating", null))
-                        : Optional.empty()));
+        // Banned by address: as banned as any other.
+        when(punishments.findByQuery(any(PunishmentQuery.class))).thenAnswer(invocation -> {
+            PunishmentQuery query = invocation.getArgument(0);
+            return CompletableFuture.completedFuture(STEVE.equals(query.targetId()) && query.types().contains(PunishmentType.IP_BAN)
+                    ? List.of(Punishment.issue(PunishmentType.IP_BAN, STEVE, "Steve", "198.51.100.99", null, "Mod", "cheating", null))
+                    : List.of());
+        });
         service = new AltService(repository, new PunishmentService(punishments), new MapSettings(values));
     }
 

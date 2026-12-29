@@ -46,7 +46,8 @@ public interface MaintenanceService {
      * Enables maintenance for {@code scope}. With {@code kickNonBypass}, every
      * player online who may not stay is removed: to the proxy's fallback
      * server for this server's maintenance, from the whole network for the
-     * network's (on every server).
+     * network's (on every server). A {@code null} reason or message keeps the
+     * one of the last time, a blank one removes it.
      */
     CompletableFuture<MaintenanceState> enable(
             MaintenanceScope scope, String reason, String message, boolean kickNonBypass, Actor actor);

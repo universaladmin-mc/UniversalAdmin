@@ -108,10 +108,12 @@ public final class ServerCommands {
             invocation.line("commands.server.status.version", snapshot.pluginVersion(), snapshot.paperVersion(),
                     snapshot.minecraftVersion(), snapshot.javaVersion());
             invocation.line("commands.server.status.uptime", DurationParser.format(snapshot.uptime()));
-            invocation.line("commands.server.status.players", snapshot.onlinePlayers(), snapshot.maxPlayers());
-            invocation.line("commands.server.status.memory", snapshot.usedMemoryBytes() / MEGABYTE, snapshot.maxMemoryBytes() / MEGABYTE);
+            invocation.line("commands.server.status.players", Integer.toString(snapshot.onlinePlayers()),
+                    Integer.toString(snapshot.maxPlayers()));
+            invocation.line("commands.server.status.memory", Long.toString(snapshot.usedMemoryBytes() / MEGABYTE),
+                    Long.toString(snapshot.maxMemoryBytes() / MEGABYTE));
             invocation.line("commands.server.status.cpu", snapshot.availableProcessors(),
-                    snapshot.cpuLoadPercent().isPresent() ? "%.1f%%".formatted(snapshot.cpuLoadPercent().getAsDouble()) : "n/a");
+                    snapshot.cpuLoadPercent().isPresent() ? String.format(Locale.ROOT, "%.1f%%", snapshot.cpuLoadPercent().getAsDouble()) : "n/a");
             invocation.line("commands.server.status.worlds", snapshot.worldCount());
             invocation.line("commands.server.status.database", String.valueOf(snapshot.databaseStatus()));
         }
@@ -226,7 +228,11 @@ public final class ServerCommands {
             }
             String name = invocation.args().get(first + 1);
             Set<String> allowed = new LinkedHashSet<>(maintenance.current(scope).allowedPlayers());
-            boolean changed = allow ? allowed.add(name) : allowed.removeIf(existing -> existing.equalsIgnoreCase(name));
+            boolean known = allowed.removeIf(existing -> existing.equalsIgnoreCase(name));
+            if (allow) {
+                allowed.add(name);
+            }
+            boolean changed = known != allow;
             if (!changed) {
                 invocation.reply(allow ? "commands.maintenance.already-allowed" : "commands.maintenance.not-allowed", name);
                 return;

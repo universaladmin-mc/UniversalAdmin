@@ -157,6 +157,45 @@ class ActionExecutorTest {
 
         assertFailure(result, ActionResult.FailureReason.VALIDATION);
         assertFalse(action.wasCalled());
+        assertEquals("command.error.self-target", ((ActionResult.Failure<String>) result).messageKey().value(),
+                "a translated text, not the internal one");
+    }
+
+    /** The action has happened: a description that throws must neither hide that nor make it look like a failure. */
+    @Test
+    void anActionThatCannotDescribeItselfStillSucceedsAndIsAudited() {
+        registry.register(ActionDefinition.builder(new EchoAction())
+                .auditSummary(input -> {
+                    throw new IllegalStateException("summary");
+                })
+                .auditDetails((input, result) -> {
+                    throw new IllegalStateException("details");
+                })
+                .auditArgs(input -> null)
+                .build());
+
+        ActionResult<String> result = executor.<String, String>execute(
+                EchoAction.ID, new ActionContext(trustedPlayer(), Source.COMMAND), "hello").join();
+
+        assertTrue(result instanceof ActionResult.Success<String>, () -> String.valueOf(result));
+        assertEquals(EchoAction.ID.toString(), audit.recorded.getFirst().summary());
+        assertTrue(audit.recorded.getFirst().success());
+    }
+
+    @Test
+    void aValidatorThatThrowsRefusesTheAction() {
+        RecordingAction action = new RecordingAction();
+        registry.register(ActionDefinition.builder(action)
+                .validator((context, input) -> {
+                    throw new IllegalStateException("no database");
+                })
+                .build());
+
+        ActionResult<String> result = executor.<String, String>execute(
+                RecordingAction.ID, new ActionContext(trustedPlayer(), Source.COMMAND), "x").join();
+
+        assertFailure(result, ActionResult.FailureReason.INTERNAL_ERROR);
+        assertFalse(action.wasCalled());
     }
 
     @Test

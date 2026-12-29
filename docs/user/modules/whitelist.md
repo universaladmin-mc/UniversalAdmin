@@ -48,7 +48,8 @@ whitelist.
   by UniversalAdmin" (has a row - click through to see who added them, when,
   why, and any expiration) or "Externally managed" (no row - added outside
   UniversalAdmin; still a real whitelist member, just not one this module
-  annotated).
+  annotated). Players who never joined are listed by the name they were added
+  with.
 - **Search Offline Player** - part of the Add wizard: type a name substring,
   pick from the matches (`Bukkit.getOfflinePlayers()`, capped at
   `whitelist.gui.search-max-results`, default 50 - a plain scan is
@@ -84,6 +85,9 @@ Both paths remove an entry by running the exact same `whitelist.remove`
 in place of an admin) that the GUI's Remove button uses - so an automatic
 expiry produces the same kind of audit entry a manual removal would,
 distinguishable by actor.
+
+If an entry cannot be stored, a player who was not whitelisted before is not
+whitelisted now either - otherwise a temporary access would have no end.
 
 ## Ownership & the expiry sweep
 

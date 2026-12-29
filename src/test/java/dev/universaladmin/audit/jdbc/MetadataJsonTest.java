@@ -2,10 +2,10 @@ package dev.universaladmin.audit.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -56,9 +56,20 @@ class MetadataJsonTest {
     }
 
     @Test
-    void rejectsAnUnsupportedValueType() {
-        Map<String, Object> metadata = Map.of("bad", new Object());
+    void otherValuesAreKeptAsText() {
+        java.util.UUID id = java.util.UUID.randomUUID();
+        Map<String, Object> metadata = Map.of("id", id, "tps", Double.NaN, "limit", Float.POSITIVE_INFINITY,
+                "unit", java.util.concurrent.TimeUnit.DAYS);
 
-        assertThrows(IllegalArgumentException.class, () -> MetadataJson.encode(metadata));
+        assertEquals(Map.of("id", id.toString(), "tps", "NaN", "limit", "Infinity", "unit", "DAYS"),
+                MetadataJson.decode(MetadataJson.encode(metadata)));
+    }
+
+    /** {"tps":NaN} is what older versions stored - the audit page it was on could not be opened any more. */
+    @Test
+    void damagedMetadataIsLeftOut() {
+        for (String json : List.of("{\"tps\":NaN}", "{\"a\":\"b", "{\"a\"", "nonsense", "{\"a\":\"\\u12")) {
+            assertEquals(Map.of(), MetadataJson.decode(json), json);
+        }
     }
 }

@@ -9,6 +9,7 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
@@ -44,11 +45,33 @@ public final class TeleportAdminToWorldSpawnAction implements Action<String, Voi
                 future.complete(ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("worlds.action.actor-offline")));
                 return;
             }
-            admin.teleportAsync(world.getSpawnLocation()).thenAccept(success -> future.complete(Boolean.TRUE.equals(success)
-                    ? ActionResult.success(null, MessageKey.of("worlds.result.teleported-spawn"),
-                            world.getName(), WorldActionSupport.blockCoordinates(world.getSpawnLocation()))
-                    : ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, "Teleport did not complete")));
+            teleport(admin, world, future);
         });
         return future;
+    }
+
+    /** Leaves nobody waiting: a teleport can be refused, fail while the chunk loads, or throw at once. */
+    private static void teleport(Player admin, World world, CompletableFuture<ActionResult<Void>> future) {
+        Location spawn = world.getSpawnLocation();
+        CompletableFuture<Boolean> teleport;
+        try {
+            // Paper refuses to teleport a player somebody is riding on.
+            admin.eject();
+            teleport = admin.teleportAsync(spawn);
+        } catch (RuntimeException e) {
+            future.completeExceptionally(e);
+            return;
+        }
+        teleport.whenComplete((success, error) -> {
+            if (error != null) {
+                future.completeExceptionally(error);
+            } else if (Boolean.TRUE.equals(success)) {
+                future.complete(ActionResult.success(null, MessageKey.of("worlds.result.teleported-spawn"),
+                        world.getName(), WorldActionSupport.blockCoordinates(spawn)));
+            } else {
+                future.complete(ActionResult.failure(
+                        ActionResult.FailureReason.CONFLICT, MessageKey.of("worlds.action.teleport-refused")));
+            }
+        });
     }
 }

@@ -8,15 +8,14 @@ import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.modules.performance.EntityClearFilter;
 import dev.universaladmin.modules.performance.EntityOverviewSnapshot;
 import dev.universaladmin.modules.performance.PerformancePermissions;
 import dev.universaladmin.modules.performance.action.ClearEntitiesAction;
 import dev.universaladmin.modules.performance.action.ClearEntitiesInput;
-import java.util.EnumSet;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 
 /**
@@ -71,16 +70,16 @@ public final class PerformanceEntityOverviewPage extends AbstractGuiPage {
     }
 
     private void promptClearAll(Player viewer) {
-        int preview = ctx.samplingService().previewClearCount(EnumSet.allOf(EntityType.class), null);
+        int preview = ctx.samplingService().previewClearCount(EntityClearFilter.everything(), null);
         if (preview == 0) {
             viewer.sendMessage(text("performance.gui.entities.nothing-to-clear"));
             return;
         }
         ConfirmationDialog.open(viewer, framework, messages, text("performance.gui.entities.clear-all"),
-                List.of(text("performance.gui.entities.clear-all-confirm", preview)),
+                List.of(text("performance.gui.entities.clear-all-confirm", Integer.toString(preview))),
                 ConfirmationDialog.DangerLevel.DANGEROUS,
                 confirmCtx -> PerformanceGuiActions.<ClearEntitiesInput>runAction(ctx, viewer, ClearEntitiesAction.ID,
-                        new ClearEntitiesInput(EnumSet.allOf(EntityType.class), null), () -> this.open(viewer)),
+                        new ClearEntitiesInput(EntityClearFilter.everything(), null), () -> this.open(viewer)),
                 confirmCtx -> this.open(viewer));
     }
 }

@@ -110,13 +110,13 @@ public final class JdbcPlayerProfileRepository implements PlayerProfileRepositor
     @Override
     public CompletableFuture<List<PlayerProfile>> search(PlayerSearchQuery query) {
         return scheduler.supplyAsync(() -> {
-            String sql = "SELECT * FROM player_profiles" + (hasNameFilter(query) ? " WHERE LOWER(last_known_name) LIKE ?" : "")
+            String sql = "SELECT * FROM player_profiles" + (hasNameFilter(query) ? " WHERE LOWER(last_known_name) LIKE ? ESCAPE '!'" : "")
                     + " ORDER BY " + orderBy(query.sort()) + " LIMIT ?";
             try (Connection connection = dataSource.getConnection();
                     PreparedStatement statement = connection.prepareStatement(sql)) {
                 int index = 1;
                 if (hasNameFilter(query)) {
-                    statement.setString(index++, "%" + query.nameContains().toLowerCase(Locale.ROOT) + "%");
+                    statement.setString(index++, "%" + literal(query.nameContains().toLowerCase(Locale.ROOT)) + "%");
                 }
                 statement.setInt(index, query.limit());
                 try (ResultSet resultSet = statement.executeQuery()) {
@@ -130,6 +130,27 @@ public final class JdbcPlayerProfileRepository implements PlayerProfileRepositor
                 throw new PlayerStorageException("Failed to search player profiles", e);
             }
         });
+    }
+
+    @Override
+    public CompletableFuture<Optional<PlayerProfile>> findByName(String name) {
+        return scheduler.supplyAsync(() -> {
+            String sql = "SELECT * FROM player_profiles WHERE LOWER(last_known_name) = ? ORDER BY last_seen DESC LIMIT 1";
+            try (Connection connection = dataSource.getConnection();
+                    PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setString(1, name.toLowerCase(Locale.ROOT));
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    return resultSet.next() ? Optional.of(map(resultSet)) : Optional.empty();
+                }
+            } catch (SQLException e) {
+                throw new PlayerStorageException("Failed to look up the player named " + name, e);
+            }
+        });
+    }
+
+    /** {@code text} for a LIKE pattern with {@code ESCAPE '!'} - an underscore, common in player names, would match any character. */
+    private static String literal(String text) {
+        return text.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     private static boolean hasNameFilter(PlayerSearchQuery query) {

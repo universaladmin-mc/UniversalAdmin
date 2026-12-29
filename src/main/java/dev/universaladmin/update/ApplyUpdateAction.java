@@ -70,7 +70,7 @@ public final class ApplyUpdateAction implements Action<Void, List<UpdateApplyRes
                     Thread.currentThread().interrupt();
                     return ActionResult.<List<UpdateApplyResult>>failure(ActionResult.FailureReason.INTERNAL_ERROR,
                             "Interrupted while updating " + target.name() + ".");
-                } catch (IOException e) {
+                } catch (IOException | RuntimeException e) {
                     // One plugin without a reachable release must not hold back the others.
                     logger.warning(() -> "Could not update " + target.name() + ": " + e.getMessage());
                     results.add(UpdateApplyResult.failed(target.name(), target.currentVersion(), e.getMessage()));

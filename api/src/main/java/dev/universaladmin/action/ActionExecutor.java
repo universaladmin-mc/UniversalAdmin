@@ -3,12 +3,14 @@ package dev.universaladmin.action;
 import dev.universaladmin.audit.AuditEvent;
 import dev.universaladmin.audit.AuditEventType;
 import dev.universaladmin.audit.AuditService;
+import dev.universaladmin.localization.MessageKey;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -40,6 +42,8 @@ public final class ActionExecutor {
      * @since 1.8
      */
     public static final String AUDIT_ARG_PREFIX = "arg.";
+
+    private static final MessageKey SELF_TARGET = MessageKey.of("command.error.self-target");
 
     private final ActionRegistry registry;
     private final AuditService auditService;
@@ -79,7 +83,13 @@ public final class ActionExecutor {
         }
         ActionDefinition<I, R> definition = definitionLookup.get();
 
-        Optional<ActionResult.Failure<R>> preFailure = preValidate(definition, context, input);
+        Optional<ActionResult.Failure<R>> preFailure;
+        try {
+            preFailure = preValidate(definition, context, input);
+        } catch (RuntimeException e) {
+            // A check that cannot answer is not a yes.
+            preFailure = Optional.of(handleException(definition, e));
+        }
         if (preFailure.isPresent()) {
             return finish(definition, context, input, preFailure.get());
         }
@@ -136,7 +146,8 @@ public final class ActionExecutor {
         }
         Optional<ActionTarget> target = definition.targetExtractor().apply(input);
         if (definition.selfTargetPolicy() == SelfTargetPolicy.FORBIDDEN && isSelfTarget(context.actor(), target)) {
-            return Optional.of(failure(ActionResult.FailureReason.VALIDATION, "Cannot target yourself with " + definition.id()));
+            return Optional.of(new ActionResult.Failure<>(ActionResult.FailureReason.VALIDATION,
+                    "Cannot target yourself with " + definition.id(), SELF_TARGET, List.of(), Map.of()));
         }
         Optional<ValidationError> validationError = definition.validator().validate(context, input);
         if (validationError.isPresent()) {
@@ -160,7 +171,14 @@ public final class ActionExecutor {
     /** Common tail for every outcome (pre-validation failure, action success/failure): audit, then publish, then return. */
     private <I, R> CompletableFuture<ActionResult<R>> finish(
             ActionDefinition<I, R> definition, ActionContext context, I input, ActionResult<R> result) {
-        return auditIfEnabled(definition, context, input, result)
+        CompletableFuture<Void> audited;
+        try {
+            audited = auditIfEnabled(definition, context, input, result);
+        } catch (RuntimeException e) {
+            // The action has happened - whoever ran it must not be told it failed.
+            audited = CompletableFuture.failedFuture(e);
+        }
+        return audited
                 .handle((ignored, auditError) -> {
                     if (auditError != null) {
                         logger.log(Level.WARNING, "Failed to record audit event for " + definition.id(), auditError);
@@ -180,8 +198,10 @@ public final class ActionExecutor {
             return CompletableFuture.completedFuture(null);
         }
         AuditEventType type = AuditEventType.of(definition.id().key().namespace(), definition.id().key().name());
-        AuditDetails details = definition.auditDetails().apply(input, result);
-        AuditEvent.Builder entry = AuditEvent.builder(type, context.actor(), context.source(), definition.auditSummary().apply(input))
+        AuditDetails details = described(definition, () -> definition.auditDetails().apply(input, result), AuditDetails.EMPTY);
+        String summary = described(definition, () -> definition.auditSummary().apply(input), definition.id().toString());
+        List<?> args = described(definition, () -> definition.auditArgs().apply(input), List.of());
+        AuditEvent.Builder entry = AuditEvent.builder(type, context.actor(), context.source(), summary)
                 .module(definition.module())
                 .success(success)
                 .reason(details.reason() != null ? details.reason() : defaultReason(result))
@@ -189,10 +209,25 @@ public final class ActionExecutor {
                 .newValue(details.newValue())
                 .world(details.world())
                 .position(details.position())
-                .metadata(withArgs(details.metadata(), definition.auditArgs().apply(input)))
+                .metadata(withArgs(details.metadata(), args))
                 .correlationId(details.correlationId());
-        definition.targetExtractor().apply(input).ifPresent(entry::target);
+        described(definition, () -> definition.targetExtractor().apply(input), Optional.<ActionTarget>empty()).ifPresent(entry::target);
         return auditService.record(entry.build());
+    }
+
+    /**
+     * One part of an audit entry as the action describes it. If that throws
+     * or yields nothing, the entry is written without it - an entry that
+     * lacks its details still says who did what.
+     */
+    private <T> T described(ActionDefinition<?, ?> definition, Supplier<T> part, T fallback) {
+        try {
+            T value = part.get();
+            return value == null ? fallback : value;
+        } catch (RuntimeException e) {
+            logger.log(Level.WARNING, "The audit entry of " + definition.id() + " is incomplete - describing it failed", e);
+            return fallback;
+        }
     }
 
     /** The values for the translated sentence as {@code arg.0}, {@code arg.1}, ... - see {@link ActionDefinition.Builder#auditArgs}. */

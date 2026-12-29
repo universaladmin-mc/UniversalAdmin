@@ -8,11 +8,14 @@ import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.auditlog.gui.AuditTexts;
 import dev.universaladmin.permission.PermissionNode;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 
 /**
  * {@code /admin audit [player] [page]} - the newest audit entries, optionally
@@ -64,13 +67,15 @@ public final class AuditCommand extends BaseAdminCommand {
                 return;
             }
             invocation.line(filter == null ? "commands.audit.header" : "commands.audit.header-actor",
-                    result.page() + 1, Math.max(1, result.totalPages()), result.totalCount(), filter == null ? "" : filter);
+                    Integer.toString(result.page() + 1), Long.toString(Math.max(1, result.totalPages())), Long.toString(result.totalCount()),
+                    filter == null ? "" : filter);
             for (AuditEvent event : result.items()) {
                 invocation.line(event.success() ? "commands.audit.entry" : "commands.audit.entry-failed",
-                        TIME.format(event.timestamp()), event.actor().displayName(), event.type().toString(), event.summary());
+                        TIME.format(event.timestamp()), event.actor().displayName(), event.type().toString(),
+                        MessageService.markup(MiniMessage.miniMessage().serialize(AuditTexts.sentence(invocation.messages(), event))));
             }
             if (result.hasNext()) {
-                invocation.line("commands.audit.more", invocation.label(), filter == null ? "" : filter + " ", result.page() + 2);
+                invocation.line("commands.audit.more", invocation.label(), filter == null ? "" : filter + " ", Integer.toString(result.page() + 2));
             }
         });
     }

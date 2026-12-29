@@ -22,7 +22,7 @@ public final class WorldBorderWarnings {
 
     public static void setSeconds(WorldBorder border, int seconds) {
         if (SET_TICKS != null) {
-            invoke(SET_TICKS, border, seconds * TICKS_PER_SECOND);
+            invoke(SET_TICKS, border, Math.multiplyExact(seconds, TICKS_PER_SECOND));
         } else {
             invoke(SET_SECONDS, border, seconds);
         }
