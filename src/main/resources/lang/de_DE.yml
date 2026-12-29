@@ -708,6 +708,7 @@ server:
       name: "Wartung"
       description: "<gray>Schaltet den Wartungsmodus ein oder aus"
       hint: "<gray>Meist sind es zwei Aufgaben: eine schaltet ein, eine wieder aus."
+      hint-restart: "<gray>Liegt ein Neustart dazwischen, plane das Ausschalten mindestens fünf Minuten danach. Was fällig ist, während der Server startet, fällt aus, und die Wartung bliebe an."
       switch: "Wartung"
       switches:
         "on": "einschalten"
@@ -2892,7 +2893,7 @@ schedule:
       text:
         "1": "<gold>[Tipp]</gold> <gray>Jemand hält sich nicht an die Regeln? Melde ihn mit <white>/report</white>."
         "2": "<gold>[Tipp]</gold> <gray>Seid nett zueinander - jeder war hier mal neu."
-        "3": "<gold>[Tipp]</gold> <gray>Komm auf unseren Discord: <white>discord.gg/beispiel</white>"
+        "3": "<gold>[Tipp]</gold> <gray>Du kommst nicht weiter oder hast einen Fehler gefunden? Frag das Team - wir helfen gern."
     lag:
       name: "Items aufräumen"
       description: "<gray>Jede Stunde, Spieler werden 30 Sekunden vorher gewarnt"

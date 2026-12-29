@@ -1634,7 +1634,7 @@ schedule.suggestion.tips.description	352ac2fa6d17ce05
 schedule.suggestion.tips.name	365fa70706f9e23c
 schedule.suggestion.tips.text.1	af2d9a759f1058fc
 schedule.suggestion.tips.text.2	7383dab0e1937161
-schedule.suggestion.tips.text.3	fbf3f9b6a078e0c4
+schedule.suggestion.tips.text.3	771b2685af22d83e
 schedule.time.on	cfbd421893ca24ab
 schedule.time.today	93dfb435bafe6017
 schedule.time.tomorrow	179b98542d4f2779
@@ -1758,6 +1758,7 @@ server.task.announcement.what.title	5954b8e969952238
 server.task.countdown-cancelled	9bf500a4208dc090
 server.task.maintenance.description	e12e7664e8d40952
 server.task.maintenance.hint	9e9578242f06a1e6
+server.task.maintenance.hint-restart	c732d075731563c8
 server.task.maintenance.kick	8f5ba472c99788d6
 server.task.maintenance.name	17ccfa5b681e3e7b
 server.task.maintenance.off	f3cc372d93b589f7

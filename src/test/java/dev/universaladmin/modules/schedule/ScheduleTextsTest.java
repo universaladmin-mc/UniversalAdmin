@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.schedule;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -11,6 +12,10 @@ import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.schedule.TaskKind;
 import dev.universaladmin.schedule.TaskKindRegistry;
 import dev.universaladmin.schedule.TaskOptions;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -21,12 +26,20 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** The words people read, from the real language files. */
 class ScheduleTextsTest {
 
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
+
+    /** A dot in the middle of a word. */
+    private static final Pattern ADDRESS = Pattern.compile("[\\w-]\\.[a-z]{2}");
 
     private static final Logger LOGGER = Logger.getLogger("schedule-texts-test");
 
@@ -52,6 +65,20 @@ class ScheduleTextsTest {
         assertPlan("Mon, Wed and Fri at 04:00", "Mo, Mi und Fr um 04:00",
                 new SchedulePlan.Weekly(EnumSet.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), times("04:00")));
         assertPlan("every day at 04:00", "jeden Tag um 04:00", new SchedulePlan.Weekly(EnumSet.allOf(DayOfWeek.class), times("04:00")));
+    }
+
+    /** Most people create a ready-made task as it is - an invite to somebody else's Discord would go to every player. */
+    @ParameterizedTest
+    @ValueSource(strings = {"en_US", "de_DE"})
+    void readyMadeTextsNameNoAddress(String locale) throws IOException {
+        ConfigurationSection suggestions;
+        try (InputStream file = getClass().getResourceAsStream("/lang/" + locale + ".yml")) {
+            suggestions = YamlConfiguration.loadConfiguration(new InputStreamReader(file, StandardCharsets.UTF_8))
+                    .getConfigurationSection("schedule.suggestion");
+        }
+        List<String> written = suggestions.getKeys(true).stream().filter(suggestions::isString).map(suggestions::getString).toList();
+        assertTrue(written.size() >= 9, written::toString);
+        assertEquals(List.of(), written.stream().filter(text -> ADDRESS.matcher(text).find()).toList());
     }
 
     @Test

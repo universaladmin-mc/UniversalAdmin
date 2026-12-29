@@ -70,6 +70,9 @@ one that exists twice in autumn runs once.
 **Runs are not made up for.** If the server was off at 04:00, the restart of
 that night is simply left out. A task planned **once** still runs when the
 server comes back within five minutes; after that it is marked as missed.
+This also goes for switching maintenance off: if the server restarts during
+the maintenance, plan it at least five minutes after the restart, or the
+server stays closed until the next time.
 Restart and stop are never made up for, and none is due in the first five
 minutes after a start: a server that comes back at 03:59 does not go down
 again at 04:00. Planning a single restart within those five minutes is

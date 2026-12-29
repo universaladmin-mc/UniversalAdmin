@@ -35,6 +35,7 @@ public final class MaintenanceTask extends CoreTaskKind {
     @Override
     public void form(GuiForm.Builder form, TaskOptions values) {
         form.message(text("server.task.maintenance.hint"))
+                .message(text("server.task.maintenance.hint-restart"))
                 .choice(SWITCH, text("server.task.maintenance.switch"),
                         choices("server.task.maintenance.switches", "on", OFF), values.text(SWITCH))
                 .toggle(KICK, text("server.task.maintenance.kick"), values.flag(KICK))

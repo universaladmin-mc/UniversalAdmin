@@ -711,6 +711,7 @@ server:
       name: "Maintenance"
       description: "<gray>Switches maintenance mode on or off"
       hint: "<gray>Usually two tasks: one switches it on, one off again."
+      hint-restart: "<gray>With a restart in between, plan \"off\" at least five minutes after it. What is due while the server is starting is left out, and maintenance would stay on."
       switch: "Maintenance"
       switches:
         "on": "switch on"
@@ -2895,7 +2896,7 @@ schedule:
       text:
         "1": "<gold>[Tip]</gold> <gray>Is someone breaking the rules? Tell us with <white>/report</white>."
         "2": "<gold>[Tip]</gold> <gray>Be kind to each other - everyone was new here once."
-        "3": "<gold>[Tip]</gold> <gray>Join our Discord: <white>discord.gg/example</white>"
+        "3": "<gold>[Tip]</gold> <gray>Stuck, or found a bug? Ask the team - we are happy to help."
     lag:
       name: "Remove dropped items"
       description: "<gray>Every hour, players are warned 30 seconds before"

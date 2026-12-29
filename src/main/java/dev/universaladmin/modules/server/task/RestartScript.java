@@ -34,7 +34,8 @@ public final class RestartScript {
 
     public boolean exists() {
         try {
-            return Files.isRegularFile(folder.resolve(script));
+            // Like Paper: what follows the first space are arguments.
+            return Files.isRegularFile(folder.resolve(script.split(" ", 2)[0]));
         } catch (InvalidPathException e) {
             return false;
         }
