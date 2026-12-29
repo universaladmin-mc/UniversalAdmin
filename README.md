@@ -108,6 +108,7 @@ That's it - the database (SQLite) is created automatically.
 | `/admin backups <player>` · `/admin restore <player> death` | Give lost items back |
 | `/heal` · `/feed` · `/fly` · `/gm <mode>` `[player]` | Quick actions |
 | `/admin maintenance on\|off` · `/broadcast <message>` | Server |
+| `/admin schedule` | What the server does on its own, and when |
 | `/lag` · `/admin entities` | Performance |
 | `/admin audit [player]` | What happened? |
 | `/admin help` | Everything you may use |
