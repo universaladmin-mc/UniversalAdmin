@@ -12,7 +12,7 @@ Wildcards work as usual - `universaladmin.*` grants everything,
 
 ## Role templates
 
-In the game, `/admin` → **Team & rights** says whether a permission plugin is
+In the game, `/admin` → **Staff & rights** says whether a permission plugin is
 installed and what the usual roles may do, and puts the command for a role
 into the chat (needs `universaladmin.settings.manage`).
 

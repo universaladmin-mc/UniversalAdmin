@@ -100,7 +100,7 @@ public final class AuditLogListPage extends AbstractGuiPage {
         AuditValues.change(messages, event).ifPresent(change -> lore.addAll(wrapped("audit.gui.change", change)));
         lore.add(text("audit.gui.when", Dates.dateTime(messages, event.timestamp()),
                 MessageService.markup(messages.get(MessageKey.of("audit.gui.source." + event.source().name().toLowerCase(Locale.ROOT))))));
-        Object server = event.metadata().get("server");
+        Object server = event.metadata().get(AuditLogDetailPage.SERVER);
         if (server != null) {
             lore.add(text("audit.gui.on-server", server.toString()));
         }

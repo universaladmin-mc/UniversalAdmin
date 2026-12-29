@@ -19,8 +19,8 @@ permission-checked, audited wrapper around a `World`/`WorldBorder` call.
 
 One tile per currently **loaded** world (`Bukkit.getWorlds()` - never a
 file-system scan, deliberately no world file manipulation in the core),
-showing Name, Environment, Players, Loaded Chunks, Entities, Difficulty,
-Time, and Weather. Click a tile to open its profile. More worlds than fit in
+showing its name, environment, players, loaded chunks, entities, difficulty,
+time and weather. Click a tile to open its profile. More worlds than fit in
 one window get pages.
 
 ## World Profile
@@ -28,9 +28,9 @@ one window get pages.
 Three rows. **World** only tells: name, environment, players, chunks,
 entities and where the spawn is. **Settings** shows what each one is now, and
 a click changes it: time, weather, difficulty, world border, game rules and
-the spawn. **Actions** takes you to the spawn. The Nether and the End have no
-day and no weather, so those two are grey there. **Seed is shown only if the viewer holds
-`universaladmin.worlds.view.seed`** - a separate permission from
+the spawn. **Go there** takes you to the spawn. The Nether and the End have no
+day and no weather, so those two are grey there. **Seed is shown only if the
+viewer holds `universaladmin.worlds.view.seed`** - a separate permission from
 `.view`, and the seed is never even attached to the read snapshot when the
 viewer lacks it (the same "don't even attach it" pattern
 `GetPlayerIpAddressAction` uses for a player's IP address), not just hidden

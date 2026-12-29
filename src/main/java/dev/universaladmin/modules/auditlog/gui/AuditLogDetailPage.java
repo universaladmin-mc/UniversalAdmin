@@ -36,6 +36,8 @@ import org.bukkit.entity.Player;
 public final class AuditLogDetailPage extends AbstractGuiPage {
 
     public static final GuiPageId ID = GuiPageId.core("audit-log.detail");
+    /** Under what an entry stores the server it happened on, in a network. */
+    static final String SERVER = "server";
 
     private final AuditLogGuiContext ctx;
     private final AuditEvent event;
@@ -80,9 +82,13 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
             entry.add(GuiButton.display(person(event.target().playerId(), Material.TARGET, "audit.gui.field.target",
                     name == null ? event.target().id() : name)));
         }
-        entry.add(GuiButton.display(GuiItem.of(Material.CLOCK, text("audit.gui.field.time", Dates.dateTime(messages, event.timestamp())),
-                List.of(text("audit.gui.field.source", messages.get(
-                        MessageKey.of("audit.gui.source." + event.source().name().toLowerCase(Locale.ROOT))))))));
+        List<Component> how = new ArrayList<>(List.of(text("audit.gui.field.source",
+                messages.get(MessageKey.of("audit.gui.source." + event.source().name().toLowerCase(Locale.ROOT))))));
+        Object server = event.metadata().get(SERVER);
+        if (server != null) {
+            how.add(text("audit.gui.on-server", server.toString()));
+        }
+        entry.add(GuiButton.display(GuiItem.of(Material.CLOCK, text("audit.gui.field.time", Dates.dateTime(messages, event.timestamp())), how)));
         entry.add(GuiButton.display(GuiItem.of(event.success() ? Material.LIME_DYE : Material.RED_DYE,
                 text(event.success() ? "audit.gui.result.success" : "audit.gui.result.failure"))));
         return entry;
@@ -102,10 +108,10 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
         if (event.world() != null || event.position() != null) {
             details.add(fact(Material.MAP, "audit.gui.field.location", place()));
         }
-        if (event.metadata().keySet().stream().anyMatch(key -> !AuditTexts.isArg(key))) {
+        if (event.metadata().keySet().stream().anyMatch(AuditLogDetailPage::isExtra)) {
             List<Component> lore = new ArrayList<>();
             for (Map.Entry<String, Object> entry : event.metadata().entrySet()) {
-                if (!AuditTexts.isArg(entry.getKey())) {
+                if (isExtra(entry.getKey())) {
                     lore.addAll(GuiLore.wrap(Component.text(entry.getKey() + ": " + entry.getValue(), NamedTextColor.GRAY)));
                 }
             }
@@ -118,6 +124,11 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
             details.add(GuiButton.display(GuiItem.of(Material.LIGHT_GRAY_DYE, text("audit.gui.no-details"))));
         }
         return details;
+    }
+
+    /** Whether nothing else on this page shows it. */
+    private static boolean isExtra(String metadataKey) {
+        return !AuditTexts.isArg(metadataKey) && !metadataKey.equals(SERVER);
     }
 
     /** The list with one filter set - what one wants to know next. */

@@ -924,7 +924,7 @@ performance:
       tps-history-avg: "<gray>Ø 5min: <white>{0}"
       mspt: "<gray>MSPT"
       memory: "<gray>Arbeitsspeicher"
-      players: "<gray>Online-Spieler"
+      players: "<gray>Spieler online"
       chunks: "<gray>Geladene Chunks"
       entities: "<gray>Entities"
       worlds: "<gray>Welten"
@@ -1275,7 +1275,7 @@ audit:
         text: "{0} hat allen einen Titel gezeigt: {2}"
       server-maintenance-allowed-players:
         title: "Wartungsliste"
-        text: "{0} hat geändert, wer während der Wartung beitreten darf ({2} Spieler)"
+        text: "{0} hat geändert, wer während der Wartung beitreten darf (jetzt auf der Liste: {2})"
       server-maintenance-disable:
         title: "Wartung aus"
         text: "{0} hat die Wartung ausgeschaltet"
@@ -1284,7 +1284,7 @@ audit:
         text: "{0} hat die Wartung eingeschaltet: {2}"
       server-maintenance-network-allowed-players:
         title: "Netzwerk-Wartungsliste"
-        text: "{0} hat geändert, wer während der Netzwerk-Wartung beitreten darf ({2} Spieler)"
+        text: "{0} hat geändert, wer während der Netzwerk-Wartung beitreten darf (jetzt auf der Liste: {2})"
       server-maintenance-network-disable:
         title: "Netzwerk-Wartung aus"
         text: "{0} hat die Netzwerk-Wartung ausgeschaltet"
@@ -1594,7 +1594,7 @@ command:
     modules-active: "<gray>Aktive Module ({0}): <white>{1}"
     modules-failed: "<red>Fehlgeschlagene Module: {0}"
     database-web: "<gray>Datenbank: <white>{0}</white>  Web: <white>{1}"
-    network: "<gray>Netzwerk: <white>{0}</white> <dark_gray>({1} Server, {2} Spieler)</dark_gray>"
+    network: "<gray>Netzwerk: <white>{0}</white> <dark_gray>(Server: {1}, Spieler: {2})</dark_gray>"
     network-off: "<gray>Netzwerk: <white>aus</white>"
   modules:
     usage: ""
@@ -1829,10 +1829,10 @@ commands:
   maintenance:
     usage: "[network] <on [kick] [grund]|off|status|allow <spieler>|deny <spieler>|list>"
     description: "Wartungsmodus: nur Team und freigegebene Spieler können beitreten - dieser Server oder mit network das ganze Netzwerk."
-    status-on: "<red>Wartungsmodus ist AN</red> <gray>- Grund: {0}, {1} freigegebene(r) Spieler"
-    status-off: "<green>Wartungsmodus ist AUS</green> <gray>({1} Spieler auf der Freigabeliste)"
-    network-status-on: "<red>Netzwerk-Wartung ist AN</red> <gray>- Grund: {0}, {1} freigegebene(r) Spieler"
-    network-status-off: "<green>Netzwerk-Wartung ist AUS</green> <gray>({1} Spieler auf der Freigabeliste)"
+    status-on: "<red>Die Wartung ist an</red> <gray>- Grund: {0}, Spieler, die beitreten dürfen: {1}"
+    status-off: "<green>Die Wartung ist aus</green> <gray>- Spieler auf der Liste: {1}"
+    network-status-on: "<red>Die Netzwerk-Wartung ist an</red> <gray>- Grund: {0}, Spieler, die beitreten dürfen: {1}"
+    network-status-off: "<green>Die Netzwerk-Wartung ist aus</green> <gray>- Spieler auf der Liste: {1}"
     allowed: "<gray>Während der Wartung erlaubt: <white>{0}"
     network-allowed: "<gray>Während der Netzwerk-Wartung erlaubt: <white>{0}"
     allow-added: "<green><white>{0}</white> darf jetzt während der Wartung beitreten."
@@ -1859,13 +1859,13 @@ commands:
   whitelist:
     usage: "[network] <on|off|add <spieler> [dauer] [grund]|remove <spieler>|list>"
     description: "Verwaltet die Whitelist, auch mit zeitlich begrenztem Zugang - mit network die für das ganze Netzwerk."
-    network-status-on: "<green>Netzwerk-Whitelist ist AN</green> <gray>- {0} Spieler darauf"
-    network-status-off: "<red>Netzwerk-Whitelist ist AUS</red> <gray>- {0} Spieler darauf"
-    network-list-header-on: "<green>Netzwerk-Whitelist ist AN</green> <gray>- {0} Mitglied(er):"
-    network-list-header-off: "<red>Netzwerk-Whitelist ist AUS</red> <gray>- {0} Mitglied(er):"
+    network-status-on: "<green>Die Netzwerk-Whitelist ist an</green> <gray>- Spieler darauf: {0}"
+    network-status-off: "<gray>Die Netzwerk-Whitelist ist aus - Spieler darauf: {0}"
+    network-list-header-on: "<green>Die Netzwerk-Whitelist ist an</green> <gray>- Spieler darauf: {0}"
+    network-list-header-off: "<gray>Die Netzwerk-Whitelist ist aus - Spieler darauf: {0}"
     not-listed: "<red><white>{0}</white> steht nicht auf der Whitelist."
-    list-header-on: "<green>Whitelist ist AN</green> <gray>- {0} Mitglied(er):"
-    list-header-off: "<red>Whitelist ist AUS</red> <gray>- {0} Mitglied(er):"
+    list-header-on: "<green>Die Whitelist ist an</green> <gray>- Spieler darauf: {0}"
+    list-header-off: "<gray>Die Whitelist ist aus - Spieler darauf: {0}"
     list-entries: "<white>{0}"
   perf:
     usage: ""
@@ -3290,4 +3290,4 @@ team:
       permission: "<gold>{0}: <gray>Gib dem Spieler diese Berechtigung: <click:copy_to_clipboard:''{1}''><aqua>{1}</aqua></click> <gray>(anklicken zum Kopieren)"
       lists: "<gold>{0}: <gray>Die fertige Liste der Rechte steht in der <click:open_url:''https://universaladmin-mc.github.io/UniversalAdmin/user/permissions/#role-templates''><aqua><u>Anleitung</u></aqua></click>."
     ranks: "<gold>Wer hat welchen Rang?"
-    ranks-lore: "<gray>Alle aus dem Team und seit wann."
+    ranks-lore: "<gray>Alle im Team, und seit wann."

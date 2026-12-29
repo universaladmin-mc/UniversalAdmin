@@ -6,7 +6,7 @@ import org.bukkit.entity.Player;
 
 /**
  * "Not built yet" landing page for a module whose real GUI doesn't exist
- * yet - see the "Main Menu Skeleton" section of docs/development/gui-framework.md.
+ * yet; every built-in module has one by now.
  * One reusable class instead of eight near-identical ones; a module's real
  * GUI later replaces this by registering its own page under the same
  * {@link GuiPageId}, since {@code GuiRegistry} only allows one owner per id.
@@ -32,7 +32,7 @@ public final class PlaceholderGuiPage extends AbstractGuiPage {
 
     @Override
     protected void renderContent(GuiRenderContext context) {
-        context.view().place(GuiLayout.contentSlot(GuiLayout.contentSize() / 2),
+        context.view().place(GuiLayout.CENTER_SLOT,
                 GuiItem.of(framework.icons().empty(), text("gui.placeholder.body", moduleDisplayName)));
     }
 }

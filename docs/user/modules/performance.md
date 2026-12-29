@@ -33,10 +33,10 @@ Read-only, one tile each:
 - **TPS** - 1/5/15 minute averages (`Server#getTPS()`)
 - **MSPT** - average milliseconds per tick (`Server#getAverageTickTime()`)
 - **Used / Max Memory** - `Runtime#totalMemory() - freeMemory()` / `maxMemory()`, plus percentage
-- **Online Players**
-- **Loaded Chunks** - summed across every loaded world
+- **Players online**
+- **Loaded chunks** - summed across every loaded world
 - **Entities** - summed across every loaded world, **players excluded** (see "Players are not entities" below)
-- **World Count**
+- **Worlds**
 - **Uptime**
 
 The TPS tile also shows a short in-memory trend average (see "History"

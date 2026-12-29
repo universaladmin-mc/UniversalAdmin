@@ -37,10 +37,7 @@ import org.bukkit.entity.Player;
 
 /**
  * {@code server.home} - the Server module's dashboard: live environment info
- * plus navigation into broadcast/maintenance/shutdown/restart, registered by
- * {@code ServerModule} in place of the {@code PlaceholderGuiPage} {@code
- * UniversalAdminPlugin} used to register for this id (same precedent as
- * {@code players.home}/{@code moderation.home}).
+ * plus navigation into broadcast/maintenance/shutdown/restart.
  */
 public final class ServerHomePage extends AbstractGuiPage {
 

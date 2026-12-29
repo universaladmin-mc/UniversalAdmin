@@ -622,7 +622,7 @@ server:
       disable: "<yellow>Switch off maintenance?"
       confirm-enable: "<gray>Then only staff and the allowed players can still join."
       confirm-disable: "<gray>Everyone can join again."
-      allowed-players: "<aqua>Allowed Players"
+      allowed-players: "<aqua>Allowed players"
       allowed-players-lore: "<gray>They can join during maintenance, too. Staff always can."
       kick-prompt: "Kick everyone who may not be on the server now"
       network-enable: "<yellow>Switch on maintenance in the whole network"
@@ -714,7 +714,7 @@ worlds:
       title: "<gold><bold>Worlds"
       environment: "Environment: {0}"
       players: "Players: {0}"
-      chunks: "Loaded Chunks: {0}"
+      chunks: "Loaded chunks: {0}"
       entities: "Entities: {0}"
       difficulty: "Difficulty: {0}"
       time: "Time: {0}"
@@ -725,7 +725,7 @@ worlds:
       seed: "Seed"
       spawn: "Spawn"
       players: "Players"
-      chunks: "Loaded Chunks"
+      chunks: "Loaded chunks"
       entities: "Entities"
       difficulty: "Difficulty"
       time: "Time"
@@ -733,12 +733,12 @@ worlds:
       border-size: "World border"
       spawn-lore: "<gray>New players start here, and whoever dies without a bed comes back here."
     buttons:
-      teleport: "<light_purple>Teleport to Spawn"
+      teleport: "<light_purple>Teleport to the spawn"
       set-spawn: "<gold>Move the spawn here"
       set-time: "<dark_aqua>Set the time"
       set-weather: "<dark_aqua>Choose the weather"
       set-difficulty: "<dark_red>Choose the difficulty"
-      border: "<yellow>World Border"
+      border: "<yellow>World border"
       gamerules: "<gold>Game rules"
       set-spawn-lore: "<gray>To where you are standing right now. You are asked first."
       set-spawn-elsewhere: "<gray>You have to stand in this world."
@@ -927,10 +927,10 @@ performance:
       tps-history-avg: "<gray>5m avg: <white>{0}"
       mspt: "<gray>MSPT"
       memory: "<gray>Memory"
-      players: "<gray>Online Players"
-      chunks: "<gray>Loaded Chunks"
+      players: "<gray>Players online"
+      chunks: "<gray>Loaded chunks"
       entities: "<gray>Entities"
-      worlds: "<gray>World Count"
+      worlds: "<gray>Worlds"
       uptime: "<gray>Uptime"
       worlds-nav: "<aqua>World by world"
       worlds-nav-lore: "<gray>Players, chunks and entities of each world"
@@ -947,7 +947,7 @@ performance:
     worlds:
       title: "<gold><bold>World by world"
       players: "Players: {0}"
-      chunks: "Loaded Chunks: {0}"
+      chunks: "Loaded chunks: {0}"
       entities: "Entities: {0}"
       click: "<yellow>Click: where the most entities are"
     entities:
@@ -1278,7 +1278,7 @@ audit:
         text: "{0} showed everyone a title: {2}"
       server-maintenance-allowed-players:
         title: "Maintenance list"
-        text: "{0} changed who may join during maintenance ({2} players)"
+        text: "{0} changed who may join during maintenance (now on the list: {2})"
       server-maintenance-disable:
         title: "Maintenance off"
         text: "{0} switched maintenance off"
@@ -1287,7 +1287,7 @@ audit:
         text: "{0} switched maintenance on: {2}"
       server-maintenance-network-allowed-players:
         title: "Network maintenance list"
-        text: "{0} changed who may join during the network maintenance ({2} players)"
+        text: "{0} changed who may join during the network maintenance (now on the list: {2})"
       server-maintenance-network-disable:
         title: "Network maintenance off"
         text: "{0} switched network maintenance off"
@@ -1485,8 +1485,8 @@ gui:
   back: "<gray>« Back"
   close: "<red>Close"
   refresh: "<green>Refresh"
-  next-page: "<gray>Next Page »"
-  previous-page: "<gray>« Previous Page"
+  next-page: "<gray>Next page »"
+  previous-page: "<gray>« Previous page"
   page-indicator: "<gray>Page {0}/{1}"
   loading: "<yellow>Loading..."
   empty: "<white>Nothing here"
@@ -1502,7 +1502,7 @@ gui:
       tps-hint: "<gray>Ticks per second - 20 is full speed"
       maintenance-on: "<red>Maintenance: on"
       maintenance-off: "<white>Maintenance: off"
-      network: "<aqua>{0} server(s) · {1} player(s)"
+      network: "<aqua>Servers: {0} · Players: {1}"
       me: "<white>My profile: {0}"
       me-vanished: "<gray>Vanished"
       me-staff-mode: "<gray>In staff mode"
@@ -1597,7 +1597,7 @@ command:
     modules-active: "<gray>Active modules ({0}): <white>{1}"
     modules-failed: "<red>Failed modules: {0}"
     database-web: "<gray>Database: <white>{0}</white>  Web: <white>{1}"
-    network: "<gray>Network: <white>{0}</white> <dark_gray>({1} server(s), {2} player(s))</dark_gray>"
+    network: "<gray>Network: <white>{0}</white> <dark_gray>(servers: {1}, players: {2})</dark_gray>"
     network-off: "<gray>Network: <white>off</white>"
   modules:
     usage: ""
@@ -1832,10 +1832,10 @@ commands:
   maintenance:
     usage: "[network] <on [kick] [reason]|off|status|allow <player>|deny <player>|list>"
     description: "Maintenance mode: only staff and allowed players can join - this server or, with network, the whole network."
-    status-on: "<red>Maintenance mode is ON</red> <gray>- reason: {0}, {1} allowed player(s)"
-    status-off: "<green>Maintenance mode is OFF</green> <gray>({1} allowed player(s) on the list)"
-    network-status-on: "<red>Network maintenance is ON</red> <gray>- reason: {0}, {1} allowed player(s)"
-    network-status-off: "<green>Network maintenance is OFF</green> <gray>({1} allowed player(s) on the list)"
+    status-on: "<red>Maintenance is on</red> <gray>- reason: {0}, players who may join: {1}"
+    status-off: "<green>Maintenance is off</green> <gray>- players on the list: {1}"
+    network-status-on: "<red>Network maintenance is on</red> <gray>- reason: {0}, players who may join: {1}"
+    network-status-off: "<green>Network maintenance is off</green> <gray>- players on the list: {1}"
     allowed: "<gray>Allowed during maintenance: <white>{0}"
     network-allowed: "<gray>Allowed during network maintenance: <white>{0}"
     allow-added: "<green><white>{0}</white> may now join during maintenance."
@@ -1862,13 +1862,13 @@ commands:
   whitelist:
     usage: "[network] <on|off|add <player> [duration] [reason]|remove <player>|list>"
     description: "Manages the whitelist, including temporary access - with network, the one for the whole network."
-    network-status-on: "<green>Network whitelist is ON</green> <gray>- {0} player(s) on it"
-    network-status-off: "<red>Network whitelist is OFF</red> <gray>- {0} player(s) on it"
-    network-list-header-on: "<green>Network whitelist is ON</green> <gray>- {0} member(s):"
-    network-list-header-off: "<red>Network whitelist is OFF</red> <gray>- {0} member(s):"
+    network-status-on: "<green>The network whitelist is on</green> <gray>- players on it: {0}"
+    network-status-off: "<gray>The network whitelist is off - players on it: {0}"
+    network-list-header-on: "<green>The network whitelist is on</green> <gray>- players on it: {0}"
+    network-list-header-off: "<gray>The network whitelist is off - players on it: {0}"
     not-listed: "<red><white>{0}</white> is not on the whitelist."
-    list-header-on: "<green>Whitelist is ON</green> <gray>- {0} member(s):"
-    list-header-off: "<red>Whitelist is OFF</red> <gray>- {0} member(s):"
+    list-header-on: "<green>The whitelist is on</green> <gray>- players on it: {0}"
+    list-header-off: "<gray>The whitelist is off - players on it: {0}"
     list-entries: "<white>{0}"
   perf:
     usage: ""
@@ -2293,7 +2293,7 @@ settings:
           description: "Find accounts that log in from the same address (only a keyed hash is kept)."
         notify-staff:
           name: "Report alts of banned players"
-          description: "The team is told when somebody joins with the address of a banned account."
+          description: "Staff are told when somebody joins with the address of a banned account."
         refuse-banned-alts:
           name: "Refuse alts of banned players"
           description: "Players who share an address with a banned account cannot join."
@@ -2336,7 +2336,7 @@ settings:
       notes:
         join-alert:
           name: "Notes when a player joins"
-          description: "The team is told when a player with notes joins."
+          description: "Staff are told when a player with notes joins."
       notify-staff:
         name: "Tell staff about punishments"
         description: "Online staff learn when someone is punished or pardoned."
@@ -2493,7 +2493,7 @@ settings:
         description: "Staff hear a sound when a report comes in."
       remind-staff-on-join:
         name: "Open reports when joining"
-        description: "The team reads when joining how many reports are open."
+        description: "Staff read when joining how many reports are open."
     server:
       countdown:
         broadcast-steps:
@@ -2543,7 +2543,7 @@ settings:
       title: "<gold><bold>Settings"
       group:
         important: "<green><bold>Important"
-        team: "<aqua><bold>Players & team"
+        team: "<aqua><bold>Players & staff"
         server: "<gold><bold>Server"
         experts: "<gray><bold>For experts"
         extensions: "<light_purple><bold>Extensions"
@@ -3265,9 +3265,9 @@ toggle:
         description: "<gray>What you write only goes to staff."
 team:
   help:
-    button: "<gold>Team & rights"
+    button: "<gold>Staff & rights"
     button-hint: "<gray>A friend may help - but not do everything."
-    title: "<dark_aqua><bold>Team & rights"
+    title: "<dark_aqua><bold>Staff & rights"
     row:
       plugin: "<blue><bold>Who gives rights"
       roles: "<green><bold>The roles"
@@ -3293,4 +3293,4 @@ team:
       permission: "<gold>{0}: <gray>give the player this permission: <click:copy_to_clipboard:''{1}''><aqua>{1}</aqua></click> <gray>(click to copy)"
       lists: "<gold>{0}: <gray>the ready list of permissions is in the <click:open_url:''https://universaladmin-mc.github.io/UniversalAdmin/user/permissions/#role-templates''><aqua><u>manual</u></aqua></click>."
     ranks: "<gold>Who has which rank?"
-    ranks-lore: "<gray>Everybody on the team, and since when."
+    ranks-lore: "<gray>Everybody who is staff, and since when."

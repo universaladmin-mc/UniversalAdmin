@@ -80,7 +80,7 @@ appears in the network list right from the start.
 
 Restart the servers. The log says
 `Network mode: this server is 'lobby'.` - and `/admin status` shows
-`Network: lobby (2 server(s), 0 player(s))`.
+`Network: lobby (servers: 2, players: 0)`.
 
 All servers may start at the same time, also on an empty database: the
 schema is created under a database lock, one server after the other.
