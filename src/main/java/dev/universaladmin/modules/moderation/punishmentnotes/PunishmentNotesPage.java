@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.moderation.punishmentnotes;
 
 import dev.universaladmin.action.ActionExecutor;
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
@@ -65,7 +66,8 @@ public final class PunishmentNotesPage extends AbstractListGuiPage<PunishmentNot
     @Override
     protected void renderControls(GuiRenderContext context) {
         context.view().place(ADD_SLOT, GuiButton.of(GuiItem.of(Material.WRITABLE_BOOK, text("moderation.notes.gui.add")),
-                click -> promptAdd(click.viewer())), context.viewer());
+                click -> promptAdd(click.viewer())).against(AddPunishmentNoteAction.ID,
+                        ActionTarget.player(punishment.targetId(), punishment.targetLastKnownName())), context.viewer());
     }
 
     @Override
