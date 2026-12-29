@@ -146,7 +146,8 @@ There is a doctor in the house, and every menu says what it does.
 - Vanished players are no longer counted or named in the server list, not even
   in the seconds after they leave.
 - The Server, Performance and Worlds pages and their commands counted vanished
-  staff for everybody. Whoever may not see them gets the number without them.
+  staff for everybody, and so did the answers to an announcement and to clearing
+  the chat. Whoever may not see them gets the number without them.
 - A staff member without `universaladmin.nick.see` who opened a player by the
   real name could see in the menu that this player is online under a nick.
 - The text for network maintenance stays when MiniMOTD runs on the Velocity or
@@ -166,6 +167,8 @@ There is a doctor in the house, and every menu says what it does.
   wears a saddle or a harness, such as pigs, striders and happy ghasts.
 - With many extensions the last buttons of the main menu, Settings among them,
   were missing. Every group has its row now, and the rest is behind "More".
+- A page on which somebody may do nothing was empty from top to bottom. It says
+  so now.
 - Whoever lost a permission could go on with the page or the inventory they had
   open. It closes now, and says why.
 - Two staff on the same page: a click on "off" switched a setting, a game rule or
