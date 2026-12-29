@@ -20,7 +20,7 @@ public final class RestoreNotices {
     }
 
     void tellPlayer(UUID playerId, RestoreOutcome.Applied applied) {
-        tell(playerId, "backups.notify.player-" + applied.scope().key(), BackupTimes.age(applied.backup().createdAt()));
+        tell(playerId, "backups.notify.player." + applied.scope().key(), BackupTimes.age(applied.backup().createdAt()));
     }
 
     /** @param staffId {@code null} for the console */

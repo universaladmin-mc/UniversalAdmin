@@ -39,7 +39,7 @@ final class RestoreDialog {
     /** The lines below a restore button. */
     List<Component> lines(RestoreScope scope) {
         List<Component> lines = new ArrayList<>();
-        lines.add(ctx.texts().text("backups.gui.restore.replaces-" + scope.key()));
+        lines.add(ctx.texts().text("backups.gui.restore.replaces." + scope.key()));
         int unreadable = backup.contents().unreadable(scope);
         if (unreadable > 0) {
             lines.add(ctx.texts().text("backups.gui.restore.unreadable", String.valueOf(unreadable)));
