@@ -141,10 +141,20 @@ because 1.10 reads like a step back from 1.9.
 - A clear message when the database refuses an encrypted connection.
 - The jar no longer contains a second copy of the SLF4J logging library,
   which an extension could pick up instead of the server's.
+- An update without a published checksum is refused instead of being
+  installed unchecked.
 
 ### Removed
 
 - The setting `gui.page-size`, which had no effect.
+
+### For extension developers
+
+- The API is 2.0 now and has the version of UniversalAdmin from here on.
+  Nothing was removed; extensions built for 1.x keep running.
+- `UniversalAdminProvider.supports("2.1")` tells whether the running
+  UniversalAdmin has an API version. Comparing `API_VERSION` never worked:
+  the compiler copies the constant into the extension.
 
 ## [1.10.0] - 2026-12-06
 

@@ -194,15 +194,20 @@ public final class TicketsModule implements Module {
   `MessageService#get(player, key, args)` for a message to one player,
   `Notification#localized(() -> ...)` for a notification built in each
   recipient's language. Work on your own threads: `LocaleScope#wrap`.
-- `UniversalAdminProvider.API_VERSION` - check before relying on API added
-  in a later minor version (`network()`, `PlayerDirectory` and
+- `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
+  in a later version. From 2.0 on the API has the version of UniversalAdmin.
+  Do not compare the constant `API_VERSION` yourself: the compiler copies it
+  into your classes, so you would see the version you compiled against. On
+  UniversalAdmin 1.x `supports` does not exist yet (`NoSuchMethodError`).
+- The API versions before that (`network()`, `PlayerDirectory` and
   `withPlayer` are 1.1; the status services and
   `PlayerDirectory#addIfAbsent` are 1.2; `NetworkService#vanished` is 1.3;
   mute kinds, `VoiceChat` and `GuiForm` are 1.4 - UniversalAdmin 1.5;
   `updatesFrom` is 1.5 - UniversalAdmin 1.6; `Nicks` and `PlayerNames` are
   1.6 - UniversalAdmin 1.7; the menu additions are 1.7 - UniversalAdmin 1.8;
   hub rows, live pages, audit values and migration namespaces are 1.8 -
-  UniversalAdmin 1.9; the language scope is 1.9 - UniversalAdmin 1.10).
+  UniversalAdmin 1.9; the language scope is 1.9 - UniversalAdmin 1.10; from
+  here on both have the same number).
 
 ## Reference
 

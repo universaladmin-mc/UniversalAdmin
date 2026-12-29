@@ -144,6 +144,12 @@ moderation:
     restore-on-reconnect: true
     fake-leave-on-vanish: false
     fake-join-on-unvanish: false
+  mute:
+    # Commands a muted player cannot use, because others read them (without
+    # the slash; aliases count too). Empty: a mute only blocks the chat.
+    blocked-commands: [me, say, msg, tell, w, whisper, m, pm, dm, r, reply, mail, teammsg, tm]
+    # Also keep them from writing on signs, in books and on items (anvil).
+    block-writing: true
   freeze:
     block-movement: true
     block-teleport: true

@@ -68,7 +68,7 @@ own releases, own changelog - grouped like the Modrinth collection.
 - Installations up to 1.10.0 only know the rule "same major version": 2.0.0
   tells their staff and waits for one `/admin update`.
 - An extension released on its own can need a newer UniversalAdmin; it says
-  so in its `plugin.yml` check (`API_VERSION`) and its Modrinth dependency.
+  so in its version check at start (`UniversalAdminProvider.supports`) and its Modrinth dependency.
 - The documentation stays in the core repository; each extension's own
   repository links to its page.
 
