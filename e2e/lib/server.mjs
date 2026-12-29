@@ -68,7 +68,8 @@ export class Server {
     this.write('eula.txt', 'eula=true\n')
     // Bots of one test come and go within seconds, all from the same address.
     this.write('bukkit.yml', 'settings:\n  allow-end: false\n  connection-throttle: -1\n')
-    this.write('spigot.yml', 'settings:\n  restart-on-crash: false\n')
+    // Bots type faster than anybody who is not a spammer: no command counts as spam.
+    this.write('spigot.yml', "settings:\n  restart-on-crash: false\ncommands:\n  spam-exclusions: ['']\n")
     if (config !== null) {
       // No statistics, no update checks; everything else is the plugin's own default.
       mkdirSync(join(this.folder, 'plugins', 'UniversalAdmin'))

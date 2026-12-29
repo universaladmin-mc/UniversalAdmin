@@ -25,7 +25,8 @@ suite('maintenance', { config: { 'maintenance.kick-message': '§cBack §lsoon§r
   scenario('"on kick" disconnects everybody without access, with the reason given', async () => {
     const admin = await server.join('KickAdmin', { op: true })
     const guest = await server.join('KickedGuest')
-    await admin.run('/admin maintenance on kick §4New §eworld, back at 8', t('server.result.maintenance-on-kick', ANY, ANY))
+    // From the console: the game itself refuses "§" in the chat line.
+    await server.command('admin maintenance on kick §4New §eworld, back at 8', t('server.result.maintenance-on-kick', ANY, ANY))
     assert.match(await guest.kicked(), /^\s*New world, back at 8\s*$/)
     assert.match((await server.tryJoin('KickedGuest')).refused, /^\s*New world, back at 8\s*$/)
     assert.ok(admin.online)

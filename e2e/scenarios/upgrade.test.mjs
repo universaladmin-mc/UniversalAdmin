@@ -1,0 +1,98 @@
+import { release } from '../lib/downloads.mjs'
+import { ANY, assert, suite, t, until } from '../lib/harness.mjs'
+
+/** What the server ran before; its replies are looked at by the parts that never changed. */
+const OLD = '1.6.0'
+
+suite('upgrade', { start: false }, ({ server, scenario }) => {
+  let belongings
+
+  scenario(`a server on ${OLD} collects some history`, async () => {
+    server.configure({ 'moderation.notify-staff': true })
+    server.install(await release(OLD))
+    await server.start()
+    assert.match(server.log.map(entry => entry.text).join('\n'), new RegExp(`UniversalAdmin v${OLD.replaceAll('.', '\\.')}`))
+    const admin = await server.join('OldAdmin', { op: true })
+    const guest = await server.join('OldGuest')
+    const banned = await server.join('OldBanned')
+    await server.join('OldFrozen')
+    await admin.run('/admin warn OldGuest old warning', /OldGuest/)
+    await admin.run('/admin mute OldGuest old mute', /OldGuest/)
+    await admin.run('/admin ban OldBanned 30d old ban', /OldBanned/)
+    await banned.kicked()
+    await admin.run('/admin freeze OldFrozen old freeze', /OldFrozen/)
+    await admin.run('/admin notes OldGuest add old note', /OldGuest/)
+    await guest.run('/report OldFrozen old report', /OldFrozen/)
+    await admin.run('/admin whitelist add OldFriend 30d', /OldFriend/)
+    await admin.run('/admin settings set reports.min-reason-length 7', /7/)
+
+    const staff = await server.join('OldStaff', { op: true })
+    await server.query('item replace entity OldStaff hotbar.4 with minecraft:diamond_pickaxe[minecraft:damage=100]')
+    await server.query('item replace entity OldStaff weapon.offhand with minecraft:torch 12')
+    await server.query('xp set OldStaff 20 levels')
+    belongings = await server.belongings('OldStaff')
+    await staff.run('/staff', /staff mode/i)
+    await until(async () => (await server.nbt('OldStaff', 'Inventory')).includes('barrier'), { message: 'the tools' })
+    await admin.run('/admin god', /godmode/i)
+    await admin.run('/admin vanish', /vanish/i)
+    await server.stop()
+  })
+
+  scenario('the new version starts on it, completes config.yml and keeps what was set', async () => {
+    server.install(process.env.E2E_PLUGIN_JAR)
+    const comments = server.read('plugins/UniversalAdmin/config.yml').match(/#.*$/gm).length
+    await server.start()
+    await server.command('admin modules', t('command.modules.header', 11))
+    assert.equal(server.config('reports.min-reason-length'), 7)
+    assert.equal(server.config('telemetry.enabled'), false)
+    assert.equal(server.config('moderation.mute.block-writing'), true)
+    assert.ok(server.read('plugins/UniversalAdmin/config.yml').match(/#.*$/gm).length >= comments, 'comments were lost')
+  })
+
+  scenario('punishments from before are in force and in the history', async () => {
+    const mod = await server.join('NewMod', { op: true })
+    assert.match((await server.tryJoin('OldBanned')).refused, /old ban/)
+    const guest = await server.join('OldGuest')
+    await guest.run('hello', t('moderation.enforcement.muted-permanent', 'old mute'))
+    await guest.run('/me waves', t('moderation.enforcement.muted-permanent', 'old mute'))
+    const since = mod.now()
+    await mod.run('/history OldGuest', /old warning/)
+    await mod.sees(/old mute/, { since })
+    const frozen = await server.join('OldFrozen')
+    await frozen.sees(t('moderation.freeze.title'), { since: 0, position: 'title' })
+    await mod.run('/unfreeze OldFrozen', t('moderation.result.unfreeze', 'OldFrozen'))
+    await mod.run('/unmute OldGuest', t('moderation.result.unmute', 'OldGuest', 1))
+    await mod.run('/unban OldBanned', t('moderation.result.unban', 'OldBanned', 1))
+    await server.join('OldBanned')
+  })
+
+  scenario('notes, reports and the whitelist are still there', async () => {
+    const mod = await server.join('NoteMod', { op: true })
+    await mod.run('/admin notes OldGuest', /old note/)
+    await mod.run('/admin reports open', t('commands.reports.entry', ANY, 'OldFrozen', 'OldGuest', 'old report', ANY))
+    await mod.run('/admin whitelist list', /OldFriend/)
+    const menu = await mod.open('/admin', t('gui.main-menu.title'))
+    await menu.open(t('menu.core.moderation.name'), t('moderation.gui.home.title'))
+    await menu.open(t('moderation.gui.home.recent'), t('moderation.gui.list.recent-title'))
+    assert.ok(menu.texts.some(text => text.includes('OldGuest')), String(menu))
+  })
+
+  scenario('who was in staff mode during the upgrade gets everything back', async () => {
+    const staff = await server.join('OldStaff')
+    await staff.sees(t('moderation.enforcement.staffmode-recovered'), { since: 0 })
+    assert.deepEqual(await server.belongings('OldStaff'), belongings)
+    assert.equal(await server.nbt('OldStaff', 'Invulnerable'), '0b')
+  })
+
+  scenario('vanish and godmode from before are still on, and can be switched off', async () => {
+    const guest = await server.join('UpgradeGuest')
+    const admin = await server.join('OldAdmin')
+    assert.equal(await server.nbt('OldAdmin', 'Invulnerable'), '1b')
+    assert.ok(!guest.lists('OldAdmin'))
+    // Up to 1.7.1 godmode was only recognised some seconds after joining.
+    await admin.sees(new RegExp(t('moderation.toggle.godmode').pattern), { since: 0, position: 'actionbar', timeout: 15_000 })
+    await admin.run('/god', t('moderation.result.godmode', t('moderation.gui.status.off')))
+    await admin.run('/vanish', t('moderation.result.vanish-off'))
+    await until(() => guest.lists('OldAdmin'), { message: 'the player to be visible' })
+  })
+})

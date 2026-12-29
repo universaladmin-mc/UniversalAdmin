@@ -50,6 +50,8 @@ suite('config', ({ server, scenario }) => {
     await server.command('admin settings set reports.max-open-per-player 4', t('settings.changed', 'reports.max-open-per-player', '3', '4'))
     assert.equal(server.config('reports.min-reason-length'), 9)
     assert.equal(server.config('reports.max-open-per-player'), 4)
+    await server.command('admin reload', t('command.reload.success', ANY))
+    await server.command('admin settings get reports.min-reason-length', /reports\.min-reason-length = 9/)
     await server.command('admin settings reset reports.max-open-per-player', t('settings.changed', 'reports.max-open-per-player', '4', '3'))
     await server.command('admin settings reset reports.min-reason-length', t('settings.changed', 'reports.min-reason-length', '9', '3'))
   })
