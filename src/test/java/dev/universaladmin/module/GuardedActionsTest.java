@@ -65,6 +65,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
+import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -131,10 +132,12 @@ class GuardedActionsTest {
         when(platform.settings().get(any())).thenAnswer(call -> settings.get(call.<SettingKey<Object>>getArgument(0))
                 .map(SettingDefinition::defaultValue).orElse(null));
         when(platform.network().player(anyString())).thenReturn(Optional.empty());
-        when(platform.plugin().getName()).thenReturn("UniversalAdmin");
-        when(platform.plugin().namespace()).thenReturn("universaladmin");
-        when(platform.plugin().getDataFolder()).thenReturn(dataFolder.toFile());
-        when(platform.plugin().getDataPath()).thenReturn(dataFolder);
+        // NamespacedKey asks for the name or, on newer versions, for the namespace.
+        Plugin plugin = mock(Plugin.class, call -> call.getMethod().getReturnType() == String.class
+                ? "universaladmin" : RETURNS_DEEP_STUBS.answer(call));
+        when(plugin.getDataFolder()).thenReturn(dataFolder.toFile());
+        when(plugin.getDataPath()).thenReturn(dataFolder);
+        when(platform.plugin()).thenReturn(plugin);
         when(platform.logger()).thenReturn(Logger.getAnonymousLogger());
     }
 
