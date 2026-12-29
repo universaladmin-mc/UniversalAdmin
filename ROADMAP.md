@@ -182,13 +182,14 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
       ([ADR 0042](docs/architecture/decisions/0042-utf8mb4-tables.md))
 - [x] Login to MySQL 8 with its default method, also without SSL
 - [x] The server list shows maintenance and leaves vanished players out
+- [x] **Vault** as an official extension: money and group on the player
+      profile, and giving, taking and setting money with an entry in the audit
+      log ([docs](docs/extensions/vault.md))
 
 ## Next - 2.x
 
 New features release by release, no breaking changes.
 
-- [ ] **Vault** as an official extension: balance and rank on the player
-      profile
 - [ ] **CoreProtect** as an official extension: block lookups and rollbacks
       from the player profile, e.g. together with a griefing ban
 - [ ] **WorldGuard** as an official extension: the regions at a player's

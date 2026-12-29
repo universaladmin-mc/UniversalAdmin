@@ -89,6 +89,7 @@ nav:
       - extensions/placeholderapi.md
       - extensions/voicechat.md
       - extensions/tab.md
+      - extensions/vault.md
       - extensions/getting-started.md
   - Development:
       - development/setup.md

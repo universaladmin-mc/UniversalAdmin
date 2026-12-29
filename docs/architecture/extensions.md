@@ -100,5 +100,9 @@ API like any third-party extension
 - **UniversalAdmin TAB** ([repository](https://github.com/universaladmin-mc/universaladmin-tab)) -
   TAB's tab list and name tags follow nicks, vanish and staff mode. User
   docs: [docs/extensions/tab.md](../extensions/tab.md).
+- **UniversalAdmin Vault**
+  ([repository](https://github.com/universaladmin-mc/universaladmin-vault)) -
+  money and group on the profile, audited changes. User docs:
+  [docs/extensions/vault.md](../extensions/vault.md).
 - **Example extension** (`examples/example-extension`) - not for production;
   a complete, commented template that uses every extension point above.

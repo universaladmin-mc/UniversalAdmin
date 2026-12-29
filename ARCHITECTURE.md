@@ -136,8 +136,9 @@ The official extensions have repositories of their own in the
 [universaladmin-mc](https://github.com/universaladmin-mc) organization -
 [Discord](https://github.com/universaladmin-mc/universaladmin-discord),
 [Placeholders](https://github.com/universaladmin-mc/universaladmin-placeholders),
-[Voice Chat](https://github.com/universaladmin-mc/universaladmin-voicechat) and
-[TAB](https://github.com/universaladmin-mc/universaladmin-tab) - built against the published
+[Voice Chat](https://github.com/universaladmin-mc/universaladmin-voicechat),
+[TAB](https://github.com/universaladmin-mc/universaladmin-tab) and
+[Vault](https://github.com/universaladmin-mc/universaladmin-vault) - built against the published
 API like any third-party extension
 ([ADR 0024](docs/architecture/decisions/0024-updates-and-repositories.md)).
 

@@ -70,7 +70,7 @@ to be the one admin plugin your server needs.
 | **Switching** | `/admin import` brings bans, mutes, warnings and kicks over from LiteBans, AdvancedBan, the vanilla ban lists and EssentialsX - preview first, repeatable. |
 | **Network** | Velocity/BungeeCord: every server and its players in one menu, `/admin find`, cross-server teleports and `/admin send`, network-wide bans, staff chat, alerts and audit log. Optional Velocity plugin that keeps banned players out at the proxy. |
 | **Settings** | Edit every setting in-game - validated, saved with comments intact. |
-| **Extensions** | A public API for other plugins - see below. Official: **Discord** (log, two-way staff chat, moderation from Discord, report buttons), **PlaceholderAPI placeholders**, **Simple Voice Chat**, **TAB**. |
+| **Extensions** | A public API for other plugins - see below. Official: **Discord** (log, two-way staff chat, moderation from Discord, report buttons), **PlaceholderAPI placeholders**, **Simple Voice Chat**, **TAB**, **Vault**. |
 
 ## Requirements
 
@@ -199,6 +199,13 @@ UniversalAdminProvider.get().extensions().register(this, new MyModule());
 - **UniversalAdmin TAB** makes TAB's tab list and name tags follow nicks,
   vanish and staff mode: [docs/extensions/tab.md](docs/extensions/tab.md) ·
   [source](https://github.com/universaladmin-mc/universaladmin-tab).
+
+Also official, to download from GitHub:
+
+- **UniversalAdmin Vault** shows a player's money and group on the profile;
+  staff give, take and set money, with a reason and both balances in the audit
+  log: [docs/extensions/vault.md](docs/extensions/vault.md) ·
+  [source](https://github.com/universaladmin-mc/universaladmin-vault).
 
 ## Anonymous statistics
 
