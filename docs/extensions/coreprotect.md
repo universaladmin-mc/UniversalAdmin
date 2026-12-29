@@ -50,12 +50,16 @@ time and radius.
    without having seen a preview, and a preview is good for ten minutes. If
    more has happened there by then, nothing is changed and you get the new
    numbers.
-3. **A second question** follows if other players would lose what they did
-   there since, and says on how many blocks. That does not come back when you
-   take the rollback back.
+3. **A second question** follows if something would be lost for good, and says
+   how much: blocks that other players have built or changed there since, and
+   containers that are emptied with something in them, whoever put it there.
+   Nobody looks into containers in chunks that are not loaded; those are
+   counted separately, as they may hold something. None of this comes back when
+   you take the rollback back.
 4. **The way back:** a button takes the rollback back, also if the player has
    another name by then. The menu keeps the last 27, also after a restart, and
-   also one that stopped in the middle.
+   also one that stopped in the middle. If that was itself a way back, take it
+   back first, then the rollback before it; the menu says which one.
 
 Only one runs at a time on the whole server. It changes the world on the main
 thread, as with CoreProtect's own command, so a very large one can be felt
@@ -115,6 +119,13 @@ In-game under `/admin` → Settings → coreprotect, or in `config.yml`:
   containers to other plugins. A rolled back chest comes back empty. The
   preview has a button that puts CoreProtect's own command for the items into
   your chat.
+- CoreProtect does the entries of its log one by one and empties a container as
+  soon as one of them takes it away. So a chest can be emptied that is there
+  again at the end, and the other half of a double chest as well. The second
+  question counts these, too.
+- CoreProtect writes its log with a short delay. A block that somebody places
+  in the last second before your yes may be missing in the numbers, and is
+  overwritten all the same.
 - CoreProtect knows players by the name everybody saw at that moment. What
   somebody did under a [nick](../user/modules/nick.md) is listed under the nick, not under their own
   name: look up both. While somebody wears a nick, whoever may see through
@@ -126,6 +137,8 @@ In-game under `/admin` → Settings → coreprotect, or in `config.yml`:
 - If CoreProtect's database is busy, the menu says that it did not answer -
   never that nothing happened.
 
-The audit log has every rollback and restore: who did it, about whom, where,
-and the numbers. CoreProtect is a separate plugin with a license of its own;
+The audit log has every rollback and restore, also one that stopped in the
+middle: who did it, about whom, where, and the numbers. Only if the server
+crashes or is killed meanwhile, the entry is missing there; the block log menu
+still has it. CoreProtect is a separate plugin with a license of its own;
 nothing of it is in this jar.
