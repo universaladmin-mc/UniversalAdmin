@@ -1,0 +1,10 @@
+name: E2EGallery
+version: '1'
+main: dev.universaladmin.e2e.gallery.GalleryPlugin
+api-version: '1.21.7'
+description: Tells the menu gallery which page a player has open and keeps its clicks from changing anything.
+depend: [UniversalAdmin]
+commands:
+  gallery:
+    description: Used by the menu gallery from the console.
+    permission: e2e.gallery
