@@ -36,11 +36,12 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 export class Server {
   /**
    * @param {string} name the folder below .server/run; an older one of the same name is removed
-   * @param {{config?: object | null, properties?: object, jar?: string}} options `config` are config.yml values by
-   *        path ({'general.language': 'de_DE'}) or null for no plugin folder at all, `properties` go into
-   *        server.properties, `jar` replaces the tested jar
+   * @param {{config?: object | null, existing?: boolean, properties?: object, jar?: string}} options `config` are
+   *        config.yml values by path ({'general.language': 'de_DE'}) or null for no plugin folder at all, `existing`
+   *        is for a server that was running before and is updated, `properties` go into server.properties, `jar`
+   *        replaces the tested jar
    */
-  constructor (name, { config = {}, properties = {}, jar = process.env.E2E_PLUGIN_JAR } = {}) {
+  constructor (name, { config = {}, existing = false, properties = {}, jar = process.env.E2E_PLUGIN_JAR } = {}) {
     this.name = name
     this.folder = join(RUN, name)
     this.players = new Map()
@@ -83,6 +84,8 @@ export class Server {
       mkdirSync(join(this.folder, 'plugins', 'UniversalAdmin'))
       this.write('plugins/UniversalAdmin/config.yml',
         'telemetry:\n  enabled: false\nupdate:\n  check-for-updates: false\n  auto-download: false\n')
+      // With a config.yml it looks like an updated server, where new things that change the game stay switched off.
+      if (!existing) this.configure({ 'chat.protection.enabled': true })
       this.configure(config)
     }
     this.install(jar)

@@ -99,7 +99,7 @@ suite('punishments', ({ server, scenario }) => {
       await server.tick()
       assert.equal(await book(), !muted, 'the book')
 
-      const renamed = await renameInAnvil(guest, 'text on an item')
+      const renamed = (await guest.renameInAnvil({ x: 20, y: -60, z: 22 }, 'text on an item')).includes('text on an item')
       assert.equal(renamed, !muted, 'the anvil')
       if (muted) assert.ok(guest.saw(notice, since, 'actionbar'), 'no notice at the anvil')
     }
@@ -268,30 +268,4 @@ async function silent (listener, guest, text, notice, command = '') {
   await listener.sees('all quiet', { since: since.listener })
   assert.ok(!listener.saw(text, since.listener), `"${text}" got through`)
   await guest.sees(notice, { since: since.guest })
-}
-
-/** Opens an anvil with a stick, types a new name and takes the result; returns whether there was one. */
-async function renameInAnvil (player, name) {
-  const { server } = player
-  await server.query('setblock 20 -60 22 minecraft:anvil')
-  await server.query(`clear ${player.name}`)
-  await server.query(`item replace entity ${player.name} hotbar.0 with minecraft:stick`)
-  const block = await until(() => {
-    const found = player.bot.blockAt(player.bot.entity.position.clone().set(20, -60, 22))
-    return found?.name === 'anvil' && found
-  }, { message: 'the anvil' })
-  await player.bot.activateBlock(block)
-  await until(() => player.menu.isOpen && player.menu.filled, { message: 'the anvil to open' })
-  // 0 and 1 are the anvil's inputs, 2 its result, 30 the first slot of the hotbar.
-  await player.menu.clickSlot(30, { shift: true })
-  await server.tick()
-  player.bot._client.write('name_item', { name })
-  await server.tick()
-  await player.menu.clickSlot(2, { shift: true })
-  await server.tick()
-  await player.menu.close()
-  await server.tick()
-  const inventory = await server.nbt(player.name, 'Inventory')
-  assert.match(inventory, /minecraft:stick/, 'the item is gone')
-  return inventory.includes(name)
 }

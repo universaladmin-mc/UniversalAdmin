@@ -7,7 +7,7 @@ import { ANY, assert, suite, t, until } from '../lib/harness.mjs'
 /** What the server ran before; its replies are looked at by the parts that never changed. */
 const OLD = '1.6.0'
 
-suite('upgrade', { start: false }, ({ server, scenario }) => {
+suite('upgrade', { start: false, existing: true }, ({ server, scenario }) => {
   let belongings, migrations
 
   scenario(`a server on ${OLD} collects some history`, async () => {

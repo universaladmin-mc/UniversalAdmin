@@ -37,7 +37,8 @@ export class Player {
     })
     bot.once('inject_allowed', () => { bot.settings.locale = this.language })
     bot.on('message', (message, position) => {
-      if (position !== 'game_info') this.messages.push({ position, text: message.toString() })
+      // A message the server changed comes with the original its writer signed; the game shows the changed one.
+      if (position !== 'game_info') this.messages.push({ position, text: (message.unsigned ?? message).toString() })
     })
     const client = bot._client
     this.menu.listen(client)
@@ -169,6 +170,32 @@ export class Player {
     await opened
     this.bot._client.write('update_sign', { location: { x, y, z }, isFrontText: true, text1: text, text2: '', text3: '', text4: '' })
     await this.server.tick()
+  }
+
+  /** Puts an anvil there and a stick into the hand, types a new name for it and takes the result; returns the inventory. */
+  async renameInAnvil ({ x, y, z }, name) {
+    const { server } = this
+    await server.query(`setblock ${x} ${y} ${z} minecraft:anvil`)
+    await server.query(`clear ${this.name}`)
+    await server.query(`item replace entity ${this.name} hotbar.0 with minecraft:stick`)
+    const block = await until(() => {
+      const found = this.bot.blockAt(this.bot.entity.position.clone().set(x, y, z))
+      return found?.name === 'anvil' && found
+    }, { message: 'the anvil' })
+    await this.bot.activateBlock(block)
+    await until(() => this.menu.isOpen && this.menu.filled, { message: 'the anvil to open' })
+    // 0 and 1 are the anvil's inputs, 2 its result, 30 the first slot of the hotbar.
+    await this.menu.clickSlot(30, { shift: true })
+    await server.tick()
+    this.bot._client.write('name_item', { name })
+    await server.tick()
+    await this.menu.clickSlot(2, { shift: true })
+    await server.tick()
+    await this.menu.close()
+    await server.tick()
+    const inventory = await server.nbt(this.name, 'Inventory')
+    if (!inventory.includes('minecraft:stick')) throw new Error(`The item of ${this.name} is gone: ${inventory}`)
+    return inventory
   }
 
   /** Dropping and swapping share a packet with digging. */

@@ -4,7 +4,7 @@ import { assert, suite, t, until } from '../lib/harness.mjs'
 /** The last version that kept the inventories of staff in the table staff_mode_snapshots. */
 const OLD = '1.10.0'
 
-suite('staff-mode-upgrade', { start: false }, ({ server, scenario }) => {
+suite('staff-mode-upgrade', { start: false, existing: true }, ({ server, scenario }) => {
   scenario(`who is in staff mode while the server is updated from ${OLD} gets everything back, once`, async () => {
     const before = await stopInStaffMode(server, 'UpdatedStaff')
     await everythingIsBack(server, 'UpdatedStaff', before)
@@ -12,7 +12,7 @@ suite('staff-mode-upgrade', { start: false }, ({ server, scenario }) => {
 })
 
 // As in a network that is updated server by server: the new version has been here before.
-suite('staff-mode-upgrade-again', ({ server, scenario }) => {
+suite('staff-mode-upgrade-again', { existing: true }, ({ server, scenario }) => {
   scenario(`the same if the new version had run on this database already, before ${OLD}`, async () => {
     await server.join('AgainStaff')
     assert.ok(tables(server).includes('ua_staff_snapshots'), 'the new table is not there: this checks nothing')
