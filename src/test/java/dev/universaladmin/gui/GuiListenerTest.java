@@ -264,7 +264,7 @@ class GuiListenerTest {
         GuiWindow window = mock(GuiWindow.class);
         Inventory inventory = mock(Inventory.class);
         when(window.getInventory()).thenReturn(inventory);
-        GuiView view = new GuiView(mock(GuiPage.class), window);
+        GuiView view = new GuiView(mock(GuiPage.class), window, GuiObjections.none());
         when(window.current()).thenReturn(view);
 
         view.placeFrame(0, mock(GuiItem.class));

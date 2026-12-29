@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.moderation;
 
+import dev.universaladmin.player.SoftLanding;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -98,11 +99,13 @@ final class PaperStaffModeLoadout implements StaffModeLoadout {
         inventory.setItemInOffHand(combined[storageLength + 4]);
         markGivenBack(player, snapshot);
 
-        player.setGameMode(snapshot.gameMode());
         player.setExp(snapshot.experience());
         player.setLevel(snapshot.level());
-        player.setAllowFlight(snapshot.allowFlight());
-        player.setFlying(snapshot.allowFlight() && snapshot.flying());
+        SoftLanding.after(player, () -> {
+            player.setGameMode(snapshot.gameMode());
+            player.setAllowFlight(snapshot.allowFlight());
+            player.setFlying(snapshot.allowFlight() && snapshot.flying());
+        });
     }
 
     @Override

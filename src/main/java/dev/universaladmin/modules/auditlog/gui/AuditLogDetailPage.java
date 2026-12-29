@@ -102,18 +102,25 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
         GuiRows.place(view, viewer, 1, 0, GuiGlass.LIGHT_BLUE, text("audit.gui.row.details"), details);
     }
 
-    /** Before and after - below each other if it does not fit into one line, and in the chat if it does not fit on the screen. */
+    /**
+     * Before and after, or the one there is. A value may be a whole text, such as the one of a deleted note:
+     * below each other if it does not fit into one line, and in the chat if it does not fit on the screen.
+     */
     private GuiButton change(String before, String after) {
-        String line = before == null ? after : before + " -> " + (after == null ? "-" : after);
+        String line = before == null ? after : after == null ? before : before + " -> " + after;
         if (AuditTexts.lines(line).size() == 1) {
             return GuiButton.display(field(Material.HOPPER, "audit.gui.field.old-new", line));
         }
         List<Component> all = new ArrayList<>();
         if (before != null) {
             AuditTexts.lines(before).forEach(part -> all.add(Component.text(part, NamedTextColor.GRAY)));
+        }
+        if (before != null && after != null) {
             all.add(Component.text("->", NamedTextColor.DARK_GRAY));
         }
-        AuditTexts.lines(after == null ? "-" : after).forEach(part -> all.add(Component.text(part, NamedTextColor.WHITE)));
+        if (after != null) {
+            AuditTexts.lines(after).forEach(part -> all.add(Component.text(part, NamedTextColor.WHITE)));
+        }
         if (all.size() <= MOST_LINES) {
             return GuiButton.display(GuiItem.of(Material.HOPPER, text("audit.gui.field.old-new"), all));
         }

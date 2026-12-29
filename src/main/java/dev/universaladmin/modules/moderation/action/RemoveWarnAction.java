@@ -7,7 +7,9 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentService;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 
 /** Removes exactly one warning by id - independent action against the repository, not a {@code ReversibleAction} undo (see {@link UnbanAction}). */
 public final class RemoveWarnAction implements Action<RemoveWarnInput, Punishment> {
@@ -15,9 +17,11 @@ public final class RemoveWarnAction implements Action<RemoveWarnInput, Punishmen
     public static final ActionId ID = ModerationActionIds.REMOVE_WARN;
 
     private final PunishmentService punishmentService;
+    private final Lifting lifting;
 
-    public RemoveWarnAction(PunishmentService punishmentService) {
+    public RemoveWarnAction(PunishmentService punishmentService, Lifting lifting) {
         this.punishmentService = punishmentService;
+        this.lifting = lifting;
     }
 
     @Override
@@ -27,6 +31,11 @@ public final class RemoveWarnAction implements Action<RemoveWarnInput, Punishmen
 
     @Override
     public CompletableFuture<ActionResult<Punishment>> execute(ActionContext context, RemoveWarnInput input) {
+        return lifting.unlessRefused(context, ID, punishments -> punishments.findById(input.warnId()).thenApply(Optional::stream)
+                .thenApply(Stream::toList), () -> removeWarn(context, input));
+    }
+
+    private CompletableFuture<ActionResult<Punishment>> removeWarn(ActionContext context, RemoveWarnInput input) {
         return punishmentService.removeWarn(input.warnId(), context.actor().displayName()).thenApply(revoked -> revoked
                 .<ActionResult<Punishment>>map(warn -> ActionResult.success(warn, MessageKey.of("moderation.result.removewarn"),
                         warn.targetLastKnownName(), Long.toString(warn.id())))

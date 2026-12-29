@@ -29,10 +29,11 @@ three lists are tabs in the header - **Online**, **Offline** and
   hidden from staff without `universaladmin.bypass.vanish`; players on
   servers without UniversalAdmin have no profile and are only in the
   Network menu.
-- **Offline Players** - every player who has ever joined, backed by a small
-  indexed table (`player_profiles`) rather than Bukkit's own (documented
-  slow) `getOfflinePlayers()` scan. Has a name-search box and a sort toggle
-  (name / last seen).
+- **Offline Players** - every player who has ever joined and is not online,
+  backed by a small indexed table (`player_profiles`) rather than Bukkit's
+  own (documented slow) `getOfflinePlayers()` scan. Has a name-search box,
+  which finds players who are online as well, and a sort toggle (name / last
+  seen).
 - **Recently Seen** - the same offline list, fixed to last-seen-first.
 
 Every list is capped at `players.gui.max-results` (default 200, see
@@ -99,7 +100,7 @@ the click landing (a real race, not a hypothetical one).
 | Set Food | `players.set.food` |
 | Set XP (progress) | `players.set.xp` |
 | Set Level | `players.set.level` |
-| Toggle Fly | `players.fly.toggle` |
+| Toggle Fly (switched off in the air, they land without damage) | `players.fly.toggle` |
 | Set Fly Speed | `players.fly.speed` |
 | Set Walk Speed | `players.walk-speed` |
 | Toggle Glow | `players.glow` |

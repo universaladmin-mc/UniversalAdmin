@@ -54,17 +54,18 @@ form), with `/admin settings` or in `config.yml`.
 |---|---|---|
 | **Advertising** | Web addresses, invite links and IP addresses, also written like `example . com` or `example (dot) com` | Not sent, staff are told |
 | **Blocked words** | The words in [`blocked-words.txt`](#blocked-words) - empty until you add some | Stars instead of the word |
-| **Too many messages** | More than 5 messages in 5 seconds | Not sent |
-| **Repeated messages** | The same message, or nearly the same, more than 3 times in 45 seconds. Private messages count per recipient, a message with other numbers in it is another one, and short ones like "gg" may be repeated | Not sent |
+| **Too many messages** | More than 5 messages in 5 seconds. Counting down from 60 or less, one number per message, is one | Not sent |
+| **Repeated messages** | The same message, or nearly the same, more than 3 times in 45 seconds. Private messages count per recipient, a message with other numbers in it is another one, and short ones like "gg" may be repeated. One word of thanks or greeting ("welcome", "danke") is fine three times as often | Not sent |
 | **Stretched letters** | One letter or sign more than 5 times in a row, except in colour codes such as `#FFFFFF` | Cut to 5 |
 | **Capital letters** | At least 70 % capital letters in a message with 10 or more letters. Names of online players do not count | Lower case |
 
 Ordinary sentences are left alone: "ok.dann bis gleich", "3.5 hearts",
-"1.21.11" and "e.g. this" are no addresses, and `ass` on the word list does
-not match "class". In doubt a message is sent. That also means that some
-adverts get through: `example.fun` alone may be somebody who forgot a space,
-"join example.fun" is not. Names at hosts where every address is somebody's
-server (`example.aternos.me`, `example.minehut.gg`) always count.
+"1.21.11", "e.g. this", "where are you from.uk?" and "at 100.64.200.70" are
+no addresses, and `ass` on the word list does not match "class". In doubt a
+message is sent. That also means that some adverts get through:
+`example.fun` may be somebody who forgot a space, "join example.fun" is not.
+Names at hosts where every address is somebody's server
+(`example.aternos.me`, `example.minehut.gg`) always count.
 
 **What happens to the message** (`reaction`):
 
@@ -81,24 +82,42 @@ form and the profile - at most every 10 seconds per player and rule. Who may
 not see real names reads a nicked player's nick.
 
 The console and the log file get the same notices, **with what the player
-wrote - private messages included**. With `keep-violations: 0s` they only
-name the player and the rule.
+wrote - private messages included**. They stay there for as long as you keep
+your log files (`logs/`), however short `keep-violations` is. With
+`keep-violations: 0s` they only name the player and the rule.
 
 **Punishing automatically** is off. Set `punish.after` to a number of
 violations, `punish.within` to a time, and `punish.template` to the id of a
 [punishment template](moderation.md#punishment-templates): the player gets
 the template's next step, issued by "Chat protection" - in the history, the
 audit log and the staff notice like any other punishment. Then counting
-starts again.
+starts again. A message is punished once, even if several rules react to it,
+and the same text again within a few seconds does not count again.
+
+Whoever is protected from punishments, by an extension for instance, is
+protected from these, too: staff read that the player would have been
+punished. **Without such protection your team is punished like everybody
+else** - give it `universaladmin.chat.protection.bypass`, which only operators
+have from the start.
 
 **Where it checks:** the chat, `/msg`, `/me` and the other commands of
 `chat.protection.commands`, signs, books and names given on an anvil. On
 signs, books and items only advertising and blocked words count - a sign in
-capital letters is just a sign. Never staff chat, and never players with
+capital letters is just a sign - and only what the player adds: who writes
+"hi" below the invite you put on a sign did not write the invite. Never staff
+chat, and never players with
 `universaladmin.chat.protection.bypass` or the bypass of one rule. A locked
 chat, slow mode and mutes come first: what they stop is not checked and is no
 violation, also commands, signs and books a muted player cannot use. A
 message the protection stops does not count for slow mode.
+
+**Telling staff about an advert works:** a private message to somebody who is
+told about violations or may see them (`universaladmin.chat.protection.notify`
+or `.manage`) may contain anything. Only too many and repeated messages are
+still stopped. This needs the exact name of a player the writer can see, and
+who is not nicked - otherwise a message that gets through would give away who
+is there. Answers with `/r` are checked as always, because their text does
+not say whom they are for; `/report` never is.
 
 **Commands** are listed the way they are typed: `msg <player> <text>` skips
 one word and checks the rest, `mail send <player> <text>` only `/mail send`.
@@ -113,10 +132,10 @@ invite, `discord.gg` would allow every one.
 **Last violations** in the menu lists who wrote what, where, and what
 happened to it, for 30 days (`keep-violations`), also on the player's
 profile. The list holds the messages themselves, private ones included -
-set `keep-violations: 0s` if you do not want that stored, nor written to the
-log. Who may not see real names reads the name the player had when they wrote
-it. In a network the
-list is shared, so the shortest time of all servers applies to it.
+set `keep-violations: 0s` if you do not want that stored, written to the log
+or passed on to the other servers of a network. Who may not see real names
+reads the name the player had when they wrote it. In a network the list is
+shared, so the shortest time of all servers applies to it.
 
 ### Blocked words
 
@@ -141,9 +160,9 @@ named in the log.
 
 **A regular expression may match anywhere**, so `regex:free nitro` is enough;
 `.*` before and after it is left out, and stars only cover "free nitro".
-Checking cannot hold up the server, however long the list and the text: a
-message, or the rest of a book, that would take too long is sent without
-being compared any further. An expression that already takes too long for a
+Checking cannot hold up the server, however long the list and the text: what
+is left of a message or a book after about 50 ms is sent without being
+compared with the list. An expression that already takes too long for a
 few short messages is switched off until the next reload; staff with
 `universaladmin.chat.protection.notify` and the log are told at once.
 
@@ -185,7 +204,7 @@ few short messages is switched off until the next reload; staff with
 | `chat.protection.<rule>.reaction` | see above | `block`, `replace` or `allow` |
 | `chat.protection.<rule>.notify-staff` | `true` for advertising | Tell staff |
 | `chat.protection.<rule>.punish.after`, `.within`, `.template` | `0`, `10m`, empty | Punish automatically (`0` = never) |
-| `chat.protection.advertising.allowed` | minecraft.net, modrinth.com, ... | Addresses players may post |
+| `chat.protection.advertising.allowed` | minecraft.net, modrinth.com, curseforge.com, ... | Addresses players may post |
 | `chat.protection.flood.messages`, `.within` | `5`, `5s` | Messages per time |
 | `chat.protection.repeat.times`, `.within` | `3`, `45s` | How often the same message, per recipient |
 | `chat.protection.repeat.similarity`, `.min-letters` | `85`, `5` | From how many percent it is the same; shorter messages do not count |
@@ -200,7 +219,9 @@ few short messages is switched off until the next reload; staff with
 | `universaladmin.chat.staff` | op | Read and write staff chat |
 | `universaladmin.chat.manage` | op | Lock, slow mode, clear |
 | `universaladmin.chat.bypass` | op | Not affected by lock/slow mode/clear |
-| `universaladmin.chat.protection.manage` | op | Change the chat protection, `/admin filter`, see violations |
 | `universaladmin.chat.protection.notify` | op | Be told about violations |
+| `universaladmin.chat.protection.violations` | op | See violations |
+| `universaladmin.chat.protection.view` | op | Look at the rules and the blocked words, `/admin filter status`, `list` and `test` |
+| `universaladmin.chat.protection.manage` | op | Change the chat protection and the blocked words; comes with the two above |
 | `universaladmin.chat.protection.bypass` | op | Not checked at all |
 | `universaladmin.chat.protection.bypass.<rule>` | op | Not checked by one rule |

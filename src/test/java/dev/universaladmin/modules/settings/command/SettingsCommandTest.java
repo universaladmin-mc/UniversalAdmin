@@ -1,8 +1,9 @@
 package dev.universaladmin.modules.settings.command;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -22,6 +23,7 @@ import dev.universaladmin.settings.SettingRegistry;
 import dev.universaladmin.settings.SettingsService;
 import java.util.List;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
@@ -48,7 +50,15 @@ class SettingsCommandTest {
     void theDatabasePasswordIsNeverShown() {
         String answer = answer(RealMessages.load("en_US"), "get", CoreSettings.DATABASE_PASSWORD.configPath());
 
-        assertEquals(2, answer.split("\\*{6}", -1).length - 1, answer);
+        assertTrue(answer.contains("config.yml"), answer);
+        assertFalse(answer.contains("default"), answer);
+    }
+
+    @Test
+    void theListSaysWhereASettingIsThatIsOnlyInTheFile() {
+        String answer = answer(RealMessages.load("en_US"), "list", "database");
+
+        assertTrue(answer.contains(CoreSettings.DATABASE_PASSWORD.configPath() + ": only in config.yml"), answer);
     }
 
     private static String answer(MessageService messages, String... args) {
@@ -68,7 +78,7 @@ class SettingsCommandTest {
         }
 
         ArgumentCaptor<Component> sent = ArgumentCaptor.forClass(Component.class);
-        verify(console).sendMessage(sent.capture());
-        return PlainTextComponentSerializer.plainText().serialize(sent.getValue());
+        verify(console, atLeastOnce()).sendMessage(sent.capture());
+        return sent.getAllValues().stream().map(PlainTextComponentSerializer.plainText()::serialize).collect(Collectors.joining("\n"));
     }
 }

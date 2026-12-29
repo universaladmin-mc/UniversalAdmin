@@ -39,12 +39,17 @@ sets limits and lists, not expressions. What makes them careful:
 
 - An address needs a known ending. A name that is written apart from its
   ending ("example . com") needs a stronger sign than one that is not. Half
-  of the short endings are words in some language ("ok.si vamos", "merci.de
-  rien", "kaputt.li ist auch"): they only count where the sentence ends or
-  "join", "ip" and the like stand right before the name, and never after an
-  ordinary word ("spawn.shop", "ok.de"). A path or a port alone proves
-  nothing either ("nice.gg/wp", "base.at: 1200 64 300"). Decimal numbers and
-  versions never are addresses. In doubt the message is sent: an advert that
+  of the short endings are words in some language ("ok.si vamos", "das tat
+  weh.au"), others are what people call a country ("where are you
+  from.uk?"). A bare name with one of them only counts if the message is
+  nothing else, if the name says that it is a server ("examplecraft.eu"), or
+  if "join", "ip", "server" and the like stand right next to it - and never
+  after an ordinary word ("spawn.shop", "ok.de"). `.de` and `.net` always
+  count, except before the words that make them "de nada" or "net so gut". A
+  path or a port alone proves nothing either ("nice.gg/wp", "base.at: 1200
+  64 300"). Decimal numbers and versions never are addresses, and four
+  numbers ("koords 100.64.200.70") only with a port, such a word next to
+  them, or if they are the whole message. In doubt the message is sent: an advert that
   slips through costs less than a player who may not say an ordinary
   sentence.
 - A blocked word is a whole word unless the entry says otherwise with `*`,
@@ -60,9 +65,13 @@ nobody makes a rule stricter without seeing whom it hits.
 **Checking has a budget.** Signs, books and commands are checked on the main
 thread, and a book has a hundred pages. Everything somebody writes at once
 shares one `Effort`, counted in characters looked at: about 20 ms, several
-times what a full book needs. What is over it goes through without being
-compared with the word list - a text made to be expensive must not be worse
-than one that is not checked. Within it, each different word is looked up
+times what a full book needs. That count is the same on every machine, but it
+does not know what looking at a character costs - a class with 300 characters
+in an owner's expression is 300 comparisons. So there is a second limit, 50 ms
+on the clock, looked at every 2,000 characters, also inside a word and inside
+an expression. What is over either goes through without being compared with
+the word list - a text made to be expensive must not be worse than one that
+is not checked. Within it, each different word is looked up
 once, and entries with `*` are found with one pass over the word (a trie with
 fallbacks, as in Aho-Corasick), whether there are ten or two thousand.
 
@@ -74,7 +83,8 @@ grows with the square of the length, because the usual slow expression reads
 the text again from every position, and stopping skips only that message:
 otherwise one long, harmless message would switch off a rule for everybody.
 Only an expression that fails several times with texts of up to 32
-characters - which takes an exploding one - is switched off until the next
+characters (by the count, not by the clock: a server that stood still for a
+moment is not its fault) - which takes an exploding one - is switched off until the next
 reload, and staff are told at once. A `.*` at the beginning or end is left
 out: a match may be anywhere, so it changes nothing but the time.
 
@@ -102,6 +112,22 @@ Private messages are compared per recipient - wishing five friends a happy
 new year is no spam - and other numbers make another message: "at 100 64 200"
 and "at 150 64 200". Counting is per server and in memory.
 
+Two things people do that look like spam are not: one word of thanks or
+greeting may be repeated three times as often as anything else - somebody
+welcomes everybody who joins - and the numbers of a countdown are one
+message, if they come at the pace of counting. Both are recognised by what is
+written (`ChatWords`, `MessageHistory#countsDown`), not by settings: nobody
+would look for them.
+
+**Only what the player added counts** on signs, in books and in the names of
+items (`TextBefore`). Finds are compared with those in the text as it was,
+and crossed off one by one. Comparing lines instead would blame whoever adds
+a word to a line with an invite, and would miss an address made of an old and
+a new line. A private message to somebody who watches over the chat is not
+checked for its content: a protection that punishes the player who reports an
+advert works for the advertiser. It is limited to staff the writer can see
+under their real name, since "it was sent" is an answer, too.
+
 **Violations are stored** in `ua_chat_violations`, at most one per second,
 player and rule, with the text and with the name others saw, for staff who
 may not know who is behind a nick; they are deleted after
@@ -111,8 +137,21 @@ the word list are audited, and so is every automatic punishment.
 
 **Automatic punishments use templates only**, through a small service
 interface the Moderation module provides (`TemplatePunisher`). Steps, reasons,
-protected players, notices and network-wide enforcement exist there already.
-The issuer is a system actor called "Chat protection". Off by default.
+notices and network-wide enforcement exist there already. Off by default.
+
+The issuer is called "Chat protection" and is an `ActorType.AUTOMATIC`, not
+the system: it may do everything, but the
+[action guards](0035-guards-in-the-action-pipeline.md) are asked as for a
+person without a rank. Whoever they protect - a staff rank, an extension's
+rule - is not punished, and staff hear once per limit that they would have
+been. Without such a guard nobody is protected, only exempt with
+`chat.protection.bypass`.
+
+**One message is one offence.** Capitals, repeated letters and an advert in
+one message count for three rules, but only the first in their order that has
+reached its limit punishes; the others do so with the next message. The same
+text at the same place within five seconds is counted, listed and told once -
+three clicks on one item in an anvil are not three adverts.
 
 **The word list is a text file**, `blocked-words.txt`. Lists are long, are
 copied from elsewhere and have comments; YAML and `config.yml` are made for
@@ -152,7 +191,10 @@ new one. Later options that affect players belong on the same list.
   and see the message as typed. Nothing that listens to Paper's event can
   change that.
 - Violations and the notices in the log contain what players wrote, including
-  private messages. The setting says so and can switch both off.
+  private messages. The setting says so and can switch both off - also what a
+  network passes on, which its shared table keeps for some minutes. Not even
+  a hash of the text goes there: nothing needs it, and for a short message it
+  gives the text away.
 - New endings have to be added to the list by an update. An unknown one is
   only found with `www.` or `http://` in front.
 

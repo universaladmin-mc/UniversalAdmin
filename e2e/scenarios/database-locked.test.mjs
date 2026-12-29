@@ -1,0 +1,59 @@
+import { ANY, appearsIn, assert, suite, t, until } from '../lib/harness.mjs'
+
+suite('database-locked', ({ server, scenario }) => {
+  scenario('while the database gives no answer nobody gets in, and afterwards everybody who may', async () => {
+    await banned('LockedBanned')
+    await withoutDatabase(async lasts => {
+      // The first login waits for an answer, the ones after it are turned away sooner.
+      while (lasts()) {
+        const logins = await Promise.all(['LockedGuest', 'LockedBanned'].map(name => server.tryJoin(name)))
+        for (const login of logins) {
+          assert.ok(login.refused, `${login.name} got in`)
+          assert.ok(appearsIn(t('login.unchecked'), login.refused), `${login.name} was told: ${login.refused}`)
+        }
+      }
+    })
+    await until(async () => !(await server.tryJoin('LockedGuest')).refused, { timeout: 30_000, message: 'the login to work again' })
+    assert.match((await server.tryJoin('LockedBanned')).refused, /ban evasion/)
+  })
+
+  scenario('with "allow" everybody gets in unchecked, and the ban counts again once the database answers', async () => {
+    await banned('AllowedBanned')
+    await server.command('admin settings set database.when-login-check-fails allow',
+      t('settings.changed', 'database.when-login-check-fails', ANY, ANY))
+    await withoutDatabase(async () => {
+      const logins = await Promise.all(['AllowedGuest', 'AllowedBanned'].map(name => server.tryJoin(name)))
+      for (const login of logins) assert.equal(login.refused, null, `${login.name} was refused: ${login.refused}`)
+      assert.ok(server.log.some(({ text }) => text.includes('Let AllowedBanned in unchecked')), 'the log does not say who got in unchecked')
+    })
+    server.players.get('AllowedBanned').leave()
+    await until(async () => /ban evasion/.test((await server.tryJoin('AllowedBanned')).refused), { timeout: 30_000, message: 'the ban to count again' })
+  })
+
+  async function banned (name) {
+    // Only who has been here can be punished.
+    for (const player of ['LockedTarget', name]) await (await server.join(player)).quit()
+    await server.command(`ban ${name} ban evasion`, t('moderation.result.ban', name, 'ban evasion'))
+  }
+
+  /**
+   * Runs `during` while nothing the plugin asks the database is answered; the server itself goes on.
+   * `lasts()` tells it whether the 15 seconds are not over yet.
+   */
+  async function withoutDatabase (during) {
+    const lock = server.lockDatabase()
+    const end = Date.now() + 15_000
+    try {
+      // Each of these waits five seconds to be written and then gives up: enough to keep the connection busy.
+      for (let i = 0; i < 8; i++) server.console(`warn LockedTarget waiting ${i}`)
+      server.allowed.push(/^\[UniversalAdmin\] Action core:moderation\.warn failed: .*Failed to save punishment/)
+      await server.tick()
+      await during(() => Date.now() < end)
+      const asked = Date.now()
+      await server.tick()
+      assert.ok(Date.now() - asked < 2_000, 'the server stands still')
+    } finally {
+      lock.release()
+    }
+  }
+})

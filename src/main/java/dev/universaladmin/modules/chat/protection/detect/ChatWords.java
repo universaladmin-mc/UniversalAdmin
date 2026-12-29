@@ -1,6 +1,8 @@
 package dev.universaladmin.modules.chat.protection.detect;
 
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Words {@link AddressDetector} knows to tell a forgotten space ("kommt auf
@@ -31,9 +33,19 @@ final class ChatWords {
             "geht", "goes", "läuft", "laeuft", "runs", "running", "macht", "kann", "can", "rot", "red", "blau", "blue", "grün", "green",
             "gelb", "yellow", "event", "events", "stream", "haus", "house", "offen", "open", "zu", "closed", "voll", "full", "auch", "too");
 
+    /** Right before a name they make it an address: "mein server: example.li". */
+    static final Set<String> SERVERS = Set.of("server", "servers", "serverip", "smp");
+    /** Like {@link #SERVERS}, but only for four numbers: "203.0.113.5 port 25570". A game may be called "example.io". */
+    static final Set<String> AROUND_NUMBERS = Set.of("port", "play", "spiel", "spielt");
+
     /** After "de": Spanish and French say "de nada", "de rien". */
     static final Set<String> AFTER_DE = Set.of("nada", "rien", "acuerdo", "verdad", "nuevo", "nouveau", "quoi", "toute", "toutes", "toda",
-            "todo", "la", "le", "los", "las", "les", "el", "mi", "mis", "tu", "tus", "ton", "mon", "ma", "sa", "que", "qui", "donde");
+            "todo", "la", "le", "los", "las", "les", "el", "mi", "mis", "tu", "tus", "ton", "mon", "ma", "sa", "que", "qui", "donde",
+            "un", "una", "une", "uno", "unos", "unas", "quien", "parte", "momento");
+    /** After "net", which is "nicht" in half of Germany: "funktioniert.net schlecht", "net so schlimm". */
+    static final Set<String> AFTER_NET = Set.of("schlecht", "schlimm", "gut", "so", "mehr", "wirklich", "richtig", "ganz", "viel", "genug",
+            "immer", "mal", "bei", "da", "zu", "wahr", "der", "die", "das", "den", "dem", "ein", "eine", "einen", "ich", "du", "er", "sie", "es", "wir",
+            "ihr", "mir", "dir", "euch", "schon", "nur", "nochmal", "gleich", "lang", "lange", "normal", "dass", "wenn", "weil", "nett");
 
     /** Files, not addresses, although they end like one. */
     static final Set<String> FILES = Set.of("asp.net", "vb.net", "ado.net", "java.net", "java.io", "socket.io", "main.rs", "lib.rs", "mod.rs",
@@ -71,18 +83,38 @@ final class ChatWords {
             "warum", "wieso", "der", "die", "das", "den", "dem", "ein", "eine", "einen", "mein", "meine", "dein", "ist", "is", "sind", "war", "bin", "bist",
             "hab", "habe", "hat", "haben", "geht", "ging", "gehts", "kann", "kannst", "will", "willst", "weiss", "glaub", "denke", "mach", "macht", "machen",
             "komm", "kommt", "komme", "kommen", "gehe", "gehen", "warte", "warten", "schau", "such", "suche", "brauche", "gar", "noch", "doch", "auch", "nur",
+            "dann", "danach", "sonst", "wieder", "immer", "weh", "los", "moment", "leider", "vielleicht", "eigentlich", "natürlich", "raus", "rein",
+            "funktioniert", "klappt", "läuft", "laeuft", "passt", "reicht", "hilft", "gibts", "sehen", "sein", "bleibt", "bleiben", "schlafen", "essen",
             "schon", "mal", "so", "nicht", "nichts", "alles", "alle", "viel", "mehr", "online", "offline", "dabei", "vergessen", "helfen", "gesagt",
             "i", "you", "he", "she", "it", "we", "they", "me", "him", "her", "us", "them", "who", "how", "what", "where", "when", "why", "the", "this", "that",
             "my", "your", "our", "are", "were", "am", "im", "do", "does", "did", "go", "going", "come", "coming", "wait", "look", "see", "know",
+            "from", "region", "country", "works", "working", "worked", "broken", "stuck", "found", "though", "tho", "maybe", "never", "always",
             "all", "more", "not", "too", "in", "on", "at", "up", "down", "dead", "se", "si", "va",
             // the game
             "spawn", "base", "basis", "farm", "haus", "house", "home", "shop", "shops", "markt", "market", "stadt", "city", "dorf", "village", "turm",
             "tower", "mine", "mines", "nether", "end", "ende", "portal", "welt", "world", "server", "servers", "team", "teams", "game", "games", "match",
             "fight", "round", "runde", "spiel", "event", "arena", "lobby", "hub", "kasse", "kiste", "kisten", "chest", "win", "won", "gewonnen", "verloren",
             "lost", "played", "gespielt", "guys", "leute", "bro", "bruder", "digga", "alter", "admin", "mod", "map", "chat", "voice", "stream",
+            "insel", "island", "clan", "clans", "gruppe", "gilde", "guild", "plot", "plots", "grundstück", "warp", "warps", "dungeon", "boss",
+            // Dutch, Polish, Spanish
+            "klaar", "goed", "mooi", "leuk", "bedankt", "nou", "even", "siema", "elo", "dobra", "dzieki", "vamos", "amigo", "bueno", "listo", "adios",
             "rot", "blau", "grün", "gelb", "red", "blue", "green", "yellow", "pink", "orange", "schwarz", "black", "white",
             "links", "rechts", "left", "oben", "unten", "deutsch", "englisch", "german", "english", "deutschland", "berlin", "hamburg", "köln", "wien",
             "münchen", "bayern", "minecraft", "java", "bedrock");
+
+    /** Said to one player after the other, without umlauts and with every letter once: {@link Similarity#courtesy}. */
+    private static final Set<String> COURTESIES = Stream.of(
+            "welcome", "wb", "welcomeback", "hello", "hi", "hey", "hiya", "heyo", "yo", "morning", "goodmorning", "goodnight", "gn", "gm", "bye", "byebye",
+            "cya", "thanks", "thank", "thankyou", "thx", "ty", "tysm", "np", "sorry", "sry", "congrats", "congratulations", "grats", "gz", "gg",
+            "ggs", "ggwp", "wp", "gl", "glhf", "hf",
+            "willkommen", "willkommenzurück", "hallo", "halli", "hallöchen", "hej", "moin", "moinmoin", "servus", "grüßdich", "grüezi", "tag", "gutenmorgen",
+            "gutenabend", "gutennacht", "gutenacht", "morgen", "nabend", "tschüss", "tschüssi", "tschau", "ciao", "bisdann", "bisspäter", "danke",
+            "dankeschön", "dankedir", "bitte", "bitteschön", "gerne", "glückwunsch", "gratuliere", "gratulation",
+            "bienvenue", "bienvenido", "bienvenidos", "bienvenida", "benvenuto", "benvenuti", "bonjour", "bonsoir", "salut", "merci", "hola", "buenas",
+            "gracias", "adios", "grazie", "buongiorno", "obrigado", "obrigada", "bemvindo", "welkom", "hoi", "bedankt", "dankje", "witaj", "witam", "siema",
+            "cześć", "dzięki", "tak", "hoşgeldin", "teşekkürler", "sağol", "спасибо", "привет")
+            .map(word -> WordPattern.squeezed(Similarity.essence(FoldedText.of(word))))
+            .collect(Collectors.toUnmodifiableSet());
 
     /** Parts of the names servers have: "coolcraft", "mysmp", "funmc". */
     private static final Set<String> SERVER_PARTS = Set.of("craft", "smp", "pvp", "server", "network");
@@ -94,6 +126,10 @@ final class ChatWords {
 
     static boolean ordinary(String word) {
         return ORDINARY.contains(word);
+    }
+
+    static boolean courtesy(String squeezed) {
+        return COURTESIES.contains(squeezed);
     }
 
     /** Whether {@code name} says itself that it is a server. */

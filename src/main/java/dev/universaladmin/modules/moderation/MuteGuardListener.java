@@ -1,15 +1,11 @@
 package dev.universaladmin.modules.moderation;
 
 import dev.universaladmin.settings.SettingsService;
-import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import org.bukkit.Bukkit;
-import org.bukkit.command.Command;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -52,17 +48,8 @@ final class MuteGuardListener implements Listener {
         });
     }
 
-    /** As typed or by its real name - {@code /minecraft:tell} and another plugin's alias of {@code /msg} count, too. */
     static boolean blocksCommand(SettingsService settings, String message) {
-        List<String> blocked = settings.get(ModerationSettings.MUTE_BLOCKED_COMMANDS);
-        if (blocked.isEmpty()) {
-            return false;
-        }
-        String typed = message.substring(message.startsWith("/") ? 1 : 0).trim().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        String label = typed.substring(typed.indexOf(':') + 1);
-        Command command = Bukkit.getCommandMap().getCommand(typed);
-        return blocked.stream().map(entry -> entry.startsWith("/") ? entry.substring(1) : entry)
-                .anyMatch(entry -> entry.equalsIgnoreCase(label) || (command != null && entry.equalsIgnoreCase(command.getName())));
+        return CommandNames.matches(settings.get(ModerationSettings.MUTE_BLOCKED_COMMANDS), message);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

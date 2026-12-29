@@ -31,7 +31,9 @@ to be the one admin plugin your server needs.
 - **Every action is audited.** Who banned whom, who changed which gamerule,
   who opened whose inventory - searchable in-game, with player names.
 - **Fine-grained permissions.** Give helpers "kick and mute" without "ban".
-  Role templates for LuckPerms are included.
+  Or give a whole role with one permission.
+- **Ranks that hold.** Helper, moderator, admin, owner - nobody can act against
+  somebody above them, not even while they are offline.
 - **Safe by design.** Dangerous actions ask for confirmation, double clicks
   are ignored, player input can't inject formatting or click events, and an
   invalid config value never crashes your server.
@@ -51,6 +53,7 @@ to be the one admin plugin your server needs.
 | **Moderation** | Kick, ban, temp-ban, IP-ban, mute, temp-mute, warn, freeze - with reason and duration presets, a punish form, full history and `/checkban`. **Chat, voice or full mutes** with Simple Voice Chat. **Punishment templates** that escalate on their own (`/punish Steve spam`), opt-in **alt detection**. Team notifications for every punishment. |
 | **Reports** | `/report` for players, clickable instant alerts for staff, a reports GUI with claim/resolve/reject and one-click teleports. Spam-protected. |
 | **Staff tools** | Vanish (with fake join/leave), godmode, no-collision, and a crash-safe **staff mode** with a toolbar: player inspector, freeze stick, live inventory/ender chest inspectors, teleport picker. |
+| **Staff ranks** | Four ranks, one permission each, with the usual rights. A helper cannot ban a moderator or lift an admin's ban; operators can be protected from everybody else (on by default on a new server). `/admin ranks` shows who has what. |
 | **Staff notes** | Private notes about players, with a heads-up when such a player joins. |
 | **Chat** | Staff chat (`/sc` or `#message`), chat lock, slow mode, clear chat. **Chat protection** against advertising, blocked words, spam and shouting - in the chat, `/msg`, on signs, in books and item names. |
 | **Nick** | `/nick Notch` - play under another name and skin, in the chat, the tab list and above your head; a random nick in one click. Staff with the permission see the real name, punishments and the audit log keep it, and a nick survives rejoining and follows you through a network. |
@@ -82,8 +85,9 @@ to be the one admin plugin your server needs.
    or [GitHub](https://github.com/universaladmin-mc/UniversalAdmin/releases), put it in
    `plugins/`, restart.
 2. Join as an operator and type **`/admin`**.
-3. Give your team permissions - copy a role template from
-   [docs/user/permissions.md](docs/user/permissions.md#role-templates).
+3. Set up your team - one permission makes somebody a helper, moderator or
+   admin. Start with `uarank.owner` for yourself:
+   [docs/user/team.md](docs/user/team.md).
 4. Optional: tweak settings in-game (`/admin` → Settings) or in
    `plugins/UniversalAdmin/config.yml`.
 
@@ -120,7 +124,7 @@ same command (e.g. `/ban`), add the labels you want to keep elsewhere to
 use `/admin ban`.
 
 **LuckPerms?** Fully supported - every node shows up in LuckPerms' editor.
-Templates: [permissions.md](docs/user/permissions.md#role-templates).
+One permission per role: [team.md](docs/user/team.md).
 
 **MySQL?** Set `database.type: mysql` and the connection details in
 `config.yml`. See [docs/user/database.md](docs/user/database.md).
@@ -204,6 +208,7 @@ all. Exactly what is sent: [docs/user/telemetry.md](docs/user/telemetry.md).
 
 - **Server owners:** [installation](docs/user/installation.md) ·
   [commands](docs/user/commands.md) · [permissions](docs/user/permissions.md) ·
+  [your team](docs/user/team.md) ·
   [configuration](docs/user/configuration.md) · [database](docs/user/database.md) ·
   [network](docs/user/network.md) · [import](docs/user/import.md) ·
   [audit log](docs/user/audit-log.md) · [telemetry](docs/user/telemetry.md)

@@ -11,6 +11,7 @@ import dev.universaladmin.localization.GameNames;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.players.PlayerPermissions;
 import dev.universaladmin.permission.PermissionNode;
+import dev.universaladmin.player.SoftLanding;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.List;
 import java.util.Optional;
@@ -220,10 +221,12 @@ public final class PlayerActionRegistrar {
         var action = new OnlinePlayerAction<PlayerTargetInput, Boolean>(
                 PlayerActionIds.FLY_TOGGLE, scheduler, PlayerTargetInput::targetId, (player, in) -> {
                     boolean next = !player.getAllowFlight();
-                    player.setAllowFlight(next);
-                    if (!next) {
-                        player.setFlying(false);
-                    }
+                    SoftLanding.after(player, () -> {
+                        player.setAllowFlight(next);
+                        if (!next) {
+                            player.setFlying(false);
+                        }
+                    });
                     return next;
                 }).describedAs(MessageKey.of("players.result.fly"),
                         (player, in, enabled) -> new Object[] {player.getName(), PlayerResults.status(enabled)});

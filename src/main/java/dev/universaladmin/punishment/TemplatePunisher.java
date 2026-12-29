@@ -24,7 +24,10 @@ public interface TemplatePunisher {
     List<Template> templates();
 
     /**
-     * Gives {@code targetId} the next step of {@code template}.
+     * Gives {@code targetId} the next step of {@code template} - unless an
+     * {@link dev.universaladmin.action.ActionGuard} protects them, which is
+     * asked as if a person without a rank did it. The result is a failure with
+     * {@link ActionResult.FailureReason#NOT_PERMITTED} then.
      *
      * @param issuer who the punishment is from, as the audit log and the history show it
      * @param note   added to the template's reason, or {@code null}

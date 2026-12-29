@@ -79,6 +79,10 @@ template - see
   asked. Whatever changes a player without an action asks
   `ActionExecutor#objection` first - see
   [ADR 0035](../architecture/decisions/0035-guards-in-the-action-pipeline.md).
+- **The rights of a staff rank are closed.** A new permission is never added to
+  `RankRights`: servers update on their own, and an update must not give anybody
+  a right. It goes on the list in `RankRightsTest` - see
+  [ADR 0036](../architecture/decisions/0036-staff-ranks.md).
 - **No module builds its own audit logging.** `ActionExecutor` produces the
   `AuditEvent` for every action automatically from
   `ActionDefinition`/`ActionContext`/`ActionResult`; a module supplies at
@@ -211,11 +215,12 @@ Full detail: [docs/development/settings.md](../development/settings.md).
   `config.yml` get a new `ConfigMigration` (`dev.universaladmin.config`),
   analogous to `storage.Migration` for the database - an existing user's
   config is never silently overwritten.
-- **An update never changes by itself what players can do.** Updates install
-  themselves. A new option that would do so goes on the list
+- **An update never changes by itself what players or staff can do.** Updates
+  install themselves. A new option that would do so goes on the list
   `ConfigCompletion.UPDATE_VALUES`: an existing `config.yml` then gets it
   switched off, and the console says once how to switch it on
-  ([ADR 0031](../architecture/decisions/0031-chat-protection.md)).
+  ([ADR 0031](../architecture/decisions/0031-chat-protection.md),
+  [ADR 0036](../architecture/decisions/0036-staff-ranks.md)).
 
 ## Module Lifecycle
 

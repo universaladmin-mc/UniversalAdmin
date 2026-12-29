@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -29,15 +30,17 @@ public final class GuiView implements InventoryHolder {
 
     private final GuiPage page;
     private final GuiWindow window;
+    private final GuiObjections objections;
     private final Map<Integer, GuiButton> buttons = new HashMap<>();
     private final Set<Integer> frame = new HashSet<>();
     private boolean editable;
     private Consumer<GuiView> onClose;
     private Consumer<GuiView> onChange;
 
-    GuiView(GuiPage page, GuiWindow window) {
+    GuiView(GuiPage page, GuiWindow window, GuiObjections objections) {
         this.page = page;
         this.window = window;
+        this.objections = objections;
     }
 
     /** The view shown in {@code inventory}, if it is one of UniversalAdmin's menus. @since 1.7 */
@@ -182,9 +185,16 @@ public final class GuiView implements InventoryHolder {
      * Places a clickable button, unless {@code viewer} lacks its
      * {@link GuiButton#permission()} - in which case the slot is left empty
      * ("hide by default", see {@link GuiButton}) and nothing is placed at all.
+     * A button {@linkplain GuiButton#against against} a player the viewer may
+     * not act against becomes a grey pane that says why.
      */
     public void place(int slot, GuiButton button, Player viewer) {
         if (!isCurrent() || !button.isVisibleTo(viewer)) {
+            return;
+        }
+        Optional<Component> objection = button.objection(objections, viewer);
+        if (objection.isPresent()) {
+            placeFrame(slot, button.item().unavailable(objection.get()));
             return;
         }
         window.getInventory().setItem(slot, button.item().itemStack());

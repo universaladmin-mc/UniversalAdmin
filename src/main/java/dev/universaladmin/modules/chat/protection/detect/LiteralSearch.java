@@ -12,9 +12,9 @@ import java.util.Map;
  */
 final class LiteralSearch {
 
-    /** Called for every string found: its position in the list, and where it ends. */
+    /** Called for every string found: its position in the list, and where it ends. Returns whether to go on. */
     interface Hits {
-        void at(int literal, int end);
+        boolean at(int literal, int end);
     }
 
     private static final int NONE = -1;
@@ -90,7 +90,9 @@ final class LiteralSearch {
             node = step(node, text.charAt(i));
             for (int end = ending[node] != null ? node : shorter[node]; end != 0; end = shorter[end]) {
                 for (int literal : ending[end]) {
-                    hits.at(literal, i + 1);
+                    if (!hits.at(literal, i + 1)) {
+                        return;
+                    }
                 }
             }
         }

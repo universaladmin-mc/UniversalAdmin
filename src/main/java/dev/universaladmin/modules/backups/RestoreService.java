@@ -378,6 +378,14 @@ public final class RestoreService {
         });
     }
 
+    /** What {@code order} waits for right now, as far as {@code viewer} may know. Main thread only. */
+    public RestoreOutcome.Until waitsFor(RestoreOrder order, UUID viewer) {
+        if (!here(order.server())) {
+            return RestoreOutcome.Until.OTHER_SERVER;
+        }
+        return until(players.hidden(order.playerId(), viewer) ? PlayerInventories.State.OFFLINE : players.state(order.playerId()));
+    }
+
     private static RestoreOutcome.Until until(PlayerInventories.State state) {
         return switch (state) {
             case DEAD -> RestoreOutcome.Until.RESPAWN;

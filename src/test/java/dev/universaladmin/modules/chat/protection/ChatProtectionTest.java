@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.universaladmin.modules.chat.protection.ChatProtection.Message;
 import dev.universaladmin.modules.chat.protection.ChatProtection.Verdict;
 import dev.universaladmin.modules.chat.protection.detect.BlockedWords;
+import dev.universaladmin.modules.chat.protection.detect.Effort;
 import dev.universaladmin.modules.chat.protection.detect.WordEntry;
 import java.time.Duration;
 import java.util.EnumSet;
@@ -188,6 +189,59 @@ class ChatProtectionTest {
         }
     }
 
+    /** Somebody who welcomes everybody, and thanks everybody, is no spammer - up to a point. */
+    @Test
+    void thanksAndGreetingsMayBeRepeatedMoreOften() {
+        for (List<String> talk : List.of(List.of("welcome", "Welcome!", "welcome", "WELCOME", "welcomeee", "welcome", "welcome", "welcome", "welcome"),
+                List.of("danke", "danke dir", "danke", "danke", "danke"),
+                List.of("Dankeschön", "dankeschoen", "danke schön", "dankeschön!!", "dankeschön"),
+                List.of("willkommen", "wilkommen", "willkommen", "willkommen", "willkommen :)"))) {
+            UUID player = UUID.randomUUID();
+            for (String text : talk) {
+                assertFalse(say(player, text, Surface.CHAT, Set.of()).blocked(), text + " of " + talk);
+                fixture.clock.pass(Duration.ofSeconds(3));
+            }
+        }
+        for (int i = 0; i < 9; i++) {
+            assertFalse(say("welcome").blocked());
+            fixture.clock.pass(Duration.ofSeconds(2));
+        }
+        assertEquals(ProtectionRule.REPEAT, say("welcome").blockedBy().rule());
+
+        for (int i = 0; i < 3; i++) {
+            assertFalse(say(UUID.nameUUIDFromBytes(new byte[1]), "creeper", Surface.CHAT, Set.of()).blocked());
+        }
+        assertTrue(say(UUID.nameUUIDFromBytes(new byte[1]), "creeper", Surface.CHAT, Set.of()).blocked(), "anything else as before");
+    }
+
+    @Test
+    void aCountdownIsNoFlood() {
+        for (long pace : List.of(1000L, 700L, 500L)) {
+            UUID player = UUID.randomUUID();
+            for (String text : List.of("ready?", "10", "9", "8", "7...", "6", "5", "4", "3!", "2", "1", "0", "los")) {
+                assertFalse(say(player, text, Surface.CHAT, Set.of()).blocked(), text + " after " + pace);
+                fixture.clock.pass(Duration.ofMillis(pace));
+            }
+        }
+    }
+
+    @Test
+    void numbersThatDoNotCountDownAreAsManyMessagesAsAnythingElse() {
+        for (List<String> numbers : List.of(List.of("5", "5", "5", "5", "5"), List.of("1", "2", "3", "4", "5"),
+                List.of("90", "89", "88", "87", "86"), List.of("9", "7", "5", "3", "1"))) {
+            UUID player = UUID.randomUUID();
+            for (String number : numbers) {
+                assertFalse(say(player, number, Surface.CHAT, Set.of()).blocked());
+                fixture.clock.pass(Duration.ofMillis(600));
+            }
+            assertTrue(say(player, "50", Surface.CHAT, Set.of()).blocked(), numbers::toString);
+        }
+        // Sent by a macro, all at once.
+        UUID player = UUID.randomUUID();
+        assertEquals(List.of(false, false, false, false, false, true), Stream.of("9", "8", "7", "6", "5", "4")
+                .map(number -> say(player, number, Surface.CHAT, Set.of()).blocked()).toList());
+    }
+
     private Verdict to(String recipient, String text) {
         return protection.check(new ChatProtection.Message(PLAYER, text, Surface.COMMAND, recipient, Set.of(), Set.of()));
     }
@@ -213,6 +267,24 @@ class ChatProtectionTest {
         }
         // Writing twenty signs does not count as flooding the chat.
         assertFalse(say("done with the signs").blocked());
+    }
+
+    /** Two of them were there, whoever wrote them; the third is new. */
+    @Test
+    void whatWasWrittenThereBeforeIsNotHeldAgainstThePlayer() {
+        String before = "discord.gg/meinserver, badword and badword";
+
+        assertEquals(List.of(), change(before, "badword and badword! discord.gg/meinserver").hits());
+        assertEquals(List.of(), change(before, "my new name").hits());
+        Verdict third = change(before, "badword badword badword discord.gg/meinserver");
+        assertEquals(List.of(ProtectionRule.WORDS), rules(third));
+        assertEquals("badword badword ******* discord.gg/meinserver", third.text());
+        assertEquals(ProtectionRule.ADVERTISING, change(before, "discord.gg/meinserver discord.gg/another").blockedBy().rule());
+        assertTrue(change("play on example", "play on example.com").blocked(), "harmless until now");
+    }
+
+    private Verdict change(String before, String after) {
+        return protection.check(new Message(PLAYER, after, Surface.ANVIL, Set.of(), NAMES), new TextBefore(List.of(before)), new Effort());
     }
 
     @Test
@@ -271,10 +343,14 @@ class ChatProtectionTest {
             assertEquals(List.of(ProtectionRule.WORDS), found("you " + word + " there"), word);
         }
         for (String address : List.of("example.com", "example . com", "example (dot) com", "example(dot)com", "http://example.unknownending",
-                "www.example.unknownending", "85.214.132.117", "discord.gg/abcdef")) {
+                "www.example.unknownending", "85.214.132.117:25565", "discord.gg/abcdef")) {
             assertEquals(List.of(ProtectionRule.ADVERTISING), found("look at " + address), address);
         }
-        for (String harmless : List.of("ok.dann bis gleich", "3.5 hearts", "1.21.11", "e.g. this", "a badwords collection")) {
+        for (String address : List.of("85.214.132.117", "join 85.214.132.117", "example.uk", "join example.uk", "join example.fun")) {
+            assertEquals(List.of(ProtectionRule.ADVERTISING), found(address), address);
+        }
+        for (String harmless : List.of("ok.dann bis gleich", "3.5 hearts", "1.21.11", "e.g. this", "a badwords collection",
+                "das tat weh.au", "where are you from.uk?", "at 100.64.200.70")) {
             assertEquals(List.of(), found(harmless), harmless);
         }
     }
