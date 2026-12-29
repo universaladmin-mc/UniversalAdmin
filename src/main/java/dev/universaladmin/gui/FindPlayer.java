@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -71,26 +72,23 @@ public final class FindPlayer {
             onCancel.run();
             return;
         }
+        Consumer<Runnable> menu = GuiActions.ifStillThere(viewer, (Runnable next) -> next.run());
         // The exact name on its own: with a short one it may be beyond the limit of the search.
         directory.findByName(typed).thenCombine(directory.search(typed, LIMIT), (exact, found) -> {
             Set<PlayerRef> all = new LinkedHashSet<>();
             exact.ifPresent(all::add);
             all.addAll(found);
             return all;
-        }).whenComplete((found, error) -> scheduler.runOnMainThread(() -> {
-            if (!viewer.isOnline()) {
-                return;
-            }
-            LocaleScope.run(messages.localeOf(viewer), () -> {
-                if (error != null) {
-                    LOGGER.log(Level.WARNING, "Could not search for a player", error);
-                    viewer.sendMessage(text("gui.error"));
-                    onCancel.run();
-                } else {
-                    show(viewer, typed, found, onCancel);
-                }
-            });
-        }));
+        }).whenComplete((found, error) -> scheduler.runOnMainThread(
+                () -> menu.accept(() -> LocaleScope.run(messages.localeOf(viewer), () -> {
+                    if (error != null) {
+                        LOGGER.log(Level.WARNING, "Could not search for a player", error);
+                        viewer.sendMessage(text("gui.error"));
+                        onCancel.run();
+                    } else {
+                        show(viewer, typed, found, onCancel);
+                    }
+                }))));
     }
 
     private void show(Player viewer, String typed, Collection<PlayerRef> found, Runnable onCancel) {

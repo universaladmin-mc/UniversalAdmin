@@ -14,10 +14,13 @@ import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.ResultMessages;
 import dev.universaladmin.permission.bukkit.PermissiblePermissionEvaluator;
 import dev.universaladmin.scheduler.TaskScheduler;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.CraftingInventory;
+import org.bukkit.inventory.InventoryView;
 
 /**
  * Runs an {@link dev.universaladmin.action.Action} from a GUI click and
@@ -32,6 +35,8 @@ import org.bukkit.entity.Player;
 public final class GuiActions {
 
     private static final Logger LOGGER = Logger.getLogger(GuiActions.class.getName());
+    /** Four fields and the result. */
+    private static final int OWN_CRAFTING_SIZE = 5;
 
     private GuiActions() {
     }
@@ -70,12 +75,14 @@ public final class GuiActions {
     /**
      * Executes {@code id} as {@code viewer} and tells them the outcome in
      * chat - what the action reports it did (or {@code successFallback}), or
-     * why it failed. {@code afterwards} runs on the main thread either way
-     * (only if the viewer is still online), e.g. to re-render the page.
+     * why it failed. {@code afterwards} runs on the main thread either way,
+     * e.g. to re-render the page - but only if the viewer is still online and
+     * {@linkplain #ifStillThere still there}.
      */
     public static <I> void runAndReport(
             ActionExecutor executor, TaskScheduler scheduler, MessageService messages,
             Player viewer, ActionId id, I input, MessageKey successFallback, Runnable afterwards) {
+        Runnable next = ifStillThere(viewer, afterwards);
         executor.<I, Object>execute(id, contextFor(viewer), input).whenComplete((result, error) -> scheduler.runOnMainThread(() -> {
             if (!viewer.isOnline()) {
                 return;
@@ -86,8 +93,65 @@ public final class GuiActions {
             } else {
                 report(viewer, messages, result, successFallback);
             }
-            afterwards.run();
+            next.run();
         }));
+    }
+
+    /**
+     * {@code afterwards} for when something that takes a moment is done -
+     * usually "open the page again". It runs only if {@code viewer} is still
+     * where they are now: on the same page, or in no menu if they are in none
+     * now (the answer of a form). Who closed the page or opened something else
+     * in the meantime is left alone; who lost it to a teleport gets it back.
+     * Both this method and the result belong on the main thread.
+     *
+     * @since 2.2
+     */
+    public static Runnable ifStillThere(Player viewer, Runnable afterwards) {
+        GuiView before = shown(viewer).orElse(null);
+        return () -> {
+            if (isStillThere(viewer, before)) {
+                afterwards.run();
+            }
+        };
+    }
+
+    /** {@link #ifStillThere(Player, Runnable)} with what was loaded in the meantime. @since 2.2 */
+    public static <T> Consumer<T> ifStillThere(Player viewer, Consumer<T> afterwards) {
+        GuiView before = shown(viewer).orElse(null);
+        return loaded -> {
+            if (isStillThere(viewer, before)) {
+                afterwards.accept(loaded);
+            }
+        };
+    }
+
+    private static boolean isStillThere(Player viewer, GuiView before) {
+        if (!viewer.isOnline()) {
+            return false;
+        }
+        Optional<GuiView> now = shown(viewer);
+        if (now.isPresent()) {
+            return before != null && now.get().page() == before.page();
+        }
+        // Closed by a teleport: nothing says where they were by then but the window, which every page is drawn into.
+        return !hasContainerOpen(viewer)
+                && (before == null || !before.wasLeft() && before.window().current().page() == before.page());
+    }
+
+    private static Optional<GuiView> shown(Player viewer) {
+        InventoryView open = viewer.getOpenInventory();
+        return open == null ? Optional.empty() : GuiView.of(open.getTopInventory());
+    }
+
+    /**
+     * A chest, a workbench, another plugin's menu. The player's own inventory
+     * counts as open all the time - its top is the 2x2 crafting field.
+     */
+    private static boolean hasContainerOpen(Player viewer) {
+        InventoryView open = viewer.getOpenInventory();
+        return open != null && open.getTopInventory() != null
+                && !(open.getTopInventory() instanceof CraftingInventory own && own.getSize() == OWN_CRAFTING_SIZE);
     }
 
     /**

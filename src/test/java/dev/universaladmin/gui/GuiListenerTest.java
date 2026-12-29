@@ -57,6 +57,17 @@ class GuiListenerTest {
         listener.onClose(event);
 
         assertFalse(sessions.hasSession(playerId));
+        verify(GuiView.of(event.getInventory()).orElseThrow()).leave();
+    }
+
+    /** "Teleport to Spawn" - its page comes back afterwards. */
+    @Test
+    void aMenuATeleportClosesWasNotLeft() {
+        InventoryCloseEvent event = closeEventFor(UUID.randomUUID(), InventoryCloseEvent.Reason.TELEPORT);
+
+        listener.onClose(event);
+
+        verify(GuiView.of(event.getInventory()).orElseThrow(), never()).leave();
     }
 
     @Test

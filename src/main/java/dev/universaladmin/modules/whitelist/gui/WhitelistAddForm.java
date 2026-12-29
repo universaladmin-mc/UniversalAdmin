@@ -4,6 +4,7 @@ import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
+import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiForm;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiPage;
@@ -23,6 +24,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -85,7 +87,8 @@ final class WhitelistAddForm {
 
     private void submitted(Player viewer, Typed typed) {
         if (typed.name().isEmpty()) {
-            again(viewer, typed, "whitelist.gui.add.name-missing");
+            say(viewer, "whitelist.gui.add.name-missing");
+            open(viewer, typed);
             return;
         }
         String duration = typed.ownDuration().isEmpty() ? typed.duration() : typed.ownDuration();
@@ -93,16 +96,19 @@ final class WhitelistAddForm {
         try {
             expiresAt = expiry(duration, Instant.now());
         } catch (DurationParseException e) {
-            again(viewer, typed, "command.error.invalid-duration", duration);
+            say(viewer, "command.error.invalid-duration", duration);
+            open(viewer, typed);
             return;
         }
+        // Asking for the account takes a moment: who went elsewhere meanwhile gets no menu any more, but whom they typed is still added.
+        Consumer<Runnable> menu = GuiActions.ifStillThere(viewer, (Runnable next) -> next.run());
         // Bukkit's own list of everybody who has been here must be read on the main thread, which this is.
         OfflinePlayer[] seen = Bukkit.getOfflinePlayers();
         int max = ctx.settings().get(WhitelistSettings.SEARCH_MAX_RESULTS);
         ctx.scheduler().supplyAsync(() -> WhitelistPlayers.matching(Arrays.stream(seen)
                         .filter(player -> player.getName() != null)
                         .map(player -> new PlayerRef(player.getUniqueId(), player.getName())).toList(), typed.name(), max))
-                .thenAccept(matches -> onMainThread(viewer, () -> found(viewer, typed, expiresAt, matches)));
+                .thenAccept(matches -> onMainThread(viewer, () -> found(viewer, typed, expiresAt, matches, menu)));
     }
 
     /** When {@code duration} from now is over; {@code null} for never. */
@@ -110,18 +116,21 @@ final class WhitelistAddForm {
         return PERMANENT.equals(duration) ? null : DurationParser.parse(duration).map(now::plus).orElse(null);
     }
 
-    private void found(Player viewer, Typed typed, Instant expiresAt, List<PlayerRef> matches) {
+    private void found(Player viewer, Typed typed, Instant expiresAt, List<PlayerRef> matches, Consumer<Runnable> menu) {
         if (matches.size() == 1 && matches.getFirst().name().equalsIgnoreCase(typed.name())) {
-            add(viewer, typed, expiresAt, matches.getFirst());
+            add(viewer, typed, expiresAt, matches.getFirst(), () -> menu.accept(() -> caller.open(viewer)));
             return;
         }
         WhitelistPlayers.resolve(typed.name()).handle((account, error) -> error == null ? account : Optional.<PlayerRef>empty())
                 .thenAccept(account -> onMainThread(viewer, () -> {
                     if (matches.isEmpty()) {
-                        account.ifPresentOrElse(player -> add(viewer, typed, expiresAt, player),
-                                () -> again(viewer, typed, "whitelist.gui.add.no-account", typed.name()));
+                        account.ifPresentOrElse(player -> add(viewer, typed, expiresAt, player, () -> menu.accept(() -> caller.open(viewer))),
+                                () -> {
+                                    say(viewer, "whitelist.gui.add.no-account", typed.name());
+                                    menu.accept(() -> open(viewer, typed));
+                                });
                     } else {
-                        choose(viewer, typed, expiresAt, account, matches);
+                        menu.accept(() -> choose(viewer, typed, expiresAt, account, matches));
                     }
                 }));
     }
@@ -135,19 +144,17 @@ final class WhitelistAddForm {
                 player -> GuiItem.playerHead(Bukkit.getOfflinePlayer(player.id()), Component.text(player.name(), NamedTextColor.GOLD),
                         List.of(text(account.filter(player::equals).isPresent() ? "whitelist.gui.add.never-here" : "whitelist.gui.add.was-here"),
                                 text("gui.hint.choose"))),
-                (selectCtx, player) -> add(viewer, typed, expiresAt, player));
+                (selectCtx, player) -> add(viewer, typed, expiresAt, player, () -> caller.open(viewer)));
     }
 
-    private void add(Player viewer, Typed typed, Instant expiresAt, PlayerRef player) {
+    private void add(Player viewer, Typed typed, Instant expiresAt, PlayerRef player, Runnable afterwards) {
         PlayerNames.remember(player.id(), player.name());
         WhitelistGuiActions.runAction(ctx, viewer, scope == WhitelistScope.NETWORK ? WhitelistActionIds.NETWORK_ADD : WhitelistActionIds.ADD,
-                new AddWhitelistEntryInput(player.id(), player.name(), typed.reason().isEmpty() ? null : typed.reason(), null, expiresAt),
-                () -> caller.open(viewer));
+                new AddWhitelistEntryInput(player.id(), player.name(), typed.reason().isEmpty() ? null : typed.reason(), null, expiresAt), afterwards);
     }
 
-    private void again(Player viewer, Typed typed, String problem, Object... args) {
+    private void say(Player viewer, String problem, Object... args) {
         viewer.sendMessage(ComponentMessages.render(ctx.messages().get(viewer, MessageKey.of(problem), args)));
-        open(viewer, typed);
     }
 
     private void onMainThread(Player viewer, Runnable task) {

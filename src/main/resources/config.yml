@@ -248,7 +248,7 @@ chat:
     #   notify-staff  tell staff with universaladmin.chat.protection.notify.
     #   punish        after so many violations within the time, the template with
     #                 this id from punishment-templates.yml is used. 0: never.
-
+    #
     # Web addresses, invite links and IP addresses, also "example (dot) com".
     advertising:
       enabled: true

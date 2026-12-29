@@ -6,6 +6,7 @@ import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.gui.AbstractGuiPage;
+import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiGlass;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -134,21 +136,24 @@ public final class AuditLogFilterPage extends AbstractGuiPage {
         Player viewer = click.viewer();
         GuiTextInput.request(viewer, text(key + "-title"), text("audit.gui.filter.name"), "",
                 text("gui.search.submit"), text("gui.cancel"),
-                name -> find(ctx.services(), name.trim()).whenComplete((found, error) -> ctx.scheduler().runOnMainThread(() -> {
-                    if (!viewer.isOnline()) {
-                        return;
-                    }
-                    LocaleScope.run(messages.localeOf(viewer), () -> {
-                        if (error != null || found.isEmpty()) {
-                            viewer.sendMessage(text("audit.gui.filter.nobody", name.trim()));
-                            this.open(viewer);
-                        } else {
-                            PlayerNames.remember(found.get().id(), found.get().name());
-                            show(click, with.apply(found.get()));
-                        }
-                    });
-                })),
+                typed -> {
+                    String name = typed.trim();
+                    Consumer<Optional<PlayerRef>> next = GuiActions.ifStillThere(viewer,
+                            found -> LocaleScope.run(messages.localeOf(viewer), () -> named(click, name, found, with)));
+                    find(ctx.services(), name).whenComplete((found, error) -> ctx.scheduler().runOnMainThread(
+                            () -> next.accept(error == null ? found : Optional.empty())));
+                },
                 () -> this.open(viewer));
+    }
+
+    private void named(GuiClickContext click, String name, Optional<PlayerRef> found, Function<PlayerRef, AuditLogFilter> with) {
+        if (found.isEmpty()) {
+            click.viewer().sendMessage(text("audit.gui.filter.nobody", name));
+            this.open(click.viewer());
+        } else {
+            PlayerNames.remember(found.get().id(), found.get().name());
+            show(click, with.apply(found.get()));
+        }
     }
 
     /** By the whole name, the way the commands do: online, in the server's cache, or in the player directory. */
