@@ -185,7 +185,7 @@ Duration values accept a bare number of seconds, or a suffix: `30s`, `5m`,
 |---|---|---|---|
 | `maintenance.enabled` | boolean | `false` | Initial maintenance state on a fresh install; afterwards `/admin maintenance on\|off` and its stored state win. |
 | `maintenance.kick-message` | string (MiniMessage) | empty | Default message for players who cannot join; empty shows the text of the language file (`server.maintenance.at-the-door`). Reloadable live. |
-| `maintenance.show-in-server-list` | boolean | `true` | Show [maintenance in the server list](modules/server.md#maintenance-mode): the first two lines of the message, and "Maintenance" instead of the player count. Not behind a proxy, which answers the server list itself. Reloadable live. |
+| `maintenance.show-in-server-list` | boolean | `true` | Show [maintenance in the server list](modules/server.md#maintenance-mode): the first two lines of the message once you have set one, and "Maintenance" instead of the player count. Not behind a proxy, which answers the server list itself. Reloadable live. |
 
 ## `update`
 

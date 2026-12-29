@@ -3,10 +3,10 @@ import { ANY, assert, equals, sleep, suite, t, until } from '../lib/harness.mjs'
 const MOTD = 'The usual text'
 const RELOADED = t('command.reload.success', ANY)
 
-suite('server-list', { properties: { motd: MOTD } }, ({ server, scenario }) => {
+suite('server-list', { properties: { motd: MOTD, 'pause-when-empty-seconds': 2 } }, ({ server, scenario }) => {
   scenario('vanished players are neither counted nor named, also right after they leave', async () => {
     const ghost = await server.join('ListGhost', { op: true })
-    await server.join('ListGuest')
+    const guest = await server.join('ListGuest')
     await names('ListGhost', 'ListGuest')
     assert.equal((await server.ping()).online, 2)
 
@@ -28,22 +28,37 @@ suite('server-list', { properties: { motd: MOTD } }, ({ server, scenario }) => {
     await back.run('/vanish', t('moderation.result.vanish-off'))
     assert.equal((await server.ping()).online, 2)
     await names('ListGhost', 'ListGuest')
+
+    // Empty, the server is paused with the names it has drawn up last.
+    await guest.quit()
+    await names('ListGhost')
+    await back.run('/vanish', t('moderation.result.vanish-on'))
+    await back.quit()
+    await sleep(12_000)
+    const empty = await server.ping()
+    assert.ok(empty.online === 0 && empty.names.length === 0, JSON.stringify(empty))
   })
 
   scenario('maintenance shows with the title of its screen until it is over, also after a restart', async () => {
     await usual()
     await server.command('admin maintenance on a secret reason', t('server.result.maintenance-on', 'a secret reason', 0))
-    // Without a text of the owner: ours, with both of its lines.
-    const { text } = await server.ping()
-    assert.ok(text.split('\n').length === 2 && equals(t('server.maintenance.at-the-door'), text.replace('\n', '')), text)
+    await maintenance(t('server.server-list.line-1'), t('server.server-list.line-2'))
     await server.join('ListStaff', { permissions: ['bypass.maintenance'] })
 
-    server.configure({ 'maintenance.kick-message': 'Only one line' })
-    await server.command('admin reload', RELOADED)
-    await maintenance('Only one line', t('server.server-list.line-2'))
     server.configure({ 'maintenance.kick-message': '<gold><bold>New world</bold></gold>\n\nBack <aqua>at 8</aqua>\nMore below' })
     await server.command('admin reload', RELOADED)
     await maintenance('New world', 'Back at 8')
+
+    // With these the game would refuse the whole answer.
+    server.configure({ 'maintenance.kick-message': '<click:open_file:/a><hover:show_item:no_item:1><head:NameOfNobodyAtAll>New world' })
+    await server.command('admin reload', RELOADED)
+    await maintenance('New world', t('server.server-list.line-2'))
+    server.configure({ 'maintenance.kick-message': 'x'.repeat(33_000) })
+    await server.command('admin reload', RELOADED)
+    await maintenance('x'.repeat(150), t('server.server-list.line-2'))
+
+    server.configure({ 'maintenance.kick-message': '<gold><bold>New world</bold></gold>\n\nBack <aqua>at 8</aqua>\nMore below' })
+    await server.command('admin reload', RELOADED)
     await server.restart()
     await maintenance('New world', 'Back at 8')
 
@@ -82,7 +97,7 @@ suite('server-list', { properties: { motd: MOTD } }, ({ server, scenario }) => {
     const { text, instead } = await server.ping()
     const lines = text.split('\n')
     assert.equal(lines.length, 2, text)
-    assert.equal(lines[0], line1)
+    assert.ok(equals(line1, lines[0]), `${line1} is not the first line: ${lines[0]}`)
     assert.ok(equals(line2, lines[1]), `${line2} is not the second line: ${lines[1]}`)
     assert.ok(equals(t('server.server-list.instead-of-player-count'), instead ?? ''), `instead of the player count: ${instead}`)
   }

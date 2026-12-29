@@ -49,8 +49,8 @@ public final class DefaultMaintenanceService implements MaintenanceService, Netw
     static final String LOCAL_SCOPE = ScopeKeys.LOCAL;
     static final String NETWORK_SCOPE = ScopeKeys.NETWORK;
 
-    /** What {@code maintenance.kick-message} was until 2.5, in every language - it stands in the config.yml of older installations. */
-    private static final String ENGLISH_ONLY = "<red>Server is currently under maintenance.";
+    /** What refused players read while nobody has set a message. */
+    static final MessageKey AT_THE_DOOR = MessageKey.of("server.maintenance.at-the-door");
     /** The length of the database column. */
     private static final int MAX_REASON = 255;
 
@@ -218,8 +218,8 @@ public final class DefaultMaintenanceService implements MaintenanceService, Netw
             return message;
         }
         String configured = settings.get(CoreSettings.MAINTENANCE_KICK_MESSAGE);
-        return configured.isBlank() || configured.equals(ENGLISH_ONLY)
-                ? messages.get(MessageKey.of("server.maintenance.at-the-door")) : configured;
+        return configured.isBlank() || configured.equals(CoreSettings.MAINTENANCE_KICK_MESSAGE_AS_SHIPPED)
+                ? messages.get(AT_THE_DOOR) : configured;
     }
 
     private CompletableFuture<MaintenanceState> persist(MaintenanceScope scope, MaintenanceState state, boolean kick) {

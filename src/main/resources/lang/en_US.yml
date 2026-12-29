@@ -796,7 +796,7 @@ server:
     countdown-cancelled: "<green>{0} cancelled."
     network-required: "<red>That needs network mode <gray>(network.enabled in config.yml)</gray>."
     too-far-ahead: "<red>That is too far ahead - at most <white>{0}</white>."
-  # What the server list shows during maintenance. The first two lines come from the maintenance message, as far as it has them.
+  # What the server list shows during maintenance. The first two lines come from the maintenance message once one has been set, as far as it has them.
   server-list:
     line-1: "<red><bold>Maintenance"
     line-2: "<gray>We will be back soon."

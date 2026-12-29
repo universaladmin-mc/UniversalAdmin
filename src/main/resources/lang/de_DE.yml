@@ -793,7 +793,7 @@ server:
     countdown-cancelled: "<green>{0} abgebrochen."
     network-required: "<red>Das geht nur im Netzwerkmodus <gray>(network.enabled in der config.yml)</gray>."
     too-far-ahead: "<red>Das ist zu weit weg - höchstens <white>{0}</white>."
-  # Was die Serverliste während der Wartung zeigt. Die ersten beiden Zeilen kommen aus der Wartungs-Nachricht, soweit sie welche hat.
+  # Was die Serverliste während der Wartung zeigt. Die ersten beiden Zeilen kommen aus der Wartungs-Nachricht, sobald eine gesetzt ist und soweit sie welche hat.
   server-list:
     line-1: "<red><bold>Wartung"
     line-2: "<gray>Wir sind bald wieder da."

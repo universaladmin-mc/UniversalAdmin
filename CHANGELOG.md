@@ -52,8 +52,8 @@ There is a doctor in the house, and every menu says what it does.
   example reports, punishments, performance, updates or scheduled tasks.
   Everything stays on until you switch it off. See
   [Alerts for staff](docs/user/alerts.md).
-- A server without a proxy shows maintenance in the server list: its message,
-  and "Maintenance" instead of the player count. Off with
+- A server without a proxy shows maintenance in the server list: the message
+  you have set for it, and "Maintenance" instead of the player count. Off with
   `maintenance.show-in-server-list: false`. See
   [Maintenance mode](docs/user/modules/server.md#maintenance-mode).
 - **Punishments are found again**: one list with a filter and a search for a

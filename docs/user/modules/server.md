@@ -95,17 +95,20 @@ others open. Details in [network.md](../network.md#maintenance).
 **Server list**: while a server without a proxy is in maintenance, its entry
 in the server list shows the first two lines of the message that refused
 players get, and "Maintenance" in red instead of the player count
-(`maintenance.show-in-server-list`, default `true`). A message of one line is
-followed by "We will be back soon."; that line and the word are
-`server.server-list.*` in the language files and come in the server's
-language. The reason stays among the staff here, too. If a plugin for the
-server list sets a text of its own (MiniMOTD, for example), that text stays
-and only the word instead of the player count appears; the
-[UniversalAdmin MiniMOTD](../../extensions/minimotd.md) extension
-brings the two together. Behind a proxy
-(network mode, or forwarding for Velocity or BungeeCord switched on in
-Paper's configuration) nothing changes: players see the proxy's entry - see
-[network.md](../network.md#maintenance).
+(`maintenance.show-in-server-list`, default `true`). Until you set
+`maintenance.kick-message`, the lines are "Maintenance" and "We will be back
+soon."; the second one also follows a message of one line. They and the word
+are `server.server-list.*` in the language files and come in the server's
+language. Links and hover texts are left out in the server list, and a text
+that is far too long for it is cut. The reason stays among the staff here,
+too.
+
+If a plugin for the server list sets a text of its own (MiniMOTD, for
+example), that text stays and only the word instead of the player count
+appears; the [UniversalAdmin MiniMOTD](../../extensions/minimotd.md) extension
+brings the two together. Behind a proxy (network mode, or forwarding for
+Velocity or BungeeCord switched on in Paper's configuration) nothing changes:
+players see the proxy's entry - see [network.md](../network.md#maintenance).
 
 Storage: one row per scope in `ua_maintenance` - `local` without network
 mode, `server:<name>` per network server, `network` for the whole network.
