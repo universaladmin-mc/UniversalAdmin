@@ -977,6 +977,8 @@ performance:
       clear-all-confirm: "<gray>This removes {0} entities across every loaded world. Players and protected types are never touched."
       clear-type: "<red>Clear {0}"
       clear-type-confirm: "<gray>This removes {0} entities of type {1} across every loaded world."
+      # Under the number of entities, if there are any.
+      clear-lasting: "<yellow>Monsters among them that would never despawn: <white>{0}</white> <gray>(bred, placed, or holding something they picked up)"
       nothing-to-clear: "<gray>Nothing to clear."
       count: "<gray>Count: <white>{0}"
       protected: "<red>Protected - cannot be cleared."
@@ -999,6 +1001,8 @@ performance:
     all-worlds: "all worlds"
     warn-seconds: "Warn players this many seconds before (0: no warning)"
     warned-before: "<gray>Players are warned <white>{0}</white> before"
+    keep-holders: "Keep monsters that picked something up"
+    holders-go: "<gray>Monsters that picked something up go, too"
     what: "Remove {0} ({1})"
     announced: "players warned, removal at {0}"
     done: "{0} removed"

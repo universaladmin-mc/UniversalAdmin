@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.RealMessages;
+import dev.universaladmin.modules.performance.EntityClearFilter.Lasting;
 import dev.universaladmin.modules.performance.action.ClearEntitiesInput;
 import dev.universaladmin.modules.performance.task.ClearEntitiesTask.Group;
 import dev.universaladmin.notification.NotificationService;
@@ -35,7 +36,8 @@ class ClearEntitiesTaskTest {
     void neverTakesWhatDoesNotComeBack(Group group) {
         for (EntityType kept : Set.of(EntityType.PLAYER, EntityType.COW, EntityType.VILLAGER, EntityType.HORSE, EntityType.CHEST_MINECART,
                 EntityType.OAK_BOAT, EntityType.ARMOR_STAND, EntityType.ITEM_FRAME, EntityType.TEXT_DISPLAY, EntityType.INTERACTION,
-                EntityType.TRIDENT, EntityType.WITHER, EntityType.ENDER_DRAGON, EntityType.SHULKER, EntityType.ELDER_GUARDIAN)) {
+                EntityType.TRIDENT, EntityType.WITHER, EntityType.ENDER_DRAGON, EntityType.SHULKER, EntityType.ELDER_GUARDIAN,
+                EntityType.ZOMBIE_VILLAGER)) {
             assertFalse(group.types().contains(kept), group + " takes " + kept);
         }
     }
@@ -53,7 +55,22 @@ class ClearEntitiesTaskTest {
         start.answer = ActionResult.success(7);
 
         assertEquals("7 removed", task.start(start).outcome().join().text(messages));
-        assertEquals(List.of(new ClearEntitiesInput(Set.of(EntityType.ITEM), "nether")), start.inputs);
+        assertEquals(List.of(new ClearEntitiesInput(Set.of(EntityType.ITEM), "nether", Lasting.KEEP)), start.inputs);
+    }
+
+    @Test
+    void monstersThatPickedSomethingUpGoOnlyIfAskedFor() {
+        TaskOptions monsters = task.usual().with("group", "hostile");
+        assertEquals(1, task.details(monsters).size(), "the warning");
+
+        TaskOptions all = monsters.with("keep_holders", false);
+        RecordedStart start = new RecordedStart(all, Duration.ZERO);
+        start.answer = ActionResult.success(7);
+        task.start(start).outcome().join();
+
+        assertEquals(List.of(new ClearEntitiesInput(Group.HOSTILE.types(), null, Lasting.REMOVE_HOLDERS)), start.inputs);
+        assertEquals(2, task.details(all).size());
+        assertEquals(1, task.details(all.with("group", "items")).size(), "items hold nothing");
     }
 
     /** Edited in the database, or written by another version: the smallest group, and no endless warning. */

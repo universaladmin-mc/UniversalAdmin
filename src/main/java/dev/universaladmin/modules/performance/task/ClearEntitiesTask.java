@@ -3,6 +3,7 @@ package dev.universaladmin.modules.performance.task;
 import dev.universaladmin.gui.GuiForm;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.performance.EntityClearFilter.Lasting;
 import dev.universaladmin.modules.performance.PerformancePermissions;
 import dev.universaladmin.modules.performance.action.ClearEntitiesAction;
 import dev.universaladmin.modules.performance.action.ClearEntitiesInput;
@@ -15,6 +16,7 @@ import dev.universaladmin.schedule.TaskOutcome;
 import dev.universaladmin.schedule.TaskRun;
 import dev.universaladmin.schedule.TaskStart;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
@@ -85,12 +87,15 @@ public final class ClearEntitiesTask extends CoreTaskKind {
     static final String GROUP = "group";
     static final String WORLD = "world";
     static final String WARN_SECONDS = "warn_seconds";
+    /** Kept unless it says otherwise, so also in a task that says nothing about it. */
+    static final String KEEP_HOLDERS = "keep_holders";
 
     private static final int USUAL_WARNING = 30;
     private static final int LONGEST_WARNING = 300;
-    /** Bosses, and monsters that belong to a structure: once removed, they are gone for good. */
+    /** Bosses, monsters that belong to a structure, and somebody's future villager: once removed, they are gone for good. */
     private static final Set<EntityType> NEVER_BACK = EnumSet.of(EntityType.ENDER_DRAGON, EntityType.WITHER, EntityType.ELDER_GUARDIAN,
-            EntityType.SHULKER, EntityType.PIGLIN_BRUTE, EntityType.EVOKER, EntityType.VINDICATOR);
+            EntityType.SHULKER, EntityType.PIGLIN_BRUTE, EntityType.EVOKER, EntityType.VINDICATOR,
+            EntityType.ZOMBIE_VILLAGER);
 
     private final Plugin plugin;
     private final NotificationService notifications;
@@ -107,7 +112,7 @@ public final class ClearEntitiesTask extends CoreTaskKind {
 
     @Override
     public TaskOptions usual() {
-        return TaskOptions.NONE.with(GROUP, Group.ITEMS.id()).with(WARN_SECONDS, USUAL_WARNING);
+        return TaskOptions.NONE.with(GROUP, Group.ITEMS.id()).with(WARN_SECONDS, USUAL_WARNING).with(KEEP_HOLDERS, true);
     }
 
     @Override
@@ -116,13 +121,18 @@ public final class ClearEntitiesTask extends CoreTaskKind {
                 .choice(GROUP, text("performance.task.group"),
                         choices("performance.task.groups", Arrays.stream(Group.values()).map(Group::id).toArray(String[]::new)), values.text(GROUP))
                 .choice(WORLD, text("performance.task.world"), worlds(text("performance.task.all-worlds"), values.text(WORLD)), values.text(WORLD))
-                .number(WARN_SECONDS, text("performance.task.warn-seconds"), 0, LONGEST_WARNING, 10, (float) lead(values).toSeconds());
+                .number(WARN_SECONDS, text("performance.task.warn-seconds"), 0, LONGEST_WARNING, 10, (float) lead(values).toSeconds())
+                .toggle(KEEP_HOLDERS, text("performance.task.keep-holders"), keepsHolders(values));
     }
 
     @Override
     public TaskOptions read(GuiForm.Response response) {
         return TaskOptions.NONE.with(GROUP, response.choice(GROUP)).with(WORLD, chosen(response, WORLD))
-                .with(WARN_SECONDS, Math.round(response.number(WARN_SECONDS)));
+                .with(WARN_SECONDS, Math.round(response.number(WARN_SECONDS))).with(KEEP_HOLDERS, response.toggle(KEEP_HOLDERS));
+    }
+
+    private static boolean keepsHolders(TaskOptions options) {
+        return options.text(KEEP_HOLDERS).isEmpty() || options.flag(KEEP_HOLDERS);
     }
 
     // --- What people read ---------------------------------------------------------------
@@ -135,8 +145,16 @@ public final class ClearEntitiesTask extends CoreTaskKind {
 
     @Override
     public List<Component> details(TaskOptions options) {
+        List<Component> lines = new ArrayList<>();
         Duration warning = lead(options);
-        return warning.isZero() ? List.of() : List.of(text("performance.task.warned-before", words.duration(warning)));
+        if (!warning.isZero()) {
+            lines.add(text("performance.task.warned-before", words.duration(warning)));
+        }
+        Group group = Group.of(options);
+        if ((group == Group.HOSTILE || group == Group.BOTH) && !keepsHolders(options)) {
+            lines.add(text("performance.task.holders-go"));
+        }
+        return lines;
     }
 
     private String group(TaskOptions options) {
@@ -176,7 +194,8 @@ public final class ClearEntitiesTask extends CoreTaskKind {
     private static CompletableFuture<TaskOutcome> remove(TaskStart start) {
         String world = start.options().text(WORLD);
         return start.<ClearEntitiesInput, Integer>run(ClearEntitiesAction.ID,
-                new ClearEntitiesInput(Group.of(start.options()).types(), world.isEmpty() ? null : world))
+                new ClearEntitiesInput(Group.of(start.options()).types(), world.isEmpty() ? null : world,
+                        keepsHolders(start.options()) ? Lasting.KEEP : Lasting.REMOVE_HOLDERS))
                 .thenApply(result -> TaskOutcome.from(result, removed -> TaskOutcome.done(MessageKey.of("performance.task.done"), removed)));
     }
 

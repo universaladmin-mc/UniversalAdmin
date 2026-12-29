@@ -1142,6 +1142,7 @@ performance.gui.entities.by-world-lore	63cb118c5d5656be
 performance.gui.entities.clear-all	8785500a718dbc8d
 performance.gui.entities.clear-all-confirm	7dc2e923864bbde6
 performance.gui.entities.clear-all-lore	39dafab3a5153997
+performance.gui.entities.clear-lasting	225347dbab12f2e5
 performance.gui.entities.clear-type	4ef70de2377c43d7
 performance.gui.entities.clear-type-confirm	e07baf88ee2fe0cb
 performance.gui.entities.click-to-clear	1a1400635eb1d8dc
@@ -1190,6 +1191,8 @@ performance.task.groups.drops	81fb2acdec33c262
 performance.task.groups.hostile	3a241d59687b801e
 performance.task.groups.items	c9aea100ec23d31c
 performance.task.hint	a3029d9f62da4c17
+performance.task.holders-go	193643bb398cae60
+performance.task.keep-holders	d2cba7c835dd45c0
 performance.task.name	5d151b9c375ef8b1
 performance.task.soon	e1a43499a646951e
 performance.task.warn-seconds	815d53f09ba1dbef

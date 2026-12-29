@@ -28,7 +28,7 @@ happen?* and *When?*
 | **Restart**, **Stop** | At the planned time, after a countdown with your own warnings, such as `15m, 5m, 1m, 10s` |
 | **Maintenance** | On (and kick players without access) or off - usually two tasks |
 | **Clear chat** | As with `/admin chat clear`: staff keep their history |
-| **Clean up** | Dropped items; items, experience orbs and arrows; monsters; or both - in one world or all. Named and leashed ones and `performance.entity-clear.protected-types` always stay, and so do bosses, monsters that never come back (shulkers, elder guardians, piglin brutes, evokers, vindicators) or would never disappear on their own, zombie villagers somebody is curing, and items nobody can pick up. Animals, boats, minecarts and holograms are no choice: nobody looks before a scheduled clean-up. Players can be warned before. |
+| **Clean up** | Dropped items; items, experience orbs and arrows; monsters; or both - in one world or all. What always stays: see [below](#clean-up). Players can be warned before. |
 | **World settings** | Time, weather, difficulty - in one world or all |
 | **Console commands** | Up to 20 commands. Off until you allow them, see [below](#console-commands). |
 
@@ -131,6 +131,29 @@ with a restart script (`settings.restart-script` in `spigot.yml`). Without
 one, a restart is a stop, and your host or your start script has to start the
 server again - most hosts do. The form and the task's page say so when there
 is no script.
+
+## Clean-up
+
+Nobody looks before a scheduled clean-up, so it only takes what comes back by
+itself. Always staying are:
+
+- animals, villagers, boats, minecarts and holograms - they are no choice,
+- everything named, tamed or leashed, and the types in
+  `performance.entity-clear.protected-types`,
+- monsters sitting in a boat or minecart, as iron farms need them, and items
+  nobody can pick up, as shop plugins show them,
+- bosses and monsters that never spawn again (shulkers, elder guardians,
+  piglin brutes, evokers, vindicators), and all zombie villagers,
+- monsters that would never despawn: bred ones, and those a plugin or a map
+  has put there.
+
+A monster that **picked something up** never despawns either, and in a mob
+farm exactly these pile up - zombies holding rotten flesh. They stay as well,
+unless you switch off *Keep monsters that picked something up* in the task.
+Before you do: the zombie that ran off with a player's sword goes with it.
+
+[Entity Clear](performance.md#entity-clear) by hand can remove more. It shows
+first what would go.
 
 ## Console commands
 

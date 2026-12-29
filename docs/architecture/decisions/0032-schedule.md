@@ -94,7 +94,10 @@ happen twice, and a network of servers sharing one database.
 - **Clean-ups only remove what comes back**: items, orbs, arrows, monsters.
   The manual entity clear offers every type, after a preview and a
   confirmation; a schedule has neither, and an hourly "all entities" would
-  take livestock, chest minecarts and holograms.
+  take livestock, chest minecarts and holograms. For the same reason it keeps
+  monsters that would never despawn, which the manual clear removes and
+  counts in its preview. Those that only picked something up are an option:
+  they are what fills mob farms, and they carry what players lost.
 - **No detour around permissions.** Creating, changing, switching on and
   running a task needs `schedule.manage` and the permissions its kind names
   for these options (`TaskKind#permissions`, which has no default: a kind

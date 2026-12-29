@@ -3,14 +3,17 @@ package dev.universaladmin.modules.performance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.modules.performance.EntityClearFilter.Lasting;
 import java.util.List;
 import java.util.Set;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Boat;
+import org.bukkit.entity.Chicken;
 import org.bukkit.entity.Cow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -19,9 +22,13 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
+import org.bukkit.entity.Zombie;
 import org.bukkit.entity.ZombieVillager;
 import org.bukkit.entity.minecart.StorageMinecart;
+import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -145,20 +152,64 @@ class EntityClearFilterTest {
         assertFalse(EntityClearFilter.isClearable(villager, Set.of(EntityType.ZOMBIE_VILLAGER)));
     }
 
-    /** Bred, carrying what it picked up, or placed by a plugin or a map: it does not come back by itself. */
+    /** Bred, placed by a plugin or a map: staff saw in the preview that it goes, nobody looks at what the schedule does. */
     @Test
-    void neverClearsAMonsterThatWouldNeverDespawn() {
-        Hoglin hoglin = mock(Hoglin.class);
-        when(hoglin.getType()).thenReturn(EntityType.HOGLIN);
-        when(hoglin.getRemoveWhenFarAway()).thenReturn(true);
-        assertTrue(EntityClearFilter.isClearable(hoglin, Set.of(EntityType.HOGLIN)));
+    void aMonsterThatWouldNeverDespawnGoesByHandOnly() {
+        Hoglin hoglin = monster(Hoglin.class, EntityType.HOGLIN);
+        for (Lasting lasting : Lasting.values()) {
+            assertTrue(EntityClearFilter.isClearable(hoglin, Set.of(EntityType.HOGLIN), lasting));
+        }
 
         when(hoglin.getRemoveWhenFarAway()).thenReturn(false);
-        assertFalse(EntityClearFilter.isClearable(hoglin, Set.of(EntityType.HOGLIN)));
+        assertTrue(EntityClearFilter.isLasting(hoglin));
+        assertTrue(EntityClearFilter.isClearable(hoglin, Set.of(EntityType.HOGLIN)));
+        assertFalse(EntityClearFilter.isClearable(hoglin, Set.of(EntityType.HOGLIN), Lasting.KEEP));
+        assertFalse(EntityClearFilter.isClearable(hoglin, Set.of(EntityType.HOGLIN), Lasting.REMOVE_HOLDERS));
 
         Cow cow = mock(Cow.class);
         when(cow.getType()).thenReturn(EntityType.COW);
-        assertTrue(EntityClearFilter.isClearable(cow, Set.of(EntityType.COW)), "no animal ever despawns - that says nothing about it");
+        assertFalse(EntityClearFilter.isLasting(cow));
+        assertTrue(EntityClearFilter.isClearable(cow, Set.of(EntityType.COW), Lasting.KEEP), "no animal ever despawns - that says nothing about it");
+    }
+
+    /** Rotten flesh in the hand of a zombie: that is what collects in a mob farm. */
+    @Test
+    void whoeverHoldsSomethingTheyPickedUpCanBeTakenByTheScheduleToo() {
+        Zombie zombie = monster(Zombie.class, EntityType.ZOMBIE);
+        when(zombie.getRemoveWhenFarAway()).thenReturn(false);
+        EntityEquipment equipment = mock(EntityEquipment.class);
+        when(zombie.getEquipment()).thenReturn(equipment);
+        ItemStack nothing = item(true);
+        ItemStack flesh = item(false);
+        when(equipment.getItem(any(EquipmentSlot.class))).thenReturn(nothing);
+        when(equipment.getItem(EquipmentSlot.HAND)).thenReturn(flesh);
+        when(equipment.getDropChance(any(EquipmentSlot.class))).thenReturn(0.085f);
+        assertFalse(EntityClearFilter.isClearable(zombie, Set.of(EntityType.ZOMBIE), Lasting.REMOVE_HOLDERS), "it spawned with that");
+
+        when(equipment.getDropChance(EquipmentSlot.HAND)).thenReturn(2f);
+        assertTrue(EntityClearFilter.isClearable(zombie, Set.of(EntityType.ZOMBIE), Lasting.REMOVE_HOLDERS));
+        assertFalse(EntityClearFilter.isClearable(zombie, Set.of(EntityType.ZOMBIE), Lasting.KEEP));
+    }
+
+    /** The zombie of an iron farm. It goes on being there only as long as its boat does. */
+    @Test
+    void neverClearsAMonsterInAVehicle() {
+        Boat boat = mock(Boat.class);
+        when(boat.getType()).thenReturn(EntityType.OAK_BOAT);
+        Chicken chicken = mock(Chicken.class);
+        when(chicken.getType()).thenReturn(EntityType.CHICKEN);
+        when(chicken.getVehicle()).thenReturn(boat);
+        Zombie zombie = monster(Zombie.class, EntityType.ZOMBIE);
+        when(zombie.getVehicle()).thenReturn(chicken);
+        assertFalse(EntityClearFilter.isClearable(zombie, Set.of(EntityType.ZOMBIE)));
+
+        when(chicken.getVehicle()).thenReturn(null);
+        assertTrue(EntityClearFilter.isClearable(zombie, Set.of(EntityType.ZOMBIE)), "on a chicken alone it is no farm");
+
+        when(boat.getPassengers()).thenReturn(List.of(zombie));
+        assertFalse(EntityClearFilter.isClearable(boat, Set.of(EntityType.OAK_BOAT)));
+        when(boat.getPassengers()).thenReturn(List.of(chicken));
+        assertTrue(EntityClearFilter.isClearable(boat, Set.of(EntityType.OAK_BOAT)));
     }
 
     @Test
@@ -207,6 +258,19 @@ class EntityClearFilterTest {
                 List.of("VILLAGER", "NOT_A_REAL_ENTITY_TYPE"), Logger.getLogger("test"));
 
         assertEquals(Set.of(EntityType.VILLAGER), resolved);
+    }
+
+    private static <T extends LivingEntity> T monster(Class<T> kind, EntityType type) {
+        T monster = mock(kind);
+        when(monster.getType()).thenReturn(type);
+        when(monster.getRemoveWhenFarAway()).thenReturn(true);
+        return monster;
+    }
+
+    private static ItemStack item(boolean empty) {
+        ItemStack item = mock(ItemStack.class);
+        when(item.isEmpty()).thenReturn(empty);
+        return item;
     }
 
     private Entity plainEntity(EntityType type) {

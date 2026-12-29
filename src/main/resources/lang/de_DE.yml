@@ -974,6 +974,8 @@ performance:
       clear-all-confirm: "<gray>Dies entfernt {0} Entities in allen geladenen Welten. Spieler und geschützte Typen bleiben unberührt."
       clear-type: "<red>{0} entfernen"
       clear-type-confirm: "<gray>Dies entfernt {0} Entities vom Typ {1} in allen geladenen Welten."
+      # Unter der Anzahl der Entities, wenn es welche gibt.
+      clear-lasting: "<yellow>Monster darunter, die nie von selbst verschwinden: <white>{0}</white> <gray>(gezüchtet, platziert oder mit etwas, das sie aufgehoben haben)"
       nothing-to-clear: "<gray>Nichts zu entfernen."
       count: "<gray>Anzahl: <white>{0}"
       protected: "<red>Geschützt - kann nicht entfernt werden."
@@ -996,6 +998,8 @@ performance:
     all-worlds: "alle Welten"
     warn-seconds: "Spieler so viele Sekunden vorher warnen (0: gar nicht)"
     warned-before: "<gray>Spieler werden <white>{0}</white> vorher gewarnt"
+    keep-holders: "Monster behalten, die etwas aufgehoben haben"
+    holders-go: "<gray>Monster, die etwas aufgehoben haben, werden mit entfernt"
     what: "Entfernen: {0} ({1})"
     announced: "Spieler gewarnt, aufgeräumt wird um {0}"
     done: "{0} entfernt"

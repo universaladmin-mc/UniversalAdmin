@@ -11,6 +11,7 @@ import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.modules.performance.EntityClearFilter;
 import dev.universaladmin.modules.performance.EntityOverviewSnapshot;
 import dev.universaladmin.modules.performance.PerformancePermissions;
+import dev.universaladmin.modules.performance.PerformanceSamplingService.ClearPreview;
 import dev.universaladmin.modules.performance.action.ClearEntitiesAction;
 import dev.universaladmin.modules.performance.action.ClearEntitiesInput;
 import java.util.List;
@@ -70,13 +71,13 @@ public final class PerformanceEntityOverviewPage extends AbstractGuiPage {
     }
 
     private void promptClearAll(Player viewer) {
-        int preview = ctx.samplingService().previewClearCount(EntityClearFilter.everything(), null);
-        if (preview == 0) {
+        ClearPreview preview = ctx.samplingService().previewClear(EntityClearFilter.everything(), null);
+        if (preview.count() == 0) {
             viewer.sendMessage(text("performance.gui.entities.nothing-to-clear"));
             return;
         }
         ConfirmationDialog.open(viewer, framework, messages, text("performance.gui.entities.clear-all"),
-                List.of(text("performance.gui.entities.clear-all-confirm", Integer.toString(preview))),
+                ctx.preview(preview, text("performance.gui.entities.clear-all-confirm", Integer.toString(preview.count()))),
                 ConfirmationDialog.DangerLevel.DANGEROUS,
                 confirmCtx -> PerformanceGuiActions.<ClearEntitiesInput>runAction(ctx, viewer, ClearEntitiesAction.ID,
                         new ClearEntitiesInput(EntityClearFilter.everything(), null), () -> this.open(viewer)),

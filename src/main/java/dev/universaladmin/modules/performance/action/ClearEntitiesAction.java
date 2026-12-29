@@ -35,7 +35,7 @@ import org.bukkit.entity.EntityType;
  * removing a protected type by asking for it directly.
  *
  * <p>Preview counts shown before confirmation come from
- * {@link dev.universaladmin.modules.performance.PerformanceSamplingService#previewClearCount},
+ * {@link dev.universaladmin.modules.performance.PerformanceSamplingService#previewClear},
  * which applies the exact same {@link EntityClearFilter} - so what a player
  * confirms is what actually happens.
  */
@@ -74,7 +74,7 @@ public final class ClearEntitiesAction implements Action<ClearEntitiesInput, Int
         CompletableFuture<ActionResult<Integer>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
             try {
-                future.complete(runOnMainThread(input.worldName(), effectiveTargets));
+                future.complete(runOnMainThread(input, effectiveTargets));
             } catch (RuntimeException e) {
                 future.completeExceptionally(e);
             }
@@ -82,7 +82,8 @@ public final class ClearEntitiesAction implements Action<ClearEntitiesInput, Int
         return future;
     }
 
-    private ActionResult<Integer> runOnMainThread(String worldName, Set<EntityType> effectiveTargets) {
+    private ActionResult<Integer> runOnMainThread(ClearEntitiesInput input, Set<EntityType> effectiveTargets) {
+        String worldName = input.worldName();
         List<World> targetWorlds;
         if (worldName == null) {
             targetWorlds = Bukkit.getWorlds();
@@ -98,7 +99,7 @@ public final class ClearEntitiesAction implements Action<ClearEntitiesInput, Int
         Set<EntityType> removedTypes = EnumSet.noneOf(EntityType.class);
         for (World world : targetWorlds) {
             for (Entity entity : world.getEntities()) {
-                if (EntityClearFilter.isClearable(entity, effectiveTargets)) {
+                if (EntityClearFilter.isClearable(entity, effectiveTargets, input.lasting())) {
                     entity.remove();
                     removed++;
                     removedTypes.add(entity.getType());
