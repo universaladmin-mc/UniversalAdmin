@@ -4,9 +4,13 @@ import dev.universaladmin.settings.SettingsService;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerAdvancementDoneEvent;
+import org.bukkit.event.player.PlayerPickupArrowEvent;
 
 /**
  * Mob-targeting and item-pickup prevention for vanished players - both read
@@ -39,10 +43,35 @@ public final class VanishEnforcementListener implements Listener {
 
     @EventHandler
     public void onPickup(EntityPickupItemEvent event) {
-        if (event.getEntity() instanceof Player player
-                && runtimeState.isVanished(player.getUniqueId())
-                && settings.get(ModerationSettings.VANISH_BLOCK_ITEM_PICKUP)) {
+        if (event.getEntity() instanceof Player player && pickupBlocked(player)) {
             event.setCancelled(true);
+        }
+    }
+
+    /** Arrows and tridents are no items while they stick in the ground - an event of their own. */
+    @EventHandler
+    public void onPickupArrow(PlayerPickupArrowEvent event) {
+        if (pickupBlocked(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    private boolean pickupBlocked(Player player) {
+        return runtimeState.isVanished(player.getUniqueId()) && settings.get(ModerationSettings.VANISH_BLOCK_ITEM_PICKUP);
+    }
+
+    /** "Steve fell from a high place" would tell everyone that Steve is here. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDeath(PlayerDeathEvent event) {
+        if (runtimeState.isVanished(event.getEntity().getUniqueId())) {
+            event.deathMessage(null);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onAdvancement(PlayerAdvancementDoneEvent event) {
+        if (runtimeState.isVanished(event.getPlayer().getUniqueId())) {
+            event.message(null);
         }
     }
 }

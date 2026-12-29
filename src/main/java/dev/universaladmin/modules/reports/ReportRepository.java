@@ -16,5 +16,8 @@ public interface ReportRepository extends Repository<Report, Long> {
     /** How many reports filed by {@code reporterId} are still open - for the per-player limit. */
     CompletableFuture<Integer> countOpenByReporter(UUID reporterId);
 
+    /** Stores the changed {@code report} if it is still open in the database; {@code false} if someone else closed it first. */
+    CompletableFuture<Boolean> updateIfOpen(Report report);
+
     CompletableFuture<Integer> countByStatus(Set<ReportStatus> statuses);
 }

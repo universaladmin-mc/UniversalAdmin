@@ -15,6 +15,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
@@ -110,6 +111,16 @@ public final class StaffToolItems {
             if (toolOf(player.getInventory().getItem(slot)).isEmpty()) {
                 giveKit(player);
                 return;
+            }
+        }
+    }
+
+    /** Takes every tool out of {@code player}'s inventory - ones left over from a crash, nobody keeps them outside staff mode. */
+    public void takeFrom(Player player) {
+        PlayerInventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            if (toolOf(inventory.getItem(slot)).isPresent()) {
+                inventory.setItem(slot, null);
             }
         }
     }

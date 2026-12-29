@@ -10,8 +10,9 @@ import dev.universaladmin.settings.SettingsService;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.plugin.Plugin;
@@ -34,6 +35,8 @@ public final class VanishService {
     private final MessageService messages;
     private final SettingsService settings;
     private final Plugin plugin;
+    /** The last write to {@link VanishRepository} - main thread only. */
+    private CompletableFuture<?> lastWrite = CompletableFuture.completedFuture(null);
 
     public VanishService(
             VanishRepository repository, VanishRuntimeState runtimeState, VanishVisibilityPolicy policy,
@@ -70,10 +73,15 @@ public final class VanishService {
         } else if (!newState && settings.get(ModerationSettings.VANISH_FAKE_JOIN_ON_UNVANISH)) {
             broadcastFake(player, MessageKey.of("moderation.enforcement.fake-join"));
         }
-        if (newState) {
-            return repository.save(VanishRecord.now(player.getUniqueId())).thenApply(ignored -> true);
-        }
-        return repository.deleteById(player.getUniqueId()).thenApply(ignored -> false);
+        // Their own decision from now on - staff mode leaves it alone when it ends.
+        staffModeState.setAutoVanished(player.getUniqueId(), false);
+        UUID id = player.getUniqueId();
+        // One after the other: two toggles in a row must not overtake each other on the way to the database.
+        CompletableFuture<Boolean> written = lastWrite.handle((ignored, error) -> null).thenCompose(ignored -> newState
+                ? repository.save(VanishRecord.now(id)).thenApply(saved -> true)
+                : repository.deleteById(id).thenApply(deleted -> false));
+        lastWrite = written;
+        return written;
     }
 
     /**
@@ -81,6 +89,9 @@ public final class VanishService {
      * (TAB, map plugins, chat plugins) - the convention vanish plugins share.
      */
     static final String VANISHED_METADATA = "vanished";
+
+    /** Farther than any mob follows a player, in blocks. */
+    private static final double MOB_RANGE = 128;
 
     /**
      * Hides {@code player} from every online viewer who may not see vanished
@@ -91,6 +102,7 @@ public final class VanishService {
         runtimeState.setVanished(player.getUniqueId(), vanished);
         if (vanished) {
             player.setMetadata(VANISHED_METADATA, new FixedMetadataValue(plugin, true));
+            shakeOffMobs(player);
         } else {
             player.removeMetadata(VANISHED_METADATA, plugin);
         }
@@ -113,6 +125,15 @@ public final class VanishService {
         }
         collisionState.refresh(player, vanished, staffModeState.isActive(player.getUniqueId())
                 && settings.get(ModerationSettings.STAFFMODE_AUTO_NOCOLLISION));
+    }
+
+    /** Mobs already after {@code player} give up - {@link VanishEnforcementListener} only keeps new ones from starting. */
+    private static void shakeOffMobs(Player player) {
+        for (Entity entity : player.getNearbyEntities(MOB_RANGE, MOB_RANGE, MOB_RANGE)) {
+            if (entity instanceof Mob mob && player.equals(mob.getTarget())) {
+                mob.setTarget(null);
+            }
+        }
     }
 
     /** Shows every currently-vanished online player to {@code viewer}, if they may see them. Main thread only. */

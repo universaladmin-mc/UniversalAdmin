@@ -18,7 +18,7 @@ external plugin needed.
   are exempt.
 - The reason needs at least `reports.min-reason-length` characters (default 3).
 - When staff close your report you get a short thank-you message
-  (`reports.notify-reporter`).
+  (`reports.notify-reporter`) - in a network on whichever server you are.
 
 UniversalAdmin stores where the reporter stood, so staff can teleport to the
 scene later.
@@ -35,7 +35,8 @@ scene later.
   time, status, location and staff note.
 - **Handling** (`universaladmin.reports.manage`):
   - **Claim** - "I'll handle this" (others see who is on it),
-  - **Resolve** / **Reject** - with an optional note,
+  - **Resolve** / **Reject** - with an optional note. Whoever closes a report
+    first decides: someone who had it open meanwhile is told it is closed,
   - **Teleport to the reported player** (if online) or **to the report location**,
   - every profile button for the reported player (Moderate, Staff notes, ...)
     is right on the report page.

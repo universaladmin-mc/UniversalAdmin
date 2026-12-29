@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -68,7 +69,8 @@ class ModerationActionsWiringTest {
         // already were before this test grew Vanish/Staff-Mode coverage.
         VanishService vanishServiceNeverInvoked = new VanishService(null, null, null, null, null, NOOP_MESSAGES, null, null);
         StaffModeService staffModeServiceNeverInvoked =
-                new StaffModeService(null, new StaffModeState(), new GodmodeState(), new CollisionState(), vanishServiceNeverInvoked, null, null, NEVER_INVOKED);
+                new StaffModeService(null, new StaffModeState(), new GodmodeState(), new CollisionState(), vanishServiceNeverInvoked, null, null, NEVER_INVOKED,
+                        Logger.getLogger("test"));
         ModerationModule.registerActions(registry, NEVER_INVOKED, punishmentServiceNeverInvoked(), NOOP_MESSAGES, ModerationPolicy.allowAll(),
                 new FreezeRuntimeState(), vanishServiceNeverInvoked, new GodmodeState(), new CollisionState(), new StaffModeState(),
                 null, staffModeServiceNeverInvoked, null, null, null, null);

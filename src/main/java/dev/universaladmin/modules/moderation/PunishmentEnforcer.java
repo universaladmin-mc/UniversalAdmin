@@ -6,6 +6,9 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.settings.SettingsService;
+import java.net.InetSocketAddress;
+import java.util.List;
+import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -40,6 +43,10 @@ public final class PunishmentEnforcer {
         if (punishment.type() == PunishmentType.FREEZE) {
             freezeState.freeze(punishment.targetId(), punishment.actorName(), punishment.createdAt());
         }
+        if (punishment.type() == PunishmentType.IP_BAN) {
+            disconnectAddress(punishment);
+            return;
+        }
         Player target = Bukkit.getPlayer(punishment.targetId());
         if (target == null) {
             return;
@@ -48,13 +55,38 @@ public final class PunishmentEnforcer {
         LocaleScope.run(messages.localeOf(target), () -> notify(target, punishment));
     }
 
+    /**
+     * An IP ban is about the address: everyone playing from it goes, not only
+     * the player it was issued through. Except who issued it - that is a test
+     * or the same household, and nobody means to throw themselves out.
+     */
+    private void disconnectAddress(Punishment ban) {
+        for (Player player : List.copyOf(Bukkit.getOnlinePlayers())) {
+            UUID id = player.getUniqueId();
+            if (id.equals(ban.targetId()) || (!id.equals(ban.actorId()) && ban.targetIp() != null && ban.targetIp().equals(addressOf(player)))) {
+                LocaleScope.run(messages.localeOf(player), () -> network.disconnect(player, banScreen(ban)));
+            }
+        }
+    }
+
+    private static String addressOf(Player player) {
+        InetSocketAddress address = player.getAddress();
+        return address == null || address.getAddress() == null ? null : address.getAddress().getHostAddress();
+    }
+
     private void notify(Player target, Punishment punishment) {
         switch (punishment.type()) {
             case KICK -> network.disconnect(target, kickScreen(punishment));
             case BAN, TEMP_BAN, IP_BAN -> network.disconnect(target, banScreen(punishment));
             case MUTE, TEMP_MUTE -> target.sendMessage(muteNotice(punishment));
             case WARN -> target.sendMessage(render("moderation.enforcement.warned", reason(punishment)));
-            case FREEZE -> target.sendMessage(render("moderation.enforcement.frozen", reason(punishment)));
+            case FREEZE -> {
+                if (settings.get(ModerationSettings.FREEZE_BLOCK_MOVEMENT)) {
+                    // A boat or horse would carry them on.
+                    target.leaveVehicle();
+                }
+                target.sendMessage(render("moderation.enforcement.frozen", reason(punishment)));
+            }
         }
     }
 

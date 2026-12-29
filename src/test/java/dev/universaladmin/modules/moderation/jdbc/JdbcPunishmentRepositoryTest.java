@@ -289,6 +289,27 @@ class JdbcPunishmentRepositoryTest {
         }
     }
 
+    /** "Unbanned" for a ban that had ended already would be wrong - and leave a pardon in the history that never was. */
+    @Test
+    void anEndedPunishmentCannotBeRevoked(@TempDir Path dir) throws Exception {
+        DataSource dataSource = openDatabase(dir, "revoke-expired.db");
+        try {
+            JdbcPunishmentRepository repository = new JdbcPunishmentRepository(dataSource, IMMEDIATE);
+            UUID target = UUID.randomUUID();
+            Instant now = Instant.now();
+            repository.save(Punishment.issue(PunishmentType.TEMP_BAN, target, "Steve", null, null, "Admin", "old", now.minusSeconds(60))).join();
+            Set<PunishmentType> bans = Set.of(PunishmentType.BAN, PunishmentType.TEMP_BAN);
+
+            assertTrue(repository.revokeActiveByTarget(target, bans, now, "Mod").join().isEmpty());
+
+            repository.save(Punishment.issue(PunishmentType.TEMP_BAN, target, "Steve", null, null, "Admin", "new", now.plusSeconds(60))).join();
+            List<Punishment> revoked = repository.revokeActiveByTarget(target, bans, now, "Mod").join();
+            assertEquals(List.of("new"), revoked.stream().map(Punishment::reason).toList());
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
     @Test
     void storesTheMuteKindAndListsEveryMuteInForce(@TempDir Path dir) throws Exception {
         DataSource dataSource = openDatabase(dir, "mute-kinds.db");

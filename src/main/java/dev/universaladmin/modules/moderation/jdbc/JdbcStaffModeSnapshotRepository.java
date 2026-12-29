@@ -2,6 +2,7 @@ package dev.universaladmin.modules.moderation.jdbc;
 
 import dev.universaladmin.modules.moderation.StaffModeSnapshot;
 import dev.universaladmin.modules.moderation.StaffModeSnapshotRepository;
+import dev.universaladmin.network.ScopeKeys;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -13,25 +14,42 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.bukkit.GameMode;
 
+/**
+ * {@code ua_staff_snapshots} rows of this server. The scope is asked for on
+ * every call: an unnamed network server's own key changes once the proxy
+ * tells its real name. A {@code local} row counts here as well - from before
+ * the snapshots were kept per server, or from before network mode was
+ * switched on.
+ */
 public final class JdbcStaffModeSnapshotRepository implements StaffModeSnapshotRepository {
 
     private final DataSource dataSource;
     private final TaskScheduler scheduler;
+    private final Supplier<String> scope;
 
-    public JdbcStaffModeSnapshotRepository(DataSource dataSource, TaskScheduler scheduler) {
+    public JdbcStaffModeSnapshotRepository(DataSource dataSource, TaskScheduler scheduler, Supplier<String> scope) {
         this.dataSource = dataSource;
         this.scheduler = scheduler;
+        this.scope = scope;
     }
 
     @Override
     public CompletableFuture<Optional<StaffModeSnapshot>> findById(UUID id) {
+        String key = scope.get();
         return scheduler.supplyAsync(() -> {
             try (Connection connection = dataSource.getConnection();
-                    PreparedStatement statement = connection.prepareStatement("SELECT * FROM staff_mode_snapshots WHERE player_id = ?")) {
+                    PreparedStatement statement = connection.prepareStatement("""
+                            SELECT * FROM ua_staff_snapshots WHERE player_id = ? AND scope IN (?, ?)
+                            ORDER BY CASE WHEN scope = ? THEN 0 ELSE 1 END
+                            """)) {
                 statement.setString(1, id.toString());
+                statement.setString(2, key);
+                statement.setString(3, ScopeKeys.LOCAL);
+                statement.setString(4, key);
                 try (ResultSet resultSet = statement.executeQuery()) {
                     return resultSet.next() ? Optional.of(map(resultSet)) : Optional.empty();
                 }
@@ -43,15 +61,20 @@ public final class JdbcStaffModeSnapshotRepository implements StaffModeSnapshotR
 
     @Override
     public CompletableFuture<List<StaffModeSnapshot>> findAll() {
+        String key = scope.get();
         return scheduler.supplyAsync(() -> {
             try (Connection connection = dataSource.getConnection();
-                    PreparedStatement statement = connection.prepareStatement("SELECT * FROM staff_mode_snapshots");
-                    ResultSet resultSet = statement.executeQuery()) {
-                List<StaffModeSnapshot> snapshots = new ArrayList<>();
-                while (resultSet.next()) {
-                    snapshots.add(map(resultSet));
+                    PreparedStatement statement = connection.prepareStatement(
+                            "SELECT * FROM ua_staff_snapshots WHERE scope IN (?, ?)")) {
+                statement.setString(1, key);
+                statement.setString(2, ScopeKeys.LOCAL);
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    List<StaffModeSnapshot> snapshots = new ArrayList<>();
+                    while (resultSet.next()) {
+                        snapshots.add(map(resultSet));
+                    }
+                    return snapshots;
                 }
-                return snapshots;
             } catch (SQLException e) {
                 throw new StaffModeStorageException("Failed to load staff-mode snapshots", e);
             }
@@ -61,17 +84,19 @@ public final class JdbcStaffModeSnapshotRepository implements StaffModeSnapshotR
     /** Always an insert in practice - {@code StaffModeService#enter} only calls this after confirming no row exists. */
     @Override
     public CompletableFuture<StaffModeSnapshot> save(StaffModeSnapshot entity) {
+        String key = scope.get();
         return scheduler.supplyAsync(() -> {
             try (Connection connection = dataSource.getConnection();
                     PreparedStatement statement = connection.prepareStatement(upsertSql(connection))) {
-                statement.setString(1, entity.playerId().toString());
-                statement.setBytes(2, entity.inventoryData());
-                statement.setString(3, entity.gameMode().name());
-                statement.setFloat(4, entity.experience());
-                statement.setInt(5, entity.level());
-                statement.setBoolean(6, entity.allowFlight());
-                statement.setBoolean(7, entity.flying());
-                statement.setLong(8, entity.createdAt().toEpochMilli());
+                statement.setString(1, key);
+                statement.setString(2, entity.playerId().toString());
+                statement.setBytes(3, entity.inventoryData());
+                statement.setString(4, entity.gameMode().name());
+                statement.setFloat(5, entity.experience());
+                statement.setInt(6, entity.level());
+                statement.setBoolean(7, entity.allowFlight());
+                statement.setBoolean(8, entity.flying());
+                statement.setLong(9, entity.createdAt().toEpochMilli());
                 statement.executeUpdate();
                 return entity;
             } catch (SQLException e) {
@@ -84,19 +109,19 @@ public final class JdbcStaffModeSnapshotRepository implements StaffModeSnapshotR
         boolean sqlite = connection.getMetaData().getDatabaseProductName().toLowerCase().contains("sqlite");
         if (sqlite) {
             return """
-                    INSERT INTO staff_mode_snapshots
-                        (player_id, inventory_data, gamemode, exp, level, allow_flight, flying, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT (player_id) DO UPDATE SET
+                    INSERT INTO ua_staff_snapshots
+                        (scope, player_id, inventory_data, gamemode, exp, level, allow_flight, flying, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (scope, player_id) DO UPDATE SET
                         inventory_data = excluded.inventory_data, gamemode = excluded.gamemode,
                         exp = excluded.exp, level = excluded.level, allow_flight = excluded.allow_flight,
                         flying = excluded.flying, created_at = excluded.created_at
                     """;
         }
         return """
-                INSERT INTO staff_mode_snapshots
-                    (player_id, inventory_data, gamemode, exp, level, allow_flight, flying, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO ua_staff_snapshots
+                    (scope, player_id, inventory_data, gamemode, exp, level, allow_flight, flying, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE
                     inventory_data = VALUES(inventory_data), gamemode = VALUES(gamemode),
                     exp = VALUES(exp), level = VALUES(level), allow_flight = VALUES(allow_flight),
@@ -104,12 +129,33 @@ public final class JdbcStaffModeSnapshotRepository implements StaffModeSnapshotR
                 """;
     }
 
+    /** Without the scope - the player and the creation time tell it apart, and the scope may have changed since it was saved. */
     @Override
-    public CompletableFuture<Void> deleteById(UUID id) {
+    public CompletableFuture<Void> delete(StaffModeSnapshot snapshot) {
         return scheduler.supplyAsync(() -> {
             try (Connection connection = dataSource.getConnection();
-                    PreparedStatement statement = connection.prepareStatement("DELETE FROM staff_mode_snapshots WHERE player_id = ?")) {
+                    PreparedStatement statement = connection.prepareStatement(
+                            "DELETE FROM ua_staff_snapshots WHERE player_id = ? AND created_at = ?")) {
+                statement.setString(1, snapshot.playerId().toString());
+                statement.setLong(2, snapshot.createdAt().toEpochMilli());
+                statement.executeUpdate();
+                return null;
+            } catch (SQLException e) {
+                throw new StaffModeStorageException("Failed to delete staff-mode snapshot for " + snapshot.playerId(), e);
+            }
+        });
+    }
+
+    @Override
+    public CompletableFuture<Void> deleteById(UUID id) {
+        String key = scope.get();
+        return scheduler.supplyAsync(() -> {
+            try (Connection connection = dataSource.getConnection();
+                    PreparedStatement statement = connection.prepareStatement(
+                            "DELETE FROM ua_staff_snapshots WHERE player_id = ? AND scope IN (?, ?)")) {
                 statement.setString(1, id.toString());
+                statement.setString(2, key);
+                statement.setString(3, ScopeKeys.LOCAL);
                 statement.executeUpdate();
                 return null;
             } catch (SQLException e) {

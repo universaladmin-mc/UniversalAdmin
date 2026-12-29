@@ -45,6 +45,16 @@ public final class ChatActions {
     private ChatActions() {
     }
 
+    /** Tells every player in their own language, and the console in the server's. */
+    private static void broadcast(MessageService messages, TaskScheduler scheduler, MessageKey key, Object... args) {
+        scheduler.runOnMainThread(() -> {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                player.sendMessage(ComponentMessages.render(messages.get(player, key, args)));
+            }
+            Bukkit.getConsoleSender().sendMessage(LocaleScope.call(null, () -> ComponentMessages.render(messages.get(key, args))));
+        });
+    }
+
     /** Locks or unlocks the public chat and tells everyone. Result: whether anything changed. */
     public static final class SetLock implements Action<Void, Boolean> {
 
@@ -71,9 +81,8 @@ public final class ChatActions {
                 return CompletableFuture.completedFuture(ActionResult.failure(FailureReason.CONFLICT,
                         MessageKey.of(lock ? "chat.already-locked" : "chat.already-unlocked")));
             }
-            String text = messages.get(MessageKey.of(lock ? "chat.locked-broadcast" : "chat.unlocked-broadcast"),
+            broadcast(messages, scheduler, MessageKey.of(lock ? "chat.locked-broadcast" : "chat.unlocked-broadcast"),
                     context.actor().displayName());
-            scheduler.runOnMainThread(() -> Bukkit.broadcast(ComponentMessages.render(text)));
             return CompletableFuture.completedFuture(ActionResult.success(true));
         }
     }
@@ -99,10 +108,12 @@ public final class ChatActions {
         @Override
         public CompletableFuture<ActionResult<Duration>> execute(ActionContext context, Duration delay) {
             chat.setSlowMode(delay);
-            String text = delay.isZero()
-                    ? messages.get(MessageKey.of("chat.slowmode-off-broadcast"), context.actor().displayName())
-                    : messages.get(MessageKey.of("chat.slowmode-broadcast"), DurationParser.format(delay), context.actor().displayName());
-            scheduler.runOnMainThread(() -> Bukkit.broadcast(ComponentMessages.render(text)));
+            if (delay.isZero()) {
+                broadcast(messages, scheduler, MessageKey.of("chat.slowmode-off-broadcast"), context.actor().displayName());
+            } else {
+                broadcast(messages, scheduler, MessageKey.of("chat.slowmode-broadcast"),
+                        DurationParser.format(delay), context.actor().displayName());
+            }
             return CompletableFuture.completedFuture(ActionResult.success(delay));
         }
     }
