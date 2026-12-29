@@ -559,8 +559,10 @@ server:
     nothing-pending: "<red>There is nothing to call off."
     label-shutdown: "Shutdown"
     label-restart: "Restart"
-    countdown-warning: "<yellow>{0} in {1} second(s)."
-    countdown-warning-minutes: "<yellow>{0} in {1} minute(s)."
+    # {1,choice,1#...|2#...} is one text for 1 and one for more. A plain {1} works as well.
+    countdown-warning: "<yellow>{0} in {1,choice,1#one second|2#{1} seconds}."
+    countdown-warning-minutes: "<yellow>{0} in {1,choice,1#one minute|2#{1} minutes}."
+    countdown-reason: "<gray>Reason: <white>{0}"
     executing-now: "<red>{0} now."
     countdown-cancelled: "<green>{0} cancelled."
     network-required: "<red>That needs network mode <gray>(network.enabled in config.yml)</gray>."
@@ -652,6 +654,7 @@ server:
       in-minutes: "In {0} minutes"
       in-seconds: "In {0} seconds"
       reason: "Reason (optional, for the audit log)"
+      tell: "Players read the reason, too"
   result:
     broadcast: "<gray>Message sent to <white>{0}</white> online player(s)."
     actionbar: "<gray>Action bar shown to <white>{0}</white> online player(s)."

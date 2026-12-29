@@ -84,7 +84,9 @@ function plain (template) {
 }
 
 function toPattern (text, args) {
-  const pattern = text.split(/(\{\d+\})/).map(part => {
+  const pattern = text.split(/(\{\d+(?:,(?:[^{}]|\{\d+\})*)?\})/).map(part => {
+    const choice = /^\{(\d+),choice,(.*)\}$/.exec(part)
+    if (choice) return oneOf(choice[2].split('|').map(option => option.split('#')), args[Number(choice[1])], args)
     const index = /^\{(\d+)\}$/.exec(part)?.[1]
     if (index === undefined) return escape(part).replaceAll("''", "'{1,2}")
     const value = args[Number(index)]
@@ -93,6 +95,12 @@ function toPattern (text, args) {
     return value instanceof RegExp ? `(?:${value.source})` : escape(String(value))
   }).join('')
   return pattern
+}
+
+/** {1,choice,1#one second|2#{1} seconds}: the text for `value`, or any of them if it is not known. */
+function oneOf (options, value, args) {
+  if (typeof value !== 'number') return `(?:${options.map(([, text]) => toPattern(text, args)).join('|')})`
+  return toPattern((options.findLast(([from]) => Number(from) <= value) ?? options[0])[1], args)
 }
 
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

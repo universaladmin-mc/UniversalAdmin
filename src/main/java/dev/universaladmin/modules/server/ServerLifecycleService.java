@@ -215,8 +215,8 @@ public final class ServerLifecycleService {
         if (due != null) {
             openWarnings = openWarnings.headSet(due, false);
             broadcast(() -> due >= 60 && due % 60 == 0
-                    ? text("server.action.countdown-warning-minutes", action, Integer.toString(due / 60))
-                    : text("server.action.countdown-warning", action, Integer.toString(due)));
+                    ? text("server.action.countdown-warning-minutes", action, due / 60)
+                    : text("server.action.countdown-warning", action, due));
             listener.warned(due);
         }
     }
@@ -241,7 +241,7 @@ public final class ServerLifecycleService {
     }
 
     /** {@code {0}} is the action's name, {@code {1}} the time left where the text has it. */
-    private String text(String key, PendingAction action, String... timeLeft) {
+    private String text(String key, PendingAction action, Integer... timeLeft) {
         MessageKey label = MessageKey.of(action == PendingAction.RESTART ? "server.action.label-restart" : "server.action.label-shutdown");
         List<Object> args = new ArrayList<>(List.of(messages.get(label)));
         args.addAll(List.of(timeLeft));
@@ -249,7 +249,7 @@ public final class ServerLifecycleService {
     }
 
     /** To every player in their own language - not in the one of whoever started or cancelled the countdown. */
-    private void broadcast(Supplier<String> text) {
+    public void broadcast(Supplier<String> text) {
         Notification notification = Notification.localized(text);
         for (Player player : Bukkit.getOnlinePlayers()) {
             notifications.notifyPlayer(player.getUniqueId(), notification);

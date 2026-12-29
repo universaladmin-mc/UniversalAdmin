@@ -99,7 +99,10 @@ saves its own, so nothing changes at the moment of the upgrade.
 **Restart** and **Stop the server** (`universaladmin.server.restart` /
 `universaladmin.server.shutdown`) open one form: when - at once, in 1, 5 or
 10 minutes, or after the configured countdown - and a reason for the audit
-log. Nothing is asked after it.
+log, which players read below the countdown if you switch that on. Nothing is
+asked after it. If your server has no restart script
+(`settings.restart-script` in `spigot.yml`), the form says so: a restart is
+then a stop, and your host or your start script has to start the server again.
 
 While something is counting down, both buttons are grey and the one beside
 them says what happens in how long; a click on it calls it off. So does the
