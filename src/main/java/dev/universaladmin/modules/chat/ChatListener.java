@@ -77,7 +77,7 @@ public final class ChatListener implements Listener {
     }
 
     /** As typed ({@code /minecraft:me} included), or another plugin's alias of a command named {@code me}. */
-    private static boolean isEmote(String message) {
+    public static boolean isEmote(String message) {
         String typed = message.substring(1).trim().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
         if (typed.substring(typed.indexOf(':') + 1).equals("me")) {
             return true;

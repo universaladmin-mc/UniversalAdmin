@@ -195,6 +195,8 @@ chat:
   # and with /admin filter. Never checks staff chat, nor players with
   # universaladmin.chat.protection.bypass (all rules) or .bypass.<rule>.
   protection:
+    # On for a new server. An update that brings the chat protection to a
+    # server that has been running leaves it off.
     enabled: true
     # The chat is always checked. Signs, books and item names only for
     # advertising and blocked words.

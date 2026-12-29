@@ -5,6 +5,7 @@ import dev.universaladmin.action.ActionEvent;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.module.ModuleContext;
+import dev.universaladmin.modules.chat.ChatService;
 import dev.universaladmin.modules.chat.protection.action.ProtectionActions;
 import dev.universaladmin.modules.chat.protection.command.FilterCommand;
 import dev.universaladmin.modules.chat.protection.gui.ProtectionGuiContext;
@@ -44,7 +45,7 @@ public final class ChatProtectionSupport {
     }
 
     /** Call after the module registered its own chat listener - see {@link ProtectionListener}. */
-    public static void register(ModuleContext context, String module) {
+    public static void register(ModuleContext context, String module, ChatService chat) {
         var platform = context.platform();
         ProtectionSettings.all().forEach(context::registerSetting);
         ProtectionPermissions.all().forEach(context::registerPermission);
@@ -62,7 +63,7 @@ public final class ChatProtectionSupport {
 
         registerActions(context, module, words);
         context.registerListener(new ProtectionListener(
-                protection, violations, platform.messages(), platform.settings(), platform.services()));
+                protection, violations, platform.messages(), platform.settings(), platform.services(), chat));
         ProtectionTexts texts = new ProtectionTexts(platform.messages(), platform.settings(), words);
         ProtectionGuiContext gui = new ProtectionGuiContext(platform.guiFramework(), platform.messages(), platform.scheduler(),
                 platform.actionExecutor(), platform.settings(), platform.services(), violations, words, texts);

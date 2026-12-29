@@ -14,7 +14,10 @@ import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SetSettingAction;
 import dev.universaladmin.settings.SettingChange;
+import dev.universaladmin.settings.SettingDefinition;
+import dev.universaladmin.settings.SettingKey;
 import dev.universaladmin.settings.SettingRegistry;
+import dev.universaladmin.settings.SettingTypes;
 import dev.universaladmin.settings.YamlSettingsService;
 import java.io.IOException;
 import java.io.InputStream;
@@ -22,8 +25,12 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -34,6 +41,7 @@ import org.junit.jupiter.api.io.TempDir;
 class ConfigFileTest {
 
     private static final Logger LOGGER = Logger.getLogger("test");
+    private static final String PROTECTION = "chat.protection.enabled";
 
     @TempDir
     Path directory;
@@ -193,6 +201,68 @@ class ConfigFileTest {
         } finally {
             path.toFile().setWritable(true);
         }
+    }
+
+    /** Off after an update, on for a new server - and once somebody decided, that counts. */
+    @Test
+    void anUpdateLeavesTheChatProtectionOffUntilSomebodySwitchesItOn() throws Exception {
+        List<String> console = new ArrayList<>();
+        Logger logger = Logger.getAnonymousLogger();
+        logger.setUseParentHandlers(false);
+        logger.addHandler(new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                console.add(record.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        });
+        Supplier<ConfigFile> start = () -> {
+            console.clear();
+            ConfigFile started = new ConfigFile(path, ConfigFileTest::bundled, ConfigMigrationRunner.withBuiltInMigrations(LOGGER), logger);
+            started.load();
+            return started;
+        };
+        assertTrue(start.get().config().getBoolean(PROTECTION), "a new server");
+        assertEquals(List.of(), console);
+
+        Files.writeString(path, "config-version: 3\nchat:\n  staff-chat:\n    prefix: '#'\n");
+        assertFalse(start.get().config().getBoolean(PROTECTION));
+        assertEquals(Boolean.FALSE, YamlConfiguration.loadConfiguration(path.toFile()).get(PROTECTION));
+        assertEquals(1, console.stream().filter(line -> line.contains("/admin filter on")).count(), console.toString());
+
+        ConfigFile restarted = start.get();
+        assertFalse(restarted.config().getBoolean(PROTECTION));
+        assertEquals(List.of(), console, "said once");
+
+        SettingRegistry registry = registry();
+        registry.register(SettingDefinition.builder(SettingKey.of("test", PROTECTION), SettingTypes.BOOLEAN, true).build());
+        new YamlSettingsService(registry, restarted, LOGGER).reset(PROTECTION);
+        assertTrue(start.get().config().getBoolean(PROTECTION), "back to the default means on, after a restart too");
+    }
+
+    @Test
+    void theChatProtectionStaysOffIfTheFileCannotBeWrittenOrRead() throws IOException {
+        Files.writeString(path, "config-version: 3\n");
+        assertTrue(path.toFile().setWritable(false));
+        try {
+            file.load();
+            assertFalse(file.config().getBoolean(PROTECTION));
+        } finally {
+            path.toFile().setWritable(true);
+        }
+        Files.writeString(path, BROKEN);
+
+        ConfigFile restarted = configFile();
+        restarted.load();
+
+        assertFalse(restarted.config().getBoolean(PROTECTION));
     }
 
     @Test

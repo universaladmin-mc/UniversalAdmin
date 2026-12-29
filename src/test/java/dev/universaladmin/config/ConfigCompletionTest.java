@@ -51,6 +51,21 @@ class ConfigCompletionTest {
         assertTrue(saved.contains("# Telemetry, see docs/user/telemetry.md."), saved);
     }
 
+    /** An update must not switch on by itself what changes the game for players. */
+    @Test
+    void anOptionCanStartWithAnotherValueInAnExistingFile() throws InvalidConfigurationException {
+        List<ConfigCompletion.UpdateValue> off = List.of(new ConfigCompletion.UpdateValue("telemetry.enabled", false, "New: telemetry"));
+        YamlConfiguration without = yaml("config-version: 3\n");
+        YamlConfiguration with = yaml("config-version: 3\ntelemetry:\n  enabled: true\n");
+
+        ConfigCompletion.complete(without, yaml(BUNDLED), off);
+        ConfigCompletion.complete(with, yaml(BUNDLED), off);
+
+        assertFalse(without.getBoolean("telemetry.enabled"));
+        assertTrue(without.saveToString().contains("# Send anonymous usage statistics."), without.saveToString());
+        assertTrue(with.getBoolean("telemetry.enabled"), "the owner's value is not touched");
+    }
+
     @Test
     void aCompleteFileStaysAsItIs() throws InvalidConfigurationException {
         YamlConfiguration server = yaml(BUNDLED);

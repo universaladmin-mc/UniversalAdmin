@@ -6,6 +6,8 @@ import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.chat.ChatListener;
+import dev.universaladmin.modules.chat.ChatService;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.PlayerStatus;
 import io.papermc.paper.event.player.AsyncChatEvent;
@@ -63,6 +65,7 @@ public final class ProtectionListener implements Listener {
     private final MessageService messages;
     private final SettingsService settings;
     private final ServiceRegistry services;
+    private final ChatService chat;
 
     /** Changed messages whose original nobody else may see, on their way from LOW to MONITOR. */
     private final Set<AsyncChatEvent> hidden = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
@@ -72,12 +75,13 @@ public final class ProtectionListener implements Listener {
     private CheckedCommands commands = new CheckedCommands(List.of());
 
     public ProtectionListener(ChatProtection protection, ViolationService violations, MessageService messages, SettingsService settings,
-            ServiceRegistry services) {
+            ServiceRegistry services, ChatService chat) {
         this.protection = protection;
         this.violations = violations;
         this.messages = messages;
         this.settings = settings;
         this.services = services;
+        this.chat = chat;
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -91,6 +95,7 @@ public final class ProtectionListener implements Listener {
         ChatProtection.Verdict verdict = check(player, Surface.CHAT, text);
         if (verdict.blocked()) {
             event.setCancelled(true);
+            chat.takeBack(player.getUniqueId());
             explain(player, verdict, text);
         } else if (verdict.changed()) {
             event.message(MessageComponents.apply(event.message(), verdict.edits()));
@@ -136,6 +141,9 @@ public final class ProtectionListener implements Listener {
             ChatProtection.Verdict verdict = check(player, Surface.COMMAND, command.text());
             if (verdict.blocked()) {
                 event.setCancelled(true);
+                if (ChatListener.isEmote(line)) { // the only command slow mode covers
+                    chat.takeBack(player.getUniqueId());
+                }
                 explain(player, verdict, line);
             } else if (verdict.changed()) {
                 event.setMessage(command.prefix() + verdict.text());

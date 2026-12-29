@@ -23,8 +23,11 @@ import dev.universaladmin.modules.chat.ChatPermissions;
 import dev.universaladmin.modules.chat.ChatService;
 import dev.universaladmin.modules.chat.action.ChatActions;
 import dev.universaladmin.modules.chat.protection.ProtectionPermissions;
+import dev.universaladmin.modules.chat.protection.ProtectionSettings;
+import dev.universaladmin.modules.chat.protection.action.ProtectionActions;
 import dev.universaladmin.modules.chat.protection.gui.ProtectionPage;
 import dev.universaladmin.scheduler.TaskScheduler;
+import dev.universaladmin.settings.SettingsService;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -35,7 +38,7 @@ import org.bukkit.entity.Player;
 /**
  * {@code /admin} → Chat: lock/unlock the chat, cycle slow mode (right-click
  * for a custom value), clear the chat, switch your own staff chat on or off,
- * and the way to the chat protection. Every button runs a {@link ChatActions} action.
+ * and the chat protection: switched on here, set up on its own page. Every button runs a {@link ChatActions} action.
  */
 public final class ChatHomePage extends AbstractGuiPage {
 
@@ -47,14 +50,16 @@ public final class ChatHomePage extends AbstractGuiPage {
     private final ChatService chat;
     private final ActionExecutor actions;
     private final TaskScheduler scheduler;
+    private final SettingsService settings;
     private final GuiRegistry pages;
 
     public ChatHomePage(GuiFramework framework, MessageService messages, ChatService chat, ActionExecutor actions, TaskScheduler scheduler,
-            GuiRegistry pages) {
+            SettingsService settings, GuiRegistry pages) {
         super(ID, framework, messages);
         this.chat = chat;
         this.actions = actions;
         this.scheduler = scheduler;
+        this.settings = settings;
         this.pages = pages;
     }
 
@@ -93,9 +98,23 @@ public final class ChatHomePage extends AbstractGuiPage {
                         List.of(text(staffChat ? "chat.gui.staffchat-on" : "chat.gui.staffchat-off"))),
                 ChatPermissions.STAFF_CHAT, ctx -> run(ctx.viewer(), ChatActions.STAFF_TOGGLE, null)), viewer);
 
-        view.place(33, new GuiButton(GuiItem.of(Material.SHIELD, text("chat.gui.protection"), List.of(text("chat.gui.protection-hint"))),
-                ProtectionPermissions.MANAGE,
-                ctx -> pages.get(ProtectionPage.ID).ifPresent(ctx::open)), viewer);
+        boolean checked = settings.get(ProtectionSettings.ENABLED);
+        view.place(33, new GuiButton(GuiItem.of(Material.SHIELD,
+                        text(checked ? "chat.gui.protection" : "chat.gui.protection-off"),
+                        checked ? List.of(text("chat.gui.protection-hint"), text("chat.gui.protection-click"))
+                                : List.of(text("chat.gui.protection-off-status"), text("chat.gui.protection-off-does"),
+                                        text("chat.gui.protection-off-mild"), Component.empty(),
+                                        text("chat.gui.protection-off-click"), text("chat.gui.protection-off-look"))),
+                ProtectionPermissions.MANAGE, ctx -> onProtection(ctx, checked)), viewer);
+    }
+
+    /** Off, as an update leaves it, one click switches it on; a right click looks at the rules first. */
+    private void onProtection(GuiClickContext ctx, boolean checked) {
+        if (checked || ctx.clickType() == GuiClickType.RIGHT || ctx.clickType() == GuiClickType.SHIFT_RIGHT) {
+            pages.get(ProtectionPage.ID).ifPresent(ctx::open);
+        } else {
+            run(ctx.viewer(), ProtectionActions.CHANGE, ProtectionActions.Change.mainSwitch(true));
+        }
     }
 
     private void onSlowMode(GuiClickContext ctx, Duration current) {

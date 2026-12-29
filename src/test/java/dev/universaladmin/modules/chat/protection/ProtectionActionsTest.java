@@ -56,6 +56,18 @@ class ProtectionActionsTest {
     }
 
     @Test
+    void theMainSwitchSaysWhatItDid() {
+        var action = new ProtectionActions.ChangeSettings(fixture.with("enabled", false).settings, ProtectionFixture.IMMEDIATE);
+
+        var on = (ActionResult.Success<List<SettingChange>>) action.execute(null, ProtectionActions.Change.mainSwitch(true)).join();
+        assertEquals("chat.protection.switched-on", on.messageKey().value());
+        assertTrue(fixture.settings.get(ProtectionSettings.ENABLED));
+
+        var off = (ActionResult.Success<List<SettingChange>>) action.execute(null, ProtectionActions.Change.mainSwitch(false)).join();
+        assertEquals("chat.protection.switched-off", off.messageKey().value());
+    }
+
+    @Test
     void settingsOfOtherModulesStayOutOfReach() {
         assertEquals(FailureReason.NOT_PERMITTED, reason(change(Map.of(SettingKey.of("core", "database.host"), "example.com"))));
     }

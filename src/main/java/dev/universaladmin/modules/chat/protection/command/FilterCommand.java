@@ -18,10 +18,10 @@ import java.util.List;
 import java.util.Locale;
 import org.bukkit.Bukkit;
 
-/** {@code /admin filter <status|test <text>|add <word>|remove <word>|list>}. */
+/** {@code /admin filter <on|off|status|test <text>|add <word>|remove <word>|list>}. */
 public final class FilterCommand extends BaseAdminCommand {
 
-    private static final List<String> SUBCOMMANDS = List.of("status", "test", "add", "remove", "list");
+    private static final List<String> SUBCOMMANDS = List.of("on", "off", "status", "test", "add", "remove", "list");
     private static final int LISTED = 100;
 
     private final ChatProtection protection;
@@ -42,6 +42,7 @@ public final class FilterCommand extends BaseAdminCommand {
         String sub = invocation.arg(0).map(arg -> arg.toLowerCase(Locale.ROOT)).orElse("status");
         String rest = invocation.joinArgs(1).trim();
         switch (sub) {
+            case "on", "off" -> invocation.run(ProtectionActions.CHANGE, ProtectionActions.Change.mainSwitch(sub.equals("on")));
             case "status" -> status(invocation);
             case "list" -> list(invocation);
             case "test", "add", "remove" -> {
@@ -94,6 +95,9 @@ public final class FilterCommand extends BaseAdminCommand {
             if (explanation.enabled() && explanation.reaction() == Reaction.REPLACE) {
                 invocation.line("commands.filter.test-result", explanation.result());
             }
+        }
+        if (!protection.enabled()) {
+            invocation.line("commands.filter.test-off");
         }
         invocation.line("commands.filter.test-history", texts.name(ProtectionRule.REPEAT), texts.name(ProtectionRule.FLOOD));
     }

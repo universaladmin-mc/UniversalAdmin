@@ -64,7 +64,8 @@ public final class ProtectionPage extends AbstractGuiPage {
             view.place(GuiRows.slot(1, column++), new GuiButton(GuiItem.glass(active && on ? GuiGlass.LIME : GuiGlass.RED, name, lore),
                     ProtectionPermissions.MANAGE, onRule(rule)), viewer);
         }
-        GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("chat.protection.gui.rules"), rules);
+        GuiRows.place(view, viewer, 0, 0, active ? GuiGlass.LIGHT_BLUE : GuiGlass.RED,
+                text(active ? "chat.protection.gui.rules" : "chat.protection.gui.rules-off"), rules);
 
         GuiRows.place(view, viewer, 2, 0, GuiGlass.CYAN, text("chat.protection.gui.surfaces"), List.of(
                 switchButton(ProtectionSettings.COMMANDS, "command", Material.PAPER),
@@ -74,9 +75,10 @@ public final class ProtectionPage extends AbstractGuiPage {
 
         GuiRows.place(view, viewer, 3, 0, GuiGlass.YELLOW, text("chat.protection.gui.more"), List.of(
                 new GuiButton(GuiItem.of(active ? Material.LIME_DYE : Material.GRAY_DYE, text("chat.protection.gui.main"),
-                                List.of(status(active), text("chat.protection.gui.main-hint"), text("chat.protection.gui.click-toggle"))),
+                                List.of(status(active), text(active ? "chat.protection.gui.main-hint" : "chat.protection.gui.main-off-hint"),
+                                        text("chat.protection.gui.click-toggle"))),
                         ProtectionPermissions.MANAGE,
-                        click -> toggle(click.viewer(), MessageKey.of("chat.protection.gui.main"), ProtectionSettings.ENABLED)),
+                        click -> change(ctx, click.viewer(), ProtectionActions.Change.mainSwitch(!active), () -> this.open(click.viewer()))),
                 new GuiButton(GuiItem.of(Material.BOOK, text("chat.protection.gui.words"),
                                 List.of(text("chat.protection.gui.words-count", ctx.words().entries().size()), text("chat.protection.gui.words-hint"))),
                         ProtectionPermissions.MANAGE, click -> click.open(new BlockedWordsPage(ctx))),
@@ -130,8 +132,11 @@ public final class ProtectionPage extends AbstractGuiPage {
     }
 
     static void change(ProtectionGuiContext ctx, Player viewer, MessageKey subject, Map<SettingKey<?>, String> values, Runnable afterwards) {
-        GuiActions.runAndReport(ctx.actions(), ctx.scheduler(), ctx.messages(), viewer, ProtectionActions.CHANGE,
-                new ProtectionActions.Change(subject, values), null, afterwards);
+        change(ctx, viewer, new ProtectionActions.Change(subject, values), afterwards);
+    }
+
+    private static void change(ProtectionGuiContext ctx, Player viewer, ProtectionActions.Change change, Runnable afterwards) {
+        GuiActions.runAndReport(ctx.actions(), ctx.scheduler(), ctx.messages(), viewer, ProtectionActions.CHANGE, change, null, afterwards);
     }
 
     static Material icon(ProtectionRule rule) {

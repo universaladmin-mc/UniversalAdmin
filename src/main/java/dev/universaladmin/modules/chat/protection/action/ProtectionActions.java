@@ -7,6 +7,7 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.chat.protection.BlockedWordsFile;
+import dev.universaladmin.modules.chat.protection.ProtectionSettings;
 import dev.universaladmin.modules.chat.protection.detect.InvalidEntryException;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingChange;
@@ -44,6 +45,11 @@ public final class ProtectionActions {
      * @param values  each setting's new value, as it would be typed into {@code config.yml}
      */
     public record Change(MessageKey subject, Map<SettingKey<?>, String> values) {
+
+        /** All rules at once. */
+        public static Change mainSwitch(boolean on) {
+            return new Change(MessageKey.of("chat.protection.gui.main"), Map.of(ProtectionSettings.ENABLED, Boolean.toString(on)));
+        }
     }
 
     /**
@@ -98,6 +104,10 @@ public final class ProtectionActions {
                     } catch (SettingParseException e) {
                         return invalid(value.getKey(), e);
                     }
+                }
+                if (values.containsKey(ProtectionSettings.ENABLED.configPath())) {
+                    return ActionResult.success(List.copyOf(changes), settings.get(ProtectionSettings.ENABLED)
+                            ? MessageKey.of("chat.protection.switched-on") : MessageKey.of("chat.protection.switched-off"));
                 }
                 return ActionResult.success(List.copyOf(changes), MessageKey.of("chat.protection.changed"), change.subject());
             });

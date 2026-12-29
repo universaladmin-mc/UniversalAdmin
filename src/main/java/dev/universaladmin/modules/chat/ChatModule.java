@@ -106,9 +106,9 @@ public final class ChatModule implements Module {
 
         context.registerListener(new ChatListener(chat, platform.actionExecutor(), platform.settings(), platform.messages()));
         context.registerPage(new ChatHomePage(platform.guiFramework(), platform.messages(), chat, platform.actionExecutor(), platform.scheduler(),
-                platform.guiPages()));
+                platform.settings(), platform.guiPages()));
         ChatCommands.all(chat).forEach(context::registerCommand);
         // Its listener has to come after ChatListener, see ProtectionListener.
-        ChatProtectionSupport.register(context, module);
+        ChatProtectionSupport.register(context, module, chat);
     }
 }

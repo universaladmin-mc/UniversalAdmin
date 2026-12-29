@@ -132,7 +132,8 @@ public final class YamlSettingsService implements SettingsService {
 
     private <T> SettingChange resetOne(SettingDefinition<T> definition) {
         String oldValue = definition.type().format(get(definition.key()));
-        save(definition.key().configPath(), null);
+        // Written, not removed: ConfigCompletion may add a missing option with another value than the default.
+        save(definition.key().configPath(), definition.type().toYaml(definition.defaultValue()));
         if (!definition.requiresRestart()) {
             liveValues.put(definition.key().configPath(), definition.defaultValue());
         }

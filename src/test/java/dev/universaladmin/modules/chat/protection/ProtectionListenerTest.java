@@ -2,6 +2,7 @@ package dev.universaladmin.modules.chat.protection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -14,11 +15,13 @@ import static org.mockito.Mockito.when;
 import com.destroystokyo.paper.ClientOption;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.localization.RealMessages;
+import dev.universaladmin.modules.chat.ChatService;
 import dev.universaladmin.modules.chat.protection.detect.BlockedWords;
 import dev.universaladmin.modules.chat.protection.detect.WordEntry;
 import dev.universaladmin.status.PlayerStatus;
 import io.papermc.paper.chat.ChatRenderer;
 import io.papermc.paper.event.player.AsyncChatEvent;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -49,6 +52,7 @@ class ProtectionListenerTest {
     private final Player writer = player();
     private final ChatRenderer renderer = (source, name, message, viewer) -> Component.text("Writer: ").append(message);
     private MockedStatic<Bukkit> bukkit;
+    private final ChatService chat = new ChatService(fixture.clock);
     private ProtectionListener listener;
 
     @BeforeEach
@@ -60,7 +64,7 @@ class ProtectionListenerTest {
         bukkit.when(Bukkit::getCommandMap).thenReturn(commands);
         ChatProtection protection = new ChatProtection(fixture.settings,
                 () -> BlockedWords.of(List.of(WordEntry.parse("badword"))), fixture.clock);
-        listener = new ProtectionListener(protection, violations, RealMessages.load("en_US"), fixture.settings, services);
+        listener = new ProtectionListener(protection, violations, RealMessages.load("en_US"), fixture.settings, services, chat);
     }
 
     @AfterEach
@@ -94,6 +98,12 @@ class ProtectionListenerTest {
         return event;
     }
 
+    private PlayerCommandPreprocessEvent command(String line) {
+        PlayerCommandPreprocessEvent event = new PlayerCommandPreprocessEvent(writer, line, Set.of());
+        listener.onCommand(event);
+        return event;
+    }
+
     @Test
     void anUnchangedMessageIsLeftAsItCame() {
         Player reader = player();
@@ -123,6 +133,22 @@ class ProtectionListenerTest {
         assertEquals(Set.of(console), event.viewers());
         assertEquals(List.of("Writer: you *******"), received);
         assertEquals(List.of(), hidden);
+    }
+
+    /** Slow mode counts messages, and this one never was one. */
+    @Test
+    void aBlockedMessageCostsNoSlowModeWait() {
+        chat.setSlowMode(Duration.ofSeconds(10));
+        chat.check(writer.getUniqueId(), false);
+
+        assertTrue(chat("join example.com").isCancelled());
+
+        assertInstanceOf(ChatService.Decision.Allowed.class, chat.check(writer.getUniqueId(), false));
+        // A private message is not part of slow mode: blocking one must not end the wait for the chat.
+        assertTrue(command("/msg Reader join example.com").isCancelled());
+        assertInstanceOf(ChatService.Decision.SlowMode.class, chat.check(writer.getUniqueId(), false));
+        assertTrue(command("/me likes example.com").isCancelled());
+        assertInstanceOf(ChatService.Decision.Allowed.class, chat.check(writer.getUniqueId(), false));
     }
 
     @Test
@@ -169,16 +195,8 @@ class ProtectionListenerTest {
 
     @Test
     void commandsKeepEverythingButTheText() {
-        PlayerCommandPreprocessEvent event = new PlayerCommandPreprocessEvent(writer, "/minecraft:msg badword you badword", Set.of());
-        listener.onCommand(event);
-        assertEquals("/minecraft:msg badword you *******", event.getMessage());
-
-        event = new PlayerCommandPreprocessEvent(writer, "/me visits example.com", Set.of());
-        listener.onCommand(event);
-        assertTrue(event.isCancelled());
-
-        event = new PlayerCommandPreprocessEvent(writer, "/warp example.com", Set.of());
-        listener.onCommand(event);
-        assertFalse(event.isCancelled());
+        assertEquals("/minecraft:msg badword you *******", command("/minecraft:msg badword you badword").getMessage());
+        assertTrue(command("/me visits example.com").isCancelled());
+        assertFalse(command("/warp example.com").isCancelled());
     }
 }
