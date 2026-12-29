@@ -37,7 +37,7 @@ suite('database-locked', ({ server, scenario }) => {
     await staff.quit()
     await withoutDatabase(async () => {
       staff = await server.join('SlowStaff')
-      await staff.run('/staff', t('moderation.action.staffmode-busy'))
+      await staff.run('/staff', t('moderation.action.staffmode-recovering'))
       assert.deepEqual(await server.belongings('SlowStaff'), before)
     })
     await staff.enterStaffMode()

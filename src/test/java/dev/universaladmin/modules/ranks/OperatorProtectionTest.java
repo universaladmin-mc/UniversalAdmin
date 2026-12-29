@@ -143,7 +143,7 @@ class OperatorProtectionTest {
         Files.writeString(path, OLD_FILE);
         start();
         assertFalse(adminsMayPlan());
-        assertEquals(1, console.stream().filter(line -> line.contains("ranks.rights-version: \"2.4\"")).count(), console::toString);
+        assertEquals(1, console.stream().filter(line -> line.contains("ranks.rights-version: \"" + RankRights.NEWEST + "\"")).count(), console::toString);
 
         // Without the quotes it is a number.
         for (String typed : List.of("\"2.4\"", "2.4")) {

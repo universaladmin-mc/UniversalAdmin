@@ -1,5 +1,6 @@
 package dev.universaladmin.config;
 
+import dev.universaladmin.config.ConfigFile.Problem.Kind;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -10,6 +11,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -41,9 +44,29 @@ public final class ConfigFile {
     private final ConfigMigrationRunner migrations;
     private final Logger logger;
 
+    /**
+     * Why the file cannot be used.
+     *
+     * @param line    where the mistake is, 0 if that is not known; {@code column} the same
+     * @param message one English sentence, for the log
+     */
+    public record Problem(Kind kind, int line, int column, String message) {
+
+        public enum Kind {
+            /** It is no valid YAML. */
+            MISTAKE,
+            /** There is nothing in it, although there was before. */
+            EMPTY,
+            /** The server cannot read it. */
+            UNREADABLE
+        }
+    }
+
     private volatile FileConfiguration config = new YamlConfiguration();
     /** Why the file on disk cannot be used, {@code null} while it can. Nothing is written as long as this is set. */
-    private volatile String broken;
+    private volatile Problem broken;
+    /** The server was started with a broken file and there was no copy of a good one. */
+    private volatile boolean usingDefaults;
     /** The file as last read or written - anything else on disk is an edit that has not been read yet. */
     private byte[] known;
 
@@ -81,6 +104,29 @@ public final class ConfigFile {
         return config;
     }
 
+    /** Why the file on disk cannot be used, empty while it can. */
+    public Optional<Problem> problem() {
+        return Optional.ofNullable(broken);
+    }
+
+    /** Whether the defaults apply because of {@link #problem()} - otherwise it is what applied before. */
+    public boolean usingDefaults() {
+        return usingDefaults;
+    }
+
+    /** Every option of UniversalAdmin itself. What else is in the file belongs to extensions. */
+    public Set<String> ownOptions() {
+        return bundled.get().getKeys(true);
+    }
+
+    /**
+     * Whether the server owner edited the file since it was last read or
+     * written, so that something in it is not in use yet. Reads the file.
+     */
+    public synchronized boolean hasUnreadEdit() throws IOException {
+        return known != null && Files.exists(file) && !Arrays.equals(known, Files.readAllBytes(file));
+    }
+
     /**
      * Reads the file at startup. Never throws: with a file that cannot be
      * read the settings of the last start apply until it is fixed, and the
@@ -93,6 +139,7 @@ public final class ConfigFile {
         } catch (ConfigFileException e) {
             FileConfiguration previous = previous();
             config = previous != null ? previous : defaults();
+            usingDefaults = previous == null;
             logger.severe(e.getMessage() + (previous != null
                     ? " UniversalAdmin runs with the settings it last started with (" + lastGood.getFileName() + ") until "
                     : " UniversalAdmin runs with its DEFAULT settings (including the database!) until ")
@@ -144,14 +191,9 @@ public final class ConfigFile {
      */
     public synchronized void reload() {
         boolean missing = Files.notExists(file);
-        FileConfiguration read;
-        try {
-            read = read();
-        } catch (ConfigFileException e) {
-            broken = e.getMessage();
-            throw e;
-        }
+        FileConfiguration read = read();
         broken = null;
+        usingDefaults = false;
         boolean changed = migrations.run(read);
         // Options added in this version are written into an existing file with
         // their explanation, so they can be found next to the others.
@@ -180,7 +222,7 @@ public final class ConfigFile {
      */
     public synchronized void save() {
         if (broken != null) {
-            throw new ConfigFileException(broken + " Fix it and run /admin reload first.");
+            throw new ConfigFileException(broken.message() + " Fix it and run /admin reload first.");
         }
         if (Files.exists(file) && !Files.isWritable(file)) {
             throw new ConfigFileException(file.getFileName() + " is read-only.");
@@ -218,16 +260,21 @@ public final class ConfigFile {
             String text = decode(content);
             if (text.isBlank() && Files.exists(lastGood)) {
                 // Cut off by a crash or a full disk - filling it with defaults would lose every setting.
-                throw new ConfigFileException(file.getFileName() + " is empty. To start over with the defaults, delete it.");
+                throw broken(new Problem(Kind.EMPTY, 0, 0, file.getFileName() + " is empty. To start over with the defaults, delete it."), null);
             }
             read.loadFromString(text);
             known = content;
         } catch (InvalidConfigurationException e) {
-            throw new ConfigFileException(file.getFileName() + " has a mistake" + position(e) + " and could not be read.", e);
+            throw broken(mistake(e), e);
         } catch (IOException e) {
-            throw unreadable(e);
+            throw broken(new Problem(Kind.UNREADABLE, 0, 0, unreadable(e).getMessage()), e);
         }
         return read;
+    }
+
+    private ConfigFileException broken(Problem problem, Exception cause) {
+        broken = problem;
+        return new ConfigFileException(problem.message(), cause);
     }
 
     private ConfigFileException unreadable(IOException e) {
@@ -253,13 +300,16 @@ public final class ConfigFile {
     }
 
     /** Where the YAML parser gave up. Its message names the start of the block first and the mistake last. */
-    private static String position(InvalidConfigurationException e) {
+    private Problem mistake(InvalidConfigurationException e) {
         Matcher matcher = POSITION.matcher(String.valueOf(e.getMessage()));
-        String position = "";
+        int line = 0;
+        int column = 0;
         while (matcher.find()) {
-            position = " in line " + matcher.group(1) + ", column " + matcher.group(2);
+            line = Integer.parseInt(matcher.group(1));
+            column = Integer.parseInt(matcher.group(2));
         }
-        return position;
+        String position = line == 0 ? "" : " in line " + line + ", column " + column;
+        return new Problem(Kind.MISTAKE, line, column, file.getFileName() + " has a mistake" + position + " and could not be read.");
     }
 
     private static String describe(IOException e) {

@@ -95,6 +95,49 @@ network, set `ssl: false`. For one that is reached over the internet, give
 the database server a real certificate instead - without `ssl: true` the
 password and everything else can be read on the way.
 
+### Every character
+
+UniversalAdmin's tables store every character - emojis, Cyrillic, Polish,
+Chinese - whatever character set the database has. Tables from before 2.5 took
+the one of the database, which is `latin1` on many servers. Such a table
+refused a ban with an emoji or a Russian word in its reason, and the ban was
+not saved.
+
+The first start of 2.5 converts them to `utf8mb4`. Nothing changes in the
+entries, and tables of other plugins are not touched. The log says so:
+
+```
+Converting 23 database tables to utf8mb4, so that every character can be stored (9 MB).
+Converted 23 database tables in 689 ms.
+```
+
+On a network, the first server that starts with 2.5 does it for all of them;
+the others can keep running, also with an older version. While the audit log
+is converted - usually well under a second, some seconds with 100 000
+entries - players can join and bans count at once; only the answer to a
+command can be late.
+
+If a table cannot be converted, the log has one line that says which and why.
+Everything works as before then, except that a character the table does not
+know is saved as `?`. The next start tries again. What to do:
+
+- **`ALTER command denied`**: the database user may not change tables. Give it
+  that right (see the `GRANT` above) and restart.
+- **`nobody could write to it meanwhile`**: the audit log is larger than
+  128 MB (some 200 000 entries), and your database can only convert a table
+  while nobody writes to it (MariaDB can do it in use since 11.2). A million
+  entries take about half a minute on a fast disk. Convert it at a quiet
+  time, best with all servers stopped:
+
+  ```sql
+  ALTER TABLE audit_log CONVERT TO CHARACTER SET utf8mb4;
+  ```
+
+- **`Lock wait timeout exceeded`**: something else was using the table, for
+  example a running backup. The next start does it.
+
+Extensions create their own tables and take care of them themselves.
+
 ## Changing the type
 
 Every `database.*` key about the connection requires a restart to take effect - see

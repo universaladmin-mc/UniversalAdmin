@@ -30,7 +30,8 @@ final class RankRights {
             PermissionNode.core("schedule.view"), new RightsVersion(2, 4),
             PermissionNode.core("schedule.manage"), new RightsVersion(2, 4),
             PermissionNode.core("schedule.commands"), new RightsVersion(2, 4),
-            PermissionNode.core("schedule.network"), new RightsVersion(2, 4));
+            PermissionNode.core("schedule.network"), new RightsVersion(2, 4),
+            PermissionNode.core("doctor"), new RightsVersion(2, 5));
 
     /** With this one a rank has everything listed here. */
     static final RightsVersion NEWEST = SINCE.values().stream().max(Comparator.naturalOrder()).orElse(FIRST);
@@ -79,7 +80,8 @@ final class RankRights {
             "performance.view", "performance.entity-clear",
             "audit.details",
             "network.alert",
-            "schedule.manage");
+            "schedule.manage",
+            "doctor");
 
     static final List<PermissionNode> OWNER = and(ADMIN,
             "settings.manage", "reload", "update.apply",

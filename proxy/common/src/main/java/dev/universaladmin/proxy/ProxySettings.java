@@ -17,7 +17,7 @@ import org.yaml.snakeyaml.Yaml;
 public record ProxySettings(
         String host, int port, String database, String username, String password, boolean ssl, int poolSize,
         boolean banCheck, boolean allowOnError, String bannedPermanent, String bannedTemporary, String noReason,
-        String datePattern, boolean maintenanceCheck, String maintenanceMotd, String maintenanceVersionText,
+        String banNumber, String extraLine, String datePattern, boolean maintenanceCheck, String maintenanceMotd, String maintenanceVersionText,
         String maintenanceMessage, boolean whitelistCheck, String notWhitelisted, String checkUnavailable, boolean updateCheck) {
 
     public static ProxySettings load(Path dataDirectory) throws IOException {
@@ -44,7 +44,8 @@ public record ProxySettings(
                 config.integer("database.pool-size"),
                 config.bool("ban-check.enabled"), config.bool("ban-check.allow-on-error"),
                 config.string("messages.banned-permanent"), config.string("messages.banned-temporary"),
-                config.string("messages.no-reason"), config.string("messages.date-pattern"),
+                config.string("messages.no-reason"), config.string("messages.ban-number"), config.string("messages.extra-line"),
+                config.string("messages.date-pattern"),
                 config.bool("maintenance-check.enabled"), config.string("maintenance-check.motd"),
                 config.string("maintenance-check.version-text"), config.string("messages.maintenance"),
                 config.bool("whitelist-check.enabled"), config.string("messages.not-whitelisted"),

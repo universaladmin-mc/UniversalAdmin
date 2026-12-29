@@ -121,6 +121,13 @@ moderation:
   # Tell other online staff (universaladmin.moderation.notify) whenever
   # someone is punished or pardoned.
   notify-staff: true
+  ban-screen:
+    # A line of your own at the end of the ban screen, for example where to
+    # appeal: "<gray>Appeal: <white>https://example.com/appeal". The player
+    # can tell you the number above it (/admin punishment <number>).
+    # MiniMessage, \n starts another line, empty = none. Behind a proxy with
+    # UniversalAdmin the same goes into messages.extra-line of its config.yml.
+    extra-line: ""
   notes:
     # Tell staff when a player with staff notes joins.
     join-alert: true
@@ -193,8 +200,17 @@ reports:
   notify-sound: true
   # Tell staff how many reports are open when they join.
   remind-staff-on-join: true
-  # Tell the reporter when their report was handled.
+  # Tell the reporter when their report was handled - at their next join, if
+  # they are offline then (see notices.wait-for).
   notify-reporter: true
+
+# What players are told later because they were offline when it happened:
+# warnings and what came of their reports. Shown once, a moment after joining.
+notices:
+  # Not told any more after this long (at most 365d). 0s: this server never
+  # tells anything later; in a network the others still do.
+  # Nothing from before the update that brought this is told.
+  wait-for: 90d
 
 chat:
   staff-chat:
@@ -366,7 +382,8 @@ ranks:
   # enter that version here and restart. docs/user/team.md lists them.
   # "2.4": moderators see the schedule, admins plan tasks, owners also plan
   # console commands and tasks for other servers of a network.
-  rights-version: "2.4"
+  # "2.5": admins and owners can use /admin doctor.
+  rights-version: "2.5"
 
 backups:
   # When the inventory of a player is backed up, and how many backups of each

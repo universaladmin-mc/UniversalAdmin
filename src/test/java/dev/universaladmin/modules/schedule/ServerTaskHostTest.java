@@ -15,6 +15,7 @@ import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActorType;
+import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.core.id.Key;
 import dev.universaladmin.gui.StatusToggleRegistry;
 import dev.universaladmin.localization.MessageKey;
@@ -22,7 +23,10 @@ import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.network.NetworkMessage;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.notification.AlertChoices;
+import dev.universaladmin.notification.DefaultStaffAlerts;
 import dev.universaladmin.notification.InGameNotificationService;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.schedule.TaskKind;
 import dev.universaladmin.schedule.TaskKindRegistry;
@@ -33,9 +37,11 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
@@ -66,6 +72,7 @@ class ServerTaskHostTest {
     private final ScheduledTask restart = new ScheduledTask(7, "Nightly restart", null, true, new SchedulePlan.Every(60),
             Key.core("restart"), TaskOptions.NONE, "Admin", Instant.EPOCH, Instant.EPOCH);
     private final TaskOutcome commandFailed = TaskOutcome.failed(MessageKey.of("schedule.commands.failed"), "<red>say hi");
+    private final Set<UUID> switchedOff = new HashSet<>();
     private MockedStatic<Bukkit> bukkit;
     private ServerTaskHost host;
 
@@ -86,7 +93,12 @@ class ServerTaskHostTest {
         registry.register(kind);
         Kinds kinds = new Kinds(registry, Logger.getLogger("server-task-host-test"));
         ScheduleTexts texts = new ScheduleTexts(messages, kinds, () -> "en_US");
-        host = new ServerTaskHost(actions, new InGameNotificationService(mock(StatusToggleRegistry.class), messages),
+        AlertChoices choices = mock(AlertChoices.class);
+        when(choices.switchedOff(any(), eq(ScheduleAlerts.TASKS.id()))).thenAnswer(call -> switchedOff.contains(call.<UUID>getArgument(0)));
+        ServiceRegistry services = new ServiceRegistry();
+        services.register(AlertChoices.class, choices);
+        StaffAlerts alerts = new DefaultStaffAlerts(services);
+        host = new ServerTaskHost(actions, new InGameNotificationService(mock(StatusToggleRegistry.class), messages, alerts), alerts,
                 messages, network, new TaskRules(kinds, texts, network, false), texts);
     }
 
@@ -155,6 +167,18 @@ class ServerTaskHostTest {
         assertEquals(List.of("[survival] " + FAILED), texts("Admin"));
         assertEquals(List.of(), buttons("Admin"));
         assertEquals(List.of(), texts("Guest"));
+    }
+
+    @Test
+    void whoSwitchedItOffIsToldNeitherOfARestartNorOfAFailure() {
+        switchedOff.add(admin.getUniqueId());
+        host.tellStaff(restart, Instant.ofEpochSecond(1_781_056_800), LocalTime.of(4, 0), Duration.ofMinutes(15));
+        host.tellFailure(restart, commandFailed);
+        host.onMessage(new NetworkMessage(ServerTaskHost.FAILED_TOPIC, "survival",
+                Map.of("task", "Nightly restart", "outcome", Outcomes.encode(commandFailed)), Instant.EPOCH));
+
+        assertEquals(List.of(), texts("Admin"));
+        assertEquals(3, texts("Builder").size());
     }
 
     private Player player(String name, String... permissions) {

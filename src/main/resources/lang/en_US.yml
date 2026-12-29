@@ -258,8 +258,44 @@ moderation:
     unban: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>unbanned</green> <white>{1}</white>"
     unmute: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>unmuted</green> <white>{1}</white>"
     unfreeze: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>unfroze</green> <white>{1}</white>"
+    # One of several was lifted, see /admin punishment <number> lift.
+    unban-others: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>lifted a ban of</green> <white>{1}</white> <gray>(still banned)"
+    unmute-others: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>lifted a mute of</green> <white>{1}</white> <gray>(still muted)"
+    unfreeze-others: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>lifted a freeze of</green> <white>{1}</white> <gray>(still frozen)"
     removewarn: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>removed a warning from</green> <white>{1}</white>"
     from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
+  # Instead of the address of an IP ban without a player (from an import), for staff who may not see addresses.
+  ip-address: "IP address"
+  # Behind a line for staff, such as the announcement of a punishment.
+  number: " <click:run_command:''/admin punishment {0}''><hover:show_text:''<gray>Show everything about it''><dark_gray>#{0}</dark_gray></hover></click>"
+  punishment:
+    header: "<gold>{0} #{1}</gold> <gray>-</gray> <white>{2}</white> {3}"
+    reason: "<gray>Reason: <white>{0}"
+    by: "<gray>By: <white>{0}</white>, {1}"
+    until: "<gray>Until: <white>{0}"
+    template: "<gray>Template: <white>{0}"
+    imported: "<gray>Imported from: <white>{0}"
+    lifted: "<gray>Lifted: <white>{0}"
+    notes: "<gray>Notes:"
+    no-notes: "<gray>Notes: <white>none"
+    note: "<dark_gray>-</dark_gray> <gray>{0}, {1}:</gray> <white>{2}"
+    more-notes: "<dark_gray>- there are older ones; the menu shows them all"
+    not-found: "<red>There is no punishment <white>#{0}</white>."
+    nothing-to-lift: "<yellow>Punishment <white>#{0}</white> is not in force, so there is nothing to lift."
+    no-profile: "<yellow>Punishment <white>#{0}</white> is an IP ban without a player, so there is no profile."
+    notes-off: "<red>Notes on punishments are off: their database table could not be created. The server log says why."
+    note-added: "<green>Note on punishment <white>#{0}</white> saved."
+    button:
+      profile: "<click:run_command:''/admin punishment {0} profile''><hover:show_text:''<gray>Open the profile''><aqua>[Profile]</aqua></hover></click>"
+      lift: "<click:suggest_command:''/admin punishment {0} lift''><hover:show_text:''<gray>Puts the command into your chat line, Enter lifts it''><green>[Lift]</green></hover></click>"
+      note: "<click:suggest_command:''/admin punishment {0} note ''><hover:show_text:''<gray>Puts the command into your chat line, type your note behind it''><yellow>[Add a note]</yellow></hover></click>"
+    gui:
+      notes: "<aqua>Notes"
+      notes-lore: "<gray>What staff wrote down about this punishment"
+      prompt: "What should the team know about it? ({0}) Links to recordings can be clicked later."
+      note: "<gold>{0}</gold><gray>, {1}"
+      note-hint: "<dark_gray>Click: show it in the chat, where its links work"
+      note-in-chat: "<gold>{0}</gold> <gray>- {1}, {2}:</gray> <white>{3}"
   notes:
     added: "<green>Note about <white>{0}</white> saved <dark_gray>(#{1})</dark_gray>."
     removed: "<yellow>Note <white>#{0}</white> about <white>{1}</white> deleted."
@@ -382,9 +418,13 @@ moderation:
     staffmode-not-active: "<red>You are not in staff mode."
     staffmode-no-snapshot: "<red>That player has no pending staff-mode snapshot to recover."
     staffmode-busy: "<red>Staff mode is still switching - try again in a moment."
+    staffmode-recovering: "<red>Your inventory is still being checked - try again in a moment."
     ipban-other-server: "<red>An IP ban needs the player on this server - <white>{0}</white> is on <white>{1}</white>. Use <white>/admin tp {0}</white> first, or ban by name."
     ipban-shared-address: "<red>Somebody you may not act against plays from the same address - an IP ban would lock them out, too. Ban by name instead."
     no-voice-chat: "<red>No voice chat is connected to UniversalAdmin. Install UniversalAdmin Voice Chat to mute players in Simple Voice Chat."
+  notice:
+    warned: "<yellow>You were warned {0}:</yellow> <white>{1}"
+    warned-no-reason: "<yellow>You were warned {0}."
   enforcement:
     no-reason: "No reason given."
     kicked: "<red>You have been kicked.\n<gray>Reason: {0}"
@@ -404,6 +444,14 @@ moderation:
     frozen-disconnect: "<yellow>{0} disconnected while frozen."
     staffmode-recovered: "<yellow>Your staff-mode session was not exited cleanly - your original inventory has been restored."
     permission-lost: "<yellow>{0} was switched off - you no longer have the permission for it."
+    # Below the texts above, so that players can tell you which punishment they mean. "" shows none.
+    number:
+      ban: "\n<gray>Ban #{0}"
+      kick: "\n<gray>Kick #{0}"
+      mute: "\n<gray>Mute #{0}"
+      warn: "\n<gray>Warning #{0}"
+      # Behind a warning somebody was offline for, see moderation.notice.
+      warn-offline: " <gray>(warning #{0})"
   gui:
     action:
       success: "<green>Done."
@@ -447,8 +495,8 @@ moderation:
       status-inactive: "<dark_gray>Inactive"
     detail:
       title: "<gold>Punishment Detail"
-      unban: "<green>Unban"
-      unmute: "<green>Unmute"
+      unban: "<green>Lift this ban"
+      unmute: "<green>Lift this mute"
       unfreeze: "<green>Unfreeze"
       remove-warn: "<green>Remove Warning"
       field-target: "<white>Target: {0}"
@@ -459,6 +507,10 @@ moderation:
       status-active: "<red>Status: Active"
       status-inactive: "<dark_gray>Status: Inactive"
       revoked: "<gray>Revoked {0} by {1}"
+      seen:
+        waiting: "<yellow>The player has not seen it yet"
+        shown: "<gray>Seen by the player: {0}"
+        confirmed: "<green>Read and confirmed by the player: {0}"
       field-template: "<gray>Template: {0}"
     moderate:
       title: "<gold>Moderate - {0}"
@@ -542,6 +594,10 @@ moderation:
     unban: "<gray>Unbanned <white>{0}</white> <dark_gray>({1} ban(s) lifted)</dark_gray>."
     unmute: "<gray>Unmuted <white>{0}</white> <dark_gray>({1} mute(s) lifted)</dark_gray>."
     unfreeze: "<gray>Unfroze <white>{0}</white>."
+    # One of several was lifted by its number; {2} are the others, to click.
+    unban-others: "<gray>Lifted ban <white>#{1}</white>. <white>{0}</white> <yellow>stays banned</yellow> because of {2}."
+    unmute-others: "<gray>Lifted mute <white>#{1}</white>. <white>{0}</white> <yellow>stays muted</yellow> because of {2}."
+    unfreeze-others: "<gray>Lifted freeze <white>#{1}</white>. <white>{0}</white> <yellow>stays frozen</yellow> because of {2}."
     removewarn: "<gray>Removed warning <dark_gray>#{1}</dark_gray> from <white>{0}</white>."
     vanish-on: "<gray>You are now <light_purple>vanished</light_purple> - only staff can see you."
     vanish-off: "<gray>You are <white>visible</white> again."
@@ -575,6 +631,8 @@ server:
         broadcast: "<green><bold>Announce"
         maintenance: "<gold><bold>Maintenance"
         lifecycle: "<red><bold>Restart & stop"
+      doctor: "<aqua>Doctor"
+      doctor-lore: "<gray>Is something wrong with this server?"
       cores: "<gray>{0} cores"
       version: "<gray>Version"
       version-lore: "<white>v{0} | {1} | MC {2} | Java {3}"
@@ -1103,6 +1161,9 @@ audit:
       moderation-notes-remove:
         title: "Note removed"
         text: "{0} removed note #{2}"
+      moderation-punishment-note:
+        title: "Note on a punishment"
+        text: "{0} wrote a note on #{2} ({1}): {3}"
       moderation-punish:
         title: "Punished with a template"
         text: "{0} punished {1} with a template"
@@ -1127,12 +1188,15 @@ audit:
       moderation-unban:
         title: "Unban"
         text: "{0} unbanned {2}"
+        text-number: "{0} lifted ban #{3} of {2}"
       moderation-unfreeze:
         title: "Unfrozen"
         text: "{0} unfroze {2}"
+        text-number: "{0} lifted freeze #{3} of {2}"
       moderation-unmute:
         title: "Unmute"
         text: "{0} unmuted {2}"
+        text-number: "{0} lifted mute #{3} of {2}"
       moderation-vanish:
         title: "Vanish"
         text: "{0} switched vanish"
@@ -1540,6 +1604,16 @@ command:
       enabled: "<green>● {0} <dark_gray>({1})</dark_gray> <gray>{2}"
       disabled: "<gray>○ {0} <dark_gray>({1})</dark_gray> - disabled"
       failed: "<red>✘ {0} <dark_gray>({1})</dark_gray> - failed to start, see the server log"
+  doctor:
+    usage: "[report]"
+    description: "Shows what is wrong with this server and what to do about it."
+    header: "<gradient:#55ddff:#3399ff><bold>Doctor</bold></gradient> <gray>problems: <white>{0}</white>, hints: <white>{1}"
+    all-fine: "<gradient:#55ddff:#3399ff><bold>Doctor</bold></gradient> <green>Everything is fine."
+    line-fail: "<red>● [{0}] {1}: <gray>{2}"
+    line-warn: "<yellow>● [{0}] {1}: <gray>{2}"
+    line-ok: "<green>● [{0}] <gray>{1}"
+    more: "<dark_gray>Versions and modules: /admin status · file for an issue: /admin doctor report"
+    in-log: "<gray>The checks take a few seconds. The result will be in the server log."
   reload:
     usage: ""
     description: "Reloads config.yml and the language files."
@@ -1564,6 +1638,9 @@ command:
 # after the command label (not MiniMessage), "description" the line in
 # /admin help. The other keys are that command's own replies.
 commands:
+  alerts:
+    usage: "[list | <alert> [on|off]]"
+    description: "Choose which alerts you get."
   import:
     usage: "[litebans|advancedban|vanilla|essentials] [confirm]"
     description: "Imports bans, mutes, warnings and kicks from another plugin - preview first, then confirm."
@@ -1670,12 +1747,19 @@ commands:
     usage: "<player> [page]"
     description: "Shows every punishment a player has received."
     header: "<gold>History of <white>{0}</white> <gray>({1} entries, page {2}/{3})"
-    entry: "<dark_gray>#{0}</dark_gray> <white>{1}</white> <gray>- {2} <dark_gray>|</dark_gray> by {3}, {4}</gray> {5}"
+    entry: "<click:run_command:''/admin punishment {0}''><hover:show_text:''<gray>Show everything about it''><dark_gray>#{0}</dark_gray></hover></click> <white>{1}</white> <gray>- {2} <dark_gray>|</dark_gray> by {3}, {4}</gray> {5}"
     more: "<gray>More: <white>/{0} {1} {2}"
     empty: "<green>{0} has a clean record."
     status-active: "<red>[active]"
     status-expired: "<dark_gray>[expired]"
     status-revoked: "<dark_gray>[lifted by {0}]"
+    seen:
+      waiting: "<yellow>[not seen yet]"
+      shown: "<gray>[seen {0}]"
+      confirmed: "<green>[confirmed {0}]"
+  punishment:
+    usage: "<number> [note <text>|lift|profile]"
+    description: "Shows everything about the punishment with this number, adds a note to it or lifts it."
   check:
     usage: "<player>"
     description: "Shows whether a player is banned, muted or frozen right now."
@@ -1895,6 +1979,9 @@ commands:
 # menu.<namespace>.<module>.name/description.
 menu:
   core:
+    alerts:
+      name: "<#e0b040>Alerts"
+      description: "<gray>Choose what you are told without asking."
     reports:
       name: "<gold>Reports"
       description: "<gray>Player reports - claim, resolve, teleport."
@@ -2250,6 +2337,10 @@ settings:
         retention:
           name: "Keep addresses for"
           description: "How long a login address is remembered for alt detection."
+      ban-screen:
+        extra-line:
+          name: "Your own line on the ban screen"
+          description: "Below the reason, e.g. where to appeal. Empty: none."
       durations:
         presets:
           name: "Duration presets"
@@ -2405,6 +2496,10 @@ settings:
       skin-of-name:
         name: "Skin of the name"
         description: "/nick <name> wears the skin of the account with that name, if there is one."
+    notices:
+      wait-for:
+        name: "Tell later"
+        description: "How long warnings and answers to reports wait for a player who was offline (0s: they are not told later)."
     performance:
       alerts:
         cooldown:
@@ -2450,7 +2545,7 @@ settings:
         description: "A report reason needs at least this many characters."
       notify-reporter:
         name: "Tell the reporter"
-        description: "The reporter learns when their report was resolved or rejected."
+        description: "The reporter learns when their report was resolved or rejected - at the next join, if they are offline."
       notify-sound:
         name: "Sound on new reports"
         description: "Staff hear a sound when a report comes in."
@@ -2556,6 +2651,8 @@ reports:
     reminder: "<gold>[Reports]</gold> <white>{0}</white> <gray>report(s) are waiting.</gray> <click:run_command:''/admin reports''><yellow><u>[Open]</u></yellow></click>"
     reporter-resolved: "<green>Your report \"<white>{0}</white>\" was handled by the staff team. Thank you!"
     reporter-rejected: "<gray>Your report \"<white>{0}</white>\" was reviewed - no action was needed this time. Thanks for helping!"
+    later-resolved: "<green>Your report \"<white>{1}</white>\" was handled by the staff team {0}. Thank you!"
+    later-rejected: "<gray>Your report \"<white>{1}</white>\" was reviewed {0} - no action was needed this time. Thanks for helping!"
     from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
   gui:
     profile-button: "<gold>Reports"
@@ -2593,6 +2690,80 @@ reports:
   teleported-target: "<gray>Teleported to <white>{1}</white> <dark_gray>(report #{0} · {2})</dark_gray>."
   teleported-location: "<gray>Teleported to where report <white>#{0}</white> about <white>{1}</white> was made <dark_gray>({2})</dark_gray>."
   teleported-remote: "<gray>Sending you to <aqua>{2}</aqua> for report <white>#{0}</white> about <white>{1}</white>..."
+
+notices:
+  header: "<gold>While you were away:"
+  entry: "<dark_gray>-</dark_gray> {0}"
+  more: "<gray>And {0} more, the next time you join."
+  understood: "<hover:show_text:'<gray>Lets the staff team know you have read it'><green><u>[Understood]</u></green></hover>"
+  confirmed: "<gray>Thanks, noted."
+  ago:
+    now: "just now"
+    minute: "a minute ago"
+    minutes: "{0} minutes ago"
+    hour: "an hour ago"
+    hours: "{0} hours ago"
+    day: "a day ago"
+    days: "{0} days ago"
+
+alerts:
+  unknown: "<red>There is no alert <white>{0}</white> for you - <white>/admin alerts list</white> shows the ones there are."
+  none: "<gray>There are no alerts for what you may do on this server."
+  switched-on: "<green>You are told about this again: <white>{0}"
+  switched-off: "<gray>You are no longer told about this: <white>{0}"
+  list:
+    header: "<gold>Your alerts <gray>(click one to switch it):"
+    wanted: "<click:run_command:''/admin alerts {0} off''><hover:show_text:''<gray>Click to switch off''><dark_gray>-</dark_gray> <green>on</green> <white>{1}</white> <dark_gray>({0})</dark_gray></hover></click>"
+    unwanted: "<click:run_command:''/admin alerts {0} on''><hover:show_text:''<gray>Click to switch on''><dark_gray>-</dark_gray> <red>off</red> <white>{1}</white> <dark_gray>({0})</dark_gray></hover></click>"
+  gui:
+    title: "<#8a6d1a><bold>Your alerts"
+    about: "<gold>Only for you"
+    about-1: "<gray>Choose what you are told without asking."
+    about-2: "<gray>It counts on every server of the network."
+    about-3: "<gray>What nobody may miss has no switch."
+    kind: "<gold>{0}"
+    what: "<gray>{0}"
+    wanted: "<green>{0}: on"
+    unwanted: "<red>{0}: off"
+    click-off: "<dark_gray>Click to switch off"
+    click-on: "<dark_gray>Click to switch on"
+  kind:
+    punishments:
+      name: "Punishments"
+      description: "Somebody is punished, or a punishment is lifted."
+    freeze-quits:
+      name: "Quits while frozen"
+      description: "Somebody leaves the server although they are frozen."
+    notes:
+      name: "Players with notes"
+      description: "Somebody joins whom the team has notes about."
+    alts:
+      name: "Possible second accounts"
+      description: "Somebody joins from the address of a banned player."
+    reports:
+      name: "New reports"
+      description: "A player reports another one - the text and the sound."
+    open-reports:
+      name: "Open reports"
+      description: "How many reports are waiting, each time you join."
+    chat-protection:
+      name: "Chat protection"
+      description: "A rule of the chat protection found something."
+    performance:
+      name: "Performance"
+      description: "The server is slow or short of memory."
+    scheduled-tasks:
+      name: "Scheduled tasks"
+      description: "A scheduled restart or shutdown is coming, or a scheduled task failed."
+    doctor:
+      name: "Doctor"
+      description: "Something is wrong with the server when you join - once per start of the server."
+    updates:
+      name: "Updates"
+      description: "There is a new version - at once, and each time you join."
+    failed-restores:
+      name: "Failed restores"
+      description: "An inventory could not be restored although it was waiting for the player."
 
 backups:
   cause:
@@ -3362,6 +3533,119 @@ chat:
 update:
   available: "<yellow>A new version of {2} is available: {0} (currently running {1}). Run /admin update to download it, then restart the server to apply it."
   downloaded: "<yellow>{2} {0} is downloaded (currently running {1}) - restart the server to apply it."
+
+# /admin doctor. Plain texts: a colour in "name" and in the lines below it is not shown.
+doctor:
+  gui:
+    title: "<dark_aqua><bold>Doctor"
+    fail: "<red>{0}: <white>{1}"
+    warn: "<yellow>{0}: <white>{1}"
+    fine: "<green>{0} <gray>({1})"
+    report: "<aqua>Write a report file"
+    report-lore: "Puts what this page shows, versions, plugins and settings into a text file in the plugin folder, for example for an issue on GitHub. Nothing is uploaded."
+  report:
+    written: "<green>Report written to <white>{0}</white>. <yellow>Look through it before you share it.</yellow> <gray>Nothing was uploaded."
+    stopping: "The server is stopping, so no report was written."
+  # {0}: what is wrong, e.g. "Login, Disk space"
+  join-alert: "<gold>[Doctor]</gold> <gray>Something is wrong with this server:</gray> <red>{0}</red> <click:run_command:''/admin doctor''><hover:show_text:''<gray>What it is and what to do about it<newline><dark_gray>To switch this message off: /admin alerts''><yellow><u>[What to do]</u></yellow></hover></click>"
+  status:
+    ok: "OK"
+    warn: "Hint"
+    fail: "Problem"
+  name:
+    database: "Database"
+    modules: "Modules"
+    config: "config.yml"
+    login: "Login"
+    disk: "Disk space"
+    plugins: "Plugins"
+    network: "Network"
+    update: "Update"
+    audit: "Audit log"
+    permissions: "Permissions"
+  not-shown: "(not shown)"
+  no-answer: "No answer within {0} seconds. The server log says where the check got stuck. If the server lags right now, look again later."
+  threw: "This check did not get through ({0}). Details are in the server log."
+  database:
+    ok-file: "answers in {0} ms, {1}"
+    ok-server: "answers in {0} ms"
+    slow-file: "The database took {0} ms to answer, and every menu waits for it. Usually the disk is busy: look for a backup running right now."
+    slow-server: "The database took {0} ms to answer, and every menu waits for it. Check the load of the database server and how far away it is."
+    error: "The database reports an error: {0}. Until it works again, nothing is saved. Is the database server running? Is the disk full?"
+    no-answer: "The database does not answer. Until it does, nothing is saved. Is the database server running and reachable? Is the disk full? If a backup or an import is running right now, look again later."
+    no-tables: "The tables of UniversalAdmin are missing. Without them nothing can be found or saved. Was the database file or the database replaced? Put the old one or a backup back, then restart."
+    locked: "Another program holds the database file, so nothing can be saved: a backup tool, a database editor or a second server in the same folder. Close it or wait until it is done."
+    no-write: "The database can be read, but nothing can be saved: {0}. Is the disk full, or may UniversalAdmin only read there?"
+    failed-save: "The database answers, but the last entry of the audit log could not be saved {0} ago: {1}. Bans and other changes from that time may be missing, too. Is the disk of the database full?"
+  modules:
+    ok: "{0} running"
+    needs-switched-off: "{0} did not start because it needs {1}, which is switched off. Set {2} in config.yml, then restart."
+    needs-unknown: "{0} did not start because it needs {1}, and that is not installed. Install it, then restart."
+    needs-failed: "{0} did not start because it needs {1}, and that did not start either. Its own line says why."
+    tables: "{0} did not start because its database tables could not be set up ({1}). The next restart tries again. If that fails too, report it with the server log."
+    other-version: "{0} was built for another version of UniversalAdmin or Paper and did not start. Update it and UniversalAdmin, then restart."
+    needs-plugin: "{0} did not start because something it needs is missing: {1}. Usually that belongs to another plugin. Install that one, then restart."
+    error: "{0} did not start ({1}). The whole error is in the server log. Report it to the author."
+    unknown: "{0} did not start. The reason is in the server log."
+  config:
+    ok: "everything in it is in use"
+    broken: "The file cannot be used: {0} Correct it, then type /admin reload. If the server was started like this, restart it. Until then the last working values apply."
+    broken-defaults: "The file cannot be used: {0} UniversalAdmin started with the defaults instead, possibly with another, empty database. Correct the file, then restart."
+    reason:
+      mistake-at: "there is a mistake in line {0}, column {1}."
+      mistake: "there is a mistake in it."
+      empty: "it is empty (to start over with the defaults, delete it)."
+      unreadable: "the server cannot read it, maybe because of its permissions or because another program holds it."
+    ignored: "The value of {0} cannot be used, so this one applies: {1}. Correct it in config.yml, then type /admin reload."
+    ignored-database: "The value of {0} cannot be used, so this one applies: {1}. UniversalAdmin may be running with another, empty database: older bans and players seem to be gone, and new ones are saved in the wrong place. Correct it in config.yml, then restart."
+    ignored-database-later: "The value of {0} cannot be used. This one still applies: {1}. After the next restart it will be this one: {2}. UniversalAdmin may then run with another, empty database. Correct it in config.yml before you restart."
+    ignored-more: "More values in config.yml that cannot be used: {0}. The server log names all of them."
+    edited: "The file was changed but not read again. Type /admin reload to use the changes."
+    restart: "Changed, but in use only after a restart: {0}"
+  login:
+    ok: "the server checks every account"
+    velocity: "only players from your Velocity proxy get in. Whether their accounts are checked is up to online-mode in velocity.toml"
+    plugin: "{0} checks who joins (online-mode is off)"
+    bungee-guard: "only players from your proxy get in (BungeeGuard). Whether their accounts are checked is up to online_mode of the proxy"
+    bungee-local: "only programs on this machine reach the server (server-ip). Whether accounts are checked is up to online_mode of the proxy"
+    bungee: "In BungeeCord mode the server believes whoever connects, and anybody could be an operator. That is only safe if nobody but the proxy reaches the port of this server: close it for everybody else in the firewall, or install BungeeGuard here and on the proxy."
+    proxy-locked-out: "Nobody can join through the proxy: with online-mode=true this server checks the accounts itself, which does not work behind one. Set online-mode=false in server.properties, let the proxy check the accounts and restart. No proxy any more? Then switch it off in spigot.yml (bungeecord) and config/paper-global.yml (velocity) instead."
+    no-secret: "Velocity forwarding is on, but its secret is missing, so Paper ignores it. Until then anybody can join under any name, that of an operator too. Enter the content of forwarding.secret as proxies.velocity.secret in config/paper-global.yml, then restart."
+    offline: "Nobody checks the accounts: anybody can join under any name, that of an operator too. Set online-mode=true in server.properties. Careful if people already play here: their UUIDs change, and inventories, bans and ranks no longer belong to them, so make a backup first. Otherwise install a login plugin like AuthMe, or behind a proxy set up player forwarding."
+  disk:
+    server-folder: "the server folder"
+    world-folder: "the worlds"
+    plugin-folder: "the UniversalAdmin folder"
+    ok: "{0} free for {1}"
+    low: "Only {0} left on the disk for {1}. Make room soon: old logs, crash reports and backups are good places to start."
+    almost-full: "Only {0} left on the disk for {1}. Once it is full, neither worlds nor bans are saved. Delete old logs, crash reports or backups now."
+    no-write: "Nothing can be written into {0}: {1}. Until that works, settings, backups and bans may not be saved. Is the space your host gives you used up, or is the folder read-only?"
+    not-found: "How much space is left for {0} cannot be read: {1}. Is the folder missing, or may the server not look into it?"
+  plugins:
+    ok: "all running, no errors in 24 hours (those in commands are only in the server log)"
+    extension-stopped: "{0} {1} belongs to UniversalAdmin but is not running. The error is in the server log, close to the start. Update it or report it to its author."
+    stopped: "Installed but not running: {0}. Unless you switched them off yourself, the reason is in the server log."
+    errors: "Errors of {0} in the last 24 hours: {1}, the last one {3} ago ({2}). Look for it in the server log. An update of the plugin may help, otherwise report it to the author."
+    errors-more: "More plugins with errors: {0}"
+  network:
+    ok: "all servers in touch ({0}), same version"
+    needs-server: "network.enabled is on, but with SQLite every server has its own database, so network mode stays off. It needs database.type: mysql and one database for all servers."
+    silent: "{0} has not been in touch for {1}. Is it running, and does it reach the database? A server you took out is gone from here after a day."
+    versions: "The servers run different versions of UniversalAdmin: {0}. Bring them all to the newest one."
+    clock-ahead: "The clock of this server is {0} seconds ahead of the database server. Let both set their time automatically (NTP), otherwise bans end at the wrong time."
+    clock-behind: "The clock of this server is {0} seconds behind the database server. Let both set their time automatically (NTP), otherwise bans end at the wrong time."
+  update:
+    ok: "nothing is waiting, no newer version known"
+    restart: "Downloaded and waiting for a restart: {0}"
+    available: "There is a newer version: {0}. Type /admin update to download it, then restart."
+  audit:
+    ok: "on"
+    "off": "The audit log is off, so nobody can see later who banned whom or changed what. Set audit.enabled: true in config.yml, then type /admin reload."
+  permissions:
+    ok: "{0}, operators: {1}"
+    not-needed: "no permission plugin, operators: {0}"
+    only-operators: "{0} operators and no permission plugin. An operator may do everything. With a plugin like LuckPerms everybody gets only what they need."
+
 network:
   list:
     header: "<gradient:#55ddff:#3399ff><bold>Network</bold></gradient> <gray>{0} server(s), {1} player(s) online"

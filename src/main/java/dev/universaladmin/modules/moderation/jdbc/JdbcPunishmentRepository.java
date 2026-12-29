@@ -260,6 +260,25 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
         });
     }
 
+    @Override
+    public CompletableFuture<List<Long>> newestIds(int limit) {
+        return scheduler.supplyAsync(() -> {
+            try (Connection connection = dataSource.getConnection();
+                    PreparedStatement statement = connection.prepareStatement("SELECT id FROM punishments ORDER BY id DESC LIMIT ?")) {
+                statement.setInt(1, limit);
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    List<Long> ids = new ArrayList<>();
+                    while (resultSet.next()) {
+                        ids.add(resultSet.getLong(1));
+                    }
+                    return ids;
+                }
+            } catch (SQLException e) {
+                throw new PunishmentStorageException("Failed to read the newest punishments", e);
+            }
+        });
+    }
+
     /** The WHERE clause for {@code query}, adding its parameters to {@code values}. */
     private static String where(PunishmentQuery query, List<Object> values) {
         List<String> conditions = new ArrayList<>();

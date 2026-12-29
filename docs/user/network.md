@@ -55,6 +55,11 @@ proxies:
 (BungeeCord: `settings.bungeecord: true` in `spigot.yml` instead.) Real IP
 addresses and UUIDs then reach the servers - IP bans need that.
 
+**With BungeeCord, close the ports of the Paper servers** for everybody but the
+proxy, in the firewall. In this mode a server believes whoever connects, so
+somebody who reaches it directly can join as any operator. Velocity has the
+secret for that. [`/admin doctor`](doctor.md) reminds you of it.
+
 ### 2. One database for all servers
 
 Every server's `plugins/UniversalAdmin/config.yml`:
@@ -122,7 +127,11 @@ each server decides by its own
 [`database.when-login-check-fails`](database.md#when-the-database-stops-answering),
 which turns players away until the database answers. A server without
 UniversalAdmin lets everyone in: if your network has some, `false` is the safe
-choice. The ban screen texts are in the same file.
+choice. The ban screen texts are in the same file: `messages.ban-number` shows
+the [number of the ban](modules/moderation.md#punishment-numbers), and
+`messages.extra-line` is your own line at the end, for example where to appeal.
+The servers have the same line in `moderation.ban-screen.extra-line` - set
+both, players see whichever turns them away.
 
 During [network maintenance](#maintenance) the proxy refuses every login
 except players with `universaladmin.bypass.maintenance` - on the proxy, so

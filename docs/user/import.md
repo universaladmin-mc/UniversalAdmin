@@ -53,6 +53,8 @@ run in the background in batches of 500; the server keeps running normally.
   removed from `banned-players.json` and `banned-ips.json`. Otherwise the
   server would keep enforcing its own copy, and an unban in UniversalAdmin
   would not let the player back in. The preview says so before you confirm.
+- **Imported punishments get a [number](modules/moderation.md#punishment-numbers)**
+  like all others, not the one they had in the old plugin.
 - **Networks:** run the import once, on any server - all servers share the
   database.
 - **Not imported:** wildcard IP bans and IP-only mutes (UniversalAdmin has

@@ -79,7 +79,8 @@ Names at hosts where every address is somebody's server
 **Staff** with `universaladmin.chat.protection.notify` are told about rules
 with `notify-staff: true`, with the original text and buttons for the mute
 form and the profile - at most every 10 seconds per player and rule. Who may
-not see real names reads a nicked player's nick.
+not see real names reads a nicked player's nick. Everybody can switch the
+notices off for themselves: `/admin alerts chat-protection off`.
 
 The console and the log file get the same notices, **with what the player
 wrote - private messages included**. They stay there for as long as you keep

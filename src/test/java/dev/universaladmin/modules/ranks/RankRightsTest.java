@@ -56,19 +56,27 @@ class RankRightsTest {
 
     @Test
     void whatCameLaterIsAddedByTheOwner() {
-        assertEquals(List.of("schedule.view"), added(StaffRank.MODERATOR));
-        assertEquals(List.of("schedule.view", "schedule.manage"), added(StaffRank.ADMIN));
-        assertEquals(List.of("schedule.view", "schedule.manage", "schedule.commands", "schedule.network"), added(StaffRank.OWNER));
-        assertEquals(List.of(), added(StaffRank.HELPER));
+        RightsVersion schedule = new RightsVersion(2, 4);
+        assertEquals(List.of(), added(StaffRank.HELPER, RankRights.FIRST, schedule));
+        assertEquals(List.of("schedule.view"), added(StaffRank.MODERATOR, RankRights.FIRST, schedule));
+        assertEquals(List.of("schedule.view", "schedule.manage"), added(StaffRank.ADMIN, RankRights.FIRST, schedule));
+        assertEquals(List.of("schedule.view", "schedule.manage", "schedule.commands", "schedule.network"),
+                added(StaffRank.OWNER, RankRights.FIRST, schedule));
+
+        RightsVersion doctor = new RightsVersion(2, 5);
+        assertEquals(List.of(), added(StaffRank.HELPER, schedule, doctor));
+        assertEquals(List.of(), added(StaffRank.MODERATOR, schedule, doctor));
+        assertEquals(List.of("doctor"), added(StaffRank.ADMIN, schedule, doctor));
+        assertEquals(List.of("doctor"), added(StaffRank.OWNER, schedule, doctor));
+
         for (StaffRank rank : StaffRank.values()) {
             assertEquals(rank.rights(), rank.rights(RankRights.NEWEST));
         }
     }
 
-    /** Between 2.3 and the newest. */
-    private static List<String> added(StaffRank rank) {
-        List<PermissionNode> before = rank.rights(RankRights.FIRST);
-        return rank.rights(new RightsVersion(2, 4)).stream().filter(right -> !before.contains(right))
+    private static List<String> added(StaffRank rank, RightsVersion from, RightsVersion to) {
+        List<PermissionNode> before = rank.rights(from);
+        return rank.rights(to).stream().filter(right -> !before.contains(right))
                 .map(right -> right.value().replace("universaladmin.", "")).toList();
     }
 

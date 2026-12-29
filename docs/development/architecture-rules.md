@@ -14,7 +14,7 @@ of those.
 ## Project Goal
 
 UniversalAdmin is a universal admin platform for Paper servers - **not** a
-collection of GUI commands. It consists of the core plugin with fourteen built-in
+collection of GUI commands. It consists of the core plugin with sixteen built-in
 modules, a public, versioned extension API (`universaladmin-api`), official
 and community extensions; an optional web app with REST API and WebSockets
 is planned (see [ROADMAP.md](../../ROADMAP.md)).
@@ -203,7 +203,9 @@ Full detail: [docs/development/settings.md](../development/settings.md).
 - **Message arguments are untrusted.** `MessageService#get` escapes every
   `String` argument (see [ADR 0012](../architecture/decisions/0012-safe-messages.md));
   wrap genuinely trusted markup in `MessageService.markup(...)`, and render
-  resolved messages with `ComponentMessages.render`, never `Component.text`.
+  resolved messages with `ComponentMessages.render`, never `Component.text` -
+  what a player is disconnected with, with `ComponentMessages.renderScreen`:
+  one tag the game refuses there would cost the whole screen.
 - **No visible text in code.** Every user-facing string is a `MessageKey`,
   resolved via `MessageService.get(key, args...)` from `lang/<locale>.yml`.
   Fallback chain: active locale → `en_US` → a visible `[missing: ...]`
@@ -303,11 +305,14 @@ behavior for built-ins that an extension couldn't also take - see
   modules and can stop before them.
 - Commands are frontends like GUI click handlers: parse, then
   `CommandInvocation#run(actionId, input, ...)`. No logic in commands.
+- A new table of UniversalAdmin is listed in `Utf8mb4Tables.OWN`, and texts of
+  two tables are never compared in one SQL statement - see
+  [storage.md](../architecture/storage.md#character-set).
 - New database tables carry a prefix (`ua_` for UniversalAdmin, the
   extension's own for extensions) so they never collide in a shared MySQL
-  database. A new module numbers its migrations from 1 in a namespace of its
-  own (`Migration#namespace()`: the module id); only the modules from before
-  2.0 go on in the shared numbering. See
+  database. A module numbers its migrations from 1 in a namespace of its own
+  (`Migration#namespace()`: the module id); the shared numbering of the
+  modules from before 2.0 gets no new ones. See
   [storage.md](../architecture/storage.md#migrations).
 
 ## Tests

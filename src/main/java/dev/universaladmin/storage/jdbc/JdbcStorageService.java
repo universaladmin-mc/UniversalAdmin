@@ -43,13 +43,16 @@ public final class JdbcStorageService implements StorageService {
     /** How long {@link Connection#isValid(int)} may take before the pool is considered unreachable. */
     private static final int VALIDATION_TIMEOUT_SECONDS = 5;
 
+    private final DataSource pool;
     private final DataSource dataSource;
     private final DatabaseType type;
+    private final Logger logger;
     private final MigrationRunner migrationRunner;
     private final AtomicReference<DatabaseHealth> health = new AtomicReference<>(DatabaseHealth.DISCONNECTED);
 
     public JdbcStorageService(DatabaseConfig config, Path dataFolder, Logger logger) {
         this.type = config.type();
+        this.logger = logger;
         health.set(DatabaseHealth.CONNECTING);
         DataSource created = null;
         try {
@@ -66,7 +69,8 @@ public final class JdbcStorageService implements StorageService {
             }
             throw e;
         }
-        this.dataSource = created;
+        this.pool = created;
+        this.dataSource = type == DatabaseType.MYSQL ? new StorableTextDataSource(created) : created;
         this.migrationRunner = new MigrationRunner(dataSource, logger);
     }
 
@@ -118,6 +122,19 @@ public final class JdbcStorageService implements StorageService {
         return migrationRunner;
     }
 
+    /**
+     * Makes sure that UniversalAdmin's tables store every character
+     * (MySQL/MariaDB; SQLite always does). To be called once at the start,
+     * after the migrations and before a module writes something: tables that
+     * were just created get their character set here, older ones are
+     * converted - see {@link Utf8mb4Tables}. Blocking, never throws.
+     */
+    public void storeEveryCharacter() {
+        if (dataSource instanceof StorableTextDataSource storable) {
+            storable.refusing(new Utf8mb4Tables(pool, logger).convert());
+        }
+    }
+
     /** See the class-level "Health" section above. */
     @Override
     public DatabaseHealth health() {
@@ -126,7 +143,7 @@ public final class JdbcStorageService implements StorageService {
 
     /** Closes the underlying connection pool. Called once from plugin disable. */
     public void close() {
-        if (dataSource instanceof AutoCloseable closeable) {
+        if (pool instanceof AutoCloseable closeable) {
             try {
                 closeable.close();
             } catch (Exception e) {

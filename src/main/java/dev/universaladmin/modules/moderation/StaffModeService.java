@@ -44,6 +44,8 @@ public final class StaffModeService {
         ALREADY_ACTIVE,
         /** Another switch of this player is still running. */
         BUSY,
+        /** They have just joined, and whether a crash left something of theirs behind is still being looked up. */
+        RECOVERING,
         /** The player left in the meantime - nothing was changed. */
         LEFT
     }
@@ -127,7 +129,7 @@ public final class StaffModeService {
         }
         Switch entry = new Switch();
         if (!claim(id, entry)) {
-            return CompletableFuture.completedFuture(EntryOutcome.BUSY);
+            return CompletableFuture.completedFuture(isRecovering(id) ? EntryOutcome.RECOVERING : EntryOutcome.BUSY);
         }
         return repository.findById(id)
                 .thenCompose(existing -> existing.isEmpty()

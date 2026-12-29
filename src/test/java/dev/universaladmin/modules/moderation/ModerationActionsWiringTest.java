@@ -6,8 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionDefinition;
+import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionRegistry;
+import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
+import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.action.SelfTargetPolicy;
 import dev.universaladmin.action.Source;
 import dev.universaladmin.localization.MessageService;
@@ -17,11 +20,16 @@ import dev.universaladmin.modules.moderation.action.KickInput;
 import dev.universaladmin.modules.moderation.action.ModerationActionIds;
 import dev.universaladmin.modules.moderation.action.MuteInput;
 import dev.universaladmin.modules.moderation.action.UnbanInput;
+import dev.universaladmin.modules.moderation.action.UnfreezeInput;
+import dev.universaladmin.modules.moderation.action.UnmuteInput;
 import dev.universaladmin.modules.moderation.action.WarnInput;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.LongFunction;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
@@ -167,6 +175,33 @@ class ModerationActionsWiringTest {
         UUID target = UUID.randomUUID();
         assertTrue(freeze.validator().validate(CONTEXT, new FreezeInput(target, "")).isPresent());
         assertFalse(freeze.validator().validate(CONTEXT, new FreezeInput(target, "Griefing")).isPresent());
+    }
+
+    /** Otherwise the audit log does not say which one it was. */
+    @Test
+    void everyActionThatIssuesOrLiftsStoresTheNumberInItsAuditEntry() {
+        Punishment punishment = Punishment.issue(PunishmentType.BAN, UUID.randomUUID(), "Steve", null, null, "Admin", "x", null).withId(12);
+        for (ActionId id : List.of(ModerationActionIds.KICK, ModerationActionIds.BAN, ModerationActionIds.TEMP_BAN, ModerationActionIds.IP_BAN,
+                ModerationActionIds.MUTE, ModerationActionIds.TEMP_MUTE, ModerationActionIds.WARN, ModerationActionIds.FREEZE,
+                ModerationActionIds.UNBAN, ModerationActionIds.UNMUTE, ModerationActionIds.UNFREEZE)) {
+            var details = registry.<Object, Object>get(id).orElseThrow().auditDetails().apply(null, ActionResult.success(punishment));
+            assertEquals("12", details.metadata().get(AuditDetails.NUMBER), id.toString());
+        }
+    }
+
+    /** With the number as a value of its own the audit log has a sentence about just this one, see {@code AuditTexts}. */
+    @Test
+    void liftingByNumberNamesTheNumberInItsAuditEntry() {
+        UUID steve = UUID.randomUUID();
+        Map<ActionId, LongFunction<Object>> inputs = Map.of(
+                ModerationActionIds.UNBAN, number -> new UnbanInput(steve, number),
+                ModerationActionIds.UNMUTE, number -> new UnmuteInput(steve, number),
+                ModerationActionIds.UNFREEZE, number -> new UnfreezeInput(steve, number));
+        inputs.forEach((id, input) -> {
+            var args = registry.<Object, Object>get(id).orElseThrow().auditArgs();
+            assertEquals(1, args.apply(input.apply(0)).size(), id + ": everything that is in force");
+            assertEquals("12", args.apply(input.apply(12)).get(1), id.toString());
+        });
     }
 
     @Test

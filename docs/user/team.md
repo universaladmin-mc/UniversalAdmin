@@ -138,15 +138,16 @@ the version in `plugins/UniversalAdmin/config.yml` and restart the server:
 
 ```yaml
 ranks:
-  rights-version: "2.4"
+  rights-version: "2.5"
 ```
 
-A server that starts with version 2.4 has it like that already. What came later
+A server that starts with version 2.5 has it like that already. What came later
 than 2.3, and who gets it:
 
 | Since | Moderator | Admin | Owner |
 |---|---|---|---|
 | 2.4: [schedule](modules/schedule.md) | sees the tasks | creates, changes, runs, skips and postpones them - only what they may do by hand as well, so a restart, but no shutdown | also console commands (they stay off until `schedule.console-commands` is on), and tasks on other servers of a network |
+| 2.5: [doctor](doctor.md) | - | sees what is wrong with the server and can write the report file | the same |
 
 **`universaladmin.*`** gives every permission, but no rank. Whoever has only
 that is not protected, and cannot act against anybody with a rank - not even a
@@ -378,6 +379,7 @@ universaladmin.performance.entity-clear
 universaladmin.audit.details
 universaladmin.network.alert
 universaladmin.schedule.manage
+universaladmin.doctor
 ```
 
 **Owner**
@@ -394,5 +396,5 @@ universaladmin.schedule.commands
 universaladmin.schedule.network
 ```
 
-Not in any rank: `universaladmin.reports.create`, because everybody has it, and
-the permissions of extensions such as `universaladmin.discord.manage`.
+Not in any rank: `universaladmin.reports.create`, because everybody has it,
+and the permissions of extensions such as `universaladmin.discord.manage`.

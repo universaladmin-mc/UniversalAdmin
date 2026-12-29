@@ -299,6 +299,11 @@ class PunishmentServiceTest {
         }
 
         @Override
+        public CompletableFuture<List<Long>> newestIds(int limit) {
+            return CompletableFuture.completedFuture(store.keySet().stream().sorted(Comparator.reverseOrder()).limit(limit).toList());
+        }
+
+        @Override
         public CompletableFuture<List<Punishment>> findWithTemplate(UUID targetId) {
             return CompletableFuture.completedFuture(store.values().stream()
                     .filter(p -> p.targetId().equals(targetId) && p.template() != null)

@@ -10,8 +10,10 @@ import dev.universaladmin.audit.AuditEvent;
 import dev.universaladmin.audit.AuditEventType;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.permission.PermissionEvaluator;
 import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -70,6 +72,36 @@ class AuditTextsTest {
 
         assertEquals("Kick", plain(AuditTexts.title(MESSAGES, kick)));
         assertEquals("Admin hat Notch gekickt: Spam", plain(AuditTexts.sentence(MESSAGES, kick)));
+    }
+
+    @Test
+    void theNumbersOfPunishmentsComeBehindTheSentence() {
+        AuditEvent kick = event("moderation.kick", null, Map.of("arg.0", "Notch", "arg.1", "Spam", "number", "12"), "Kicked Notch: Spam");
+        AuditEvent unban = event("moderation.unban", null, Map.of("number", "12,15"), "Unbanned Notch");
+
+        assertEquals("Admin hat Notch gekickt: Spam #12", plain(AuditTexts.sentence(MESSAGES, kick)));
+        assertEquals("Admin: Unbanned Notch #12, #15", plain(AuditTexts.sentence(MESSAGES, unban)));
+        assertTrue(AuditTexts.isArg("number"), "not among the details once more");
+    }
+
+    /** Steve may have a second ban: then "unbanned" would be wrong. */
+    @Test
+    void onePunishmentLiftedByItsNumberIsNotAPardon() {
+        for (var texts : Map.of(
+                "en_US", List.of("Admin lifted ban #12 of Steve", "Admin lifted mute #12 of Steve", "Admin lifted freeze #12 of Steve",
+                        "Admin unbanned Steve #12"),
+                "de_DE", List.of("Admin hat Bann #12 von Steve aufgehoben", "Admin hat Mute #12 von Steve aufgehoben",
+                        "Admin hat Freeze #12 von Steve aufgehoben", "Admin hat Steve entbannt #12")).entrySet()) {
+            MessageService real = RealMessages.load(texts.getKey());
+            List<String> read = new ArrayList<>();
+            for (String name : List.of("moderation.unban", "moderation.unmute", "moderation.unfreeze")) {
+                read.add(plain(AuditTexts.sentence(real,
+                        event(name, null, Map.of("arg.0", "Steve", "arg.1", "12", "number", "12"), "Lifted #12 of Steve"))));
+            }
+            read.add(plain(AuditTexts.sentence(real,
+                    event("moderation.unban", null, Map.of("arg.0", "Steve", "number", "12"), "Unbanned Steve"))));
+            assertEquals(texts.getValue(), read);
+        }
     }
 
     @Test

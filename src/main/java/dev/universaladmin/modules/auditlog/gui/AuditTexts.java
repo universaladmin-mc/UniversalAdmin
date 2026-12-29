@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.auditlog.gui;
 
 import dev.universaladmin.action.ActionExecutor;
+import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.audit.AuditEvent;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
@@ -11,6 +12,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
 
 /**
@@ -21,6 +24,10 @@ import net.kyori.adventure.text.Component;
  * entry whose sentence needs a value it does not have - written before the
  * value was stored, or by an action without a sentence - shows who did it and
  * the English summary it was saved with, an action without a title its type.
+ * The number of a punishment ({@link AuditDetails#NUMBER}) comes behind the
+ * sentence. An entry about exactly one of them has a sentence of its own that
+ * names it ({@code .text-number}): lifting one ban is not unbanning somebody
+ * who has two.
  */
 public final class AuditTexts {
 
@@ -41,19 +48,37 @@ public final class AuditTexts {
     }
 
     public static Component sentence(MessageService messages, AuditEvent event) {
-        MessageKey key = MessageKey.of(base(event) + ".text");
-        if (messages.has(key)) {
-            List<Object> args = new ArrayList<>();
-            args.add(event.actor().displayName());
-            args.add(event.target() == null ? null : event.target().displayName());
-            for (int i = 0; event.metadata().containsKey(ActionExecutor.AUDIT_ARG_PREFIX + i); i++) {
-                args.add(arg(messages, String.valueOf(event.metadata().get(ActionExecutor.AUDIT_ARG_PREFIX + i))));
-            }
-            if (fits(messages.get(key), args)) {
-                return ComponentMessages.render(messages.get(key, args.toArray()));
-            }
+        Component about = filled(messages, event, ".text-number");
+        if (about != null) {
+            return about;
         }
-        return Component.text(event.actor().displayName() + ": " + event.summary());
+        Component sentence = withoutNumber(messages, event);
+        Object number = event.metadata().get(AuditDetails.NUMBER);
+        if (number == null) {
+            return sentence;
+        }
+        String numbers = Stream.of(number.toString().split(",")).map(one -> "#" + one).collect(Collectors.joining(", "));
+        return Component.textOfChildren(sentence, Component.space(), Component.text(numbers));
+    }
+
+    private static Component withoutNumber(MessageService messages, AuditEvent event) {
+        Component sentence = filled(messages, event, ".text");
+        return sentence != null ? sentence : Component.text(event.actor().displayName() + ": " + event.summary());
+    }
+
+    /** The sentence below {@code suffix} with the entry's values, {@code null} if there is none or it needs one the entry does not have. */
+    private static Component filled(MessageService messages, AuditEvent event, String suffix) {
+        MessageKey key = MessageKey.of(base(event) + suffix);
+        if (!messages.has(key)) {
+            return null;
+        }
+        List<Object> args = new ArrayList<>();
+        args.add(event.actor().displayName());
+        args.add(event.target() == null ? null : event.target().displayName());
+        for (int i = 0; event.metadata().containsKey(ActionExecutor.AUDIT_ARG_PREFIX + i); i++) {
+            args.add(arg(messages, String.valueOf(event.metadata().get(ActionExecutor.AUDIT_ARG_PREFIX + i))));
+        }
+        return fits(messages.get(key), args) ? ComponentMessages.render(messages.get(key, args.toArray())) : null;
     }
 
     /**
@@ -77,7 +102,7 @@ public final class AuditTexts {
 
     /** Whether the stored metadata key is one of the sentence's values - not shown again among the details. */
     static boolean isArg(String metadataKey) {
-        return metadataKey.startsWith(ActionExecutor.AUDIT_ARG_PREFIX);
+        return metadataKey.startsWith(ActionExecutor.AUDIT_ARG_PREFIX) || metadataKey.equals(AuditDetails.NUMBER);
     }
 
     private static String base(AuditEvent event) {

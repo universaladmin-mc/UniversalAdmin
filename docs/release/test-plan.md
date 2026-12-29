@@ -290,6 +290,9 @@ settings, issue some bans, then upgrade):
       ranks have the permissions of 2.3, `/admin ranks` and the menu page say
       it, `config.yml` has `ranks.rights-version: "2.3"`, and `uarank.moderator`
       does not see the schedule. With `"2.4"` and a restart it does.
+- [ ] Server updated from 2.4: `config.yml` still has `"2.4"`, `/admin ranks`
+      and the menu page say what came later, and `uarank.admin` cannot use
+      `/admin doctor`. With `"2.5"` and a restart it can.
 - [ ] [H] cannot delete a note an admin wrote about [H]; the audit entry of a
       deleted note has its text.
 - [ ] [P] (default) can `/report`, nothing else.
@@ -410,6 +413,11 @@ survival.
       servers.
 - [ ] Staff chat, staff notifications and a `/report` on survival appear on
       lobby with `[survival]`; `/admin alert hello` appears on both.
+- [ ] Player leaves; [A] on lobby: `/warn Player spam` → Player joins survival
+      and walks → "You were warned ... ago: spam" there; then switches to
+      lobby → not told again.
+- [ ] [A] on lobby: `/admin alerts punishments off` → a punishment on lobby
+      and, after switching, one on survival are not announced to Admin.
 - [ ] Audit log on lobby shows survival's entries with the server tag.
 - [ ] [A] on survival: `/admin maintenance on kick test` → Player is moved
       to lobby; `/server survival` is refused with the maintenance message;
@@ -567,3 +575,23 @@ survival.
       tasks of other servers, but can neither change nor delete them, by command
       either.
 - [ ] Network: a task on `lobby` fails → staff on `survival` are told, too.
+
+## 31. Doctor
+
+- [ ] A healthy server: every line in one green pane, `/admin doctor` in the
+      console says the same.
+- [ ] Bedrock client: the page, the report button and the link to it work.
+- [ ] MySQL/MariaDB: green. Stop the database server → red within five seconds,
+      the page still opens; start it again → green.
+- [ ] MySQL/MariaDB with a user that may only `SELECT` → red.
+- [ ] Velocity with modern forwarding: green. BungeeCord mode: yellow; with
+      BungeeGuard on proxy and server: green.
+- [ ] `online-mode=true` behind Velocity with forwarding → red, and nobody gets
+      in.
+- [ ] Network: kill one server (not `/stop`) → yellow on the others after 30
+      seconds. Stop it normally → no line.
+- [ ] `/admin doctor report`: no address, password, server or player name in
+      the file.
+- [ ] `online-mode=false` without a proxy or login plugin: [A] joins → about
+      five seconds later one line with a button that opens the doctor. Not at
+      the next join, but after a restart. With `/admin alerts doctor off` never.

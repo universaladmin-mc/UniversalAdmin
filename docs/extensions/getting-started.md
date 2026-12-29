@@ -26,7 +26,7 @@ repositories {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.7-R0.1-SNAPSHOT")
-    compileOnly("com.github.universaladmin-mc.UniversalAdmin:universaladmin-api:v2.4.0")
+    compileOnly("com.github.universaladmin-mc.UniversalAdmin:universaladmin-api:v2.5.0")
 }
 ```
 
@@ -34,10 +34,10 @@ Alternatives if you prefer:
 
 - the plugin jar from Modrinth's Maven:
   `maven("https://api.modrinth.com/maven")` +
-  `compileOnly("maven.modrinth:universaladmin:2.4.0")`,
-- or `universaladmin-api-2.4.0.jar` (with sources and javadoc) from the
+  `compileOnly("maven.modrinth:universaladmin:2.5.0")`,
+- or `universaladmin-api-2.5.0.jar` (with sources and javadoc) from the
   [GitHub release](https://github.com/universaladmin-mc/UniversalAdmin/releases),
-  added via `compileOnly(files("libs/universaladmin-api-2.4.0.jar"))`.
+  added via `compileOnly(files("libs/universaladmin-api-2.5.0.jar"))`.
 
 Take the oldest version that has everything you use: your extension then runs
 on that one and every later one of the same major version. Never shade the API
@@ -133,6 +133,11 @@ public final class TicketsModule implements Module {
 - **Own namespace everywhere:** module/action/page ids (`tickets:...`),
   permission nodes (`tickets.close`), lang keys, table names
   (`tickets_...`).
+- **Tables on MySQL/MariaDB:** end your `CREATE TABLE` with
+  ` CHARACTER SET utf8mb4`. Without it the table takes the character set of
+  the database, often `latin1`, and refuses a row with an emoji in it.
+  UniversalAdmin converts its own tables, never yours - see
+  [storage.md](../architecture/storage.md#character-set).
 
 ## 6. Useful hooks
 
@@ -223,6 +228,12 @@ public final class TicketsModule implements Module {
   answers from memory, also for players who are offline or on another server.
   Ask `Nicks#nick(uuid)` first and show no rank for a nicked player, or the
   rank gives them away - the Placeholders extension does the same.
+- A line in `/admin doctor` (2.5): `context.registerHealthCheck(...)` tells
+  the server owner whether what your extension needs works, see
+  [below](#8-example-a-line-in-admin-doctor).
+- Alerts (2.5): `ModuleContext#registerAlert` gives something you tell staff
+  a switch in `/admin alerts` ([example](#9-example-an-alert-with-a-switch)).
+  `notifyStaff` with a permission works as before and has no switch.
 - `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
   in a later version. From 2.0 on the API has the version of UniversalAdmin.
   Do not compare the constant `API_VERSION` yourself: the compiler copies it
@@ -280,6 +291,90 @@ context.registerGuard((who, action, player) -> {
 - Your own actions are covered if they name the player as their `target`. If
   that is not whom the action is done to, say so with
   `ActionDefinition.Builder#affects`.
+
+## 8. Example: a line in `/admin doctor`
+
+[`/admin doctor`](../user/doctor.md) says what is wrong with the server. If
+your extension depends on something that can fail - a bot that has to log in, a
+web service, a file somebody has to fill in - add a check (since 2.5) in your
+module's `onEnable`:
+
+```java
+context.registerHealthCheck("bot", MessageKey.of("mybot.doctor.name"), () -> {
+    if (!bot.connected()) {
+        return HealthResult.fail("mybot.doctor.offline");
+    }
+    return bot.queued() > 100
+            ? HealthResult.warn("mybot.doctor.queue", HealthResult.harmless(bot.queued()))
+            : HealthResult.ok("mybot.doctor.fine");
+});
+```
+
+```yaml
+mybot:
+  doctor:
+    name: "Discord bot"
+    offline: "Not connected. Check the token in config.yml, then type /admin reload."
+    queue: "{0} messages are waiting. Discord is slowing the bot down."
+    fine: "connected"
+```
+
+- `fail` is for what does not work, `warn` for what the owner should know. Say
+  what is wrong **and** what to do about it. For `ok` a few words are enough.
+  Return `null` if the check does not concern this server, for example because
+  the bot is switched off. Then there is no line.
+- The check runs whenever somebody opens the page, on a thread of its own, so
+  it may wait for a database or a file. It has five seconds, then its thread is
+  interrupted and the line says that there was no answer.
+- **An embedded database that keeps its file open** (H2, for example) can be
+  closed for everybody by that interruption. Do not ask it on the thread of the
+  check. Hand the question to a thread of your own and wait for the answer.
+- Ask Bukkit on the main thread: `scheduler.supplyOnMainThread(...).get()`.
+- Only look, do not repair anything. If the check throws, that is a yellow line
+  with the kind of the exception, and the details are in the server log.
+- Never pass a password or a token as an argument. In the
+  [report file](../user/doctor.md#the-report-file), which people post in public
+  issues, only arguments that are a `MessageKey` with a text appear. Any other
+  argument is left out, numbers included, because an id is a number, too. Mark a
+  count or a version with `HealthResult.harmless(...)` to have it in there.
+- The first argument of `ok`, `warn` and `fail` is a key from your language
+  file, not a sentence. A sentence is shown on the page, but not in the report.
+- When your module is disabled, the check is gone.
+
+## 9. Example: an alert with a switch
+
+Everybody on the staff chooses in `/admin alerts` what they are told. For an
+alert of your extension to be there, describe it once and send it by its kind
+instead of to a permission (since 2.5):
+
+```java
+private static final AlertKind NEW_TICKET = new AlertKind(
+        Key.of("tickets", "new"),                  // stored with everybody's choice: never rename it
+        TicketPermissions.VIEW,                    // who is told, and who sees the switch
+        MessageKey.of("tickets.alert.new.name"),   // "New tickets"
+        MessageKey.of("tickets.alert.new.description"),
+        Material.PAPER);
+
+@Override
+public void onEnable(ModuleContext context) {
+    context.registerAlert(NEW_TICKET);
+    ...
+}
+
+// main thread
+platform.notifications().notifyStaff(NEW_TICKET, Notification.localized(
+        () -> messages.get(MessageKey.of("tickets.alert.new.text"), ticket.id())));
+```
+
+`platform.alerts()` answers whom that would reach (`receivers`) and whether one
+player wants it (`wants`), for a text that differs per reader or a reminder
+after joining. Both answer from memory. Something that must not be missed gets
+no kind: send it with `notifyStaff(permission, ...)`, and it reaches everybody
+who has it.
+
+An extension that also runs on versions before 2.5 asks
+`UniversalAdminProvider.supports("2.5")` first, and keeps everything that
+mentions `AlertKind` in a class of its own.
 
 ## Reference
 

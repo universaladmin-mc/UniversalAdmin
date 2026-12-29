@@ -7,6 +7,88 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-29
+
+There is a doctor in the house.
+
+### Added
+
+- **Doctor.** `/admin doctor`, also a button on the Server page, says what is
+  wrong with your server and what to do about it: database, modules,
+  `config.yml`, login, disk space, plugins, network, updates, audit log and
+  permissions. The worst comes first. It only looks, nothing is changed. See
+  [Doctor](docs/user/doctor.md).
+- It warns if anybody can join under any name, for example behind BungeeCord
+  with an open port, and if nobody can join through your proxy.
+- It finds typing mistakes in `config.yml`, such as a wrong `database.type`
+  that silently starts an empty database.
+- It notices a database that answers but cannot save anything.
+- Whoever may use the doctor is told after joining if something is seriously
+  wrong, once per start of the server.
+- `/admin doctor report` writes a text file for an issue on GitHub, without
+  passwords, addresses or the names of servers and players. Nothing is
+  uploaded.
+- New permission `universaladmin.doctor`. **The staff ranks** admin and owner
+  have it on a new server. **After an update they do not** until you set
+  `ranks.rights-version: "2.5"` in `config.yml` and restart; `/admin ranks`
+  reminds you. See [Give more, or less](docs/user/team.md#give-more-or-less).
+- **Every punishment has a number** that players see on the ban screen, for
+  example for an appeal. `/admin punishment <number>` shows everything about it,
+  and staff can add notes and links to it. See
+  [Punishment numbers](docs/user/modules/moderation.md#punishment-numbers).
+- `/admin punishment <number> lift` and the button in the menu lift exactly this
+  punishment. If another ban or mute stays in force, the answer names it.
+- Your own line at the end of the ban screen, for example where to appeal:
+  `moderation.ban-screen.extra-line`, on the proxies `messages.extra-line`.
+- **Warnings wait for players who are offline**: they read them a moment after
+  they are back and play, once, on whichever server of the network they join.
+  This applies to warnings given after the update. `notices.wait-for` (90 days)
+  sets how long they wait, `0s` switches it off. See
+  [Warnings for somebody who is offline](docs/user/modules/moderation.md#warnings-for-somebody-who-is-offline).
+- What came of a report waits for a reporter who was offline, too.
+- Staff see on the page of a warning, in `/history` and with
+  `/admin punishment <number>` whether the player has seen or confirmed it.
+- **Everybody on the staff chooses which alerts they get**: `/admin alerts`, for
+  example reports, punishments, performance, updates or scheduled tasks.
+  Everything stays on until you switch it off. See
+  [Alerts for staff](docs/user/alerts.md).
+
+### Changed
+
+- A performance alert that nobody receives is written to the console.
+
+### Fixed
+
+- MySQL/MariaDB: a ban, mute, note or report with an emoji - or, on many
+  servers, any Cyrillic or Polish letter - in its text was refused by the
+  database and not saved. UniversalAdmin's tables now store every character,
+  whatever the database is set to. The first start converts existing tables
+  once; in a network the other servers can keep running. If your log says that a
+  table could not be converted, see
+  [Every character](docs/user/database.md#every-character).
+- A wrong link or a broken tag in a text could replace a whole ban, kick,
+  maintenance or whitelist screen with an error.
+- `/staff` right after joining on a slow database said staff mode was "still
+  switching"; now it says that your inventory is still being checked.
+- The punishment list showed the address of imported IP bans to staff without
+  `universaladmin.players.ip`.
+
+### For extension developers
+
+- `ModuleContext#registerHealthCheck`: your extension adds its own line to
+  `/admin doctor`, see
+  [Writing an extension](docs/extensions/getting-started.md#8-example-a-line-in-admin-doctor).
+- `ModuleContext#registerAlert`: what your extension tells staff gets a switch in
+  `/admin alerts`, see
+  [the example](docs/extensions/getting-started.md#9-example-an-alert-with-a-switch).
+  `UniversalAdmin#alerts` (`StaffAlerts`) answers who gets which alert.
+- `SettingsService#waitingForRestart`: the settings that were changed but only
+  apply after a restart.
+- `ComponentMessages#renderScreen` for texts on a disconnect screen,
+  `AbstractListGuiPage#render(item, viewer)` for a list that does not show
+  everybody the same, and `AuditDetails.NUMBER` for a number behind the sentence
+  of an audit entry.
+
 ## [2.4.0] - 2026-12-29
 
 The server looks after itself at four in the morning.

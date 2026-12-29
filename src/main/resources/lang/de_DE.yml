@@ -255,8 +255,44 @@ moderation:
     unban: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat</green> <white>{1}</white> <green>entbannt</green>"
     unmute: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat die Stummschaltung von</green> <white>{1}</white> <green>aufgehoben</green>"
     unfreeze: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat</green> <white>{1}</white> <green>freigegeben</green>"
+    # Eine von mehreren wurde aufgehoben, siehe /admin punishment <nummer> lift.
+    unban-others: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat einen Bann von</green> <white>{1}</white> <green>aufgehoben</green> <gray>(weiterhin gebannt)"
+    unmute-others: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat eine Stummschaltung von</green> <white>{1}</white> <green>aufgehoben</green> <gray>(weiterhin stummgeschaltet)"
+    unfreeze-others: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat ein Einfrieren von</green> <white>{1}</white> <green>aufgehoben</green> <gray>(weiterhin eingefroren)"
     removewarn: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat eine Verwarnung von</green> <white>{1}</white> <green>entfernt</green>"
     from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
+  # Statt der Adresse eines IP-Banns ohne Spieler (aus einem Import), für Teammitglieder, die keine Adressen sehen dürfen.
+  ip-address: "IP-Adresse"
+  # Hinter einer Zeile für das Team, etwa der Meldung über eine Strafe.
+  number: " <click:run_command:''/admin punishment {0}''><hover:show_text:''<gray>Alles dazu anzeigen''><dark_gray>#{0}</dark_gray></hover></click>"
+  punishment:
+    header: "<gold>{0} #{1}</gold> <gray>-</gray> <white>{2}</white> {3}"
+    reason: "<gray>Grund: <white>{0}"
+    by: "<gray>Von: <white>{0}</white>, {1}"
+    until: "<gray>Bis: <white>{0}"
+    template: "<gray>Vorlage: <white>{0}"
+    imported: "<gray>Importiert aus: <white>{0}"
+    lifted: "<gray>Aufgehoben: <white>{0}"
+    notes: "<gray>Notizen:"
+    no-notes: "<gray>Notizen: <white>keine"
+    note: "<dark_gray>-</dark_gray> <gray>{0}, {1}:</gray> <white>{2}"
+    more-notes: "<dark_gray>- es gibt ältere; im Menü stehen alle"
+    not-found: "<red>Es gibt keine Strafe <white>#{0}</white>."
+    nothing-to-lift: "<yellow>Strafe <white>#{0}</white> ist nicht in Kraft, es gibt also nichts aufzuheben."
+    no-profile: "<yellow>Strafe <white>#{0}</white> ist ein IP-Bann ohne Spieler, es gibt also kein Profil."
+    notes-off: "<red>Notizen zu Strafen sind aus: Ihre Datenbanktabelle ließ sich nicht anlegen. Der Grund steht im Server-Log."
+    note-added: "<green>Notiz zu Strafe <white>#{0}</white> gespeichert."
+    button:
+      profile: "<click:run_command:''/admin punishment {0} profile''><hover:show_text:''<gray>Profil öffnen''><aqua>[Profil]</aqua></hover></click>"
+      lift: "<click:suggest_command:''/admin punishment {0} lift''><hover:show_text:''<gray>Schreibt den Befehl in deine Chatzeile, Enter hebt die Strafe auf''><green>[Aufheben]</green></hover></click>"
+      note: "<click:suggest_command:''/admin punishment {0} note ''><hover:show_text:''<gray>Schreibt den Befehl in deine Chatzeile, deine Notiz kommt dahinter''><yellow>[Notiz schreiben]</yellow></hover></click>"
+    gui:
+      notes: "<aqua>Notizen"
+      notes-lore: "<gray>Was das Team zu dieser Strafe aufgeschrieben hat"
+      prompt: "Was soll das Team dazu wissen? ({0}) Links zu Aufnahmen kann man später anklicken."
+      note: "<gold>{0}</gold><gray>, {1}"
+      note-hint: "<dark_gray>Klick: im Chat zeigen, dort gehen die Links"
+      note-in-chat: "<gold>{0}</gold> <gray>- {1}, {2}:</gray> <white>{3}"
   notes:
     added: "<green>Notiz über <white>{0}</white> gespeichert <dark_gray>(#{1})</dark_gray>."
     removed: "<yellow>Notiz <white>#{0}</white> über <white>{1}</white> gelöscht."
@@ -379,9 +415,13 @@ moderation:
     staffmode-not-active: "<red>Du befindest dich nicht im Staff-Modus."
     staffmode-no-snapshot: "<red>Für diesen Spieler gibt es keinen wiederherzustellenden Staff-Modus-Snapshot."
     staffmode-busy: "<red>Der Staff-Modus wird gerade umgeschaltet - versuche es gleich noch einmal."
+    staffmode-recovering: "<red>Dein Inventar wird noch geprüft - versuche es gleich noch einmal."
     ipban-other-server: "<red>Ein IP-Bann braucht den Spieler auf diesem Server - <white>{0}</white> ist auf <white>{1}</white>. Erst <white>/admin tp {0}</white>, oder per Name bannen."
     ipban-shared-address: "<red>Von derselben Adresse spielt jemand, gegen den du nicht vorgehen darfst - ein IP-Bann würde auch diese Person aussperren. Banne stattdessen per Name."
     no-voice-chat: "<red>Mit UniversalAdmin ist kein Voice-Chat verbunden. Installiere UniversalAdmin Voice Chat, um Spieler in Simple Voice Chat stummzuschalten."
+  notice:
+    warned: "<yellow>Du wurdest {0} verwarnt:</yellow> <white>{1}"
+    warned-no-reason: "<yellow>Du wurdest {0} verwarnt."
   enforcement:
     no-reason: "Kein Grund angegeben."
     kicked: "<red>Du wurdest gekickt.\n<gray>Grund: {0}"
@@ -401,6 +441,14 @@ moderation:
     frozen-disconnect: "<yellow>{0} hat die Verbindung getrennt, während eingefroren."
     staffmode-recovered: "<yellow>Deine Staff-Modus-Sitzung wurde nicht sauber beendet - dein ursprüngliches Inventar wurde wiederhergestellt."
     permission-lost: "<yellow>{0} wurde ausgeschaltet - dir fehlt inzwischen das Recht dafür."
+    # Unter den Texten oben, damit Spieler sagen können, welche Strafe sie meinen. "" zeigt keine.
+    number:
+      ban: "\n<gray>Bann #{0}"
+      kick: "\n<gray>Kick #{0}"
+      mute: "\n<gray>Stummschaltung #{0}"
+      warn: "\n<gray>Verwarnung #{0}"
+      # Hinter einer Verwarnung, bei der jemand offline war, siehe moderation.notice.
+      warn-offline: " <gray>(Verwarnung #{0})"
   gui:
     action:
       success: "<green>Erledigt."
@@ -444,8 +492,8 @@ moderation:
       status-inactive: "<dark_gray>Inaktiv"
     detail:
       title: "<gold>Strafdetails"
-      unban: "<green>Entbannen"
-      unmute: "<green>Stummschaltung aufheben"
+      unban: "<green>Diesen Bann aufheben"
+      unmute: "<green>Diese Stummschaltung aufheben"
       unfreeze: "<green>Auftauen"
       remove-warn: "<green>Verwarnung entfernen"
       field-target: "<white>Ziel: {0}"
@@ -456,6 +504,10 @@ moderation:
       status-active: "<red>Status: Aktiv"
       status-inactive: "<dark_gray>Status: Inaktiv"
       revoked: "<gray>Aufgehoben am {0} von {1}"
+      seen:
+        waiting: "<yellow>Der Spieler hat sie noch nicht gesehen"
+        shown: "<gray>Vom Spieler gesehen: {0}"
+        confirmed: "<green>Vom Spieler gelesen und bestätigt: {0}"
       field-template: "<gray>Vorlage: {0}"
     moderate:
       title: "<gold>Moderieren - {0}"
@@ -539,6 +591,10 @@ moderation:
     unban: "<gray><white>{0}</white> entbannt <dark_gray>({1} Bann(e) aufgehoben)</dark_gray>."
     unmute: "<gray><white>{0}</white> entmutet <dark_gray>({1} Mute(s) aufgehoben)</dark_gray>."
     unfreeze: "<gray><white>{0}</white> aufgetaut."
+    # Eine von mehreren wurde über ihre Nummer aufgehoben; {2} sind die anderen, zum Anklicken.
+    unban-others: "<gray>Bann <white>#{1}</white> aufgehoben. <white>{0}</white> <yellow>bleibt gebannt</yellow> wegen {2}."
+    unmute-others: "<gray>Stummschaltung <white>#{1}</white> aufgehoben. <white>{0}</white> <yellow>bleibt stummgeschaltet</yellow> wegen {2}."
+    unfreeze-others: "<gray>Einfrieren <white>#{1}</white> aufgehoben. <white>{0}</white> <yellow>bleibt eingefroren</yellow> wegen {2}."
     removewarn: "<gray>Verwarnung <dark_gray>#{1}</dark_gray> von <white>{0}</white> entfernt."
     vanish-on: "<gray>Du bist jetzt <light_purple>unsichtbar</light_purple> - nur das Team sieht dich."
     vanish-off: "<gray>Du bist wieder <white>sichtbar</white>."
@@ -572,6 +628,8 @@ server:
         broadcast: "<green><bold>Mitteilen"
         maintenance: "<gold><bold>Wartung"
         lifecycle: "<red><bold>Neustart & Stopp"
+      doctor: "<aqua>Doctor"
+      doctor-lore: "<gray>Stimmt etwas mit diesem Server nicht?"
       cores: "<gray>{0} Kerne"
       version: "<gray>Version"
       version-lore: "<white>v{0} | {1} | MC {2} | Java {3}"
@@ -1100,6 +1158,9 @@ audit:
       moderation-notes-remove:
         title: "Notiz entfernt"
         text: "{0} hat Notiz #{2} entfernt"
+      moderation-punishment-note:
+        title: "Notiz zu einer Strafe"
+        text: "{0} hat eine Notiz zu #{2} ({1}) geschrieben: {3}"
       moderation-punish:
         title: "Mit Vorlage bestraft"
         text: "{0} hat {1} mit einer Vorlage bestraft"
@@ -1124,12 +1185,15 @@ audit:
       moderation-unban:
         title: "Entbannt"
         text: "{0} hat {2} entbannt"
+        text-number: "{0} hat Bann #{3} von {2} aufgehoben"
       moderation-unfreeze:
         title: "Aufgetaut"
         text: "{0} hat {2} aufgetaut"
+        text-number: "{0} hat Freeze #{3} von {2} aufgehoben"
       moderation-unmute:
         title: "Mute aufgehoben"
         text: "{0} hat den Mute von {2} aufgehoben"
+        text-number: "{0} hat Mute #{3} von {2} aufgehoben"
       moderation-vanish:
         title: "Vanish"
         text: "{0} hat Vanish umgeschaltet"
@@ -1537,6 +1601,16 @@ command:
       enabled: "<green>● {0} <dark_gray>({1})</dark_gray> <gray>{2}"
       disabled: "<gray>○ {0} <dark_gray>({1})</dark_gray> - deaktiviert"
       failed: "<red>✘ {0} <dark_gray>({1})</dark_gray> - Start fehlgeschlagen, siehe Server-Log"
+  doctor:
+    usage: "[report]"
+    description: "Zeigt, was auf diesem Server nicht stimmt und was du dagegen tun kannst."
+    header: "<gradient:#55ddff:#3399ff><bold>Doctor</bold></gradient> <gray>Probleme: <white>{0}</white>, Hinweise: <white>{1}"
+    all-fine: "<gradient:#55ddff:#3399ff><bold>Doctor</bold></gradient> <green>Alles in Ordnung."
+    line-fail: "<red>● [{0}] {1}: <gray>{2}"
+    line-warn: "<yellow>● [{0}] {1}: <gray>{2}"
+    line-ok: "<green>● [{0}] <gray>{1}"
+    more: "<dark_gray>Versionen und Module: /admin status · Datei für ein Issue: /admin doctor report"
+    in-log: "<gray>Die Prüfungen dauern ein paar Sekunden. Das Ergebnis steht dann im Server-Log."
   reload:
     usage: ""
     description: "Lädt config.yml und die Sprachdateien neu."
@@ -1561,6 +1635,9 @@ command:
 # (kein MiniMessage) hinter dem Befehl, "description" die Zeile in
 # /admin help. Die übrigen Schlüssel sind die Antworten des Befehls.
 commands:
+  alerts:
+    usage: "[list | <art> [on|off]]"
+    description: "Wähle, welche Benachrichtigungen du bekommst."
   import:
     usage: "[litebans|advancedban|vanilla|essentials] [confirm]"
     description: "Importiert Bans, Mutes, Verwarnungen und Kicks aus einem anderen Plugin - erst Vorschau, dann confirm."
@@ -1667,12 +1744,19 @@ commands:
     usage: "<spieler> [seite]"
     description: "Zeigt alle Strafen, die ein Spieler erhalten hat."
     header: "<gold>Historie von <white>{0}</white> <gray>({1} Einträge, Seite {2}/{3})"
-    entry: "<dark_gray>#{0}</dark_gray> <white>{1}</white> <gray>- {2} <dark_gray>|</dark_gray> von {3}, {4}</gray> {5}"
+    entry: "<click:run_command:''/admin punishment {0}''><hover:show_text:''<gray>Alles dazu anzeigen''><dark_gray>#{0}</dark_gray></hover></click> <white>{1}</white> <gray>- {2} <dark_gray>|</dark_gray> von {3}, {4}</gray> {5}"
     more: "<gray>Weiter: <white>/{0} {1} {2}"
     empty: "<green>{0} hat eine weiße Weste."
     status-active: "<red>[aktiv]"
     status-expired: "<dark_gray>[abgelaufen]"
     status-revoked: "<dark_gray>[aufgehoben von {0}]"
+    seen:
+      waiting: "<yellow>[noch nicht gesehen]"
+      shown: "<gray>[gesehen {0}]"
+      confirmed: "<green>[bestätigt {0}]"
+  punishment:
+    usage: "<nummer> [note <text>|lift|profile]"
+    description: "Zeigt alles zur Strafe mit dieser Nummer, ergänzt eine Notiz oder hebt sie auf."
   check:
     usage: "<spieler>"
     description: "Zeigt, ob ein Spieler gerade gebannt, stumm oder eingefroren ist."
@@ -1892,6 +1976,9 @@ commands:
 # menu.<namespace>.<modul>.name/description ergänzen.
 menu:
   core:
+    alerts:
+      name: "<#e0b040>Benachrichtigungen"
+      description: "<gray>Wähle, was dir ungefragt gemeldet wird."
     reports:
       name: "<gold>Meldungen"
       description: "<gray>Spieler-Meldungen - übernehmen, erledigen, hinteleportieren."
@@ -2247,6 +2334,10 @@ settings:
         retention:
           name: "Adressen merken für"
           description: "Wie lange eine Login-Adresse für die Erkennung gemerkt wird."
+      ban-screen:
+        extra-line:
+          name: "Eigene Zeile auf dem Bannbildschirm"
+          description: "Unter dem Grund, z. B. wo man Einspruch einlegt. Leer: keine."
       durations:
         presets:
           name: "Vorgegebene Dauern"
@@ -2402,6 +2493,10 @@ settings:
       skin-of-name:
         name: "Skin zum Namen"
         description: "/nick <name> trägt den Skin des Accounts mit diesem Namen, falls es ihn gibt."
+    notices:
+      wait-for:
+        name: "Später mitteilen"
+        description: "Wie lange Verwarnungen und Antworten auf Meldungen auf einen Spieler warten, der offline war (0s: sie werden nicht nachgereicht)."
     performance:
       alerts:
         cooldown:
@@ -2447,7 +2542,7 @@ settings:
         description: "Ein Meldungsgrund braucht mindestens so viele Zeichen."
       notify-reporter:
         name: "Meldenden informieren"
-        description: "Wer gemeldet hat, erfährt, ob die Meldung erledigt oder abgelehnt wurde."
+        description: "Wer gemeldet hat, erfährt, ob die Meldung erledigt oder abgelehnt wurde - wer offline ist, beim nächsten Beitritt."
       notify-sound:
         name: "Ton bei neuen Meldungen"
         description: "Das Team hört einen Ton, wenn eine Meldung kommt."
@@ -2553,6 +2648,8 @@ reports:
     reminder: "<gold>[Meldungen]</gold> <white>{0}</white> <gray>Meldung(en) warten auf Bearbeitung.</gray> <click:run_command:''/admin reports''><yellow><u>[Öffnen]</u></yellow></click>"
     reporter-resolved: "<green>Deine Meldung „<white>{0}</white>“ wurde vom Team bearbeitet. Danke!"
     reporter-rejected: "<gray>Deine Meldung „<white>{0}</white>“ wurde geprüft - diesmal war nichts zu tun. Danke für deine Hilfe!"
+    later-resolved: "<green>Deine Meldung „<white>{1}</white>“ wurde {0} vom Team bearbeitet. Danke!"
+    later-rejected: "<gray>Deine Meldung „<white>{1}</white>“ wurde {0} geprüft - diesmal war nichts zu tun. Danke für deine Hilfe!"
     from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
   gui:
     profile-button: "<gold>Meldungen"
@@ -2590,6 +2687,80 @@ reports:
   teleported-target: "<gray>Zu <white>{1}</white> teleportiert <dark_gray>(Report #{0} · {2})</dark_gray>."
   teleported-location: "<gray>Zum Ort von Report <white>#{0}</white> über <white>{1}</white> teleportiert <dark_gray>({2})</dark_gray>."
   teleported-remote: "<gray>Du wirst für Meldung <white>#{0}</white> über <white>{1}</white> zu <aqua>{2}</aqua> geschickt..."
+
+notices:
+  header: "<gold>Während du weg warst:"
+  entry: "<dark_gray>-</dark_gray> {0}"
+  more: "<gray>Und {0} weitere, wenn du das nächste Mal kommst."
+  understood: "<hover:show_text:'<gray>Das Team sieht dann, dass du es gelesen hast'><green><u>[Verstanden]</u></green></hover>"
+  confirmed: "<gray>Danke, ist notiert."
+  ago:
+    now: "gerade eben"
+    minute: "vor einer Minute"
+    minutes: "vor {0} Minuten"
+    hour: "vor einer Stunde"
+    hours: "vor {0} Stunden"
+    day: "vor einem Tag"
+    days: "vor {0} Tagen"
+
+alerts:
+  unknown: "<red>Die Benachrichtigung <white>{0}</white> gibt es für dich nicht - <white>/admin alerts list</white> zeigt, welche es gibt."
+  none: "<gray>Für das, was du auf diesem Server darfst, gibt es keine Benachrichtigungen."
+  switched-on: "<green>Darüber wirst du wieder informiert: <white>{0}"
+  switched-off: "<gray>Darüber wirst du nicht mehr informiert: <white>{0}"
+  list:
+    header: "<gold>Deine Benachrichtigungen <gray>(zum Umschalten anklicken):"
+    wanted: "<click:run_command:''/admin alerts {0} off''><hover:show_text:''<gray>Klicken zum Ausschalten''><dark_gray>-</dark_gray> <green>an</green> <white>{1}</white> <dark_gray>({0})</dark_gray></hover></click>"
+    unwanted: "<click:run_command:''/admin alerts {0} on''><hover:show_text:''<gray>Klicken zum Einschalten''><dark_gray>-</dark_gray> <red>aus</red> <white>{1}</white> <dark_gray>({0})</dark_gray></hover></click>"
+  gui:
+    title: "<#8a6d1a><bold>Deine Benachrichtigungen"
+    about: "<gold>Nur für dich"
+    about-1: "<gray>Wähle, was dir ungefragt gemeldet wird."
+    about-2: "<gray>Das gilt auf jedem Server des Netzwerks."
+    about-3: "<gray>Was niemand verpassen darf, hat keinen Schalter."
+    kind: "<gold>{0}"
+    what: "<gray>{0}"
+    wanted: "<green>{0}: an"
+    unwanted: "<red>{0}: aus"
+    click-off: "<dark_gray>Klicken zum Ausschalten"
+    click-on: "<dark_gray>Klicken zum Einschalten"
+  kind:
+    punishments:
+      name: "Strafen"
+      description: "Jemand wird bestraft, oder eine Strafe wird aufgehoben."
+    freeze-quits:
+      name: "Verlassen trotz Freeze"
+      description: "Jemand verlässt den Server, obwohl er eingefroren ist."
+    notes:
+      name: "Spieler mit Notizen"
+      description: "Jemand kommt auf den Server, über den es Team-Notizen gibt."
+    alts:
+      name: "Mögliche Zweitaccounts"
+      description: "Jemand kommt mit der Adresse eines gebannten Spielers."
+    reports:
+      name: "Neue Meldungen"
+      description: "Ein Spieler meldet einen anderen - der Text und der Ton."
+    open-reports:
+      name: "Offene Meldungen"
+      description: "Wie viele Meldungen warten, jedes Mal wenn du auf den Server kommst."
+    chat-protection:
+      name: "Chatschutz"
+      description: "Eine Regel des Chatschutzes hat etwas gefunden."
+    performance:
+      name: "Performance"
+      description: "Der Server läuft langsam, oder der Speicher wird knapp."
+    scheduled-tasks:
+      name: "Geplante Aufgaben"
+      description: "Ein geplanter Neustart oder ein geplantes Herunterfahren steht bevor, oder eine geplante Aufgabe ist fehlgeschlagen."
+    doctor:
+      name: "Doctor"
+      description: "Mit dem Server stimmt etwas nicht, wenn du auf den Server kommst - einmal pro Serverstart."
+    updates:
+      name: "Updates"
+      description: "Es gibt eine neue Version - sofort und jedes Mal, wenn du auf den Server kommst."
+    failed-restores:
+      name: "Gescheiterte Wiederherstellungen"
+      description: "Ein Inventar, das auf den Spieler gewartet hat, ließ sich nicht wiederherstellen."
 
 backups:
   cause:
@@ -3359,6 +3530,119 @@ chat:
 update:
   available: "<yellow>Eine neue Version von {2} ist verfügbar: {0} (aktuell läuft {1}). Führe /admin update aus, um sie herunterzuladen, und starte den Server neu, um sie anzuwenden."
   downloaded: "<yellow>{2} {0} ist heruntergeladen (aktuell läuft {1}) - starte den Server neu, um es zu aktivieren."
+
+# /admin doctor. Reine Texte: Farben in "name" und in den Zeilen darunter werden nicht angezeigt.
+doctor:
+  gui:
+    title: "<dark_aqua><bold>Doctor"
+    fail: "<red>{0}: <white>{1}"
+    warn: "<yellow>{0}: <white>{1}"
+    fine: "<green>{0} <gray>({1})"
+    report: "<aqua>Bericht als Datei schreiben"
+    report-lore: "Schreibt den Inhalt dieser Seite, Versionen, Plugins und Einstellungen in eine Textdatei im Plugin-Ordner, zum Beispiel für ein Issue auf GitHub. Nichts wird hochgeladen."
+  report:
+    written: "<green>Bericht geschrieben: <white>{0}</white>. <yellow>Sieh ihn durch, bevor du ihn weitergibst.</yellow> <gray>Hochgeladen wurde nichts."
+    stopping: "Der Server fährt gerade herunter, deshalb wurde kein Bericht geschrieben."
+  # {0}: was nicht stimmt, z. B. "Anmeldung, Speicherplatz"
+  join-alert: "<gold>[Doctor]</gold> <gray>Mit diesem Server stimmt etwas nicht:</gray> <red>{0}</red> <click:run_command:''/admin doctor''><hover:show_text:''<gray>Was es ist und was du tun kannst<newline><dark_gray>Diese Meldung abschalten: /admin alerts''><yellow><u>[Was tun?]</u></yellow></hover></click>"
+  status:
+    ok: "OK"
+    warn: "Hinweis"
+    fail: "Problem"
+  name:
+    database: "Datenbank"
+    modules: "Module"
+    config: "config.yml"
+    login: "Anmeldung"
+    disk: "Speicherplatz"
+    plugins: "Plugins"
+    network: "Netzwerk"
+    update: "Update"
+    audit: "Audit-Log"
+    permissions: "Berechtigungen"
+  not-shown: "(nicht angezeigt)"
+  no-answer: "Keine Antwort innerhalb von {0} Sekunden. Im Server-Log steht, wo die Prüfung hängt. Falls der Server gerade laggt, sieh später noch einmal nach."
+  threw: "Diese Prüfung ist nicht durchgelaufen ({0}). Details stehen im Server-Log."
+  database:
+    ok-file: "antwortet in {0} ms, {1}"
+    ok-server: "antwortet in {0} ms"
+    slow-file: "Die Datenbank hat {0} ms für eine Antwort gebraucht, und jedes Menü wartet darauf. Meist ist die Festplatte beschäftigt: Läuft gerade ein Backup?"
+    slow-server: "Die Datenbank hat {0} ms für eine Antwort gebraucht, und jedes Menü wartet darauf. Sieh nach, wie ausgelastet der Datenbankserver ist und wie weit er entfernt steht."
+    error: "Die Datenbank meldet einen Fehler: {0}. Bis sie wieder funktioniert, wird nichts gespeichert. Läuft der Datenbankserver? Ist die Festplatte voll?"
+    no-answer: "Die Datenbank antwortet nicht. Solange wird nichts gespeichert. Läuft der Datenbankserver, und ist er erreichbar? Ist die Festplatte voll? Falls gerade ein Backup oder ein Import läuft, sieh später noch einmal nach."
+    no-tables: "Die Tabellen von UniversalAdmin fehlen. Ohne sie lässt sich nichts finden und nichts speichern. Wurde die Datenbank oder ihre Datei ausgetauscht? Spiel die alte oder ein Backup wieder ein und starte dann neu."
+    locked: "Ein anderes Programm hält die Datenbankdatei fest, deshalb lässt sich nichts speichern: ein Backup-Programm, ein Datenbank-Editor oder ein zweiter Server im selben Ordner. Schließ es oder warte, bis es fertig ist."
+    no-write: "Die Datenbank lässt sich lesen, aber nichts lässt sich speichern: {0}. Ist die Festplatte voll, oder darf UniversalAdmin dort nur lesen?"
+    failed-save: "Die Datenbank antwortet, aber vor {0} ließ sich der letzte Eintrag des Audit-Logs nicht speichern: {1}. Auch Bans und andere Änderungen aus dieser Zeit können fehlen. Ist die Festplatte der Datenbank voll?"
+  modules:
+    ok: "{0} laufen"
+    needs-switched-off: "{0} ist nicht gestartet, weil es {1} braucht und das ausgeschaltet ist. Setze {2} in der config.yml und starte dann neu."
+    needs-unknown: "{0} ist nicht gestartet, weil es {1} braucht und das nicht installiert ist. Installiere es und starte dann neu."
+    needs-failed: "{0} ist nicht gestartet, weil es {1} braucht und das auch nicht gestartet ist. Warum, steht in der eigenen Zeile dazu."
+    tables: "{0} ist nicht gestartet, weil sich die Datenbanktabellen nicht einrichten ließen ({1}). Der nächste Neustart versucht es noch einmal. Klappt es wieder nicht, melde es zusammen mit dem Server-Log."
+    other-version: "{0} wurde für eine andere Version von UniversalAdmin oder Paper gebaut und ist nicht gestartet. Aktualisiere es und UniversalAdmin und starte dann neu."
+    needs-plugin: "{0} ist nicht gestartet, weil etwas fehlt, das es braucht: {1}. Meist gehört das zu einem anderen Plugin. Installiere das und starte dann neu."
+    error: "{0} ist nicht gestartet ({1}). Der ganze Fehler steht im Server-Log. Melde ihn dem Autor."
+    unknown: "{0} ist nicht gestartet. Der Grund steht im Server-Log."
+  config:
+    ok: "alles darin ist in Gebrauch"
+    broken: "Die Datei ist nicht benutzbar: {0} Korrigiere sie und gib dann /admin reload ein. Wurde der Server schon so gestartet, starte ihn neu. Bis dahin gelten die letzten funktionierenden Werte."
+    broken-defaults: "Die Datei ist nicht benutzbar: {0} UniversalAdmin ist deshalb mit den Standardwerten gestartet, womöglich mit einer anderen, leeren Datenbank. Korrigiere die Datei und starte dann neu."
+    reason:
+      mistake-at: "In Zeile {0}, Spalte {1} ist ein Fehler."
+      mistake: "Es ist ein Fehler darin."
+      empty: "Sie ist leer (um mit den Standardwerten neu anzufangen, lösche sie)."
+      unreadable: "Der Server kann sie nicht lesen, vielleicht wegen ihrer Zugriffsrechte oder weil ein anderes Programm sie festhält."
+    ignored: "Der Wert von {0} ist nicht benutzbar, deshalb gilt dieser: {1}. Korrigiere ihn in der config.yml und gib dann /admin reload ein."
+    ignored-database: "Der Wert von {0} ist nicht benutzbar, deshalb gilt dieser: {1}. UniversalAdmin läuft womöglich mit einer anderen, leeren Datenbank: Ältere Bans und Spieler scheinen weg zu sein, und neue werden am falschen Ort gespeichert. Korrigiere ihn in der config.yml und starte dann neu."
+    ignored-database-later: "Der Wert von {0} ist nicht benutzbar. Noch gilt dieser: {1}. Nach dem nächsten Neustart ist es dieser: {2}. Dann läuft UniversalAdmin womöglich mit einer anderen, leeren Datenbank. Korrigiere ihn in der config.yml, bevor du neu startest."
+    ignored-more: "Weitere Werte in der config.yml, die nicht benutzbar sind: {0}. Im Server-Log stehen alle."
+    edited: "Die Datei wurde geändert, aber noch nicht neu eingelesen. Mit /admin reload übernimmst du die Änderungen."
+    restart: "Geändert, gilt aber erst nach einem Neustart: {0}"
+  login:
+    ok: "der Server prüft jeden Account"
+    velocity: "nur Spieler von deinem Velocity-Proxy kommen herein. Ob deren Accounts geprüft werden, bestimmt online-mode in der velocity.toml"
+    plugin: "{0} prüft, wer beitritt (online-mode ist aus)"
+    bungee-guard: "nur Spieler von deinem Proxy kommen herein (BungeeGuard). Ob deren Accounts geprüft werden, bestimmt online_mode des Proxys"
+    bungee-local: "nur Programme auf diesem Rechner erreichen den Server (server-ip). Ob Accounts geprüft werden, bestimmt online_mode des Proxys"
+    bungee: "Im BungeeCord-Modus glaubt der Server jedem, der sich verbindet, und jeder könnte sich als Operator ausgeben. Sicher ist das nur, wenn niemand außer dem Proxy den Port dieses Servers erreicht: Sperre ihn in der Firewall für alle anderen, oder installiere BungeeGuard hier und auf dem Proxy."
+    proxy-locked-out: "Über den Proxy kann niemand beitreten: Mit online-mode=true prüft dieser Server die Accounts selbst, und das geht hinter einem Proxy nicht. Setze online-mode=false in der server.properties, lass den Proxy die Accounts prüfen und starte neu. Kein Proxy mehr da? Dann schalte ihn stattdessen in der spigot.yml (bungeecord) und der config/paper-global.yml (velocity) aus."
+    no-secret: "Velocity-Forwarding ist an, aber das Secret fehlt, deshalb ignoriert Paper es. Bis dahin kann jeder unter jedem Namen beitreten, auch unter dem eines Operators. Trage den Inhalt der forwarding.secret als proxies.velocity.secret in die config/paper-global.yml ein und starte dann neu."
+    offline: "Niemand prüft die Accounts: Jeder kann unter jedem Namen beitreten, auch unter dem eines Operators. Setze online-mode=true in der server.properties. Vorsicht, wenn hier schon gespielt wird: Die Spieler bekommen andere UUIDs, und ihre Inventare, Bans und Ränge gehören nicht mehr zu ihnen. Mach vorher ein Backup. Sonst installiere ein Login-Plugin wie AuthMe, oder richte hinter einem Proxy das Player Forwarding ein."
+  disk:
+    server-folder: "den Serverordner"
+    world-folder: "die Welten"
+    plugin-folder: "den UniversalAdmin-Ordner"
+    ok: "{0} frei für {1}"
+    low: "Nur noch {0} Platz für {1}. Schaffe bald Platz: Alte Logs, Absturzberichte und Backups sind ein guter Anfang."
+    almost-full: "Nur noch {0} Platz für {1}. Ist die Festplatte voll, werden weder Welten noch Bans gespeichert. Lösche jetzt alte Logs, Absturzberichte oder Backups."
+    no-write: "In {0} lässt sich nichts schreiben: {1}. Solange werden Einstellungen, Backups und Bans womöglich nicht gespeichert. Ist der Platz aufgebraucht, den dein Hoster dir gibt, oder ist der Ordner schreibgeschützt?"
+    not-found: "Wie viel Platz für {0} noch frei ist, lässt sich nicht lesen: {1}. Fehlt der Ordner, oder darf der Server nicht hineinsehen?"
+  plugins:
+    ok: "alle laufen, keine Fehler in 24 Stunden (die in Befehlen stehen nur im Server-Log)"
+    extension-stopped: "{0} {1} gehört zu UniversalAdmin, läuft aber nicht. Der Fehler steht im Server-Log, kurz nach dem Start. Aktualisiere es oder melde den Fehler dem Autor."
+    stopped: "Installiert, läuft aber nicht: {0}. Wenn du das nicht selbst abgeschaltet hast, steht der Grund im Server-Log."
+    errors: "Fehler von {0} in den letzten 24 Stunden: {1}, der letzte vor {3} ({2}). Suche ihn im Server-Log. Vielleicht hilft ein Update des Plugins, sonst melde ihn dem Autor."
+    errors-more: "Weitere Plugins mit Fehlern: {0}"
+  network:
+    ok: "alle Server melden sich ({0}), gleiche Version"
+    needs-server: "network.enabled ist an, aber mit SQLite hat jeder Server seine eigene Datenbank, deshalb bleibt der Netzwerkmodus aus. Er braucht database.type: mysql und eine Datenbank für alle Server."
+    silent: "{0} hat sich seit {1} nicht gemeldet. Läuft er, und erreicht er die Datenbank? Ein Server, den du entfernt hast, verschwindet hier nach einem Tag."
+    versions: "Auf den Servern laufen verschiedene Versionen von UniversalAdmin: {0}. Bring alle auf die neueste."
+    clock-ahead: "Die Uhr dieses Servers geht gegenüber dem Datenbankserver {0} Sekunden vor. Lass beide ihre Zeit automatisch stellen (NTP), sonst enden Bans zur falschen Zeit."
+    clock-behind: "Die Uhr dieses Servers geht gegenüber dem Datenbankserver {0} Sekunden nach. Lass beide ihre Zeit automatisch stellen (NTP), sonst enden Bans zur falschen Zeit."
+  update:
+    ok: "nichts steht aus, keine neuere Version bekannt"
+    restart: "Heruntergeladen, wartet auf einen Neustart: {0}"
+    available: "Es gibt eine neuere Version: {0}. Mit /admin update lädst du sie herunter, danach starte neu."
+  audit:
+    ok: "an"
+    "off": "Das Audit-Log ist aus. Damit kann später niemand sehen, wer wen gebannt oder was geändert hat. Setze audit.enabled: true in der config.yml und gib /admin reload ein."
+  permissions:
+    ok: "{0}, Operatoren: {1}"
+    not-needed: "kein Rechte-Plugin, Operatoren: {0}"
+    only-operators: "{0} Operatoren und kein Rechte-Plugin. Ein Operator darf alles. Mit einem Plugin wie LuckPerms bekommt jeder nur, was er braucht."
+
 network:
   list:
     header: "<gradient:#55ddff:#3399ff><bold>Netzwerk</bold></gradient> <gray>{0} Server, {1} Spieler online"

@@ -75,7 +75,8 @@ public final class ProxyChecks {
     public ProxyChecks(ProxySettings settings, ProxyLog log) {
         this.settings = settings;
         this.log = log;
-        this.screen = new BanScreen(settings.bannedPermanent(), settings.bannedTemporary(), settings.noReason(), settings.datePattern(), log);
+        this.screen = new BanScreen(settings.bannedPermanent(), settings.bannedTemporary(), settings.noReason(), settings.banNumber(),
+                settings.extraLine(), settings.datePattern(), log);
     }
 
     /** Connects to the database and switches on the configured checks - or says in the log why not. */

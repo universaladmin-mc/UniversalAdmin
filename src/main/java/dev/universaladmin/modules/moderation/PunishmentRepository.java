@@ -41,6 +41,9 @@ public interface PunishmentRepository extends Repository<Punishment, Long> {
     /** How many rows {@link #findByQuery} would find without its limit - for counts on displays. */
     CompletableFuture<Integer> count(PunishmentQuery query);
 
+    /** The {@code limit} highest ids, highest first - read from the primary key alone. */
+    CompletableFuture<List<Long>> newestIds(int limit);
+
     /** Every punishment of {@code targetId} with a template ({@link Punishment#template()} set), newest first. */
     CompletableFuture<List<Punishment>> findWithTemplate(UUID targetId);
 

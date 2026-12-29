@@ -18,7 +18,11 @@ external plugin needed.
   are exempt.
 - The reason needs at least `reports.min-reason-length` characters (default 3).
 - When staff close your report you get a short thank-you message
-  (`reports.notify-reporter`) - in a network on whichever server you are.
+  (`reports.notify-reporter`) - in a network on whichever server you are. If
+  you are offline then, you read it at your next join, together with anything
+  else that waited for you (see [Warnings for somebody who is
+  offline](moderation.md#warnings-for-somebody-who-is-offline)). It quotes what
+  you wrote and never says who handled it or what staff noted.
 
 UniversalAdmin stores where the reporter stood, so staff can teleport to the
 scene later.
@@ -27,7 +31,9 @@ scene later.
 
 - **Notification:** everyone with `universaladmin.reports.view` sees
   `[Report #12] Alice reported Bob: ... [View]` plus a short sound
-  (`reports.notify-sound`). Click **[View]** to open the report.
+  (`reports.notify-sound`). Click **[View]** to open the report. Whoever does
+  not want them switches them off for themselves: `/admin alerts reports off`
+  ([Alerts for staff](../alerts.md)).
 - **On join:** staff are reminded how many reports are open
   (`reports.remind-staff-on-join`).
 - **GUI:** `/admin` → **Reports** - open reports by default, the hopper in
@@ -58,7 +64,7 @@ handled what.
 | `reports.min-reason-length` | `3` | Minimum reason length |
 | `reports.notify-sound` | `true` | Sound for staff on a new report |
 | `reports.remind-staff-on-join` | `true` | Open-report reminder on join |
-| `reports.notify-reporter` | `true` | Tell the reporter when the report was closed |
+| `reports.notify-reporter` | `true` | Tell the reporter when the report was closed, at the next join if they are offline. In a network the server the reporter is on decides: where it is off nobody is told, and the answer waits for a server that tells it |
 | `modules.reports` | `true` | Switch the whole module off (restart) |
 
 ## Permissions

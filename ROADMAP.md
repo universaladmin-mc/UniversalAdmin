@@ -168,6 +168,19 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
       the next run, and extensions can add kinds of tasks
       ([ADR 0032](docs/architecture/decisions/0032-schedule.md))
 
+## Done - 2.5.0
+
+- [x] **Doctor**: `/admin doctor` says what is wrong with the server and what
+      to do about it, and writes a report without private data; extensions can
+      add checks ([ADR 0039](docs/architecture/decisions/0039-doctor.md))
+- [x] Punishments have a number for appeals, notes and links
+      ([ADR 0040](docs/architecture/decisions/0040-punishment-numbers-and-notes.md))
+- [x] Warnings and answers to reports wait for players who are offline
+- [x] Everybody on the staff chooses which alerts they get
+      ([ADR 0041](docs/architecture/decisions/0041-staff-alerts.md))
+- [x] Every character on MySQL/MariaDB, whatever the database is set to
+      ([ADR 0042](docs/architecture/decisions/0042-utf8mb4-tables.md))
+
 ## Next - 2.x
 
 New features release by release, no breaking changes.

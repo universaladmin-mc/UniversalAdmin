@@ -138,10 +138,16 @@ database - the setup is in [network.md](network.md).
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `ranks.protect-operators` | boolean | `true`; `false` after an update from a version before 2.3 | Only operators (and the rank owner) can act against operators. Recommended, see [Protect operators](team.md#protect-operators). Can only be changed in this file. Reloadable live. |
-| `ranks.rights-version` | version | `"2.4"`; `"2.3"` after an update from a version before 2.4 | The staff ranks have the permissions they had in this version. An update adds none by itself, see [Give more, or less](team.md#give-more-or-less). Can only be changed in this file, and needs a restart. |
+| `ranks.rights-version` | version | `"2.5"`; after an update what it was before, or `"2.3"` if you come from a version before 2.4 | The staff ranks have the permissions they had in this version. An update adds none by itself, see [Give more, or less](team.md#give-more-or-less). Can only be changed in this file, and needs a restart. |
 
 There is nothing to switch on for the staff ranks: they are permissions, see
 [Setting up your team](team.md).
+
+## `notices`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `notices.wait-for` | duration | `90d` | How long [warnings](modules/moderation.md#warnings-for-somebody-who-is-offline) and answers to reports wait for a player who was offline, at most `365d`. `0s`: this server does not tell them later, in a network they wait for the others. Reloadable live. |
 
 ## Module sections
 

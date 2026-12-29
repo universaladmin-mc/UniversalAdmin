@@ -32,6 +32,8 @@ suite('backups', ({ server, scenario }) => {
     const respawn = guest.bot.respawn
     guest.bot.respawn = () => {}
     await dieFarAway(guest, { respawn: false })
+    // It is saved a moment after the death.
+    await newest('ScreenGuest', 'death')
     await server.command('admin restore ScreenGuest death', t('backups.result.waiting-respawn', ANY, 'ScreenGuest', ANY))
     respawn.call(guest.bot)
     await has('ScreenGuest', before)

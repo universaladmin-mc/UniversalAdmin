@@ -80,14 +80,15 @@ public final class ScheduleModule implements Module {
         TaskScheduler scheduler = platform.scheduler();
         ScheduleSettings.all().forEach(context::registerSetting);
         SchedulePermissions.all().forEach(context::registerPermission);
+        context.registerAlert(ScheduleAlerts.TASKS);
 
         Clock clock = Clock.systemUTC();
         Supplier<ZoneId> zone = () -> ScheduleSettings.zone(settings);
         Kinds kinds = new Kinds(platform.taskKinds(), context.logger());
         ScheduleTexts texts = new ScheduleTexts(platform.messages(), kinds, () -> settings.get(CoreSettings.LANGUAGE));
         TaskRules rules = new TaskRules(kinds, texts, platform.network(), platform.storage().type() == DatabaseType.MYSQL);
-        ServerTaskHost host = new ServerTaskHost(platform.actionExecutor(), platform.notifications(), platform.messages(),
-                platform.network(), rules, texts);
+        ServerTaskHost host = new ServerTaskHost(platform.actionExecutor(), platform.notifications(), platform.alerts(),
+                platform.messages(), platform.network(), rules, texts);
         ScheduleService service = new ScheduleService(
                 new JdbcScheduleRepository(platform.storage().dataSource(), scheduler, context.logger()),
                 kinds, host, platform.network(), scheduler, clock, zone, context.logger());
