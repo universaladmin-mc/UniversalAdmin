@@ -74,7 +74,9 @@ function plain (template) {
     } else if (template[i] === '<' && /^<\/?[a-z#!_]/i.test(template.slice(i, i + 3))) {
       let quoted = false
       for (i++; i < template.length && (quoted || template[i] !== '>'); i++) {
-        if (template[i] === "'") quoted = !quoted
+        if (template[i] !== "'") continue
+        quoted = !quoted
+        if (template[i + 1] === "'") i++ // One quote in a text with values, see MessageFormat.
       }
     } else {
       result += template[i]

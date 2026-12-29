@@ -128,6 +128,31 @@ suite('punishments', ({ server, scenario }) => {
     await mod.run('/unban BanGuest', t('moderation.action.not-banned'))
   })
 
+  scenario('the number on the ban screen leads staff to the punishment and to the notes on it', async () => {
+    const mod = await server.join('NumberMod', { op: true })
+    const helper = await server.join('NumberHelper', { permissions: ['menu.open', 'moderation.view'] })
+    const guest = await server.join('NumberGuest')
+    const since = mod.now()
+    await server.command('ban NumberGuest flying', t('moderation.result.ban', 'NumberGuest', 'flying'))
+    const screen = await guest.kicked()
+    const number = /#(\d+)/.exec(screen)?.[1]
+    assert.ok(number, screen)
+    await mod.sees(t('moderation.number', number), { since })
+    assert.ok((await server.tryJoin('NumberGuest')).refused.includes(`#${number}`), 'the number at the login')
+
+    await mod.run(`/admin punishment ${number} note seen on https://example.com/clip`, t('moderation.punishment.note-added', number))
+    await mod.run(`/admin punishment ${number}`, 'https://example.com/clip')
+    const shown = helper.now()
+    await helper.run(`/admin punishment ${number}`, t('moderation.punishment.reason', 'flying'))
+    await sleep(500)
+    assert.ok(!helper.saw('example.com', shown), 'a note without the permission for notes')
+    await helper.run(`/admin punishment ${number} note me too`, t('error.no-permission'))
+
+    await mod.run(`/admin punishment ${number} lift`, t('moderation.result.unban', 'NumberGuest', 1))
+    await mod.run(`/admin punishment ${number} lift`, t('moderation.punishment.nothing-to-lift', number))
+    await server.join('NumberGuest')
+  })
+
   scenario('a short ban ends on its own', async () => {
     const guest = await server.join('ShortGuest')
     await server.command('ban ShortGuest 4s short', t('moderation.result.tempban', 'ShortGuest', 'short'))
