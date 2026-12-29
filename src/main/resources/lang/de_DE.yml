@@ -2752,6 +2752,7 @@ chat:
       words-add-hint: "<gray>Gilt sofort."
       words-file: "<gray>Lange Listen bearbeitest du in <white>{0}"
       words-remove: "<dark_gray>Klick: streichen"
+      words-switched-off: "<red>Die Prüfung dauert zu lange - aus bis zum nächsten /admin reload"
       words-kind:
         word: "<gray>Wort"
         phrase: "<gray>Mehrere Wörter hintereinander"

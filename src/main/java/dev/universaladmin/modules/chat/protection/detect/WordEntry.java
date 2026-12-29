@@ -97,6 +97,11 @@ public final class WordEntry {
         return kind;
     }
 
+    /** Whether this is a regular expression that took too long and is not used until the list is read again. */
+    public boolean switchedOff() {
+        return regex != null && regex.disabled();
+    }
+
     /** The word, or the words of a phrase; empty for a regular expression. */
     List<WordPattern> words() {
         return words;

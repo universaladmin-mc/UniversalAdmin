@@ -232,7 +232,8 @@ chat:
       - teammsg <text>
       - tm <text>
     # How long violations stay in the list of the menu. They are stored with
-    # the text, private messages too. 0s: none are stored.
+    # the text, private messages too, and the notices for staff write it to the
+    # log. 0s: none are stored, and the log only names the player and the rule.
     keep-violations: 30d
 
     # Every rule has these settings:

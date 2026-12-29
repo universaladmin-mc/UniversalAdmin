@@ -118,7 +118,7 @@ class BlockedWordsTest {
             }
         });
         assertEquals(List.of("regex:a*a*a*a*a*b", "regex:(.*)(.*)(.*)(.*)(.*)y"), switchedOff);
-        assertEquals(switchedOff, list.disabledExpressions());
+        assertEquals(switchedOff, list.entries().stream().filter(WordEntry::switchedOff).map(WordEntry::line).toList());
         assertEquals(1, find(list, "bad").size(), "the rest of the list still works");
     }
 

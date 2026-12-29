@@ -2755,6 +2755,7 @@ chat:
       words-add-hint: "<gray>Applies at once."
       words-file: "<gray>For long lists, edit <white>{0}"
       words-remove: "<dark_gray>Click: remove"
+      words-switched-off: "<red>Takes too long to check - off until the next /admin reload"
       words-kind:
         word: "<gray>Word"
         phrase: "<gray>Several words in a row"

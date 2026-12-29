@@ -38,25 +38,53 @@ with a map back to the original positions - and takes linear time. The owner
 sets limits and lists, not expressions. What makes them careful:
 
 - An address needs a known ending. A name that is written apart from its
-  ending ("example . com") needs a stronger sign than one that is not, and
-  words that are also endings ("ok.dann", "is.it") are only an address with
-  something else that says so. Decimal numbers and versions never are.
+  ending ("example . com") needs a stronger sign than one that is not. Half
+  of the short endings are words in some language ("ok.si vamos", "merci.de
+  rien", "kaputt.li ist auch"): they only count where the sentence ends or
+  "join", "ip" and the like stand right before the name, and never after an
+  ordinary word ("spawn.shop", "ok.de"). A path or a port alone proves
+  nothing either ("nice.gg/wp", "base.at: 1200 64 300"). Decimal numbers and
+  versions never are addresses. In doubt the message is sent: an advert that
+  slips through costs less than a player who may not say an ordinary
+  sentence.
 - A blocked word is a whole word unless the entry says otherwise with `*`,
   and `!word` makes exceptions. Disguises are undone, but letters that were
   spaced apart only match if the whole run of single letters is the word.
 - Names of online players are never held against a message.
 
+**What they do to ordinary chat is written down.** `src/test/resources/chat`
+has several hundred messages as people type them, with what happens to each,
+and the adverts that get through. A test compares both with the detectors, so
+nobody makes a rule stricter without seeing whom it hits.
+
+**Checking has a budget.** Signs, books and commands are checked on the main
+thread, and a book has a hundred pages. Everything somebody writes at once
+shares one `Effort`, counted in characters looked at: about 20 ms, several
+times what a full book needs. What is over it goes through without being
+compared with the word list - a text made to be expensive must not be worse
+than one that is not checked. Within it, each different word is looked up
+once, and entries with `*` are found with one pass over the word (a trie with
+fallbacks, as in Aho-Corasick), whether there are ten or two thousand.
+
 **Regular expressions are possible, but guarded.** `regex:` entries run on a
 text that counts how often it is read; a match that needs too many steps is
-stopped, the expression is switched off until the next reload and named in
-the log. Java's regex engine has no other way to limit it, and running it on
-another thread with a timeout would leave that thread burning.
+stopped. Java's regex engine has no other way to limit it, and running it on
+another thread with a timeout would leave that thread burning. The limit
+grows with the square of the length, because the usual slow expression reads
+the text again from every position, and stopping skips only that message:
+otherwise one long, harmless message would switch off a rule for everybody.
+Only an expression that fails several times with texts of up to 64
+characters - which takes an exploding one - is switched off until the next
+reload, and staff are told at once. A `.*` at the beginning or end is left
+out: a match may be anywhere, so it changes nothing but the time.
 
 **The check runs at LOW**, after the Chat module's own listener (registered
 first): staff chat, lock and slow mode have cancelled their messages by then.
 Chat plugins that format or forward at NORMAL and later get the changed text.
 A message of a muted player is left to the mute check at HIGH, which may
-have to ask the database; the check itself only knows memory.
+have to ask the database; the check itself only knows memory. The same goes
+for commands, signs and books the mute stops: nobody receives them, so they
+are no violation. `PlayerStatus` answers that, as it does for the chat.
 
 **Only the content is changed**, component by component, so that colours and
 click events of a message survive. An unchanged message keeps its signature.
@@ -70,10 +98,13 @@ plugins that read it) is untouched.
 
 **Only messages that were sent count** for repetitions and flooding. If
 blocked ones counted, a player who keeps trying would never get out again.
-Counting is per server and in memory.
+Private messages are compared per recipient - wishing five friends a happy
+new year is no spam - and other numbers make another message: "at 100 64 200"
+and "at 150 64 200". Counting is per server and in memory.
 
 **Violations are stored** in `ua_chat_violations`, at most one per second,
-player and rule, with the text; they are deleted after
+player and rule, with the text and with the name others saw, for staff who
+may not know who is behind a nick; they are deleted after
 `chat.protection.keep-violations`. They are not in the audit log: that is
 about what staff did, and a busy chat would fill it. Changes to the rules and
 the word list are audited, and so is every automatic punishment.
@@ -102,7 +133,8 @@ This is a general rule of `ConfigCompletion`, not one of the Chat module: its
 list `UPDATE_VALUES` names options that an existing `config.yml` gets with
 another value than a new one, and what the console says then. The value is
 set in memory before the file is written, so it also holds for a file that
-is read-only or broken. "Reset to default" writes the default into the file
+is read-only or broken - and instead of the default for a value nobody can
+read (`enabled: aus`). "Reset to default" writes the default into the file
 instead of removing the line, or the next start would take the option for a
 new one. Later options that affect players belong on the same list.
 
@@ -119,8 +151,8 @@ new one. Later options that affect players belong on the same list.
 - Plugins that read the old `AsyncPlayerChatEvent` run before Paper's event
   and see the message as typed. Nothing that listens to Paper's event can
   change that.
-- Violations contain what players wrote, including private messages. The
-  setting says so and can switch storing off.
+- Violations and the notices in the log contain what players wrote, including
+  private messages. The setting says so and can switch both off.
 - New endings have to be added to the list by an update. An unknown one is
   only found with `www.` or `http://` in front.
 

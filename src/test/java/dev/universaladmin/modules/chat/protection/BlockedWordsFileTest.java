@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.modules.chat.protection.detect.FoldedText;
 import dev.universaladmin.modules.chat.protection.detect.InvalidEntryException;
+import dev.universaladmin.modules.chat.protection.detect.WordEntry;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -93,10 +94,14 @@ class BlockedWordsFileTest {
         assertEquals(List.of("regex:a*a*a*a*a*b"), switchedOff);
         assertEquals(1, log.size(), log::toString);
         assertTrue(log.getFirst().contains("regex:a*a*a*a*a*b takes too long"), log::toString);
-        assertEquals(List.of("regex:a*a*a*a*a*b"), words.words().disabledExpressions());
+        assertEquals(List.of("regex:a*a*a*a*a*b"), off());
 
         words.reload();
-        assertEquals(List.of(), words.words().disabledExpressions());
+        assertEquals(List.of(), off());
+    }
+
+    private List<String> off() {
+        return words.words().entries().stream().filter(WordEntry::switchedOff).map(WordEntry::line).toList();
     }
 
     @Test

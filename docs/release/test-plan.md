@@ -175,8 +175,11 @@ settings, issue some bans, then upgrade):
       `/me`, on a sign, in a book and as a name on an anvil.
 - [ ] `/admin filter add badword`, then `b4dw0rd` in the chat → everyone else
       reads stars, and hovering the message does not show the original.
-- [ ] A message in capital letters → lower case; the same message a third
+- [ ] A message in capital letters → lower case; the same message a fourth
       time → not sent; seven messages at once → five arrive.
+- [ ] Chat protection, muted [Player]: `/msg <name> example.com`, a sign and a
+      book with it → only the mute answers, `/admin filter` and the list of
+      violations know nothing of it.
 - [ ] Chat protection menu: left-click switches a rule, right-click opens its
       form, the last violations open the profile.
 - [ ] `punish.after: 3` with the template `spam` → the third violation

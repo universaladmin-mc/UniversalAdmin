@@ -80,11 +80,6 @@ public final class BlockedWords {
         return entries;
     }
 
-    /** The regular expressions that took too long and are switched off now. */
-    public List<String> disabledExpressions() {
-        return regexes.stream().filter(entry -> entry.regex().disabled()).map(WordEntry::line).toList();
-    }
-
     /**
      * @param original    the message as typed
      * @param message     the same, folded

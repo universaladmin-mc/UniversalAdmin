@@ -61,7 +61,8 @@ final class BlockedWordsPage extends AbstractListGuiPage<WordEntry> {
             case EXCEPTION -> Material.LIME_DYE;
         };
         return GuiItem.of(icon, Component.text(entry.line(), NamedTextColor.WHITE), List.of(
-                text("chat.protection.gui.words-kind." + entry.kind().name().toLowerCase(Locale.ROOT)),
+                text(entry.switchedOff() ? "chat.protection.gui.words-switched-off"
+                        : "chat.protection.gui.words-kind." + entry.kind().name().toLowerCase(Locale.ROOT)),
                 text("chat.protection.gui.words-remove")));
     }
 

@@ -55,13 +55,16 @@ form), with `/admin settings` or in `config.yml`.
 | **Advertising** | Web addresses, invite links and IP addresses, also written like `example . com` or `example (dot) com` | Not sent, staff are told |
 | **Blocked words** | The words in [`blocked-words.txt`](#blocked-words) - empty until you add some | Stars instead of the word |
 | **Too many messages** | More than 5 messages in 5 seconds | Not sent |
-| **Repeated messages** | The same message, or nearly the same, more than 2 times in 45 seconds. Short ones like "gg" may be repeated | Not sent |
-| **Stretched letters** | One letter or sign more than 5 times in a row | Cut to 5 |
+| **Repeated messages** | The same message, or nearly the same, more than 3 times in 45 seconds. Private messages count per recipient, a message with other numbers in it is another one, and short ones like "gg" may be repeated | Not sent |
+| **Stretched letters** | One letter or sign more than 5 times in a row, except in colour codes such as `#FFFFFF` | Cut to 5 |
 | **Capital letters** | At least 70 % capital letters in a message with 10 or more letters. Names of online players do not count | Lower case |
 
 Ordinary sentences are left alone: "ok.dann bis gleich", "3.5 hearts",
 "1.21.11" and "e.g. this" are no addresses, and `ass` on the word list does
-not match "class".
+not match "class". In doubt a message is sent. That also means that some
+adverts get through: `example.fun` alone may be somebody who forgot a space,
+"join example.fun" is not. Names at hosts where every address is somebody's
+server (`example.aternos.me`, `example.minehut.gg`) always count.
 
 **What happens to the message** (`reaction`):
 
@@ -77,6 +80,10 @@ with `notify-staff: true`, with the original text and buttons for the mute
 form and the profile - at most every 10 seconds per player and rule. Who may
 not see real names reads a nicked player's nick.
 
+The console and the log file get the same notices, **with what the player
+wrote - private messages included**. With `keep-violations: 0s` they only
+name the player and the rule.
+
 **Punishing automatically** is off. Set `punish.after` to a number of
 violations, `punish.within` to a time, and `punish.template` to the id of a
 [punishment template](moderation.md#punishment-templates): the player gets
@@ -89,7 +96,8 @@ starts again.
 signs, books and items only advertising and blocked words count - a sign in
 capital letters is just a sign. Never staff chat, and never players with
 `universaladmin.chat.protection.bypass` or the bypass of one rule. A locked
-chat, slow mode and mutes come first: a message they stop is not checked. A
+chat, slow mode and mutes come first: what they stop is not checked and is no
+violation, also commands, signs and books a muted player cannot use. A
 message the protection stops does not count for slow mode.
 
 **Commands** are listed the way they are typed: `msg <player> <text>` skips
@@ -105,7 +113,9 @@ invite, `discord.gg` would allow every one.
 **Last violations** in the menu lists who wrote what, where, and what
 happened to it, for 30 days (`keep-violations`), also on the player's
 profile. The list holds the messages themselves, private ones included -
-set `keep-violations: 0s` if you do not want that stored. In a network the
+set `keep-violations: 0s` if you do not want that stored, nor written to the
+log. Who may not see real names reads the name the player had when they wrote
+it. In a network the
 list is shared, so the shortest time of all servers applies to it.
 
 ### Blocked words
@@ -123,12 +133,19 @@ the menu and behind `/admin filter`:
 | `regex:...` | A regular expression, compared with the message as typed |
 
 Capital letters do not matter, and simple disguises need no entry of their
-own: `b4dw0rd`, `b a d w o r d`, `b.a.d.w.o.r.d`, `baaadword`, `bädword`. An
-umlaut also matches written out ("ö" and "oe").
+own: `b4dw0rd`, `b a d w o r d`, `b.a.d.w.o.r.d`, `baaadword`, `b*dword`,
+`bädword`. An umlaut also matches written out ("ö" and "oe").
 
 After editing the file, run `/admin reload`. A line that cannot be used is
-named in the log. A regular expression that takes too long is stopped and
-switched off until the next reload - it cannot hold up the chat.
+named in the log.
+
+**A regular expression may match anywhere**, so `regex:free nitro` is enough;
+`.*` before and after it is left out, and stars only cover "free nitro".
+Checking cannot hold up the server, however long the list and the text: a
+message, or the rest of a book, that would take too long is sent without
+being compared any further. An expression that already takes too long for a
+few short messages is switched off until the next reload; staff with
+`universaladmin.chat.protection.notify` and the log are told at once.
 
 | Command | What it does |
 |---|---|
@@ -163,14 +180,14 @@ switched off until the next reload - it cannot hold up the chat.
 | `chat.protection.enabled` | `true`; `false` when an update adds it | The chat protection as a whole |
 | `chat.protection.applies-to.commands`, `.signs`, `.books`, `.anvils` | `true` | Where it checks besides the chat |
 | `chat.protection.commands` | `msg <player> <text>`, `me <text>`, ... | Commands that send a message |
-| `chat.protection.keep-violations` | `30d` | How long violations are stored (`0s` = not at all) |
+| `chat.protection.keep-violations` | `30d` | How long violations are stored (`0s` = not at all, and no texts in the log) |
 | `chat.protection.<rule>.enabled` | `true` | One rule: `advertising`, `words`, `flood`, `repeat`, `stretched-letters`, `caps` |
 | `chat.protection.<rule>.reaction` | see above | `block`, `replace` or `allow` |
 | `chat.protection.<rule>.notify-staff` | `true` for advertising | Tell staff |
 | `chat.protection.<rule>.punish.after`, `.within`, `.template` | `0`, `10m`, empty | Punish automatically (`0` = never) |
 | `chat.protection.advertising.allowed` | minecraft.net, modrinth.com, ... | Addresses players may post |
 | `chat.protection.flood.messages`, `.within` | `5`, `5s` | Messages per time |
-| `chat.protection.repeat.times`, `.within` | `2`, `45s` | How often the same message |
+| `chat.protection.repeat.times`, `.within` | `3`, `45s` | How often the same message, per recipient |
 | `chat.protection.repeat.similarity`, `.min-letters` | `85`, `5` | From how many percent it is the same; shorter messages do not count |
 | `chat.protection.stretched-letters.max` | `5` | Letters in a row |
 | `chat.protection.caps.percent`, `.min-letters` | `70`, `10` | Share of capitals; shorter messages do not count |
