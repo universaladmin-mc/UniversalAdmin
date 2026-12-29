@@ -66,7 +66,7 @@ public final class GalleryPlugin extends JavaPlugin {
                     say("done", "visitor", args[1]);
                 }
                 case "sql" -> {
-                    sql(Path.of(args[1]));
+                    sql(Path.of(String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length))));
                     say("done", "sql", args[1]);
                 }
                 case "world" -> {
@@ -222,18 +222,24 @@ public final class GalleryPlugin extends JavaPlugin {
         write(network, "enabled", true);
         write(network, "serverName", name);
         write(network, "nameConfirmed", true);
+        // What the proxy would say about a server without UniversalAdmin.
+        write(network, "proxySnapshot", Map.of("minigames", List.of("Kevin_HD", "Marlon06", "xLunaticx")));
         network.start();
     }
 
-    /** The other servers of the network are rows in the database; without this they are gone after 20 seconds. */
+    /**
+     * The other servers of the network are rows in the database; without this all of them are down after 20 seconds.
+     * One with a TPS of 0 is meant to be down, for three minutes now.
+     */
     @Override
     public void onEnable() {
         getServer().getScheduler().runTaskTimerAsynchronously(this, () -> {
             try (Connection connection = platform().storage().dataSource().getConnection();
                     PreparedStatement alive = connection.prepareStatement(
-                            "UPDATE ua_network_servers SET last_seen = ? WHERE max_players > 0 AND name <> ?")) {
+                            "UPDATE ua_network_servers SET last_seen = CASE WHEN tps > 0 THEN ? ELSE ? END WHERE name <> ?")) {
                 alive.setLong(1, System.currentTimeMillis());
-                alive.setString(2, String.valueOf(System.getenv("E2E_GALLERY_NETWORK")));
+                alive.setLong(2, System.currentTimeMillis() - 180_000L);
+                alive.setString(3, String.valueOf(System.getenv("E2E_GALLERY_NETWORK")));
                 alive.executeUpdate();
             } catch (SQLException e) {
                 getLogger().warning("Keeping the other servers alive failed: " + e.getMessage());
