@@ -180,7 +180,7 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
       ([ADR 0041](docs/architecture/decisions/0041-staff-alerts.md))
 - [x] Every character on MySQL/MariaDB, whatever the database is set to
       ([ADR 0042](docs/architecture/decisions/0042-utf8mb4-tables.md))
-- [x] Login to MySQL 8 without SSL
+- [x] Login to MySQL 8 with its default method, also without SSL
 
 ## Next - 2.x
 
