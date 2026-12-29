@@ -82,6 +82,31 @@ suite('reports', { config: { 'reports.cooldown': '0s' } }, ({ server, scenario }
     assert.ok(appearsIn(t('reports.gui.detail.closed'), resolve.lore.join(' ')), resolve.lore.join(' | '))
   })
 
+  scenario('two who close the same report: the second one sees how it ended', async () => {
+    const permissions = ['reports.view', 'reports.manage']
+    const faster = await server.join('FasterHelper', { permissions })
+    const slower = await server.join('SlowerHelper', { permissions })
+    const guest = await server.join('TwiceReporter')
+    await server.join('TwiceReported')
+    const since = faster.now()
+    await guest.run('/report TwiceReported griefing', t('reports.filed', 'TwiceReported'))
+    const id = /#(\d+)/.exec(await faster.sees(t('reports.notify.new', 'TwiceReporter', 'TwiceReported', ANY, ANY), { since }))[1]
+    const page = t('reports.gui.detail.title', id)
+    for (const helper of [faster, slower]) await helper.open(`/admin reports view ${id}`, page)
+
+    // By command there is no page to go back to - and after a form no menu either, unless it opens again.
+    await slower.menu.click(t('reports.gui.detail.reject'))
+    const answer = await slower.asked()
+    await faster.menu.click(t('reports.gui.detail.resolve'))
+    ;(await faster.asked()).submit()
+    await faster.sees(t('reports.resolved', id, 'TwiceReported'), { since })
+    answer.submit()
+    await slower.sees(t('reports.action.already-closed', id), { since })
+    for (const helper of [faster, slower]) {
+      await helper.menu.find(t('reports.gui.detail.resolve'), item => appearsIn(t('reports.gui.detail.closed'), item.lore.join(' ')))
+    }
+  })
+
   scenario('a report about oneself has to be handled by somebody else', async () => {
     const accused = await server.join('AccusedMod', { permissions: ['reports.view', 'reports.manage'] })
     const helper = await server.join('OtherMod', { permissions: ['reports.view', 'reports.manage'] })

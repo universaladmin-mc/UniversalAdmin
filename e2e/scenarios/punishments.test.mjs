@@ -443,7 +443,7 @@ suite('punishments', ({ server, scenario }) => {
     await menu.click(t('moderation.gui.detail.remove-warn'))
     const question = helper.form
     if (question) question.submit()
-    await helper.sees(t('moderation.result.removewarn', ANY, 'OnlyWarned'), { since })
+    await helper.sees(t('moderation.result.removewarn', 'OnlyWarned', ANY), { since })
     await server.command('unmute OnlyWarned', t('moderation.result.unmute', 'OnlyWarned', 1))
   })
 

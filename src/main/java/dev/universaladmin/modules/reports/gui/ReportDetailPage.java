@@ -448,17 +448,20 @@ final class ReportDetailPage extends AbstractGuiPage {
                 new UpdateReportAction.Input(reportId, note), null, () -> goOn(click, report));
     }
 
-    /** To the next open report - or back to where the viewer came from, if there is none left for them. */
+    /**
+     * To the next open report - or back to where the viewer came from, if there is none left for them. Whoever came
+     * by command stays: on a page that says how the report ended, also if somebody else closed it first.
+     */
     private void goOn(GuiClickContext click, Report done) {
         Player viewer = click.viewer();
         Consumer<ReportQueue> next = GuiActions.ifStillThere(viewer, queue -> {
             Optional<Report> toDo = queue.toDoAfter(done, viewer.getUniqueId(), report -> ctx.reports().isTheirOwn(report, viewer.getUniqueId()));
-            if (queue.position(reportId) > 0) {
-                this.open(viewer);
-            } else if (toDo.isPresent()) {
+            if (queue.position(reportId) == 0 && toDo.isPresent()) {
                 new ReportDetailPage(ctx, toDo.get().id()).open(viewer);
-            } else {
+            } else if (queue.position(reportId) == 0 && click.canGoBack()) {
                 click.back();
+            } else {
+                this.open(viewer);
             }
         });
         ctx.reports().waiting(QUEUE).whenComplete((waiting, error) ->
