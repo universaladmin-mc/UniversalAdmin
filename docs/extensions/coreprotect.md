@@ -52,10 +52,11 @@ time and radius.
    numbers.
 3. **A second question** follows if something would be lost for good, and says
    how much: blocks that other players have built or changed there since, and
-   containers that are emptied with something in them, whoever put it there.
-   Nobody looks into containers in chunks that are not loaded; those are
-   counted separately, as they may hold something. None of this comes back when
-   you take the rollback back.
+   places where contents would be lost, whoever put them there. Contents are
+   what is in a container, a frame, a lectern, a hive or a cauldron, on an
+   armor stand or on a sign. In chunks that are not loaded nobody looks; places
+   there are counted separately, as there may be contents. None of this comes
+   back when you take the rollback back.
 4. **The way back:** a button takes the rollback back, also if the player has
    another name by then. The menu keeps the last 27, also after a restart, and
    also one that stopped in the middle. If that was itself a way back, take it
@@ -116,13 +117,24 @@ In-game under `/admin` → Settings → coreprotect, or in `config.yml`:
 ## Limits
 
 - Rollbacks are about blocks only: CoreProtect does not offer the contents of
-  containers to other plugins. A rolled back chest comes back empty. The
-  preview has a button that puts CoreProtect's own command for the items into
-  your chat.
-- CoreProtect does the entries of its log one by one and empties a container as
-  soon as one of them takes it away. So a chest can be emptied that is there
-  again at the end, and the other half of a double chest as well. The second
-  question counts these, too.
+  containers to other plugins. Chests, frames and armor stands come back empty.
+  The preview has a button that puts CoreProtect's own command for the items
+  into your chat.
+- Contents are lost as soon as what they are in vanishes. CoreProtect does the
+  entries of its log one by one, so this also goes for a chest that is there
+  again at the end, and for the other half of a double chest. What is back
+  already and is only set once more keeps its contents if it is a container, an
+  armor stand, a campfire or a sign. Frames are replaced by empty ones, and
+  lecterns, jukeboxes, chiseled bookshelves, cauldrons, composters, respawn
+  anchors and hives with honey go back to what the log says. The second
+  question counts all of this, and rather too much than too little: the text of
+  a sign may come back.
+- A door, a bed or a tall plant comes back with its other half, over whatever
+  is there now. CoreProtect does not know which side a frame hung on, so all
+  frames and paintings in the same spot go along. Both are counted, too.
+- Not counted are settings such as the delay of a repeater, the name and pose
+  of an armor stand, and what only hangs on a block that vanishes: a frame
+  falls off as an item, a sign stays in the air.
 - CoreProtect writes its log with a short delay. A block that somebody places
   in the last second before your yes may be missing in the numbers, and is
   overwritten all the same.
