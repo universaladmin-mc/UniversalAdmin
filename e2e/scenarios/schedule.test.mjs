@@ -115,7 +115,7 @@ suite('schedule', { config: { 'schedule.console-commands': true, 'ranks.rights-v
 
   scenario('the page of a task keeps its buttons: what cannot be done says why, and switching off is taken back from the chat', async () => {
     const admin = await server.join('PageAdmin', { op: true })
-    await plan(admin, ANNOUNCEMENT, { task_name: 'Page news', texts: 'hello' }, AT_FOUR)
+    await planTask(admin, ANNOUNCEMENT, { task_name: 'Page news', texts: 'hello' }, AT_FOUR)
     await admin.open('/admin schedule', t('schedule.gui.title'))
     await admin.menu.open(t('schedule.gui.entry-on', 'Page news'), t('schedule.gui.task-title', 'Page news'))
     const works = await admin.menu.find(t('schedule.gui.skip'))
