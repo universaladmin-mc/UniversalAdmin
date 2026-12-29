@@ -123,6 +123,16 @@ public final class NetworkCommands {
                 return;
             }
             String name = invocation.args().get(0);
+            if (network.player(name).isPresent()) {
+                // Right away: somebody asking through RCON reads only what is said while the command runs.
+                answer(invocation, name);
+                return;
+            }
+            network.locate(name).whenComplete((ignored, error) ->
+                    invocation.environment().scheduler().runOnMainThread(() -> answer(invocation, name)));
+        }
+
+        private void answer(CommandInvocation invocation, String name) {
             network.player(name).filter(player -> NetworkVisibility.canSee(invocation.sender(), network, player)).ifPresentOrElse(
                     player -> invocation.reply(player.since() == null ? "network.find.found" : "network.find.found-since",
                             player.name(), player.server(), since(player.since())),

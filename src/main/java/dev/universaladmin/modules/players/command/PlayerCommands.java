@@ -34,7 +34,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
-import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
 
@@ -313,11 +312,15 @@ public final class PlayerCommands {
                 invocation.usage(this);
                 return;
             }
-            if (invocation.argCount() == 1 && onOtherServer(network, invocation.args().get(0))) {
+            if (invocation.argCount() == 1) {
                 // Network mode: the player is on another server - go there.
-                invocation.run(NETWORK_GOTO, invocation.args().get(0));
-                return;
+                ifOnOtherServer(network, invocation, NETWORK_GOTO, () -> teleport(invocation));
+            } else {
+                teleport(invocation);
             }
+        }
+
+        private void teleport(CommandInvocation invocation) {
             Optional<Player> target = invocation.onlinePlayer(0);
             if (target.isEmpty()) {
                 return;
@@ -359,13 +362,9 @@ public final class PlayerCommands {
                 invocation.usage(this);
                 return;
             }
-            if (onOtherServer(network, invocation.args().get(0))) {
-                // Network mode: fetch them from their server.
-                invocation.run(NETWORK_BRING, invocation.args().get(0));
-                return;
-            }
-            invocation.onlinePlayer(0).ifPresent(target -> invocation.run(PlayerActionIds.TELEPORT,
-                    TeleportInput.of(TeleportKind.BRING_TO_ADMIN, target.getUniqueId())));
+            // Network mode: fetch them from their server.
+            ifOnOtherServer(network, invocation, NETWORK_BRING, () -> invocation.onlinePlayer(0).ifPresent(target ->
+                    invocation.run(PlayerActionIds.TELEPORT, TeleportInput.of(TeleportKind.BRING_TO_ADMIN, target.getUniqueId()))));
         }
 
         @Override
@@ -453,10 +452,29 @@ public final class PlayerCommands {
     private static final ActionId NETWORK_GOTO = ActionId.core("network.goto");
     private static final ActionId NETWORK_BRING = ActionId.core("network.bring");
 
-    /** Whether {@code name} is not here but online on another server of the network. */
+    /**
+     * Runs {@code there} if the player the first argument names is not here but online on another server of the network,
+     * and {@code here} otherwise. Somebody the list of players does not know may have changed servers a moment ago.
+     */
+    private static void ifOnOtherServer(NetworkService network, CommandInvocation invocation, ActionId there, Runnable here) {
+        String name = invocation.args().get(0);
+        if (!network.enabled() || Arguments.onlinePlayer(name).isPresent()) {
+            here.run();
+        } else if (onOtherServer(network, name)) {
+            invocation.run(there, name);
+        } else {
+            network.locate(name).whenComplete((ignored, error) -> invocation.environment().scheduler().runOnMainThread(() -> {
+                if (onOtherServer(network, name)) {
+                    invocation.run(there, name);
+                } else {
+                    here.run();
+                }
+            }));
+        }
+    }
+
     private static boolean onOtherServer(NetworkService network, String name) {
-        return network.enabled() && Bukkit.getPlayerExact(name) == null
-                && network.player(name).filter(player -> !player.server().equalsIgnoreCase(network.serverName())).isPresent();
+        return network.player(name).filter(player -> !player.server().equalsIgnoreCase(network.serverName())).isPresent();
     }
 
     /** Local names plus, in network mode, everyone on the other servers the sender may see. */

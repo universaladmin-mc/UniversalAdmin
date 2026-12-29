@@ -57,30 +57,39 @@ public final class TeleportToReportAction implements Action<TeleportToReportActi
                         FailureReason.NOT_FOUND, MessageKey.of("reports.action.not-found"), String.valueOf(input.reportId())));
             }
             Report report = found.get();
-            return scheduler.supplyOnMainThread(() -> teleport(staffId, report, input.toTarget()));
+            if (!input.toTarget()) {
+                return scheduler.supplyOnMainThread(() -> teleportToLocation(staffId, report));
+            }
+            // Network mode: the reported player may be on another server.
+            return network.locate(report.targetId())
+                    .thenCompose(target -> scheduler.supplyOnMainThread(() -> teleportToTarget(staffId, report, target)));
         });
     }
 
-    private ActionResult<Void> teleport(UUID staffId, Report report, boolean toTarget) {
+    private ActionResult<Void> teleportToTarget(UUID staffId, Report report, Optional<NetworkPlayer> elsewhere) {
         Player staff = Bukkit.getPlayer(staffId);
         if (staff == null) {
             return ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("command.error.player-only"));
         }
         String id = Long.toString(report.id());
-        if (toTarget) {
-            Player target = Bukkit.getPlayer(report.targetId());
-            if (target != null) {
-                staff.teleportAsync(target.getLocation());
-                return ActionResult.success(null, MessageKey.of("reports.teleported-target"), id, report.targetName(), where(target.getLocation()));
-            }
-            // Network mode: the reported player may be on another server.
-            Optional<NetworkPlayer> elsewhere = network.player(report.targetId());
-            if (elsewhere.isEmpty()) {
-                return ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("command.error.player-not-online"), report.targetName());
-            }
-            network.sendTo(staff, elsewhere.get().server(), new NetworkService.ArrivalTarget.ToPlayer(report.targetId()));
-            return ActionResult.success(null, MessageKey.of("reports.teleported-remote"), id, report.targetName(), elsewhere.get().server());
+        Player target = Bukkit.getPlayer(report.targetId());
+        if (target != null) {
+            staff.teleportAsync(target.getLocation());
+            return ActionResult.success(null, MessageKey.of("reports.teleported-target"), id, report.targetName(), where(target.getLocation()));
         }
+        if (elsewhere.isEmpty()) {
+            return ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("command.error.player-not-online"), report.targetName());
+        }
+        network.sendTo(staff, elsewhere.get().server(), new NetworkService.ArrivalTarget.ToPlayer(report.targetId()));
+        return ActionResult.success(null, MessageKey.of("reports.teleported-remote"), id, report.targetName(), elsewhere.get().server());
+    }
+
+    private ActionResult<Void> teleportToLocation(UUID staffId, Report report) {
+        Player staff = Bukkit.getPlayer(staffId);
+        if (staff == null) {
+            return ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("command.error.player-only"));
+        }
+        String id = Long.toString(report.id());
         if (!report.hasLocation()) {
             return ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("reports.action.no-location"));
         }

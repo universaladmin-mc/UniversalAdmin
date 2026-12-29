@@ -167,6 +167,15 @@ Full detail: [docs/architecture/threading.md](../architecture/threading.md).
   listener that throws has refused nothing; the guard bounds the wait and
   applies the server owner's rule for no answer. See
   [ADR 0033](../architecture/decisions/0033-login-without-the-database.md).
+- **A failed database call is logged with its exception**
+  (`logger.log(Level.WARNING, "Could not ...", error)`), not only with its
+  message, and without a rule of its own against repetition:
+  `storage.DatabaseOutage` recognizes a lost connection by the exception and
+  makes one message of an outage. See
+  [docs/architecture/storage.md](../architecture/storage.md#health).
+- **Before an action does something to a player on another server, it asks
+  `NetworkService#locate`.** `player(...)` and `players()` are up to 5
+  seconds old - fine for lists and menus only.
 - The documented exception: the migrations at plugin start in
   `UniversalAdminPlugin#onEnable`, before players can join - deliberately
   run **twice** (the core's own ones, then those the modules registered in
