@@ -102,6 +102,8 @@ suite('menus', ({ server, scenario }) => {
     await menu.find(t('gui.nothing-allowed'))
     assert.deepEqual(menu.items.filter(item => item.slot >= 9).map(item => item.name).length, 1, String(menu))
 
+    // With players.view there would be the way to the profile.
+    await server.permission('NothingHelper', 'players.view', false)
     await helper.open('/admin moderate NothingGuest', t('moderation.gui.moderate.title', 'NothingGuest'))
     await menu.find(t('gui.nothing-allowed'))
 
