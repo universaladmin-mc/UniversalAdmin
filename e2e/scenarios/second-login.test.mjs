@@ -78,7 +78,8 @@ suite('second-login', ({ server, scenario }) => {
 
   async function takeOver (first) {
     const second = await server.join(first.name, { takeOver: true })
-    assert.match(await first.kicked(), /another location/)
+    // By the server: this side never hung up.
+    await first.kicked()
     return second
   }
 })

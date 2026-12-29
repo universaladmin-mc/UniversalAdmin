@@ -9,6 +9,7 @@ import { basename, join } from 'node:path'
 import { CACHE, E2E, USER_AGENT } from './config.mjs'
 
 const PAPER_API = 'https://fill.papermc.io/v3/projects/paper'
+const MODRINTH = 'https://api.modrinth.com/v2/project'
 const RELEASES = 'https://github.com/universaladmin-mc/UniversalAdmin/releases/download'
 
 /**
@@ -67,6 +68,36 @@ export async function release (version) {
   return jar
 }
 
+/**
+ * ViaVersion and ViaBackwards: they let a client join a server that is newer than itself. Needed for
+ * Minecraft versions Mineflayer cannot speak yet.
+ */
+export async function translators (version) {
+  const folder = join(CACHE, 'translators', version)
+  mkdirSync(folder, { recursive: true })
+  const jars = []
+  for (const project of ['viaversion', 'viabackwards']) {
+    const known = join(folder, `${project}.json`)
+    let build
+    try {
+      const query = new URLSearchParams({ loaders: '["paper"]', game_versions: `["${version}"]` })
+      const builds = await json(`${MODRINTH}/${project}/version?${query}`)
+      const newest = builds.find(candidate => candidate.version_type === 'release') ?? builds[0]
+      if (!newest) throw new Error(`${project} does not support Minecraft ${version} yet`)
+      const file = newest.files.find(candidate => candidate.primary) ?? newest.files[0]
+      build = { name: `${project}-${newest.version_number.replaceAll(/[^\w.+-]/g, '_')}.jar`, url: file.url, sha512: file.hashes.sha512 }
+    } catch (error) {
+      if (!existsSync(known)) throw error
+      build = JSON.parse(readFileSync(known, 'utf8'))
+    }
+    const jar = join(folder, build.name)
+    if (!existsSync(jar) || hash('sha512', readFileSync(jar)) !== build.sha512) await download(build.url, jar, build.sha512, 'sha512')
+    writeFileSync(known, JSON.stringify(build))
+    jars.push(jar)
+  }
+  return jars
+}
+
 /** Compiles lib/helper-plugin against the server's own libraries. */
 export function helperPlugin (jdk, repository) {
   const source = join(E2E, 'lib', 'helper-plugin')
@@ -122,15 +153,15 @@ async function get (url, attempts = 3) {
   }
 }
 
-async function download (url, target, expected) {
+async function download (url, target, expected, algorithm = 'sha256') {
   const content = await get(url)
-  const actual = sha256(content)
-  if (actual !== expected) throw new Error(`${url}: SHA-256 is ${actual}, expected ${expected}`)
+  const actual = hash(algorithm, content)
+  if (actual !== expected) throw new Error(`${url}: the ${algorithm} checksum is ${actual}, expected ${expected}`)
   const partial = target + '.part'
   writeFileSync(partial, content)
   renameSync(partial, target)
 }
 
-function sha256 (content) {
-  return createHash('sha256').update(content).digest('hex')
-}
+function sha256 (content) { return hash('sha256', content) }
+
+function hash (algorithm, content) { return createHash(algorithm).update(content).digest('hex') }

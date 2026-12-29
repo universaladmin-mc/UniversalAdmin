@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process'
 import { copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { join } from 'node:path'
+import { basename, delimiter, join } from 'node:path'
 import { parse, parseDocument } from 'yaml'
 import { CACHE, MINECRAFT_VERSION, RUN } from './config.mjs'
 import { Player } from './player.mjs'
@@ -78,6 +78,9 @@ export class Server {
     }
     this.install(jar)
     copyFileSync(process.env.E2E_HELPER_JAR, join(this.folder, 'plugins', 'E2EHelper.jar'))
+    for (const plugin of (process.env.E2E_EXTRA_PLUGINS ?? '').split(delimiter).filter(Boolean)) {
+      copyFileSync(plugin, join(this.folder, 'plugins', basename(plugin)))
+    }
     if (existsSync(REMAPPED)) cpSync(REMAPPED, join(this.folder, 'plugins', '.paper-remapped'), { recursive: true })
   }
 

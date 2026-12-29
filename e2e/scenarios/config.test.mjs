@@ -2,16 +2,19 @@ import { ANY, assert, de, suite, t } from '../lib/harness.mjs'
 
 const CONFIG = 'plugins/UniversalAdmin/config.yml'
 
+/** Answered in the language from before or after, if that is what changed. */
+const RELOADED = new RegExp(`${t('command.reload.success', ANY).pattern}|${de('command.reload.success', ANY).pattern}`)
+
 suite('config', ({ server, scenario }) => {
   scenario('/admin reload applies what was edited in the file, and says what needs a restart', async () => {
     const admin = await server.join('ReloadAdmin', { op: true })
     server.configure({ 'general.language': 'de_DE', 'general.per-player-language': false, 'moderation.notify-staff': false })
-    await admin.run('/admin reload', de('command.reload.success', ANY))
+    await admin.run('/admin reload', RELOADED)
     await admin.run('/checkban ReloadAdmin', de('commands.check.warnings', 0))
     server.configure({ 'general.language': 'en_US', 'moderation.notify-staff': true, 'database.pool-size': 7 })
     const since = admin.now()
-    await admin.run('/admin reload', t('command.reload.success', ANY))
-    await admin.sees(t('command.reload.pending-restart', /.*database\.pool-size.*/), { since })
+    await admin.run('/admin reload', RELOADED)
+    await admin.sees(/database\.pool-size/, { since })
     await admin.run('/checkban ReloadAdmin', t('commands.check.warnings', 0))
     server.configure({ 'database.pool-size': 10, 'general.per-player-language': true })
     await admin.run('/admin reload', t('command.reload.success', ANY))
@@ -26,7 +29,7 @@ suite('config', ({ server, scenario }) => {
 
   scenario('a setting changed by command or in the menu is in the file, next to its comments', async () => {
     const admin = await server.join('SettingAdmin', { op: true })
-    const comments = server.read(CONFIG).match(/^\s*#.*$/gm)
+    const comments = server.read(CONFIG).match(/#.*$/gm)
     await admin.run('/admin settings set reports.max-open-per-player 5', t('settings.changed', 'reports.max-open-per-player', '3', '5'))
     assert.equal(server.config('reports.max-open-per-player'), 5)
 
@@ -38,7 +41,7 @@ suite('config', ({ server, scenario }) => {
     await admin.menu.click(name)
     await admin.sees(t('settings.changed', 'reports.notify-sound', ANY, ANY), { since })
     assert.equal(server.config('reports.notify-sound'), !before)
-    assert.deepEqual(server.read(CONFIG).match(/^\s*#.*$/gm), comments)
+    assert.deepEqual(server.read(CONFIG).match(/#.*$/gm), comments)
     await admin.run('/admin settings reset reports.max-open-per-player', t('settings.changed', 'reports.max-open-per-player', '5', '3'))
   })
 

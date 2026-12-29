@@ -2,7 +2,7 @@
 
 import mineflayer from 'mineflayer'
 import { plainText } from './component.mjs'
-import { Form, Menu } from './menu.mjs'
+import { Form, Menu, windowClick } from './menu.mjs'
 import { appearsIn } from './texts.mjs'
 import { until } from './wait.mjs'
 
@@ -139,6 +139,12 @@ export class Player {
 
   /** Swaps what is in the two hands (F). */
   swapHands () { this.#hands(6) }
+
+  /**
+   * Clicks a slot of the own inventory screen (9-35 storage, 36-44 hotbar, 45 off hand) without any other window
+   * open. `mode` is the protocol's: 0 click, 1 shift click, 4 throw away.
+   */
+  clickInventory (slot, { right = false, mode = 0 } = {}) { this.bot._client.write('window_click', windowClick(0, slot, right, mode)) }
 
   /** These three share a packet with digging. */
   #hands (status) {

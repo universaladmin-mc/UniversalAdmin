@@ -79,20 +79,13 @@ export class Menu {
 
   /**
    * A bare click on a slot of the open window, without predicting its result: the server
-   * answers with what really happened. `mode` is the protocol's (0 click, 1 shift click ...).
+   * answers with what really happened. `mode` is the protocol's (0 click, 1 shift click ...),
+   * `hurry` leaves out the pause the plugin's buttons need between two clicks.
    */
-  async clickSlot (slot, { right = false, shift = false, mode = shift ? 1 : 0 } = {}) {
-    await sleep(Math.max(0, this.clicked + BETWEEN_CLICKS - Date.now()))
+  async clickSlot (slot, { right = false, shift = false, mode = shift ? 1 : 0, hurry = false } = {}) {
+    if (!hurry) await sleep(Math.max(0, this.clicked + BETWEEN_CLICKS - Date.now()))
     this.clicked = Date.now()
-    this.player.bot._client.write('window_click', {
-      windowId: this.#window.id,
-      stateId: 0,
-      slot,
-      mouseButton: right ? 1 : 0,
-      mode,
-      changedSlots: [],
-      cursorItem: undefined
-    })
+    this.player.bot._client.write('window_click', windowClick(this.#window.id, slot, right, mode))
   }
 
   async close () {
@@ -104,6 +97,11 @@ export class Menu {
     if (!this.isOpen) return `No menu is open${this.player.online ? '' : ` - ${this.player.name} is not connected (${this.player.refused})`}.`
     return `Open: "${this.title}" with\n${this.items.map(({ slot, name, lore }) => `    ${slot}: ${[name, ...lore].join(' | ')}`).join('\n')}\n  ${this.player.name} last saw:\n${this.player.transcript(-5)}`
   }
+}
+
+/** The packet of a click; saying that nothing changed makes the server send what did. */
+export function windowClick (windowId, slot, right, mode) {
+  return { windowId, stateId: 0, slot, mouseButton: right ? 1 : 0, mode, changedSlots: [], cursorItem: undefined }
 }
 
 function describe (item, slot) {
