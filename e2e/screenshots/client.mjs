@@ -266,6 +266,14 @@ export class Client {
 
   async hover (...names) { return this.ask({ do: 'point', slot: typeof names[0] === 'number' ? names[0] : await this.slot(names) }) }
 
+  /** The mouse on a part of a form, by its text; `aside` moves it to the right of the middle. */
+  async over (text, aside = 0) {
+    const { widgets = [] } = await this.state()
+    const found = widgets.find(widget => widget.text?.includes(text))
+    if (!found) throw new Error(`No "${text}" in this form: ${JSON.stringify(widgets)}`)
+    return this.ask({ do: 'point', x: found.x + aside, y: found.y })
+  }
+
   /** The mouse where it is on nothing. */
   async away () { return this.ask({ do: 'point', x: 2, y: 2 }) }
 

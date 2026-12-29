@@ -32,7 +32,7 @@ export const PLACES = {
 export const VIEW = [-346.5, 943.5, 97, 0]
 
 /** How many hours they have played. */
-const HOURS = { Alex: 412, Willow_K: 288, Finley: 97, TomTom42: 63, Juniper_B: 141, BlockBaron: 35, Hazel99: 12 }
+export const HOURS = { Alex: 412, Willow_K: 288, Finley: 97, TomTom42: 63, Juniper_B: 141, BlockBaron: 35, Hazel99: 12 }
 
 /** Were here once. */
 const OFFLINE = ['AshTheMiner', 'Bramble_7', 'CobaltFox', 'DustyBoots', 'EmberLyn', 'FrostByte_X', 'GriefLord77', 'Harlow_M', 'IvyStone',
@@ -204,6 +204,13 @@ export async function populate (server) {
   )
 }
 
+/** Something in the hotbar, for the pictures on which the viewer is not a spectator. */
+export async function equip (server) {
+  for (const [slot, item] of ['iron_sword', 'iron_pickaxe', 'iron_axe', 'bow', 'lantern 12', 'torch 48', 'bread 23', 'oak_planks 64', 'map'].entries()) {
+    await server.query(`item replace entity ${VIEWER} hotbar.${slot} with ${item}`)
+  }
+}
+
 /** The viewer arrived: also to his place, with a clean screen. */
 export async function welcome (server) {
   await put(server, VIEWER, VIEW)
@@ -226,7 +233,7 @@ async function team (server) {
 
 /** A morning that stays one, without monsters and without rain. */
 async function calm (server) {
-  await server.run('gamerule advance_time false', 'gamerule advance_weather false', 'gamerule locator_bar false', 'gamerule send_command_feedback false', 'time set 2000', 'weather clear', `setworldspawn ${Math.floor(VIEW[0])} 100 ${Math.floor(VIEW[1])}`)
+  await server.run('gamerule advance_time false', 'gamerule advance_weather false', 'gamerule locator_bar false', 'gamerule send_command_feedback false', 'gamerule show_advancement_messages false', 'time set 2000', 'weather clear', `setworldspawn ${Math.floor(VIEW[0])} 100 ${Math.floor(VIEW[1])}`)
   for (const world of ['overworld', 'the_nether', 'the_end']) await server.query(`execute in minecraft:${world} run gamerule spawn_mobs false`)
 }
 

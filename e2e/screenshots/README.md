@@ -13,7 +13,8 @@ node screenshots/run.mjs universaladmin-tab --jar ../build/libs/universaladmin-c
 ```
 
 The first word is the project, a file in `projects/`; without one it is
-UniversalAdmin itself. A run takes two to five minutes and needs 3 GB of free
+UniversalAdmin itself. `--jar` is needed for the others, too, to compile the
+helpers. A run takes two to five minutes and needs 3 GB of free
 memory. Run only one at a time.
 
 The pictures (1920×1080) are in `e2e/.server/screenshots/<project>/`, numbered in
@@ -57,6 +58,7 @@ would end.
   | | |
   |---|---|
   | `plugins`, `mods` | Names of the jars, on the server and in the client. |
+  | `core` | `false`: a server without UniversalAdmin. |
   | `config`, `properties` | Values for UniversalAdmin's `config.yml` and the `server.properties`. |
   | `history` | `true`: the server has some weeks behind it (reports, punishments, notes). |
   | `before(server)` | Before the first start, for configuration files. |

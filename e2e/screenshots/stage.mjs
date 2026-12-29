@@ -13,8 +13,8 @@ import { StageServer } from './server.mjs'
  */
 export async function open (project, options, log = console.log) {
   const { jdk, jar, files } = await prepare({ ...options, project })
-  log(`UniversalAdmin: ${jar}`)
-  const server = new StageServer('screenshots', files.packets, { config: project.config, properties: { ...PROPERTIES, ...project.properties } })
+  if (project.core !== false) log(`UniversalAdmin: ${jar}`)
+  const server = new StageServer('screenshots', files.packets, { core: project.core, config: project.config, properties: { ...PROPERTIES, ...project.properties } })
   const stage = {
     server,
     client: null,

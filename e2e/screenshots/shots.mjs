@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sleep } from '../lib/wait.mjs'
-import { PLACES, VIEW, VIEWER, put } from './content.mjs'
+import { PLACES, VIEW, VIEWER, equip, put } from './content.mjs'
 
 /** The list next to the pictures: file, title, description and whether it is the featured one. */
 export const LIST = 'gallery.json'
@@ -35,6 +35,19 @@ function tools (server, client, name, keep) {
       await client.ask({ do: 'clear-chat' })
       for (const step of steps) await step()
       await sleep(600)
+    },
+    /**
+     * The list of players, as long as Tab is held down. The game puts spectators at the end, in grey: for this the viewer
+     * is a player like the others.
+     */
+    list: async () => {
+      await equip(server)
+      await server.query(`gamemode creative ${VIEWER}`)
+      await client.ask({ do: 'slot', slot: 5 })
+      // Until everybody is where they belong, and the name of the item in the hand is gone.
+      await sleep(3_000)
+      await client.ask({ do: 'players', shown: true })
+      await sleep(500)
     },
     /**
      * Takes the picture. Title and description are the ones for the gallery, in English.

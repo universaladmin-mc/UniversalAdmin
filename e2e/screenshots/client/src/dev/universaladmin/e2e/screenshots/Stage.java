@@ -24,6 +24,7 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.main.Main;
@@ -120,6 +121,7 @@ public final class Stage {
                 case "point" -> point(client, order);
                 case "click" -> click(client, order);
                 case "type" -> type(client.gui.screen(), order.get("field").getAsInt(), order.get("text").getAsString());
+                case "write" -> order.get("text").getAsString().chars().forEach(letter -> client.gui.screen().charTyped(new CharacterEvent(letter)));
                 case "chat" -> client.gui.setScreen(new ChatScreen(order.has("text") ? order.get("text").getAsString() : "", false));
                 case "close" -> {
                     if (client.gui.screen() != null) {

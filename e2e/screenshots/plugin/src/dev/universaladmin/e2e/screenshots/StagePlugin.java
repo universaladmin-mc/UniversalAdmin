@@ -14,7 +14,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * Only on the server the screenshots are taken on. {@code stage as <player> <text>} types for a player - a command with a
- * slash, anything else is said in the chat -, {@code stage sql <file>} runs a script on the plugin's database.
+ * slash, anything else is said in the chat -, {@code stage workbench <player>} opens a crafting table for a player, and
+ * {@code stage sql <file>} runs a script on the plugin's database.
  */
 public final class StagePlugin extends JavaPlugin {
 
@@ -33,6 +34,8 @@ public final class StagePlugin extends JavaPlugin {
                 } else {
                     player.chat(text);
                 }
+            } else if (args.length == 2 && args[0].equals("workbench")) {
+                getServer().getPlayerExact(args[1]).openWorkbench(null, true);
             } else if (args.length == 2 && args[0].equals("sql")) {
                 sql(Path.of(args[1]));
             } else {

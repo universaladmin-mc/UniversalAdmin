@@ -17,10 +17,14 @@ const LAST_PORT = 25919
 export class StageServer extends Server {
   #port
 
-  /** @param packets the packet numbers of the client's version, for the other players */
-  constructor (name, packets, { properties = {}, config = {}, ...options } = {}) {
+  /**
+   * @param packets the packet numbers of the client's version, for the other players
+   * @param {{core?: boolean}} options `core` is false for a server without UniversalAdmin
+   */
+  constructor (name, packets, { properties = {}, config = {}, core = true, ...options } = {}) {
     super(name, {
       ...options,
+      config: core ? {} : null,
       properties: {
         'level-type': 'minecraft:normal',
         'view-distance': 12,
@@ -33,10 +37,14 @@ export class StageServer extends Server {
       }
     })
     this.packets = packets
-    // All of it, as on a new server. With only a few settings in it the plugin would take this for a server that has
-    // been updated, and leave off what is new.
-    copyFileSync(process.env.E2E_DEFAULT_CONFIG, join(this.folder, 'plugins', 'UniversalAdmin', 'config.yml'))
-    this.configure({ 'telemetry.enabled': false, 'update.check-for-updates': false, 'update.auto-download': false, ...config })
+    if (core) {
+      // All of it, as on a new server. With only a few settings in it the plugin would take this for a server that has
+      // been updated, and leave off what is new.
+      copyFileSync(process.env.E2E_DEFAULT_CONFIG, join(this.folder, 'plugins', 'UniversalAdmin', 'config.yml'))
+      this.configure({ 'telemetry.enabled': false, 'update.check-for-updates': false, 'update.auto-download': false, ...config })
+    } else {
+      rmSync(join(this.folder, 'plugins', 'UniversalAdmin.jar'))
+    }
     copyFileSync(process.env.E2E_STAGE_JAR, join(this.folder, 'plugins', 'E2EStage.jar'))
     // The heap the server class asks for is made for the tests; this one is read last and wins.
     // Dates are written with their time zone: that of whoever takes the pictures is nobody's business.

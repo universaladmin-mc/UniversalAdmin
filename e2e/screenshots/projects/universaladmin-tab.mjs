@@ -9,19 +9,6 @@ const GROUPS = { [VIEWER]: 'owner', Willow_K: 'moderator', Finley: 'helper', Blo
 /** Only to be seen in the list. */
 const CROWD = ['AshTheMiner', 'Bramble_7', 'CobaltFox', 'IvyStone', 'MossyOak', 'PixelPia', 'Thistle']
 
-/**
- * The list of players, as long as Tab is held down. The extension brings it up to date twice a second. The game puts
- * spectators at the end, in grey: for this the viewer is a player like the others.
- */
-async function list (server, client) {
-  await server.query(`gamemode creative ${VIEWER}`)
-  await client.ask({ do: 'slot', slot: 5 })
-  // Also until the name of the item in the hand is gone.
-  await sleep(3_000)
-  await client.ask({ do: 'players', shown: true })
-  await sleep(500)
-}
-
 /** Willow_K watches without being seen, Finley is in staff mode. */
 const onDuty = server => server.as('Willow_K', '/vanish').then(() => server.as('Finley', '/staff'))
 const offDuty = onDuty
@@ -29,18 +16,18 @@ const offDuty = onDuty
 const shots = [
   {
     name: '01-tab-list',
-    async take ({ server, chat, client, shot }) {
+    async take ({ server, chat, list, shot }) {
       await only(server)
       await onDuty(server)
       await chat()
-      await list(server, client)
+      await list()
       await shot('Who is on duty', 'Staff see in the tab list who is vanished and who is in staff mode, right behind the name.', { featured: true })
       await offDuty(server)
     }
   },
   {
     name: '02-players-view',
-    async take ({ server, chat, client, shot }) {
+    async take ({ server, chat, list, shot }) {
       await only(server)
       const mayDo = async allowed => {
         await server.run(`${allowed ? 'op' : 'deop'} ${VIEWER}`, `e2e permission ${VIEWER} uarank.owner ${allowed}`, `e2e permission ${VIEWER} tab.group.owner ${allowed}`)
@@ -49,7 +36,7 @@ const shots = [
       await mayDo(false)
       await onDuty(server)
       await chat()
-      await list(server, client)
+      await list()
       await shot('What players see', 'The same moment for everybody else: vanished staff are not in the list at all.')
       await offDuty(server)
       await mayDo(true)
@@ -71,11 +58,11 @@ const shots = [
   },
   {
     name: '04-nicks',
-    async take ({ server, chat, client, shot }) {
+    async take ({ server, chat, client, list, shot }) {
       await only(server)
       await server.as('Willow_K', '/nick Wren_H own')
       await chat(() => server.as(VIEWER, '/nick list'))
-      await list(server, client)
+      await list()
       await shot('Nicks stay secret', 'A moderator with a nick is an ordinary player in the list: no rank, no colour, not at the top.')
       await client.ask({ do: 'players', shown: false })
       await server.as('Willow_K', '/unnick')
@@ -126,11 +113,6 @@ export default {
     for (const name of CROWD) {
       await server.join(name)
       await put(server, name, [-336.5, 946.5, 0, 0])
-    }
-  },
-  async arrived (server) {
-    for (const [slot, item] of ['iron_sword', 'iron_pickaxe', 'iron_axe', 'bow', 'lantern 12', 'torch 48', 'bread 23', 'oak_planks 64', 'map'].entries()) {
-      await server.query(`item replace entity ${VIEWER} hotbar.${slot} with ${item}`)
     }
   },
   shots
