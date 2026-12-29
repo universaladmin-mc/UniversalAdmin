@@ -22,9 +22,7 @@ import dev.universaladmin.modules.server.ServerPermissions;
 import dev.universaladmin.modules.server.action.EnableMaintenanceInput;
 import dev.universaladmin.modules.server.action.ServerActionIds;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -149,12 +147,8 @@ public final class ServerMaintenancePage extends AbstractGuiPage {
         String initial = names(state);
         GuiTextInput.request(viewer, text(key(scope, "allowed-players")), text("server.gui.prompt.allowed-players"), initial,
                 text("gui.save"), text("gui.cancel"),
-                submitted -> {
-                    Set<String> names = submitted == null || submitted.isBlank()
-                            ? Set.of()
-                            : Arrays.stream(submitted.split(",")).map(String::trim).filter(name -> !name.isEmpty()).collect(Collectors.toSet());
-                    ServerGuiActions.runAction(ctx, viewer, action, names, () -> this.open(viewer));
-                },
+                submitted -> ServerGuiActions.runAction(ctx, viewer, action,
+                        ctx.maintenanceService().current(scope).allowedAfterEdit(state.allowedPlayers(), submitted), () -> this.open(viewer)),
                 () -> this.open(viewer));
     }
 }
