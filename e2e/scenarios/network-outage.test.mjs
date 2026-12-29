@@ -1,12 +1,14 @@
 import { appearsIn, assert, joinKnown, network, sleep, t, until } from '../lib/harness.mjs'
 
-const AWAY = 'Network mode: this server cannot reach the shared database'
-const BACK = 'Network mode: the database answers again.'
-/** What the log may say meanwhile: only what comes from the missing connection. */
-const NO_CONNECTION = [
-  /SQL(Non)?TransientConnectionException: .*(Connection is not available|Socket fail to connect|Socket error)/,
-  /^\[UniversalAdmin\] Action [\w:.-]+ failed: .* - java\.(net\.\w+|io\.EOF)Exception: /,
-  /^\[UniversalAdmin\] Doctor: the check core:(database|network) gave no answer/
+const AWAY = 'The database cannot be reached: '
+const BACK = /^\[UniversalAdmin\] The database answers again, after \d+ seconds\. What failed meanwhile \(\d+\): /
+/** What may be in the log besides, one line each. A stack trace from anywhere else fails the scenario. */
+const SAID_MEANWHILE = [
+  / - the database cannot be reached$/,
+  /^\[UniversalAdmin\] Action [\w:.-]+ failed: [^\n]*$/,
+  // The only two with a stack trace: the connection pool about a query that was under way, and the doctor.
+  /^\[dev\.universaladmin\.libs\.hikari\.pool\.ProxyConnection\] universaladmin-pool - Connection \S+ marked as broken because of SQLSTATE\(08/,
+  /^\[UniversalAdmin\] Doctor: the check core:(database|network) gave no answer within/
 ]
 
 // Written from docs/user/database.md, "When the database stops answering", and docs/user/network.md.
@@ -21,7 +23,7 @@ network('network-outage', ({ lobby, survival, scenario }) => {
       const refused = (await lobby.tryJoin('OutNew')).refused
       assert.ok(refused && appearsIn(t('login.unchecked'), refused), `OutNew was told: ${refused}`)
       await survival.join('OutNew')
-      await until(() => said(lobby, AWAY, log), { timeout: 60_000, message: 'the log to say that the database is away' })
+      await until(() => said(lobby, AWAY, log).length, { timeout: 60_000, message: 'the log to say that the database is away' })
       // Longer than a server may be silent before the others take it for offline.
       await until(async () => (await survival.query('admin network')).split('\n').some(line => line.includes('lobby') && /offline/i.test(line)),
         { timeout: 40_000, interval: 1_000, message: 'survival to show the lobby as offline' })
@@ -35,19 +37,24 @@ network('network-outage', ({ lobby, survival, scenario }) => {
     // The lobby catches up with what it missed, without anybody doing anything.
     await until(() => !griefer.online, { timeout: 40_000, message: 'the lobby to catch up with the ban' })
     assert.match(await griefer.kicked(), /burned the village/)
-    await until(() => said(lobby, BACK, log), { timeout: 40_000, message: 'the log to say that the database is back' })
+    await until(() => said(lobby, BACK, log).length, { timeout: 40_000, message: 'the log to say that the database is back' })
     assert.ok(staying.online)
     await letsIn(lobby, 'OutNew')
     assert.match((await lobby.tryJoin('OutGriefer')).refused, /burned the village/)
-    assert.equal(lobby.log.slice(log).filter(({ text }) => text.includes(AWAY)).length, 1, 'one message for one outage')
+    for (const line of [AWAY, BACK]) assert.equal(said(lobby, line, log).length, 1, `one line for one outage: ${line}`)
+    assert.ok(!lobby.log.slice(log).some(({ text }) => text.includes('Network mode: ')), 'network mode has a message of its own')
   })
 
   scenario('a command while the database is away says that it did not work, and works afterwards', async () => {
     const mod = await lobby.join('FailMod', { op: true })
     const guest = await lobby.join('FailGuest')
+    const log = lobby.log.length
     await withoutDatabase([lobby], async () => {
+      await until(() => said(lobby, AWAY, log).length, { timeout: 30_000, message: 'the log to say that the database is away' })
       const since = guest.now()
+      const asked = Date.now()
       await mod.run('/warn FailGuest first try', t('command.error.internal'), { timeout: 45_000 })
+      assert.ok(Date.now() - asked < 20_000, `the answer took ${Date.now() - asked} ms`)
       assert.ok(!guest.saw('first try', since), 'the player was told of a warning that does not exist')
     })
     await letsIn(lobby, 'FailOther')
@@ -72,7 +79,7 @@ network('network-outage', ({ lobby, survival, scenario }) => {
   /** Runs `during` while these servers do not reach the database. */
   async function withoutDatabase (servers, during) {
     for (const server of servers) {
-      NO_CONNECTION.forEach(pattern => server.allowError(pattern))
+      SAID_MEANWHILE.forEach(pattern => server.allowError(pattern))
       await server.line.cut()
     }
     try {
@@ -86,5 +93,5 @@ network('network-outage', ({ lobby, survival, scenario }) => {
     await until(async () => !(await server.tryJoin(name)).refused, { timeout: 40_000, interval: 500, message: `${server.which} to let ${name} in` })
   }
 
-  function said (server, text, since) { return server.log.slice(since).some(entry => entry.text.includes(text)) }
+  function said (server, line, since) { return server.log.slice(since).filter(entry => appearsIn(line, entry.text)) }
 })

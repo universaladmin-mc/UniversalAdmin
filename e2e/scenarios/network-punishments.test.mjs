@@ -1,7 +1,7 @@
 import { ANY, assert, joinKnown, network, stays, t, until } from '../lib/harness.mjs'
 
 // Written from docs/user/network.md: "Bans, mutes, warnings, kicks and freezes work everywhere at once".
-network('network-punishments', ({ lobby, survival, scenario }) => {
+network('network-punishments', ({ lobby, survival, database, schema, scenario }) => {
   scenario('the servers know each other', async () => {
     for (const [here, there] of [[lobby, survival], [survival, lobby]]) {
       await until(async () => (await here.query('admin network')).includes(there.which), { timeout: 30_000, message: `${there.which} in the list on ${here.which}` })
@@ -39,6 +39,20 @@ network('network-punishments', ({ lobby, survival, scenario }) => {
     await mod.run('/kick KickGuest calm down', t('moderation.result.kick', 'KickGuest', 'calm down'))
     assert.match(await guest.kicked(), /calm down/)
     await survival.join('KickGuest')
+  })
+
+  scenario('a kick reaches somebody who has only just changed servers, and nobody who has left', async () => {
+    const mod = await lobby.join('HopMod', { op: true })
+    // The lobby still takes them for its own: the list of players is up to five seconds old.
+    await (await joinKnown(lobby, 'HopGuest', mod)).quit()
+    const guest = await survival.join('HopGuest')
+    await mod.run('/kick HopGuest not so fast', t('moderation.result.kick', 'HopGuest', 'not so fast'))
+    assert.match(await guest.kicked(), /not so fast/)
+
+    await (await joinKnown(survival, 'HopLeaver', mod)).quit()
+    await until(async () => !(await rows("SELECT name FROM ua_network_players WHERE name = 'HopLeaver'")).length, { message: 'survival to report who left' })
+    await mod.run('/kick HopLeaver too late', t('moderation.action.offline'))
+    assert.deepEqual(await rows("SELECT id FROM punishments WHERE target_last_known_name = 'HopLeaver'"), [], 'a kick that did not happen is on record')
   })
 
   scenario('a mute silences on the other server until it is lifted there', async () => {
@@ -157,6 +171,8 @@ network('network-punishments', ({ lobby, survival, scenario }) => {
     await guest.playAWhile()
     assert.ok(!guest.saw('too many signs', 0), `told twice:\n${guest.transcript(0)}`)
   })
+
+  async function rows (sql) { return (await database.query(sql, schema)).filter(row => row.length) }
 
   function numberIn (text) {
     const number = /#(\d+)/.exec(text)?.[1]

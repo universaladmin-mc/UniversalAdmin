@@ -29,8 +29,7 @@ onDatabase('mysql-login', { start: false }, ({ server, database, schema, scenari
 
   async function login (user, { ssl, only = '', password = 'a-real-password' }) {
     await server.stop()
-    await database.query(`DROP USER IF EXISTS '${user}'@'%'; CREATE USER '${user}'@'%' IDENTIFIED BY 'a-real-password' ${only};
-      GRANT ALL PRIVILEGES ON ${schema}.* TO '${user}'@'%'; FLUSH PRIVILEGES`)
+    await database.createUser(user, 'a-real-password', schema, { only })
     const [[plugin, version]] = await database.query(`SELECT plugin, version() FROM mysql.user WHERE user = '${user}'`)
     // Otherwise this would not test what it is for.
     if (!/mariadb/i.test(version)) assert.equal(plugin, 'caching_sha2_password')

@@ -114,6 +114,20 @@ export class DatabaseServer {
     return rows.length ? rows : [[]]
   }
 
+  /**
+   * Creates a user with every right on the database `schema`, nobody has logged in as it so far.
+   *
+   * @param {{old?: boolean, only?: string}} options `old`: with the login from before MySQL 8, the only one releases before
+   *        2.5 know; `only`: a condition such as REQUIRE SSL
+   */
+  async createUser (name, password, schema, { old = false, only = '' } = {}) {
+    const [[version]] = await this.query('SELECT version()')
+    // MariaDB has never changed its default.
+    const method = old && !/mariadb/i.test(version) ? 'WITH mysql_native_password BY' : 'BY'
+    await this.query(`DROP USER IF EXISTS '${name}'@'%'; CREATE USER '${name}'@'%' IDENTIFIED ${method} '${password}' ${only};
+      GRANT ALL PRIVILEGES ON ${schema}.* TO '${name}'@'%'; FLUSH PRIVILEGES`)
+  }
+
   toString () { return `the database at ${this.host}:${this.port}` }
 }
 

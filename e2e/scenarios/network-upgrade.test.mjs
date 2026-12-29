@@ -1,4 +1,4 @@
-import { release, releaseBefore } from '../lib/downloads.mjs'
+import { isBefore, release, releaseBefore } from '../lib/downloads.mjs'
 import { ANY, assert, joinKnown, network, t, until } from '../lib/harness.mjs'
 
 /** What the servers of the network ran before. */
@@ -8,7 +8,9 @@ const OLD = await releaseBefore(process.env.E2E_PLUGIN_VERSION)
 // the same database. What the old version answers is compared with its effect, not with the texts of the new one.
 network('network-upgrade', { start: false, existing: true }, ({ lobby, survival, database, schema, scenario }) => {
   scenario(`both servers are in use with ${OLD}`, async () => {
+    await database.createUser('e2e_upgrade', 'e2e', schema, { old: isBefore(OLD, '2.5.0') })
     for (const server of [lobby, survival]) {
+      server.configure({ 'database.username': 'e2e_upgrade', 'database.password': 'e2e' })
       server.install(await release(OLD))
       await server.start()
     }
