@@ -34,6 +34,8 @@ public final class VanishService {
     private final MessageService messages;
     private final SettingsService settings;
     private final Plugin plugin;
+    /** The last write to {@link VanishRepository} - main thread only. */
+    private CompletableFuture<?> lastWrite = CompletableFuture.completedFuture(null);
 
     public VanishService(
             VanishRepository repository, VanishRuntimeState runtimeState, VanishVisibilityPolicy policy,
@@ -70,10 +72,15 @@ public final class VanishService {
         } else if (!newState && settings.get(ModerationSettings.VANISH_FAKE_JOIN_ON_UNVANISH)) {
             broadcastFake(player, MessageKey.of("moderation.enforcement.fake-join"));
         }
-        if (newState) {
-            return repository.save(VanishRecord.now(player.getUniqueId())).thenApply(ignored -> true);
-        }
-        return repository.deleteById(player.getUniqueId()).thenApply(ignored -> false);
+        // Their own decision from now on - staff mode leaves it alone when it ends.
+        staffModeState.setAutoVanished(player.getUniqueId(), false);
+        UUID id = player.getUniqueId();
+        // One after the other: two toggles in a row must not overtake each other on the way to the database.
+        CompletableFuture<Boolean> written = lastWrite.handle((ignored, error) -> null).thenCompose(ignored -> newState
+                ? repository.save(VanishRecord.now(id)).thenApply(saved -> true)
+                : repository.deleteById(id).thenApply(deleted -> false));
+        lastWrite = written;
+        return written;
     }
 
     /**

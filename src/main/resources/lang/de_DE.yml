@@ -373,6 +373,7 @@ moderation:
     staffmode-already-active: "<red>Du befindest dich bereits im Staff-Modus."
     staffmode-not-active: "<red>Du befindest dich nicht im Staff-Modus."
     staffmode-no-snapshot: "<red>Für diesen Spieler gibt es keinen wiederherzustellenden Staff-Modus-Snapshot."
+    staffmode-busy: "<red>Der Staff-Modus wird gerade umgeschaltet - versuche es gleich noch einmal."
     ipban-other-server: "<red>Ein IP-Bann braucht den Spieler auf diesem Server - <white>{0}</white> ist auf <white>{1}</white>. Erst <white>/admin tp {0}</white>, oder per Name bannen."
     no-voice-chat: "<red>Mit UniversalAdmin ist kein Voice-Chat verbunden. Installiere UniversalAdmin Voice Chat, um Spieler in Simple Voice Chat stummzuschalten."
   enforcement:
@@ -392,6 +393,7 @@ moderation:
     fake-join: "<yellow>{0} hat das Spiel betreten"
     frozen-disconnect: "<yellow>{0} hat die Verbindung getrennt, während eingefroren."
     staffmode-recovered: "<yellow>Deine Staff-Modus-Sitzung wurde nicht sauber beendet - dein ursprüngliches Inventar wurde wiederhergestellt."
+    permission-lost: "<yellow>{0} wurde ausgeschaltet - dir fehlt inzwischen das Recht dafür."
   gui:
     action:
       success: "<green>Erledigt."
@@ -495,6 +497,7 @@ moderation:
         exit: "<red>Staff-Modus verlassen"
         status-frozen: "<gray>Eingefroren: {0}"
         status-vanished: "<gray>Vanished: {0}"
+        freeze-reason: "Im Staff-Modus eingefroren"
       actionbar:
         target: "<gold>Blick auf: <white>{0}"
         no-target: "<gray>Blick auf: <dark_gray>niemanden"

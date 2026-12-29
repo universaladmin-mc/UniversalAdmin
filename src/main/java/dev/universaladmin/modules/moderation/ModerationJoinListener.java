@@ -5,6 +5,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 
 /**
  * Denies login for an actively banned target - pure event-to-service-call
@@ -46,7 +47,13 @@ public final class ModerationJoinListener implements Listener {
         // FreezeGuardListener's hot-path checks never need to query the
         // database themselves - see that class's javadoc. Also how a freeze
         // follows a player who switches servers in network mode.
-        punishmentService.activeFreeze(event.getUniqueId()).join().ifPresent(freeze ->
-                freezeRuntimeState.freeze(event.getUniqueId(), freeze.actorName(), freeze.createdAt()));
+        freezeRuntimeState.login(event.getUniqueId(), punishmentService.activeFreeze(event.getUniqueId()).join()
+                .map(freeze -> new FreezeRuntimeState.Freeze(freeze.actorName(), freeze.createdAt()))
+                .orElse(null));
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onJoin(PlayerJoinEvent event) {
+        freezeRuntimeState.joined(event.getPlayer().getUniqueId());
     }
 }

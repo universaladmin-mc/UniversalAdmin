@@ -43,6 +43,10 @@ public final class ModerationSettings {
     public static final SettingKey<Boolean> VANISH_FAKE_LEAVE_ON_VANISH = SettingKey.of("moderation", "moderation.vanish.fake-leave-on-vanish");
     public static final SettingKey<Boolean> VANISH_FAKE_JOIN_ON_UNVANISH = SettingKey.of("moderation", "moderation.vanish.fake-join-on-unvanish");
 
+    /** Commands that say something to others - a mute that covers the chat blocks them; see {@link MuteGuardListener}. */
+    public static final SettingKey<List<String>> MUTE_BLOCKED_COMMANDS = SettingKey.of("moderation", "moderation.mute.blocked-commands");
+    public static final SettingKey<Boolean> MUTE_BLOCK_WRITING = SettingKey.of("moderation", "moderation.mute.block-writing");
+
     public static final SettingKey<Boolean> FREEZE_BLOCK_MOVEMENT = SettingKey.of("moderation", "moderation.freeze.block-movement");
     public static final SettingKey<Boolean> FREEZE_BLOCK_TELEPORT = SettingKey.of("moderation", "moderation.freeze.block-teleport");
     public static final SettingKey<Boolean> FREEZE_BLOCK_INTERACTION = SettingKey.of("moderation", "moderation.freeze.block-interaction");
@@ -106,10 +110,16 @@ public final class ModerationSettings {
         registry.register(bool(VANISH_FAKE_LEAVE_ON_VANISH, false, "Broadcast a fake leave message (to non-bypass players) when a player vanishes."));
         registry.register(bool(VANISH_FAKE_JOIN_ON_UNVANISH, false, "Broadcast a fake join message (to non-bypass players) when a player unvanishes."));
 
-        registry.register(bool(FREEZE_BLOCK_MOVEMENT, true, "Block movement for a frozen player."));
+        registry.register(SettingDefinition.builder(MUTE_BLOCKED_COMMANDS, SettingTypes.STRING_LIST,
+                        List.of("me", "say", "msg", "tell", "w", "whisper", "m", "pm", "dm", "r", "reply", "mail", "teammsg", "tm"))
+                .description("Commands a muted player cannot use, because others read them (without the slash; aliases count too). Empty: a mute only blocks the chat.")
+                .build());
+        registry.register(bool(MUTE_BLOCK_WRITING, true, "Keep a muted player from writing on signs, in books and on items (anvil)."));
+
+        registry.register(bool(FREEZE_BLOCK_MOVEMENT, true, "Block movement for a frozen player, also on a horse or in a boat."));
         registry.register(bool(FREEZE_BLOCK_TELEPORT, true, "Block teleportation for a frozen player."));
-        registry.register(bool(FREEZE_BLOCK_INTERACTION, true, "Block world interaction for a frozen player."));
-        registry.register(bool(FREEZE_BLOCK_INVENTORY, true, "Block inventory clicks for a frozen player."));
+        registry.register(bool(FREEZE_BLOCK_INTERACTION, true, "Block world interaction for a frozen player: blocks, entities, fighting."));
+        registry.register(bool(FREEZE_BLOCK_INVENTORY, true, "Block inventory clicks, dropping items and swapping hands for a frozen player."));
         registry.register(bool(FREEZE_BLOCK_COMMANDS, true, "Block command usage for a frozen player."));
         registry.register(bool(FREEZE_SHOW_TITLE, true, "Show a frozen player a title until they are unfrozen."));
         registry.register(bool(FREEZE_STAFF_MARKER, true, "Show staff a marker above a frozen player's head."));

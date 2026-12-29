@@ -66,6 +66,8 @@ final class NickListener implements Listener {
 
     @EventHandler
     public void onPreLogin(AsyncPlayerPreLoginEvent event) {
+        // Whatever an earlier login that never finished left behind.
+        state.takePending(event.getUniqueId());
         if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
             return;
         }
@@ -145,7 +147,7 @@ final class NickListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onQuit(PlayerQuitEvent event) {
-        state.takePending(event.getPlayer().getUniqueId());
+        // Not the pending nick: a second login throws the first session out while its own nick already waits.
         nicks.leave(event.getPlayer());
     }
 }

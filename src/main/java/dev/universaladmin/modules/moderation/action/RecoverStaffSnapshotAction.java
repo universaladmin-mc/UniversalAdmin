@@ -38,6 +38,7 @@ public final class RecoverStaffSnapshotAction implements Action<UUID, StaffModeS
             case RECOVERED -> ActionResult.success(outcome, MessageKey.of("moderation.result.staff-recovered"), PlayerNames.of(targetId));
             case NOT_ONLINE -> ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.offline"));
             case NO_SNAPSHOT -> ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.staffmode-no-snapshot"));
+            case BUSY -> ActionResult.failure(ActionResult.FailureReason.CONFLICT, MessageKey.of("moderation.action.staffmode-busy"));
         });
     }
 }

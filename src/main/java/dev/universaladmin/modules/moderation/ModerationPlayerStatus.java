@@ -85,14 +85,21 @@ public final class ModerationPlayerStatus implements PlayerStatus, Listener, Aud
     }
 
     private Optional<Mute> mute(UUID playerId, Predicate<MuteKind> covers) {
+        return inForce(playerId, covers).map(mute -> new Mute(mute.reason(), mute.expiresAt(), mute.muteKind()));
+    }
+
+    /** The punishment behind {@link #chatMute} - for {@link MuteGuardListener}, which must not ask the database on the main thread. */
+    Optional<Punishment> chatMutePunishment(UUID playerId) {
+        return inForce(playerId, MuteKind::coversChat);
+    }
+
+    private Optional<Punishment> inForce(UUID playerId, Predicate<MuteKind> covers) {
         Entry entry = entries.get(playerId);
         if (entry == null) {
             return Optional.empty();
         }
         Instant now = Instant.now();
-        List<Punishment> inForce = entry.mutes().stream().filter(mute -> mute.isActiveAt(now)).toList();
-        return PunishmentService.covering(inForce, covers)
-                .map(mute -> new Mute(mute.reason(), mute.expiresAt(), mute.muteKind()));
+        return PunishmentService.covering(entry.mutes().stream().filter(mute -> mute.isActiveAt(now)).toList(), covers);
     }
 
     @Override
