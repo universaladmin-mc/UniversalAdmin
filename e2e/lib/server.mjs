@@ -54,6 +54,8 @@ export class Server {
       // Anybody could join as an operator: not reachable from other machines.
       'server-ip': '127.0.0.1',
       'online-mode': false,
+      // On by default since Minecraft 26.4.
+      'white-list': false,
       'enforce-secure-profile': false,
       'level-type': 'minecraft:flat',
       'generate-structures': false,

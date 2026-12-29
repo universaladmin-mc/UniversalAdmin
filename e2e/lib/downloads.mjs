@@ -75,27 +75,49 @@ export async function release (version) {
 export async function translators (version) {
   const folder = join(CACHE, 'translators', version)
   mkdirSync(folder, { recursive: true })
+  const known = join(folder, 'builds.json')
+  let builds
+  try {
+    builds = matchingBuilds(version, await modrinth('viaversion', version), await modrinth('viabackwards', version))
+    writeFileSync(known, JSON.stringify(builds))
+  } catch (error) {
+    if (!existsSync(known)) throw error
+    builds = JSON.parse(readFileSync(known, 'utf8'))
+    console.log(`ViaVersion could not be looked up (${error.message}) - using the cached build.`)
+  }
   const jars = []
-  for (const project of ['viaversion', 'viabackwards']) {
-    const known = join(folder, `${project}.json`)
-    let build
-    try {
-      const query = new URLSearchParams({ loaders: '["paper"]', game_versions: `["${version}"]` })
-      const builds = await json(`${MODRINTH}/${project}/version?${query}`)
-      const newest = builds.find(candidate => candidate.version_type === 'release') ?? builds[0]
-      if (!newest) throw new Error(`${project} does not support Minecraft ${version} yet`)
-      const file = newest.files.find(candidate => candidate.primary) ?? newest.files[0]
-      build = { name: `${project}-${newest.version_number.replaceAll(/[^\w.+-]/g, '_')}.jar`, url: file.url, sha512: file.hashes.sha512 }
-    } catch (error) {
-      if (!existsSync(known)) throw error
-      build = JSON.parse(readFileSync(known, 'utf8'))
-    }
-    const jar = join(folder, build.name)
-    if (!existsSync(jar) || hash('sha512', readFileSync(jar)) !== build.sha512) await download(build.url, jar, build.sha512, 'sha512')
-    writeFileSync(known, JSON.stringify(build))
+  for (const { name, url, sha512 } of builds) {
+    const jar = join(folder, name)
+    if (!existsSync(jar) || hash('sha512', readFileSync(jar)) !== sha512) await download(url, jar, sha512, 'sha512')
     jars.push(jar)
   }
   return jars
+}
+
+/** The builds of a Modrinth project for a Minecraft version, newest first. */
+async function modrinth (project, version) {
+  const query = new URLSearchParams({ loaders: '["paper"]', game_versions: `["${version}"]` })
+  return (await json(`${MODRINTH}/${project}/version?${query}`)).map(build => {
+    const file = build.files.find(candidate => candidate.primary) ?? build.files[0]
+    return {
+      // "5.13.3-SNAPSHOT+1187" is a build of 5.13.3-SNAPSHOT.
+      of: build.version_number.split('+')[0],
+      released: build.version_type === 'release',
+      name: `${project}-${build.version_number.replaceAll(/[^\w.+-]/g, '_')}.jar`,
+      url: file.url,
+      sha512: file.hashes.sha512
+    }
+  })
+}
+
+/** One of each, of the same version - others do not work together. A release if both have one. */
+function matchingBuilds (version, viaVersion, viaBackwards) {
+  const pairs = viaVersion
+    .map(build => [build, viaBackwards.find(other => other.of === build.of)])
+    .filter(([, other]) => other)
+  const pair = pairs.find(([build, other]) => build.released && other.released) ?? pairs[0]
+  if (!pair) throw new Error(`ViaVersion and ViaBackwards do not support Minecraft ${version} yet`)
+  return pair
 }
 
 /** Compiles lib/helper-plugin against the server's own libraries. */

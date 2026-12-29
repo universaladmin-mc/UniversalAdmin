@@ -87,17 +87,26 @@ suite('worlds', ({ server, scenario }) => {
     await run('difficulty peaceful', t('worlds.result.difficulty-set', 'world', ANY))
     assert.match(await server.query('difficulty'), /Peaceful/)
     // The sky takes five seconds to change.
-    const thunders = async () => (await server.query('execute if predicate {condition:"minecraft:weather_check",thundering:true}')).includes('passed')
     await run('weather thunder', t('worlds.result.weather-set', 'world', ANY))
     await until(thunders, { message: 'the thunderstorm' })
     await run('weather clear', t('worlds.result.weather-set', 'world', ANY))
     await until(async () => !await thunders(), { message: 'the thunderstorm to end' })
   })
 
+  /** Asks the game itself, by whichever key this version has for the kind of a predicate. */
+  async function thunders () {
+    for (const kind of ['condition', 'type']) {
+      const answer = await server.query(`execute if predicate {${kind}:"minecraft:weather_check",thundering:true}`)
+      const result = /test (passed|failed)/i.exec(answer)?.[1]
+      if (result) return result.toLowerCase() === 'passed'
+    }
+    throw new Error('the game does not say whether it thunders')
+  }
+
   /** Asks the game itself, by whichever name this version knows the rule. */
   async function keepsInventory () {
     for (const name of ['keep_inventory', 'keepInventory']) {
-      const found = /(?:is currently set to|currently set to): (\w+)/.exec(await server.query(`gamerule ${name}`))
+      const found = /currently set to:? (\w+)/.exec(await server.query(`gamerule ${name}`))
       if (found) return found[1] === 'true'
     }
     throw new Error('the game knows no such rule')
