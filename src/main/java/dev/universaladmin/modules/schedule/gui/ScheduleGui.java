@@ -1,0 +1,111 @@
+package dev.universaladmin.modules.schedule.gui;
+
+import dev.universaladmin.action.ActionExecutor;
+import dev.universaladmin.action.ActionId;
+import dev.universaladmin.gui.GuiActions;
+import dev.universaladmin.gui.GuiFramework;
+import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.schedule.RestartScript;
+import dev.universaladmin.modules.schedule.RunOutcome;
+import dev.universaladmin.modules.schedule.SchedulePermissions;
+import dev.universaladmin.modules.schedule.ScheduleService;
+import dev.universaladmin.modules.schedule.ScheduleTexts;
+import dev.universaladmin.modules.schedule.TaskKind;
+import dev.universaladmin.modules.schedule.TaskRules;
+import dev.universaladmin.modules.schedule.TaskView;
+import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.scheduler.TaskScheduler;
+import dev.universaladmin.settings.SettingsService;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.entity.Player;
+
+/** What the pages of the Schedule module share: their dependencies, and a task in words. */
+public record ScheduleGui(
+        GuiFramework framework, MessageService messages, ScheduleService schedule, TaskRules rules, ScheduleTexts texts,
+        SettingsService settings, NetworkService network, ActionExecutor actions, TaskScheduler scheduler, RestartScript restartScript) {
+
+    public void openHome(Player viewer) {
+        new ScheduleHomePage(this).open(viewer);
+    }
+
+    public void openTask(Player viewer, long taskId) {
+        new TaskPage(this, taskId).open(viewer);
+    }
+
+    Component text(String key, Object... args) {
+        return ComponentMessages.render(messages.get(MessageKey.of(key), args));
+    }
+
+    /** Runs an action as {@code viewer}, tells them how it went and opens a page again. */
+    <I> void run(Player viewer, ActionId action, I input, Runnable afterwards) {
+        GuiActions.runAndReport(actions, scheduler, messages, viewer, action, input, MessageKey.of("command.done"), afterwards);
+    }
+
+    boolean mayManage(Player viewer) {
+        return viewer.hasPermission(SchedulePermissions.MANAGE.value());
+    }
+
+    boolean mayUse(Player viewer, TaskKind kind) {
+        return mayManage(viewer) && rules.mayUse(kind, node -> viewer.hasPermission(node.value()));
+    }
+
+    // --- A task in words --------------------------------------------------------------
+
+    /** When, next, last - the lines under a task in the list and on its page. */
+    List<Component> status(TaskView view) {
+        List<Component> lines = new ArrayList<>();
+        if (!view.task().enabled()) {
+            lines.add(text("schedule.gui.state-off"));
+        } else if (!view.here()) {
+            lines.add(text("schedule.gui.state-elsewhere", view.task().server()));
+        } else {
+            lines.add(next(view));
+        }
+        lines.add(last(view));
+        return lines;
+    }
+
+    Component next(TaskView view) {
+        Instant now = schedule.now();
+        if (view.countingDown()) {
+            return text("schedule.gui.counting-down", texts.duration(left(now, view.dueAt())));
+        }
+        if (view.next() == null) {
+            return text("schedule.gui.over");
+        }
+        return text(view.postponed() ? "schedule.gui.next-postponed" : "schedule.gui.next",
+                texts.duration(left(now, view.next())), texts.moment(view.next(), now, schedule.zone()));
+    }
+
+    Component last(TaskView view) {
+        RunOutcome outcome = view.state().outcome();
+        if (outcome == null) {
+            return text("schedule.gui.never-ran");
+        }
+        String key = "schedule.gui.last-" + outcome.status().id();
+        String result = result(outcome);
+        return view.state().lastRun() == null ? text(key + "-only", result)
+                : text(key, texts.moment(view.state().lastRun(), schedule.now(), schedule.zone()), result);
+    }
+
+    /** An outcome without colours: it may come from another module, and each status has one colour here. */
+    public String result(RunOutcome outcome) {
+        return plain(outcome.text(messages));
+    }
+
+    static String plain(String message) {
+        return PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(message));
+    }
+
+    private static Duration left(Instant now, Instant until) {
+        Duration left = Duration.between(now, until);
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+}

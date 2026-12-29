@@ -98,6 +98,7 @@ modules:
   chat: true
   nick: true
   server: true
+  schedule: true
   worlds: true
   whitelist: true
   performance: true
@@ -209,6 +210,18 @@ server:
     enabled: true
     # Seconds-left marks that get a warning broadcast.
     broadcast-steps: ["60", "30", "10", "5", "4", "3", "2", "1"]
+
+schedule:
+  # Time zone the times of the schedule are in, e.g. Europe/Berlin. Empty:
+  # the server's own. In a network, set the same one on every server.
+  time-zone: ""
+  # Allow scheduled tasks that run console commands. Whoever may create them
+  # (universaladmin.schedule.commands) can do everything the console can, so
+  # this can only be switched on here, not in the menu.
+  console-commands: false
+  # Record scheduled announcements in the audit log. Everything else the
+  # schedule does is always recorded.
+  audit-announcements: true
 
 whitelist:
   gui:

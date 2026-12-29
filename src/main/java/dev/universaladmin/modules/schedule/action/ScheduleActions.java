@@ -1,0 +1,288 @@
+package dev.universaladmin.modules.schedule.action;
+
+import dev.universaladmin.action.Action;
+import dev.universaladmin.action.ActionContext;
+import dev.universaladmin.action.ActionId;
+import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.action.ValidationError;
+import dev.universaladmin.localization.LocaleScope;
+import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.modules.schedule.RunOutcome;
+import dev.universaladmin.modules.schedule.SchedulePlan;
+import dev.universaladmin.modules.schedule.ScheduleService;
+import dev.universaladmin.modules.schedule.ScheduleTexts;
+import dev.universaladmin.modules.schedule.ScheduledTask;
+import dev.universaladmin.modules.schedule.TaskDraft;
+import dev.universaladmin.modules.schedule.TaskRules;
+import dev.universaladmin.modules.schedule.TaskView;
+import dev.universaladmin.scheduler.TaskScheduler;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/**
+ * Everything that happens to a task: creating, changing, running, skipping,
+ * deleting. {@link ScheduleService} belongs to the main thread, so each of
+ * them goes there first.
+ */
+public final class ScheduleActions {
+
+    public static final ActionId CREATE = ActionId.core("schedule.create");
+    public static final ActionId EDIT = ActionId.core("schedule.edit");
+    public static final ActionId DELETE = ActionId.core("schedule.delete");
+    public static final ActionId ENABLE = ActionId.core("schedule.enable");
+    public static final ActionId DISABLE = ActionId.core("schedule.disable");
+    public static final ActionId RUN = ActionId.core("schedule.run");
+    public static final ActionId SKIP = ActionId.core("schedule.skip");
+    public static final ActionId POSTPONE = ActionId.core("schedule.postpone");
+
+    /** @param name the task's name, for the audit log - it may be gone when the entry is written */
+    public record TaskInput(long id, String name) {
+
+        public static TaskInput of(ScheduledTask task) {
+            return new TaskInput(task.id(), task.name());
+        }
+    }
+
+    public record EditInput(long id, TaskDraft draft) {
+    }
+
+    /** @param remaining until the planned moment; {@code null} for a run by hand */
+    public record RunInput(long id, String name, Duration remaining) {
+
+        public static RunInput byHand(ScheduledTask task) {
+            return new RunInput(task.id(), task.name(), null);
+        }
+    }
+
+    public record PostponeInput(long id, String name, Duration by) {
+    }
+
+    private ScheduleActions() {
+    }
+
+    /** The shape all of them share: an id, and work on the main thread. */
+    private abstract static class ScheduleAction<I, R> implements Action<I, R> {
+
+        private final ActionId id;
+        private final TaskScheduler scheduler;
+        protected final ScheduleService schedule;
+
+        ScheduleAction(ActionId id, ScheduleService schedule, TaskScheduler scheduler) {
+            this.id = id;
+            this.schedule = schedule;
+            this.scheduler = scheduler;
+        }
+
+        @Override
+        public final ActionId id() {
+            return id;
+        }
+
+        @Override
+        public final CompletableFuture<ActionResult<R>> execute(ActionContext context, I input) {
+            return scheduler.supplyOnMainThread((Supplier<CompletableFuture<ActionResult<R>>>) () -> onMainThread(context, input))
+                    .thenCompose(Function.identity());
+        }
+
+        protected abstract CompletableFuture<ActionResult<R>> onMainThread(ActionContext context, I input);
+
+        protected final CompletableFuture<ActionResult<R>> unknown(long id) {
+            return CompletableFuture.completedFuture(ActionResult.failure(
+                    ActionResult.FailureReason.NOT_FOUND, MessageKey.of("schedule.error.unknown"), String.valueOf(id)));
+        }
+
+        protected final CompletableFuture<ActionResult<R>> refused(ValidationError error) {
+            return CompletableFuture.completedFuture(ActionResult.failure(
+                    error.reason(), error.messageKey(), error.messageArgs().toArray()));
+        }
+    }
+
+    /** Creating and editing: the same checks, and the plan in words in the answer. */
+    private abstract static class SaveAction<I> extends ScheduleAction<I, ScheduledTask> {
+
+        private final TaskRules rules;
+        private final ScheduleTexts texts;
+
+        SaveAction(ActionId id, ScheduleService schedule, TaskRules rules, ScheduleTexts texts, TaskScheduler scheduler) {
+            super(id, schedule, scheduler);
+            this.rules = rules;
+            this.texts = texts;
+        }
+
+        /** @param before the plan so far, or {@code null}: a one-time task that is over can still be renamed */
+        protected final Optional<ValidationError> check(ActionContext context, TaskDraft draft, long id, SchedulePlan before) {
+            return rules.checkUse(draft.action(), context.actor()::hasPermission)
+                    .or(() -> rules.checkAction(draft.name(), draft.action()))
+                    .or(() -> draft.plan() instanceof SchedulePlan.Once && draft.plan().equals(before) ? Optional.empty()
+                            : rules.checkPlan(draft.plan(), draft.action(), schedule.now(), schedule.zone()))
+                    .or(() -> !schedule.nameTaken(draft.name(), id) ? Optional.empty() : Optional.of(ValidationError.of(
+                            ActionResult.FailureReason.CONFLICT, MessageKey.of("schedule.error.name-taken"), draft.name())));
+        }
+
+        protected final CompletableFuture<ActionResult<ScheduledTask>> saved(CompletableFuture<ScheduledTask> saving, String key) {
+            // The database answers on its own thread, which does not know who asked in which language.
+            String locale = LocaleScope.current();
+            return saving.thenApply(task -> ActionResult.success(task, MessageKey.of(key), task.name(),
+                    LocaleScope.call(locale, () -> texts.plan(task.plan()))));
+        }
+    }
+
+    public static final class Create extends SaveAction<TaskDraft> {
+
+        public Create(ScheduleService schedule, TaskRules rules, ScheduleTexts texts, TaskScheduler scheduler) {
+            super(CREATE, schedule, rules, texts, scheduler);
+        }
+
+        @Override
+        protected CompletableFuture<ActionResult<ScheduledTask>> onMainThread(ActionContext context, TaskDraft draft) {
+            return check(context, draft, 0, null).map(this::refused)
+                    .orElseGet(() -> saved(schedule.create(draft, context.actor().displayName()), "schedule.done.created"));
+        }
+    }
+
+    public static final class Edit extends SaveAction<EditInput> {
+
+        public Edit(ScheduleService schedule, TaskRules rules, ScheduleTexts texts, TaskScheduler scheduler) {
+            super(EDIT, schedule, rules, texts, scheduler);
+        }
+
+        @Override
+        protected CompletableFuture<ActionResult<ScheduledTask>> onMainThread(ActionContext context, EditInput input) {
+            Optional<TaskView> found = schedule.task(input.id());
+            if (found.isEmpty()) {
+                return unknown(input.id());
+            }
+            return check(context, input.draft(), input.id(), found.get().task().plan()).map(this::refused)
+                    .orElseGet(() -> saved(schedule.edit(input.id(), input.draft()), "schedule.done.edited"));
+        }
+    }
+
+    public static final class Delete extends ScheduleAction<TaskInput, Void> {
+
+        public Delete(ScheduleService schedule, TaskScheduler scheduler) {
+            super(DELETE, schedule, scheduler);
+        }
+
+        @Override
+        protected CompletableFuture<ActionResult<Void>> onMainThread(ActionContext context, TaskInput input) {
+            Optional<TaskView> task = schedule.task(input.id());
+            if (task.isEmpty()) {
+                return unknown(input.id());
+            }
+            return schedule.delete(input.id()).thenApply(done -> ActionResult.success(
+                    null, MessageKey.of("schedule.done.deleted"), task.get().task().name()));
+        }
+    }
+
+    /** Switches a task on or off - registered once for each, so the audit log and permissions can tell them apart. */
+    public static final class Toggle extends ScheduleAction<TaskInput, ScheduledTask> {
+
+        private final boolean on;
+        private final TaskRules rules;
+
+        public Toggle(boolean on, ScheduleService schedule, TaskRules rules, TaskScheduler scheduler) {
+            super(on ? ENABLE : DISABLE, schedule, scheduler);
+            this.on = on;
+            this.rules = rules;
+        }
+
+        @Override
+        protected CompletableFuture<ActionResult<ScheduledTask>> onMainThread(ActionContext context, TaskInput input) {
+            Optional<TaskView> found = schedule.task(input.id());
+            if (found.isEmpty()) {
+                return unknown(input.id());
+            }
+            // Switching off is always possible; switching on is as much as creating it.
+            Optional<ValidationError> refusal = !on ? Optional.empty()
+                    : rules.checkUse(found.get().task().action(), context.actor()::hasPermission);
+            if (refusal.isPresent()) {
+                return refused(refusal.get());
+            }
+            return schedule.setEnabled(input.id(), on).thenApply(task -> ActionResult.success(
+                    task, MessageKey.of(on ? "schedule.done.enabled" : "schedule.done.disabled"), task.name()));
+        }
+    }
+
+    /** One run - planned ones as the plugin itself, others as whoever pressed "run now". */
+    public static final class Run extends ScheduleAction<RunInput, RunOutcome> {
+
+        private final TaskRules rules;
+
+        public Run(ScheduleService schedule, TaskRules rules, TaskScheduler scheduler) {
+            super(RUN, schedule, scheduler);
+            this.rules = rules;
+        }
+
+        @Override
+        protected CompletableFuture<ActionResult<RunOutcome>> onMainThread(ActionContext context, RunInput input) {
+            Optional<TaskView> found = schedule.task(input.id());
+            if (found.isEmpty()) {
+                return unknown(input.id());
+            }
+            if (input.remaining() == null) {
+                Optional<ValidationError> refusal = !found.get().here()
+                        ? Optional.of(ValidationError.of(ActionResult.FailureReason.CONFLICT,
+                                MessageKey.of("schedule.error.other-server"), found.get().task().server()))
+                        : rules.checkUse(found.get().task().action(), context.actor()::hasPermission);
+                if (refusal.isPresent()) {
+                    return refused(refusal.get());
+                }
+            }
+            return schedule.run(input.id(), input.remaining()).thenApply(outcome -> outcome.status() == RunOutcome.Status.FAILED
+                    ? ActionResult.failure(ActionResult.FailureReason.CONFLICT, outcome.messageKey(), outcome.messageArgs())
+                    : ActionResult.success(outcome, outcome.messageKey(), outcome.messageArgs()));
+        }
+    }
+
+    public static final class Skip extends ScheduleAction<TaskInput, Instant> {
+
+        private final ScheduleTexts texts;
+
+        public Skip(ScheduleService schedule, ScheduleTexts texts, TaskScheduler scheduler) {
+            super(SKIP, schedule, scheduler);
+            this.texts = texts;
+        }
+
+        @Override
+        protected CompletableFuture<ActionResult<Instant>> onMainThread(ActionContext context, TaskInput input) {
+            Optional<TaskView> task = schedule.task(input.id());
+            if (task.isEmpty()) {
+                return unknown(input.id());
+            }
+            return CompletableFuture.completedFuture(schedule.skip(input.id(), context.actor().displayName())
+                    .map(left -> ActionResult.success(left, MessageKey.of("schedule.done.skipped"), task.get().task().name(),
+                            texts.moment(left, schedule.now(), schedule.zone())))
+                    .orElseGet(() -> nothingPlanned(task.get())));
+        }
+    }
+
+    public static final class Postpone extends ScheduleAction<PostponeInput, Instant> {
+
+        private final ScheduleTexts texts;
+
+        public Postpone(ScheduleService schedule, ScheduleTexts texts, TaskScheduler scheduler) {
+            super(POSTPONE, schedule, scheduler);
+            this.texts = texts;
+        }
+
+        @Override
+        protected CompletableFuture<ActionResult<Instant>> onMainThread(ActionContext context, PostponeInput input) {
+            Optional<TaskView> task = schedule.task(input.id());
+            if (task.isEmpty()) {
+                return unknown(input.id());
+            }
+            return CompletableFuture.completedFuture(schedule.postpone(input.id(), input.by(), context.actor().displayName())
+                    .map(until -> ActionResult.success(until, MessageKey.of("schedule.done.postponed"), task.get().task().name(),
+                            texts.moment(until, schedule.now(), schedule.zone())))
+                    .orElseGet(() -> nothingPlanned(task.get())));
+        }
+    }
+
+    private static <R> ActionResult<R> nothingPlanned(TaskView task) {
+        return ActionResult.failure(ActionResult.FailureReason.CONFLICT, MessageKey.of("schedule.error.nothing-planned"), task.task().name());
+    }
+}
