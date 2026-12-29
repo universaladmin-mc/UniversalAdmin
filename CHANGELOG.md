@@ -7,7 +7,7 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
-## [2.5.0] - 2026-12-29
+## [2.5.0] - 2026-12-30
 
 There is a doctor in the house, and every menu says what it does.
 
