@@ -30,6 +30,22 @@ There is a doctor in the house.
   have it on a new server. **After an update they do not** until you set
   `ranks.rights-version: "2.5"` in `config.yml` and restart; `/admin ranks`
   reminds you. See [Give more, or less](docs/user/team.md#give-more-or-less).
+- **Warnings wait for players who are offline**: they read them a moment after
+  they are back and play, once, on whichever server of the network they join.
+  This applies to warnings given after the update. `notices.wait-for` (90 days)
+  sets how long they wait, `0s` switches it off. See
+  [Warnings for somebody who is offline](docs/user/modules/moderation.md#warnings-for-somebody-who-is-offline).
+- What came of a report waits for a reporter who was offline, too.
+- Staff see on the page of a warning and in `/history` whether the player has
+  seen or confirmed it.
+- **Everybody on the staff chooses which alerts they get**: `/admin alerts`, for
+  example reports, punishments, performance, updates or scheduled tasks.
+  Everything stays on until you switch it off. See
+  [Alerts for staff](docs/user/alerts.md).
+
+### Changed
+
+- A performance alert that nobody receives is written to the console.
 
 ### Fixed
 
@@ -46,6 +62,10 @@ There is a doctor in the house.
 - `ModuleContext#registerHealthCheck`: your extension adds its own line to
   `/admin doctor`, see
   [Writing an extension](docs/extensions/getting-started.md#8-example-a-line-in-admin-doctor).
+- `ModuleContext#registerAlert`: what your extension tells staff gets a switch in
+  `/admin alerts`, see
+  [the example](docs/extensions/getting-started.md#9-example-an-alert-with-a-switch).
+  `UniversalAdmin#alerts` (`StaffAlerts`) answers who gets which alert.
 - `SettingsService#waitingForRestart`: the settings that were changed but only
   apply after a restart.
 
