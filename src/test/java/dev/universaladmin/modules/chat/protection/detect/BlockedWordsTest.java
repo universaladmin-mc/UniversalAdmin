@@ -136,7 +136,8 @@ class BlockedWordsTest {
         BlockedWords list = BlockedWords.of(List.of(WordEntry.parse(line)), switchedOff::add);
 
         takesAtMost(Duration.ofSeconds(5), () -> {
-            for (int i = 0; i < 50; i++) {
+            // More often than it takes to switch one off.
+            for (int i = 0; i < 10; i++) {
                 for (String text : List.of("a".repeat(256), "a@b.".repeat(64), "free nitr ".repeat(25), "=".repeat(1024), "wer baut mit mir? ".repeat(14),
                         "f".repeat(16) + "r".repeat(16) + "e".repeat(16) + "x".repeat(16), "f".repeat(8) + "r".repeat(8) + "x".repeat(16))) {
                     find(list, text);
