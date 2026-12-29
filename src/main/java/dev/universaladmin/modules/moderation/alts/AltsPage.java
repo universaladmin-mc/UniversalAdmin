@@ -75,7 +75,7 @@ public final class AltsPage extends AbstractListGuiPage<AltMatch> {
         }
         Component name = Component.text(alt.name(), alt.banned() ? NamedTextColor.RED : NamedTextColor.GOLD);
         return alt.banned()
-                ? GuiItem.of(Material.BARRIER, name, lore)
+                ? GuiItem.of(Material.MACE, name, lore)
                 : GuiItem.playerHead(Bukkit.getOfflinePlayer(alt.playerId()), name, lore);
     }
 

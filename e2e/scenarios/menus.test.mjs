@@ -263,6 +263,12 @@ suite('menus', ({ server, scenario }) => {
     const silent = () => admin.menu.items.filter(({ slot, name, lore, type }) =>
       slot !== 4 && name && lore.length === 0 && !type.endsWith('_stained_glass_pane') && !everywhere.some(text => equals(text, name)))
     assert.deepEqual(silent().map(item => item.name), [])
+
+    // Two buttons with one picture are told apart by reading only. Heads differ by whose they are.
+    const pictures = admin.menu.items.filter(({ name, type }) => name && type !== 'player_head' && !type.endsWith('_stained_glass_pane'))
+      .map(({ type }) => type)
+    assert.deepEqual(pictures.filter((type, index) => pictures.indexOf(type) !== index), [])
+
     await admin.menu.open(t('players.gui.profile.actions'), t('players.gui.actions.title', 'ToldGuest'))
     assert.deepEqual(silent().map(item => item.name), [])
   })

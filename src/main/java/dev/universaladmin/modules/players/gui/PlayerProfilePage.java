@@ -285,7 +285,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
             lines.add(line("players.gui.field.session-duration", Durations.left(messages, snapshot.sessionDuration())));
         }
         String played = snapshot.totalPlaytime() == null ? "-" : Durations.left(messages, snapshot.totalPlaytime());
-        return GuiItem.of(Material.CLOCK, text(ctx.network().enabled() ? "players.gui.profile.info.played-here" : "players.gui.profile.info.played", played), lines);
+        return GuiItem.of(Material.CANDLE, text(ctx.network().enabled() ? "players.gui.profile.info.played-here" : "players.gui.profile.info.played", played), lines);
     }
 
     private String date(Instant instant) {
@@ -318,7 +318,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         Component name = snapshot.health() == null ? text("players.gui.profile.info.condition-unknown")
                 : text("players.gui.profile.info.condition", "%.0f / %.0f".formatted(Math.ceil(snapshot.health()),
                         snapshot.maxHealth() == null ? 20.0 : snapshot.maxHealth()));
-        return GuiItem.of(Material.GOLDEN_APPLE, name, lines);
+        return GuiItem.of(Material.GLISTERING_MELON_SLICE, name, lines);
     }
 
     /** "Speed 2 (1:30)" with the effect's name in the reader's language. */

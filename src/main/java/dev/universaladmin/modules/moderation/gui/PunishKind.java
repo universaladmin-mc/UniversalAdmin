@@ -20,7 +20,8 @@ enum PunishKind {
     MUTE(Material.NOTE_BLOCK, ModerationPermissions.TEMPMUTE, ModerationActionIds.TEMP_MUTE, ModerationPermissions.MUTE, ModerationActionIds.MUTE),
     KICK(Material.LEATHER_BOOTS, null, null, ModerationPermissions.KICK, ModerationActionIds.KICK),
     FREEZE(Material.PACKED_ICE, null, null, ModerationPermissions.FREEZE, ModerationActionIds.FREEZE),
-    BAN(Material.BARRIER, ModerationPermissions.TEMPBAN, ModerationActionIds.TEMP_BAN, ModerationPermissions.BAN, ModerationActionIds.BAN),
+    /** The ban hammer. Not a barrier: that is "close" on every page. */
+    BAN(Material.MACE, ModerationPermissions.TEMPBAN, ModerationActionIds.TEMP_BAN, ModerationPermissions.BAN, ModerationActionIds.BAN),
     IP_BAN(Material.REDSTONE_BLOCK, ModerationPermissions.IPBAN, ModerationActionIds.IP_BAN, ModerationPermissions.IPBAN, ModerationActionIds.IP_BAN);
 
     private final Material material;
