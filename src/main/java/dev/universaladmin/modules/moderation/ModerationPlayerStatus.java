@@ -39,17 +39,19 @@ public final class ModerationPlayerStatus implements PlayerStatus, Listener, Aud
     private final FreezeRuntimeState freeze;
     private final GodmodeState godmode;
     private final StaffToolItems tools;
+    private final StaffModeService staffModeService;
     private final Set<UUID> online = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Entry> entries = new ConcurrentHashMap<>();
 
     public ModerationPlayerStatus(PunishmentService punishments, VanishRuntimeState vanish, StaffModeState staffMode,
-            FreezeRuntimeState freeze, GodmodeState godmode, StaffToolItems tools) {
+            FreezeRuntimeState freeze, GodmodeState godmode, StaffToolItems tools, StaffModeService staffModeService) {
         this.punishments = punishments;
         this.vanish = vanish;
         this.staffMode = staffMode;
         this.freeze = freeze;
         this.godmode = godmode;
         this.tools = tools;
+        this.staffModeService = staffModeService;
     }
 
     @Override
@@ -64,7 +66,8 @@ public final class ModerationPlayerStatus implements PlayerStatus, Listener, Aud
 
     @Override
     public boolean ownInventory(Player player) {
-        return !staffMode(player.getUniqueId()) && !tools.carriedBy(player);
+        UUID id = player.getUniqueId();
+        return !staffMode(id) && !staffModeService.isRecovering(id) && !tools.carriedBy(player);
     }
 
     @Override
@@ -93,14 +96,21 @@ public final class ModerationPlayerStatus implements PlayerStatus, Listener, Aud
     }
 
     private Optional<Mute> mute(UUID playerId, Predicate<MuteKind> covers) {
+        return inForce(playerId, covers).map(mute -> new Mute(mute.reason(), mute.expiresAt(), mute.muteKind()));
+    }
+
+    /** The punishment behind {@link #chatMute} - for {@link MuteGuardListener}, which must not ask the database on the main thread. */
+    Optional<Punishment> chatMutePunishment(UUID playerId) {
+        return inForce(playerId, MuteKind::coversChat);
+    }
+
+    private Optional<Punishment> inForce(UUID playerId, Predicate<MuteKind> covers) {
         Entry entry = entries.get(playerId);
         if (entry == null) {
             return Optional.empty();
         }
         Instant now = Instant.now();
-        List<Punishment> inForce = entry.mutes().stream().filter(mute -> mute.isActiveAt(now)).toList();
-        return PunishmentService.covering(inForce, covers)
-                .map(mute -> new Mute(mute.reason(), mute.expiresAt(), mute.muteKind()));
+        return PunishmentService.covering(entry.mutes().stream().filter(mute -> mute.isActiveAt(now)).toList(), covers);
     }
 
     @Override

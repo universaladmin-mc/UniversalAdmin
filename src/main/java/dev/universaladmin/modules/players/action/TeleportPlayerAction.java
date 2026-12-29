@@ -20,6 +20,9 @@ import org.bukkit.entity.Player;
  * fails {@code VALIDATION}/{@code NOT_FOUND} instead of throwing for every
  * "missing" case (offline target/reference, no respawn location, unknown
  * world).
+ *
+ * <p>The player leaves what they ride and drops who rides them - Paper
+ * refuses to teleport a player with passengers.
  */
 public final class TeleportPlayerAction implements Action<TeleportInput, Void> {
 
@@ -81,7 +84,8 @@ public final class TeleportPlayerAction implements Action<TeleportInput, Void> {
                             ActionResult.FailureReason.VALIDATION, MessageKey.of("players.action.unknown-world"), input.worldName()));
                     return;
                 }
-                teleport(target, new Location(world, input.x(), input.y(), input.z()), future,
+                Location facing = target.getLocation();
+                teleport(target, new Location(world, input.x(), input.y(), input.z(), facing.getYaw(), facing.getPitch()), future,
                         "players.result.teleport.coordinates", target.getName());
             }
         }
@@ -104,9 +108,30 @@ public final class TeleportPlayerAction implements Action<TeleportInput, Void> {
         Object[] args = new Object[names.length + 1];
         System.arraycopy(names, 0, args, 0, names.length);
         args[names.length] = PlayerResults.location(destination);
-        player.teleportAsync(destination).thenAccept(success -> future.complete(Boolean.TRUE.equals(success)
-                ? ActionResult.success(null, MessageKey.of(messageKey), args)
-                : ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, "Teleport did not complete")));
+        if (player.isDead()) {
+            future.complete(ActionResult.failure(
+                    ActionResult.FailureReason.CONFLICT, MessageKey.of("players.action.dead"), player.getName()));
+            return;
+        }
+        CompletableFuture<Boolean> teleport;
+        try {
+            player.eject();
+            teleport = player.teleportAsync(destination);
+        } catch (RuntimeException e) {
+            future.completeExceptionally(e);
+            return;
+        }
+        teleport.whenComplete((success, error) -> {
+            if (error != null) {
+                // Without this the future never completes and nobody hears about it.
+                future.completeExceptionally(error);
+            } else if (Boolean.TRUE.equals(success)) {
+                future.complete(ActionResult.success(null, MessageKey.of(messageKey), args));
+            } else {
+                future.complete(ActionResult.failure(
+                        ActionResult.FailureReason.CONFLICT, MessageKey.of("players.action.teleport-refused"), player.getName()));
+            }
+        });
     }
 
     private ActionResult<Void> offline() {

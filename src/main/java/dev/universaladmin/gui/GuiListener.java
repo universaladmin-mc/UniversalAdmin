@@ -1,10 +1,14 @@
 package dev.universaladmin.gui;
 
 import dev.universaladmin.localization.LocaleScope;
+import java.util.Collection;
+import java.util.List;
 import java.util.function.Function;
+import java.util.logging.Level;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -47,15 +51,16 @@ public final class GuiListener implements Listener {
         if (view == null) {
             return;
         }
-        boolean clickedButtonSlot = event.getClickedInventory() != null
+        boolean clickedLockedSlot = event.getClickedInventory() != null
                 && event.getClickedInventory().equals(event.getView().getTopInventory())
-                && view.buttonAt(event.getSlot()).isPresent();
+                && view.isLocked(event.getSlot());
         // Plain admin GUI by default: nothing can be taken out, dropped, or
         // shifted in from the player's own inventory - see GuiView#editable.
         // A registered GuiButton's slot (chrome, or a page's own locked
-        // filler) stays protected even in an editable view: editable() only
-        // ever promised freedom for the *non-button* slots, see its javadoc.
-        boolean allowed = view.editable() && !clickedButtonSlot;
+        // filler) and the frame stay protected even in an editable view:
+        // editable() only ever promised freedom for the slots in between, see
+        // its javadoc.
+        boolean allowed = view.editable() && !clickedLockedSlot;
         if (!allowed) {
             event.setCancelled(true);
         } else {
@@ -69,10 +74,18 @@ public final class GuiListener implements Listener {
         if (!(event.getWhoClicked() instanceof Player player)) {
             return;
         }
-        view.buttonAt(event.getSlot())
-                .filter(button -> view.acceptButtonClick(System.nanoTime()))
-                .ifPresent(button -> LocaleScope.run(localeOf.apply(player), () -> button.handle(new GuiClickContext(
-                        player, GuiClickType.from(event.getClick()), sessions.sessionFor(player.getUniqueId()), view))));
+        if (event.getClick() == ClickType.DOUBLE_CLICK) {
+            // Sent in addition to the two clicks it consists of - a button
+            // would run a third time.
+            return;
+        }
+        view.buttonAt(event.getSlot()).ifPresent(button -> {
+            GuiSession session = sessions.sessionFor(player.getUniqueId());
+            if (session.acceptButtonClick(System.nanoTime())) {
+                LocaleScope.run(localeOf.apply(player), () -> button.handle(
+                        new GuiClickContext(player, GuiClickType.from(event.getClick()), session, view)));
+            }
+        });
     }
 
     @EventHandler
@@ -82,9 +95,9 @@ public final class GuiListener implements Listener {
             return;
         }
         int topSize = event.getView().getTopInventory().getSize();
-        boolean touchesButtonSlot = event.getRawSlots().stream()
-                .anyMatch(rawSlot -> rawSlot < topSize && view.buttonAt(rawSlot).isPresent());
-        boolean allowed = view.editable() && !touchesButtonSlot;
+        boolean touchesLockedSlot = event.getRawSlots().stream()
+                .anyMatch(rawSlot -> rawSlot < topSize && view.isLocked(rawSlot));
+        boolean allowed = view.editable() && !touchesLockedSlot;
         if (!allowed) {
             event.setCancelled(true);
         } else {
@@ -114,13 +127,40 @@ public final class GuiListener implements Listener {
         if (view == null) {
             return;
         }
+        view.handleClose();
         if (event.getReason() == InventoryCloseEvent.Reason.OPEN_NEW) {
-            // We closed this inventory ourselves to open the next page -
-            // the session (navigation history, attributes) must survive.
+            // Usually our own next page - the session (navigation history,
+            // attributes) must survive that. If it was somebody else's
+            // inventory instead, the menu is closed after all.
+            plugin.getServer().getScheduler().runTask(plugin, () -> {
+                Player player = plugin.getServer().getPlayer(view.viewerId());
+                if (player == null || GuiView.of(player.getOpenInventory().getTopInventory()).isEmpty()) {
+                    sessions.remove(view.viewerId());
+                }
+            });
             return;
         }
-        view.handleClose();
         sessions.remove(view.viewerId());
+    }
+
+    /**
+     * Closes every open menu - when the plugin is disabled (a plugin manager,
+     * {@code /reload}). Nothing cancels clicks from then on, so an open menu
+     * would be a chest full of items to take. The server does not call a
+     * disabled plugin's listeners any more, so {@link #onClose} is not enough.
+     */
+    public void closeAll(Collection<? extends Player> players) {
+        for (Player player : List.copyOf(players)) {
+            GuiView.of(player.getOpenInventory().getTopInventory()).ifPresent(view -> {
+                try {
+                    view.handleClose();
+                } catch (RuntimeException e) {
+                    plugin.getLogger().log(Level.WARNING, "Closing the menu " + view.pageId() + " failed", e);
+                }
+                player.closeInventory();
+                sessions.remove(view.viewerId());
+            });
+        }
     }
 
     @EventHandler

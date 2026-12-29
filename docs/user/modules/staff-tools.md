@@ -41,16 +41,21 @@ What it does, per toggle:
   standalone No-Collision toggle and Staff Mode's auto-no-collision - see
   "No-Collision" below for how those combine).
 - **Mob targeting** - `EntityTargetLivingEntityEvent` is cancelled when the
-  target is a vanished player.
+  target is a vanished player, and mobs already chasing you give up when you
+  vanish.
 - **Item pickup** - optional (`moderation.vanish.block-item-pickup`,
-  default on): `EntityPickupItemEvent` cancelled for a vanished player.
+  default on): a vanished player picks up neither items nor arrows and
+  tridents that stick in the ground.
+- **Death and advancement messages** - never announced for a vanished
+  player.
 - **Join/quit messages** - optional (`moderation.vanish.hide-join-message`/
   `hide-quit-message`, both default on): nulled via `PlayerJoinEvent#joinMessage(null)`/
   `PlayerQuitEvent#quitMessage(null)` for the real connect/disconnect of a
   persistently-vanished player.
 - **Reconnect restore** - optional (`moderation.vanish.restore-on-reconnect`,
   default on): if you disconnect while vanished, reconnecting re-applies it
-  automatically.
+  automatically - as long as you still hold
+  `universaladmin.moderation.vanish`.
 - **GUI status** - the Moderation home page's Vanish button shows the
   current ON/OFF state.
 
@@ -91,6 +96,13 @@ None of this is a bug in this implementation - it's the actual boundary of
 what a plugin can influence without packet interception, which docs/development/architecture-rules.md
 rules out for this project.
 
+## Losing the permission
+
+Vanish, godmode and staff mode end within two seconds for a player who no
+longer has the permission for them (`universaladmin.moderation.vanish`,
+`.godmode`, `.staffmode`) - after a rank change or `/deop`, for example. They
+are told, and whoever was in staff mode gets their inventory back.
+
 ## Freeze
 
 `universaladmin.moderation.freeze`/`.unfreeze`. A punishment (see
@@ -108,11 +120,11 @@ Five independently configurable blocks, all default **on**:
 
 | Setting | Blocks |
 |---|---|
-| `moderation.freeze.block-movement` | Position changes (`PlayerMoveEvent`, only when position actually changed - looking around is still allowed) |
-| `moderation.freeze.block-teleport` | `PlayerTeleportEvent` |
-| `moderation.freeze.block-interaction` | `PlayerInteractEvent` |
-| `moderation.freeze.block-inventory` | `InventoryClickEvent` in vanilla inventories - clicks inside a UniversalAdmin GUI page are never blocked, so a frozen staff member isn't locked out of the plugin's own menus |
-| `moderation.freeze.block-commands` | `PlayerCommandPreprocessEvent` |
+| `moderation.freeze.block-movement` | Moving (looking around is still allowed) and getting on a vehicle or an animal; whoever rides when they are frozen is taken off |
+| `moderation.freeze.block-teleport` | Teleports and portals |
+| `moderation.freeze.block-interaction` | Using blocks, items, entities and armor stands, and attacking - for frozen staff also the staff mode tools |
+| `moderation.freeze.block-inventory` | Clicks and drags in vanilla inventories, dropping items and swapping hands - clicks inside a UniversalAdmin GUI page are never blocked, so a frozen staff member isn't locked out of the plugin's own menus |
+| `moderation.freeze.block-commands` | Every command |
 
 **What a freeze looks like.** The frozen player sees a title ("Frozen -
 stay where you are") until they are unfrozen
@@ -157,7 +169,7 @@ or a hit as invulnerable.
 `LivingEntity#setCollidable(boolean)`. Composed from three independent
 inputs (manual toggle, Vanish, Staff Mode's optional auto-no-collision) so
 turning any one off doesn't clobber the others - see `CollisionState#refresh`.
-Not persisted, same reasoning as Godmode.
+Not persisted: it ends when you leave.
 
 ## Staff Mode
 
@@ -184,7 +196,12 @@ Moderation home page, label changes based on current state).
 ### Exiting
 
 Restores the snapshot exactly (inventory, gamemode, XP, level, flight),
-reverses the auto-toggles, and deletes the snapshot row.
+reverses the auto-toggles, and deletes the snapshot row. Vanish and godmode
+you had switched on yourself before entering stay on.
+
+**Leaving the server ends staff mode, too**: your own inventory is back
+before Minecraft saves it, so what is stored is never the tools. The same
+happens when the server stops.
 
 ### Crash safety and recovery
 
@@ -199,10 +216,21 @@ database, and **recovery runs automatically at your next login** - your
 real inventory is restored before you can do anything with the leftover
 staff kit, and you're notified in chat.
 
+The database takes a moment, and you keep playing meanwhile. If your
+inventory changed while it was being stored, it is stored again; only an
+inventory that still matches is taken from you. Whatever changes too fast
+is refused with "try again" rather than lost or doubled. Leaving during the
+switch cancels it.
+
 If a snapshot already exists for you (entering while one is somehow still
 pending - a bug, a race, whatever), entering again is **refused**
 (`CONFLICT`), never silently overwritten - the existing snapshot could be
-your real, unrecovered inventory.
+your real, unrecovered inventory. A snapshot is given back once: the player's
+own data remembers which one it was (`universaladmin:staff-snapshot-returned`),
+so one that could not be deleted is not handed out a second time.
+
+**In a network** each server keeps its own snapshots. An inventory left on
+one server by a crash waits there and is not handed out on another.
 
 `universaladmin.moderation.staffmode.recover` lets an admin trigger
 recovery manually: `/admin staff recover` (self) or `/admin staff recover <player>`
@@ -235,9 +263,15 @@ firing, so a click never dispatches twice.
 | Teleport to Player | Aim at a player, right-click | Teleports you to that player, through the Players module's audited teleport action (needs `universaladmin.players.teleport`) |
 | Exit Staff Mode | Right-click air | Runs Exit Staff Mode |
 
+A tool is a shortcut, not a permission: each one needs the same node as the
+button in the menu, and says so if you lack it. The teleport picker leaves
+out players who are hidden from you.
+
 While Staff Mode is active (regardless of which tool is held, or none):
-item pickup and block breaking are unconditionally cancelled, and you are
-invulnerable.
+picking up items, arrows and experience and breaking blocks are
+unconditionally cancelled, and you are invulnerable. `/kill` and the void
+still work; you then keep the tools and your level, nothing drops, and
+flight and protection are back after the respawn.
 
 ### Live target display
 
@@ -297,7 +331,7 @@ See [docs/user/permissions.md](../permissions.md) for the platform-wide list.
 
 ## Database
 
-Two new tables, alongside `punishments` (Freeze reuses that table - see
+Two tables, alongside `punishments` (Freeze reuses that table - see
 [moderation.md](moderation.md#database)):
 
 - `vanish_state` (`VanishStateMigration` version 1004) -
@@ -305,23 +339,27 @@ Two new tables, alongside `punishments` (Freeze reuses that table - see
   vanished, restore on reconnect if enabled" - purely for persistence; the
   in-memory `VanishRuntimeState` is what every hot-path listener actually
   reads.
-- `staff_mode_snapshots` (`StaffModeSnapshotMigration` version 1005) -
-  `player_id` primary key, `inventory_data` (`ItemStack.serializeItemsAsBytes(...)`
+- `ua_staff_snapshots` (`StaffModeSnapshotScopeMigration` version 1020) -
+  `scope` (`local`, or `server:<name>` in a network) and `player_id`
+  together the primary key, `inventory_data` (`ItemStack.serializeItemsAsBytes(...)`
   over the combined 36+5-slot array, `MEDIUMBLOB` on MySQL/MariaDB since
   the default `BLOB` cap is too tight for a full inventory of heavy-NBT
   items, plain `BLOB` on SQLite), `gamemode`, `exp`, `level`,
-  `allow_flight`, `flying`, `created_at`. One row per player; existence is
-  "has a pending snapshot".
+  `allow_flight`, `flying`, `created_at`. One row per player and server;
+  existence is "has a pending snapshot". The table before it,
+  `staff_mode_snapshots` (version 1005), was moved to the `local` scope and is
+  no longer written.
 
 ## Tests
 
 `VanishRuntimeStateTest`/`FreezeRuntimeStateTest`/`StaffStateTrackersTest`
 (toggle idempotency for every in-memory tracker), `StaffModeServiceTest`
-(the enter/exit decision branches that short-circuit before ever touching
-a live inventory - "snapshot already exists" and "nothing to restore" -
-against a fake `StaffModeSnapshotRepository`; the actual Bukkit inventory
-mutation needs a running Paper server, same documented exclusion
-`PlayerServiceTest` uses for its own `snapshot()`), and
+(entering, leaving and recovering against a fake
+`StaffModeSnapshotRepository` and `StaffModeLoadout`, including a player who
+leaves or changes their inventory at every step in between; the actual
+Bukkit inventory mutation in `PaperStaffModeLoadout` needs a running Paper
+server, same documented exclusion `PlayerServiceTest` uses for its own
+`snapshot()`), `SecondLoginTest` (the same account logging in twice), and
 `JdbcStaffModeSnapshotRepositoryTest` (real temp SQLite, a synthetic
 `byte[]` payload rather than real `ItemStack.serializeAsBytes()` output -
 proves the BLOB column/dialect/migration round-trip independent of live

@@ -118,6 +118,18 @@ class JdbcBackupsTest {
         assertTrue(backups.newest(alex).join().isEmpty());
     }
 
+    /** MySQL commits every table on its own: a server killed in between starts the migration once more. */
+    @Test
+    void theMigrationCanRunAgainWithoutLosingAnything() throws Exception {
+        BackupSummary saved = simple(steve, BackupCause.QUIT, now);
+
+        try (Connection connection = dataSource.getConnection()) {
+            new BackupsMigration().migrate(connection);
+        }
+
+        assertEquals(saved, backups.findById(saved.id()).join().orElseThrow());
+    }
+
     @Test
     void missingDetailsStayMissing() {
         BackupSummary saved = simple(steve, BackupCause.MANUAL, now);

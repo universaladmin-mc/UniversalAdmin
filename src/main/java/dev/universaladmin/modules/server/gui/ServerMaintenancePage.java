@@ -103,14 +103,15 @@ public final class ServerMaintenancePage extends AbstractGuiPage {
                 confirmCtx -> apply.run(), confirmCtx -> confirmCtx.back());
     }
 
-    /** Reason, the message players see and whether to kick right away - one form (ADR 0023). */
+    /** Reason, the message players see (both as they were the last time) and whether to kick right away - one form (ADR 0023). */
     private void promptEnableReason(Player viewer, MaintenanceScope scope) {
+        MaintenanceState last = ctx.maintenanceService().current(scope);
         GuiForm.builder(text(key(scope, "enable")))
-                .text("reason", text("server.gui.prompt.reason-optional"), "", 255)
-                .multilineText("message", text("server.gui.prompt.maintenance-message"), "", 255, 3)
+                .text("reason", text("server.gui.prompt.reason-optional"), last.reason() == null ? "" : last.reason(), 255)
+                .multilineText("message", text("server.gui.prompt.maintenance-message"), last.message() == null ? "" : last.message(), 255, 3)
                 .toggle("kick", text("server.gui.maintenance.kick-prompt"), false)
                 .open(viewer, text("gui.confirm"), text("gui.cancel"),
-                        response -> confirmEnable(viewer, scope, response.textOrNull("reason"), response.textOrNull("message"),
+                        response -> confirmEnable(viewer, scope, response.text("reason"), response.text("message"),
                                 response.toggle("kick")),
                         () -> this.open(viewer));
     }

@@ -6,7 +6,7 @@ touches plus "Smoke test".
 
 ## Setup
 
-- Paper 26.3 (newest) and once more on Paper 1.21.7 (oldest), a fresh
+- The newest stable Paper and once more on Paper 1.21.7 (oldest), a fresh
   `plugins/` folder. `scripts/paper-smoke-test.sh <version>` covers the
   console part of section 1 on any version automatically.
 - Two accounts: **Admin** (op) and **Player** (no op, no permissions). A

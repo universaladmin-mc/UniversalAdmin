@@ -2,6 +2,7 @@ package dev.universaladmin.modules.players.gui;
 
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.localization.ComponentMessages;
+import dev.universaladmin.localization.GameNames;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.players.PlayerProfile;
@@ -36,7 +37,7 @@ final class PlayerGuiItems {
             lore.add(line(messages, "players.gui.row.server", server));
         }
         lore.add(line(messages, "players.gui.row.world", player.getWorld().getName()));
-        lore.add(line(messages, "players.gui.row.gamemode", player.getGameMode()));
+        lore.add(line(messages, "players.gui.row.gamemode", GameNames.arg(GameNames.gameMode(player.getGameMode()))));
         lore.add(line(messages, "players.gui.row.ping", player.getPing()));
         return GuiItem.playerHead(player, Component.text(player.getName(), NamedTextColor.GREEN), lore);
     }

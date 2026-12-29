@@ -17,7 +17,7 @@ network mode, and the servers know each other.
 | Commands find **every player of the network**, also ones who only ever played on another server | shared player profiles |
 | **Maintenance for one server or the whole network**: `/admin maintenance on` closes this server, `/admin maintenance network on` every server at once | shared database + a message between the servers |
 | **A network whitelist**: `/admin whitelist network on` - one list for every server (and the proxy), on top of each server's own | shared database + a message between the servers |
-| **Vanish across the network**: a vanished player stays vanished when switching servers and does not show up in the network list, `/admin find` or player counts for anyone without `universaladmin.bypass.vanish` | heartbeat in the shared database |
+| **Vanish across the network**: a vanished player stays vanished when switching servers and does not show up in the network list, `/admin find` or player counts, and cannot be sent, brought or gone to, for anyone without `universaladmin.bypass.vanish` | heartbeat in the shared database |
 
 Optional: the **UniversalAdmin Velocity** or **BungeeCord** plugin turns banned players away at
 the proxy itself - before they reach any server, including servers without
@@ -217,7 +217,9 @@ themselves: replace the jar and restart the proxy. Switch the notice off with
 - **Heartbeat.** Every 5 seconds each server writes its row (players, TPS,
   version) into `ua_network_servers` and its players into
   `ua_network_players`; joins and quits are written immediately. A server
-  without a heartbeat for 20 seconds shows as offline.
+  without a heartbeat for 20 seconds shows as offline. The times are the
+  database server's, so a game server with a wrong clock is not a problem
+  here (the log mentions it - bans and the audit log use its own clock).
 - **Messages.** A small table, `ua_network_messages`, is the channel between
   the servers: each server fetches what is new every `poll-interval`
   (usually within a second). Old messages are deleted after five minutes.

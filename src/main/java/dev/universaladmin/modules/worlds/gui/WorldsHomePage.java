@@ -2,11 +2,13 @@ package dev.universaladmin.modules.worlds.gui;
 
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiButton;
+import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.gui.Pagination;
 import dev.universaladmin.localization.GameNames;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -23,13 +25,14 @@ import org.bukkit.entity.Player;
  * {@code worlds.home} - the World Browser: one tile per currently loaded
  * world ({@link Bukkit#getWorlds()} - every loaded world, never a
  * file-system scan; deliberately no world file manipulation in the core).
- * Always a small, already-in-memory list, so plain synchronous
- * rendering like {@code ServerHomePage}'s dashboard tiles - no async load,
- * no pagination, unlike list pages backed by a database query.
+ * An already-in-memory list, so plain synchronous rendering like {@code
+ * ServerHomePage}'s dashboard tiles - with pages once there are more worlds
+ * than slots (island and plot servers load one per player).
  */
 public final class WorldsHomePage extends AbstractGuiPage {
 
     public static final GuiPageId ID = GuiPageId.core("worlds.home");
+    private static final String PAGE_ATTRIBUTE = ID + ".page";
 
     private final WorldsGuiContext ctx;
 
@@ -60,12 +63,36 @@ public final class WorldsHomePage extends AbstractGuiPage {
             return;
         }
 
-        for (int i = 0; i < worlds.size() && i < GuiLayout.contentSize(); i++) {
-            World world = worlds.get(i);
+        Pagination<World> pagination =
+                new Pagination<>(worlds, GuiLayout.contentSize(), context.session().intAttribute(PAGE_ATTRIBUTE, 0)).clamped();
+        List<World> shown = pagination.currentPageItems();
+        for (int i = 0; i < shown.size(); i++) {
+            World world = shown.get(i);
             view.place(GuiLayout.contentSlot(i),
                     GuiButton.of(worldTile(world), clickCtx -> clickCtx.open(new WorldProfilePage(ctx, world.getName()))),
                     viewer);
         }
+        if (pagination.maxPage() > 0) {
+            renderPaging(view, viewer, pagination);
+        }
+    }
+
+    private void renderPaging(GuiView view, Player viewer, Pagination<World> pagination) {
+        if (pagination.hasPrevious()) {
+            view.place(GuiLayout.PREVIOUS_PAGE_SLOT, GuiButton.of(GuiItem.of(framework.icons().previousPage(), text("gui.previous-page")),
+                    clickCtx -> showPage(clickCtx, pagination.currentPage() - 1)), viewer);
+        }
+        view.place(GuiLayout.PAGE_INDICATOR_SLOT, GuiItem.of(framework.icons().pageIndicator(),
+                text("gui.page-indicator", pagination.displayPage(), pagination.displayMaxPage())));
+        if (pagination.hasNext()) {
+            view.place(GuiLayout.NEXT_PAGE_SLOT, GuiButton.of(GuiItem.of(framework.icons().nextPage(), text("gui.next-page")),
+                    clickCtx -> showPage(clickCtx, pagination.currentPage() + 1)), viewer);
+        }
+    }
+
+    private void showPage(GuiClickContext clickCtx, int page) {
+        clickCtx.session().setAttribute(PAGE_ATTRIBUTE, page);
+        this.open(clickCtx.viewer());
     }
 
     private GuiItem worldTile(World world) {

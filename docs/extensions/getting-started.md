@@ -169,7 +169,10 @@ public final class TicketsModule implements Module {
   staff hear about a new release, it is downloaded on its own within the
   same major version, and `/admin update` includes it. Publish your jar as a
   release asset named `myextension-<version>.jar` (tag `v<version>`), with
-  a `.sha256` next to it if you can.
+  a `.sha256` next to it if you can. A new major version waits for
+  `/admin update`, unless the release has an asset named
+  `auto-update-from-1.0.0.txt`: then every version from 1.0.0 on may be
+  replaced by it automatically (core 2.0 and newer).
 - Forms (1.4): `GuiForm` asks for several values in one Paper dialog -
   text fields, sliders, checkboxes, option lists; see
   [gui-framework.md](../development/gui-framework.md#forms).
@@ -195,15 +198,20 @@ public final class TicketsModule implements Module {
   player carries, `services().get(InventoryBackups.class)` stores it, so
   staff can give it back; `PlayerStatus#ownInventory` says whether what a
   player carries is theirs, or the tools of staff mode.
-- `UniversalAdminProvider.API_VERSION` - check before relying on API added
-  in a later minor version (`network()`, `PlayerDirectory` and
+- `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
+  in a later version. From 2.0 on the API has the version of UniversalAdmin.
+  Do not compare the constant `API_VERSION` yourself: the compiler copies it
+  into your classes, so you would see the version you compiled against. On
+  UniversalAdmin 1.x `supports` does not exist yet (`NoSuchMethodError`).
+- The API versions before that (`network()`, `PlayerDirectory` and
   `withPlayer` are 1.1; the status services and
   `PlayerDirectory#addIfAbsent` are 1.2; `NetworkService#vanished` is 1.3;
   mute kinds, `VoiceChat` and `GuiForm` are 1.4 - UniversalAdmin 1.5;
   `updatesFrom` is 1.5 - UniversalAdmin 1.6; `Nicks` and `PlayerNames` are
   1.6 - UniversalAdmin 1.7; the menu additions are 1.7 - UniversalAdmin 1.8;
   hub rows, live pages, audit values and migration namespaces are 1.8 -
-  UniversalAdmin 1.9; the language scope is 1.9 - UniversalAdmin 1.10).
+  UniversalAdmin 1.9; the language scope is 1.9 - UniversalAdmin 1.10; from
+  here on both have the same number).
 
 ## Reference
 

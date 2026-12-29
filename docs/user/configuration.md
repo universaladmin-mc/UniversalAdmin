@@ -22,6 +22,17 @@ UniversalAdmin writes it into your existing `config.yml` on the next start,
 with its default value and its explanation, so you find it next to the
 others - the console lists what was added. Nothing you set is changed; the
 file is formatted anew when that happens (your values and comments stay).
+
+**A mistake in the file never costs you the file.** If `config.yml` cannot
+be read - a tab instead of spaces, a missing quote - the console names the
+line, and UniversalAdmin leaves the file exactly as it is: at the start it
+runs with the settings of the last start (it keeps a copy of the last
+readable file in `config-last-good.yml` - with the database password, so
+treat it like `config.yml`) until you fixed it, with
+`/admin reload` it keeps the values in use. In-game changes are refused
+until then, and so are they while the file is read-only. Edits you made in
+the file but did not reload yet survive an in-game change.
+
 ## `general`
 
 | Key | Type | Default | Notes |
@@ -58,7 +69,6 @@ is unreachable at startup, and backups.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `gui.page-size` | integer, multiple of 9, 9-54 | `45` | Reloadable live. |
 | `gui.confirmations` | boolean | `true` | Ask before destructive GUI actions. Reloadable live. |
 | `gui.status-line` | boolean | `true` | Show staff what they have switched on (vanish, staff mode, godmode, staff chat, nick, and switches of extensions) in the action bar, e.g. `Vanish · Godmode`, while something is on. Reloadable live. |
 
@@ -152,7 +162,7 @@ Duration values accept a bare number of seconds, or a suffix: `30s`, `5m`,
 |---|---|---|---|
 | `update.check-for-updates` | boolean | `true` | Check GitHub for newer stable releases of UniversalAdmin and its extensions and tell staff and the console. `/admin update` works either way. |
 | `update.check-interval` | duration, 1h-7d | `6h` | Restart required. |
-| `update.auto-download` | boolean | `true` | Download a newer release into `plugins/update/` on its own - applied at the next restart. Only within the same major version; a new major version waits for `/admin update`. |
+| `update.auto-download` | boolean | `true` | Download a newer release into `plugins/update/` on its own - applied at the next restart. A major version with breaking changes waits for `/admin update`. |
 
 ## `telemetry`
 
@@ -188,6 +198,8 @@ setting:
 - A value that fails to parse or validate falls back to its default and is
   reported, same as at startup - reload never leaves the plugin in a
   broken state.
+- A file that cannot be read at all changes nothing: the values in use stay,
+  and the command says what is wrong in which line.
 
 It also re-reads the language files in `lang/` and `punishment-templates.yml`.
 
@@ -258,3 +270,5 @@ examples. This does **not** apply to a future web client, which would
 render the same underlying message key differently (plain text/HTML
 instead of an Adventure `Component`) - see
 [docs/architecture/web-future.md](../architecture/web-future.md).
+The old codes with a section sign (`§c`) are understood too; `&c` is plain
+text.

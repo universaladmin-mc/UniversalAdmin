@@ -10,11 +10,14 @@ import java.util.List;
 import java.util.Set;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
+import org.bukkit.entity.Boat;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
+import org.bukkit.entity.minecart.StorageMinecart;
+import org.bukkit.inventory.Inventory;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -75,6 +78,70 @@ class EntityClearFilterTest {
         when(leashedCow.isLeashed()).thenReturn(true);
 
         assertFalse(EntityClearFilter.isClearable(leashedCow, Set.of(EntityType.COW)));
+    }
+
+    @Test
+    void neverClearsWhatAPlayerRides() {
+        Boat boat = mock(Boat.class);
+        when(boat.getType()).thenReturn(EntityType.OAK_BOAT);
+        assertTrue(EntityClearFilter.isClearable(boat, Set.of(EntityType.OAK_BOAT)));
+
+        when(boat.getPassengers()).thenReturn(List.of(mock(Player.class)));
+        assertFalse(EntityClearFilter.isClearable(boat, Set.of(EntityType.OAK_BOAT)));
+
+        // a player on a strider on a boat
+        Entity strider = plainEntity(EntityType.STRIDER);
+        when(strider.getPassengers()).thenReturn(List.of(mock(Player.class)));
+        when(boat.getPassengers()).thenReturn(List.of(strider));
+        assertFalse(EntityClearFilter.isClearable(boat, Set.of(EntityType.OAK_BOAT)));
+    }
+
+    @Test
+    void neverClearsABoatOnALead() {
+        Boat boat = mock(Boat.class);
+        when(boat.getType()).thenReturn(EntityType.OAK_BOAT);
+        when(boat.isLeashed()).thenReturn(true);
+
+        assertFalse(EntityClearFilter.isClearable(boat, Set.of(EntityType.OAK_BOAT)));
+    }
+
+    @Test
+    void neverClearsAContainerWithItemsInIt() {
+        Inventory inventory = mock(Inventory.class);
+        StorageMinecart minecart = mock(StorageMinecart.class);
+        when(minecart.getType()).thenReturn(EntityType.CHEST_MINECART);
+        when(minecart.getInventory()).thenReturn(inventory);
+        when(inventory.isEmpty()).thenReturn(false);
+        assertFalse(EntityClearFilter.isClearable(minecart, Set.of(EntityType.CHEST_MINECART)));
+
+        when(inventory.isEmpty()).thenReturn(true);
+        assertTrue(EntityClearFilter.isClearable(minecart, Set.of(EntityType.CHEST_MINECART)));
+
+        // a mineshaft's, not opened yet: empty, but not without content
+        when(minecart.hasLootTable()).thenReturn(true);
+        assertFalse(EntityClearFilter.isClearable(minecart, Set.of(EntityType.CHEST_MINECART)));
+    }
+
+    @Test
+    void neverClearsAnotherPluginsNpc() {
+        Entity npc = plainEntity(EntityType.ZOMBIE);
+        when(npc.hasMetadata("NPC")).thenReturn(true);
+
+        assertFalse(EntityClearFilter.isClearable(npc, Set.of(EntityType.ZOMBIE)));
+    }
+
+    @Test
+    void everythingLeavesOutWhatSomebodyPlaced() {
+        Set<EntityType> everything = EntityClearFilter.everything();
+
+        assertFalse(everything.contains(EntityType.TEXT_DISPLAY));
+        assertFalse(everything.contains(EntityType.INTERACTION));
+        assertFalse(everything.contains(EntityType.END_CRYSTAL));
+        assertFalse(everything.contains(EntityType.PLAYER));
+        assertTrue(everything.contains(EntityType.ZOMBIE));
+        assertTrue(everything.contains(EntityType.ITEM));
+        assertTrue(EntityClearFilter.isEverything(everything));
+        assertFalse(EntityClearFilter.isEverything(Set.of(EntityType.ZOMBIE)));
     }
 
     @Test

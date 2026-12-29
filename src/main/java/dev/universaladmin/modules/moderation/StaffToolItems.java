@@ -15,6 +15,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
@@ -114,14 +115,25 @@ public final class StaffToolItems {
         }
     }
 
-    /** Whether any tool lies in its slot - after a crash the tools can still be there although nobody is in staff mode. */
+    /** Whether {@code player} carries any tool - after a crash they can still be there although nobody is in staff mode. */
     public boolean carriedBy(Player player) {
-        for (int slot : TOOL_SLOTS) {
-            if (toolOf(player.getInventory().getItem(slot)).isPresent()) {
+        PlayerInventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            if (toolOf(inventory.getItem(slot)).isPresent()) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Takes every tool out of {@code player}'s inventory - ones left over from a crash, nobody keeps them outside staff mode. */
+    public void takeFrom(Player player) {
+        PlayerInventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            if (toolOf(inventory.getItem(slot)).isPresent()) {
+                inventory.setItem(slot, null);
+            }
+        }
     }
 
     /**

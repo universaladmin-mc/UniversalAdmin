@@ -32,6 +32,8 @@ public final class MigrationRunner {
     private final DataSource dataSource;
     private final Logger logger;
     private final List<Migration> migrations = new ArrayList<>();
+    /** Migrations that failed since the server started - not tried again until their owner registers them again. */
+    private final Set<String> failed = new HashSet<>();
     private boolean ran;
 
     public MigrationRunner(DataSource dataSource, Logger logger) {
@@ -41,7 +43,8 @@ public final class MigrationRunner {
 
     /**
      * Registers a migration. Registering the same migration class again (an
-     * extension whose plugin was reloaded) is a no-op.
+     * extension whose plugin was reloaded) replaces it, and tries it again if
+     * it failed.
      *
      * <p>A migration registered after the migrations already ran - from a
      * module's {@code onEnable} instead of its {@code onLoad} - runs right
@@ -51,9 +54,13 @@ public final class MigrationRunner {
      *                               same {@link Migration#namespace() namespace}
      */
     public synchronized void register(Migration migration) {
-        for (Migration existing : migrations) {
+        for (int i = 0; i < migrations.size(); i++) {
+            Migration existing = migrations.get(i);
             if (existing.version() == migration.version() && existing.namespace().equals(migration.namespace())) {
-                if (existing.getClass().equals(migration.getClass())) {
+                // By name: a reloaded plugin brings the same class from a new class loader.
+                if (existing.getClass().getName().equals(migration.getClass().getName())) {
+                    migrations.set(i, migration);
+                    failed.remove(id(migration));
                     return;
                 }
                 throw new IllegalStateException("Migration version " + migration.version()
@@ -82,6 +89,13 @@ public final class MigrationRunner {
      * time against one database; a named database lock makes them run the
      * migrations one after the other, so each one sees what the previous one
      * applied.
+     *
+     * <p>A failing migration of an extension ends that extension's
+     * migrations only. It is reported once, to whoever triggered the run it
+     * failed in, and then left out - the next extension to start does not
+     * fail because of it.
+     *
+     * @throws IllegalStateException if a migration failed in this run
      */
     public synchronized void runPending() {
         ran = true;
@@ -92,19 +106,37 @@ public final class MigrationRunner {
                 .thenComparing(Migration::namespace)
                 .thenComparingInt(Migration::version));
 
+        Exception failure = null;
         try (Connection connection = dataSource.getConnection()) {
             boolean locked = lock(connection);
             try {
                 ensureSchemaVersionTable(connection);
                 Set<String> applied = appliedVersions(connection);
+                Set<String> stopped = new HashSet<>();
                 for (Migration migration : ordered) {
-                    if (applied.contains(id(migration.namespace(), migration.version()))) {
+                    if (applied.contains(id(migration)) || stopped.contains(migration.namespace())) {
                         continue;
                     }
-                    logger.info(() -> "Applying migration " + (migration.namespace().isEmpty() ? "" : migration.namespace() + ":")
-                            + migration.version() + ": " + migration.description());
-                    migration.migrate(connection);
-                    recordVersion(connection, migration);
+                    if (failed.contains(id(migration))) {
+                        stopAfter(migration, stopped);
+                        continue;
+                    }
+                    logger.info(() -> "Applying migration " + name(migration) + ": " + migration.description());
+                    try {
+                        apply(connection, migration);
+                    } catch (SQLException | RuntimeException | LinkageError e) {
+                        failed.add(id(migration));
+                        if (migration.namespace().isEmpty()) {
+                            throw e;
+                        }
+                        stopAfter(migration, stopped);
+                        IllegalStateException named = new IllegalStateException("Migration " + name(migration) + " failed", e);
+                        if (failure == null) {
+                            failure = named;
+                        } else {
+                            failure.addSuppressed(named);
+                        }
+                    }
                 }
             } finally {
                 if (locked) {
@@ -114,11 +146,57 @@ public final class MigrationRunner {
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to run database migrations", e);
         }
+        if (failure != null) {
+            throw new IllegalStateException("Failed to run database migrations", failure);
+        }
+    }
+
+    /** An extension's later migrations build on the one that failed; the shared numbering has no such owner. */
+    private static void stopAfter(Migration migration, Set<String> stopped) {
+        if (!migration.namespace().isEmpty()) {
+            stopped.add(migration.namespace());
+        }
+    }
+
+    /**
+     * Runs one migration and notes it as applied. With SQLite - which can
+     * take a schema change back - both in one transaction for UniversalAdmin's
+     * own ones: a server killed halfway through starts it again from the
+     * beginning, instead of failing on "duplicate column" at every start from
+     * then on. MySQL/MariaDB commit every schema change on their own.
+     */
+    private void apply(Connection connection, Migration migration) throws SQLException {
+        boolean transaction = migration.namespace().isEmpty() && product(connection).contains("sqlite");
+        if (!transaction) {
+            migration.migrate(connection);
+            recordVersion(connection, migration);
+            return;
+        }
+        boolean autoCommit = connection.getAutoCommit();
+        connection.setAutoCommit(false);
+        try {
+            migration.migrate(connection);
+            recordVersion(connection, migration);
+            if (!connection.getAutoCommit()) {
+                connection.commit();
+            }
+        } catch (SQLException | RuntimeException | LinkageError e) {
+            if (!connection.getAutoCommit()) {
+                connection.rollback();
+            }
+            throw e;
+        } finally {
+            connection.setAutoCommit(autoCommit);
+        }
+    }
+
+    private static String product(Connection connection) throws SQLException {
+        return connection.getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT);
     }
 
     /** MySQL/MariaDB only - SQLite is one file for one server. */
     private boolean lock(Connection connection) throws SQLException {
-        String product = connection.getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT);
+        String product = product(connection);
         if (!product.contains("mysql") && !product.contains("mariadb")) {
             return false;
         }
@@ -167,6 +245,14 @@ public final class MigrationRunner {
 
     private static String id(String namespace, int version) {
         return namespace + ":" + version;
+    }
+
+    private static String id(Migration migration) {
+        return id(migration.namespace(), migration.version());
+    }
+
+    private static String name(Migration migration) {
+        return migration.namespace().isEmpty() ? Integer.toString(migration.version()) : id(migration);
     }
 
     private Set<String> appliedVersions(Connection connection) throws SQLException {

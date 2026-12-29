@@ -73,6 +73,22 @@ class StatusLineTest {
     }
 
     @Test
+    void aToggleThatThrowsIsLeftOut() {
+        toggles.register(toggle("test:vanish", 10, "Vanish", true));
+        StatusToggle broken = mock(StatusToggle.class);
+        when(broken.id()).thenReturn("test:broken");
+        when(broken.active(any())).thenReturn(true);
+        when(broken.label(any())).thenThrow(new IllegalStateException("no label"));
+        toggles.register(broken);
+
+        line.run();
+
+        ArgumentCaptor<Component> shown = ArgumentCaptor.forClass(Component.class);
+        verify(player).sendActionBar(shown.capture());
+        assertEquals("Vanish", PlainTextComponentSerializer.plainText().serialize(shown.getValue()));
+    }
+
+    @Test
     void namesWhatIsOnInOrder() {
         toggles.register(toggle("test:godmode", 30, "Godmode", true));
         toggles.register(toggle("test:vanish", 10, "Vanish", true));

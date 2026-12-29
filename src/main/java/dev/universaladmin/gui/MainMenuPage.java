@@ -20,6 +20,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -51,6 +55,7 @@ public final class MainMenuPage extends AbstractGuiPage {
 
     public static final GuiPageId ID = GuiPageId.core("main-menu");
 
+    private static final Logger LOGGER = Logger.getLogger(MainMenuPage.class.getName());
     private static final int GROUP_COLUMNS = GuiLayout.COLUMNS - 1;
 
     private final ModuleRegistry moduleRegistry;
@@ -58,6 +63,7 @@ public final class MainMenuPage extends AbstractGuiPage {
     private final StatusToggleRegistry toggles;
     private final ServiceRegistry services;
     private final NetworkService network;
+    private final Set<String> failedToggles = ConcurrentHashMap.newKeySet();
 
     public MainMenuPage(GuiFramework framework, MessageService messages, ModuleRegistry moduleRegistry, GuiRegistry guiPages,
             StatusToggleRegistry toggles, ServiceRegistry services, NetworkService network) {
@@ -208,8 +214,19 @@ public final class MainMenuPage extends AbstractGuiPage {
             if (slot > GuiLayout.TOOL_RIGHT_3) {
                 break;
             }
-            boolean on = toggle.active(viewer);
-            Component label = toggle.label(viewer);
+            boolean on;
+            Component label;
+            try {
+                on = toggle.active(viewer);
+                label = toggle.label(viewer);
+            } catch (RuntimeException | LinkageError failure) {
+                // One extension's switch must not take the whole menu away.
+                // Said once: the menu is drawn again every second.
+                if (failedToggles.add(toggle.id())) {
+                    LOGGER.log(Level.WARNING, "Status toggle " + toggle.id() + " failed and is left out of the menu", failure);
+                }
+                continue;
+            }
             GuiItem item = GuiItem.glass(on ? GuiGlass.LIME : GuiGlass.RED,
                     text(on ? "gui.main-menu.toggle-on" : "gui.main-menu.toggle-off", PlainTextComponentSerializer.plainText().serialize(label)),
                     List.of(text(on ? "gui.main-menu.toggle-on-hint" : "gui.main-menu.toggle-off-hint")));

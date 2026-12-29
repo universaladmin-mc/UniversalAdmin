@@ -6,6 +6,7 @@ import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
@@ -56,22 +57,21 @@ public final class StatusLine implements Runnable {
     private void show(Player player, List<StatusToggle> all) {
         List<Component> on = new ArrayList<>();
         for (StatusToggle toggle : all) {
-            if (shows(toggle, player)) {
-                on.add(toggle.label(player).colorIfAbsent(NamedTextColor.GOLD));
-            }
+            labelIfOn(toggle, player).ifPresent(on::add);
         }
         if (!on.isEmpty()) {
             player.sendActionBar(Component.join(JoinConfiguration.separator(SEPARATOR), on));
         }
     }
 
-    private boolean shows(StatusToggle toggle, Player player) {
+    private Optional<Component> labelIfOn(StatusToggle toggle, Player player) {
         try {
-            return (toggle.permission() == null || player.hasPermission(toggle.permission().value())) && toggle.active(player);
-        } catch (RuntimeException failure) {
+            boolean shown = (toggle.permission() == null || player.hasPermission(toggle.permission().value())) && toggle.active(player);
+            return shown ? Optional.of(toggle.label(player).colorIfAbsent(NamedTextColor.GOLD)) : Optional.empty();
+        } catch (RuntimeException | LinkageError failure) {
             // One extension's toggle must not take the line away for everyone.
             logger.log(Level.FINE, "Status toggle " + toggle.id() + " failed", failure);
-            return false;
+            return Optional.empty();
         }
     }
 }

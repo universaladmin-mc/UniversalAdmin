@@ -120,6 +120,49 @@ class ProxyChecksTest {
         assertTrue(checks.ping().isPresent());
     }
 
+    /** Common in configs copied from elsewhere - MiniMessage throws on them, and the refusal was lost with it. */
+    @Test
+    void oldColourCodesInAMessageStillRefuse() throws SQLException {
+        execute("INSERT INTO ua_maintenance VALUES ('network', TRUE, 'update', '\u00a7cClosed', '', 1, 'Admin')");
+        ProxyChecks checks = started();
+
+        List<ProxyChecks.Refusal> refusals = checks.check(STEVE, "Steve", "10.0.0.1");
+
+        assertEquals("&cClosed", plain(checks.refusalFor(refusals, permission -> false).orElseThrow()));
+    }
+
+    @Test
+    void anErrorWithTagsInItDoesNotBreakTheStatus() throws SQLException {
+        ProxyChecks checks = started();
+        execute("DROP TABLE punishments");
+        checks.check(STEVE, "Steve", "10.0.0.1");
+
+        String status = PlainTextComponentSerializer.plainText().serialize(checks.status("UA"));
+
+        assertTrue(status.contains("last error"), status);
+        assertEquals("<red>x", PlainTextComponentSerializer.plainText().serialize(ProxyText.render(ProxyText.plain("<red>x"))));
+    }
+
+    /** The client gave up before the login finished; by the next try maintenance is over. */
+    @Test
+    void refusalsOfAnUnfinishedLoginDoNotCountForTheNextOne() throws SQLException {
+        execute("INSERT INTO ua_maintenance VALUES ('network', TRUE, 'update', NULL, '', 1, 'Admin')");
+        List<ProxyChecks.Refusal> refusals = started().check(STEVE, "Steve", "10.0.0.1");
+        PendingRefusals pending = new PendingRefusals();
+
+        pending.login(STEVE, refusals, 0);
+        pending.login(STEVE, List.of(), 5_000);
+        assertTrue(pending.take(STEVE).isEmpty());
+
+        pending.login(STEVE, refusals, 10_000);
+        assertEquals(refusals, pending.take(STEVE));
+        assertTrue(pending.take(STEVE).isEmpty());
+
+        pending.login(STEVE, refusals, 20_000);
+        pending.login(ADMIN, List.of(), 200_000);
+        assertEquals(0, pending.size(), "nobody comes back for it");
+    }
+
     private static String plain(ProxyChecks.Refusal refusal) {
         return PlainTextComponentSerializer.plainText().serialize(refusal.message());
     }

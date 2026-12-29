@@ -37,16 +37,17 @@ public final class EnterStaffModeAction implements Action<Void, Void> {
                 future.complete(ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.offline")));
                 return;
             }
-            staffModeService.enter(player).whenComplete((entered, error) -> {
-                if (error != null) {
-                    future.complete(ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, error.getMessage()));
-                } else if (entered) {
-                    future.complete(ActionResult.success(null, MessageKey.of("moderation.result.staffmode-enter")));
-                } else {
-                    future.complete(ActionResult.failure(
-                            ActionResult.FailureReason.CONFLICT, MessageKey.of("moderation.action.staffmode-already-active")));
-                }
-            });
+            staffModeService.enter(player).whenComplete((outcome, error) -> future.complete(error != null
+                    ? ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, error.getMessage())
+                    : switch (outcome) {
+                        case ENTERED -> ActionResult.success(null, MessageKey.of("moderation.result.staffmode-enter"));
+                        case ALREADY_ACTIVE -> ActionResult.failure(
+                                ActionResult.FailureReason.CONFLICT, MessageKey.of("moderation.action.staffmode-already-active"));
+                        case BUSY -> ActionResult.failure(
+                                ActionResult.FailureReason.CONFLICT, MessageKey.of("moderation.action.staffmode-busy"));
+                        case LEFT -> ActionResult.failure(
+                                ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.offline"));
+                    }));
         });
         return future;
     }

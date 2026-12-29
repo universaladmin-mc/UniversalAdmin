@@ -100,14 +100,17 @@ public final class SettingTypes {
     public static final SettingType<Double> DOUBLE = new SettingType<>() {
         @Override
         public Double parse(Object raw) throws SettingParseException {
-            if (raw instanceof Number number) {
-                return number.doubleValue();
-            }
+            double value;
             try {
-                return Double.parseDouble(String.valueOf(raw).trim());
+                value = raw instanceof Number number ? number.doubleValue() : Double.parseDouble(String.valueOf(raw).trim());
             } catch (NumberFormatException e) {
                 throw new SettingParseException("expected a number (was '" + raw + "')");
             }
+            // NaN would pass every range check and then compare as "never".
+            if (!Double.isFinite(value)) {
+                throw new SettingParseException("expected a number (was '" + raw + "')");
+            }
+            return value;
         }
 
         @Override
@@ -130,16 +133,22 @@ public final class SettingTypes {
             if (!matcher.matches()) {
                 throw new SettingParseException("expected " + describe() + " (was '" + raw + "')");
             }
-            long amount = Long.parseLong(matcher.group(1));
             String unit = matcher.group(2) == null ? "s" : matcher.group(2).toLowerCase(Locale.ROOT);
-            return switch (unit) {
-                case "ms" -> Duration.ofMillis(amount);
-                case "s" -> Duration.ofSeconds(amount);
-                case "m" -> Duration.ofMinutes(amount);
-                case "h" -> Duration.ofHours(amount);
-                case "d" -> Duration.ofDays(amount);
-                default -> throw new SettingParseException("unknown duration unit '" + unit + "'");
-            };
+            try {
+                long amount = Long.parseLong(matcher.group(1));
+                Duration duration = switch (unit) {
+                    case "ms" -> Duration.ofMillis(amount);
+                    case "s" -> Duration.ofSeconds(amount);
+                    case "m" -> Duration.ofMinutes(amount);
+                    case "h" -> Duration.ofHours(amount);
+                    case "d" -> Duration.ofDays(amount);
+                    default -> throw new SettingParseException("unknown duration unit '" + unit + "'");
+                };
+                duration.toMillis(); // Everything that uses a duration works in milliseconds.
+                return duration;
+            } catch (NumberFormatException | ArithmeticException e) {
+                throw new SettingParseException("this duration is too long (was '" + raw + "')");
+            }
         }
 
         @Override

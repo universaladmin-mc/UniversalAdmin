@@ -106,7 +106,10 @@ that belongs to a server nobody knows. (**on this server** restores it, too.)
   is shown as unreadable and left out; everything else is restored. A
   backup that cannot be read at all is never restored as an empty inventory.
 - **Staff tools are never backed up** - for a player in staff mode the
-  backup from before counts.
+  backup from before counts, and when they leave the server the one of
+  their own inventory, which they get back then.
+- **What is on the mouse cursor or in the 2x2 crafting grid** at that
+  moment is backed up in free slots.
 - **Items the player still has** are not taken into account: a restore
   replaces, it does not add. But what they put into a chest since then, or
   what still lies where they died, stays there.

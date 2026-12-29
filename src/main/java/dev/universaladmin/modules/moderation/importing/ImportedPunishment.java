@@ -49,6 +49,7 @@ public record ImportedPunishment(
         type = normalise(type, expiresAt);
         targetName = limit(blankToNull(targetName) == null ? ImportTargets.UNKNOWN_NAME : targetName.trim(), MAX_NAME);
         actorName = limit(blankToNull(actorName) == null ? "CONSOLE" : actorName.trim(), MAX_ACTOR);
+        targetIp = blankToNull(targetIp) == null ? null : ImportTargets.address(targetIp);
         reason = blankToNull(reason) == null ? null : limit(reason.trim(), MAX_REASON);
         createdAt = createdAt == null ? Instant.now() : createdAt;
         revokedBy = blankToNull(revokedBy) == null ? null : limit(revokedBy.trim(), MAX_ACTOR);

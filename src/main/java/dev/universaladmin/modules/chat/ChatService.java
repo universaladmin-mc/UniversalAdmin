@@ -103,9 +103,13 @@ public final class ChatService {
         return staffChatToggled.contains(playerId);
     }
 
-    /** Forgets per-player state when a player leaves. */
+    /**
+     * Forgets per-player state when a player leaves - except a slow-mode
+     * interval that is still running, or leaving and joining again would end it.
+     */
     public void forget(UUID playerId) {
-        lastMessageAt.remove(playerId);
+        lastMessageAt.computeIfPresent(playerId, (id, last) ->
+                Duration.between(last, clock.instant()).compareTo(slowMode) < 0 ? last : null);
         staffChatToggled.remove(playerId);
     }
 }

@@ -11,6 +11,7 @@ import dev.universaladmin.gui.GuiSession;
 import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.gui.Pagination;
+import dev.universaladmin.localization.GameNames;
 import dev.universaladmin.network.NetworkServer;
 import dev.universaladmin.network.NetworkVisibility;
 import java.util.ArrayList;
@@ -92,7 +93,11 @@ public final class OnlinePlayersListPage extends AbstractGuiPage {
         String here = network ? ctx.network().serverName() : null;
         List<Row> rows = new ArrayList<>();
         for (Player player : new ArrayList<Player>(Bukkit.getOnlinePlayers())) {
-            rows.add(new Row(player.getUniqueId(), player.getName(), here, player));
+            // Vanished players stay hidden from staff who may not see them -
+            // as in the network rows below and in tab completion.
+            if (player.equals(viewer) || viewer.canSee(player)) {
+                rows.add(new Row(player.getUniqueId(), player.getName(), here, player));
+            }
         }
         if (network) {
             // Players on servers without UniversalAdmin have no UUID and no
@@ -143,16 +148,16 @@ public final class OnlinePlayersListPage extends AbstractGuiPage {
     private void placeWorldFilterButton(GuiView view, Player viewer, String worldFilter) {
         Component label = worldFilter == null ? text("players.gui.online.filter-world-all") : Component.text(worldFilter);
         view.place(WORLD_FILTER_SLOT, GuiButton.of(GuiItem.of(Material.GRASS_BLOCK, label), clickCtx -> {
-            clickCtx.session().setAttribute(worldFilterKey(), nextWorldFilter(worldFilter));
+            setFilter(clickCtx.session(), worldFilterKey(), nextWorldFilter(worldFilter));
             clickCtx.session().setAttribute(id().toString() + ".page", 0);
             this.open(clickCtx.viewer());
         }), viewer);
     }
 
     private void placeGamemodeFilterButton(GuiView view, Player viewer, GameMode gamemodeFilter) {
-        Component label = gamemodeFilter == null ? text("players.gui.online.filter-gamemode-all") : Component.text(gamemodeFilter.name());
+        Component label = gamemodeFilter == null ? text("players.gui.online.filter-gamemode-all") : GameNames.gameMode(gamemodeFilter);
         view.place(GAMEMODE_FILTER_SLOT, GuiButton.of(GuiItem.of(Material.IRON_PICKAXE, label), clickCtx -> {
-            clickCtx.session().setAttribute(gamemodeFilterKey(), nextGamemodeFilter(gamemodeFilter));
+            setFilter(clickCtx.session(), gamemodeFilterKey(), nextGamemodeFilter(gamemodeFilter));
             clickCtx.session().setAttribute(id().toString() + ".page", 0);
             this.open(clickCtx.viewer());
         }), viewer);
@@ -162,7 +167,7 @@ public final class OnlinePlayersListPage extends AbstractGuiPage {
         Component label = serverFilter == null
                 ? text("players.gui.online.filter-server-all") : text("players.gui.online.filter-server", serverFilter);
         view.place(SERVER_FILTER_SLOT, GuiButton.of(GuiItem.of(Material.ENDER_EYE, label), clickCtx -> {
-            clickCtx.session().setAttribute(serverFilterKey(), nextServerFilter(serverFilter));
+            setFilter(clickCtx.session(), serverFilterKey(), nextServerFilter(serverFilter));
             clickCtx.session().setAttribute(id().toString() + ".page", 0);
             this.open(clickCtx.viewer());
         }), viewer);
@@ -177,6 +182,15 @@ public final class OnlinePlayersListPage extends AbstractGuiPage {
             clickCtx.session().setAttribute(id().toString() + ".page", 0);
             this.open(clickCtx.viewer());
         }), viewer);
+    }
+
+    /** {@code null} is "all" - and removes the filter, a session cannot hold {@code null}. */
+    static void setFilter(GuiSession session, String key, Object value) {
+        if (value == null) {
+            session.removeAttribute(key);
+        } else {
+            session.setAttribute(key, value);
+        }
     }
 
     /** All servers, then every online one of the network in turn. */

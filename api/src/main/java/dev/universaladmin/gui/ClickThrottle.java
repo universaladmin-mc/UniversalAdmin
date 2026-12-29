@@ -2,9 +2,9 @@ package dev.universaladmin.gui;
 
 /**
  * "At most one accepted event per {@code minIntervalNanos}" - the
- * double-click guard behind {@link GuiView#acceptButtonClick(long)}. Kept
- * separate from {@link GuiView} (which needs a live server to construct) so
- * the timing rule itself is unit-testable.
+ * double-click guard behind {@link GuiSession#acceptButtonClick(long)}. Kept
+ * separate from {@link GuiSession} so the timing rule itself is
+ * unit-testable.
  */
 final class ClickThrottle {
 

@@ -31,25 +31,19 @@ public final class SetWorldSpawnAction implements Action<SetWorldSpawnInput, Voi
 
     @Override
     public CompletableFuture<ActionResult<Void>> execute(ActionContext context, SetWorldSpawnInput input) {
-        CompletableFuture<ActionResult<Void>> future = new CompletableFuture<>();
-        scheduler.runOnMainThread(() -> {
-            World world = Bukkit.getWorld(input.worldName());
-            if (world == null) {
-                future.complete(WorldActionSupport.worldNotFound());
-                return;
-            }
+        return WorldActionSupport.change(scheduler, input.worldName(), world -> {
             Location location = resolveLocation(context, world, input);
             if (location == null) {
-                future.complete(ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("worlds.action.actor-offline")));
-                return;
+                return ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("worlds.action.actor-offline"));
             }
-            boolean applied = world.setSpawnLocation(location);
-            future.complete(applied
+            if (!world.equals(location.getWorld())) {
+                return ActionResult.failure(ActionResult.FailureReason.CONFLICT, MessageKey.of("worlds.action.other-world"), world.getName());
+            }
+            return world.setSpawnLocation(location)
                     ? ActionResult.success(null, MessageKey.of("worlds.result.spawn-set"),
                             world.getName(), WorldActionSupport.blockCoordinates(world.getSpawnLocation()))
-                    : ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, "Failed to set spawn location"));
+                    : ActionResult.failure(ActionResult.FailureReason.CONFLICT, MessageKey.of("worlds.action.spawn-refused"));
         });
-        return future;
     }
 
     private Location resolveLocation(ActionContext context, World world, SetWorldSpawnInput input) {

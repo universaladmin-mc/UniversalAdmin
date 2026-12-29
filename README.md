@@ -68,7 +68,7 @@ to be the one admin plugin your server needs.
 
 ## Requirements
 
-- **Paper 1.21.7 - 1.21.11 or 26.1.1 - 26.3** (or Purpur) - one jar for
+- **Paper 1.21.7 - 1.21.11 or 26.1.1 - 26.4.1** (or Purpur) - one jar for
   all of them; new Paper versions are tested and added automatically.
   Spigot/CraftBukkit and Folia are not supported.
 - **Java 21** or newer (Paper 26.x itself needs Java 25)

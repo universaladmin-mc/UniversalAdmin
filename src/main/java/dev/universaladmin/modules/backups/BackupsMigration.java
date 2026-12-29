@@ -13,12 +13,21 @@ import java.sql.Statement;
  * plain {@code BLOB} ends at 64 KB, which an inventory of filled shulker
  * boxes exceeds), and the table is utf8mb4 whatever the database's default
  * is, because an emoji in a death message must not cost the backup.
+ *
+ * <p>Can run again after it was cut off: everything is only created if it is
+ * not there yet. MySQL knows no {@code CREATE INDEX IF NOT EXISTS}, so there
+ * the indexes are part of the table.
  */
 public final class BackupsMigration implements Migration {
 
     @Override
+    public String namespace() {
+        return "inventory-backups";
+    }
+
+    @Override
     public int version() {
-        return 1030;
+        return 1;
     }
 
     @Override
@@ -32,6 +41,10 @@ public final class BackupsMigration implements Migration {
         String idColumn = sqlite ? "id INTEGER PRIMARY KEY AUTOINCREMENT" : "id BIGINT AUTO_INCREMENT PRIMARY KEY";
         String items = sqlite ? "BLOB" : "MEDIUMBLOB";
         String options = sqlite ? "" : " CHARACTER SET utf8mb4";
+        String indexes = sqlite ? "" : """
+                ,
+                        INDEX ua_inventory_backups_player (player_id, created_at),
+                        INDEX ua_inventory_backups_created (created_at)""";
         try (Statement statement = connection.createStatement()) {
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS ua_inventory_backups (
@@ -62,11 +75,13 @@ public final class BackupsMigration implements Migration {
                         restored_by VARCHAR(255),
                         fingerprint VARCHAR(64) NOT NULL,
                         inventory %s NOT NULL,
-                        ender_chest %s NOT NULL
+                        ender_chest %s NOT NULL%s
                     )%s
-                    """.formatted(idColumn, items, items, options));
-            statement.execute("CREATE INDEX ua_inventory_backups_player ON ua_inventory_backups (player_id, created_at)");
-            statement.execute("CREATE INDEX ua_inventory_backups_created ON ua_inventory_backups (created_at)");
+                    """.formatted(idColumn, items, items, indexes, options));
+            if (sqlite) {
+                statement.execute("CREATE INDEX IF NOT EXISTS ua_inventory_backups_player ON ua_inventory_backups (player_id, created_at)");
+                statement.execute("CREATE INDEX IF NOT EXISTS ua_inventory_backups_created ON ua_inventory_backups (created_at)");
+            }
             statement.execute("""
                     CREATE TABLE IF NOT EXISTS ua_inventory_restores (
                         player_id VARCHAR(36) NOT NULL PRIMARY KEY,

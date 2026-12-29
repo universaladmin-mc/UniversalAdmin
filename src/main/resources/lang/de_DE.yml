@@ -20,6 +20,7 @@ players:
       player-to-player: "Spieler zu einem anderen teleportiert"
       world-spawn: "Spieler zum Welt-Spawn teleportiert"
       bed-respawn: "Spieler zu seinem Bett teleportiert"
+      coordinates: "Spieler zu Koordinaten teleportiert"
   not-found: "Kein Profil bekannt für {0}."
   action:
     offline: "<red>Dieser Spieler ist nicht mehr online."
@@ -29,6 +30,10 @@ players:
     unknown-world: "<red>Unbekannte Welt: {0}"
     invalid-duration: "<red>Die Dauer muss eine positive Anzahl Sekunden sein."
     out-of-range: "<red>Der Wert muss zwischen {0} und {1} liegen."
+    invalid-amplifier: "<red>Der Verstärker muss zwischen 0 und {0} liegen."
+    invalid-coordinates: "<red>Diese Koordinaten liegen nicht in der Welt."
+    dead: "<red>{0} ist tot - warte bis zum Respawn."
+    teleport-refused: "<red>{0} konnte nicht teleportiert werden - ein anderes Plugin oder der Server hat es verhindert."
   gui:
     not-found: "<red>Kein Profil für diesen Spieler bekannt."
     action:
@@ -167,7 +172,8 @@ players:
       add: "<green>Effekt hinzufügen"
       remove: "<red>Effekt entfernen"
       clear: "<red>Effekte löschen"
-      prompt-duration-amplifier: "Eingabe: Sekunden Stufe (z. B. 30 1)"
+      prompt-duration-amplifier: "Eingabe: Sekunden Verstärker (z. B. 30 1 für 30 Sekunden Stufe 2)"
+      invalid-input: "<red>Gib Sekunden und Verstärker als zwei ganze Zahlen ein, z. B. 30 1."
     inventory:
       title: "<gold>Inventar · {0} <dark_gray>live"
       clear: "<red>Inventar leeren"
@@ -373,6 +379,7 @@ moderation:
     staffmode-already-active: "<red>Du befindest dich bereits im Staff-Modus."
     staffmode-not-active: "<red>Du befindest dich nicht im Staff-Modus."
     staffmode-no-snapshot: "<red>Für diesen Spieler gibt es keinen wiederherzustellenden Staff-Modus-Snapshot."
+    staffmode-busy: "<red>Der Staff-Modus wird gerade umgeschaltet - versuche es gleich noch einmal."
     ipban-other-server: "<red>Ein IP-Bann braucht den Spieler auf diesem Server - <white>{0}</white> ist auf <white>{1}</white>. Erst <white>/admin tp {0}</white>, oder per Name bannen."
     no-voice-chat: "<red>Mit UniversalAdmin ist kein Voice-Chat verbunden. Installiere UniversalAdmin Voice Chat, um Spieler in Simple Voice Chat stummzuschalten."
   enforcement:
@@ -392,6 +399,7 @@ moderation:
     fake-join: "<yellow>{0} hat das Spiel betreten"
     frozen-disconnect: "<yellow>{0} hat die Verbindung getrennt, während eingefroren."
     staffmode-recovered: "<yellow>Deine Staff-Modus-Sitzung wurde nicht sauber beendet - dein ursprüngliches Inventar wurde wiederhergestellt."
+    permission-lost: "<yellow>{0} wurde ausgeschaltet - dir fehlt inzwischen das Recht dafür."
   gui:
     action:
       success: "<green>Erledigt."
@@ -495,6 +503,7 @@ moderation:
         exit: "<red>Staff-Modus verlassen"
         status-frozen: "<gray>Eingefroren: {0}"
         status-vanished: "<gray>Vanished: {0}"
+        freeze-reason: "Im Staff-Modus eingefroren"
       actionbar:
         target: "<gold>Blick auf: <white>{0}"
         no-target: "<gray>Blick auf: <dark_gray>niemanden"
@@ -542,10 +551,10 @@ server:
   action:
     message-required: "<red>Eine Nachricht ist erforderlich."
     title-required: "<red>Ein Titel ist erforderlich."
-    already-pending: "<red>Ein Shutdown oder Restart läuft bereits - zuerst abbrechen."
+    already-pending: "<red>Ein Shutdown oder Neustart läuft bereits - zuerst abbrechen."
     nothing-pending: "<red>Aktuell steht nichts aus."
     label-shutdown: "Shutdown"
-    label-restart: "Restart"
+    label-restart: "Neustart"
     countdown-warning: "<yellow>{0} in {1} Sekunde(n)."
     executing-now: "<red>{0} jetzt."
     countdown-cancelled: "<green>{0} abgebrochen."
@@ -636,6 +645,15 @@ worlds:
     actor-offline: "<red>Du musst online sein, um das zu tun."
     invalid-gamerule-value: "<red><white>{0}</white> ist kein gültiger Wert für <white>{1}</white>."
     gamerule-name-required: "<red>Ein Gamerule-Name ist erforderlich."
+    unknown-gamerule: "<red>Diese Minecraft-Version hat keine Spielregel <white>{0}</white>."
+    other-world: "<red>Du bist nicht in <white>{0}</white> - geh zuerst dorthin."
+    spawn-refused: "<red>Der Spawn wurde nicht geändert - ein anderes Plugin oder der Server hat es verhindert."
+    teleport-refused: "<red>Du konntest nicht teleportiert werden - ein anderes Plugin oder der Server hat es verhindert."
+    border-size-range: "<red>Eine Weltgrenze ist zwischen {0} und {1} Blöcke breit."
+    border-center-range: "<red>Der Mittelpunkt darf in jede Richtung höchstens {0} Blöcke von 0 entfernt sein."
+    border-damage-range: "<red>Schaden und Sicherheitsabstand dürfen nicht negativ sein."
+    border-distance-range: "<red>Der Warnabstand darf nicht negativ sein."
+    border-time-range: "<red>Die Zeit muss zwischen 0 und {0} Sekunden liegen."
   gui:
     row:
       world: "<aqua><bold>Welt"
@@ -798,6 +816,7 @@ whitelist:
 performance:
   audit:
     all-worlds: "allen Welten"
+    all-types: "alle nicht geschützten Arten"
   action:
     no-clearable-types: "<red>Jeder ausgewählte Typ ist geschützt oder Spielern vorbehalten - nichts zu entfernen."
     no-types-selected: "<red>Wähle mindestens einen Entity-Typ aus."
@@ -1214,7 +1233,7 @@ audit:
       enter-actor: "Akteur-Namen eingeben"
       enter-actor-label: "Spielernamen eingeben"
       clear-actor: "<red>Akteur-Filter entfernen"
-      actor-not-found: "<red>Kein gecachter Spieler mit diesem Namen gefunden - stattdessen aus der Online-Liste auswählen."
+      actor-not-found: "<red>Kein Spieler mit diesem Namen war je auf diesem Server."
       pick-module: "<yellow>Nach Modul filtern"
       clear-module: "<red>Modul-Filter entfernen"
       clear-time: "<red>Zeitraum entfernen"
@@ -1310,6 +1329,7 @@ command:
     not-found: "<red>Nicht gefunden: {0}"
     disabled: "<red>Diese Funktion ist gerade deaktiviert."
     invalid: "<red>{0}"
+    self-target: "<red>Das kannst du nicht bei dir selbst tun."
     internal: "<red>Da ist etwas schiefgelaufen - Details stehen im Server-Log."
     player-not-found: "<red>Ein Spieler namens <white>{0}</white> war noch nie auf diesem Server."
     player-not-online: "<red><white>{0}</white> ist nicht online."
@@ -1612,8 +1632,8 @@ commands:
     description: "Zeigt die neuesten Audit-Log-Einträge, optional für einen Spieler."
     header: "<gold>Audit-Log</gold> <gray>(Seite {0}/{1}, {2} Einträge)"
     header-actor: "<gold>Audit-Log von <white>{3}</white></gold> <gray>(Seite {0}/{1}, {2} Einträge)"
-    entry: "<dark_gray>{0}</dark_gray> <white>{1}</white> <gray>{3}"
-    entry-failed: "<dark_gray>{0}</dark_gray> <white>{1}</white> <red>(fehlgeschlagen)</red> <gray>{3}"
+    entry: "<hover:show_text:\"{2}\"><dark_gray>{0}</dark_gray> <gray>{3}"
+    entry-failed: "<hover:show_text:\"{2}\"><dark_gray>{0}</dark_gray> <red>(fehlgeschlagen)</red> <gray>{3}"
     more: "<gray>Weiter: <white>/{0} {1}{2}"
     empty: "<gray>Keine Audit-Einträge gefunden."
   network:
@@ -1799,9 +1819,6 @@ settings:
       confirmations:
         name: "Vor riskanten Klicks fragen"
         description: "Vor Bans und anderen riskanten Aktionen in Menüs nachfragen."
-      page-size:
-        name: "Menügröße"
-        description: "Plätze einer Menüseite, ein Vielfaches von 9 bis 54."
       status-line:
         name: "Statuszeile"
         description: "Das Team sieht in der Actionbar, was es eingeschaltet hat (Vanish, Godmode, Nick ...)."
@@ -2052,6 +2069,7 @@ settings:
     unknown: "<red>Es gibt keine Einstellung namens <white>{0}</white>."
     sensitive: "<red><white>{0}</white> kann nur in der config.yml geändert werden."
     invalid: "<red>Ungültiger Wert für <white>{0}</white>: {1}"
+    not-saved: "<red><white>{0}</white> wurde nicht geändert: {1}"
   gui:
     home:
       title: "<gold><bold>Einstellungen"
@@ -2295,6 +2313,7 @@ nick:
   others-denied: "<red>Du darfst nur deinen eigenen Nick ändern."
   removed-by-staff: "<yellow>Dein Nick wurde beendet - du wirst wieder als du selbst angezeigt."
   lost-name: "<yellow>Dein Nick <white>{0}</white> gehört jemandem, der jetzt online ist - du wirst als du selbst angezeigt."
+  lost-permission: "<yellow>Du wirst wieder als du selbst angezeigt - für deinen Nick <white>{0}</white> fehlt dir inzwischen das Recht."
   skin-own: "eigener Skin"
   list-empty: "<gray>Gerade ist niemand genickt."
   list-header: "<gold>Aktive Nicks ({0}):"
@@ -2390,6 +2409,7 @@ network:
     player-not-found: "<red><white>{0}</white> ist nirgends im Netzwerk online."
     no-proxy: "<red>Dieser Server läuft nicht hinter einem Proxy - Spieler können nicht zwischen Servern verschoben werden."
     unknown-server: "<red>Unbekannter Server: <white>{0}</white>"
+    server-offline: "<red><white>{0}</white> ist gerade offline."
     already-there: "<yellow><white>{0}</white> ist schon auf <white>{1}</white>."
     you-are-there: "<yellow>Du bist schon auf <white>{0}</white>."
     no-carrier: "<red>Auf diesem Server ist niemand online, über den die Anfrage zum Proxy gehen kann - probier es im Spiel."
@@ -2398,6 +2418,7 @@ network:
     goto-here: "<gray>Zu <white>{0}</white> teleportiert."
     goto-server-only: "<gray>Du wirst zu <aqua>{1}</aqua> geschickt - dort ist <white>{0}</white> <dark_gray>(ohne UniversalAdmin auf dem Server, daher kein Teleport direkt zu ihm)</dark_gray>."
     bring: "<gray><white>{0}</white> wird von <aqua>{1}</aqua> zu dir geholt..."
+    bring-here: "<gray><white>{0}</white> zu dir geholt."
     send: "<gray><white>{0}</white> wird zu <aqua>{1}</aqua> geschickt..."
     connect: "<gray>Du wirst mit <aqua>{0}</aqua> verbunden..."
     alert: "<gray>Alarm an das ganze Netzwerk gesendet <dark_gray>({0} Server mit UniversalAdmin)</dark_gray>."

@@ -60,6 +60,15 @@ class DurationParserTest {
     }
 
     @Test
+    void rejectsDurationsNoDateCanHold() {
+        // More digits than a long, an overflowing product, and one that fits a long but no Instant.
+        assertThrows(DurationParseException.class, () -> DurationParser.parse("99999999999999999999d"));
+        assertThrows(DurationParseException.class, () -> DurationParser.parse("9223372036854775807w"));
+        assertThrows(DurationParseException.class, () -> DurationParser.parse("9999999999999w"));
+        assertEquals(java.time.Duration.ofDays(36500), DurationParser.parse("36500d").orElseThrow());
+    }
+
+    @Test
     void isCaseInsensitiveOnUnits() {
         assertFalse(DurationParser.parse("1D").isEmpty());
         assertEquals(DurationParser.parse("1d"), DurationParser.parse("1D"));

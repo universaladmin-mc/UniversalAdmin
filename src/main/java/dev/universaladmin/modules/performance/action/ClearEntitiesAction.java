@@ -4,13 +4,15 @@ import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.localization.GameNames;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.performance.EntityClearFilter;
 import dev.universaladmin.modules.performance.PerformanceSettings;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
+import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -44,11 +46,14 @@ public final class ClearEntitiesAction implements Action<ClearEntitiesInput, Int
     private final TaskScheduler scheduler;
     private final SettingsService settings;
     private final Logger logger;
+    private final Runnable afterClear;
 
-    public ClearEntitiesAction(TaskScheduler scheduler, SettingsService settings, Logger logger) {
+    /** @param afterClear runs on the main thread once something was removed - the cached counts are wrong then, for up to 10 minutes */
+    public ClearEntitiesAction(TaskScheduler scheduler, SettingsService settings, Logger logger, Runnable afterClear) {
         this.scheduler = scheduler;
         this.settings = settings;
         this.logger = logger;
+        this.afterClear = afterClear;
     }
 
     @Override
@@ -67,7 +72,13 @@ public final class ClearEntitiesAction implements Action<ClearEntitiesInput, Int
         }
 
         CompletableFuture<ActionResult<Integer>> future = new CompletableFuture<>();
-        scheduler.runOnMainThread(() -> future.complete(runOnMainThread(input.worldName(), effectiveTargets)));
+        scheduler.runOnMainThread(() -> {
+            try {
+                future.complete(runOnMainThread(input.worldName(), effectiveTargets));
+            } catch (RuntimeException e) {
+                future.completeExceptionally(e);
+            }
+        });
         return future;
     }
 
@@ -84,18 +95,24 @@ public final class ClearEntitiesAction implements Action<ClearEntitiesInput, Int
         }
 
         int removed = 0;
+        Set<EntityType> removedTypes = EnumSet.noneOf(EntityType.class);
         for (World world : targetWorlds) {
             for (Entity entity : world.getEntities()) {
                 if (EntityClearFilter.isClearable(entity, effectiveTargets)) {
                     entity.remove();
                     removed++;
+                    removedTypes.add(entity.getType());
                 }
             }
         }
-        String types = effectiveTargets.stream().map(type -> type.name().toLowerCase(Locale.ROOT)).sorted()
+        if (removed > 0) {
+            afterClear.run();
+        }
+        // What was there, not everything that was asked for - "all" asks for more than a hundred types.
+        String types = removedTypes.isEmpty() ? "-" : removedTypes.stream().map(type -> GameNames.arg(GameNames.entity(type)).toString())
                 .collect(Collectors.joining(", "));
         return new ActionResult.Success<>(removed, Map.of("removed", removed), MessageKey.of("performance.result.entities-cleared"),
-                List.of(Integer.toString(removed), types,
+                List.of(Integer.toString(removed), MessageService.markup(types),
                         worldName == null ? MessageKey.of("performance.result.all-worlds") : worldName));
     }
 }

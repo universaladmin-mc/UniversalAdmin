@@ -2,6 +2,7 @@ package dev.universaladmin.modules.whitelist;
 
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.scheduler.TaskScheduler;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -37,10 +38,17 @@ public final class DefaultWhitelistService implements WhitelistService {
     private List<WhitelistMemberView> merge(List<NativeMember> natives, List<WhitelistEntry> entries) {
         Map<UUID, WhitelistEntry> byId = entries.stream().collect(Collectors.toMap(WhitelistEntry::playerId, e -> e));
         return natives.stream()
-                .map(n -> new WhitelistMemberView(
-                        n.id(), n.name() != null ? n.name() : n.id().toString(), n.online(), Optional.ofNullable(byId.get(n.id()))))
+                .map(n -> new WhitelistMemberView(n.id(), nameOf(n, byId.get(n.id())), n.online(), Optional.ofNullable(byId.get(n.id()))))
                 .sorted(Comparator.comparing(WhitelistMemberView::playerName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
+    }
+
+    /** Bukkit has no name for a player who never joined - the one they were added with. */
+    private static String nameOf(NativeMember member, WhitelistEntry entry) {
+        if (member.name() != null && !member.name().isBlank()) {
+            return member.name();
+        }
+        return entry != null && entry.playerName() != null ? entry.playerName() : member.id().toString();
     }
 
     @Override
@@ -53,12 +61,17 @@ public final class DefaultWhitelistService implements WhitelistService {
             UUID playerId, String playerName, Actor actor, String reason, String notes, Instant expiresAt) {
         CompletableFuture<WhitelistEntry> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
-            OfflinePlayer target = Bukkit.getOfflinePlayer(playerId);
+            OfflinePlayer target = named(playerId, playerName);
+            boolean listedBefore = target.isWhitelisted();
             target.setWhitelisted(true);
             WhitelistEntry entry = new WhitelistEntry(playerId, playerName, WhitelistSource.UNIVERSAL_ADMIN,
                     actor.playerId(), actor.displayName(), Instant.now(), blankToNull(reason), blankToNull(notes), expiresAt);
             repository.save(entry).whenComplete((saved, error) -> {
                 if (error != null) {
+                    if (!listedBefore) {
+                        // Without the entry a temporary access would have no end.
+                        scheduler.runOnMainThread(() -> target.setWhitelisted(false));
+                    }
                     future.completeExceptionally(error);
                 } else {
                     future.complete(saved);
@@ -83,6 +96,22 @@ public final class DefaultWhitelistService implements WhitelistService {
             });
         });
         return future;
+    }
+
+    /** The player with their name if the server knows it, so that {@code whitelist.json} gets it, too. */
+    private static OfflinePlayer named(UUID playerId, String playerName) {
+        if (playerName == null || playerName.isBlank()) {
+            return Bukkit.getOfflinePlayer(playerId);
+        }
+        OfflinePlayer cached = Bukkit.getOfflinePlayerIfCached(playerName);
+        if (cached != null && cached.getUniqueId().equals(playerId)) {
+            return cached;
+        }
+        // In offline mode the id follows from the name, so asking by name
+        // looks nothing up - and unlike by id, the player then has one.
+        boolean offlineId = !Bukkit.getOnlineMode()
+                && playerId.equals(UUID.nameUUIDFromBytes(("OfflinePlayer:" + playerName).getBytes(StandardCharsets.UTF_8)));
+        return offlineId ? Bukkit.getOfflinePlayer(playerName) : Bukkit.getOfflinePlayer(playerId);
     }
 
     private static String blankToNull(String value) {

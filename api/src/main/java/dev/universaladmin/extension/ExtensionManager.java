@@ -48,7 +48,9 @@ public interface ExtensionManager {
      * version; staff and the console hear about a newer one, and - with
      * {@code update.auto-download} - it is downloaded into
      * {@code plugins/update/} like UniversalAdmin itself and applied at the
-     * next restart. {@code /admin update} includes it.
+     * next restart. {@code /admin update} includes it. A new major version
+     * waits for {@code /admin update}, unless the release has an asset named
+     * {@code auto-update-from-<oldest version it may replace>.txt}.
      *
      * <p>The release's plugin jar is the asset named
      * {@code assetPrefix + <version> + ".jar"} (a tag {@code v1.2.0} and

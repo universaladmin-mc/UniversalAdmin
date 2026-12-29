@@ -56,7 +56,8 @@ class AllMigrationsIntegrationTest {
             assertDoesNotThrow(runner::runPending);
             assertDoesNotThrow(runner::runPending); // a restart against an already-migrated DB must not re-apply or fail
 
-            assertEquals(20, appliedMigrationCount(dataSource));
+            assertEquals(19, appliedMigrationCount(dataSource));
+            assertEquals(1, appliedModuleMigrationCount(dataSource));
         } finally {
             ((AutoCloseable) dataSource).close();
         }
@@ -88,7 +89,8 @@ class AllMigrationsIntegrationTest {
             registerAllBuiltInMigrations(newVersion);
             assertDoesNotThrow(newVersion::runPending);
 
-            assertEquals(20, appliedMigrationCount(dataSource));
+            assertEquals(19, appliedMigrationCount(dataSource));
+            assertEquals(1, appliedModuleMigrationCount(dataSource));
             try (Connection connection = dataSource.getConnection();
                     Statement statement = connection.createStatement();
                     ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM whitelist_entries")) {
@@ -124,9 +126,18 @@ class AllMigrationsIntegrationTest {
     }
 
     private int appliedMigrationCount(DataSource dataSource) throws Exception {
+        return count(dataSource, "schema_version");
+    }
+
+    /** Built-in modules with a numbering of their own. */
+    private int appliedModuleMigrationCount(DataSource dataSource) throws Exception {
+        return count(dataSource, "ua_extension_migrations");
+    }
+
+    private int count(DataSource dataSource, String table) throws Exception {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement();
-                ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM schema_version")) {
+                ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM " + table)) {
             resultSet.next();
             return resultSet.getInt(1);
         }

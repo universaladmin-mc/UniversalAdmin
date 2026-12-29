@@ -39,10 +39,12 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
     private static final DateTimeFormatter TIME_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT).withZone(ZoneId.systemDefault());
 
+    private final AuditLogGuiContext ctx;
     private final AuditEvent event;
 
-    public AuditLogDetailPage(GuiFramework framework, MessageService messages, AuditEvent event) {
-        super(ID, framework, messages);
+    public AuditLogDetailPage(AuditLogGuiContext ctx, AuditEvent event) {
+        super(ID, ctx.framework(), ctx.messages());
+        this.ctx = ctx;
         this.event = event;
     }
 
@@ -86,7 +88,8 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
             details.add(GuiButton.display(field(Material.MAP, "audit.gui.field.location", location.trim())));
         }
         if (event.module() != null) {
-            details.add(GuiButton.display(field(Material.CHEST, "audit.gui.field.module", event.module())));
+            details.add(GuiButton.display(field(Material.CHEST, "audit.gui.field.module",
+                    AuditModules.name(messages, ctx.modules(), event.module()).colorIfAbsent(NamedTextColor.GRAY))));
         }
         if (event.metadata().keySet().stream().anyMatch(key -> !AuditTexts.isArg(key))) {
             details.add(GuiButton.display(metadataField()));
@@ -99,7 +102,7 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
 
     private String formatPosition(AuditEvent event) {
         var position = event.position();
-        return "%.1f, %.1f, %.1f".formatted(position.x(), position.y(), position.z());
+        return String.format(Locale.ROOT, "%.1f, %.1f, %.1f", position.x(), position.y(), position.z());
     }
 
     private GuiItem actorField() {

@@ -1,5 +1,6 @@
 package dev.universaladmin.update;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -7,16 +8,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * A {@code MAJOR.MINOR.PATCH[-PRERELEASE]} version, ordered per SemVer 2.0:
+ * A {@code MAJOR.MINOR[.PATCH][-PRERELEASE]} version, ordered per SemVer 2.0
+ * (an extension may leave the patch away - {@code 1.2} is {@code 1.2.0}):
  * a pre-release sorts before its release ({@code 1.0.0-alpha.5 < 1.0.0}),
  * numeric pre-release identifiers compare numerically
  * ({@code alpha.2 < alpha.10}). Used so the update check only ever offers an
  * actually <i>newer</i> release - never a "downgrade" to an older one, e.g.
  * when a server runs a development build.
  */
-record SemanticVersion(int major, int minor, int patch, List<String> preRelease) implements Comparable<SemanticVersion> {
+record SemanticVersion(long major, long minor, long patch, List<String> preRelease) implements Comparable<SemanticVersion> {
 
-    private static final Pattern PATTERN = Pattern.compile("^v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-([0-9A-Za-z.-]+))?(?:\\+.*)?$");
+    private static final Pattern PATTERN = Pattern.compile(
+            "^v?(\\d{1,18})\\.(\\d{1,18})(?:\\.(\\d{1,18}))?(?:-([0-9A-Za-z.-]+))?(?:\\+.*)?$");
 
     SemanticVersion {
         preRelease = List.copyOf(preRelease);
@@ -32,7 +35,8 @@ record SemanticVersion(int major, int minor, int patch, List<String> preRelease)
             pre.addAll(List.of(matcher.group(4).split("\\.")));
         }
         return Optional.of(new SemanticVersion(
-                Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)), Integer.parseInt(matcher.group(3)), pre));
+                Long.parseLong(matcher.group(1)), Long.parseLong(matcher.group(2)),
+                matcher.group(3) == null ? 0 : Long.parseLong(matcher.group(3)), pre));
     }
 
     /**
@@ -51,7 +55,9 @@ record SemanticVersion(int major, int minor, int patch, List<String> preRelease)
 
     /**
      * Whether both versions share their major version - what an automatic
-     * update stays within. {@code false} if either cannot be parsed.
+     * update stays within unless the release says otherwise (see
+     * {@link GitHubRelease#installsOnItsOwnOver}). {@code false} if either
+     * cannot be parsed.
      */
     static boolean sameMajor(String a, String b) {
         Optional<SemanticVersion> first = parse(a);
@@ -59,14 +65,21 @@ record SemanticVersion(int major, int minor, int patch, List<String> preRelease)
         return first.isPresent() && second.isPresent() && first.get().major() == second.get().major();
     }
 
+    /** Whether {@code version} is {@code minimum} or newer. {@code false} if either cannot be parsed. */
+    static boolean isAtLeast(String version, String minimum) {
+        Optional<SemanticVersion> a = parse(version);
+        Optional<SemanticVersion> b = parse(minimum);
+        return a.isPresent() && b.isPresent() && a.get().compareTo(b.get()) >= 0;
+    }
+
     @Override
     public int compareTo(SemanticVersion other) {
-        int result = Integer.compare(major, other.major);
+        int result = Long.compare(major, other.major);
         if (result == 0) {
-            result = Integer.compare(minor, other.minor);
+            result = Long.compare(minor, other.minor);
         }
         if (result == 0) {
-            result = Integer.compare(patch, other.patch);
+            result = Long.compare(patch, other.patch);
         }
         if (result != 0) {
             return result;
@@ -85,14 +98,18 @@ record SemanticVersion(int major, int minor, int patch, List<String> preRelease)
     }
 
     private static int compareIdentifier(String a, String b) {
-        boolean numericA = a.chars().allMatch(Character::isDigit);
-        boolean numericB = b.chars().allMatch(Character::isDigit);
+        boolean numericA = isNumber(a);
+        boolean numericB = isNumber(b);
         if (numericA && numericB) {
-            return Long.compare(Long.parseLong(a), Long.parseLong(b));
+            return new BigInteger(a).compareTo(new BigInteger(b));
         }
         if (numericA != numericB) {
             return numericA ? -1 : 1;
         }
         return a.compareTo(b);
+    }
+
+    private static boolean isNumber(String identifier) {
+        return !identifier.isEmpty() && identifier.chars().allMatch(Character::isDigit);
     }
 }

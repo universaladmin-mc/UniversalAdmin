@@ -6,6 +6,9 @@ import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.status.PlayerStatus;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.bukkit.Bukkit;
@@ -13,12 +16,16 @@ import org.bukkit.Location;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.CraftingInventory;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
 /** {@link PlayerInventories} on the running server. Main thread only. */
 public final class BukkitPlayerInventories implements PlayerInventories {
+
+    /** The 2x2 grid of the player's own inventory - a crafting table has nine. */
+    private static final int OWN_GRID = 4;
 
     private final ServiceRegistry services;
     private final NetworkService network;
@@ -71,7 +78,7 @@ public final class BukkitPlayerInventories implements PlayerInventories {
         BackupSummary.Vitals vitals = new BackupSummary.Vitals(player.getLevel(), player.getExp(), player.getHealth(),
                 player.getFoodLevel(), player.getGameMode().name());
         ItemStack[] inventory = copy(player.getInventory());
-        keepCursor(player, inventory);
+        keepLoose(player, inventory);
         return Optional.of(new InventoryCapture(player.getUniqueId(), PlayerNames.real(player), cause,
                 Instant.now().truncatedTo(ChronoUnit.MILLIS), place, vitals, null, takenBy, inventory, copy(player.getEnderChest())));
     }
@@ -84,18 +91,30 @@ public final class BukkitPlayerInventories implements PlayerInventories {
         return items;
     }
 
-    /** What the player has picked up with the mouse in this moment lies in no slot - it goes into a free one. */
-    private static void keepCursor(Player player, ItemStack[] inventory) {
-        ItemStack cursor = player.getItemOnCursor();
-        if (cursor.isEmpty()) {
-            return;
+    /**
+     * What the player has picked up with the mouse or put into the crafting
+     * grid of their inventory in this moment lies in no slot - it goes into
+     * free ones.
+     */
+    private static void keepLoose(Player player, ItemStack[] inventory) {
+        List<ItemStack> loose = new ArrayList<>();
+        loose.add(player.getItemOnCursor());
+        if (player.getOpenInventory().getTopInventory() instanceof CraftingInventory grid && grid.getMatrix().length == OWN_GRID) {
+            loose.addAll(Arrays.asList(grid.getMatrix()));
         }
+        int slot = 0;
         int storage = player.getInventory().getStorageContents().length;
-        for (int slot = 0; slot < storage; slot++) {
-            if (inventory[slot] == null) {
-                inventory[slot] = cursor.clone();
+        for (ItemStack item : loose) {
+            if (item == null || item.isEmpty()) {
+                continue;
+            }
+            while (slot < storage && inventory[slot] != null) {
+                slot++;
+            }
+            if (slot == storage) {
                 return;
             }
+            inventory[slot] = item.clone();
         }
     }
 

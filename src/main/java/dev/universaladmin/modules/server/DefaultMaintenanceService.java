@@ -46,6 +46,9 @@ public final class DefaultMaintenanceService implements MaintenanceService, Netw
     static final String LOCAL_SCOPE = ScopeKeys.LOCAL;
     static final String NETWORK_SCOPE = ScopeKeys.NETWORK;
 
+    /** The length of the database column. */
+    private static final int MAX_REASON = 255;
+
     private final MaintenanceStateRepository repository;
     private final SettingsService settings;
     private final TaskScheduler scheduler;
@@ -68,10 +71,11 @@ public final class DefaultMaintenanceService implements MaintenanceService, Netw
         this.network = network;
         // Seeds synchronously from config.yml's defaults so current()/blockedBy()
         // are correct even in the brief window before the async DB load below
-        // completes - see the class javadoc.
+        // completes - see the class javadoc. Without a message of its own:
+        // the configured one is looked up when it is needed, and must not be
+        // saved as this server's own with the first change.
         this.server = new MaintenanceState(
-                settings.get(CoreSettings.MAINTENANCE_ENABLED), null, settings.get(CoreSettings.MAINTENANCE_KICK_MESSAGE),
-                Set.of(), Instant.now(), "startup-default");
+                settings.get(CoreSettings.MAINTENANCE_ENABLED), null, null, Set.of(), Instant.now(), "startup-default");
         refresh().exceptionally(error -> {
             logger.log(Level.WARNING, "Failed to load persisted maintenance state; keeping the config.yml default.", error);
             return null;
@@ -138,14 +142,30 @@ public final class DefaultMaintenanceService implements MaintenanceService, Netw
     @Override
     public CompletableFuture<MaintenanceState> enable(
             MaintenanceScope scope, String reason, String message, boolean kickNonBypass, Actor actor) {
+        MaintenanceState previous = current(scope);
         MaintenanceState state = new MaintenanceState(
-                true, reason, message, current(scope).allowedPlayers(), Instant.now(), actor.displayName());
+                true, shortened(givenOr(reason, previous.reason())), givenOr(message, previous.message()),
+                previous.allowedPlayers(), Instant.now(), actor.displayName());
         return persist(scope, state, kickNonBypass).thenApply(saved -> {
             if (kickNonBypass) {
                 kickBlocked();
             }
             return saved;
         });
+    }
+
+    /** {@code null} is "not said" and keeps what was stored, blank clears it. */
+    private static String givenOr(String given, String stored) {
+        if (given == null) {
+            return stored;
+        }
+        String text = given.strip();
+        return text.isEmpty() ? null : text;
+    }
+
+    /** A reason from the console can be longer than its column - MySQL would refuse to save it, and maintenance would stay off. */
+    private static String shortened(String reason) {
+        return reason != null && reason.length() > MAX_REASON ? reason.substring(0, MAX_REASON) : reason;
     }
 
     @Override

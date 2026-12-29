@@ -5,6 +5,7 @@ import dev.universaladmin.action.ActionRegistry;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.action.AuditDetails;
+import dev.universaladmin.action.ValidationError;
 import dev.universaladmin.core.PlayerDirectory;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
@@ -92,11 +93,8 @@ public final class PlayersModule implements Module {
         context.registerService(PlayerDirectory.class, new PlayerDirectory() {
             @Override
             public CompletableFuture<Optional<PlayerRef>> findByName(String name) {
-                return playerService.search(new PlayerSearchQuery(name, PlayerSort.NAME_ASC, 25))
-                        .thenApply(profiles -> profiles.stream()
-                                .filter(profile -> profile.lastKnownName().equalsIgnoreCase(name))
-                                .findFirst()
-                                .map(profile -> new PlayerRef(profile.id(), profile.lastKnownName())));
+                return playerService.findProfileByName(name)
+                        .thenApply(profile -> profile.map(found -> new PlayerRef(found.id(), found.lastKnownName())));
             }
 
             @Override
@@ -133,6 +131,7 @@ public final class PlayersModule implements Module {
         Plugin plugin = context.platform().plugin();
         BukkitTask task = plugin.getServer().getScheduler().runTaskTimer(plugin, liveInventory::tick, 1L, 1L);
         context.resources().task(task);
+        context.resources().listener(liveInventory);
         context.resources().closeable(liveInventory::closeAll);
         return liveInventory;
     }
@@ -162,6 +161,10 @@ public final class PlayersModule implements Module {
                 .permission(PlayerPermissions.TELEPORT)
                 .module(module)
                 .target(PlayersModule::teleportTarget)
+                .validator((actionContext, input) -> input.validPosition()
+                        ? Optional.empty()
+                        : Optional.of(ValidationError.of(
+                                ActionResult.FailureReason.VALIDATION, MessageKey.of("players.action.invalid-coordinates"))))
                 .auditArgs(input -> List.of("text:players.audit.teleport." + input.kind().name().toLowerCase(Locale.ROOT).replace('_', '-'),
                         PlayerNames.of(input.targetId())))
                 .auditSummary(input -> "Teleport (" + input.kind() + ") " + PlayerNames.of(input.targetId()))

@@ -75,7 +75,7 @@ jobs:
           # Excluded: pure documentation and CI/repo-meta files. Everything
           # else (src/, build.gradle.kts, settings.gradle.kts, resources,
           # gradle/, ...) counts as notable.
-          NOTABLE="$(echo "$CHANGED" | grep -vE '^(docs/|\.github/|README\.md$|CHANGELOG\.md$|CONTRIBUTING\.md$|SECURITY\.md$|ROADMAP\.md$|ARCHITECTURE\.md$|RELEASE_READINESS\.md$|LICENSE$|\.gitignore$)' || true)"
+          NOTABLE="$(echo "$CHANGED" | grep -vE '^(docs/|\.github/|README\.md$|CHANGELOG\.md$|CONTRIBUTING\.md$|SECURITY\.md$|ROADMAP\.md$|ARCHITECTURE\.md$|LICENSE$|\.gitignore$)' || true)"
           if [ -z "$NOTABLE" ]; then
             echo "notable=false" >> "$GITHUB_OUTPUT"
           else

@@ -16,14 +16,16 @@ import dev.universaladmin.modules.players.action.PlayerActionIds;
 import dev.universaladmin.permission.PermissionEvaluator;
 import dev.universaladmin.permission.bukkit.PermissiblePermissionEvaluator;
 import dev.universaladmin.scheduler.TaskScheduler;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
 
 /**
  * Keeps every open inventory/ender chest editor live: once per tick each
@@ -37,9 +39,10 @@ import org.bukkit.entity.Player;
  * audit entry per editing session ({@link PlayerActionIds#INVENTORY_EDIT} /
  * {@link PlayerActionIds#ENDERCHEST_EDIT}), not one per click.
  *
- * <p>Main thread only: {@link #tick()} runs from a repeating Bukkit task.
+ * <p>Main thread only: {@link #tick()} runs from a repeating Bukkit task,
+ * {@link #onQuit} from the server's quit event.
  */
-public final class LiveInventoryService {
+public final class LiveInventoryService implements Listener {
 
     private final Map<UUID, LiveInventorySession> sessions = new HashMap<>();
     private final ActionExecutor actionExecutor;
@@ -60,6 +63,7 @@ public final class LiveInventoryService {
     public void start(GuiView view, Player viewer, Player target, LiveInventoryKind kind, boolean editable, List<LiveInventorySlot> slots) {
         LiveInventorySession previous = sessions.remove(viewer.getUniqueId());
         if (previous != null) {
+            syncOnceMore(previous, viewer, Bukkit.getPlayer(previous.targetId()));
             finish(previous, viewer);
         }
         sessions.put(viewer.getUniqueId(), new LiveInventorySession(view, viewer.getUniqueId(), target, kind, editable, slots));
@@ -67,50 +71,74 @@ public final class LiveInventoryService {
 
     /** One sync pass over every open editor - called every tick. */
     public void tick() {
-        Iterator<LiveInventorySession> iterator = sessions.values().iterator();
-        List<Runnable> afterwards = new ArrayList<>();
-        while (iterator.hasNext()) {
-            LiveInventorySession session = iterator.next();
+        if (sessions.isEmpty()) {
+            return;
+        }
+        // Over a copy: ending an editor closes an inventory, which fires
+        // events that may start or end other editors.
+        for (LiveInventorySession session : List.copyOf(sessions.values())) {
             Player viewer = Bukkit.getPlayer(session.viewerId());
             Player target = Bukkit.getPlayer(session.targetId());
-            boolean open = viewer != null && session.view().isOpenFor(viewer);
-            if (target != null) {
-                // Also once more after the view closed: a click in the same
-                // tick as the close is already in the view's inventory.
-                session.sync(target);
-            }
-            if (open && target != null) {
+            if (viewer != null && target != null && session.view().isOpenFor(viewer)) {
+                session.sync(target, viewer);
                 continue;
             }
-            iterator.remove();
-            if (open) {
-                afterwards.add(() -> {
-                    viewer.closeInventory();
-                    viewer.sendMessage(ComponentMessages.render(messages.get(viewer, MessageKey.of("command.prefix"))
-                            + messages.get(MessageKey.of("players.gui.inventory.target-left"), session.targetName())));
-                });
+            if (sessions.remove(session.viewerId(), session)) {
+                end(session, viewer, target, target == null);
             }
-            afterwards.add(() -> finish(session, viewer));
         }
-        // Outside the loop: closing an inventory fires events that must not
-        // run while this map is being iterated.
-        afterwards.forEach(Runnable::run);
+    }
+
+    /**
+     * Ends the editors of a player who leaves, and those others have open on
+     * them, while both inventories can still be written: the server saves the
+     * leaving player's inventory right after this event, so the staff
+     * member's last change has to be in it by then. Runs before other plugins'
+     * quit handlers, which may save or swap the inventory themselves.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onQuit(PlayerQuitEvent event) {
+        Player player = event.getPlayer();
+        for (LiveInventorySession session : List.copyOf(sessions.values())) {
+            boolean viewerLeft = session.viewerId().equals(player.getUniqueId());
+            boolean targetLeft = session.targetId().equals(player.getUniqueId());
+            if ((viewerLeft || targetLeft) && sessions.remove(session.viewerId(), session)) {
+                end(session, viewerLeft ? player : Bukkit.getPlayer(session.viewerId()),
+                        targetLeft ? player : Bukkit.getPlayer(session.targetId()), targetLeft && !viewerLeft);
+            }
+        }
     }
 
     /** Ends every editor - on module disable. */
     public void closeAll() {
-        List<LiveInventorySession> open = new ArrayList<>(sessions.values());
+        List<LiveInventorySession> open = List.copyOf(sessions.values());
         sessions.clear();
         for (LiveInventorySession session : open) {
-            Player viewer = Bukkit.getPlayer(session.viewerId());
-            Player target = Bukkit.getPlayer(session.targetId());
-            if (target != null) {
-                session.sync(target);
+            end(session, Bukkit.getPlayer(session.viewerId()), Bukkit.getPlayer(session.targetId()), false);
+        }
+    }
+
+    private void end(LiveInventorySession session, Player viewer, Player target, boolean targetLeft) {
+        syncOnceMore(session, viewer, target);
+        if (viewer != null && session.view().isOpenFor(viewer)) {
+            viewer.closeInventory();
+            if (targetLeft) {
+                viewer.sendMessage(ComponentMessages.render(messages.get(viewer, MessageKey.of("command.prefix"))
+                        + messages.get(viewer, MessageKey.of("players.gui.inventory.target-left"), session.targetName())));
             }
-            if (viewer != null && session.view().isOpenFor(viewer)) {
-                viewer.closeInventory();
-            }
-            finish(session, viewer);
+        }
+        finish(session, viewer);
+    }
+
+    /**
+     * A click in the same tick as the end is already in the view's inventory.
+     * Not for a view-only editor: it has nothing to hand over, and its window
+     * may already show the next page - writing the player's items into that
+     * would paint over the menu.
+     */
+    private static void syncOnceMore(LiveInventorySession session, Player viewer, Player target) {
+        if (session.editable() && viewer != null && target != null) {
+            session.sync(target, viewer);
         }
     }
 

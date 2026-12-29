@@ -30,13 +30,13 @@ public record InventoryChangeSummary(int slots, int nonEmptyBefore, int nonEmpty
 
     private static ItemStack normalize(ItemStack[] items, int index) {
         ItemStack item = index < items.length ? items[index] : null;
-        return item == null || item.getType().isAir() ? null : item;
+        return item == null || item.isEmpty() ? null : item;
     }
 
     private static int countNonEmpty(ItemStack[] items) {
         int count = 0;
         for (ItemStack item : items) {
-            if (item != null && !item.getType().isAir()) {
+            if (item != null && !item.isEmpty()) {
                 count++;
             }
         }
