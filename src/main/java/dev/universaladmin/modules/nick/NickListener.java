@@ -9,6 +9,8 @@ import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.login.LoginGuard;
+import dev.universaladmin.login.NoAnswerException;
 import dev.universaladmin.modules.nick.action.NickActions;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.status.Nicks;
@@ -17,8 +19,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -52,22 +52,23 @@ final class NickListener implements Listener {
     private final NetworkService network;
     private final ActionExecutor actions;
     private final MessageService messages;
-    private final Logger logger;
+    private final LoginGuard guard;
     /** Pending players who come from another server of the network - their nick goes with them in any case. */
     private final Set<UUID> switching = ConcurrentHashMap.newKeySet();
 
     NickListener(NickService nicks, NickRuntimeState state, Nicks view, NetworkService network, ActionExecutor actions,
-            MessageService messages, Logger logger) {
+            MessageService messages, LoginGuard guard) {
         this.nicks = nicks;
         this.state = state;
         this.view = view;
         this.network = network;
         this.actions = actions;
         this.messages = messages;
-        this.logger = logger;
+        this.guard = guard;
     }
 
-    @EventHandler
+    /** After the checks that may refuse the login - for who does not get in there is nothing to load. */
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onPreLogin(AsyncPlayerPreLoginEvent event) {
         // Whatever an earlier login that never finished left behind.
         state.takePending(event.getUniqueId());
@@ -77,7 +78,7 @@ final class NickListener implements Listener {
         }
         UUID playerId = event.getUniqueId();
         try {
-            Optional<NickRecord> stored = nicks.stored(playerId).join();
+            Optional<NickRecord> stored = guard.await(nicks.stored(playerId));
             if (stored.isEmpty()) {
                 return;
             }
@@ -90,8 +91,8 @@ final class NickListener implements Listener {
             } else {
                 nicks.delete(playerId);
             }
-        } catch (RuntimeException e) {
-            logger.log(Level.WARNING, "Could not load the nick of " + event.getName() + " - they join without it", e);
+        } catch (NoAnswerException e) {
+            guard.incomplete(event, "Could not load the nick of " + event.getName() + " - they join without it", e);
         }
     }
 

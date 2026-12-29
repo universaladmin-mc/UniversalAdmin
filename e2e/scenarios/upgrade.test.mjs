@@ -1,3 +1,6 @@
+import { cpSync, readdirSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { parse } from 'yaml'
 import { release } from '../lib/downloads.mjs'
 import { ANY, assert, suite, t, until } from '../lib/harness.mjs'
 
@@ -5,7 +8,7 @@ import { ANY, assert, suite, t, until } from '../lib/harness.mjs'
 const OLD = '1.6.0'
 
 suite('upgrade', { start: false }, ({ server, scenario }) => {
-  let belongings
+  let belongings, migrations
 
   scenario(`a server on ${OLD} collects some history`, async () => {
     server.configure({ 'moderation.notify-staff': true })
@@ -39,6 +42,7 @@ suite('upgrade', { start: false }, ({ server, scenario }) => {
     // Mistakes in the log of the old version are not what is tested here: 1.6.0 cannot start its
     // statistics and update check on Java 21 (RandomGenerator.getDefault() throws inside Paper).
     server.takeProblems()
+    migrations = server.readDatabase(appliedMigrations)
   })
 
   scenario('the new version starts on it, completes config.yml and keeps what was set', async () => {
@@ -102,4 +106,49 @@ suite('upgrade', { start: false }, ({ server, scenario }) => {
     await admin.run('/vanish', t('moderation.result.vanish-off'))
     await until(() => guest.lists('OldAdmin'), { message: 'the player to be visible' })
   })
+
+  scenario('the data from before was copied first, once and complete', async () => {
+    const [copy, ...others] = copies()
+    assert.ok(copy && !others.length, `copies: ${copies()}`)
+    const config = parse(server.read(join(copy, 'config.yml')))
+    assert.equal(config.reports['min-reason-length'], 7)
+    assert.equal(config.moderation?.mute, undefined, 'the copy has options of the new version')
+    server.readDatabase(database => {
+      assert.equal(database.prepare('PRAGMA integrity_check').get().integrity_check, 'ok')
+      const reasons = database.prepare('SELECT reason FROM punishments').all().map(({ reason }) => reason)
+      for (const reason of ['old warning', 'old mute', 'old ban', 'old freeze']) assert.ok(reasons.includes(reason), `${reason}: ${reasons}`)
+      assert.deepEqual(appliedMigrations(database), migrations, 'the copy was made after the new version had changed the database')
+    }, join(copy, 'data.db'))
+    assert.ok(server.readDatabase(appliedMigrations).length > migrations.length, 'the new version changed nothing: this checks nothing')
+    await server.restart()
+    assert.equal(copies().length, 1, 'a start of the same version made another copy')
+  })
+
+  scenario(`going back to ${OLD} with that copy works`, async () => {
+    const [copy] = copies()
+    await server.stop()
+    const data = join(server.folder, 'plugins', 'UniversalAdmin')
+    for (const name of readdirSync(data)) if (name !== 'backups') rmSync(join(data, name), { recursive: true })
+    cpSync(join(server.folder, copy), data, { recursive: true })
+    server.install(await release(OLD))
+    await server.start()
+    // Lifted by the new version, in force again.
+    assert.match((await server.tryJoin('OldBanned')).refused, /old ban/)
+    const admin = await server.join('OldAdmin')
+    await admin.run('/admin notes OldGuest', /old note/)
+    assert.equal(server.config('reports.min-reason-length'), 7)
+    await server.stop()
+    // Its own mistakes in the log, see above.
+    server.takeProblems()
+  })
+
+  function appliedMigrations (database) {
+    return database.prepare('SELECT version FROM schema_version ORDER BY version').all().map(({ version }) => version)
+  }
+
+  function copies () {
+    return readdirSync(join(server.folder, 'plugins', 'UniversalAdmin', 'backups'), { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => join('plugins', 'UniversalAdmin', 'backups', entry.name))
+  }
 })

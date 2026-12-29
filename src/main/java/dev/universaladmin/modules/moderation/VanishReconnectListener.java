@@ -1,5 +1,7 @@
 package dev.universaladmin.modules.moderation;
 
+import dev.universaladmin.login.LoginGuard;
+import dev.universaladmin.login.NoAnswerException;
 import dev.universaladmin.network.NetworkService;
 import java.util.Set;
 import java.util.UUID;
@@ -33,6 +35,7 @@ public final class VanishReconnectListener implements Listener {
     private final VanishService vanishService;
     private final VanishRuntimeState runtimeState;
     private final NetworkService network;
+    private final LoginGuard guard;
     /**
      * Vanished players between login and join. Not the runtime state yet: who
      * logs in a second time is thrown out of the first session in between,
@@ -40,21 +43,27 @@ public final class VanishReconnectListener implements Listener {
      */
     private final Set<UUID> joining = ConcurrentHashMap.newKeySet();
 
-    public VanishReconnectListener(VanishService vanishService, VanishRuntimeState runtimeState, NetworkService network) {
+    public VanishReconnectListener(VanishService vanishService, VanishRuntimeState runtimeState, NetworkService network, LoginGuard guard) {
         this.vanishService = vanishService;
         this.runtimeState = runtimeState;
         this.network = network;
+        this.guard = guard;
     }
 
-    @EventHandler
+    /** After the checks that may refuse the login - for who does not get in there is nothing to load. */
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onPreLogin(AsyncPlayerPreLoginEvent event) {
         joining.remove(event.getUniqueId());
         if (event.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED
                 || !(vanishService.restoreOnReconnectEnabled() || switchingServers(event.getUniqueId()))) {
             return;
         }
-        if (vanishService.hasPersistedVanish(event.getUniqueId()).join()) {
-            joining.add(event.getUniqueId());
+        try {
+            if (guard.await(vanishService.hasPersistedVanish(event.getUniqueId()))) {
+                joining.add(event.getUniqueId());
+            }
+        } catch (NoAnswerException e) {
+            guard.incomplete(event, "Could not check whether " + event.getName() + " is vanished - they join visibly", e);
         }
     }
 

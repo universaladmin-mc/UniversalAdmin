@@ -9,7 +9,7 @@ suite('staff-mode', ({ server, scenario }) => {
   scenario('staff mode swaps the inventory for the tools and gives everything back exactly', async () => {
     const staff = await server.join('Staff', { op: true })
     const guest = await server.join('StaffGuest')
-    const before = await equip('Staff')
+    const before = await server.equip('Staff')
     await enter(staff)
     assert.ok(!(await server.nbt('Staff', 'Inventory')).includes('diamond_sword'), 'the own items are still there')
     assert.equal(await server.nbt('Staff', 'equipment.head.id'), null)
@@ -40,7 +40,7 @@ suite('staff-mode', ({ server, scenario }) => {
   scenario('leaving the server in staff mode loses nothing', async () => {
     let staff = await server.join('QuitStaff', { op: true })
     const guest = await server.join('QuitGuest')
-    const before = await equip('QuitStaff')
+    const before = await server.equip('QuitStaff')
     await enter(staff)
     staff = await staff.rejoin()
     await assertBelongings('QuitStaff', before)
@@ -53,7 +53,7 @@ suite('staff-mode', ({ server, scenario }) => {
 
   scenario('losing the connection right after the command loses nothing either', async () => {
     let staff = await server.join('FastStaff', { op: true })
-    const before = await equip('FastStaff')
+    const before = await server.equip('FastStaff')
     for (let round = 0; round < 8; round++) {
       staff.say('/staff')
       for (let tick = 0; tick < round % 4; tick++) await server.tick()
@@ -92,7 +92,7 @@ suite('staff-mode', ({ server, scenario }) => {
 
   scenario('typing the command twice at once is one switch', async () => {
     const staff = await server.join('DoubleStaff', { op: true })
-    const before = await equip('DoubleStaff')
+    const before = await server.equip('DoubleStaff')
     for (let round = 0; round < 3; round++) {
       const since = staff.now()
       staff.say('/staff')
@@ -107,7 +107,7 @@ suite('staff-mode', ({ server, scenario }) => {
 
   scenario('dying in staff mode loses nothing and drops nothing', async () => {
     const staff = await server.join('DeadStaff', { op: true })
-    const before = await equip('DeadStaff')
+    const before = await server.equip('DeadStaff')
     await server.query('kill @e[type=minecraft:item]')
     await enter(staff)
     await die(staff)
@@ -122,7 +122,7 @@ suite('staff-mode', ({ server, scenario }) => {
 
   scenario('leaving on the death screen in staff mode loses nothing', async () => {
     let staff = await server.join('GraveStaff', { op: true })
-    const before = await equip('GraveStaff')
+    const before = await server.equip('GraveStaff')
     await enter(staff)
     staff.bot.respawn = () => {}
     await die(staff, { respawn: false })
@@ -133,7 +133,7 @@ suite('staff-mode', ({ server, scenario }) => {
 
   scenario('stopping the server in staff mode loses nothing', async () => {
     let staff = await server.join('RestartStaff', { op: true })
-    const before = await equip('RestartStaff')
+    const before = await server.equip('RestartStaff')
     await enter(staff)
     // Without leaving first: the server disconnects everybody while it stops.
     server.players.delete('RestartStaff')
@@ -147,7 +147,7 @@ suite('staff-mode', ({ server, scenario }) => {
 
   scenario('a crash in staff mode loses nothing', async () => {
     let staff = await server.join('CrashStaff', { op: true })
-    const before = await equip('CrashStaff')
+    const before = await server.equip('CrashStaff')
     await enter(staff)
     await server.query('save-all flush')
     server.kill()
@@ -176,24 +176,6 @@ suite('staff-mode', ({ server, scenario }) => {
   async function enter (staff) {
     await staff.run('/staff', ENTERED)
     await until(() => tools(staff).length === 9, { message: 'the nine tools' })
-  }
-
-  /** Items that are easy to get wrong: worn, damaged, enchanted, named, full of other items, in the off hand. */
-  async function equip (name) {
-    await server.query(`item replace entity ${name} hotbar.0 with minecraft:diamond_sword[minecraft:damage=17,minecraft:enchantments={"minecraft:sharpness":5},minecraft:custom_name={text:"Old Friend",color:"gold"}]`)
-    await server.query(`item replace entity ${name} hotbar.8 with minecraft:torch 63`)
-    await server.query(`item replace entity ${name} inventory.0 with minecraft:shulker_box[minecraft:container=[{slot:4,item:{id:"minecraft:emerald",count:33}}]]`)
-    await server.query(`item replace entity ${name} inventory.26 with minecraft:written_book[minecraft:written_book_content={title:"Diary",author:"Somebody",pages:["Day one"]}]`)
-    await server.query(`item replace entity ${name} armor.head with minecraft:golden_helmet[minecraft:damage=3]`)
-    await server.query(`item replace entity ${name} armor.feet with minecraft:leather_boots[minecraft:dyed_color=1908001]`)
-    await server.query(`item replace entity ${name} weapon.offhand with minecraft:shield`)
-    await server.query(`xp set ${name} 12 levels`)
-    await server.query(`xp set ${name} 5 points`)
-    const now = await server.belongings(name)
-    for (const item of ['Old Friend', 'emerald', 'Diary', 'golden_helmet', 'shield']) {
-      assert.ok(JSON.stringify(now).includes(item), `${item} was not given: ${JSON.stringify(now)}`)
-    }
-    return now
   }
 
   async function assertBelongings (name, before) { assert.deepEqual(await server.belongings(name), before) }

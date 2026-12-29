@@ -18,7 +18,7 @@ public record ProxySettings(
         String host, int port, String database, String username, String password, boolean ssl, int poolSize,
         boolean banCheck, boolean allowOnError, String bannedPermanent, String bannedTemporary, String noReason,
         String datePattern, boolean maintenanceCheck, String maintenanceMotd, String maintenanceVersionText,
-        String maintenanceMessage, boolean whitelistCheck, String notWhitelisted, boolean updateCheck) {
+        String maintenanceMessage, boolean whitelistCheck, String notWhitelisted, String checkUnavailable, boolean updateCheck) {
 
     public static ProxySettings load(Path dataDirectory) throws IOException {
         Path file = dataDirectory.resolve("config.yml");
@@ -48,6 +48,7 @@ public record ProxySettings(
                 config.bool("maintenance-check.enabled"), config.string("maintenance-check.motd"),
                 config.string("maintenance-check.version-text"), config.string("messages.maintenance"),
                 config.bool("whitelist-check.enabled"), config.string("messages.not-whitelisted"),
+                config.string("messages.check-unavailable"),
                 config.bool("update-check.enabled"));
     }
 

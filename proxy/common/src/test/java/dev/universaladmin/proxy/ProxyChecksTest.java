@@ -50,10 +50,15 @@ class ProxyChecksTest {
                     expires_at BIGINT, PRIMARY KEY (scope, player_id))""", """
                 CREATE TABLE ua_whitelist_state (scope VARCHAR(100) PRIMARY KEY, enabled BOOLEAN NOT NULL,
                     updated_at BIGINT NOT NULL, updated_by VARCHAR(64))""");
+        checks = checks(true);
+    }
+
+    private static ProxyChecks checks(boolean allowOnError) {
         ProxySettings settings = new ProxySettings("localhost", 3306, "universaladmin", "universaladmin", "", false, 1,
-                true, true, "Banned: <reason>", "Banned: <reason> until <expires>", "no reason", "yyyy-MM-dd HH:mm",
-                true, "<red>Maintenance", "Maintenance", "Network maintenance", true, "Not whitelisted", true);
-        checks = new ProxyChecks(settings, new ProxyLog() {
+                true, allowOnError, "Banned: <reason>", "Banned: <reason> until <expires>", "no reason", "yyyy-MM-dd HH:mm",
+                true, "<red>Maintenance", "Maintenance", "Network maintenance", true, "Not whitelisted",
+                "<yellow>Try again in a moment", true);
+        return new ProxyChecks(settings, new ProxyLog() {
             @Override
             public void info(String message) {
             }
@@ -141,6 +146,20 @@ class ProxyChecksTest {
 
         assertTrue(status.contains("last error"), status);
         assertEquals("<red>x", PlainTextComponentSerializer.plainText().serialize(ProxyText.render(ProxyText.plain("<red>x"))));
+    }
+
+    /** The database is down: by default the servers decide, otherwise the configured screen. */
+    @Test
+    void withoutAnAnswerTheSettingDecides() throws SQLException {
+        execute("DROP TABLE punishments");
+
+        assertTrue(started().check(STEVE, "Steve", "10.0.0.1").isEmpty());
+
+        ProxyChecks strict = checks(false);
+        strict.use(dataSource);
+        List<ProxyChecks.Refusal> refusals = strict.check(STEVE, "Steve", "10.0.0.1");
+        assertEquals(List.of(ProxyChecks.Kind.CHECK_FAILED), refusals.stream().map(ProxyChecks.Refusal::kind).toList());
+        assertEquals("Try again in a moment", plain(strict.refusalFor(refusals, permission -> true).orElseThrow()));
     }
 
     /** The client gave up before the login finished; by the next try maintenance is over. */

@@ -1,6 +1,8 @@
 package dev.universaladmin.audit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -20,9 +22,12 @@ import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.Nicks;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -57,6 +62,43 @@ class DefaultAuditServiceTest {
         service.record(entry).join();
 
         verify(repository).save(entry);
+    }
+
+    /** The Discord channel an owner set up does not go quiet because the server keeps no log. */
+    @Test
+    void listenersAreToldWithoutALogButNotOnTheCallersThread() {
+        SettingsService settings = mock(SettingsService.class);
+        when(settings.get(CoreSettings.AUDIT_ENABLED)).thenReturn(false);
+        List<Runnable> background = new ArrayList<>();
+        DefaultAuditService service = new DefaultAuditService(
+                mock(AuditEventRepository.class), settings, () -> "survival", background::add);
+        List<AuditEvent> told = new ArrayList<>();
+        service.subscribe(told::add);
+
+        service.record(entry()).join();
+
+        assertEquals(List.of(), told);
+        background.forEach(Runnable::run);
+        assertEquals(1, told.size());
+        assertNull(told.get(0).id());
+        assertEquals("survival", told.get(0).metadata().get("server"));
+    }
+
+    @Test
+    void listenersAreToldWhenStoringFailsAndSoIsTheCaller() {
+        AuditEventRepository repository = mock(AuditEventRepository.class);
+        SettingsService settings = mock(SettingsService.class);
+        when(settings.get(CoreSettings.AUDIT_ENABLED)).thenReturn(true);
+        when(repository.save(any())).thenReturn(CompletableFuture.failedFuture(new IllegalStateException("database is locked")));
+        DefaultAuditService service = new DefaultAuditService(repository, settings);
+        List<AuditEvent> told = new ArrayList<>();
+        service.subscribe(told::add);
+        AuditEvent entry = entry();
+
+        CompletableFuture<Void> recorded = service.record(entry);
+
+        assertThrows(CompletionException.class, recorded::join);
+        assertEquals(List.of(entry), told);
     }
 
     @Test

@@ -65,11 +65,14 @@ alt detection know a player's IP ban, too.
   (before a `Player` object even exists, off the main thread): checks for
   an active ban by UUID, then by IP if none was found by UUID, and denies
   the login with a localized message (reason + expiry, if temporary) if
-  either matches.
+  either matches. If the database gives no answer,
+  `database.when-login-check-fails` decides - see
+  [Database](../database.md#when-the-database-stops-answering).
 - **Chat** - `ModerationChatListener` handles the modern Paper
   `io.papermc.paper.event.player.AsyncChatEvent` (not the deprecated Bukkit
   `AsyncPlayerChatEvent`): cancels the message and notifies the player if
-  they have an active mute.
+  they have an active mute. Mutes are loaded during the login and kept in
+  memory, so chatting does not ask the database.
 - **Commands and writing** - `MuteGuardListener`, see
   [Ways around a mute](#ways-around-a-mute).
 
@@ -346,7 +349,7 @@ revoked_by, metadata, template, mute_kind) - created by `ModerationPunishmentMig
 1002), `template` added by `PunishmentTemplateMigration` (version 1013, with an
 index on `(target_id, template)`), `mute_kind` (`CHAT`/`VOICE`/`FULL`, empty
 reads as `FULL`) by `MuteKindMigration` (version 1016); `ModerationPunishmentIndexMigration` (version 1003) indexes
-`(target_id, type, active)` for the join/chat checks, `(active,
+`(target_id, type, active)` for the join check, `(active,
 expires_at)` for the housekeeping sweep, and `target_ip` for the IP-ban
 join check. Staff notes live in `ua_player_notes` (`PlayerNotesMigration`,
 version 1008); alt detection uses `ua_player_addresses` (player, address

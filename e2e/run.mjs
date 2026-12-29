@@ -49,7 +49,8 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 
 let failed = 0
 let played = 0
-const count = event => { if (event.details?.type !== 'suite' && !event.skip) played++ }
+// A file in which no name matches is reported as a passed test called like the file.
+const count = event => { if (event.details?.type !== 'suite' && event.name !== event.file && !event.skip) played++ }
 run({
   files: files.map(name => join(E2E, 'scenarios', name)),
   // One server at a time: each takes up to 1.5 GB.

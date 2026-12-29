@@ -133,6 +133,8 @@ nav:
           - architecture/decisions/0027-menu-design-system.md
           - architecture/decisions/0028-audit-log-in-the-servers-language.md
           - architecture/decisions/0029-language-per-player.md
+          - architecture/decisions/0033-login-without-the-database.md
+          - architecture/decisions/0034-backup-before-an-update.md
   - Releases:
       - release/releasing.md
       - release/licensing.md

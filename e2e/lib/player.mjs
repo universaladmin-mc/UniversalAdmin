@@ -9,6 +9,7 @@ import { until } from './wait.mjs'
 export class Player {
   constructor (server, name, { language = 'en_us' } = {}) {
     this.server = server
+    this.logStart = server.log.length
     this.name = name
     this.language = language
     /** Everything shown to the player: {position: 'chat' | 'system' | 'actionbar' | 'title' | 'subtitle', text} */
@@ -46,7 +47,10 @@ export class Player {
     client.on('show_dialog', packet => { this.form = new Form(this, packet) })
     client.on('clear_dialog', () => { this.form = null })
     bot.once('spawn', () => { this.online = true })
-    bot.on('kicked', reason => { this.refused = plainText(reason) })
+    // Not the bot's own 'kicked': it does not exist yet when a login is refused at once.
+    for (const packet of ['disconnect', 'kick_disconnect']) {
+      bot._client.on(packet, ({ reason }) => { this.refused = plainText(reason) })
+    }
     bot.on('error', error => { this.failure = error })
     bot.once('end', reason => {
       this.online = false
@@ -58,6 +62,7 @@ export class Player {
   /** Waits until the player is in the world, or was refused. */
   async connected () {
     await until(() => this.online || this.ended, { timeout: 30_000, message: `${this.name} to join` })
+    if (this.ended) await this.#reasonFromServer()
     return this
   }
 
@@ -146,7 +151,20 @@ export class Player {
    */
   clickInventory (slot, { right = false, mode = 0 } = {}) { this.bot._client.write('window_click', windowClick(0, slot, right, mode)) }
 
-  /** These three share a packet with digging. */
+  /** Right-clicks a sign, which opens its editor, and enters a line. */
+  async writeOnSign ({ x, y, z }, text) {
+    const block = await until(() => {
+      const found = this.bot.blockAt(this.bot.entity.position.clone().set(x, y, z))
+      return found?.name.endsWith('sign') && found
+    }, { message: 'the sign' })
+    const opened = new Promise(resolve => this.bot._client.once('open_sign_entity', resolve))
+    await this.bot.activateBlock(block)
+    await opened
+    this.bot._client.write('update_sign', { location: { x, y, z }, isFrontText: true, text1: text, text2: '', text3: '', text4: '' })
+    await this.server.tick()
+  }
+
+  /** Dropping and swapping share a packet with digging. */
   #hands (status) {
     this.bot._client.write('block_dig', { status, location: { x: 0, y: 0, z: 0 }, face: 0, sequence: 0 })
   }
@@ -156,7 +174,24 @@ export class Player {
   /** Waits for the server to end the connection; returns the text on the disconnect screen. */
   async kicked () {
     await until(() => this.ended, { message: `${this.name} to be kicked` })
+    await this.#reasonFromServer()
     return this.refused
+  }
+
+  /**
+   * A server that closes the connection while the client is still sending something can break it off before the
+   * client has read why. The game does that with its own /kick as well, most of all right after joining. Then
+   * what the server says it sent has to do.
+   */
+  async #reasonFromServer () {
+    if (!/ECONNABORTED|ECONNRESET|EPIPE/.test(this.refused)) return
+    const line = new RegExp(`^${this.name}(?: \\(\\S+\\))? lost connection: ([\\s\\S]+)$`)
+    const said = () => this.server.log.slice(this.logStart).map(({ text }) => line.exec(text)?.[1]).findLast(Boolean)
+    try {
+      this.refused = await until(said, { timeout: 2_000 })
+    } catch {
+      // It says nothing either: the broken connection stays the reason.
+    }
   }
 
   /** Leaves like someone closing the game. */

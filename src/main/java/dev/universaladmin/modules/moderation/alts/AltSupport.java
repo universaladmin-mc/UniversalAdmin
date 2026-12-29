@@ -14,6 +14,8 @@ import dev.universaladmin.gui.PlayerMenuGroup;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.login.LoginGuard;
+import dev.universaladmin.login.NoAnswerException;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.ModerationSettings;
 import dev.universaladmin.network.NetworkListener;
@@ -30,8 +32,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -59,7 +59,7 @@ public final class AltSupport {
     /** Everything the alt frontends need. */
     public record Context(
             GuiFramework framework, MessageService messages, TaskScheduler scheduler, ActionExecutor actions, AltService alts,
-            SettingsService settings, NotificationService notifications, NetworkService network, Logger logger) {
+            SettingsService settings, NotificationService notifications, NetworkService network, LoginGuard guard) {
     }
 
     private AltSupport() {
@@ -181,12 +181,13 @@ public final class AltSupport {
                 return;
             }
             try {
-                List<AltMatch> banned = ctx.alts().checkLogin(event.getUniqueId(), event.getName(), event.getAddress()).join();
+                List<AltMatch> banned = ctx.guard().await(
+                        ctx.alts().checkLogin(event.getUniqueId(), event.getName(), event.getAddress()));
                 if (!banned.isEmpty()) {
                     pending.put(event.getUniqueId(), banned);
                 }
-            } catch (RuntimeException e) {
-                ctx.logger().log(Level.WARNING, "Alt detection failed for " + event.getName() + " - letting them in", e);
+            } catch (NoAnswerException e) {
+                ctx.guard().incomplete(event, "Alt detection failed for " + event.getName() + " - letting them in", e);
             }
         }
 

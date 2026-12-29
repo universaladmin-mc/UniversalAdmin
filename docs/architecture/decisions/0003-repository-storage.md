@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted, amended in 2.0.0 (see [below](#amendment-200-one-modules-tables-are-that-modules-problem)).
 
 ## Context
 
@@ -51,3 +51,26 @@ module), not that of an enterprise system.
 - **jOOQ or another query builder:** reduces string-SQL errors, but a
   codegen step/additional dependency isn't justified yet for a modest
   number of queries. Can be reconsidered if query complexity grows.
+
+## Amendment (2.0.0): One Module's Tables Are That Module's Problem
+
+All built-in modules shared one numbering for their migrations, and one
+failure ended the start: a mistake in the table of a new, optional module
+would have switched off bans, whitelist and everything else with it. Modules
+developed at the same time also had to agree on numbers.
+
+- **New built-in modules number their migrations from 1 in a namespace of
+  their own**, the module's id - the mechanism extensions have had since API
+  1.8. The shared numbering stays as it is for the modules that use it; moving
+  them would mean rewriting `schema_version` on every server, for nothing.
+- **A failure in a namespace fails the module it belongs to**, like an
+  exception in its `onLoad`. A failure in the shared numbering still ends the
+  start, because there nobody can tell who depends on the table.
+- **The owner of a migration is noted when it is registered**
+  (`MigrationRunner#register(Migration, Key)`, which
+  `ModuleContext#registerMigration` calls with the module's id). The
+  alternatives: deriving the module from the text of the namespace would fail
+  silently for a namespace that is not a module id, and a method on `Module`
+  that lists its namespaces could contradict what it registers.
+- `MigrationRunner#runPending()` keeps throwing, for extensions that call it.
+  The start uses `runPendingByOwner()`, which returns the failures.

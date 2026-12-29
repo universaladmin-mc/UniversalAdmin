@@ -2,8 +2,8 @@ name: End-to-end tests
 
 # Starts a real Paper server with the built plugin and plays its features
 # through with Mineflayer clients - see docs/development/testing.md. Runs on
-# the oldest and on the newest Minecraft version a client exists for that
-# UniversalAdmin supports; by hand also on any other one.
+# the oldest supported Minecraft version and on 1.21.11; by hand also on any
+# other one, e.g. a 26.x that has just come out.
 
 on:
   pull_request:
