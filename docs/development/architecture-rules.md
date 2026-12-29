@@ -154,10 +154,10 @@ Full detail: [docs/architecture/threading.md](../architecture/threading.md).
   listener that throws has refused nothing; the guard bounds the wait and
   applies the server owner's rule for no answer. See
   [ADR 0033](../architecture/decisions/0033-login-without-the-database.md).
-- The documented exception: `MigrationRunner.runPending()` at plugin start
-  in `UniversalAdminPlugin#onEnable`, before players can join - deliberately
-  runs **twice** (once before, once after `ModuleManager.enableAll()`, since
-  each module only registers its own migration in its own `onEnable`; see
+- The documented exception: the migrations at plugin start in
+  `UniversalAdminPlugin#onEnable`, before players can join - deliberately
+  run **twice** (the core's own ones, then those the modules registered in
+  their `onLoad`, before `ModuleManager.enableAll()`; see
   [docs/architecture/threading.md](../architecture/threading.md)), never
   more often, and not a template for other code. An extension's module
   that enables later gets the same treatment once, synchronously, when its
@@ -213,7 +213,8 @@ Full detail: [docs/architecture/modules.md](../architecture/modules.md).
   `disableAll()`). `ModuleRegistry` only stores state; `ModuleManager` is
   the only place that triggers transitions.
 - **A module is never critical, core bootstrap components always are.** If
-  `Module#onLoad`/`onEnable` throws, **only that module** is marked
+  `Module#onLoad`/`onEnable` throws, or a migration in its own namespace
+  fails, **only that module** is marked
   `FAILED` (with a fully logged stack trace) - everything else starts up
   normally. If something throws during the critical bootstrap phase in
   `UniversalAdminPlugin#bootstrapCore` (config, scheduler, storage +
@@ -282,8 +283,10 @@ behavior for built-ins that an extension couldn't also take - see
   `CommandInvocation#run(actionId, input, ...)`. No logic in commands.
 - New database tables carry a prefix (`ua_` for UniversalAdmin, the
   extension's own for extensions) so they never collide in a shared MySQL
-  database. Migration versions are global: built-ins use 1000+, see
-  [storage.md](../architecture/storage.md).
+  database. A new module numbers its migrations from 1 in a namespace of its
+  own (`Migration#namespace()`: the module id); only the modules from before
+  2.0 go on in the shared numbering. See
+  [storage.md](../architecture/storage.md#migrations).
 
 ## Tests
 

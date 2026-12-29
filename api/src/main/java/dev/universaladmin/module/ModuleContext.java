@@ -41,7 +41,7 @@ public record ModuleContext(ModuleId moduleId, UniversalAdmin platform, Logger l
 
     /** Registers a database migration. Call from {@link Module#onLoad} - see that method's javadoc. */
     public void registerMigration(Migration migration) {
-        platform.storage().migrations().register(migration);
+        platform.storage().migrations().register(migration, moduleId.key());
     }
 
     public <I, R> void registerAction(ActionDefinition<I, R> definition) {

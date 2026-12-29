@@ -21,7 +21,8 @@ import java.util.logging.Logger;
  *
  * <p><b>Failure isolation:</b> a module is not a critical core component
  * (see docs/architecture/modules.md for the full critical/non-critical
- * list). If a module's {@code onLoad}/{@code onEnable} throws, or one of its
+ * list). If a module's {@code onLoad}/{@code onEnable} throws, its own
+ * database migrations fail ({@link #applyMigrations()}), or one of its
  * declared {@link ModuleDescriptor#dependencies()} never reached {@code ENABLED},
  * that module - and only that module - is marked {@link ModuleState#FAILED},
  * with the exception logged in full. Every other module still gets a chance
@@ -84,6 +85,30 @@ public final class ModuleManager {
                 context.resources().closeAll(logger);
             }
         }
+    }
+
+    /**
+     * Applies the migrations the modules registered in {@link Module#onLoad} -
+     * between {@link #loadAll()} and {@link #enableAll()}, because a module
+     * may read its tables as soon as it is enabled. A module whose own
+     * migrations ({@link dev.universaladmin.storage.Migration#namespace()})
+     * fail becomes {@link ModuleState#FAILED} and is not enabled; one that
+     * depends on it fails like with any other failed dependency.
+     *
+     * @throws IllegalStateException if a migration of the numbering all modules share fails - no module can
+     *                               trust the tables then
+     */
+    public void applyMigrations() {
+        platform.storage().migrations().runPendingByOwner().forEach((owner, error) -> {
+            ModuleId id = new ModuleId(owner);
+            logger.log(Level.SEVERE, "Module " + id + " could not set up its database tables - marking it FAILED. Everything "
+                    + "else runs without it; the next start tries again.", error);
+            ModuleContext context = contexts.get(id);
+            if (context != null && registry.state(id) == ModuleState.LOADED) {
+                registry.transition(id, ModuleState.FAILED);
+                context.resources().closeAll(logger);
+            }
+        });
     }
 
     /**

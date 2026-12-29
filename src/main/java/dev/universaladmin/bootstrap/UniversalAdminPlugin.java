@@ -201,8 +201,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
 
         // Every built-in module registers its own Migration(s) during its
         // onLoad (see adding-module.md step 3) - never onEnable, precisely so
-        // this second runPending() call, sitting *between* loadAll() and
-        // enableAll(), has already applied every module-owned table
+        // this second run, sitting *between* loadAll() and enableAll(), has
+        // already applied every module-owned table
         // (player_profiles, punishments, server_maintenance_state,
         // whitelist_entries, vanish_state, ...) before any module's onEnable
         // runs. That ordering matters: several modules construct a service in
@@ -210,12 +210,13 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         // asynchronously (e.g. ServerModule's DefaultMaintenanceService) - if
         // migrations were applied only after every module finished enabling,
         // that first read would race the table's own creation and lose.
-        // MigrationRunner.runPending() is idempotent (see
-        // MigrationRunnerTest), so this only ever applies what's newly
-        // registered, never re-applies anything bootstrapCore's earlier call
-        // already handled. Still synchronous/main-thread, still before
-        // players can join, same justification as the first call.
-        storage.migrations().runPending();
+        // MigrationRunner is idempotent (see MigrationRunnerTest), so this
+        // only ever applies what's newly registered, never re-applies
+        // anything bootstrapCore's earlier call already handled. Still
+        // synchronous/main-thread, still before players can join, same
+        // justification as the first call. A module whose own migration
+        // fails is left out here, see ModuleManager#applyMigrations.
+        moduleManager.applyMigrations();
 
         moduleManager.enableAll();
 
@@ -349,8 +350,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                 scheduler, storage, services, actions, actionExecutor, guiPages, guiFramework, new PlayerMenuRegistry(), statusToggles,
                 new CommandRegistry(), extensions, permissions, moduleRegistry, auditService, messages, notifications, network);
 
-        // First of two runPending() calls (see the second one in onEnable(),
-        // after moduleManager.enableAll()): this one only covers the two
+        // First of two migration runs (see the second one in onEnable(),
+        // before moduleManager.enableAll()): this one only covers the two
         // core audit migrations registered just above, since no module has
         // registered its own migrations yet at this point in bootstrap.
         // Migrations run synchronously here, before any module is considered
