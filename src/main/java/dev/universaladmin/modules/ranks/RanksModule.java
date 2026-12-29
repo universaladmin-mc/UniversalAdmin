@@ -30,7 +30,7 @@ import org.bukkit.Server;
  * <p>There is no switch for it under {@code modules}: without ranks there is
  * nothing to switch off but the protection of operators, and that has its own
  * setting in the file - out of reach of whoever may change settings in the
- * game.
+ * game. So has what a later version adds to the ranks.
  */
 public final class RanksModule implements Module {
 
@@ -62,7 +62,7 @@ public final class RanksModule implements Module {
         Server bukkit = platform.plugin().getServer();
         RanksSettings.all().forEach(context::registerSetting);
         RanksPermissions.all().forEach(context::registerPermission);
-        RankNodes nodes = new RankNodes(bukkit.getPluginManager());
+        RankNodes nodes = new RankNodes(bukkit.getPluginManager(), RanksSettings.rightsVersion(platform.settings()));
         nodes.register(bukkit.getOnlinePlayers());
         context.resources().closeable(nodes);
 

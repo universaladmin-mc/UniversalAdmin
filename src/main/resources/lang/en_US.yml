@@ -2435,6 +2435,9 @@ settings:
       protect-operators:
         name: "Protect operators"
         description: "Staff who are not operators cannot act against operators."
+      rights-version:
+        name: "Permissions of the ranks"
+        description: "The staff ranks have the permissions they had in this version."
     reports:
       cooldown:
         name: "Time between reports"
@@ -3076,6 +3079,10 @@ ranks:
     unprotected-means: "<gray>Staff who are not operators can act against them, too."
     unprotected-how: "<gray>To protect them: <white>ranks.protect-operators: true</white> in config.yml, then /admin reload."
     unprotected-owner: "<gray>Not an operator yourself? Give yourself <white>uarank.owner</white> first."
+  # The ranks lack what came with a later version than {0}.
+  rights:
+    older: "<yellow>The ranks have the permissions of version {0}"
+    how: "<gray>To add what came later: <white>ranks.rights-version: \"{0}\"</white> in config.yml, then restart."
   advice:
     no-owner: "<yellow>Nobody is known as owner yet. Give yourself (or your owner group) <white>uarank.owner</white>."
     operator: "<yellow><white>{0}</white> is an operator, but counts as {1} because of that rank."

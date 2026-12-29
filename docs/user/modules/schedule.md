@@ -217,6 +217,11 @@ around a permission somebody does not have. Stopping something - skip, switch
 off, delete - needs only `manage`, as long as the task runs on this server
 only.
 
+With [staff ranks](../team.md), moderators see the tasks, admins plan them, and
+owners also plan console commands and tasks on other servers - after an update
+[once you say so](../team.md#give-more-or-less). What a task does to a player,
+which only extensions offer, is refused if that player has a rank.
+
 **A task belongs to the server, not to whoever created it.** It goes on when
 that person loses the permission or leaves the team; the task's page says who
 it was. Look through the list when someone leaves.

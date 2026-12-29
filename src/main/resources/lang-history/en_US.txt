@@ -1392,6 +1392,8 @@ plugin.startup-banner.header	2b3a2b898894ace0
 plugin.startup-banner.modules	57e59e28f69c2290
 plugin.startup-banner.modules-failed	e522ef85db4ce21f
 plugin.startup-banner.separator	56801f21bffe5450
+ranks.rights.how	1ed0bec1198a79cb
+ranks.rights.older	24e6764e8bd2c639
 reports.action.already-closed	532404c0f49a18e9
 reports.action.cooldown	f1c15a3802c92fcd
 reports.action.no-location	93e48064e78f6417
@@ -1951,6 +1953,8 @@ settings.entry.performance.refresh-interval.description	b1044812bfe027b8
 settings.entry.performance.refresh-interval.name	de5847fb8fc41e2f
 settings.entry.players.gui.max-results.description	f55e3c6d226e50a1
 settings.entry.players.gui.max-results.name	3d7f084f74ad6be7
+settings.entry.ranks.rights-version.description	da5c8088a91326b8
+settings.entry.ranks.rights-version.name	a7b725de80fd79c5
 settings.entry.reports.cooldown.description	1668a8749239979e
 settings.entry.reports.cooldown.name	383721202325eca0
 settings.entry.reports.max-open-per-player.description	2644bdd831745aee

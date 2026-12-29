@@ -24,7 +24,7 @@ others - the console lists what was added. Nothing you set is changed; the
 file is formatted anew when that happens (your values and comments stay).
 An option that would change by itself what your players or your team can do is
 added switched off, and the console says how to switch it on: so far
-`chat.protection.enabled` and `ranks.protect-operators`.
+`chat.protection.enabled`, `ranks.protect-operators` and `ranks.rights-version`.
 
 **A mistake in the file never costs you the file.** If `config.yml` cannot
 be read - a tab instead of spaces, a missing quote - the console names the
@@ -138,6 +138,7 @@ database - the setup is in [network.md](network.md).
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `ranks.protect-operators` | boolean | `true`; `false` after an update from a version before 2.3 | Only operators (and the rank owner) can act against operators. Recommended, see [Protect operators](team.md#protect-operators). Can only be changed in this file. Reloadable live. |
+| `ranks.rights-version` | version | `"2.4"`; `"2.3"` after an update from a version before 2.4 | The staff ranks have the permissions they had in this version. An update adds none by itself, see [Give more, or less](team.md#give-more-or-less). Can only be changed in this file, and needs a restart. |
 
 There is nothing to switch on for the staff ranks: they are permissions, see
 [Setting up your team](team.md).

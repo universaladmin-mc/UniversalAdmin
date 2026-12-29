@@ -360,6 +360,13 @@ ranks:
   # an operator yourself, give yourself uarank.owner first - otherwise you can
   # no longer act against operators either.
   protect-operators: true
+  # The staff ranks have the permissions they had in this version of
+  # UniversalAdmin. An update never gives them more by itself: if a new version
+  # brings something with permissions of its own, the ranks get them when you
+  # enter that version here and restart. docs/user/team.md lists them.
+  # "2.4": moderators see the schedule, admins plan tasks, owners also plan
+  # console commands and tasks for other servers of a network.
+  rights-version: "2.4"
 
 backups:
   # When the inventory of a player is backed up, and how many backups of each

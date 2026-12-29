@@ -2432,6 +2432,9 @@ settings:
       protect-operators:
         name: "Operatoren schützen"
         description: "Wer kein Operator ist, kann nicht gegen Operatoren vorgehen."
+      rights-version:
+        name: "Rechte der Ränge"
+        description: "Die Team-Ränge haben die Rechte, die sie in dieser Version hatten."
     reports:
       cooldown:
         name: "Abstand zwischen Meldungen"
@@ -3073,6 +3076,10 @@ ranks:
     unprotected-means: "<gray>Auch Teammitglieder ohne OP können gegen sie vorgehen."
     unprotected-how: "<gray>So schützt du sie: <white>ranks.protect-operators: true</white> in config.yml, dann /admin reload."
     unprotected-owner: "<gray>Du bist kein Operator? Gib dir vorher <white>uarank.owner</white>."
+  # Den Rängen fehlt, was mit einer späteren Version als {0} kam.
+  rights:
+    older: "<yellow>Die Ränge haben die Rechte von Version {0}"
+    how: "<gray>Damit dazukommt, was es seitdem gibt: <white>ranks.rights-version: \"{0}\"</white> in config.yml, dann neu starten."
   advice:
     no-owner: "<yellow>Noch ist niemand als Inhaber bekannt. Gib dir (oder deiner Inhaber-Gruppe) <white>uarank.owner</white>."
     operator: "<yellow><white>{0}</white> ist Operator, zählt wegen des Rangs aber als {1}."
