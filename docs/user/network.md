@@ -129,7 +129,10 @@ except players with `universaladmin.bypass.maintenance` - on the proxy, so
 from a permissions plugin there (see [Permissions](#permissions)) - and names
 on the network allow-list. The server list shows `maintenance-check.motd`
 and, in red instead of the player count, `maintenance-check.version-text`
-(empty = unchanged). `maintenance-check.enabled: false` switches this off;
+(empty = unchanged) - also where a plugin for the server list such as
+MiniMOTD sets a text of its own: the proxy plugin answers after it. (That
+order follows from the source of MiniMOTD, Velocity and BungeeCord; it is not
+covered by a test.) `maintenance-check.enabled: false` switches this off;
 the servers still refuse players on join. A server's own maintenance does not
 concern the proxy: players are refused when they switch to that server.
 

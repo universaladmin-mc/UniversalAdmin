@@ -7,6 +7,7 @@ import { basename, delimiter, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { parse, parseDocument } from 'yaml'
 import { CACHE, MINECRAFT_VERSION, RUN } from './config.mjs'
+import { ping } from './ping.mjs'
 import { Player } from './player.mjs'
 import { parseSnbt } from './snbt.mjs'
 import { appearsIn } from './texts.mjs'
@@ -354,6 +355,9 @@ export class Server {
   async permission (name, node, value) {
     await this.query(`e2e permission ${name} ${/^(minecraft|bukkit|universaladmin)\./.test(node) ? node : `universaladmin.${node}`} ${value}`)
   }
+
+  /** What the server list of a game shows about this server: see ping(). */
+  async ping () { return ping(this.port) }
 
   // --- Errors ----------------------------------------------------------------
 

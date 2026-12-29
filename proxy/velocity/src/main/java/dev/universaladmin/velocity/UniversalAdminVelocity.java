@@ -4,6 +4,7 @@ import com.google.inject.Inject;
 import com.velocitypowered.api.command.CommandMeta;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.event.EventTask;
+import com.velocitypowered.api.event.PostOrder;
 import com.velocitypowered.api.event.ResultedEvent;
 import com.velocitypowered.api.event.Subscribe;
 import com.velocitypowered.api.event.connection.LoginEvent;
@@ -100,8 +101,8 @@ public final class UniversalAdminVelocity {
         });
     }
 
-    /** During network maintenance: the configured server-list text instead of the usual one. */
-    @Subscribe
+    /** During network maintenance: the configured server-list text instead of the usual one, and of the one a MOTD plugin has set. */
+    @Subscribe(order = PostOrder.LATE)
     public EventTask onPing(ProxyPingEvent event) {
         ProxyChecks current = checks;
         if (current == null || !current.active()) {
