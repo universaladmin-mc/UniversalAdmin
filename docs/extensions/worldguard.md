@@ -12,7 +12,7 @@ regions in the admin menu, and an answer to "why can't I build here?".
 2. Put `universaladmin-worldguard-<version>.jar` from the
    [GitHub releases](https://github.com/universaladmin-mc/universaladmin-worldguard/releases) into
    `plugins/` (it needs UniversalAdmin 2.3 or newer).
-3. Restart. `/admin modules` lists **Regions**.
+3. Restart. `/admin modules` lists **WorldGuard**.
 
 Without WorldGuard or WorldEdit the extension disables itself.
 

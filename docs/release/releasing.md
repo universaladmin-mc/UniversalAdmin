@@ -30,7 +30,10 @@ and publishes:
   [CoreProtect](https://github.com/universaladmin-mc/universaladmin-coreprotect)
   and
   [WorldGuard](https://github.com/universaladmin-mc/universaladmin-worldguard)
-  have no Modrinth project: a `v*` tag there only makes the GitHub release.
+  are on GitHub only for now: a `v*` tag there makes the GitHub release and
+  uploads nothing to Modrinth. Their Modrinth projects (`universaladmin-vault`,
+  `-minimotd`, `-coreprotect`, `-worldguard`) are drafts until they are
+  submitted for review; versions are uploaded there by hand.
 
 Nothing is published if a single test fails.
 
@@ -139,10 +142,8 @@ Modrinth hiccup never fails the GitHub release. The version type
 (release/beta/alpha) is derived from the version string.
 
 Project page content (description, gallery, links) is maintained by hand -
-see [modrinth.md](modrinth.md) and, for the two extensions,
-[modrinth-extensions.md](modrinth-extensions.md). All three projects are in
-the public collection
-[UniversalAdmin](https://modrinth.com/collection/DrMT8zro).
+see [modrinth.md](modrinth.md) and, for the extensions,
+[modrinth-extensions.md](modrinth-extensions.md).
 
 ## Compatibility
 

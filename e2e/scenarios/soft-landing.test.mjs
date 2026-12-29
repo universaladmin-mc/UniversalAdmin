@@ -34,14 +34,36 @@ suite('soft-landing', ({ server, scenario }) => {
     await nextFallKills(staff)
   })
 
+  // The game's own /tp puts everybody "on the ground", wherever it leads, until their client says otherwise.
+  scenario('the same if the server had them on the ground when they left', async () => {
+    let staff = await server.join('ClaimStaff', { op: true })
+    await staff.enterStaffMode()
+    await flyUp(staff, 160)
+    await until(async () => await server.nbt('ClaimStaff', 'OnGround') === '0b', { message: 'the answer to the teleport' })
+    staff.bot.physicsEnabled = false
+    staff.bot.entity.onGround = true
+    await until(async () => await server.nbt('ClaimStaff', 'OnGround') === '1b', { message: 'the server to have them on the ground' })
+    staff = await staff.rejoin()
+    await landsUnhurt(staff)
+    await nextFallKills(staff)
+  })
+
+  scenario('leaving the server in flight, but with the ground below their feet: no fall is soft', async () => {
+    let staff = await server.join('LowStaff', { op: true })
+    await staff.enterStaffMode()
+    await flyUp(staff, 180, 0)
+    staff = await staff.rejoin()
+    await nextFallKills(staff)
+  })
+
   /** Flies high above the ground, really: the server says so, too. */
-  async function flyUp (player, x) {
+  async function flyUp (player, x, height = HEIGHT) {
     const { bot, name } = player
     await until(async () => await server.nbt(name, 'abilities.mayfly') === '1b', { message: `${name} to be allowed to fly` })
     bot.physics.gravity = 0
     bot._client.write('abilities', { flags: 2 })
-    await server.query(`tp ${name} ${x}.5 ${GROUND + HEIGHT} ${x}.5`)
-    await until(() => bot.entity.position.y > GROUND + HEIGHT - 1, { message: `${name} to be up there` })
+    await server.query(`tp ${name} ${x}.5 ${GROUND + height} ${x}.5`)
+    await until(() => Math.abs(bot.entity.position.x - x) < 1, { message: `${name} to be up there` })
     await until(async () => await server.nbt(name, 'abilities.flying') === '1b', { message: `${name} to fly` })
   }
 
