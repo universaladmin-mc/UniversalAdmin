@@ -104,6 +104,18 @@ suite('chat-protection', ({ server, scenario }) => {
     assert.ok(!guest.saw('NoticeWriter', since.guest), guest.transcript(since.guest))
   })
 
+  scenario('a private message may tell staff about an advert, but does not give away staff with a nick', async () => {
+    const staff = await server.join('TellStaff', { permissions: ['chat.protection.notify', 'nick.use'] })
+    const guest = await server.join('TellGuest')
+    await sent(guest, staff, `/msg TellStaff he said ${ADVERT}`, `he said ${ADVERT}`)
+    assert.ok(!guest.saw(NO_ADDRESSES), guest.transcript(0))
+    await staff.run('/nick Undercover own', t('nick.set-own-skin', 'Undercover'))
+    await until(() => guest.lists('Undercover'), { message: 'the nick' })
+    const since = guest.now()
+    guest.say('/msg Undercover try mc.example.fun instead')
+    await guest.sees(NO_ADDRESSES, { since })
+  })
+
   scenario('the permission to bypass counts for all rules, or for the one it names', async () => {
     const listener = await server.join('BypassListener')
     const trusted = await server.join('BypassAll', { permissions: ['chat.protection.bypass'] })
@@ -113,6 +125,74 @@ suite('chat-protection', ({ server, scenario }) => {
     await sent(partner, listener, ADVERT, ADVERT)
     await sent(partner, listener, 'THIS IS VERY LOUD', /This is very loud/)
   })
+
+  scenario('the list says who wrote what, where, and what happened to it, also on the profile', async () => {
+    const admin = await server.join('ListAdmin', { op: true })
+    const writer = await server.join('ListWriter')
+    const friend = await server.join('ListFriend')
+    await blocked(writer, friend, `/msg ListFriend ${ADVERT}`, ADVERT, NO_ADDRESSES)
+    await sent(writer, admin, 'GIVE ME ALL OF IT', 'Give me all of it')
+
+    const of = text => item => item.lore.some(line => appearsIn(text, line))
+    const reaction = name => t('chat.protection.gui.violation-reaction', t(`chat.protection.reaction.${name}.done`))
+    const surface = name => t('chat.protection.gui.violation-surface', t(`chat.protection.surface.${name}`))
+    await openViolations(admin)
+    const advert = await admin.menu.find('ListWriter', of(ADVERT))
+    const shout = await admin.menu.find('ListWriter', of('GIVE ME ALL OF IT'))
+    for (const [item, texts] of [[advert, [reaction('block'), surface('command')]], [shout, [reaction('replace'), surface('chat')]]]) {
+      for (const text of texts) assert.ok(of(text)(item), `"${text}" is not in ${item.lore.join(' | ')}`)
+    }
+
+    await admin.menu.click(t('chat.protection.gui.filter-all'))
+    await admin.menu.find(t('chat.protection.gui.filter-rule', t('chat.protection.rule.advertising.name')))
+    await until(() => !admin.menu.items.some(of('GIVE ME ALL OF IT')), { message: 'the list to show advertising only' })
+    await admin.menu.click('ListWriter', { where: of(ADVERT) })
+    await admin.menu.open(t('chat.protection.gui.profile-button'), t('chat.protection.gui.violations-title-of', 'ListWriter'))
+    await admin.menu.find('ListWriter', of(ADVERT))
+    await admin.menu.find('ListWriter', of('GIVE ME ALL OF IT'))
+  })
+
+  scenario('who may not see real names reads the nick, in the notice and in the list', async () => {
+    const seeing = await server.join('NickSeeing', { permissions: ['chat.protection.notify', 'nick.see'] })
+    const blind = await server.join('NickBlind', { permissions: ['menu.open', 'chat.manage', 'chat.protection.notify', 'chat.protection.manage'] })
+    const star = await server.join('HiddenStar', { permissions: ['nick.use'] })
+    await star.run('/nick Moonbeam own', t('nick.set-own-skin', 'Moonbeam'))
+    await until(() => blind.lists('Moonbeam') && !blind.lists('HiddenStar'), { message: 'the nick' })
+    const since = { seeing: seeing.now(), blind: blind.now() }
+    const advert = 'visit moon.example.fun today'
+    await blocked(star, blind, advert, undefined, NO_ADDRESSES)
+    assert.match(await seeing.sees(advert, { since: since.seeing }), /HiddenStar.*Moonbeam|Moonbeam.*HiddenStar/)
+    assert.match(await blind.sees(advert, { since: since.blind }), /Moonbeam/)
+
+    // Also after the nick is gone: who it was then stays hidden.
+    await star.run('/unnick', t('nick.cleared', 'Moonbeam'))
+    const later = blind.now()
+    await openViolations(blind)
+    const item = await blind.menu.find('Moonbeam', found => found.lore.some(line => line.includes(advert)))
+    assert.ok(!blind.menu.texts.some(text => text.includes('HiddenStar')), `the real name is in the list: ${blind.menu}`)
+    assert.ok(!item.lore.join().includes('HiddenStar'))
+    assert.ok(!blind.messages.slice(since.blind, later).some(({ text }) => /HiddenStar/.test(text) && text.includes(advert)), 'the real name was in the notice')
+  })
+
+  scenario('with "keep-violations: 0s" nothing is stored, and the log names the player and the rule only', async () => {
+    await server.command('admin settings set chat.protection.keep-violations 0s', t('settings.changed', 'chat.protection.keep-violations', ANY, ANY))
+    const admin = await server.join('ForgetAdmin', { op: true })
+    const writer = await server.join('ForgetWriter')
+    const since = server.log.length
+    await blocked(writer, admin, 'come to secret.example.fun now', undefined, NO_ADDRESSES)
+    const line = await server.logged(/\[Chat protection\] ForgetWriter, advertising/, { since })
+    assert.ok(!server.log.slice(since).some(({ text }) => text.includes('secret.example.fun')), `the text is in the log: ${line}`)
+    await openViolations(admin)
+    assert.equal(admin.menu.item('ForgetWriter'), undefined)
+    await server.command('admin settings reset chat.protection.keep-violations', t('settings.changed', 'chat.protection.keep-violations', ANY, ANY))
+  })
+
+  async function openViolations (player) {
+    await player.open('/admin', t('gui.main-menu.title'))
+    await player.menu.open(t('menu.core.chat.name'), t('chat.gui.title'))
+    await player.menu.open(t('chat.gui.protection'), t('chat.protection.gui.title'))
+    await player.menu.open(t('chat.protection.gui.violations'), t('chat.protection.gui.violations-title'))
+  }
 })
 
 suite('chat-protection-punish', {

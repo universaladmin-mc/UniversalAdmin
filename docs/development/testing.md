@@ -149,6 +149,11 @@ suite('kick', ({ server, scenario }) => {
   `menu.find(...)` - never for a fixed time.
 - **Names of their own**: players leave after each scenario, but what is in
   the database stays.
+- **The chat protection is on**, as on every new server: a sixth message
+  within five seconds is not sent, nor is a fourth one that says the same.
+  Operators are not checked; other players who write a lot get
+  `{ permissions: ['chat.protection.bypass'] }`. A server that is updated
+  from an older version is a `suite(name, { existing: true }, ...)`.
 - An exception or error of UniversalAdmin in the server log fails the
   scenario, whatever it checked itself.
 - A scenario that fails because of a bug nobody fixed yet becomes
