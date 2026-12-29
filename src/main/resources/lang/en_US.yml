@@ -3386,6 +3386,7 @@ doctor:
     report-lore: "Puts what this page shows, versions, plugins and settings into a text file in the plugin folder, for example for an issue on GitHub. Nothing is uploaded."
   report:
     written: "<green>Report written to <white>{0}</white>. <yellow>Look through it before you share it.</yellow> <gray>Nothing was uploaded."
+    stopping: "The server is stopping, so no report was written."
   status:
     ok: "OK"
     warn: "Hint"
@@ -3458,6 +3459,7 @@ doctor:
     low: "Only {0} left on the disk for {1}. Make room soon: old logs, crash reports and backups are good places to start."
     almost-full: "Only {0} left on the disk for {1}. Once it is full, neither worlds nor bans are saved. Delete old logs, crash reports or backups now."
     no-write: "Nothing can be written into {0}: {1}. Until that works, settings, backups and bans may not be saved. Is the space your host gives you used up, or is the folder read-only?"
+    not-found: "How much space is left for {0} cannot be read: {1}. Is the folder missing, or may the server not look into it?"
   plugins:
     ok: "all running, no errors in 24 hours (those in commands are only in the server log)"
     extension-stopped: "{0} {1} belongs to UniversalAdmin but is not running. The error is in the server log, close to the start. Update it or report it to its author."

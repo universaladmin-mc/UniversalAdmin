@@ -38,6 +38,8 @@ public final class DoctorService implements AutoCloseable {
     private final Map<Key, Attempt> running = new ConcurrentHashMap<>();
     /** Checks whose failure is in the log already - the page is opened again and again while somebody looks for a fault. */
     private final Set<Key> logged = ConcurrentHashMap.newKeySet();
+    /** What {@link #await} is waiting for. */
+    private final Set<CompletableFuture<?>> awaited = ConcurrentHashMap.newKeySet();
     private volatile boolean closed;
 
     /** @param checks what to look at, asked at every run - extensions come and go */
@@ -70,6 +72,24 @@ public final class DoctorService implements AutoCloseable {
     }
 
     /**
+     * Waits for something the report needs from elsewhere, such as the main
+     * thread, which answers nobody any more once the server stops.
+     *
+     * @throws CancellationException when the server stops
+     */
+    <T> T await(CompletableFuture<T> answer, Duration atMost) throws InterruptedException, ExecutionException, TimeoutException {
+        awaited.add(answer);
+        try {
+            if (closed) {
+                answer.cancel(false); // close() may have been through already
+            }
+            return answer.get(atMost.toNanos(), TimeUnit.NANOSECONDS);
+        } finally {
+            awaited.remove(answer);
+        }
+    }
+
+    /**
      * When the server stops: whoever waits for a check gets the answer that
      * there is none, right away. Otherwise one that hangs would hold up the
      * {@code TaskScheduler}, which waits for the work it was given.
@@ -78,6 +98,7 @@ public final class DoctorService implements AutoCloseable {
     public void close() {
         closed = true;
         running.values().forEach(Attempt::end);
+        awaited.forEach(answer -> answer.cancel(false));
     }
 
     private List<DoctorLine> answer(Attempt attempt) {

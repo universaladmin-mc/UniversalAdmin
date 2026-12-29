@@ -102,7 +102,7 @@ record DatabaseCheck(DataSource dataSource, Path file, Supplier<Optional<FailedS
         try {
             statement.execute("ROLLBACK");
         } catch (SQLException e) {
-            // On a full disk SQLite takes everything back by itself, and what counts is the error from before.
+            // After some errors SQLite has taken everything back by itself, and what counts is the error from before.
             if (!String.valueOf(e.getMessage()).contains("no transaction is active")) {
                 // Still open, everything the server saves from now on would be part of it and lost at the next
                 // stop. Closing the real connection ends it, and the pool opens a new one.

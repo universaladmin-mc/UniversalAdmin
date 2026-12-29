@@ -49,20 +49,28 @@ record DiskCheck(List<Folder> folders, Space space) implements DoctorCheck.Body 
     }
 
     @Override
-    public List<HealthResult> run() throws IOException {
+    public List<HealthResult> run() {
         List<HealthResult> lines = new ArrayList<>();
         Folder own = folders.getLast();
+        boolean writable = true;
         try {
             space.tryWriting(own.path());
         } catch (IOException e) {
+            writable = false;
             lines.add(HealthResult.fail("doctor.disk.no-write", own.name(), ErrorText.of(e)));
         }
         List<Object> seen = new ArrayList<>();
         for (Folder folder : folders) {
-            Disk disk = space.of(folder.path());
-            if (disk.free() >= 0 && !seen.contains(disk.id())) {
-                seen.add(disk.id());
-                lines.add(line(disk, folder.name()));
+            try {
+                Disk disk = space.of(folder.path());
+                if (disk.free() >= 0 && !seen.contains(disk.id())) {
+                    seen.add(disk.id());
+                    lines.add(line(disk, folder.name()));
+                }
+            } catch (IOException e) { // a line of its own, or it would take the others with it
+                if (writable || folder != own) {
+                    lines.add(HealthResult.warn("doctor.disk.not-found", folder.name(), ErrorText.of(e)));
+                }
             }
         }
         return lines;

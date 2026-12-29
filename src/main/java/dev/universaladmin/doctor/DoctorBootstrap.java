@@ -18,11 +18,13 @@ import dev.universaladmin.settings.YamlSettingsService.UnusableValue;
 import dev.universaladmin.storage.DatabaseType;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -32,7 +34,7 @@ import org.bukkit.Server;
 public final class DoctorBootstrap {
 
     /** For the report file - a check is interrupted before that. */
-    private static final long FACTS_LIMIT_SECONDS = 2 * DoctorService.TIME_LIMIT.toSeconds();
+    private static final Duration FACTS_LIMIT = DoctorService.TIME_LIMIT.multipliedBy(2);
 
     private DoctorBootstrap() {
     }
@@ -69,9 +71,10 @@ public final class DoctorBootstrap {
 
         HealthCheckRegistry registered = new HealthCheckRegistry();
         platform.services().register(HealthCheckRegistry.class, registered);
-        Callable<ServerFacts> facts = () -> platform.scheduler()
-                .supplyOnMainThread(() -> ServerFacts.read(server, platform.plugin().getName()))
-                .get(FACTS_LIMIT_SECONDS, TimeUnit.SECONDS);
+        Supplier<CompletableFuture<ServerFacts>> onMainThread = () -> platform.scheduler()
+                .supplyOnMainThread(() -> ServerFacts.read(server, platform.plugin().getName()));
+        // The doctor interrupts its checks itself, so they need nothing to end this wait.
+        Callable<ServerFacts> facts = () -> onMainThread.get().get(FACTS_LIMIT.toSeconds(), TimeUnit.SECONDS);
         List<DoctorCheck> own = checks(platform, sources, facts, errors);
         DoctorService doctor = new DoctorService(
                 () -> Stream.concat(own.stream(), registered.all().stream().map(DoctorCheck::of)).toList(),
@@ -82,8 +85,7 @@ public final class DoctorBootstrap {
                 .permission(CorePermissions.DOCTOR).notAudited().build());
         platform.actions().register(ActionDefinition.builder(new DoctorActions.Report(platform.scheduler(),
                         () -> {
-                            // First: while the server stops, nobody answers this any more, but the doctor ends at once.
-                            List<PluginFact> plugins = facts.call().plugins();
+                            List<PluginFact> plugins = doctor.await(onMainThread.get(), FACTS_LIMIT).plugins();
                             return file.write(file.text(Instant.now(), versions(platform, sources), doctor.examine(),
                                     platform.moduleRegistry(), sources.moduleFailures().get(), plugins, platform.settingRegistry().all(),
                                     sources.configFile().ownOptions(), platform.settings()));

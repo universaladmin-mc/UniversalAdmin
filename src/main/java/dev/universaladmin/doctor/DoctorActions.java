@@ -4,10 +4,12 @@ import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.action.ActionResult.FailureReason;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 
 /** What {@code /admin doctor} and its menu page do. Both only look at the server. */
@@ -47,6 +49,8 @@ final class DoctorActions {
                 try {
                     String written = file.call().toString().replace('\\', '/');
                     return ActionResult.<Void>success(null, MessageKey.of("doctor.report.written"), written);
+                } catch (CancellationException e) {
+                    return ActionResult.<Void>failure(FailureReason.CONFLICT, MessageKey.of("doctor.report.stopping"));
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     return ActionResult.<Void>internalError(e);

@@ -2,6 +2,7 @@ package dev.universaladmin.doctor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,10 +17,13 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
@@ -305,6 +309,34 @@ class DoctorServiceTest {
         check("other", this::hang);
         assertEquals(List.of("hanging doctor.no-answer", "other doctor.no-answer"),
                 summary(CompletableFuture.supplyAsync(doctor::examine).get(PATIENT.toSeconds() / 2, TimeUnit.SECONDS)), "nor for a new one");
+    }
+
+    /** The report asks the main thread, and that one is busy with the stop. */
+    @Test
+    void whenTheServerStopsTheReportDoesNotWaitForTheMainThread() throws Exception {
+        CompletableFuture<String> never = new CompletableFuture<>();
+        CompletableFuture<String> report = CompletableFuture.supplyAsync(() -> await(never));
+        assertThrows(TimeoutException.class, () -> report.get(100, TimeUnit.MILLISECONDS), "it waits");
+
+        doctor.close();
+
+        ExecutionException stopped = assertThrows(ExecutionException.class, () -> report.get(PATIENT.toSeconds() / 2, TimeUnit.SECONDS));
+        assertInstanceOf(CancellationException.class, stopped.getCause());
+        assertThrows(CancellationException.class, () -> doctor.await(new CompletableFuture<>(), PATIENT), "nor afterwards");
+    }
+
+    @Test
+    void whatTheReportWaitsForIsHandedOn() throws Exception {
+        assertEquals("answer", doctor.await(CompletableFuture.completedFuture("answer"), PATIENT));
+        assertThrows(TimeoutException.class, () -> doctor.await(new CompletableFuture<>(), Duration.ofMillis(20)));
+    }
+
+    private String await(CompletableFuture<String> answer) {
+        try {
+            return doctor.await(answer, PATIENT);
+        } catch (InterruptedException | ExecutionException | TimeoutException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static HealthCheckRegistry.Entry entry(Key id, HealthCheck check) {

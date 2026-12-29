@@ -42,14 +42,16 @@ final class SetupChecks {
         if (proxy.velocity()) {
             return List.of(HealthResult.fail("doctor.login.no-secret"));
         }
-        Optional<String> loginPlugin = facts.running(LOGIN_PLUGINS);
-        if (loginPlugin.isPresent()) {
-            return List.of(HealthResult.ok("doctor.login.plugin", loginPlugin.get()));
+        if (proxy.bungeeCord()) {
+            // Before the login plugin: that one asks for the password of a name, and whoever comes past the proxy
+            // also brings the UUID, with the operator rights and the permissions that belong to it.
+            return List.of(bungeeCord(facts));
         }
-        return List.of(proxy.bungeeCord() ? bungeeCord(facts) : HealthResult.fail("doctor.login.offline"));
+        return List.of(facts.running(LOGIN_PLUGINS).map(plugin -> HealthResult.ok("doctor.login.plugin", plugin))
+                .orElseGet(() -> HealthResult.fail("doctor.login.offline")));
     }
 
-    /** In this mode the server believes the name anybody sends who can reach its port. */
+    /** In this mode the server believes the name and the UUID anybody sends who can reach its port. */
     private static HealthResult bungeeCord(ServerFacts facts) {
         if (facts.running(BUNGEE_GUARD).isPresent()) {
             return HealthResult.ok("doctor.login.bungee-guard");

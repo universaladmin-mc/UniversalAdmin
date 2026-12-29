@@ -77,8 +77,9 @@ broken: the database hangs, an extension throws. It must work then.
   sign that a database server ran full.
 - **Green says only what this server knows.** Whether a proxy checks accounts
   is in the config of the proxy, so no line claims it. BungeeCord mode is
-  yellow: the server believes the name of everybody who reaches its port, and
-  it cannot see the firewall in front of it.
+  yellow: the server believes the name and the UUID of everybody who reaches
+  its port, and it cannot see the firewall in front of it. A login plugin does
+  not change that, because it asks for the password of the name only.
 - **Admins and owners may see it** among the staff ranks, from
   `ranks.rights-version: "2.5"` on ([ADR 0036](0036-staff-ranks.md)). It names
   servers, plugins and error messages, which helpers and moderators do not need.

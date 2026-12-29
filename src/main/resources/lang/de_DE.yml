@@ -3383,6 +3383,7 @@ doctor:
     report-lore: "Schreibt den Inhalt dieser Seite, Versionen, Plugins und Einstellungen in eine Textdatei im Plugin-Ordner, zum Beispiel für ein Issue auf GitHub. Nichts wird hochgeladen."
   report:
     written: "<green>Bericht geschrieben: <white>{0}</white>. <yellow>Sieh ihn durch, bevor du ihn weitergibst.</yellow> <gray>Hochgeladen wurde nichts."
+    stopping: "Der Server fährt gerade herunter, deshalb wurde kein Bericht geschrieben."
   status:
     ok: "OK"
     warn: "Hinweis"
@@ -3455,6 +3456,7 @@ doctor:
     low: "Nur noch {0} Platz für {1}. Schaffe bald Platz: Alte Logs, Absturzberichte und Backups sind ein guter Anfang."
     almost-full: "Nur noch {0} Platz für {1}. Ist die Festplatte voll, werden weder Welten noch Bans gespeichert. Lösche jetzt alte Logs, Absturzberichte oder Backups."
     no-write: "In {0} lässt sich nichts schreiben: {1}. Solange werden Einstellungen, Backups und Bans womöglich nicht gespeichert. Ist der Platz aufgebraucht, den dein Hoster dir gibt, oder ist der Ordner schreibgeschützt?"
+    not-found: "Wie viel Platz für {0} noch frei ist, lässt sich nicht lesen: {1}. Fehlt der Ordner, oder darf der Server nicht hineinsehen?"
   plugins:
     ok: "alle laufen, keine Fehler in 24 Stunden (die in Befehlen stehen nur im Server-Log)"
     extension-stopped: "{0} {1} gehört zu UniversalAdmin, läuft aber nicht. Der Fehler steht im Server-Log, kurz nach dem Start. Aktualisiere es oder melde den Fehler dem Autor."

@@ -133,7 +133,10 @@ class DatabaseCheckTest {
         assertEquals("FAIL doctor.database.no-tables", summary(run()), "the list is there, but no migration ever ran");
     }
 
-    /** What a full disk or a used up share does to SQLite: reading works, every write fails. */
+    /**
+     * SQLite has reached a size limit of its own. A full disk is something else: SQLite would only notice it when it
+     * writes the row into the file, and the check takes it back before. {@link DiskCheck} tries that instead.
+     */
     @Test
     void aDatabaseThatCannotGrowIsRed() throws Exception {
         setUp();

@@ -98,6 +98,22 @@ class DoctorChecksTest {
         assertEquals(new PrivateText("IOException: Disk quota exceeded", "IOException"), lines.getFirst().arguments().get(1));
     }
 
+    /** One folder that cannot be asked does not take the red line of another one with it. */
+    @Test
+    void aMissingFolderIsALineOfItsOwn() throws IOException {
+        Path gone = folder.resolve("gone");
+
+        assertEquals(List.of("OK doctor.disk.ok", "WARN doctor.disk.not-found"),
+                kinds(DiskCheck.of(folder, gone, folder).run()));
+        assertEquals(List.of("FAIL doctor.disk.no-write", "OK doctor.disk.ok", "WARN doctor.disk.not-found"),
+                kinds(DiskCheck.of(folder, folder.resolve("no-worlds"), gone).run()), "the plugin folder is not named twice");
+    }
+
+    /** How much is free on the machine that runs the tests is not known. */
+    private static List<String> kinds(List<HealthResult> lines) {
+        return summary(lines).stream().map(line -> line.replaceFirst("^\\w+ doctor\\.disk\\.(ok|low|almost-full)$", "OK doctor.disk.ok")).toList();
+    }
+
     @Test
     void withoutANumberThereIsNoLine() throws IOException {
         assertEquals(List.of(), disk(-1));

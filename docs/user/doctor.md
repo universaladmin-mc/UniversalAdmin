@@ -29,7 +29,7 @@ fails is a yellow line of its own, and the others still answer.
 | Modules | a module or extension did not start, with the reason: something it needs is missing or switched off, its tables could not be set up, it was built for another version, or an error | - |
 | config.yml | the file has a mistake and cannot be read; or the value that says which database to use cannot be used, so that you may be running with another, empty one | any other value that cannot be used; edited, but `/admin reload` is missing; or changed, but only used after a restart |
 | Login | anybody can join under any name (`online-mode=false` and nothing else that checks); or nobody can join through the proxy, because the server checks the accounts itself | BungeeCord mode, see below |
-| Disk space | less than 500 MB left, or nothing can be written into the plugin folder | less than 2 GB left |
+| Disk space | less than 500 MB left, or nothing can be written into the plugin folder | less than 2 GB left, or a folder cannot be read |
 | Plugins | an extension of UniversalAdmin is installed but not running | another plugin is not running; a plugin threw errors in the last 24 hours |
 | Network | `network.enabled` with SQLite, which cannot work | a server has been silent for 30 seconds, the versions of UniversalAdmin differ, or the clock is more than 5 seconds off |
 | Update | - | a downloaded update waits for the restart, or a newer version is known but not downloaded |
@@ -50,7 +50,9 @@ Good to know:
   itself checks the accounts is in its own config, which the doctor does not
   see either.
 - **Login plugins** such as AuthMe, nLogin, LoginSecurity, OpeNLogin or
-  LibreLogin count as a check of the accounts.
+  LibreLogin count as a check of the accounts, but not in BungeeCord mode: they
+  ask for the password of a name, and whoever comes past the proxy also chooses
+  the UUID, which is what makes somebody an operator.
 - **Before you change `online-mode`** on a server people already play on, make
   a backup: every player gets another UUID, and inventories, bans and ranks
   belong to the old one.

@@ -96,6 +96,17 @@ class SetupChecksTest {
                 login(new ServerFacts(false, "", 1, List.of(new PluginFact("AuthMe", "5.6", false, false))), ALONE), "one that does not run is none");
     }
 
+    /** It asks for the password of a name, but whoever comes past the proxy brings the UUID of an operator under any other name. */
+    @Test
+    void behindBungeeCordALoginPluginDoesNotCloseThePort() {
+        assertEquals("WARN doctor.login.bungee", login(offline("AuthMe"), BUNGEE_CORD));
+        assertEquals("OK doctor.login.bungee-guard", login(offline("AuthMe", "BungeeGuard"), BUNGEE_CORD));
+        assertEquals("OK doctor.login.bungee-local",
+                login(new ServerFacts(false, "127.0.0.1", 1, List.of(new PluginFact("AuthMe", "5.6", true, false))), BUNGEE_CORD));
+        assertEquals("OK doctor.login.velocity", login(offline("AuthMe"), VELOCITY));
+        assertEquals("FAIL doctor.login.no-secret", login(offline("AuthMe"), new ProxySetup(false, true, false)));
+    }
+
     /** The advice alone would take every inventory from a server that has been running for a year. */
     @Test
     void theAdviceToSwitchOnlineModeOnNamesWhatItCosts() {
