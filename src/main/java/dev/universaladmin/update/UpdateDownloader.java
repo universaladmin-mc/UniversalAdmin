@@ -14,7 +14,6 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
@@ -29,7 +28,8 @@ import java.util.function.Supplier;
  * never just the first {@code .jar}, since a UniversalAdmin release also
  * carries the API, its sources and javadoc and the extensions. A
  * {@code <jar>.sha256} asset next to it (see {@code release.yml}) is checked
- * before anything is written; a mismatch stages nothing.
+ * before anything is written; without one, or if it does not match, nothing
+ * is staged.
  */
 public final class UpdateDownloader implements UpdateStager {
 
@@ -52,13 +52,13 @@ public final class UpdateDownloader implements UpdateStager {
         ReleaseAsset jar = release.jarAsset(target.assetPrefix())
                 .orElseThrow(() -> new IOException("Release " + release.version() + " of " + target.repository()
                         + " has no " + target.assetPrefix() + release.version() + ".jar"));
+        ReleaseAsset checksum = release.sha256Of(jar)
+                .orElseThrow(() -> new IOException("Release " + release.version() + " of " + target.repository()
+                        + " has no checksum for " + jar.name() + " - not staged."));
         byte[] jarBytes = download(jar.downloadUrl());
-        Optional<ReleaseAsset> checksum = release.sha256Of(jar);
-        if (checksum.isPresent()) {
-            String expected = parseSha256(download(checksum.get().downloadUrl()));
-            if (!expected.equalsIgnoreCase(sha256Hex(jarBytes))) {
-                throw new IOException("The download of " + jar.name() + " failed its SHA-256 check - not staged.");
-            }
+        String expected = parseSha256(download(checksum.downloadUrl()));
+        if (!expected.equalsIgnoreCase(sha256Hex(jarBytes))) {
+            throw new IOException("The download of " + jar.name() + " failed its SHA-256 check - not staged.");
         }
         write(target.jarFile().getFileName(), jarBytes);
     }
