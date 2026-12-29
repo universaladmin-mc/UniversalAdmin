@@ -50,6 +50,17 @@ export function texts (locale) {
   }
 }
 
+/**
+ * A test for text in the wrong language: whether something shown to a player is a text of `other` that `locale`
+ * words differently. Only whole texts without placeholders count, and no lower-case single words - those are
+ * also names of settings and commands.
+ */
+export function foreignTo (locale, other) {
+  const own = new Set(language(locale).values().map(plain))
+  const foreign = new Set(language(other).values().map(plain).filter(text => /^\P{Ll}| /u.test(text) && /\p{L}{3}/u.test(text) && !text.includes('{') && !own.has(text)))
+  return text => foreign.has(text)
+}
+
 export const t = texts('en_US')
 export const de = texts('de_DE')
 

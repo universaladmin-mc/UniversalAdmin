@@ -4,7 +4,7 @@ import { after, before, describe, test } from 'node:test'
 import { Server } from './server.mjs'
 
 export { default as assert } from 'node:assert/strict'
-export { ANY, de, t } from './texts.mjs'
+export { ANY, appearsIn, de, foreignTo, t } from './texts.mjs'
 export { sleep, stays, until } from './wait.mjs'
 export { Server } from './server.mjs'
 

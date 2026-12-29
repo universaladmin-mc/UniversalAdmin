@@ -39,6 +39,7 @@ export class Player {
       if (position !== 'game_info') this.messages.push({ position, text: message.toString() })
     })
     const client = bot._client
+    this.menu.listen(client)
     client.on('action_bar', packet => this.messages.push({ position: 'actionbar', text: plainText(packet.text) }))
     client.on('set_title_text', packet => this.messages.push({ position: 'title', text: plainText(packet.text) }))
     client.on('set_title_subtitle', packet => this.messages.push({ position: 'subtitle', text: plainText(packet.text) }))

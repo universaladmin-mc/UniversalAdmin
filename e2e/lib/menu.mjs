@@ -15,6 +15,13 @@ export class Menu {
   constructor (player) {
     this.player = player
     this.clicked = 0
+    this.filled = false
+  }
+
+  /** The title of a page comes first, its items in a packet of their own. */
+  listen (client) {
+    client.on('open_window', () => { this.filled = false })
+    client.on('window_items', ({ windowId }) => { if (windowId !== 0) this.filled = true })
   }
 
   get #window () { return this.player.online ? this.player.bot.currentWindow : null }
@@ -33,12 +40,15 @@ export class Menu {
 
   get names () { return this.items.map(item => item.name) }
 
+  /** Every text on the page. */
+  get texts () { return [this.title, ...this.items.flatMap(item => [item.name, ...item.lore])] }
+
   /** The first item called `name` (the whole name; a RegExp only has to be found in it), or undefined. */
   item (name) { return this.items.find(item => equals(name, item.name)) }
 
   /** Waits for a page with this title that has finished loading. */
   async shown (title, { timeout } = {}) {
-    await until(() => this.isOpen && appearsIn(title, this.title) && !this.item(t('gui.loading')),
+    await until(() => this.isOpen && this.filled && appearsIn(title, this.title) && !this.item(t('gui.loading')),
       { timeout, message: () => `${this.player.name} to see the page "${title}". ${this}` })
     return this
   }
@@ -115,6 +125,10 @@ export class Form {
     this.title = plainText(title)
     this.body = [body ?? []].flat().map(part => plainText(part.contents))
     this.inputs = [inputs ?? []].flat()
+    /** Every text on the form. */
+    this.texts = [this.title, ...this.body, ...this.inputs.flatMap(input =>
+      [input.label, ...(input.options ?? []).map(option => option.display)].map(plainText)),
+    ...nbt.simplify(data).actions.map(button => plainText(button.label))].filter(Boolean)
     // With their types: what a button sends along has to go back exactly as it came.
     this.submitButton = data.value.actions.value.value[0]
     this.cancelButton = data.value.exit_action.value
