@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Handler;
@@ -175,7 +176,7 @@ class DoctorServiceTest {
         });
 
         assertEquals(List.of("slow doctor.no-answer"), summary(impatient.examine()));
-        assertTrue(interrupted.await(5, TimeUnit.SECONDS));
+        interrupted.await();
 
         assertSoon(List.of("slow fine"), impatient);
     }
@@ -193,9 +194,12 @@ class DoctorServiceTest {
         });
 
         CompletableFuture<DoctorReport> first = CompletableFuture.supplyAsync(doctor::examine);
-        assertTrue(running.await(5, TimeUnit.SECONDS));
-        CompletableFuture<DoctorReport> second = CompletableFuture.supplyAsync(doctor::examine);
-        Thread.sleep(100);
+        running.await();
+        FutureTask<DoctorReport> second = new FutureTask<>(doctor::examine);
+        Thread viewer = Thread.ofPlatform().daemon().start(second);
+        while (viewer.getState() != Thread.State.TIMED_WAITING) { // until it waits for the answer
+            Thread.sleep(5);
+        }
         go.countDown();
 
         assertEquals(List.of("shared fine"), summary(first.get()));
