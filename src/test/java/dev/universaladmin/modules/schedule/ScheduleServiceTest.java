@@ -13,44 +13,21 @@ import static org.mockito.Mockito.when;
 import dev.universaladmin.core.id.Key;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
-import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.schedule.TaskKind;
 import dev.universaladmin.schedule.TaskKindRegistry;
-import dev.universaladmin.schedule.TaskOptions;
 import dev.universaladmin.schedule.TaskOutcome;
-import dev.universaladmin.schedule.TaskRun;
-import dev.universaladmin.schedule.TaskStart;
-import dev.universaladmin.scheduler.TaskScheduler;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Supplier;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-import org.bukkit.Material;
 import org.junit.jupiter.api.Test;
 
 /** The schedule against a clock the test turns: when runs begin, and that each of them happens exactly once. */
-class ScheduleServiceTest {
-
-    private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
-    private static final What MESSAGE = new What("message", 0);
-    private static final What RESTART = new What("restart", 900);
-    private static final What RESTART_AT_ONCE = new What("restart", 0);
-
-    private final TestClock clock = new TestClock(berlin("2026-06-10T12:00:30"));
-    private final Repository repository = new Repository();
+class ScheduleServiceTest extends ScheduleBench {
 
     @Test
     void anAnnouncementEveryMinuteRunsExactlyOncePerMinute() {
@@ -111,7 +88,7 @@ class ScheduleServiceTest {
     @Test
     void aServerThatStartsDuringTheWarningTimeCountsDownTheRest() {
         clock.set("2026-06-10T03:00");
-        new Server("local").create("Restart", daily("04:00"), RESTART);
+        new Server("local").create("Clean-up", daily("04:00"), CLEAN_UP);
 
         clock.set("2026-06-10T03:57");
         Server server = new Server("local");
@@ -183,8 +160,9 @@ class ScheduleServiceTest {
 
     @Test
     void aClockSetBackDoesNotRepeatTheRestartNorSilenceTheTips() {
-        clock.set("2026-06-10T03:59:50");
+        clock.set("2026-06-10T03:00");
         Server server = new Server("local");
+        clock.set("2026-06-10T03:59:50");
         server.create("Restart", daily("04:00"), RESTART_AT_ONCE);
         server.create("Tips", new SchedulePlan.Every(5), MESSAGE);
         server.pass(Duration.ofSeconds(20));
@@ -448,7 +426,7 @@ class ScheduleServiceTest {
 
     @Test
     void nothingRunsBeforeTheTasksAreLoaded() {
-        ScheduleService service = new ScheduleService(repository, new TaskKindRegistry(), mock(TaskHost.class), network("local", false), INLINE, clock, () -> BERLIN, LOGGER);
+        ScheduleService service = new ScheduleService(repository, new Kinds(new TaskKindRegistry(), LOGGER), mock(TaskHost.class), network("local", false), INLINE, clock, () -> BERLIN, LOGGER);
 
         service.tick();
 
@@ -501,259 +479,5 @@ class ScheduleServiceTest {
         lobby.service.delete(id).join();
         survival.service.onNetworkChange();
         assertTrue(survival.service.tasks().isEmpty());
-    }
-
-    // --- Stand-ins ------------------------------------------------------------------------------
-
-    private final class Server {
-
-        private final Operations operations = new Operations();
-        private final NetworkService network;
-        private final ScheduleService service;
-        private ZoneId zone = BERLIN;
-
-        private Server(String name) {
-            this(name, false);
-        }
-
-        private Server(String name, boolean inNetwork) {
-            this.network = network(name, inNetwork);
-            this.service = new ScheduleService(repository, operations.kinds, operations.host, network, INLINE, clock, () -> zone, LOGGER);
-            service.reload().join();
-        }
-
-        private long create(String name, SchedulePlan plan, What what) {
-            return service.create(what.draft(name, null, plan), "Admin").join().id();
-        }
-
-        private void pass(Duration time) {
-            for (long second = 0; second < time.toSeconds(); second++) {
-                clock.advance(Duration.ofSeconds(1));
-                service.tick();
-            }
-        }
-
-        private TaskView only() {
-            assertEquals(1, service.tasks().size());
-            return service.tasks().getFirst();
-        }
-
-        private TaskView task(String name) {
-            return service.find(name).orElseThrow();
-        }
-    }
-
-    /** A kind of task of this test, and its only option: how long before the time it begins. */
-    private record What(String kind, int leadSeconds) {
-
-        private TaskDraft draft(String name, String server, SchedulePlan plan) {
-            return new TaskDraft(name, server, plan, Key.of("test", kind), TaskOptions.NONE.with("lead", leadSeconds));
-        }
-    }
-
-    private record Start(String task, Instant at, Duration remaining, int memory) {
-    }
-
-    /** What the tasks of one server did. */
-    private final class Operations {
-
-        private final TaskKindRegistry kinds = new TaskKindRegistry();
-        private final TaskHost host = mock(TaskHost.class);
-        private final List<Start> starts = new ArrayList<>();
-        private final List<Optional<LocalTime>> cancelled = new ArrayList<>();
-        private final List<String> languages = new ArrayList<>();
-        private Optional<TaskOutcome> skip = Optional.empty();
-        private TaskStart last;
-
-        private Operations() {
-            for (String kind : List.of("message", "restart", "broken")) {
-                kinds.register(new Kind(kind, this));
-            }
-        }
-
-        private long count(String task) {
-            return starts.stream().filter(start -> start.task().equals(task)).count();
-        }
-    }
-
-    private final class Kind implements TaskKind {
-
-        private final Key id;
-        private final Operations operations;
-
-        private Kind(String name, Operations operations) {
-            this.id = Key.of("test", name);
-            this.operations = operations;
-        }
-
-        @Override
-        public Key id() {
-            return id;
-        }
-
-        @Override
-        public MessageKey name() {
-            return MessageKey.of("test." + id.name());
-        }
-
-        @Override
-        public MessageKey description() {
-            return name();
-        }
-
-        @Override
-        public Material icon() {
-            return Material.CLOCK;
-        }
-
-        @Override
-        public String summary(TaskOptions options) {
-            return id.name();
-        }
-
-        @Override
-        public Duration lead(TaskOptions options) {
-            return Duration.ofSeconds(options.number("lead", 0));
-        }
-
-        @Override
-        public Optional<TaskOutcome> skip(TaskOptions options) {
-            return operations.skip;
-        }
-
-        @Override
-        public TaskRun start(TaskStart start) {
-            if (id.name().equals("broken")) {
-                throw new IllegalStateException("boom");
-            }
-            operations.last = start;
-            operations.languages.add(LocaleScope.current());
-            operations.starts.add(new Start(start.taskName(), clock.instant(), start.remaining(), start.memory()));
-            start.remember(start.memory() + 1);
-            TaskOutcome done = TaskOutcome.done(MessageKey.of("test.done"));
-            return start.remaining().isZero() ? TaskRun.of(done) : TaskRun.countdown(done, movedTo -> {
-                operations.languages.add(LocaleScope.current());
-                operations.cancelled.add(Optional.ofNullable(movedTo));
-            });
-        }
-    }
-
-    private static final class Repository implements ScheduleRepository {
-
-        private final Map<Long, ScheduledTask> tasks = new LinkedHashMap<>();
-        private final Map<String, TaskState> states = new LinkedHashMap<>();
-        private long lastId;
-        private int stateWrites;
-
-        @Override
-        public CompletableFuture<Optional<ScheduledTask>> findById(Long id) {
-            return CompletableFuture.completedFuture(Optional.ofNullable(tasks.get(id)));
-        }
-
-        @Override
-        public CompletableFuture<List<ScheduledTask>> findAll() {
-            return CompletableFuture.completedFuture(List.copyOf(tasks.values()));
-        }
-
-        @Override
-        public CompletableFuture<ScheduledTask> save(ScheduledTask task) {
-            ScheduledTask stored = task.id() == 0 ? task.withId(++lastId) : task;
-            tasks.put(stored.id(), stored);
-            return CompletableFuture.completedFuture(stored);
-        }
-
-        @Override
-        public CompletableFuture<Void> deleteById(Long id) {
-            tasks.remove(id);
-            return CompletableFuture.completedFuture(null);
-        }
-
-        @Override
-        public CompletableFuture<List<TaskState>> findStates(String serverKey) {
-            return CompletableFuture.completedFuture(states.values().stream().filter(state -> state.serverKey().equals(serverKey)).toList());
-        }
-
-        @Override
-        public CompletableFuture<Void> saveState(TaskState state) {
-            stateWrites++;
-            states.put(state.taskId() + "@" + state.serverKey(), state);
-            return CompletableFuture.completedFuture(null);
-        }
-    }
-
-    private static final class TestClock extends Clock {
-
-        private Instant now;
-
-        private TestClock(Instant now) {
-            this.now = now;
-        }
-
-        private void set(String berlinTime) {
-            now = berlin(berlinTime);
-        }
-
-        private void advance(Duration time) {
-            now = now.plus(time);
-        }
-
-        @Override
-        public Instant instant() {
-            return now;
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-    }
-
-    private static final Logger LOGGER = Logger.getLogger("schedule-test");
-
-    static {
-        // One test breaks a task on purpose.
-        LOGGER.setLevel(Level.OFF);
-    }
-
-    private static final TaskScheduler INLINE = new TaskScheduler() {
-        @Override
-        public <T> CompletableFuture<T> supplyAsync(Supplier<T> task) {
-            return CompletableFuture.completedFuture(task.get());
-        }
-
-        @Override
-        public CompletableFuture<Void> runAsync(Runnable task) {
-            task.run();
-            return CompletableFuture.completedFuture(null);
-        }
-
-        @Override
-        public void runOnMainThread(Runnable task) {
-            task.run();
-        }
-
-        @Override
-        public void close() {
-        }
-    };
-
-    private static NetworkService network(String name, boolean enabled) {
-        NetworkService network = mock(NetworkService.class);
-        when(network.enabled()).thenReturn(enabled);
-        when(network.serverName()).thenReturn(name);
-        return network;
-    }
-
-    private static SchedulePlan daily(String time) {
-        return new SchedulePlan.Daily(List.of(LocalTime.parse(time)));
-    }
-
-    private static Instant berlin(String local) {
-        return LocalDateTime.parse(local).atZone(BERLIN).toInstant();
     }
 }

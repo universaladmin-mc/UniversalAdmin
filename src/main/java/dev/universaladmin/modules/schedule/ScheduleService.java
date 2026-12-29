@@ -66,6 +66,7 @@ public final class ScheduleService {
     static final Duration SHORTEST_COUNTDOWN = Duration.ofSeconds(10);
     private static final Duration CLOCK_SET_BACK = Duration.ofSeconds(1);
     private static final Duration SAME_DAY = Duration.ofDays(1);
+    private static final int ASK_AGAIN = 60;
     private static final MessageKey CHANGED = MessageKey.of("schedule.result.changed");
     /** A countdown that has not said it is over this long after its moment never will. */
     private static final Duration COUNTDOWN_OVERDUE = Duration.ofMinutes(5);
@@ -94,8 +95,8 @@ public final class ScheduleService {
     private ZoneId usedZone;
     private Instant lastTick;
     private Instant startedAt;
-    /** The name of this server the tasks were asked for last - the first time by {@link #tick}, then once a minute. */
-    private String askedKey;
+    /** Seconds until the tasks are read again under the new name of this server, should the database not answer. */
+    private int askAgain;
     /** Counts local changes: a list read from the database before one of them is out of date. */
     private int changes;
     private CompletableFuture<Void> stateWrites = CompletableFuture.completedFuture(null);
@@ -441,9 +442,8 @@ public final class ScheduleService {
             usedZone = currentZone;
             entries.values().forEach(entry -> plan(entry, now));
         }
-        String key = serverKey();
-        if (!key.equals(loadedKey) && !key.equals(askedKey)) {
-            askedKey = key;
+        if (!serverKey().equals(loadedKey) && --askAgain <= 0) {
+            askAgain = ASK_AGAIN;
             onNetworkChange(); // the proxy just told this server its name
         }
         for (Entry entry : List.copyOf(entries.values())) {
@@ -546,8 +546,8 @@ public final class ScheduleService {
         if (entry.kind == null) {
             return CompletableFuture.completedFuture(TaskOutcome.failed(MessageKey.of("schedule.error.kind-unknown"), entry.task.kind()));
         }
-        if (remaining != null && (entry.held > 0 || !entry.task.enabled())) {
-            // Switched off in the moment between being due and beginning.
+        if (remaining != null && (entry.held > 0 || entry.beforeRun == null)) {
+            // Switched off or changed in the moment between being due and beginning; if it is still due, tick() begins it again.
             return CompletableFuture.completedFuture(TaskOutcome.skipped(CHANGED));
         }
         Instant now = clock.instant();
@@ -799,6 +799,7 @@ public final class ScheduleService {
         // The proxy tells a new network server its name when the first player joins.
         boolean renamed = !key.equals(loadedKey);
         loadedKey = key;
+        askAgain = 0;
         usedZone = zone.get();
         Map<Long, TaskState> stored = new HashMap<>();
         states.forEach(state -> stored.put(state.taskId(), state));
