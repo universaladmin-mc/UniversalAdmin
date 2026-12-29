@@ -19,7 +19,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.random.RandomGenerator;
+import java.util.Random;
 import net.kyori.adventure.key.InvalidKeyException;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
@@ -57,17 +57,12 @@ public final class AnnouncementTask extends CoreTaskKind {
 
     private final NotificationService notifications;
     private final ServiceRegistry services;
-    private final RandomGenerator random;
+    private final Random random = new Random();
 
     public AnnouncementTask(MessageService messages, NotificationService notifications, ServiceRegistry services) {
-        this(messages, notifications, services, RandomGenerator.getDefault());
-    }
-
-    AnnouncementTask(MessageService messages, NotificationService notifications, ServiceRegistry services, RandomGenerator random) {
         super("announcement", Material.WRITABLE_BOOK, "server.task.announcement", messages);
         this.notifications = notifications;
         this.services = services;
-        this.random = random;
     }
 
     // --- What is entered ------------------------------------------------------------
