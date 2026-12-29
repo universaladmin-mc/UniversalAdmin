@@ -91,6 +91,21 @@ class RealLangFilesTest {
         assertTrue(missing.isEmpty(), () -> "Keys in en_US.yml without a de_DE.yml translation: " + missing);
     }
 
+    /** Quoted twice in the file, a text would be on the screen with quotation marks around it. */
+    @Test
+    void noTextStandsInQuotationMarks() throws IOException {
+        Set<String> offenders = new LinkedHashSet<>();
+        for (String fileName : List.of("en_US.yml", "de_DE.yml")) {
+            YamlConfiguration config = loadRealLangFile(fileName);
+            for (String key : config.getKeys(true)) {
+                if (config.isString(key) && config.getString(key).matches("(?s)\"[^\"]*\"")) {
+                    offenders.add(fileName + ": " + key);
+                }
+            }
+        }
+        assertTrue(offenders.isEmpty(), () -> "Texts in quotation marks: " + offenders);
+    }
+
     @Test
     void templatesWithParametersDoubleTheirApostrophes() throws IOException {
         // MessageFormat treats a single ' as the start of a quoted section,
