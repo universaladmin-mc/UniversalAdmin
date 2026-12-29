@@ -2,9 +2,11 @@ package dev.universaladmin.modules.network.action;
 
 import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
+import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.core.PlayerDirectory;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.ServiceRegistry;
@@ -56,10 +58,22 @@ public final class NetworkActions {
         return ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("command.error.player-only"));
     }
 
-    /** The player as the actor may know them - someone vanished is not in the network for staff who cannot see vanished players. */
-    private static Optional<NetworkPlayer> find(NetworkService network, ActionContext context, String name) {
-        return network.player(name).filter(player -> player.id() == null || player.id().equals(context.actor().playerId())
-                || !network.vanished(player.id()) || context.actor().hasPermission(NetworkVisibility.SEE_VANISHED));
+    /**
+     * Where the player is now, as the actor may know them - someone vanished is not in the network for staff who cannot see
+     * vanished players. Without the database it is where they were last: the proxy moves players all the same.
+     */
+    private static CompletableFuture<Optional<NetworkPlayer>> find(
+            NetworkService network, TaskScheduler scheduler, ActionContext context, String name) {
+        return network.locate(name).exceptionally(error -> network.player(name))
+                .thenCompose(found -> scheduler.supplyOnMainThread(() -> found.filter(player -> player.id() == null
+                        || player.id().equals(context.actor().playerId()) || !network.vanished(player.id())
+                        || context.actor().hasPermission(NetworkVisibility.SEE_VANISHED))));
+    }
+
+    /** The guards were asked before the action, when nobody may have known yet whose name it is: somebody who just joined under a nick. */
+    private static <R> Optional<ActionResult.Failure<R>> objection(
+            ActionExecutor executor, ActionContext context, ActionId action, NetworkPlayer player) {
+        return player.id() == null ? Optional.empty() : executor.objection(context, action, ActionTarget.player(player.id(), player.name()));
     }
 
     private static Optional<NetworkServer> server(NetworkService network, String name) {
@@ -123,25 +137,26 @@ public final class NetworkActions {
                 if (staff.isEmpty()) {
                     return CompletableFuture.completedFuture(playerOnly());
                 }
-                Optional<NetworkPlayer> target = find(network, context, name);
-                if (target.isEmpty()) {
-                    return CompletableFuture.completedFuture(notInNetwork(name));
-                }
-                NetworkPlayer player = target.get();
-                if (player.id() == null) {
-                    // A server without UniversalAdmin: the proxy can take us
-                    // there, but nobody there can place us next to them.
-                    return network.connect(staff.get(), player.server()).thenApply(moved -> moved
-                            ? ActionResult.success(player, MessageKey.of("network.result.goto-server-only"), player.name(), player.server())
-                            : noProxy());
-                }
-                boolean here = player.server().equalsIgnoreCase(network.serverName());
-                return network.sendTo(staff.get(), player.server(), new NetworkService.ArrivalTarget.ToPlayer(player.id()))
-                        .thenApply(moved -> moved
-                                ? ActionResult.success(player, MessageKey.of(here ? "network.result.goto-here" : "network.result.goto"),
-                                        player.name(), player.server())
-                                : noProxy());
+                return find(network, scheduler, context, name).thenCompose(target -> target.isEmpty()
+                        ? CompletableFuture.completedFuture(notInNetwork(name))
+                        : go(staff.get(), target.get()));
             });
+        }
+
+        private CompletableFuture<ActionResult<NetworkPlayer>> go(Player staff, NetworkPlayer player) {
+            if (player.id() == null) {
+                // A server without UniversalAdmin: the proxy can take us
+                // there, but nobody there can place us next to them.
+                return network.connect(staff, player.server()).thenApply(moved -> moved
+                        ? ActionResult.success(player, MessageKey.of("network.result.goto-server-only"), player.name(), player.server())
+                        : noProxy());
+            }
+            boolean here = player.server().equalsIgnoreCase(network.serverName());
+            return network.sendTo(staff, player.server(), new NetworkService.ArrivalTarget.ToPlayer(player.id()))
+                    .thenApply(moved -> moved
+                            ? ActionResult.success(player, MessageKey.of(here ? "network.result.goto-here" : "network.result.goto"),
+                                    player.name(), player.server())
+                            : noProxy());
         }
     }
 
@@ -151,11 +166,13 @@ public final class NetworkActions {
         private final NetworkService network;
         private final TaskScheduler scheduler;
         private final ServiceRegistry services;
+        private final ActionExecutor executor;
 
-        public Bring(NetworkService network, TaskScheduler scheduler, ServiceRegistry services) {
+        public Bring(NetworkService network, TaskScheduler scheduler, ServiceRegistry services, ActionExecutor executor) {
             this.network = network;
             this.scheduler = scheduler;
             this.services = services;
+            this.executor = executor;
         }
 
         @Override
@@ -169,20 +186,26 @@ public final class NetworkActions {
                 if (staff.isEmpty()) {
                     return CompletableFuture.completedFuture(playerOnly());
                 }
-                Optional<NetworkPlayer> target = find(network, context, name);
-                if (target.isEmpty()) {
-                    return CompletableFuture.completedFuture(notInNetwork(name));
-                }
-                NetworkPlayer player = target.get();
-                if (player.id() != null && player.server().equalsIgnoreCase(network.serverName())) {
-                    return network.bring(staff.get(), player).thenApply(moved -> moved
-                            ? ActionResult.success(player, MessageKey.of("network.result.bring-here"), player.name())
-                            : notInNetwork(name));
-                }
-                return asTheProxyKnows(player, services).thenCompose(known -> network.bring(staff.get(), known)).thenApply(moved -> moved
-                        ? ActionResult.success(player, MessageKey.of("network.result.bring"), player.name(), player.server())
-                        : noProxy());
+                return find(network, scheduler, context, name).thenCompose(target -> {
+                    if (target.isEmpty()) {
+                        return CompletableFuture.completedFuture(notInNetwork(name));
+                    }
+                    return NetworkActions.<NetworkPlayer>objection(executor, context, BRING, target.get())
+                            .<CompletableFuture<ActionResult<NetworkPlayer>>>map(CompletableFuture::completedFuture)
+                            .orElseGet(() -> bring(staff.get(), target.get(), name));
+                });
             });
+        }
+
+        private CompletableFuture<ActionResult<NetworkPlayer>> bring(Player staff, NetworkPlayer player, String name) {
+            if (player.id() != null && player.server().equalsIgnoreCase(network.serverName())) {
+                return network.bring(staff, player).thenApply(moved -> moved
+                        ? ActionResult.success(player, MessageKey.of("network.result.bring-here"), player.name())
+                        : notInNetwork(name));
+            }
+            return asTheProxyKnows(player, services).thenCompose(known -> network.bring(staff, known)).thenApply(moved -> moved
+                    ? ActionResult.success(player, MessageKey.of("network.result.bring"), player.name(), player.server())
+                    : noProxy());
         }
     }
 
@@ -192,11 +215,13 @@ public final class NetworkActions {
         private final NetworkService network;
         private final TaskScheduler scheduler;
         private final ServiceRegistry services;
+        private final ActionExecutor executor;
 
-        public Send(NetworkService network, TaskScheduler scheduler, ServiceRegistry services) {
+        public Send(NetworkService network, TaskScheduler scheduler, ServiceRegistry services, ActionExecutor executor) {
             this.network = network;
             this.scheduler = scheduler;
             this.services = services;
+            this.executor = executor;
         }
 
         @Override
@@ -206,15 +231,21 @@ public final class NetworkActions {
 
         @Override
         public CompletableFuture<ActionResult<NetworkPlayer>> execute(ActionContext context, SendInput input) {
-            Optional<NetworkPlayer> target = find(network, context, input.playerName());
-            if (target.isEmpty()) {
-                return CompletableFuture.completedFuture(notInNetwork(input.playerName()));
-            }
-            Optional<NetworkServer> server = server(network, input.server());
+            return find(network, scheduler, context, input.playerName()).thenCompose(target -> {
+                if (target.isEmpty()) {
+                    return CompletableFuture.completedFuture(notInNetwork(input.playerName()));
+                }
+                return NetworkActions.<NetworkPlayer>objection(executor, context, SEND, target.get())
+                        .<CompletableFuture<ActionResult<NetworkPlayer>>>map(CompletableFuture::completedFuture)
+                        .orElseGet(() -> send(context, target.get(), input.server()));
+            });
+        }
+
+        private CompletableFuture<ActionResult<NetworkPlayer>> send(ActionContext context, NetworkPlayer player, String serverName) {
+            Optional<NetworkServer> server = server(network, serverName);
             if (server.isEmpty()) {
-                return CompletableFuture.completedFuture(unknownServer(input.server()));
+                return CompletableFuture.completedFuture(unknownServer(serverName));
             }
-            NetworkPlayer player = target.get();
             String destination = server.get().name();
             if (player.server().equalsIgnoreCase(destination)) {
                 return CompletableFuture.completedFuture(ActionResult.failure(FailureReason.CONFLICT,

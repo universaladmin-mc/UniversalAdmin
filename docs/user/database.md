@@ -216,6 +216,21 @@ Refused the login of Steve: the database could not be asked about bans (no
 answer within 5 seconds). See database.when-login-check-fails in config.yml.
 ```
 
+A command that needs the database says after about 10 seconds that it did
+not work (SQLite: 30 seconds, because there everybody shares one connection).
+
+About the database itself the log has one warning for each outage, with the
+reason, and one line when it is over. That line names what failed in
+between:
+
+```
+The database cannot be reached: Socket fail to connect to 10.0.0.5:3306 - Connection refused. Until it can, ...
+The database answers again, after 93 seconds. What failed meanwhile (12): Could not reload the nicks; ...
+```
+
+Errors with another reason - a full disk, a locked SQLite file - are logged
+one by one, with all details.
+
 On a network, the proxy plugins have a setting of their own - see
 [Network](network.md).
 

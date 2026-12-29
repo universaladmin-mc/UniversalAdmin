@@ -25,6 +25,7 @@ import dev.universaladmin.modules.moderation.PunishmentRepository;
 import dev.universaladmin.modules.moderation.PunishmentService;
 import dev.universaladmin.modules.moderation.alts.AltMatch;
 import dev.universaladmin.modules.moderation.alts.AltService;
+import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.permission.PermissionEvaluator;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -52,6 +53,7 @@ class IpBanActionTest {
             new ActionContext(Actor.player(helperId, "Helper", PermissionEvaluator.allowAll()), Source.COMMAND);
     private final PunishmentRepository repository = mock(PunishmentRepository.class);
     private final AltService alts = mock(AltService.class);
+    private final NetworkService network = mock(NetworkService.class);
     private final ActionExecutor executor = new ActionExecutor(new ActionRegistry(), mock(AuditService.class), Logger.getAnonymousLogger());
     private final IpBanAction action;
     private final List<Player> online = new ArrayList<>();
@@ -68,7 +70,7 @@ class IpBanActionTest {
                 ? Optional.of(ValidationError.of(ActionResult.FailureReason.NOT_PERMITTED, MessageKey.of("ranks.refused.higher"), "Olivia"))
                 : Optional.empty());
         action = new IpBanAction(scheduler, new PunishmentService(repository), mock(PunishmentEnforcer.class),
-                mock(NetworkService.class), executor, alts);
+                network, executor, alts);
         join(steveId, "Steve", "198.51.100.20");
     }
 
@@ -99,6 +101,19 @@ class IpBanActionTest {
     void theOwnersBrotherIsNotBannedByAddress() throws Exception {
         join(ownerId, "Olivia", "198.51.100.20");
         assertRefusedWithoutAName();
+    }
+
+    /** Whoever changed servers a moment ago is not in the list of players yet. */
+    @Test
+    void whoIsOnAnotherServerIsNamedWithTheServer() {
+        online.set(0, null);
+        when(network.player(steveId)).thenReturn(Optional.empty());
+        when(network.locate(steveId)).thenReturn(CompletableFuture.completedFuture(
+                Optional.of(new NetworkPlayer(steveId, "Steve", "survival", Instant.now()))));
+
+        ActionResult.Failure<?> failure = assertInstanceOf(ActionResult.Failure.class, ban());
+        assertEquals("moderation.action.ipban-other-server", failure.messageKey().value());
+        assertEquals(List.of("Steve", "survival"), failure.messageArgs());
     }
 
     @Test

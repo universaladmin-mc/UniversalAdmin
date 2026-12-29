@@ -9,13 +9,12 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentEnforcer;
 import dev.universaladmin.modules.moderation.PunishmentService;
-import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
 
 /**
  * Kicks a player and records the kick for history - see {@link Punishment#kick}.
@@ -47,28 +46,25 @@ public final class KickAction implements Action<KickInput, Punishment> {
 
     @Override
     public CompletableFuture<ActionResult<Punishment>> execute(ActionContext context, KickInput input) {
-        CompletableFuture<ActionResult<Punishment>> future = new CompletableFuture<>();
-        scheduler.runOnMainThread(() -> {
-            Player local = Bukkit.getPlayer(input.targetId());
-            Optional<NetworkPlayer> elsewhere = local == null ? network.player(input.targetId()) : Optional.empty();
-            if (local == null && elsewhere.isEmpty()) {
-                future.complete(ActionResult.failure(
-                        ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.offline")));
-                return;
-            }
-            String targetName = local != null ? PlayerNames.real(local) : PlayerNames.real(input.targetId(), elsewhere.get().name());
-            punishmentService.recordKick(
-                            input.targetId(), targetName, context.actor().playerId(), context.actor().displayName(), input.reason(),
-                            input.template())
-                    .whenComplete((punishment, error) -> {
-                        if (error != null) {
-                            future.complete(ActionResult.internalError(error));
-                            return;
-                        }
-                        scheduler.runOnMainThread(() -> enforcer.enforce(punishment));
-                        future.complete(ModerationResults.issued(punishment));
-                    });
-        });
-        return future;
+        return scheduler.supplyOnMainThread(() -> Optional.ofNullable(Bukkit.getPlayer(input.targetId())).map(PlayerNames::real))
+                .thenCompose(here -> here.isPresent() ? CompletableFuture.completedFuture(here) : nameElsewhere(input.targetId()))
+                .thenCompose(name -> name.isPresent() ? kick(context, input, name.get()) : CompletableFuture.completedFuture(
+                        ActionResult.<Punishment>failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.offline"))))
+                .exceptionally(ActionResult::internalError);
+    }
+
+    /** Not from the list of players, which is some seconds old: nobody is kicked who has left, and whoever just changed servers is. */
+    private CompletableFuture<Optional<String>> nameElsewhere(UUID targetId) {
+        return network.locate(targetId).thenApply(found -> found.map(player -> PlayerNames.real(targetId, player.name())));
+    }
+
+    private CompletableFuture<ActionResult<Punishment>> kick(ActionContext context, KickInput input, String targetName) {
+        return punishmentService.recordKick(
+                        input.targetId(), targetName, context.actor().playerId(), context.actor().displayName(), input.reason(),
+                        input.template())
+                .thenApply(punishment -> {
+                    scheduler.runOnMainThread(() -> enforcer.enforce(punishment));
+                    return ModerationResults.issued(punishment);
+                });
     }
 }
