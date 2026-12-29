@@ -92,4 +92,4 @@ handled what.
 
 `ua_reports` (migration 1009): reporter, target, reason, status
 (`OPEN`/`CLAIMED`/`RESOLVED`/`REJECTED`), handler, note, location,
-timestamps. `ua_report_comments` (migration 1021): the comments. The cooldown itself is kept in memory and resets on restart.
+timestamps. `ua_report_comments` (migration 1 of `core:reports`): the comments. The cooldown itself is kept in memory and resets on restart.

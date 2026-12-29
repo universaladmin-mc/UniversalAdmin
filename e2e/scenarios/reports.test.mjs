@@ -55,7 +55,8 @@ suite('reports', { config: { 'reports.cooldown': '0s' } }, ({ server, scenario }
       if (name === 'PlaceSecond') await griefer.quit()
     }
     const [first, second] = ids
-    const menu = await helper.open(`/admin reports view ${first}`, t('reports.gui.detail.title', first))
+    const menu = await helper.open('/admin reports', t('reports.gui.list.title'))
+    await menu.open(/PlaceFirst/, t('reports.gui.detail.title', first))
     const slot = key => menu.items.find(item => appearsIn(t(key), item.name))?.slot
     const places = { resolve: slot('reports.gui.detail.resolve'), reject: slot('reports.gui.detail.reject'), claim: slot('reports.gui.detail.claim') }
 
@@ -71,14 +72,14 @@ suite('reports', { config: { 'reports.cooldown': '0s' } }, ({ server, scenario }
     assert.equal(slot('reports.gui.detail.resolve'), places.resolve)
     assert.equal(slot('reports.gui.detail.reject'), places.reject)
 
-    // Closed: grey, but still there.
+    // None is left: back to the list. A closed one still has its buttons, grey.
     await menu.click(t('reports.gui.detail.resolve'))
     ;(await helper.asked()).submit()
     await menu.shown(t('reports.gui.list.title'))
     await helper.open(`/admin reports view ${second}`, t('reports.gui.detail.title', second))
     const resolve = await menu.find(t('reports.gui.detail.resolve'))
     assert.equal(resolve.slot, places.resolve)
-    assert.ok(resolve.lore.some(line => appearsIn(t('reports.gui.detail.closed'), line)), resolve.lore.join(' | '))
+    assert.ok(appearsIn(t('reports.gui.detail.closed'), resolve.lore.join(' ')), resolve.lore.join(' | '))
   })
 
   scenario('a report about oneself has to be handled by somebody else', async () => {
@@ -93,7 +94,7 @@ suite('reports', { config: { 'reports.cooldown': '0s' } }, ({ server, scenario }
     for (const command of ['claim', 'resolve', 'reject']) await accused.run(`/admin reports ${command} ${id}`, refused)
     const menu = await accused.open(`/admin reports view ${id}`, t('reports.gui.detail.title', id))
     const reject = await menu.find(t('reports.gui.detail.reject'))
-    assert.ok(reject.lore.some(line => appearsIn(refused, line)), reject.lore.join(' | '))
+    assert.ok(appearsIn(refused, reject.lore.join(' ')), reject.lore.join(' | '))
     await menu.click(t('reports.gui.detail.reject'))
     await server.tick()
     assert.ok(!accused.form, 'a form opened')
@@ -112,7 +113,7 @@ suite('reports', { config: { 'reports.cooldown': '0s' } }, ({ server, scenario }
     const id = /#(\d+)/.exec(await giver.sees(t('reports.notify.new', 'HandGuest', 'HandGriefer', ANY, ANY), { since }))[1]
 
     const menu = await giver.open(`/admin reports view ${id}`, t('reports.gui.detail.title', id))
-    await menu.click(t('reports.gui.detail.comments', 0))
+    await menu.click(t('reports.gui.comments.write'))
     let form = await giver.asked()
     form.submit({ [form.inputs[0].key]: 'the horse is in the desert' })
     await giver.sees(t('reports.commented', id), { since })

@@ -45,8 +45,8 @@ export function texts (locale) {
   return (key, ...args) => {
     const template = language(locale)?.get(key)
     if (template === undefined) throw new Error(`There is no text ${key} in ${locale}.yml`)
-    return new Text(`${key}${args.length ? ` (${args.map(String).join(', ')})` : ''} "${plain(template)}"`,
-      toPattern(plain(template), args))
+    const text = plain(chosen(template, args))
+    return new Text(`${key}${args.length ? ` (${args.map(String).join(', ')})` : ''} "${text}"`, toPattern(text, args))
   }
 }
 
@@ -79,6 +79,32 @@ function plain (template) {
     } else {
       result += template[i]
     }
+  }
+  return result
+}
+
+/** The template with every {0,choice,1#one report|1<{0} reports} decided by its number; without one, anything may stand there. */
+function chosen (template, args) {
+  let result = ''
+  for (let i = 0; i < template.length; i++) {
+    const start = /^\{(\d+),choice,/.exec(template.slice(i, i + 16))
+    if (!start) {
+      result += template[i]
+      continue
+    }
+    let depth = 1
+    let end = i + start[0].length
+    for (; depth > 0; end++) depth += { '{': 1, '}': -1 }[template[end]] ?? 0
+    const number = args[Number(start[1])]
+    let choice = `{${args.length}}`
+    if (typeof number === 'number') {
+      for (const option of template.slice(i + start[0].length, end - 1).split('|')) {
+        const [, limit, sign, text] = /^(\d+)([#<])([\s\S]*)$/.exec(option)
+        if (choice === `{${args.length}}` || (sign === '#' ? number >= Number(limit) : number > Number(limit))) choice = text
+      }
+    }
+    result += choice
+    i = end - 1
   }
   return result
 }

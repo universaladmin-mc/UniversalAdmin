@@ -463,7 +463,7 @@ moderation:
         all: "<gold>Alle Strafen"
         in-force: "<gold>Was gerade gilt"
         warnings: "<gold>Verwarnungen"
-        mutes: "<gold>Mutes"
+        mutes: "<gold>Stummschaltungen"
         kicks: "<gold>Kicks"
         bans: "<gold>Bans"
         freezes: "<gold>Eingefrorene"
@@ -502,7 +502,7 @@ moderation:
         kind:
           all: "<white>Alle Arten"
           warnings: "<white>Verwarnungen"
-          mutes: "<white>Mutes"
+          mutes: "<white>Stummschaltungen"
           kicks: "<white>Kicks"
           bans: "<white>Bans"
           freezes: "<white>Eingefroren"
