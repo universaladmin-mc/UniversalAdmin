@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { parse, parseDocument } from 'yaml'
 import { CACHE, MINECRAFT_VERSION, RUN } from './config.mjs'
 import { Player } from './player.mjs'
+import { parseSnbt } from './snbt.mjs'
 import { appearsIn } from './texts.mjs'
 import { until } from './wait.mjs'
 
@@ -211,11 +212,29 @@ export class Server {
     await this.logged(mark, { since, timeout: 30_000 })
   }
 
-  /** A player's saved or live data as SNBT, e.g. nbt('Guest', 'Inventory') - exact down to item components. */
+  /** An online player's data as text, e.g. nbt('Guest', 'Health'), or null if there is none (or no such player). */
   async nbt (player, path) {
     const answer = await this.query(`data get entity ${player} ${path}`)
     const found = /has the following entity data: ([\s\S]*)$/.exec(answer)
     return found ? found[1] : null
+  }
+
+  /**
+   * Everything somebody owns, down to the last item component: inventory, what is worn, experience and game
+   * mode, by path. To compare with assert.deepEqual().
+   */
+  async belongings (player) {
+    const found = {}
+    for (const path of ['Inventory', 'equipment', 'EnderItems', 'XpLevel', 'XpP', 'playerGameType', 'abilities.mayfly']) {
+      const value = await this.nbt(player, path)
+      found[path] = value && parseSnbt(value)
+    }
+    return found
+  }
+
+  /** How many item entities lie around in the loaded world. */
+  async droppedItems () {
+    return Number(/count: (\d+)/i.exec(await this.query('execute if entity @e[type=minecraft:item]'))?.[1] ?? 0)
   }
 
   /** Where the server thinks a player is. */
