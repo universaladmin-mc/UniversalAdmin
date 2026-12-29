@@ -14,8 +14,11 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +32,8 @@ import org.junit.jupiter.api.io.TempDir;
 class UpdateDownloaderTest {
 
     private static final byte[] JAR = PluginJars.jar("name: X\nversion: 2.0.0\nmain: x.Main\n", 21);
+
+    private static final UpdateTarget X = new UpdateTarget("X", "owner/x", "x-", "1.0.0", Path.of("installed.jar"));
 
     @TempDir
     private Path folder;
@@ -85,6 +90,33 @@ class UpdateDownloaderTest {
         assertDoesNotThrow(() -> stage(new ReleaseAsset("x-2.0.0.jar", url("x-2.0.0.jar")), new ReleaseAsset("x-2.0.0.jar.sha256", url("x-2.0.0.jar.sha256"))));
     }
 
+    /** That is how an update is installed by hand. The 3.0.0 of the owner became our 2.0.0. */
+    @Test
+    void aJarTheOwnerPutThereIsNotOverwritten() throws Exception {
+        byte[] newer = PluginJars.jar("name: X\nversion: 3.0.0\nmain: x.Main\n", 21);
+        Path waiting = folder.resolve("installed.jar");
+        GitHubRelease release = new GitHubRelease("v2.0.0", "", false, List.of(asset("x-2.0.0.jar", JAR), checksum(JAR)));
+        UpdateState state = new UpdateState(new UpdateTargets(), Clock.systemUTC());
+        try (UpdateDownloader downloader = new UpdateDownloader(() -> Optional.of(folder), "1.21.11", 21, name -> false)) {
+            UpdateInstaller installer = new UpdateInstaller(state, downloader);
+
+            Files.write(waiting, newer);
+            UpdateException refused = assertThrows(UpdateException.class, () -> installer.install(X, release));
+            assertEquals(UpdateProblem.of(UpdateProblem.Reason.ALREADY_THERE, waiting.toString()), refused.problem());
+            assertArrayEquals(newer, Files.readAllBytes(waiting));
+
+            Files.delete(waiting);
+            installer.install(X, release);
+            installer.install(X, release);
+            assertArrayEquals(JAR, Files.readAllBytes(waiting), "our own may be replaced");
+
+            Files.write(waiting, newer);
+            Files.setLastModifiedTime(waiting, FileTime.from(Instant.parse("2026-12-01T12:00:00Z")));
+            assertThrows(UpdateException.class, () -> installer.install(X, release), "it is not the one we downloaded any more");
+            assertArrayEquals(newer, Files.readAllBytes(waiting));
+        }
+    }
+
     /** With an empty settings.update-folder it is the folder of the plugins, and the jar that is running would be overwritten. */
     @Test
     void withoutAnUpdateFolderNothingIsWritten() {
@@ -95,7 +127,7 @@ class UpdateDownloaderTest {
 
         UpdateException refused = assertThrows(UpdateException.class,
                 () -> stage(new UpdateDownloader(Optional::empty, "1.21.11", 21, name -> false), asset("x-2.0.0.jar", JAR), checksum(JAR)));
-        assertEquals(UpdateProblem.Reason.NO_UPDATE_FOLDER, refused.problem().reason());
+        assertEquals(UpdateProblem.of(UpdateProblem.Reason.NO_UPDATE_FOLDER, "settings.update-folder", "bukkit.yml"), refused.problem());
     }
 
     /** The server installs whatever is a plugin in there, also under the name of a file that was still being written. */
@@ -160,9 +192,8 @@ class UpdateDownloaderTest {
     }
 
     private static Path stage(UpdateDownloader downloader, ReleaseAsset... assets) throws IOException, InterruptedException {
-        UpdateTarget target = new UpdateTarget("X", "owner/x", "x-", "1.0.0", Path.of("installed.jar"));
         try (downloader) {
-            return downloader.stage(target, new GitHubRelease("v2.0.0", "", false, List.of(assets)));
+            return downloader.stage(X, new GitHubRelease("v2.0.0", "", false, List.of(assets)), false);
         }
     }
 

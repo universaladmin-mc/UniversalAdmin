@@ -1,6 +1,9 @@
 package dev.universaladmin.update;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -25,9 +28,26 @@ public final class UpdateState {
     /**
      * A version that waits for the restart.
      *
-     * @param file the jar the server will install
+     * @param file    the jar the server will install
+     * @param written when the file was last changed, {@code null} if it was gone at once
      */
-    public record Staged(GitHubRelease release, Path file) {
+    public record Staged(GitHubRelease release, Path file, FileTime written) {
+
+        /**
+         * Whether the server will still find it. Staff are told to delete a
+         * withdrawn one, and may put a jar of their own in its place.
+         */
+        private boolean isThere() {
+            return written != null && written.equals(lastChange(file));
+        }
+
+        private static FileTime lastChange(Path file) {
+            try {
+                return Files.getLastModifiedTime(file);
+            } catch (IOException e) {
+                return null;
+            }
+        }
 
         String version() {
             return release.version();
@@ -43,7 +63,7 @@ public final class UpdateState {
     private final Clock clock;
     /** The latest release per target name. */
     private final Map<String, Seen> latest = new ConcurrentHashMap<>();
-    /** What is already in the update folder, per target name. */
+    /** What was put into the update folder, per target name. It counts while it {@link Staged#isThere is there}. */
     private final Map<String, Staged> staged = new ConcurrentHashMap<>();
     /** The last release per target name whose jar turned out to be of no use here. */
     private final Map<String, GitHubRelease> refused = new ConcurrentHashMap<>();
@@ -69,11 +89,11 @@ public final class UpdateState {
     }
 
     void staged(UpdateTarget target, GitHubRelease release, Path file) {
-        staged.put(target.name(), new Staged(release, file));
+        staged.put(target.name(), new Staged(release, file, Staged.lastChange(file)));
     }
 
     Optional<Staged> staged(UpdateTarget target) {
-        return Optional.ofNullable(staged.get(target.name()));
+        return Optional.ofNullable(staged.get(target.name())).filter(Staged::isThere);
     }
 
     boolean isStaged(UpdateTarget target, String version) {
@@ -92,7 +112,9 @@ public final class UpdateState {
 
     /** The version that waits for the next restart, per target name. */
     public Map<String, String> waitingForRestart() {
-        return versions(staged);
+        Map<String, Staged> waiting = new HashMap<>(staged);
+        waiting.values().removeIf(version -> !version.isThere());
+        return versions(waiting);
     }
 
     /**

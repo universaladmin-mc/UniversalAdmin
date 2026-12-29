@@ -5,6 +5,8 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.Source;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -56,15 +58,35 @@ final class UpdateBench {
     final UpdateState state = new UpdateState(targets, clock);
     final UpdateFinder finder = new UpdateFinder(scheduler, targets, repository -> () -> answer(repository), state, clock, LOGGER);
     final ShownUpdates shown = new ShownUpdates(clock);
-    final UpdateInstaller installer = new UpdateInstaller(state, (target, release) -> {
+    final UpdateInstaller installer = new UpdateInstaller(state, (target, release, replaces) -> {
         if (brokenDownloads.contains(target.name())) {
             throw new UpdateException("wrong checksum", UpdateProblem.Reason.WRONG_CHECKSUM, target.name() + ".jar");
         }
         downloaded.add(target.name() + " " + release.version());
-        return Path.of("update", target.jarFile().toString());
+        return Files.writeString(waiting(target.jarFile().toString()), release.version());
     });
     final CheckUpdatesAction check = new CheckUpdatesAction(finder, shown);
     final ApplyUpdateAction apply = new ApplyUpdateAction(scheduler, finder, shown, state, installer, LOGGER);
+
+    /** The update folder. */
+    private final Path folder = temporary();
+
+    private static Path temporary() {
+        try {
+            Path folder = Files.createTempDirectory("update");
+            folder.toFile().deleteOnExit();
+            return folder;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Where an update waits for the restart. @param jar the name of the installed one */
+    Path waiting(String jar) {
+        Path file = folder.resolve(jar);
+        file.toFile().deleteOnExit();
+        return file;
+    }
 
     /** UniversalAdmin 2.5.0 runs, {@code newest} is its latest release. */
     UpdateBench(String newest) {

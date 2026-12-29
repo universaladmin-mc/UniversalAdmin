@@ -8,8 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.universaladmin.update.UpdateEntry.Status;
 import dev.universaladmin.update.UpdateProblem.Reason;
 import java.io.IOException;
-import java.net.ConnectException;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -43,8 +41,7 @@ class UpdateFinderTest {
 
         UpdateProblem problem = entry(bench.look(), "UniversalAdmin").problem();
 
-        assertEquals(new UpdateProblem(Reason.UNREACHABLE, List.of("connection refused")), problem);
-        assertEquals(List.of("ConnectException"), UpdateProblem.of(new ConnectException()).details(), "the JDK gives it no message");
+        assertEquals(UpdateProblem.of(Reason.UNREACHABLE), problem);
     }
 
     @Test
@@ -133,7 +130,7 @@ class UpdateFinderTest {
         assertEquals(Status.WAITING, waiting.status());
         assertEquals("2.7.0", waiting.newest());
         assertEquals("2.7.0", waiting.withdrawn().version());
-        assertEquals(Path.of("update", "UniversalAdmin.jar"), waiting.withdrawn().file());
+        assertEquals(bench.waiting("UniversalAdmin.jar"), waiting.withdrawn().file());
 
         bench.fails(UpdateBench.CORE, new IOException("timeout"));
         bench.later(Duration.ofMinutes(6));

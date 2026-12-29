@@ -10,6 +10,7 @@ import dev.universaladmin.settings.SettingRegistry;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.settings.YamlSettingsService;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -21,6 +22,7 @@ import java.util.logging.Logger;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The behavioural guarantees an update check makes: off means no request at
@@ -36,15 +38,18 @@ class UpdateCheckServiceTest {
     private final AtomicReference<YamlConfiguration> config = new AtomicReference<>(configOf(""));
     private final InlineTaskScheduler scheduler = new InlineTaskScheduler();
     private int notices;
+    /** The update folder. */
+    @TempDir
+    private Path folder;
     private final List<String> staged = new ArrayList<>();
     /** The jar of this version is refused. */
     private String broken = "";
-    private final UpdateStager stager = (target, release) -> {
+    private final UpdateStager stager = (target, release, replaces) -> {
         staged.add(target.name() + " " + release.version());
         if (release.version().equals(broken)) {
             throw new UpdateException("another version", UpdateProblem.Reason.WRONG_VERSION, "1.0.0");
         }
-        return Path.of("update", target.jarFile().toString());
+        return Files.writeString(folder.resolve(target.jarFile().getFileName().toString()), release.version());
     };
     private final UpdateTargets targets = new UpdateTargets();
     private UpdateState state = new UpdateState(targets, Clock.systemUTC());
@@ -235,12 +240,12 @@ class UpdateCheckServiceTest {
      */
     @Test
     void theBuildWritesTheNameTheUpdaterLooksFor() throws IOException {
-        assertTrue(java.nio.file.Files.readString(Path.of("build.gradle.kts"))
+        assertTrue(Files.readString(Path.of("build.gradle.kts"))
                 .contains("\"" + GitHubRelease.AUTO_UPDATE_FROM_PREFIX + "$from.txt\""));
-        assertTrue(java.nio.file.Files.readString(Path.of(".github/workflows/release.yml"))
+        assertTrue(Files.readString(Path.of(".github/workflows/release.yml"))
                 .contains("'" + GitHubRelease.AUTO_UPDATE_FROM_PREFIX + "*.txt'"));
         java.util.Properties properties = new java.util.Properties();
-        try (var reader = java.nio.file.Files.newBufferedReader(Path.of("gradle.properties"))) {
+        try (var reader = Files.newBufferedReader(Path.of("gradle.properties"))) {
             properties.load(reader);
         }
         properties.stringPropertyNames().stream().filter(name -> name.startsWith("autoUpdateFrom.")).forEach(name -> {

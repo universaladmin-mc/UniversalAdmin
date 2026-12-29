@@ -205,6 +205,13 @@ class ExtensionTelemetryTest {
                 "2.0.0", Path.of("tab.jar"), false, true)));
     }
 
+    /** A version of an extension that somebody made for themselves keeps its name and its package, but it is not ours. */
+    @Test
+    void oneThatNamesNoRepositoryDoesNotCount() {
+        assertEquals(Optional.empty(), CountedExtension.of(new UpdateTarget("Tab", "universaladmin-mc/universaladmin-tab", "tab-",
+                "2.0.0", Path.of("tab.jar"), true, true)));
+    }
+
     private static Optional<CountedExtension> counted(String repository) {
         return CountedExtension.of(new UpdateTarget("Tab", repository, "tab-", "2.0.0", Path.of("tab.jar")));
     }

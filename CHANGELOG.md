@@ -49,9 +49,17 @@ dated, versioned section below it (see
   file, `update-<number>.jar.tmp`, in the place of the old jar. One start later the
   plugin was gone, because the server loads no files with that name. Downloads are
   written to a place of their own now, and leftovers are removed at the start.
-- With `settings.update-folder: ''` in `bukkit.yml`, an update replaced the jar that
-  was running. It is refused now, because the server does not install updates then.
-- With another name in `settings.update-folder`, the log still said `plugins/update/`.
+- With an empty `update-folder` in the server's settings, an update replaced the jar
+  that was running. It is refused now, because the server does not install updates
+  then.
+- With another name in `update-folder`, the log still said `plugins/update/`.
+- A jar that you put into the update folder yourself, under the name of the installed
+  one, was overwritten by an update. It is left alone now, and the answer says what
+  to do.
+- A downloaded update that you deleted again was still taken for one that waits for
+  the restart, and could not be downloaded again before that.
+- Without a connection to GitHub, `/admin update` said "ConnectException". Now it says
+  what that means, and the name of the error is in the log.
 - With a second jar of the same plugin in the update folder, the server installed one
   now and the other one restart later. An update waits now until you have moved yours.
 - A download that stalls ends after ten minutes instead of never, and files of an

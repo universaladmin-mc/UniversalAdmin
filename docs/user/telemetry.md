@@ -85,14 +85,16 @@ The request's `User-Agent` header repeats `pluginId` and says nothing else.
 ### Official Extensions
 
 Since 2.6.0 each official extension that is running gets a heartbeat of its
-own, with the same seven fields and nothing else. Official means that its
-updates come from a repository of the GitHub organization
-[universaladmin-mc](https://github.com/universaladmin-mc) whose name starts with
-`universaladmin-`. UniversalAdmin sends it, so this also covers extensions that
-were released before 2.6.0, and one switch turns all of it off.
+own, with the same seven fields and nothing else. Official means that the
+extension tells UniversalAdmin that its updates come from a repository of the
+GitHub organization [universaladmin-mc](https://github.com/universaladmin-mc)
+whose name starts with `universaladmin-`. UniversalAdmin sends the heartbeat, so
+this also covers extensions that were released before 2.6.0, and one switch turns
+all of it off.
 
-**Never reported:** extensions by anybody else, and every other plugin on the
-server. There is no list of plugins in any heartbeat.
+**Never reported:** extensions by anybody else, also somebody's own version of an
+official one that names no repository or another one, and every other plugin on
+the server. There is no list of plugins in any heartbeat.
 
 No heartbeat says which others come from the same server:
 
@@ -100,7 +102,7 @@ No heartbeat says which others come from the same server:
   from each other. That they belong together is only written in
   `installation-id.yml` on your server.
 - Every plugin has times of its own: the first heartbeat of an extension comes
-  5 to 35 minutes after the start, the later ones every 30 to 45 minutes, drawn
+  6 to 36 minutes after the start, the later ones every 30 to 45 minutes, drawn
   separately for each and to the millisecond.
 - A heartbeat names no other plugin, and not the version of UniversalAdmin.
 

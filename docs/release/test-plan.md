@@ -354,8 +354,14 @@ settings, issue some bans, then upgrade):
       with a TAB that is too old) is in the list, marked "switched off".
 - [ ] A second jar of an extension in `plugins/update/`, under another name →
       its update is refused, the answer names the file, and it is still there.
-- [ ] `settings.update-folder: ''` in `bukkit.yml` → the update is refused with
-      that reason, and the jar in `plugins/` is still the old one.
+- [ ] A jar in `plugins/update/` with the name of the installed one, put there by
+      hand → the update is refused, and the jar is still there.
+- [ ] A downloaded update deleted from `plugins/update/` → `/admin update` offers
+      it again.
+- [ ] An empty `settings.update-folder` in `bukkit.yml` (since Paper 26.4
+      `misc.update-folder` in `config/paper-global.yml`) → the update is refused,
+      the answer names the setting and the file, and the jar in `plugins/` is
+      still the old one.
 - [ ] Left on its own for three minutes with an older version and
       `update.auto-download: true` → the audit log has an entry by
       UniversalAdmin.

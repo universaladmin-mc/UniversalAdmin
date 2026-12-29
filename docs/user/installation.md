@@ -54,9 +54,10 @@ Optional:
 
 - **Automatically:** every 6 hours UniversalAdmin checks GitHub for new
   releases - of itself and of the official extensions - and downloads a new
-  one into the server's update folder (`plugins/update/`, unless
-  `settings.update-folder` in `bukkit.yml` names another one); the server applies
-  it at the next restart.
+  one into the server's update folder; the server applies it at the next restart.
+  The folder is `plugins/update/`, unless `settings.update-folder` in `bukkit.yml`
+  names another one (since Paper 26.4 `misc.update-folder` in
+  `config/paper-global.yml`).
   A new major version is only installed like this if it has no breaking
   changes; otherwise it waits for you, like everything else that needs a
   decision (see below). Switch it off with
@@ -87,8 +88,11 @@ Optional:
     the other.
   - Put no jar of UniversalAdmin or an extension into the update folder yourself.
     With two of the same plugin the server installs one now and the other at the
-    restart after, so an update is refused until you have moved yours away.
-  - With an empty `settings.update-folder` the server installs no updates at all,
+    restart after, so an update is refused until you have moved yours away. The
+    same goes for a file there with the name of the installed jar that is not a
+    download since the last start: it is never overwritten. Restart first, or
+    delete it.
+  - With an empty `update-folder` the server installs no updates at all,
     and `/admin update` says so instead of downloading anything.
   - "Could not be checked" comes with the reason. GitHub only answers 60
     questions per hour from one address; with several servers on one machine

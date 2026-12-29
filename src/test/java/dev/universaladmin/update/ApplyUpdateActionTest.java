@@ -11,6 +11,8 @@ import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.permission.PermissionEvaluator;
 import dev.universaladmin.update.UpdateEntry.Status;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -230,6 +232,24 @@ class ApplyUpdateActionTest {
         assertEquals(Status.WAITING, bench.look().find(UpdateBench.CORE).orElseThrow().status());
         assertEquals(FailureReason.NOT_FOUND, failure(bench.confirm(null)));
         assertEquals(List.of("UniversalAdmin 2.7.0", "Tab 2.1.0"), bench.downloaded);
+    }
+
+    /** The list and the log tell the owner to delete the file of a version that was withdrawn. */
+    @Test
+    void anUpdateWhoseFileWasDeletedDoesNotWaitAnyMore() throws IOException {
+        UpdateBench bench = new UpdateBench("2.6.0").extension("Tab", "2.0.0", "2.1.0", "needs-universaladmin-2.6.0.txt");
+        bench.look();
+        success(bench.confirm(UpdateBench.CORE));
+        assertEquals(Status.WAITING, bench.look().find(UpdateBench.CORE).orElseThrow().status());
+
+        Files.delete(bench.waiting("UniversalAdmin.jar"));
+
+        UpdateList list = bench.look();
+        assertEquals(Map.of(), bench.state.waitingForRestart());
+        assertEquals(Status.AVAILABLE, list.find(UpdateBench.CORE).orElseThrow().status());
+        assertTrue(list.find("Tab").orElseThrow().withCore(), "without the new UniversalAdmin it would not start");
+        success(bench.confirm("Tab"));
+        assertEquals(List.of("UniversalAdmin 2.6.0", "UniversalAdmin 2.6.0", "Tab 2.1.0"), bench.downloaded);
     }
 
     /** The same, but the extension was installed by somebody else after the list was made. */

@@ -10,7 +10,7 @@ const FIELDS = ['installationId', 'javaMajorVersion', 'maxPlayers', 'minecraftVe
 const MINUTE = 60_000
 
 // In real time, with nothing sped up. The shortest interval there is: UniversalAdmin reports itself after 5 to 7.5 minutes,
-// an extension after 5 to 10, and another minute for every one that is due at the same time.
+// an extension after 6 to 11, and another minute for every one that is due at the same time.
 suite('statistics', { start: false, config: { 'telemetry.interval': '5m' } }, ({ server, scenario }) => {
   const statistics = missing ? null : new Statistics()
   after(() => statistics?.stop())
@@ -25,6 +25,8 @@ suite('statistics', { start: false, config: { 'telemetry.interval': '5m' } }, ({
     for (const extension of [official('vault', 'UniversalAdminVault'), official('tab', 'UniversalAdminTAB'), OTHER]) {
       copyFileSync(extensionJar(extension, '1.2.3'), join(server.folder, 'plugins', `${extension.name}.jar`))
     }
+    copyFileSync(extensionJar(official('worldguard', 'UniversalAdminWorldGuard'), '1.2.3', { silent: true }),
+      join(server.folder, 'plugins', 'SomebodysOwnWorldGuard.jar'))
     assert.equal(server.config('telemetry.enabled'), false)
     await server.start()
     assert.equal(threadRuns(), false)

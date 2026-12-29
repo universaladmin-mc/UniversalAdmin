@@ -19,18 +19,20 @@ export const jarName = ({ repository }, version) => `${repository.split('/')[1]}
  * Builds a version of an extension.
  *
  * @param {{name: string, classes: string, repository: string}} extension `classes` is the package below dev.universaladmin
- * @param {{off?: boolean}} options `off` switches itself off when it starts, before it names its repository
+ * @param {{off?: boolean, silent?: boolean}} options `off` switches itself off when it starts, before it names its
+ *   repository; `silent` runs and does not name it, like somebody's own version of an extension
  * @returns {string} the jar
  */
-export function extensionJar (extension, version, { off = false } = {}) {
+export function extensionJar (extension, version, { off = false, silent = false } = {}) {
+  const description = off ? 'switched off' : silent ? 'names no repository' : 'does nothing'
   const folder = join(RUN, 'extensions')
-  const files = join(folder, `${extension.name}-${extension.classes}-${version}${off ? '-off' : ''}`)
+  const files = join(folder, `${extension.name}-${extension.classes}-${version}${off ? '-off' : ''}${silent ? '-silent' : ''}`)
   mkdirSync(files, { recursive: true })
   writeFileSync(join(files, 'plugin.yml'), `name: ${extension.name}
 version: '${version}'
 main: dev.universaladmin.${extension.classes}.ExtensionPlugin
 api-version: '1.21.7'
-description: ${off ? 'switched off' : 'does nothing'}
+description: ${description}
 website: https://github.com/${extension.repository}
 depend: [UniversalAdmin]
 `)

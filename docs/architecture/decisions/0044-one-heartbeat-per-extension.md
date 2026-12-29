@@ -20,9 +20,12 @@ that nothing is ever said about another plugin on the server.
   new. A list of extensions in UniversalAdmin's heartbeat would have been one
   request less, but it would describe a server: the combination of plugins is
   close to a fingerprint.
-- **Only official ones**: extensions whose updates come from
-  `universaladmin-mc/universaladmin-*` on GitHub. An extension by somebody else
-  is none of our business, and its name could be private.
+- **Only official ones**: extensions that say themselves that their updates come
+  from `universaladmin-mc/universaladmin-*` on GitHub. An extension by somebody
+  else is none of our business, and its name could be private. That includes
+  somebody's own version of an official one: UniversalAdmin recognizes it by its
+  name and package and offers it the update ([0043](0043-updates-are-shown-first.md)),
+  but it is not counted.
 - **Kept apart.** A random id per plugin, and times drawn per plugin to the
   millisecond. One timer that looks every minute what is due would undo that:
   everything a server sends would come in the same second of the minute, for

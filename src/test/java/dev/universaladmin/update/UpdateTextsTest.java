@@ -11,7 +11,8 @@ import dev.universaladmin.action.Actor;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.RealMessages;
-import java.nio.file.Path;
+import java.net.ConnectException;
+import java.net.UnknownHostException;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -92,7 +93,7 @@ class UpdateTextsTest {
         bench.release(UpdateBench.CORE, "2.5.0");
         bench.later(UpdateFinder.REMEMBERED.plusSeconds(1));
         assertEquals("● UniversalAdmin 2.5.0 → 2.7.0 - downloaded, in use after the next restart - probably withdrawn: the newest version "
-                + "on GitHub is an older one now. Delete " + Path.of("update", "UniversalAdmin.jar") + " before the restart if you do not want it",
+                + "on GitHub is an older one now. Delete " + bench.waiting("UniversalAdmin.jar") + " before the restart if you do not want it",
                 plain(texts.list(ENGLISH, bench.look(), false)).get(1));
 
         bench.release(UpdateBench.CORE, "2.6.1");
@@ -143,6 +144,20 @@ class UpdateTextsTest {
             for (UpdateProblem.Reason reason : UpdateProblem.Reason.values()) {
                 String text = UpdateProblem.of(reason, "detail").text(messages);
                 assertFalse(text.contains("missing") && text.startsWith("[") || text.isBlank(), text);
+            }
+        }
+    }
+
+    /** "no connection to GitHub (ConnectException)" helps nobody who reads it. The log has it. */
+    @Test
+    void noReasonShowsTheNameOfAnException() {
+        List<Exception> errors = List.of(new ConnectException(), new UnknownHostException("api.github.com"), new IllegalStateException("x"),
+                new NullPointerException());
+        for (String language : List.of("en_US", "de_DE")) {
+            MessageService messages = RealMessages.load(language);
+            for (Exception error : errors) {
+                String text = UpdateProblem.of(error).text(messages);
+                assertFalse(text.contains("Exception") || text.contains("{") || text.isBlank() || text.equals("x"), text);
             }
         }
     }

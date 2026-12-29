@@ -48,7 +48,7 @@ public final class UpdateInstaller {
                     UpdateProblem.Reason.NEEDED_NEWER, needsTheOther.get());
         }
         try {
-            Path file = stager.stage(target, release);
+            Path file = stager.stage(target, release, state.staged(target).isPresent());
             state.staged(target, release, file);
             return file;
         } catch (UpdateException e) {

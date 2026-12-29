@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after } from 'node:test'
 import { extensionJar, OTHER, official } from '../lib/extension.mjs'
@@ -27,9 +27,10 @@ suite('updates', { start: false, config: { 'update.check-for-updates': true } },
   /** What the next restart will install. */
   const staged = () => server.exists('plugins/update') ? readdirSync(join(server.folder, 'plugins', 'update')).sort() : []
 
-  /** The newest entry of an action in the audit log. */
-  const audited = action => until(() => server.readDatabase(database => database.prepare(
-    'SELECT * FROM audit_log WHERE event_type = ? ORDER BY id DESC LIMIT 1').get(action)), { message: `an audit entry of ${action}` })
+  /** The newest entry of an action in the audit log. @param {string} about has to be in its summary */
+  const audited = (action, about = '') => until(() => server.readDatabase(database => database.prepare(
+    'SELECT * FROM audit_log WHERE event_type = ? AND summary LIKE ? ORDER BY id DESC LIMIT 1').get(action, `%${about}%`)),
+  { message: `an audit entry of ${action} ${about}` })
 
   scenario('/admin update shows what is new and installs nothing', async () => {
     await github.start()
@@ -153,19 +154,40 @@ suite('updates', { start: false, config: { 'update.check-for-updates': true } },
     rmSync(join(waiting, 'by-hand.jar'))
   })
 
+  scenario('a jar put there by hand is left alone, and a deleted download can be repeated', async () => {
+    const waiting = join(server.folder, 'plugins', 'update', 'UniversalAdminVault.jar')
+    const byHand = readFileSync(extensionJar(VAULT, '1.9.0'))
+    writeFileSync(waiting, byHand)
+    await server.command('admin update', available('UniversalAdminVault', '1.1.0', '1.2.0'))
+    await server.command('admin update confirm UniversalAdminVault', t('update.result.failed', 'UniversalAdminVault', '1.2.0',
+      t('update.problem.already-there', join('plugins', 'update', 'UniversalAdminVault.jar'))))
+    assert.deepEqual(readFileSync(waiting), byHand)
+
+    rmSync(waiting)
+    for (let time = 0; time < 2; time++) {
+      await server.command('admin update confirm UniversalAdminVault', t('update.result.applied', 'UniversalAdminVault', '1.2.0'))
+      await server.command('admin update', t('update.list.waiting', 'UniversalAdminVault', '1.1.0', '1.2.0'))
+      rmSync(waiting)
+      await server.command('admin update', available('UniversalAdminVault', '1.1.0', '1.2.0'))
+    }
+  })
+
   scenario('without an update folder the jar that runs is not overwritten', async () => {
     await server.stop()
-    const settings = server.read('bukkit.yml')
-    server.write('bukkit.yml', /^ *update-folder:/m.test(settings) ? settings.replace(/^( *update-folder:).*$/m, "$1 ''")
+    // Paper 26.4 has moved it.
+    const [setting, file] = server.exists('bukkit.yml') ? ['settings.update-folder', 'bukkit.yml']
+      : ['misc.update-folder', 'config/paper-global.yml']
+    const settings = server.read(file)
+    server.write(file, /^ *update-folder:/m.test(settings) ? settings.replace(/^( *update-folder:).*$/m, "$1 ''")
       : settings.replace(/^settings:$/m, "settings:\n  update-folder: ''"))
     const running = readFileSync(join(server.folder, 'plugins', 'UniversalAdminVault.jar'))
     await server.start()
     await server.command('admin update', available('UniversalAdminVault', '1.1.0', '1.2.0'))
     await server.command('admin update confirm UniversalAdminVault',
-      t('update.result.failed', 'UniversalAdminVault', '1.2.0', t('update.problem.no-update-folder')))
+      t('update.result.failed', 'UniversalAdminVault', '1.2.0', t('update.problem.no-update-folder', setting, file)))
     assert.deepEqual(readFileSync(join(server.folder, 'plugins', 'UniversalAdminVault.jar')), running)
     await server.stop()
-    server.write('bukkit.yml', settings)
+    server.write(file, settings)
     await server.start()
   })
 
@@ -190,9 +212,11 @@ suite('updates', { start: false, config: { 'update.check-for-updates': true } },
     await server.start()
     // The first check comes two to three minutes after the start.
     await server.logged('E2EExtension 1.4.1 was downloaded to', { since, timeout: 200_000 })
-    assert.deepEqual(staged(), ['E2EExtension.jar'])
-    const entry = await audited('core:update.download')
+    const entry = await audited('core:update.download', 'E2EExtension 1.4.1')
     assert.deepEqual([entry.actor_type, entry.actor_name, entry.old_value, entry.new_value], ['SYSTEM', 'UniversalAdmin', '1.3.0', '1.4.1'])
+    // The one of UniversalAdmin waits for a decision, because it stops Vault.
+    await server.logged('UniversalAdminVault 1.2.0 was downloaded to', { since })
+    assert.deepEqual(staged(), ['E2EExtension.jar', 'UniversalAdminVault.jar'])
     await server.command('admin update', t('update.list.waiting', 'E2EExtension', '1.3.0', '1.4.1'))
   }, { times: 2 })
 })

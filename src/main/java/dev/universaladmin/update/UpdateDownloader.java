@@ -1,5 +1,6 @@
 package dev.universaladmin.update;
 
+import dev.universaladmin.config.ServerSetting;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpRequest;
@@ -7,7 +8,6 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
-import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 
 /**
  * Downloads a release's plugin jar into Bukkit's own update folder
- * ({@code plugins/update/}, unless bukkit.yml names another one) under the
+ * ({@code plugins/update/}, unless {@link ServerSetting#updateFolder} names another one) under the
  * exact filename of the jar currently running, so Bukkit's plugin loader
  * swaps it in at the next server start. Deliberately not a
  * live hot-swap: replacing a running plugin's classes is a far more fragile
@@ -71,20 +71,23 @@ public final class UpdateDownloader implements UpdateStager, AutoCloseable {
     }
 
     /**
-     * The update folder, empty if the server has none: with an empty
-     * {@code settings.update-folder} Bukkit names the folder of the plugins
-     * itself, where a download would overwrite the jar that is running.
+     * The update folder, empty if the server has none: if
+     * {@link ServerSetting#updateFolder} is empty, Bukkit names the folder of the
+     * plugins itself, where a download would overwrite the jar that is running.
      */
     static Optional<Path> updateFolder(Path plugins, Path update) {
         return update.toAbsolutePath().normalize().equals(plugins.toAbsolutePath().normalize()) ? Optional.empty() : Optional.of(update);
     }
 
     @Override
-    public Path stage(UpdateTarget target, GitHubRelease release) throws IOException, InterruptedException {
-        Path folder = updateFolder.get().orElseThrow(() -> new UpdateException(
-                "settings.update-folder in bukkit.yml is empty, so the server does not install updates", UpdateProblem.Reason.NO_UPDATE_FOLDER));
+    public Path stage(UpdateTarget target, GitHubRelease release, boolean replaces) throws IOException, InterruptedException {
+        Path folder = updateFolder.get().orElseThrow(UpdateDownloader::noUpdateFolder);
         Path file = folder.resolve(target.jarFile().getFileName());
         refuseSecondJar(folder, file, target);
+        if (!replaces && Files.exists(file)) {
+            throw new UpdateException(file + " is there already, and it is not from a download since the start. The server installs it at "
+                    + "the next restart - restart first, or delete it.", UpdateProblem.Reason.ALREADY_THERE, file.toString());
+        }
         String jarName = target.assetPrefix() + release.version() + ".jar";
         ReleaseAsset jar = release.jarAsset(target.assetPrefix())
                 .orElseThrow(() -> new UpdateException("Release " + release.version() + " of " + target.repository()
@@ -103,7 +106,13 @@ public final class UpdateDownloader implements UpdateStager, AutoCloseable {
         return file;
     }
 
-    /** @param file ours, from an earlier download: it is replaced */
+    private static UpdateException noUpdateFolder() {
+        ServerSetting setting = ServerSetting.updateFolder(Path.of("").toAbsolutePath());
+        return new UpdateException(setting.path() + " in " + setting.file() + " is empty, so the server does not install updates",
+                UpdateProblem.Reason.NO_UPDATE_FOLDER, setting.path(), setting.file());
+    }
+
+    /** @param file where {@code target} waits, or will */
     private static void refuseSecondJar(Path folder, Path file, UpdateTarget target) throws UpdateException {
         if (!Files.isDirectory(folder)) {
             return;
@@ -164,9 +173,7 @@ public final class UpdateDownloader implements UpdateStager, AutoCloseable {
     /** A full disk is an ordinary IOException. Only here it is clear that it does not come from the connection. */
     private static UpdateException notWritten(Path folder, Exception cause) {
         UpdateException problem = new UpdateException("could not write to " + folder + " (" + cause + ")",
-                UpdateProblem.Reason.NOT_WRITTEN, folder.toString(),
-                // The message of a FileSystemException is only the path.
-                cause instanceof FileSystemException ? cause.getClass().getSimpleName() : UpdateProblem.inLog(cause));
+                UpdateProblem.Reason.NOT_WRITTEN, folder.toString());
         problem.initCause(cause);
         return problem;
     }

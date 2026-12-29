@@ -1,5 +1,6 @@
 package dev.universaladmin.update;
 
+import dev.universaladmin.config.ServerSetting;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -7,6 +8,8 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /**
@@ -42,12 +45,15 @@ public record UpdateProblem(Reason reason, List<String> details) {
         NEEDS_PLUGIN,
         /** An extension that is downloaded already needs a newer UniversalAdmin than this one. */
         NEEDED_NEWER,
-        /** {@code settings.update-folder} in bukkit.yml is empty: the server installs no updates at all. */
+        /** {@link ServerSetting#updateFolder} is empty: the server installs no updates at all. */
         NO_UPDATE_FOLDER,
         /** Somebody put another jar of the same plugin there. */
         SECOND_JAR,
+        /** A jar under the name of the installed one that is not from here, or that nobody remembers any more. */
+        ALREADY_THERE,
         /** The disk is full, or the server may not write there. */
         NOT_WRITTEN,
+        /** Nothing anybody expected. {@link #log} says more. */
         OTHER
     }
 
@@ -73,12 +79,21 @@ public record UpdateProblem(Reason reason, List<String> details) {
             return known.problem();
         }
         // What is left of an IOException comes from the connection; ours are all UpdateExceptions.
-        return of(error instanceof IOException ? Reason.UNREACHABLE : Reason.OTHER, inLog(error));
+        return of(error instanceof IOException ? Reason.UNREACHABLE : Reason.OTHER);
     }
 
-    /** What the server log says about {@code error}. A refused connection has no message, only a name. */
+    /**
+     * What the server log says about {@code error}: also the name of an
+     * exception that is not ours, which staff do not get to see.
+     */
     static String inLog(Exception error) {
-        return error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
+        return error instanceof UpdateException ? error.getMessage()
+                : error.getClass().getSimpleName() + (error.getMessage() == null ? "" : ": " + error.getMessage());
+    }
+
+    /** Warns that {@code what} went wrong - what nobody expected with its stack trace. */
+    static void log(Logger logger, String what, Exception error) {
+        logger.log(Level.WARNING, what + ": " + inLog(error), error instanceof IOException ? null : error);
     }
 
     /** {@link #text} without colours. */
