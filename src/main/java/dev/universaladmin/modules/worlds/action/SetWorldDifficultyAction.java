@@ -8,8 +8,6 @@ import dev.universaladmin.localization.MessageKey;
 import java.util.Locale;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.concurrent.CompletableFuture;
-import org.bukkit.Bukkit;
-import org.bukkit.World;
 
 public final class SetWorldDifficultyAction implements Action<SetWorldDifficultyInput, Void> {
 
@@ -28,17 +26,10 @@ public final class SetWorldDifficultyAction implements Action<SetWorldDifficulty
 
     @Override
     public CompletableFuture<ActionResult<Void>> execute(ActionContext context, SetWorldDifficultyInput input) {
-        CompletableFuture<ActionResult<Void>> future = new CompletableFuture<>();
-        scheduler.runOnMainThread(() -> {
-            World world = Bukkit.getWorld(input.worldName());
-            if (world == null) {
-                future.complete(WorldActionSupport.worldNotFound());
-                return;
-            }
+        return WorldActionSupport.change(scheduler, input.worldName(), world -> {
             world.setDifficulty(input.difficulty());
-            future.complete(ActionResult.success(null, MessageKey.of("worlds.result.difficulty-set"),
-                    world.getName(), MessageKey.of("worlds.difficulty." + input.difficulty().name().toLowerCase(Locale.ROOT))));
+            return ActionResult.success(null, MessageKey.of("worlds.result.difficulty-set"),
+                    world.getName(), MessageKey.of("worlds.difficulty." + input.difficulty().name().toLowerCase(Locale.ROOT)));
         });
-        return future;
     }
 }

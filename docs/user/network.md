@@ -17,7 +17,7 @@ network mode, and the servers know each other.
 | Commands find **every player of the network**, also ones who only ever played on another server | shared player profiles |
 | **Maintenance for one server or the whole network**: `/admin maintenance on` closes this server, `/admin maintenance network on` every server at once | shared database + a message between the servers |
 | **A network whitelist**: `/admin whitelist network on` - one list for every server (and the proxy), on top of each server's own | shared database + a message between the servers |
-| **Vanish across the network**: a vanished player stays vanished when switching servers and does not show up in the network list, `/admin find` or player counts for anyone without `universaladmin.bypass.vanish` | heartbeat in the shared database |
+| **Vanish across the network**: a vanished player stays vanished when switching servers and does not show up in the network list, `/admin find` or player counts, and cannot be sent, brought or gone to, for anyone without `universaladmin.bypass.vanish` | heartbeat in the shared database |
 
 Optional: the **UniversalAdmin Velocity** or **BungeeCord** plugin turns banned players away at
 the proxy itself - before they reach any server, including servers without

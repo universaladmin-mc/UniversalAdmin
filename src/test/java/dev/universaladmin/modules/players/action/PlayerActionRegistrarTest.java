@@ -127,4 +127,31 @@ class PlayerActionRegistrarTest {
         assertTrue(definition.validator().validate(CONTEXT, new AddEffectInput(target, null, 0, 0)).isPresent());
         assertFalse(definition.validator().validate(CONTEXT, new AddEffectInput(target, null, 600, 0)).isPresent());
     }
+
+    @Test
+    void addEffectRejectsALevelMinecraftCannotStore() {
+        var definition = registry.<AddEffectInput, Void>get(PlayerActionIds.EFFECTS_ADD).orElseThrow();
+        UUID target = UUID.randomUUID();
+
+        assertTrue(definition.validator().validate(CONTEXT, new AddEffectInput(target, null, 600, 256)).isPresent());
+        assertTrue(definition.validator().validate(CONTEXT, new AddEffectInput(target, null, 600, -1)).isPresent());
+        assertFalse(definition.validator().validate(CONTEXT, new AddEffectInput(target, null, 600, 255)).isPresent());
+    }
+
+    @Test
+    void notANumberIsOutOfEveryRange() {
+        UUID target = UUID.randomUUID();
+        var health = registry.<SetDoubleValueInput, Void>get(PlayerActionIds.SET_HEALTH).orElseThrow();
+        var speed = registry.<SetFloatValueInput, Void>get(PlayerActionIds.FLY_SPEED).orElseThrow();
+
+        assertTrue(health.validator().validate(CONTEXT, new SetDoubleValueInput(target, Double.NaN)).isPresent());
+        assertTrue(speed.validator().validate(CONTEXT, new SetFloatValueInput(target, Float.NaN)).isPresent());
+    }
+
+    @Test
+    void theAuditLogShowsSpeedsOnTheScaleTheCommandUses() {
+        var speed = registry.<SetFloatValueInput, Void>get(PlayerActionIds.WALK_SPEED).orElseThrow();
+
+        assertEquals(java.util.List.of("2/10"), speed.auditArgs().apply(new SetFloatValueInput(UUID.randomUUID(), 0.2f)));
+    }
 }

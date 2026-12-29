@@ -13,15 +13,15 @@ import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
 
 /**
- * An audit entry in the server's language: a short title and a sentence from
+ * An audit entry in the reader's language: a short title and a sentence from
  * {@code audit.entry.<namespace>.<action-name-with-dashes>.title}/{@code .text}.
  * The sentence gets the actor as {@code {0}}, the target as {@code {1}} and
  * the action's stored values ({@code arg.0}, ...) from {@code {2}} on. An
  * entry whose sentence needs a value it does not have - written before the
- * value was stored, or by an action without a sentence - shows the English
- * summary it was saved with, an action without a title its type.
+ * value was stored, or by an action without a sentence - shows who did it and
+ * the English summary it was saved with, an action without a title its type.
  */
-final class AuditTexts {
+public final class AuditTexts {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\d+)");
     private static final Pattern KEY = Pattern.compile("[A-Za-z0-9_.\\-]+");
@@ -29,12 +29,12 @@ final class AuditTexts {
     private AuditTexts() {
     }
 
-    static Component title(MessageService messages, AuditEvent event) {
+    public static Component title(MessageService messages, AuditEvent event) {
         MessageKey key = MessageKey.of(base(event) + ".title");
         return messages.has(key) ? ComponentMessages.render(messages.get(key)) : Component.text(event.type().toString());
     }
 
-    static Component sentence(MessageService messages, AuditEvent event) {
+    public static Component sentence(MessageService messages, AuditEvent event) {
         MessageKey key = MessageKey.of(base(event) + ".text");
         if (messages.has(key)) {
             List<Object> args = new ArrayList<>();
@@ -47,7 +47,7 @@ final class AuditTexts {
                 return ComponentMessages.render(messages.get(key, args.toArray()));
             }
         }
-        return Component.text(event.summary());
+        return Component.text(event.actor().displayName() + ": " + event.summary());
     }
 
     /** Whether the stored metadata key is one of the sentence's values - not shown again among the details. */

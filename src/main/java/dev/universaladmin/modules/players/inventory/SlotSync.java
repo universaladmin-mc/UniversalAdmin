@@ -11,7 +11,8 @@ import java.util.function.BiPredicate;
  * <p>When both sides changed the same slot within one tick, the player's own
  * inventory wins - it is what the server already acted on (an item the
  * player just used, dropped or ate), so overwriting it from a staff
- * member's view could resurrect an item that no longer exists.
+ * member's view could resurrect an item that no longer exists. What the
+ * staff member took or put in is settled by {@link UndoneEdits}.
  */
 enum SlotSync {
 

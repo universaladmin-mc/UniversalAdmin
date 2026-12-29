@@ -116,6 +116,11 @@ still distinguishes which variant ran. Every other action above got its own
 node deliberately, so e.g. a moderator role can be granted Heal/Feed without
 also getting arbitrary Set Health/Set Food access.
 
+A teleported player gets off what they ride, and whoever rides them gets
+off too - Paper refuses the teleport otherwise. Healing, feeding, setting
+the health, giving an effect and teleporting wait until a dead player has
+respawned.
+
 Every action here is online-only. There is no "Kill" action - use Set
 Health to a low value if that's the intent.
 
@@ -150,8 +155,15 @@ inventory once per tick, slot by slot: whichever side changed since the
 previous tick is copied to the other. If both changed the same slot in the
 same tick, the player's inventory wins - copying the editor's stale copy
 back could otherwise bring back an item the player had just used or
-dropped. Every slot that is not part of the inventory is locked, so an item
-can never end up stranded in the menu.
+dropped. The staff member's change is then undone completely: an item they
+had taken out is collected from their cursor or inventory again, one they
+had put in goes back to them (or to their feet, if their inventory is full).
+The same goes for two staff members changing the same slot at once, and for
+staff editing their own inventory - no item is doubled or lost. While the
+player is on the death screen nothing can be put into their inventory, it
+would be gone after the respawn. When either of the two leaves the server,
+the last change is still carried over first. Every slot that is not part of
+the inventory is locked, so an item can never end up stranded in the menu.
 
 **Audit.** One entry per editing session, not one per click: when the
 editor closes, `players.inventory.edit` / `players.enderchest.edit` runs
@@ -163,8 +175,9 @@ themselves - see `InventoryChangeSummary`; item contents are exactly the
 kind of sensitive detail the audit log keeps out. Opening an editor
 without changing anything records nothing.
 
-**Clear Inventory** is a dangerous action (clears main storage, armor, and
-offhand - matching vanilla `/clear`, never the ender chest) behind a
+**Clear Inventory** is a dangerous action (clears main storage, armor,
+offhand, the item on the cursor and the 2x2 crafting grid - matching vanilla
+`/clear`, never the ender chest) behind a
 confirmation dialog (skipped if `gui.confirmations` is off), gated on
 `...inventory.edit`.
 
@@ -177,6 +190,10 @@ touching NMS or a Mojang API call:
   `OfflinePlayer` stats/usercache - read off the main thread since it's
   file-backed, see `PlayerService#snapshot`)
 - Respawn/bed location (`OfflinePlayer#getBedSpawnLocation()`)
+
+A player this server has never seen, but the database knows - from another
+server of the network, or from imported punishments - has a profile as well,
+with name, first join and last seen from the database.
 
 Not available offline: World, Coordinates, Gamemode, Health, Food,
 Saturation, XP, Level, Ping, Locale, Active Effects, IP address, Inventory,
@@ -232,7 +249,8 @@ built-in module to actually do so.
 
 `player_profiles` (id, last_known_name, first_join, last_seen) is an index
 for the Offline/Search/Recently-Seen lists, not the source of truth for any
-live field - see the "Player Browser" section above. Created by
+live field - see the "Player Browser" section above. `last_seen` is
+written when a player joins and when they leave. Created by
 `PlayerProfileMigration` (version 1000); `PlayerProfileIndexMigration`
 (version 1001) adds indexes on `last_known_name` and `last_seen` for the
 sort/order-by paths. Name search is a case-insensitive substring match

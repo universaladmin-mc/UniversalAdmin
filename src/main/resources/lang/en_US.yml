@@ -23,6 +23,7 @@ players:
       player-to-player: "teleported the player to another"
       world-spawn: "teleported the player to the world spawn"
       bed-respawn: "teleported the player to their bed"
+      coordinates: "teleported the player to coordinates"
   not-found: "No profile known for {0}."
   action:
     offline: "<red>That player is no longer online."
@@ -32,6 +33,10 @@ players:
     unknown-world: "<red>Unknown world: {0}"
     invalid-duration: "<red>Duration must be a positive number of seconds."
     out-of-range: "<red>Value must be between {0} and {1}."
+    invalid-amplifier: "<red>The amplifier must be between 0 and {0}."
+    invalid-coordinates: "<red>Those coordinates are not a place in the world."
+    dead: "<red>{0} is dead - wait until they have respawned."
+    teleport-refused: "<red>{0} could not be teleported - another plugin or the server refused it."
   gui:
     not-found: "<red>No profile known for that player."
     action:
@@ -170,7 +175,8 @@ players:
       add: "<green>Add Effect"
       remove: "<red>Remove Effect"
       clear: "<red>Clear Effects"
-      prompt-duration-amplifier: "Enter: seconds amplifier (e.g. 30 1)"
+      prompt-duration-amplifier: "Enter: seconds amplifier (e.g. 30 1 for 30 seconds of level 2)"
+      invalid-input: "<red>Enter the seconds and the amplifier as two whole numbers, e.g. 30 1."
     inventory:
       title: "<gold>Inventory · {0} <dark_gray>live"
       clear: "<red>Clear Inventory"
@@ -642,6 +648,15 @@ worlds:
     actor-offline: "<red>You must be online to do that."
     invalid-gamerule-value: "<red><white>{0}</white> is not a valid value for <white>{1}</white>."
     gamerule-name-required: "<red>A gamerule name is required."
+    unknown-gamerule: "<red>This Minecraft version has no game rule <white>{0}</white>."
+    other-world: "<red>You are not in <white>{0}</white> - go there first."
+    spawn-refused: "<red>The spawn was not changed - another plugin or the server refused it."
+    teleport-refused: "<red>You could not be teleported - another plugin or the server refused it."
+    border-size-range: "<red>A world border is between {0} and {1} blocks wide."
+    border-center-range: "<red>The centre can be at most {0} blocks away from 0 in each direction."
+    border-damage-range: "<red>Damage and safe distance cannot be negative."
+    border-distance-range: "<red>The warning distance cannot be negative."
+    border-time-range: "<red>The time must be between 0 and {0} seconds."
   gui:
     row:
       world: "<aqua><bold>World"
@@ -804,6 +819,7 @@ whitelist:
 performance:
   audit:
     all-worlds: "all worlds"
+    all-types: "every type that is not protected"
   action:
     no-clearable-types: "<red>Every selected type is protected or reserved for players - nothing to clear."
     no-types-selected: "<red>Select at least one entity type."
@@ -1202,7 +1218,7 @@ audit:
       enter-actor: "Enter Actor Name"
       enter-actor-label: "Type a player name"
       clear-actor: "<red>Clear Actor Filter"
-      actor-not-found: "<red>No cached player found with that name - try picking from the online list instead."
+      actor-not-found: "<red>No player with that name has ever been on this server."
       pick-module: "<yellow>Filter by Module"
       clear-module: "<red>Clear Module Filter"
       clear-time: "<red>Clear Time Range"
@@ -1601,8 +1617,8 @@ commands:
     description: "Shows the newest audit log entries, optionally for one player."
     header: "<gold>Audit log</gold> <gray>(page {0}/{1}, {2} entries)"
     header-actor: "<gold>Audit log of <white>{3}</white></gold> <gray>(page {0}/{1}, {2} entries)"
-    entry: "<dark_gray>{0}</dark_gray> <white>{1}</white> <gray>{3}"
-    entry-failed: "<dark_gray>{0}</dark_gray> <white>{1}</white> <red>(failed)</red> <gray>{3}"
+    entry: "<hover:show_text:\"{2}\"><dark_gray>{0}</dark_gray> <gray>{3}"
+    entry-failed: "<hover:show_text:\"{2}\"><dark_gray>{0}</dark_gray> <red>(failed)</red> <gray>{3}"
     more: "<gray>More: <white>/{0} {1}{2}"
     empty: "<gray>No audit entries found."
   network:
@@ -2185,6 +2201,7 @@ network:
     player-not-found: "<red><white>{0}</white> is not online anywhere in the network."
     no-proxy: "<red>This server is not behind a proxy - players cannot be moved between servers."
     unknown-server: "<red>Unknown server: <white>{0}</white>"
+    server-offline: "<red><white>{0}</white> is offline right now."
     already-there: "<yellow><white>{0}</white> is already on <white>{1}</white>."
     you-are-there: "<yellow>You are already on <white>{0}</white>."
     no-carrier: "<red>Nobody is online on this server to carry the request to the proxy - try it in-game."
@@ -2193,6 +2210,7 @@ network:
     goto-here: "<gray>Teleported to <white>{0}</white>."
     goto-server-only: "<gray>Sending you to <aqua>{1}</aqua> - <white>{0}</white> is there <dark_gray>(no UniversalAdmin on that server, so no teleport next to them)</dark_gray>."
     bring: "<gray>Bringing <white>{0}</white> from <aqua>{1}</aqua> to you..."
+    bring-here: "<gray>Brought <white>{0}</white> to you."
     send: "<gray>Sending <white>{0}</white> to <aqua>{1}</aqua>..."
     connect: "<gray>Connecting you to <aqua>{0}</aqua>..."
     alert: "<gray>Alert sent to the whole network <dark_gray>({0} server(s) with UniversalAdmin)</dark_gray>."

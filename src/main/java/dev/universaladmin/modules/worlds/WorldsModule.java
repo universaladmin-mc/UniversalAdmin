@@ -35,6 +35,7 @@ import dev.universaladmin.modules.worlds.action.SetWorldTimeInput;
 import dev.universaladmin.modules.worlds.action.SetWorldWeatherAction;
 import dev.universaladmin.modules.worlds.action.SetWorldWeatherInput;
 import dev.universaladmin.modules.worlds.action.TeleportAdminToWorldSpawnAction;
+import dev.universaladmin.modules.worlds.action.WorldBorderLimits;
 import dev.universaladmin.modules.worlds.command.WorldCommands;
 import dev.universaladmin.modules.worlds.gui.WorldsGuiContext;
 import dev.universaladmin.modules.worlds.gui.WorldsHomePage;
@@ -91,7 +92,8 @@ public final class WorldsModule implements Module {
         WorldCommands.all(infoService).forEach(context::registerCommand);
     }
 
-    private static void registerActions(ActionRegistry actions, TaskScheduler scheduler) {
+    /** Package-private so {@code WorldActionsWiringTest} can use it without a full {@link ModuleContext}. */
+    static void registerActions(ActionRegistry actions, TaskScheduler scheduler) {
         String module = ID.key().name();
 
         actions.register(ActionDefinition.builder(new TeleportAdminToWorldSpawnAction(scheduler))
@@ -140,20 +142,23 @@ public final class WorldsModule implements Module {
         actions.register(ActionDefinition.builder(new SetWorldBorderCenterAction(scheduler))
                 .permission(WorldsPermissions.BORDER)
                 .module(module)
+                .validator(WorldBorderLimits.center())
                 .target(in -> Optional.of(ActionTarget.of("world", in.worldName(), in.worldName())))
-                .auditArgs(in -> List.of(in.worldName(), in.x(), in.z()))
+                .auditArgs(in -> List.of(in.worldName(), WorldFormat.number(in.x()), WorldFormat.number(in.z())))
                 .auditSummary(in -> "Set border center for " + in.worldName() + " to " + in.x() + "," + in.z())
                 .build());
         actions.register(ActionDefinition.builder(new SetWorldBorderSizeAction(scheduler))
                 .permission(WorldsPermissions.BORDER)
                 .module(module)
+                .validator(WorldBorderLimits.size())
                 .target(in -> Optional.of(ActionTarget.of("world", in.worldName(), in.worldName())))
-                .auditArgs(in -> List.of(in.worldName(), in.size()))
+                .auditArgs(in -> List.of(in.worldName(), WorldFormat.number(in.size())))
                 .auditSummary(in -> "Set border size for " + in.worldName() + " to " + in.size())
                 .build());
         actions.register(ActionDefinition.builder(new SetWorldBorderDamageAction(scheduler))
                 .permission(WorldsPermissions.BORDER)
                 .module(module)
+                .validator(WorldBorderLimits.damage())
                 .target(in -> Optional.of(ActionTarget.of("world", in.worldName(), in.worldName())))
                 .auditArgs(in -> List.of(in.worldName()))
                 .auditSummary(in -> "Set border damage for " + in.worldName())
@@ -161,6 +166,7 @@ public final class WorldsModule implements Module {
         actions.register(ActionDefinition.builder(new SetWorldBorderWarningAction(scheduler))
                 .permission(WorldsPermissions.BORDER)
                 .module(module)
+                .validator(WorldBorderLimits.warning())
                 .target(in -> Optional.of(ActionTarget.of("world", in.worldName(), in.worldName())))
                 .auditArgs(in -> List.of(in.worldName()))
                 .auditSummary(in -> "Set border warning for " + in.worldName())

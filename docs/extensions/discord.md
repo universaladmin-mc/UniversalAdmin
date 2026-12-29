@@ -144,8 +144,8 @@ exclude:
   - "core:moderation.freeze.disconnect-notice"
 ```
 
-Event types are the audit log's types - `/admin audit` shows them. Extension
-events work the same way (e.g. `"tickets:*"`). Failed/denied attempts are
+Event types are the audit log's types - point at a line of `/admin audit` in
+chat, or open an entry in the menu, to see its type. Extension events work the same way (e.g. `"tickets:*"`). Failed/denied attempts are
 skipped unless `include-failures: true`.
 
 Each message shows the action, the summary, the staff member, the player,
