@@ -3,8 +3,8 @@
 import mineflayer from 'mineflayer'
 import { plainText } from './component.mjs'
 import { Form, Menu, windowClick } from './menu.mjs'
-import { appearsIn } from './texts.mjs'
-import { until } from './wait.mjs'
+import { appearsIn, t } from './texts.mjs'
+import { sleep, until } from './wait.mjs'
 
 export class Player {
   constructor (server, name, { language = 'en_us' } = {}) {
@@ -95,6 +95,22 @@ export class Player {
   /** Whether something with `expected` in it was shown since `since` (see now()). */
   saw (expected, since = 0, position) {
     return this.messages.slice(since).some(message => (!position || message.position === position) && appearsIn(expected, message.text))
+  }
+
+  /**
+   * Switches staff mode on. After joining the plugin first looks for an inventory a crash left behind; if the
+   * database takes its time, /staff answers "try again in a moment" - and so does this.
+   */
+  async enterStaffMode () {
+    const entered = t('moderation.result.staffmode-enter')
+    const busy = t('moderation.action.staffmode-busy')
+    const start = this.now()
+    await until(async () => {
+      const since = this.now()
+      this.say('/staff')
+      await until(() => this.saw(entered, since) || this.saw(busy, since), { message: 'an answer to /staff' })
+      return this.saw(entered, since) || sleep(500)
+    }, { message: () => `${this.name} to be in staff mode. Since then:\n${this.transcript(start)}` })
   }
 
   /** Waits like sees(), and returns the commands behind the buttons of that message. */
