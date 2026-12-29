@@ -166,6 +166,67 @@ const shots = [
     }
   },
   {
+    name: '17-vanished',
+    async take ({ server, client, list, shot }) {
+      await only(server, 'Willow_K', 'Hazel99')
+      await put(server, 'Willow_K', [-350.5, 943.2, -70, 0])
+      await server.as('Willow_K', '/staff')
+      await list()
+      await shot('Staff see each other', 'Willow is in staff mode: the team still sees her, in the world and in the list.', { part: 'staff' })
+      await client.ask({ do: 'players', shown: false })
+      // Now with the eyes of somebody who may not see her.
+      await server.query(`deop ${VIEWER}`)
+      for (const right of ['uarank.owner', 'universaladmin.bypass.vanish']) await server.query(`e2e permission ${VIEWER} ${right} false`)
+      try {
+        await list()
+        await shot('Players see nobody', 'The same moment for a player: nobody there, neither in the world nor in the list.', { part: 'player' })
+      } finally {
+        await client.ask({ do: 'players', shown: false })
+        await server.query(`e2e permission ${VIEWER} uarank.owner true`)
+        await server.query(`e2e permission ${VIEWER} universaladmin.bypass.vanish true`)
+        await server.query(`op ${VIEWER}`)
+        await server.as('Willow_K', '/staff')
+      }
+    }
+  },
+  {
+    name: '18-frozen',
+    async take ({ server, client, shot }) {
+      await only(server, 'BlockBaron', 'Hazel99')
+      await put(server, 'BlockBaron', [-350.5, 943.2, -70, 0])
+      await server.as('Willow_K', '/freeze BlockBaron Where are the chests?')
+      await sleep(3_000)
+      await client.ask({ do: 'clear-chat' })
+      await client.hud(true)
+      await shot('Frozen, and who did it', 'Staff see above a frozen player who froze them, and for how long.')
+      await server.as('Willow_K', '/unfreeze BlockBaron')
+    }
+  },
+  {
+    name: '19-ban-screen',
+    async take ({ server, client, shot }) {
+      await server.run(`admin ban ${VIEWER} 3d Took the chests out of a farm`)
+      try {
+        await client.screen(['Disconnected', 'Connection Lost'])
+        await shot('A ban with a number', 'The ban screen says why, until when and where to appeal - staff find the ban by its number.')
+      } finally {
+        await server.run(`admin unban ${VIEWER}`)
+      }
+    }
+  },
+  {
+    name: '20-maintenance',
+    async take ({ server, client, shot }) {
+      await server.run('admin maintenance on New arena')
+      try {
+        await client.servers('Oakhaven')
+        await shot('Maintenance, seen from outside', 'The server list tells players about it before they try to join, with your own text.')
+      } finally {
+        await server.run('admin maintenance off')
+      }
+    }
+  },
+  {
     // The last one: it changes the clock of the schedule, which can be read in the audit log.
     name: '06-schedule-countdown',
     async take ({ server, chat, shot }) {
@@ -190,7 +251,9 @@ export default {
     'moderation.alts.enabled': true,
     // Everything happens within a minute here.
     'reports.cooldown': '0s',
-    'reports.max-open-per-player': 0
+    'reports.max-open-per-player': 0,
+    'moderation.ban-screen.extra-line': '<gray>Appeal: <white>oakhaven.example/appeal',
+    'maintenance.kick-message': '<gold><bold>We are building the new arena</bold></gold><newline><gray>Open again tonight - <white>see you there!'
   },
   shots
 }

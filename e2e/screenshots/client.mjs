@@ -191,6 +191,15 @@ export class Client {
     await sleep(6_000)
   }
 
+  /** Joins the server again, after a shot for which the viewer had to leave it. */
+  async join () {
+    let state
+    await this.ask({ do: 'join', address: `127.0.0.1:${this.port}` })
+    await until(async () => (state = await this.state()).ready,
+      { timeout: 60_000, message: () => `the client to join again. There is: ${JSON.stringify(state)}` })
+    await this.settled()
+  }
+
   /** Leaves the server and shows it in the list of servers, once it has answered. */
   async servers (name) {
     const order = { do: 'servers', name, address: `127.0.0.1:${this.port}` }

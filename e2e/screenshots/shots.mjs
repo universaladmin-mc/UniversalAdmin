@@ -71,6 +71,7 @@ export async function take (shots, server, client, folder, wanted, log = console
     if (wanted.length && !wanted.some(part => name.includes(part))) continue
     try {
       await noTips()
+      if (!(await client.state()).ready) await client.join()
       await client.close()
       await client.ask({ do: 'players', shown: false })
       await server.run(`clear ${VIEWER}`, `gamemode spectator ${VIEWER}`)

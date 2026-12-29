@@ -22,6 +22,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -34,6 +35,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerList;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import org.lwjgl.sdl.SDLVideo;
@@ -136,6 +138,7 @@ public final class Stage {
                 case "slot" -> client.player.getInventory().setSelectedSlot(order.get("slot").getAsInt());
                 case "hud" -> hud(client, order.get("shown").getAsBoolean());
                 case "talk" -> talk();
+                case "join" -> join(client, order.get("address").getAsString());
                 case "servers" -> servers(client, order.get("name").getAsString(), order.get("address").getAsString());
                 case "players" -> players(client, order.get("shown").getAsBoolean());
                 case "clear-chat" -> client.gui.hud.getChat().clearMessages(true);
@@ -274,12 +277,23 @@ public final class Stage {
         client.options.keyPlayerList.setDown(shown);
     }
 
-    /** Leaves the server and opens the list of servers, with only this one in it. */
-    private static void servers(Minecraft client, String name, String address) {
+    private static void leave(Minecraft client) {
         if (client.level != null) {
             client.level.disconnect(Component.literal(""));
             client.disconnect(new TitleScreen(), false);
         }
+    }
+
+    /** Joins the server, as with a click in the list. */
+    private static void join(Minecraft client, String address) {
+        leave(client);
+        ConnectScreen.startConnecting(new JoinMultiplayerScreen(new TitleScreen()), client, ServerAddress.parseString(address),
+                new ServerData("Server", address, ServerData.Type.OTHER), false, null);
+    }
+
+    /** Leaves the server and opens the list of servers, with only this one in it. */
+    private static void servers(Minecraft client, String name, String address) {
+        leave(client);
         ServerList servers = new ServerList(client);
         servers.load();
         while (servers.size() > 0) {
