@@ -396,6 +396,7 @@ moderation:
     chat-muted-temp: "<red>You are temporarily muted in the chat.\n<gray>Reason: {0}\n<gray>Expires: {1}"
     voice-muted-permanent: "<red>You are permanently muted in the voice chat.\n<gray>Reason: {0}"
     voice-muted-temp: "<red>You are temporarily muted in the voice chat.\n<gray>Reason: {0}\n<gray>Expires: {1}"
+    chat-unchecked: "<yellow>Your message was not sent - the server cannot check right now whether you may write. Please try again in a moment."
     frozen: "<aqua>You have been frozen by a staff member.\n<gray>Reason: {0}"
     warned: "<yellow>You have been warned.\n<gray>Reason: {0}"
     fake-leave: "<yellow>{0} left the game"

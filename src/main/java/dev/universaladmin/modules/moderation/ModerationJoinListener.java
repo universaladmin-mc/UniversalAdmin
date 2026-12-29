@@ -29,13 +29,15 @@ public final class ModerationJoinListener implements Listener {
     private final PunishmentService punishmentService;
     private final FreezeRuntimeState freezeRuntimeState;
     private final PunishmentEnforcer enforcer;
+    private final ModerationPlayerStatus status;
     private final LoginGuard guard;
 
     public ModerationJoinListener(PunishmentService punishmentService, FreezeRuntimeState freezeRuntimeState, PunishmentEnforcer enforcer,
-            LoginGuard guard) {
+            ModerationPlayerStatus status, LoginGuard guard) {
         this.punishmentService = punishmentService;
         this.freezeRuntimeState = freezeRuntimeState;
         this.enforcer = enforcer;
+        this.status = status;
         this.guard = guard;
     }
 
@@ -67,6 +69,8 @@ public final class ModerationJoinListener implements Listener {
         freezeRuntimeState.login(event.getUniqueId(), guard.await(punishmentService.activeFreeze(event.getUniqueId()))
                 .map(freeze -> new FreezeRuntimeState.Freeze(freeze.actorName(), freeze.createdAt()))
                 .orElse(null));
+        // The mutes for the same reason: chat, signs and commands are checked against memory.
+        status.login(event.getUniqueId(), guard.await(punishmentService.activeMutes(event.getUniqueId())));
     }
 
     /** An IPv6 address also in its short form ({@code 2001:db8::1}) - bans imported before 2.0 kept the way the other plugin wrote it. */

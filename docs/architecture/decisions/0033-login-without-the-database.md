@@ -34,6 +34,14 @@ goes on, so nobody had decided what happens - the way it failed did:
   try again in a moment (`login.unchecked`, translated).
 - **The log gets one line per login** with the reason the database gave and
   the name of the setting, not a stack trace.
+- **The mutes are loaded with it.** Chat used to ask the database for every
+  message and to fail open the same way. Now the login loads the player's
+  mutes into memory, as it already did for a freeze, and chat, signs, books
+  and commands are checked there. They follow the actions that issue and lift
+  mutes, the messages of other servers, and a reload once a minute. Only for
+  a player whose mutes are not loaded (let in by `allow`, or online while the
+  plugin starts) does a chat message ask the database, with the same wait and
+  the same rule: `refuse` holds the message back and tells the player.
 - **What does not decide who may join never refuses:** a nick, the vanish
   state or alt detection that cannot be loaded is a line in the log. These
   are asked after the deciding checks, so not at all for a refused login.
@@ -73,6 +81,8 @@ case is now a text in the proxy's `config.yml` like all others
 
 - A database that needs longer than 5 seconds per question makes logins fail.
   Before, they were let through late; now the log says what is slow.
+- A mute somebody writes into the database by hand counts after a minute at
+  most, no longer with the next message.
 - `allow` is not "check later": a banned player let in during an outage stays
   until staff kicks them or they leave.
 - An unreachable database at *startup* is unchanged: the plugin does not

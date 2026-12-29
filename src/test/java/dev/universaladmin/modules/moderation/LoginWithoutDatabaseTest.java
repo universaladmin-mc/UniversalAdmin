@@ -16,6 +16,7 @@ import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
 import java.net.InetAddress;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -34,8 +35,9 @@ class LoginWithoutDatabaseTest {
     private final PunishmentService punishments = mock(PunishmentService.class);
     private final AsyncPlayerPreLoginEvent event = mock(AsyncPlayerPreLoginEvent.class);
     private final LoginGuard guard = new LoginGuard(settings, messages, Logger.getAnonymousLogger());
-    private final ModerationJoinListener listener =
-            new ModerationJoinListener(punishments, new FreezeRuntimeState(), mock(PunishmentEnforcer.class), guard);
+    private final ModerationPlayerStatus status = mock(ModerationPlayerStatus.class);
+    private final ModerationJoinListener listener = new ModerationJoinListener(
+            punishments, new FreezeRuntimeState(), mock(PunishmentEnforcer.class), status, guard);
 
     @BeforeEach
     void setUp() {
@@ -47,6 +49,7 @@ class LoginWithoutDatabaseTest {
         when(punishments.activeBan(id)).thenReturn(failed());
         when(punishments.activeIpBan(any())).thenReturn(CompletableFuture.completedFuture(Optional.empty()));
         when(punishments.activeFreeze(id)).thenReturn(CompletableFuture.completedFuture(Optional.empty()));
+        when(punishments.activeMutes(id)).thenReturn(CompletableFuture.completedFuture(List.of()));
     }
 
     private static <T> CompletableFuture<T> failed() {
@@ -80,6 +83,18 @@ class LoginWithoutDatabaseTest {
         listener.onPreLogin(event);
 
         verify(event, never()).disallow(any(AsyncPlayerPreLoginEvent.Result.class), any(Component.class));
+    }
+
+    /** The other side: with an answer, the mutes are in memory before the player can write. */
+    @Test
+    void aLoginThatWasCheckedKnowsTheMutes() {
+        Punishment mute = Punishment.issue(PunishmentType.MUTE, id, "Steve", null, null, "Admin", "Spam", null);
+        when(punishments.activeBan(id)).thenReturn(CompletableFuture.completedFuture(Optional.empty()));
+        when(punishments.activeMutes(id)).thenReturn(CompletableFuture.completedFuture(List.of(mute)));
+
+        listener.onPreLogin(event);
+
+        verify(status).login(id, List.of(mute));
     }
 
     /** Not a reason to refuse anyone - but it threw as well, with a stack trace per login. */

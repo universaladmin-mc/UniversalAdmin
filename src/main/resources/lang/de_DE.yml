@@ -393,6 +393,7 @@ moderation:
     chat-muted-temp: "<red>Du bist im Chat vorübergehend stummgeschaltet.\n<gray>Grund: {0}\n<gray>Läuft ab: {1}"
     voice-muted-permanent: "<red>Du bist im Voice-Chat dauerhaft stummgeschaltet.\n<gray>Grund: {0}"
     voice-muted-temp: "<red>Du bist im Voice-Chat vorübergehend stummgeschaltet.\n<gray>Grund: {0}\n<gray>Läuft ab: {1}"
+    chat-unchecked: "<yellow>Deine Nachricht wurde nicht gesendet - der Server kann gerade nicht prüfen, ob du schreiben darfst. Bitte versuche es gleich noch einmal."
     frozen: "<aqua>Du wurdest von einem Teammitglied eingefroren.\n<gray>Grund: {0}"
     warned: "<yellow>Du wurdest verwarnt.\n<gray>Grund: {0}"
     fake-leave: "<yellow>{0} hat das Spiel verlassen"

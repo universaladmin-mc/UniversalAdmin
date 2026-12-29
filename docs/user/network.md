@@ -235,9 +235,9 @@ themselves: replace the jar and restart the proxy. Switch the notice off with
   requests travel through a player's connection, so they work while at least
   one player is online on the server sending them.
 - **The database** is the truth for everything that lasts: punishments,
-  notes, reports, the audit log, player profiles. Bans and mutes are checked
-  against it on join and on every chat message, so they apply on every
-  server even without a message.
+  notes, reports, the audit log, player profiles. Bans and mutes are read
+  from it on every login, and the mutes of everyone online once a minute, so
+  they apply on every server even if a message gets lost.
 
 ## Limits
 

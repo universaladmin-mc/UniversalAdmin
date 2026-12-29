@@ -14,6 +14,7 @@ import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.settings.SettingsService;
 import java.net.InetAddress;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -67,7 +68,8 @@ class SecondLoginTest {
     void aFrozenPlayerStaysFrozen() {
         FreezeRuntimeState state = new FreezeRuntimeState();
         PunishmentService punishments = punishments(true);
-        ModerationJoinListener joins = new ModerationJoinListener(punishments, state, mock(PunishmentEnforcer.class), guard);
+        ModerationJoinListener joins = new ModerationJoinListener(punishments, state, mock(PunishmentEnforcer.class),
+                mock(ModerationPlayerStatus.class), guard);
         FreezeDisconnectListener quits = new FreezeDisconnectListener(state, mock(ActionExecutor.class));
         joins.onPreLogin(login());
         joins.onJoin(join());
@@ -83,7 +85,8 @@ class SecondLoginTest {
     @Test
     void unfrozenBetweenLoginAndJoinIsUnfrozen() {
         FreezeRuntimeState state = new FreezeRuntimeState();
-        ModerationJoinListener joins = new ModerationJoinListener(punishments(true), state, mock(PunishmentEnforcer.class), guard);
+        ModerationJoinListener joins = new ModerationJoinListener(punishments(true), state, mock(PunishmentEnforcer.class),
+                mock(ModerationPlayerStatus.class), guard);
 
         joins.onPreLogin(login());
         state.setFrozen(id, false);
@@ -97,7 +100,8 @@ class SecondLoginTest {
     void theLoginClearsAFreezeThatIsOver() {
         FreezeRuntimeState state = new FreezeRuntimeState();
         state.setFrozen(id, true);
-        ModerationJoinListener joins = new ModerationJoinListener(punishments(false), state, mock(PunishmentEnforcer.class), guard);
+        ModerationJoinListener joins = new ModerationJoinListener(punishments(false), state, mock(PunishmentEnforcer.class),
+                mock(ModerationPlayerStatus.class), guard);
 
         joins.onPreLogin(login());
         joins.onJoin(join());
@@ -112,6 +116,7 @@ class SecondLoginTest {
         when(service.activeFreeze(id)).thenReturn(CompletableFuture.completedFuture(frozen
                 ? Optional.of(Punishment.issue(PunishmentType.FREEZE, id, "Steve", null, null, "Admin", "Cheating", null))
                 : Optional.empty()));
+        when(service.activeMutes(id)).thenReturn(CompletableFuture.completedFuture(List.of()));
         return service;
     }
 

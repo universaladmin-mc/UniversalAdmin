@@ -37,7 +37,7 @@ class IpBanLoginTest {
         PunishmentEnforcer enforcer = mock(PunishmentEnforcer.class);
         when(enforcer.banScreen(ban)).thenReturn(screen);
 
-        new ModerationJoinListener(punishments, new FreezeRuntimeState(), enforcer,
+        new ModerationJoinListener(punishments, new FreezeRuntimeState(), enforcer, mock(ModerationPlayerStatus.class),
                 new LoginGuard(mock(SettingsService.class), mock(MessageService.class), Logger.getAnonymousLogger())).onPreLogin(event);
 
         verify(event).disallow(AsyncPlayerPreLoginEvent.Result.KICK_BANNED, screen);
