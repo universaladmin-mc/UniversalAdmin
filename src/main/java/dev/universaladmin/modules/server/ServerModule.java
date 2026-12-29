@@ -116,6 +116,7 @@ public final class ServerModule implements Module {
 
         ServerLifecycleService lifecycleService =
                 new ServerLifecycleService(plugin, context.resources(), notifications, context.platform().messages(), settings);
+        context.registerService(ServerLifecycleService.class, lifecycleService);
         ServerDashboardService dashboardService = new ServerDashboardService(context.platform()::status);
 
         registerActions(context.platform().actions(), scheduler, notifications, maintenanceService, lifecycleService, network);
