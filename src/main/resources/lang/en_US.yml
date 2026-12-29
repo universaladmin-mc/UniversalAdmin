@@ -887,9 +887,6 @@ performance:
 audit:
   entry:
     core:
-      backup-create:
-        title: "Backup"
-        text: "{0} made a copy of UniversalAdmin''s data"
       chat-clear:
         title: "Chat cleared"
         text: "{0} cleared the chat"
@@ -1366,11 +1363,6 @@ command:
     recover:
       usage: "<red>Usage: /admin staff recover [player] - the player must be online; leave it out to recover yourself."
       error: "<red>Failed to recover the staff-mode snapshot: {0}"
-  backup:
-    usage: ""
-    description: "Copies UniversalAdmin''s settings and database into its backups folder."
-    created: "<green>Copied the settings and the database to <white>{0}</white> ({1} MB)."
-    no-database: "<yellow>Without the database: it is on a MySQL/MariaDB server, which needs its own backup."
   update:
     usage: ""
     description: "Downloads the newest release of UniversalAdmin and its extensions (applied on the next restart)."

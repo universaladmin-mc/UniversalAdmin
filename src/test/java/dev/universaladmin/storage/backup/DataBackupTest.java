@@ -81,15 +81,14 @@ class DataBackupTest {
             statement.execute("CREATE TABLE bans (name TEXT)");
             statement.execute("INSERT INTO bans VALUES ('Griefer')");
 
-            BackupResult result = new DataBackup(data, Clock.fixed(now, ZoneOffset.UTC), Logger.getLogger("test")).create();
+            start("2.1.0");
 
-            assertTrue(result.withDatabase());
-            assertTrue(result.bytes() > 0);
-            try (Stream<Path> files = Files.list(result.folder())) {
+            Path copy = data.resolve("backups").resolve(copies().getFirst());
+            try (Stream<Path> files = Files.list(copy)) {
                 assertEquals(List.of("config.yml", "data.db", "lang"),
                         files.map(path -> path.getFileName().toString()).sorted().toList());
             }
-            assertEquals("Griefer", firstBan(result.folder()));
+            assertEquals("Griefer", firstBan(copy));
         } finally {
             storage.close();
         }
@@ -109,16 +108,13 @@ class DataBackupTest {
     @Test
     void onlyTheNewestOnesBeforeUpdatesAreKept() throws IOException {
         Files.writeString(data.resolve("config.yml"), "update:\n  backups: 2\n");
-        BackupResult manual = new DataBackup(data, Clock.fixed(now.minusSeconds(600), ZoneOffset.UTC), Logger.getLogger("test")).create();
-        Path own = Files.createDirectories(data.resolve("backups/my own copy"));
+        Files.createDirectories(data.resolve("backups/my own copy"));
 
         start("2.0.0");
         start("2.1.0");
         start("2.2.0");
 
-        assertEquals(List.of("2026-12-29_05-00-33_manual", "2026-12-29_05-11-33_before-2.1.0", "2026-12-29_05-12-33_before-2.2.0",
-                "my own copy"), copies());
-        assertTrue(Files.exists(manual.folder()) && Files.exists(own));
+        assertEquals(List.of("2026-12-29_05-11-33_before-2.1.0", "2026-12-29_05-12-33_before-2.2.0", "my own copy"), copies());
     }
 
     @Test
@@ -144,9 +140,11 @@ class DataBackupTest {
     }
 
     @Test
-    void aDatabaseServerIsLeftToItsOwnBackup() throws IOException {
+    void aDatabaseServerIsLeftToItsOwnBackupButTheSettingsAreCopied() throws IOException {
         Files.writeString(data.resolve("config.yml"), "database:\n  type: mysql\n");
 
-        assertFalse(new DataBackup(data, Clock.fixed(now, ZoneOffset.UTC), Logger.getLogger("test")).create().withDatabase());
+        start("2.1.0");
+
+        assertTrue(Files.exists(data.resolve("backups").resolve(copies().getFirst()).resolve("config.yml")));
     }
 }

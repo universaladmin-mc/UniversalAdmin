@@ -141,6 +141,10 @@ because 1.10 reads like a step back from 1.9.
 - A clear message when the database refuses an encrypted connection.
 - The jar no longer contains a second copy of the SLF4J logging library,
   which an extension could pick up instead of the server's.
+- Before a new version starts for the first time, the settings and the SQLite
+  database are copied to `plugins/UniversalAdmin/backups/`; the newest five
+  copies are kept (`update.backups`). [How to go
+  back](docs/user/database.md#going-back-to-an-earlier-version).
 - An update without a published checksum is refused instead of being
   installed unchecked.
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2.1.0). Replaces the earlier note in
+Accepted (2.0.0). Replaces the earlier note in
 [storage.md](../storage.md) that UniversalAdmin makes no copies of its own.
 
 ## Context
@@ -21,7 +21,7 @@ happens to install an update.
   files, punishment templates and the SQLite database. It is the first thing
   the plugin does, before a file is completed or a table is changed.
 - **What ran last** is in `backups/version.txt`. A folder without it (an
-  update from a version before 2.1) counts as another version. The file is
+  update from 1.x) counts as another version. The file is
   written only when the copy is complete or not wanted.
 - **The database is copied with `VACUUM INTO`** over a connection of its own:
   one consistent state including the `-wal` file, also while it is in use.
@@ -29,8 +29,7 @@ happens to install an update.
   the next start tries again. Staying offline because a disk is full would be
   worse than an update without a copy. 200 MB are always left free.
 - **Five copies are kept** (`update.backups`, 0 switches it off). Only folders
-  the plugin named itself are ever deleted; copies made with
-  `/admin backup` stay.
+  the plugin named itself are ever deleted.
 - **MySQL/MariaDB is not copied.** The plugin cannot do that well from
   outside the database server, and a half-right backup is worse than none.
   The log says so at every update.
@@ -49,4 +48,6 @@ happens to install an update.
 
 - **Migrations that can be undone.** Every migration would need a second,
   rarely tested half, and it could not bring back what was deleted.
+- **A command for a copy at any time.** Not needed for going back after an
+  update, and easy to take for a backup of the server.
 - **Copying the old jar too.** Every release stays on GitHub.

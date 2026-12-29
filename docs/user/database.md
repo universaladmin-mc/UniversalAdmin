@@ -108,9 +108,6 @@ and the SQLite database go to
 changed. The newest five of these copies are kept (`update.backups` in
 `config.yml`; 0 makes none).
 
-**At any time** `/admin backup` makes such a copy while the server runs. It
-stays until you delete it.
-
 This does not replace a backup of your server: the copies are on the same
 disk. Extensions keep their own settings in their own folders.
 

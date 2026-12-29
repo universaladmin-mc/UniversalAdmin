@@ -13,7 +13,6 @@ import dev.universaladmin.command.CommandRegistry;
 import dev.universaladmin.command.RemoteCommandService;
 import dev.universaladmin.command.RemoteCommands;
 import dev.universaladmin.command.UniversalAdminCommand;
-import dev.universaladmin.command.builtin.BackupCommand;
 import dev.universaladmin.command.builtin.CorePermissions;
 import dev.universaladmin.command.builtin.HelpCommand;
 import dev.universaladmin.command.builtin.MenuCommand;
@@ -80,7 +79,6 @@ import dev.universaladmin.settings.YamlSettingsService;
 import dev.universaladmin.status.PlayerStatus;
 import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.DatabaseType;
-import dev.universaladmin.storage.backup.CreateBackupAction;
 import dev.universaladmin.storage.backup.DataBackup;
 import dev.universaladmin.storage.jdbc.JdbcStorageService;
 import dev.universaladmin.telemetry.PlayerCounts;
@@ -294,8 +292,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
      */
     private UniversalAdmin bootstrapCore(Instant startedAt) {
         // Before anything below changes a file or a table for this version.
-        DataBackup backup = new DataBackup(getDataFolder().toPath(), Clock.systemDefaultZone(), getLogger());
-        backup.beforeUpdate(getPluginMeta().getVersion());
+        new DataBackup(getDataFolder().toPath(), Clock.systemDefaultZone(), getLogger()).beforeUpdate(getPluginMeta().getVersion());
         saveDefaultConfig();
         // lang/<locale>.yml holds only the server owner's own texts; an old
         // full copy is cleaned once - see LanguageFiles and ADR 0026.
@@ -397,12 +394,6 @@ public final class UniversalAdminPlugin extends JavaPlugin {
                         }, getLogger()))
                 .permission(PermissionNode.core("update.apply"))
                 .build());
-        platform.permissions().register(new PermissionDefinition(
-                PermissionNode.core("backup"), "Copy UniversalAdmin's settings and database via /admin backup",
-                dev.universaladmin.permission.PermissionDefault.OP));
-        actions.register(ActionDefinition.builder(new CreateBackupAction(scheduler, backup))
-                .permission(PermissionNode.core("backup"))
-                .build());
         guiPages.register(new MainMenuPage(guiFramework, messages, moduleRegistry, guiPages, platform.statusToggles(),
                 services, platform.network()));
         registerCoreCommands(platform);
@@ -439,7 +430,6 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         commands.register(new ModulesCommand(platform.moduleRegistry()));
         commands.register(new ReloadCommand());
         commands.register(new UpdateCommand());
-        commands.register(new BackupCommand());
     }
 
     private void registerBuiltInModules(ModuleManager moduleManager, SettingsService settings) {

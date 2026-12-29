@@ -27,8 +27,8 @@ import org.sqlite.SQLiteDataSource;
 
 /**
  * Copies UniversalAdmin's data folder - settings, texts and the SQLite
- * database - into {@code backups/<date>_<why>/}: before the first start of
- * another version changes any of it, and on {@code /admin backup}. See
+ * database - into {@code backups/<date>_before-<version>/} before the first
+ * start of another version changes any of it. See
  * docs/architecture/decisions/0034-backup-before-an-update.md.
  *
  * <p>A copy is written under a temporary name and renamed when it is
@@ -36,9 +36,7 @@ import org.sqlite.SQLiteDataSource;
  */
 public final class DataBackup {
 
-    /** Below the data folder. */
-    public static final String FOLDER = "backups";
-
+    private static final String FOLDER = "backups";
     private static final String VERSION_FILE = "version.txt";
     private static final String UNFINISHED = ".unfinished";
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss", Locale.ROOT);
@@ -65,7 +63,7 @@ public final class DataBackup {
      * to copy yet. Never stops the start: what goes wrong is logged, and the
      * next start tries again.
      */
-    public synchronized void beforeUpdate(String version) {
+    public void beforeUpdate(String version) {
         try {
             Path config = dataFolder.resolve("config.yml");
             if (Files.exists(config) && !version.equals(lastVersion())) {
@@ -73,8 +71,8 @@ public final class DataBackup {
                 int keep = settings.getInt("update.backups", DEFAULT_KEEP);
                 if (keep > 0) {
                     logger.info("First start of UniversalAdmin " + version + " - copying the settings and the database first.");
-                    BackupResult result = create(settings, "before-" + version);
-                    logger.info(() -> "Copied to " + dataFolder.relativize(result.folder()) + (result.withDatabase() ? "."
+                    Path copy = create(settings, "before-" + version);
+                    logger.info(() -> "Copied to " + FOLDER + "/" + copy.getFileName() + (usesSqlite(settings) ? "."
                             : " - without the database: it is on a MySQL/MariaDB server, which needs its own backup."));
                     deleteOldest(keep);
                 }
@@ -86,17 +84,12 @@ public final class DataBackup {
         }
     }
 
-    /** A copy at any time; stays until somebody deletes it. */
-    public synchronized BackupResult create() throws IOException {
-        try {
-            return create(read(dataFolder.resolve("config.yml")), "manual");
-        } catch (InvalidConfigurationException e) {
-            throw new IOException("config.yml cannot be read: " + e.getMessage(), e);
-        }
+    private static boolean usesSqlite(YamlConfiguration settings) {
+        return !DatabaseType.MYSQL.name().equalsIgnoreCase(settings.getString("database.type"));
     }
 
-    private BackupResult create(YamlConfiguration settings, String why) throws IOException {
-        boolean sqlite = !DatabaseType.MYSQL.name().equalsIgnoreCase(settings.getString("database.type"));
+    private Path create(YamlConfiguration settings, String why) throws IOException {
+        boolean sqlite = usesSqlite(settings);
         Path database = dataFolder.resolve(settings.getString("database.file", "data.db")).normalize();
         boolean withDatabase = sqlite && Files.isRegularFile(database);
         if (withDatabase) {
@@ -127,7 +120,7 @@ public final class DataBackup {
             }
             throw e;
         }
-        return new BackupResult(folder, size(folder), withDatabase);
+        return folder;
     }
 
     /** Every file except earlier copies and the database, which cannot be copied as a file while it is in use. */
@@ -189,16 +182,6 @@ public final class DataBackup {
         YamlConfiguration settings = new YamlConfiguration();
         settings.loadFromString(Files.readString(config, StandardCharsets.UTF_8));
         return settings;
-    }
-
-    private static long size(Path folder) throws IOException {
-        long total = 0;
-        try (Stream<Path> files = Files.walk(folder)) {
-            for (Path file : files.filter(Files::isRegularFile).toList()) {
-                total += Files.size(file);
-            }
-        }
-        return total;
     }
 
     private static void delete(Path folder) throws IOException {

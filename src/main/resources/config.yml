@@ -264,8 +264,7 @@ update:
   auto-download: true
   # Before a new version starts for the first time, the settings, texts and the
   # SQLite database are copied into plugins/UniversalAdmin/backups/. This many
-  # of these copies are kept; 0: none are made. /admin backup makes one at any
-  # time.
+  # of these copies are kept; 0: none are made.
   backups: 5
 
 web:

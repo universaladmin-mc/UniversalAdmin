@@ -87,7 +87,7 @@ restoring `setAutoCommit(true)` itself.
   something outside the pool (e.g. a backup tool) briefly locks the file.
 
 `storage.backup.DataBackup` copies the data folder with the SQLite database
-before the first start of another version and on `/admin backup` - see
+before the first start of another version - see
 [ADR 0034](decisions/0034-backup-before-an-update.md).
 
 ## Dialect Differences

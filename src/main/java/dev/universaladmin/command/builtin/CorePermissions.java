@@ -12,7 +12,6 @@ public final class CorePermissions {
     public static final PermissionNode STATUS = PermissionNode.core("status");
     public static final PermissionNode RELOAD = PermissionNode.core("reload");
     public static final PermissionNode UPDATE_APPLY = PermissionNode.core("update.apply");
-    public static final PermissionNode BACKUP = PermissionNode.core("backup");
 
     private CorePermissions() {
     }
