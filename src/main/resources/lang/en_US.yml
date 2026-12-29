@@ -1966,6 +1966,8 @@ gui:
     hint: "<gray>This button does not work at the moment. The server log says why."
     click: "<red>That does not work at the moment. The server log says why."
   not-allowed: "<red>You do not have permission to see this page."
+  and-more: "<gray>and {0} more"
+  names-and-more: "{0} and {1} more"
 
 error:
   no-permission: "<red>You do not have permission to do that."

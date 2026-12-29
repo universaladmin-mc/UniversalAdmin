@@ -2,6 +2,7 @@ package dev.universaladmin.modules.server.gui;
 
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.gui.AbstractGuiPage;
+import dev.universaladmin.gui.AndMore;
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiForm;
@@ -87,7 +88,7 @@ public final class ServerMaintenancePage extends AbstractGuiPage {
         lore.add(text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"));
         List<Component> allowed = new ArrayList<>(wrapped("server.gui.maintenance.allowed-players-lore"));
         if (!state.allowedPlayers().isEmpty()) {
-            allowed.addAll(GuiLore.wrap(Component.text(names(state), NamedTextColor.WHITE)));
+            allowed.addAll(GuiLore.wrap(Component.text(AndMore.names(messages, state.allowedPlayers()), NamedTextColor.WHITE)));
         }
         allowed.add(text("gui.hint.change"));
         return List.of(

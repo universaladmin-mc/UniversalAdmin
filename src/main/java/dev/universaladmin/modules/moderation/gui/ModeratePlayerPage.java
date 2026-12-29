@@ -26,7 +26,6 @@ import dev.universaladmin.modules.moderation.action.UnbanInput;
 import dev.universaladmin.modules.moderation.action.UnfreezeInput;
 import dev.universaladmin.modules.moderation.action.UnmuteInput;
 import dev.universaladmin.permission.PermissionNode;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -189,12 +188,8 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
         if (punishments.isEmpty()) {
             return;
         }
-        List<Component> lore = new ArrayList<>();
-        for (Punishment punishment : punishments) {
-            lore.addAll(wrapped("moderation.gui.moderate.lift-lore", PunishmentTexts.name(punishment, messages),
-                    PunishmentTexts.reason(punishment, messages), punishment.actorName()));
-        }
-        GuiButton button = new GuiButton(GuiItem.of(Material.LIME_DYE, text("moderation.gui.moderate." + key), lore), permission, click -> onClick.run())
+        GuiButton button = new GuiButton(GuiItem.of(Material.LIME_DYE, text("moderation.gui.moderate." + key),
+                PunishmentTexts.inForce(punishments, messages)), permission, click -> onClick.run())
                 .against(action, actionTarget());
         for (Punishment punishment : punishments) {
             if (punishment.actorId() != null) {
@@ -209,10 +204,7 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
         ConfirmationDialog.Builder question = ConfirmationDialog.ask(text("moderation.gui.moderate.unban-question", target.name()))
                 .icon(Material.LIME_DYE)
                 .confirmLabel(text("moderation.gui.moderate.unban"));
-        for (Punishment ban : bans) {
-            question.line(text("moderation.gui.moderate.lift-lore", PunishmentTexts.name(ban, messages), PunishmentTexts.reason(ban, messages),
-                    ban.actorName()));
-        }
+        PunishmentTexts.inForce(bans, messages).forEach(question::line);
         Question.ask(viewer, framework, messages, ctx.settings(), question,
                 () -> run(viewer, ModerationActionIds.UNBAN, new UnbanInput(target.id())));
     }

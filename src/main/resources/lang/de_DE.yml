@@ -1963,6 +1963,8 @@ gui:
     hint: "<gray>Dieser Knopf funktioniert im Moment nicht. Der Grund steht im Server-Log."
     click: "<red>Das funktioniert im Moment nicht. Der Grund steht im Server-Log."
   not-allowed: "<red>Du hast keine Berechtigung, diese Seite zu sehen."
+  and-more: "<gray>und {0} weitere"
+  names-and-more: "{0} und {1} weitere"
 
 error:
   no-permission: "<red>Du hast keine Berechtigung dafür."

@@ -1,6 +1,5 @@
 package dev.universaladmin.modules.moderation.gui;
 
-import dev.universaladmin.gui.GuiLore;
 import dev.universaladmin.gui.PlayerRecord;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.Durations;
@@ -12,7 +11,6 @@ import dev.universaladmin.modules.moderation.PunishmentService;
 import dev.universaladmin.modules.moderation.PunishmentType;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -44,11 +42,7 @@ public final class PunishmentRecord implements PlayerRecord {
     }
 
     static Standing standing(List<Punishment> inForce, MessageService messages, Instant now) {
-        List<Component> lines = new ArrayList<>();
-        for (Punishment punishment : inForce) {
-            lines.addAll(GuiLore.wrap(text(messages, "moderation.gui.moderate.lift-lore", PunishmentTexts.name(punishment, messages),
-                    PunishmentTexts.reason(punishment, messages), punishment.actorName())));
-        }
+        List<Component> lines = PunishmentTexts.inForce(inForce, messages);
         Optional<Punishment> ban = longest(inForce, punishment -> PunishmentService.BANS.contains(punishment.type()));
         Optional<Punishment> mute = longest(inForce, Punishment::isMute);
         if (ban.isPresent() || mute.isPresent()) {
