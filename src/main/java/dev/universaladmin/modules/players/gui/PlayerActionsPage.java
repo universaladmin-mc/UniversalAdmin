@@ -229,7 +229,8 @@ public final class PlayerActionsPage extends AbstractGuiPage {
                         runAction(viewer, PlayerActionIds.TELEPORT, TeleportInput.toCoordinates(targetId, response.choice("world"),
                                 coordinate(response.text("x")), coordinate(response.text("y")), coordinate(response.text("z"))));
                     } catch (NumberFormatException e) {
-                        PlayerGuiActions.notifyError(viewer, messages);
+                        viewer.sendMessage(text("command.error.invalid-number",
+                                String.join(" ", response.text("x"), response.text("y"), response.text("z"))));
                         this.open(viewer);
                     }
                 }, () -> this.open(viewer));
@@ -272,7 +273,7 @@ public final class PlayerActionsPage extends AbstractGuiPage {
                     try {
                         onValue.accept(Integer.parseInt(submitted.trim()));
                     } catch (NumberFormatException | NullPointerException e) {
-                        PlayerGuiActions.notifyError(viewer, messages);
+                        viewer.sendMessage(text("command.error.invalid-number", submitted == null ? "" : submitted));
                         this.open(viewer);
                     }
                 },

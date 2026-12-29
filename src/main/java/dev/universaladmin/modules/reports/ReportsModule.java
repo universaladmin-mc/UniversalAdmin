@@ -132,7 +132,7 @@ public final class ReportsModule implements Module {
                 .build());
 
         ReportsGuiContext guiContext = new ReportsGuiContext(platform.guiFramework(), platform.messages(), platform.scheduler(),
-                platform.actionExecutor(), reports, platform.playerMenu());
+                platform.actionExecutor(), reports, platform.playerMenu(), platform.services());
         context.registerPage(new ReportListPage(guiContext));
         context.registerPlayerMenuEntry(new ReportsPlayerMenuEntry(guiContext));
         ReportCommands.all(reports, new ReportsGui(guiContext)).forEach(context::registerCommand);

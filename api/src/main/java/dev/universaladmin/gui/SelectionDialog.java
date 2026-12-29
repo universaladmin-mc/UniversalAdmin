@@ -24,7 +24,9 @@ public final class SelectionDialog {
     }
 
     /**
-     * Opens a selection of {@code options} for {@code viewer}.
+     * Opens a selection of {@code options} for {@code viewer}. "Back" leads
+     * to the page it was opened from; once something is selected, the history
+     * is the calling page's again.
      *
      * @param renderer maps one option to how it appears in the list
      * @param onSelect called (on the main thread) with the click context and the chosen option
@@ -38,8 +40,25 @@ public final class SelectionDialog {
             List<T> options,
             Function<T, GuiItem> renderer,
             BiConsumer<GuiClickContext, T> onSelect) {
-        GuiPage dialog = new SelectionPage<>(framework, messages, scheduler, title, options, renderer, onSelect);
+        GuiSession session = framework.sessions().sessionFor(viewer.getUniqueId());
+        Runnable backToCaller = ConfirmationDialog.callerReopener(viewer);
+        if (backToCaller != null) {
+            session.pushHistory(backToCaller);
+        }
+        GuiPage dialog = new SelectionPage<>(framework, messages, scheduler, title, options, renderer,
+                leaving(session, backToCaller, onSelect));
         dialog.open(viewer);
+    }
+
+    /** Before the choice is handled, not after: what it opens next may add to the history itself. */
+    static <T> BiConsumer<GuiClickContext, T> leaving(
+            GuiSession session, Runnable backToCaller, BiConsumer<GuiClickContext, T> onSelect) {
+        return (context, choice) -> {
+            if (backToCaller != null) {
+                session.removeIfMostRecent(backToCaller);
+            }
+            onSelect.accept(context, choice);
+        };
     }
 
     private static final class SelectionPage<T> extends AbstractListGuiPage<T> {

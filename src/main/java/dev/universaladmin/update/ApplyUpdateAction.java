@@ -4,6 +4,7 @@ import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 /**
  * Backs {@code /admin update} - fetches the latest release of UniversalAdmin
@@ -78,5 +80,14 @@ public final class ApplyUpdateAction implements Action<Void, List<UpdateApplyRes
             }
             return ActionResult.success(List.copyOf(results));
         });
+    }
+
+    /** What was installed, for the audit log - nothing if everything was up to date. */
+    public static AuditDetails auditDetails(ActionResult<List<UpdateApplyResult>> result) {
+        String installed = result instanceof ActionResult.Success<List<UpdateApplyResult>> success
+                ? success.value().stream().filter(UpdateApplyResult::updateApplied)
+                        .map(update -> update.name() + " " + update.version()).collect(Collectors.joining(", "))
+                : "";
+        return installed.isEmpty() ? AuditDetails.EMPTY : AuditDetails.builder().newValue(installed).build();
     }
 }

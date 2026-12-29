@@ -1157,7 +1157,7 @@ audit:
         text: "{0} changed the setting {2}"
       update-apply:
         title: "Update"
-        text: "{0} installed an update"
+        text: "{0} looked for updates"
       whitelist-add:
         title: "Whitelisted"
         text: "{0} put {2} on the whitelist"
@@ -2170,6 +2170,7 @@ reports:
     detail:
       title: "<gold>Report #{0}"
       not-found: "<red>This report no longer exists."
+      open-profile: "<yellow>Click: open the profile"
       claim: "<yellow>Claim (I will handle it)"
       resolve: "<green>Resolve"
       reject: "<red>Reject"
