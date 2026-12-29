@@ -39,7 +39,7 @@ public final class NetworkModule implements Module {
     private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Network")
             .description("All servers of the proxy network, where players are, and moving players between servers.")
             .icon(new GuiIcon("ender_eye", "Network"))
-            .menu(NetworkHomePage.ID, NetworkPermissions.VIEW)
+            .menuForAnyOf(NetworkHomePage.ID, NetworkPermissions.VIEW, NetworkPermissions.ALERT)
             .menuOrder(15)
             .menuGroup(MenuGroup.SERVER)
             .color(GuiGlass.BLUE)

@@ -6,6 +6,8 @@ import dev.universaladmin.permission.PermissionNode;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
+import org.bukkit.permissions.Permissible;
 
 /**
  * Static metadata about a {@link Module} - everything knowable about it
@@ -22,10 +24,13 @@ import java.util.Set;
  * @param permissionNamespace convention: this module's nodes are expected to live under {@code universaladmin.<permissionNamespace>.*}
  * @param icon                the icon shown for this module in the {@code /admin} main menu; {@code null} for a generic one
  * @param homePage            the page the main-menu button opens; {@code null} if the module has no main-menu entry
- * @param menuPermission      required to see the main-menu button; {@code null} if anyone with menu access may
+ * @param menuPermission      required to see the main-menu button; {@code null} if anyone with menu access may;
+ *                            the first of {@code menuPermissions} if one of several is enough
  * @param menuOrder           position in the main menu, ascending - built-ins use multiples of 10 below 1000
  * @param menuGroup           the main-menu row the button sits in ({@code @since 1.7})
  * @param color               the module's accent - the header of its pages ({@code @since 1.7})
+ * @param menuPermissions     one of these is enough to see the main-menu button; empty if anyone with menu access may
+ *                            ({@code @since 2.5})
  */
 public record ModuleDescriptor(
         ModuleId id,
@@ -39,12 +44,26 @@ public record ModuleDescriptor(
         PermissionNode menuPermission,
         int menuOrder,
         MenuGroup menuGroup,
-        GuiGlass color) {
+        GuiGlass color,
+        List<PermissionNode> menuPermissions) {
 
     public ModuleDescriptor {
         dependencies = Set.copyOf(dependencies);
         menuGroup = menuGroup == null ? MenuGroup.SYSTEM : menuGroup;
         color = color == null ? GuiGlass.GRAY : color;
+        if (menuPermissions == null || menuPermissions.isEmpty()) {
+            menuPermissions = menuPermission == null ? List.of() : List.of(menuPermission);
+        }
+        menuPermissions = List.copyOf(menuPermissions);
+        menuPermission = menuPermissions.isEmpty() ? null : menuPermissions.getFirst();
+    }
+
+    /** The shape before 2.5 - with one permission for the main-menu button. */
+    public ModuleDescriptor(ModuleId id, String displayName, String description, Set<ModuleId> dependencies,
+            String settingsNamespace, String permissionNamespace, GuiIcon icon, GuiPageId homePage,
+            PermissionNode menuPermission, int menuOrder, MenuGroup menuGroup, GuiGlass color) {
+        this(id, displayName, description, dependencies, settingsNamespace, permissionNamespace, icon, homePage,
+                menuPermission, menuOrder, menuGroup, color, List.of());
     }
 
     /** The shape before 1.7 - in the {@link MenuGroup#SYSTEM} row, with a grey accent. */
@@ -53,6 +72,16 @@ public record ModuleDescriptor(
             PermissionNode menuPermission, int menuOrder) {
         this(id, displayName, description, dependencies, settingsNamespace, permissionNamespace, icon, homePage,
                 menuPermission, menuOrder, MenuGroup.SYSTEM, GuiGlass.GRAY);
+    }
+
+    /**
+     * Whether {@code viewer} gets the module's button in the main menu: they
+     * hold one of the {@link #menuPermissions()}, or there are none.
+     *
+     * @since 2.5
+     */
+    public boolean opensFor(Permissible viewer) {
+        return menuPermissions.isEmpty() || menuPermissions.stream().anyMatch(node -> viewer.hasPermission(node.value()));
     }
 
     public static Builder builder(ModuleId id, String displayName) {
@@ -74,7 +103,7 @@ public record ModuleDescriptor(
         private String permissionNamespace;
         private GuiIcon icon;
         private GuiPageId homePage;
-        private PermissionNode menuPermission;
+        private List<PermissionNode> menuPermissions = List.of();
         private int menuOrder = 1000;
         private MenuGroup menuGroup = MenuGroup.SYSTEM;
         private GuiGlass color = GuiGlass.GRAY;
@@ -121,7 +150,20 @@ public record ModuleDescriptor(
          */
         public Builder menu(GuiPageId homePage, PermissionNode permission) {
             this.homePage = homePage;
-            this.menuPermission = permission;
+            this.menuPermissions = permission == null ? List.of() : List.of(permission);
+            return this;
+        }
+
+        /**
+         * Like {@link #menu}, for a page whose parts have permissions of
+         * their own: whoever holds one of them gets the button. The page
+         * shows each viewer only the parts they may use.
+         *
+         * @since 2.5
+         */
+        public Builder menuForAnyOf(GuiPageId homePage, PermissionNode first, PermissionNode... others) {
+            this.homePage = homePage;
+            this.menuPermissions = Stream.concat(Stream.of(first), Stream.of(others)).toList();
             return this;
         }
 
@@ -144,7 +186,7 @@ public record ModuleDescriptor(
 
         public ModuleDescriptor build() {
             return new ModuleDescriptor(id, displayName, description, dependencies, settingsNamespace,
-                    permissionNamespace, icon, homePage, menuPermission, menuOrder, menuGroup, color);
+                    permissionNamespace, icon, homePage, null, menuOrder, menuGroup, color, menuPermissions);
         }
     }
 }

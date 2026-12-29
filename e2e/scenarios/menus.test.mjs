@@ -44,6 +44,38 @@ suite('menus', ({ server, scenario }) => {
     assert.ok(!guest.menu.isOpen)
   })
 
+  scenario('one permission is enough for the page it belongs to, and the page shows only that part', async () => {
+    const parts = [
+      ['chat.protection.violations', 'chat', ['chat.protection.gui.violations']],
+      ['chat.protection.view', 'chat', ['chat.gui.protection']],
+      ['chat.staff', 'chat', ['chat.gui.staffchat']],
+      ['chat.manage', 'chat', ['chat.gui.open', 'chat.gui.slowmode', 'chat.gui.clear']],
+      ['server.broadcast', 'server', ['server.gui.home.row.broadcast', 'server.gui.home.broadcast-message',
+        'server.gui.home.broadcast-title', 'server.gui.home.broadcast-actionbar']],
+      ['server.maintenance', 'server', ['server.gui.home.row.maintenance', 'server.gui.maintenance.switch']],
+      ['server.restart', 'server', ['server.gui.home.row.lifecycle', 'server.gui.home.restart', 'server.gui.home.cancel']],
+      ['whitelist.add', 'whitelist', ['whitelist.gui.row.server', 'whitelist.gui.home.add']],
+      ['nick.see', 'nick', ['nick.gui.none-active']]
+    ]
+    const helper = await server.join('MenuParts', { permissions: ['menu.open'] })
+    for (const [permission, module, expected] of parts) {
+      await server.permission('MenuParts', permission, true)
+      await helper.open('/admin', t('gui.main-menu.title'))
+      const offered = MODULES.filter(name => helper.menu.item(t(`menu.core.${name}.name`)))
+      assert.deepEqual(offered, [module], permission)
+      await helper.menu.open(t(`menu.core.${module}.name`), t(TITLES[module]))
+      const shown = helper.menu.items.filter(item => item.slot >= 9).map(item => item.name)
+      assert.equal(shown.length, expected.length, `${permission}: ${shown}`)
+      for (const key of expected) {
+        assert.ok(shown.some(name => appearsIn(t(key), name)), `${permission}: ${key} in ${shown}`)
+      }
+      if (permission === 'chat.protection.violations') {
+        await helper.menu.open(t('chat.protection.gui.violations'), t('chat.protection.gui.violations-title'))
+      }
+      await server.permission('MenuParts', permission, false)
+    }
+  })
+
   async function openWorld (player) {
     await player.open('/admin', t('gui.main-menu.title'))
     await player.menu.open(t('menu.core.worlds.name'), t('worlds.gui.home.title'))

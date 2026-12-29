@@ -7,7 +7,8 @@ Module/GUI/Action/Audit/Permission infrastructure. Every mutation is an
 `Action` run through `ActionExecutor`, so it is permission-checked and
 audited the same way regardless of frontend.
 
-Open via `/admin` → **Whitelist** (needs `universaladmin.whitelist.view`).
+Open via `/admin` → **Whitelist**. The list needs `universaladmin.whitelist.view`;
+whoever may only add players or switch the whitelist finds just that there.
 
 **The native whitelist (`whitelist.json`) is always the source of truth for
 who is actually whitelisted.** UniversalAdmin's own `ua_whitelist` table

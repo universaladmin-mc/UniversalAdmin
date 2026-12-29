@@ -62,7 +62,7 @@ public final class WhitelistHomePage extends AbstractGuiPage {
         if (may(viewer, scope, WhitelistPermissions.TOGGLE)) {
             lore.add(text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"));
             buttons.add(GuiButton.of(GuiSwitch.item(messages, on, label, lore), clickCtx -> askSwitch(clickCtx.viewer(), scope, !on, listed)));
-        } else {
+        } else if (viewer.hasPermission(WhitelistPermissions.VIEW.value())) {
             buttons.add(GuiButton.display(GuiSwitch.item(messages, on, label, lore)));
         }
         buttons.add(new GuiButton(GuiItem.of(Material.BOOK, text("whitelist.gui.home.members", listed),

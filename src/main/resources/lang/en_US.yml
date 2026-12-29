@@ -578,7 +578,7 @@ server:
         lifecycle: "<red><bold>Restart & stop"
       cores: "<gray>{0} cores"
       version: "<gray>Version"
-      version-lore: "<white>v{0} | {1} | MC {2} | Java {3}"
+      version-lore: "<gray>{1}\n<gray>Minecraft {2}\n<gray>Java {3}"
       uptime: "<gray>Uptime"
       players: "<gray>Players"
       worlds: "<gray>Worlds"
@@ -1684,7 +1684,7 @@ commands:
     section-header: "<gold>Settings in <white>{0}</white> <gray>({1}):"
     entry: "<gray>{0}: <white>{1}"
     entry-restart: "<gray>{0}: <white>{1}</white> <yellow>(restart)"
-    entry-hidden: "<gray>{0}: <dark_gray>only in config.yml"
+    entry-hidden: "<white>{0}: <dark_gray>only in config.yml"
     value: "<gold>{0}</gold><gray> = <white>{1}</white> (default {2})</gray>\n<dark_gray>{3}"
     value-hidden: "<gold>{0}</gold> <gray>can only be seen and changed in config.yml.</gray>\n<dark_gray>{1}"
   toggle:
@@ -3335,6 +3335,8 @@ network:
     server-off-hint: "<gray>As soon as it is running again, its players are listed here."
     nobody: "<white>Nobody is online here"
     nobody-hint: "<gray>Players who are on this server are listed here."
+    hidden: "<white>You do not see the servers here"
+    hidden-hint: "<gray>The bell below sends a message to all of them."
   profile:
     click: "<gray>Click to teleport to <white>{0}</white>, on that server"
 format:
