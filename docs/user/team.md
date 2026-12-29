@@ -32,8 +32,10 @@ That is all. It counts right away, Mia does not have to rejoin.
 
 Every permission of each rank is listed [below](#every-permission-of-each-rank).
 
-**You yourself** need nothing if you are an operator. If there are several
-operators, `uarank.owner` puts you above them.
+**You yourself** need nothing if you are an operator and your server started
+with version 2.3 or later. On an older server
+[switch the protection of operators on](#protect-operators), or give yourself
+`uarank.owner`. That also puts you above other operators.
 
 ## Who can act against whom
 
@@ -44,8 +46,9 @@ operators, `uarank.owner` puts you above them.
 - **Players without a rank are not protected.** Everybody with the permission
   can act against them.
 - **An operator is protected from everybody but operators and owners**, without
-  having a rank. Operators among themselves can do everything, as before. If an
-  operator has a rank, the rank counts.
+  having a rank - on a new server. On a server that was there before version 2.3
+  you [switch that on](#protect-operators). Operators among themselves can do
+  everything, as before. If an operator has a rank, the rank counts.
 - **The console can do everything.** If a rank is ever in your way, use the
   console.
 
@@ -87,6 +90,8 @@ then they are listed and protected. `/admin ranks forget Mia` (or a click in
 the menu) removes them right away; whoever still has the rank is back on the
 list when they join.
 
+Both also say whether operators are protected.
+
 ## Give more, or less
 
 A rank is a starting point. Everything else is up to the
@@ -113,8 +118,9 @@ if they use the same database. If somebody has different ranks on different
 servers, the highest one protects them everywhere, because a ban counts
 everywhere. What they can do themselves depends on the server they are on.
 
-An operator of one server is protected on the others as soon as their server
-runs this version.
+An operator of one server is protected on the others, too, as soon as their
+server runs this version. Every server has its own `config.yml`, so
+[switch the protection on](#protect-operators) on each of them.
 
 ## Discord
 
@@ -135,15 +141,39 @@ On Discord a rank does not bring its rights along, so list both - and use
 
 ## If you update from an older version
 
-- Nobody has a rank until you give one, and nobody has more or fewer
-  permissions than before.
-- One thing changes right away: **somebody who is not an operator can no longer
-  ban, kick, freeze ... an operator.** Whoever has the permission `*` counts as
-  one. If your server needs it the way it was, set
-  `ranks.protect-operators: false` in `config.yml` and run `/admin reload`. This
-  can only be changed in the file, so that nobody switches it off in a menu.
+- **Nothing changes by itself.** Nobody has a rank until you give one, nobody
+  has more or fewer permissions than before, and everybody can act against the
+  same players as before.
+- **Operators are not protected yet**, unless they have a rank. We recommend
+  that you [switch it on](#protect-operators).
 - The long permission lists from earlier versions of these docs still work.
   Give the group its rank, and you can remove them.
+
+## Protect operators
+
+With this protection, somebody who is not an operator can no longer ban, kick,
+freeze ... an operator. Whoever has the permission `*` counts as one.
+
+It is **on for a new server** and **off after an update** from a version before
+2.3. Not every owner is an operator: with `universaladmin.*` alone you could
+otherwise not stop an operator who goes rogue any more, and an update you did
+not even notice would have done that.
+
+To switch it on:
+
+1. If you are not an operator, give yourself the highest rank first:
+   `/lp user YourName permission set uarank.owner`
+2. Set this in `plugins/UniversalAdmin/config.yml`:
+
+   ```yaml
+   ranks:
+     protect-operators: true
+   ```
+
+3. Run `/admin reload`. `/admin ranks` now says that operators are protected.
+
+`false` switches it off again. It can only be changed in the file, so that
+nobody switches it off in a menu.
 
 ## If a rank does not work
 

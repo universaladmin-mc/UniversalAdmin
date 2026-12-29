@@ -2393,6 +2393,13 @@ ranks:
     operator: "<red><white>{0}</white> ist Operator dieses Servers, du nicht."
     undo: "<red>Das hat <white>{0}</white> entschieden, und der Rang ist höher als deiner."
     loading: "<red>Die Team-Ränge werden noch gelesen - versuche es gleich noch einmal."
+  operators:
+    protected: "<green>Operatoren sind geschützt"
+    protected-means: "<gray>Nur Operatoren und Inhaber können gegen sie vorgehen."
+    unprotected: "<yellow>Operatoren sind nicht geschützt"
+    unprotected-means: "<gray>Auch Teammitglieder ohne OP können gegen sie vorgehen."
+    unprotected-how: "<gray>So schützt du sie: <white>ranks.protect-operators: true</white> in config.yml, dann /admin reload."
+    unprotected-owner: "<gray>Du bist kein Operator? Gib dir vorher <white>uarank.owner</white>."
   forget:
     done: "<green><white>{0}</white> steht nicht mehr in der Team-Liste."
     unknown: "<red><white>{0}</white> steht nicht in der Team-Liste - <white>/admin ranks</white> zeigt sie."

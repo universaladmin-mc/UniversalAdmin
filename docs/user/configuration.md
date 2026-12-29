@@ -22,6 +22,9 @@ UniversalAdmin writes it into your existing `config.yml` on the next start,
 with its default value and its explanation, so you find it next to the
 others - the console lists what was added. Nothing you set is changed; the
 file is formatted anew when that happens (your values and comments stay).
+An option that would change by itself what your players or your team can do is
+added switched off, and the console says how to switch it on: so far
+`ranks.protect-operators`.
 
 **A mistake in the file never costs you the file.** If `config.yml` cannot
 be read - a tab instead of spaces, a missing quote - the console names the
@@ -133,7 +136,7 @@ database - the setup is in [network.md](network.md).
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `ranks.protect-operators` | boolean | `true` | Only operators (and the rank owner) can act against operators. Can only be changed in this file. Reloadable live. |
+| `ranks.protect-operators` | boolean | `true`; `false` after an update from a version before 2.3 | Only operators (and the rank owner) can act against operators. Recommended, see [Protect operators](team.md#protect-operators). Can only be changed in this file. Reloadable live. |
 
 There is nothing to switch on for the staff ranks: they are permissions, see
 [Setting up your team](team.md).

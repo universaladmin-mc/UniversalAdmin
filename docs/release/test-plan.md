@@ -249,6 +249,10 @@ settings, issue some bans, then upgrade):
 - [ ] [H] `/kick`s an operator and somebody with `uarank.moderator` → refused
       with the reason, also while they are offline (`/warn`) and after a
       restart; on their profile the buttons are grey.
+- [ ] Server updated from a version before 2.3: the console says once that
+      operators are not protected, `/admin ranks` and the menu page say it,
+      `config.yml` has `ranks.protect-operators: false`, and [H] can `/kick`
+      an operator. With `true` and `/admin reload` it is refused.
 - [ ] `/admin ranks` lists both; `/lp user <H> permission unset uarank.helper`
       → gone from the list within 15 seconds.
 - [ ] [P] (default) can `/report`, nothing else.

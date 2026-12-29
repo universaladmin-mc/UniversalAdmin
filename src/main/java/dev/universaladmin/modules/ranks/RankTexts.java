@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.stream.Stream;
 
 /** What the command and the page both say about a member of the staff. */
 public final class RankTexts {
@@ -28,6 +29,13 @@ public final class RankTexts {
             default -> List.of(StaffRank.values()).stream().filter(rank -> rank.standing() == standing).findFirst()
                     .map(rank -> messages.get(MessageKey.of("ranks.source.permission"), rank.node().value())).orElse("");
         };
+    }
+
+    /** Whether operators are protected, what that means, and how to change it if they are not. */
+    public static List<String> operators(MessageService messages, boolean areProtected) {
+        return Stream.of(areProtected ? new String[] {"protected", "protected-means"}
+                        : new String[] {"unprotected", "unprotected-means", "unprotected-how", "unprotected-owner"})
+                .map(line -> messages.get(MessageKey.of("ranks.operators." + line))).toList();
     }
 
     public static String day(Instant time) {

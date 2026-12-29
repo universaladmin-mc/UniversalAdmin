@@ -86,7 +86,7 @@ public final class RanksModule implements Module {
                 .auditSummary(player -> "Removed " + player.name() + " from the staff ranks")
                 .build());
         context.registerPage(new RanksPage(platform.guiFramework(), platform.messages(), platform.scheduler(), staff, platform.network(),
-                platform.actionExecutor()));
-        context.registerCommand(new RanksCommand(staff, platform.network()));
+                platform.actionExecutor(), platform.settings()));
+        context.registerCommand(new RanksCommand(staff, platform.network(), platform.settings()));
     }
 }

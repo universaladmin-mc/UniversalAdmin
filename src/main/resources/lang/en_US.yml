@@ -2396,6 +2396,13 @@ ranks:
     operator: "<red><white>{0}</white> is an operator of this server, and you are not."
     undo: "<red>That was decided by <white>{0}</white>, who has a higher rank than you."
     loading: "<red>The staff ranks are still being read - try again in a moment."
+  operators:
+    protected: "<green>Operators are protected"
+    protected-means: "<gray>Only operators and owners can act against them."
+    unprotected: "<yellow>Operators are not protected"
+    unprotected-means: "<gray>Staff who are not operators can act against them, too."
+    unprotected-how: "<gray>To protect them: <white>ranks.protect-operators: true</white> in config.yml, then /admin reload."
+    unprotected-owner: "<gray>Not an operator yourself? Give yourself <white>uarank.owner</white> first."
   forget:
     done: "<green><white>{0}</white> is no longer listed as staff."
     unknown: "<red><white>{0}</white> is not listed as staff - <white>/admin ranks</white> shows who is."

@@ -12,15 +12,18 @@ import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
+import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.ranks.RankTexts;
 import dev.universaladmin.modules.ranks.RanksPermissions;
+import dev.universaladmin.modules.ranks.RanksSettings;
 import dev.universaladmin.modules.ranks.StaffDirectory;
 import dev.universaladmin.modules.ranks.StaffRank;
 import dev.universaladmin.modules.ranks.StaffRecord;
 import dev.universaladmin.modules.ranks.action.RankActions;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.scheduler.TaskScheduler;
+import dev.universaladmin.settings.SettingsService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -42,14 +45,16 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
     private final NetworkService network;
     private final ActionExecutor actions;
     private final TaskScheduler scheduler;
+    private final SettingsService settings;
 
     public RanksPage(GuiFramework framework, MessageService messages, TaskScheduler scheduler, StaffDirectory staff,
-            NetworkService network, ActionExecutor actions) {
+            NetworkService network, ActionExecutor actions, SettingsService settings) {
         super(ID, framework, messages, scheduler);
         this.staff = staff;
         this.network = network;
         this.actions = actions;
         this.scheduler = scheduler;
+        this.settings = settings;
     }
 
     /** @param removable whether a click strikes them off: the viewer may, and nothing says they still have the rank */
@@ -72,8 +77,16 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
         lore.add(text("ranks.gui.how-click"));
         context.view().place(GuiLayout.TOOL_LEFT_1,
                 GuiButton.of(GuiItem.of(Material.WRITABLE_BOOK, text("ranks.gui.how"), lore), click -> explain(click.viewer())), viewer);
+        context.view().place(GuiLayout.TOOL_LEFT_2, operators());
         context.view().place(GuiLayout.TOOL_RIGHT_3, GuiItem.playerHead(viewer,
                 text("ranks.gui.own", MessageService.markup(RankTexts.standing(messages, staff.standing(viewer.getUniqueId())))), List.of()));
+    }
+
+    /** Only shown: the protection is switched in the file, out of reach of whoever may change settings in the game. */
+    private GuiItem operators() {
+        List<Component> lines = RankTexts.operators(messages, settings.get(RanksSettings.PROTECT_OPERATORS)).stream()
+                .map(ComponentMessages::render).toList();
+        return GuiItem.of(Material.SHIELD, lines.getFirst(), lines.subList(1, lines.size()));
     }
 
     private Object label(StaffRank rank) {

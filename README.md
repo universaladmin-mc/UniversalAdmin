@@ -53,7 +53,7 @@ to be the one admin plugin your server needs.
 | **Moderation** | Kick, ban, temp-ban, IP-ban, mute, temp-mute, warn, freeze - with reason and duration presets, a punish form, full history and `/checkban`. **Chat, voice or full mutes** with Simple Voice Chat. **Punishment templates** that escalate on their own (`/punish Steve spam`), opt-in **alt detection**. Team notifications for every punishment. |
 | **Reports** | `/report` for players, clickable instant alerts for staff, a reports GUI with claim/resolve/reject and one-click teleports. Spam-protected. |
 | **Staff tools** | Vanish (with fake join/leave), godmode, no-collision, and a crash-safe **staff mode** with a toolbar: player inspector, freeze stick, live inventory/ender chest inspectors, teleport picker. |
-| **Staff ranks** | Four ranks, one permission each, with the usual rights. A helper cannot ban a moderator or lift an admin's ban; operators are protected from everybody else. `/admin ranks` shows who has what. |
+| **Staff ranks** | Four ranks, one permission each, with the usual rights. A helper cannot ban a moderator or lift an admin's ban; operators can be protected from everybody else (on by default on a new server). `/admin ranks` shows who has what. |
 | **Staff notes** | Private notes about players, with a heads-up when such a player joins. |
 | **Chat** | Staff chat (`/sc` or `#message`), chat lock, slow mode, clear chat. |
 | **Nick** | `/nick Notch` - play under another name and skin, in the chat, the tab list and above your head; a random nick in one click. Staff with the permission see the real name, punishments and the audit log keep it, and a nick survives rejoining and follows you through a network. |

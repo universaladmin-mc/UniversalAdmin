@@ -222,6 +222,10 @@ ranks:
   # Staff ranks (permissions uarank.helper, .moderator, .admin, .owner) have
   # nothing to switch on: docs/user/team.md. Can only be changed here, not in
   # the game.
+  # On for a new server. An update that brings this option to a server that has
+  # been running leaves it off; true is recommended there, too. If you are not
+  # an operator yourself, give yourself uarank.owner first - otherwise you can
+  # no longer act against operators either.
   protect-operators: true
 
 backups:

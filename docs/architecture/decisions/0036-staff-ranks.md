@@ -37,11 +37,17 @@ who may act against whom. This is the first answer that comes with the plugin.
 - **The same rank refuses each other; operators without a rank do not.** The
   first is what people expect from ranks. The second is how it was, and nobody
   on such a server has asked for anything else.
-- **Operators are protected from the start** - the one change nobody opted in
-  to. It takes a right away instead of giving one, the gap was the first thing
-  every reviewer named, and `ranks.protect-operators` brings the old behaviour
-  back. That setting is only read from the file, because a staff member who may
-  change settings could switch it off otherwise.
+- **Operators are protected on a new server, not after an update**
+  (`ranks.protect-operators`). Updates install themselves and never change by
+  themselves what people can do. This one would have: an owner with
+  `universaladmin.*` and without OP could no longer have banned an operator,
+  and would have found out when one goes rogue. So an existing `config.yml`
+  gets the option switched off (`ConfigCompletion.UPDATE_VALUES`), in memory
+  from the first start on, whether or not the file can be written. The console
+  says it once, `/admin ranks` and the menu page always. It is recommended for
+  those servers, too; an owner without OP takes `uarank.owner` first. The
+  setting is only read from the file, because a staff member who may change
+  settings could switch it off otherwise.
 - **The last known rank is stored** (`ua_staff_ranks`) and kept in memory. No
   permission plugin can be asked about an offline player through Bukkit. A rank
   counts from the moment it is seen; losing one counts when it is seen twice,
@@ -63,9 +69,13 @@ who may act against whom. This is the first answer that comes with the plugin.
 
 ## Consequences
 
-- An admin group with `universaladmin.*` has no rank. It loses nothing, except
-  that it can no longer act against operators, and it is not protected until it
-  is given one.
+- An admin group with `universaladmin.*` has no rank. It loses nothing with an
+  update, and it is not protected until it is given one. Where operators are
+  protected, it cannot act against them.
+- An updated server on which nobody reads the console or opens the ranks keeps
+  the gap: a moderator can ban an operator who has no rank.
+- `SettingsService#reset` writes the default into the file instead of removing
+  the line. A missing line would come back with the value for an update.
 - An IP ban on one server of a network does not know who plays from the address
   on another one, unless alt detection is on.
 - Issuing a second, milder punishment does not weaken the first: both stay in
@@ -84,6 +94,8 @@ who may act against whom. This is the first answer that comes with the plugin.
   give rights.
 - **A configurable list of ranks.** Four fit nearly every team, and ranks of
   one's own can still be built with permissions and an `ActionGuard`.
+- **Operators protected everywhere from the start**, with the option to switch
+  it off. It closes the gap on every server, but at the price above.
 - **Equal ranks may act against each other.** Then a moderator could ban
   another, which is the case ranks are asked for.
 - **Snapshot of the issuer's rank on every punishment.** The ban of a moderator

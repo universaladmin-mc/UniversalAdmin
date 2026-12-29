@@ -1,6 +1,8 @@
 package dev.universaladmin.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.modules.moderation.ModerationSettings;
@@ -74,6 +76,17 @@ class BundledConfigTest {
             if (config.contains(path)) {
                 assertEquals(definition.defaultValue(), definition.type().parse(config.get(path)), path);
             }
+        }
+    }
+
+    @Test
+    void whatAnUpdateLeavesOffIsAnOptionWithAnotherDefault() throws Exception {
+        YamlConfiguration config = bundled();
+        for (ConfigCompletion.UpdateValue option : ConfigCompletion.UPDATE_VALUES) {
+            Object standard = config.get(option.path());
+            assertNotNull(standard, option.path());
+            assertEquals(standard.getClass(), option.value().getClass(), option.path());
+            assertNotEquals(standard, option.value(), option.path());
         }
     }
 
