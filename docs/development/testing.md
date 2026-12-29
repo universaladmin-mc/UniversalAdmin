@@ -120,8 +120,9 @@ offline mode and send no usage statistics. One run at a time.
 
 The [CI](../../.github/workflows/e2e.yml) runs them for every pull request on
 Minecraft 1.21.11, every week also on 1.21.7, the oldest supported version,
-and by hand on any other. Four machines share the scenarios. If something
-fails, the server logs are attached.
+and on 26.4.1, and by hand on any other. When a newer Minecraft is out and the
+test clients can join it, it takes the place of 26.4.1 in the workflow. Four
+machines share the scenarios. If something fails, the server logs are attached.
 
 ### Adding a Scenario
 
