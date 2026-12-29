@@ -134,7 +134,9 @@ public final class GuiActions {
         if (now.isPresent()) {
             return before != null && now.get().page() == before.page();
         }
-        return !hasContainerOpen(viewer) && (before == null || !before.wasLeft());
+        // Closed by a teleport: nothing says where they were by then but the window, which every page is drawn into.
+        return !hasContainerOpen(viewer)
+                && (before == null || !before.wasLeft() && before.window().current().page() == before.page());
     }
 
     private static Optional<GuiView> shown(Player viewer) {
