@@ -22,6 +22,8 @@ import org.bukkit.Bukkit;
 public final class FilterCommand extends BaseAdminCommand {
 
     private static final List<String> SUBCOMMANDS = List.of("on", "off", "status", "test", "add", "remove", "list");
+    /** For whoever may look at the rules, but not change them. */
+    private static final List<String> LOOKING = List.of("status", "test", "list");
     private static final int LISTED = 100;
 
     private final ChatProtection protection;
@@ -30,7 +32,7 @@ public final class FilterCommand extends BaseAdminCommand {
     private final SettingsService settings;
 
     public FilterCommand(ChatProtection protection, BlockedWordsFile words, ProtectionTexts texts, SettingsService settings) {
-        super("filter", ProtectionPermissions.MANAGE, MessageKey.of("commands.filter.usage"), MessageKey.of("commands.filter.description"));
+        super("filter", ProtectionPermissions.VIEW, MessageKey.of("commands.filter.usage"), MessageKey.of("commands.filter.description"));
         this.protection = protection;
         this.words = words;
         this.texts = texts;
@@ -104,9 +106,10 @@ public final class FilterCommand extends BaseAdminCommand {
 
     @Override
     public List<String> complete(CommandInvocation invocation) {
+        boolean mayChange = invocation.hasPermission(ProtectionPermissions.MANAGE);
         if (invocation.argCount() <= 1) {
-            return SUBCOMMANDS;
+            return mayChange ? SUBCOMMANDS : LOOKING;
         }
-        return invocation.argCount() == 2 && invocation.args().getFirst().equalsIgnoreCase("remove") ? words.entries() : List.of();
+        return mayChange && invocation.argCount() == 2 && invocation.args().getFirst().equalsIgnoreCase("remove") ? words.entries() : List.of();
     }
 }

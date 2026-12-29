@@ -30,6 +30,8 @@ permission listed is checked by the action itself, not just by the command.
 | `/admin doctor` | - | `universaladmin.doctor` | What is wrong with the server and what to do about it - a menu page, as text in the console (see [doctor.md](doctor.md)) |
 | `/admin doctor report` | - | `universaladmin.doctor` | Writes `doctor-report.txt` into the plugin folder, for an issue on GitHub. Nothing is uploaded |
 | `/admin reload` | - | `universaladmin.reload` | Reloads `config.yml` and the language files (never Bukkit's `/reload`) |
+| `/admin ranks` | - | `universaladmin.ranks.view` | Who has which [staff rank](team.md), since when, and how to give one |
+| `/admin ranks forget <player>` | - | `universaladmin.ranks.forget` | Remove somebody from that list who lost their rank while offline, or what other servers of the network still have written down about it |
 | `/admin update` | - | `universaladmin.update.apply` | Downloads the newest release of UniversalAdmin and every official extension; applied on the next restart |
 | `/admin settings [list [section] \| get <path> \| set <path> <value> \| reset <path>]` | - | `universaladmin.settings.manage` | Settings GUI, or read/change settings from chat |
 
@@ -108,10 +110,10 @@ played on another server.
 | `/admin chat clear` | - | `chat.manage` | Clear the chat for everyone without `chat.bypass` |
 | `/admin chat status` | - | `chat.manage` | Lock and slow-mode state |
 | `/admin filter on\|off` | - | `chat.protection.manage` | Switch the [chat protection](modules/chat.md#chat-protection) on or off |
-| `/admin filter [status]` | - | `chat.protection.manage` | The rules of the [chat protection](modules/chat.md#chat-protection) |
-| `/admin filter test <text>` | - | `chat.protection.manage` | Which rules would react to a text, and why |
+| `/admin filter [status]` | - | `chat.protection.view` | The rules of the [chat protection](modules/chat.md#chat-protection) |
+| `/admin filter test <text>` | - | `chat.protection.view` | Which rules would react to a text, and why |
 | `/admin filter add\|remove <word>` | - | `chat.protection.manage` | Change the list of blocked words |
-| `/admin filter list` | - | `chat.protection.manage` | Show the list of blocked words |
+| `/admin filter list` | - | `chat.protection.view` | Show the list of blocked words |
 
 Staff can also start a chat message with `#` to send it to staff chat
 (`chat.staff-chat.prefix`).

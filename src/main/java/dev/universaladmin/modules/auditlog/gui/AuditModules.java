@@ -19,7 +19,7 @@ final class AuditModules {
 
     /** Always offered - what a module did stays in the log when it is switched off. */
     private static final List<String> BUILT_IN = List.of("players", "moderation", "server", "worlds", "whitelist", "performance",
-            "settings", "reports", "chat", "nick", "network");
+            "settings", "reports", "chat", "nick", "ranks", "network");
 
     private AuditModules() {
     }

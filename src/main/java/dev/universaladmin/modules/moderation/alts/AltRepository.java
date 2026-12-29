@@ -21,6 +21,13 @@ public interface AltRepository {
      */
     CompletableFuture<List<AltMatch>> findAlts(UUID playerId, Instant since, int limit);
 
+    /**
+     * The accounts seen at the address with {@code addressHash} since
+     * {@code since}, most recently seen first, at most {@code limit}. Neither
+     * {@link AltMatch#banned()} nor the number of shared addresses is filled in.
+     */
+    CompletableFuture<List<AltMatch>> findByAddress(String addressHash, Instant since, int limit);
+
     /** Deletes every address of {@code playerId}; how many rows went. */
     CompletableFuture<Integer> forget(UUID playerId);
 

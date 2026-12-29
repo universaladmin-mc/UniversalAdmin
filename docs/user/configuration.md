@@ -22,9 +22,9 @@ UniversalAdmin writes it into your existing `config.yml` on the next start,
 with its default value and its explanation, so you find it next to the
 others - the console lists what was added. Nothing you set is changed; the
 file is formatted anew when that happens (your values and comments stay).
-An option that would change by itself what your players can do is added
-switched off, and the console says how to switch it on: so far
-`chat.protection.enabled`.
+An option that would change by itself what your players or your team can do is
+added switched off, and the console says how to switch it on: so far
+`chat.protection.enabled` and `ranks.protect-operators`.
 
 **A mistake in the file never costs you the file.** If `config.yml` cannot
 be read - a tab instead of spaces, a missing quote - the console names the
@@ -131,6 +131,15 @@ database - the setup is in [network.md](network.md).
 | `network.server-name` | string | `""` | This server's name exactly as the proxy knows it. Empty: asked from the proxy when the first player joins. Restart required. |
 | `network.poll-interval` | duration | `1s` | How often messages from the other servers are fetched (250ms - 10s). Restart required. |
 | `network.list-other-servers` | boolean | `true` | Also list servers without UniversalAdmin, as the proxy reports them. |
+
+## `ranks`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `ranks.protect-operators` | boolean | `true`; `false` after an update from a version before 2.3 | Only operators (and the rank owner) can act against operators. Recommended, see [Protect operators](team.md#protect-operators). Can only be changed in this file. Reloadable live. |
+
+There is nothing to switch on for the staff ranks: they are permissions, see
+[Setting up your team](team.md).
 
 ## Module sections
 

@@ -1,9 +1,11 @@
 package dev.universaladmin.bootstrap;
 
 import dev.universaladmin.permission.PermissionDefinition;
+import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.permission.PermissionRegistry;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.bukkit.permissions.Permission;
 import org.bukkit.plugin.PluginManager;
 
@@ -31,7 +33,8 @@ final class BukkitPermissionSync {
             String node = definition.node().value();
             current.add(node);
             if (pluginManager.getPermission(node) == null) {
-                pluginManager.addPermission(new Permission(node, definition.description(), map(definition.defaultValue())));
+                pluginManager.addPermission(new Permission(node, definition.description(), map(definition.defaultValue()),
+                        definition.includes().stream().collect(Collectors.toMap(PermissionNode::value, included -> true))));
                 synced.add(node);
             }
         }

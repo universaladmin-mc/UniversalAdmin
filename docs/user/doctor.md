@@ -3,8 +3,9 @@
 `/admin doctor` looks at your server and says what is wrong with it and what
 to do about it. In game it opens a menu page, which is also behind the
 **Doctor** button on the [Server page](modules/server.md). From the console it
-prints the same as text. You need the permission `universaladmin.doctor`
-(operators have it).
+prints the same as text. You need the permission `universaladmin.doctor`.
+Operators have it. No [staff rank](team.md) brings it, so give it to those who
+look after the server.
 
 It only looks. Nothing is changed, and nothing is sent anywhere.
 

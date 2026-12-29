@@ -34,6 +34,10 @@ public final class GuardedPattern {
     /** What {@code {n}} may multiply up to - loops that read nothing cannot be counted. */
     private static final long MAX_REPETITIONS = 100_000;
     private static final int MAX_MATCHES = 20;
+    /** No ordinary expression needs so many for a {@link #SHORT_TEXT}, whatever else the server is doing. */
+    private static final int NEVER_ORDINARY = 10_000;
+    /** After so many characters it asks the {@link Effort} whether there is any left. */
+    private static final int ASK_EVERY = 1_000;
 
     /** {@code .*} at the beginning, in brackets or not, after flags such as {@code (?i)}. */
     private static final Pattern ANYTHING_FIRST = Pattern.compile("^((?:\\(\\?[ius]+\\))?)(?:\\.\\*\\??(?![+?{])|\\(\\.\\*\\??\\)(?![*+?{]))");
@@ -110,7 +114,7 @@ public final class GuardedPattern {
 
     private boolean matchesNothing() {
         try {
-            return pattern.matcher(new CountedText("", BASE_BUDGET)).find();
+            return pattern.matcher(new CountedText("", BASE_BUDGET, new Effort())).find();
         } catch (OverBudget | StackOverflowError e) {
             return false;
         }
@@ -122,7 +126,7 @@ public final class GuardedPattern {
             return Result.NOTHING;
         }
         int budget = budget(text.length());
-        CountedText counted = new CountedText(text, Math.min(budget, effort.left()));
+        CountedText counted = new CountedText(text, budget, effort);
         List<Span> spans = new ArrayList<>();
         boolean tooSlow = false;
         try {
@@ -133,12 +137,12 @@ public final class GuardedPattern {
                 }
             }
         } catch (OverBudget e) {
-            // What it found so far counts - and it is not its fault if others used up the effort.
-            tooSlow = counted.budget == budget;
+            // What it found so far counts - and it is not its fault if others used up the effort, or the server was busy.
+            tooSlow = counted.looked > (effort.outOfTime() ? NEVER_ORDINARY : budget);
         } catch (StackOverflowError e) {
             tooSlow = true;
         }
-        effort.spend(counted.looked);
+        effort.spend(counted.looked % ASK_EVERY);
         return new Result(spans, tooSlow && text.length() <= SHORT_TEXT && overruns.incrementAndGet() == OVERRUNS);
     }
 
@@ -166,11 +170,13 @@ public final class GuardedPattern {
 
         private final String text;
         private final int budget;
+        private final Effort effort;
         private int looked;
 
-        CountedText(String text, int budget) {
+        CountedText(String text, int budget, Effort effort) {
             this.text = text;
             this.budget = budget;
+            this.effort = effort;
         }
 
         @Override
@@ -182,6 +188,12 @@ public final class GuardedPattern {
         public char charAt(int index) {
             if (++looked > budget) {
                 throw new OverBudget();
+            }
+            if (looked % ASK_EVERY == 0) {
+                effort.spend(ASK_EVERY);
+                if (effort.exhausted()) {
+                    throw new OverBudget();
+                }
             }
             return text.charAt(index);
         }

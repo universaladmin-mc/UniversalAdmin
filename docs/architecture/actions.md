@@ -122,8 +122,8 @@ checks run in the action's own `execute(...)` and come back as an ordinary
 
 ## Guards
 
-An `ActionGuard` (API 2.1) has a say in who may act against whom - the place
-for staff ranks. `ActionExecutor` asks every registered guard before every
+An `ActionGuard` (API 2.1) has a say in who may act against whom; the
+[staff ranks](decisions/0036-staff-ranks.md) are one. `ActionExecutor` asks every registered guard before every
 action that is done to a player; the first objection is the result. The rules
 are in [ADR 0035](decisions/0035-guards-in-the-action-pipeline.md), an example
 is in [Writing an extension](../extensions/getting-started.md#7-example-who-may-act-against-whom).
@@ -137,7 +137,11 @@ What this means for a new action:
   the list there.
 - **Something changes a player without an action**, or the player only turns
   up while the action runs: ask `ActionExecutor#objection` first. The live
-  inventory editor does.
+  inventory editor does, and so does an IP ban, about everybody at the address.
+- **It takes back what somebody else decided:** also ask
+  `ActionExecutor#undoObjection` about them, as `Lifting` does for punishments.
+- **It has a button:** `GuiButton#against` greys it out beforehand, see
+  [gui-framework.md](../development/gui-framework.md#permissions).
 
 ## `ActionResult` Instead of Exceptions
 
@@ -191,7 +195,8 @@ send it to a GUI viewer, both with the usual chat prefix
 
 ## `Actor` Instead of Bukkit `CommandSender`
 
-`Actor`/`ActorType` (`PLAYER`, `CONSOLE`, `WEB`, `SYSTEM`) describe who is
+`Actor`/`ActorType` (`PLAYER`, `CONSOLE`, `WEB`, `SYSTEM`, `REMOTE`,
+`AUTOMATIC`) describe who is
 acting, without the `action` package depending on Bukkit types -
 deliberately, with the future web app in mind: a web session isn't a
 `CommandSender`, but should still be able to trigger an `Action` the same
@@ -221,6 +226,9 @@ result**, with no wildcard logic of our own:
 - `Actor.console()` / `Actor.system(String)` - always authorized
   (`PermissionEvaluator.allowAll()`), since the console and internal system
   tasks are inherently trusted.
+- `Actor.automatic(String)` - a rule that acts against players by itself, such
+  as an automatic punishment. Always authorized, too, but the
+  [guards](#guards) are asked.
 - `Actor.web(String, PermissionEvaluator)` - a placeholder for a future web
   session (see ROADMAP.md Phase 6); there's no web layer yet, but the spot
   for its own session-based `PermissionEvaluator` is already there.

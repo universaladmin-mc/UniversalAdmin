@@ -8,7 +8,9 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.moderation.FreezeRuntimeState;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentService;
+import dev.universaladmin.modules.moderation.PunishmentType;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /** Revokes the currently-active FREEZE for the target - independent action against the repository, not a {@code ReversibleAction} undo (see {@link UnbanAction}). */
@@ -18,10 +20,12 @@ public final class UnfreezeAction implements Action<UnfreezeInput, List<Punishme
 
     private final PunishmentService punishmentService;
     private final FreezeRuntimeState freezeState;
+    private final Lifting lifting;
 
-    public UnfreezeAction(PunishmentService punishmentService, FreezeRuntimeState freezeState) {
+    public UnfreezeAction(PunishmentService punishmentService, FreezeRuntimeState freezeState, Lifting lifting) {
         this.punishmentService = punishmentService;
         this.freezeState = freezeState;
+        this.lifting = lifting;
     }
 
     @Override
@@ -31,6 +35,11 @@ public final class UnfreezeAction implements Action<UnfreezeInput, List<Punishme
 
     @Override
     public CompletableFuture<ActionResult<List<Punishment>>> execute(ActionContext context, UnfreezeInput input) {
+        return lifting.unlessRefused(context, ID, punishments -> punishments.inForce(input.targetId(), Set.of(PunishmentType.FREEZE)),
+                () -> unfreeze(context, input));
+    }
+
+    private CompletableFuture<ActionResult<List<Punishment>>> unfreeze(ActionContext context, UnfreezeInput input) {
         return punishmentService.unfreeze(input.targetId(), context.actor().displayName()).thenApply(revoked -> {
             if (revoked.isEmpty()) {
                 return ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.not-frozen"));

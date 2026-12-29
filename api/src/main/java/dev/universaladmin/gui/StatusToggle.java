@@ -33,6 +33,17 @@ public interface StatusToggle {
     Component label(Player viewer);
 
     /**
+     * What a click does, below the label. {@code null}: "Click to switch it
+     * on" or off, which the menu says itself - so only needed by a switch
+     * that asks for something first.
+     *
+     * @since 2.3
+     */
+    default Component hint(Player viewer) {
+        return null;
+    }
+
+    /**
      * Switches it for the viewer of {@code context} - typically by running an
      * action - and calls {@code done} on the main thread once the change
      * happened, so the menu shows the new state.

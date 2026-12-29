@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.moderation.gui;
 
+import dev.universaladmin.action.ActionId;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
@@ -12,6 +13,7 @@ import dev.universaladmin.modules.moderation.gui.ModeratePlayerPage.WizardType;
 import dev.universaladmin.permission.PermissionNode;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 import org.bukkit.Material;
@@ -115,6 +117,11 @@ public final class ModerationQuickEntry implements PlayerMenuEntry {
     public boolean visible(Player viewer, PlayerRef target) {
         WizardType shown = shown(target);
         return shown == type || viewer.hasPermission(shown.permission().value());
+    }
+
+    @Override
+    public Optional<ActionId> action(PlayerRef target) {
+        return Optional.of(shown(target).actionId());
     }
 
     @Override

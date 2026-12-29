@@ -30,6 +30,7 @@ import dev.universaladmin.core.UniversalAdminProvider;
 import dev.universaladmin.doctor.DoctorBootstrap;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiListener;
+import dev.universaladmin.gui.GuiObjections;
 import dev.universaladmin.gui.GuiRegistry;
 import dev.universaladmin.gui.GuiSessionManager;
 import dev.universaladmin.gui.LiveRefresh;
@@ -56,6 +57,8 @@ import dev.universaladmin.modules.network.NetworkModule;
 import dev.universaladmin.modules.nick.NickModule;
 import dev.universaladmin.modules.performance.PerformanceModule;
 import dev.universaladmin.modules.players.PlayersModule;
+import dev.universaladmin.modules.ranks.RanksFailure;
+import dev.universaladmin.modules.ranks.RanksModule;
 import dev.universaladmin.modules.reports.ReportsModule;
 import dev.universaladmin.modules.server.ServerModule;
 import dev.universaladmin.modules.settings.SettingsModule;
@@ -71,6 +74,7 @@ import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.permission.PermissionDefinition;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.permission.PermissionRegistry;
+import dev.universaladmin.player.SoftLanding;
 import dev.universaladmin.scheduler.PaperTaskScheduler;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
@@ -224,6 +228,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         moduleManager.applyMigrations();
 
         moduleManager.enableAll();
+        RanksFailure.announce(platform.moduleRegistry(), platform.commands(), getLogger());
 
         permissionSync.sync();
         // Extensions (plugins with depend: [UniversalAdmin]) enable after
@@ -233,6 +238,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         getServer().getServicesManager().register(UniversalAdmin.class, platform, this, ServicePriority.Normal);
         registerCommand(platform);
         getServer().getPluginManager().registerEvents(new StartupSummaryListener(platform), this);
+        getServer().getPluginManager().registerEvents(new SoftLanding(), this);
 
         getServer().getScheduler().runTaskTimer(this,
                 new StatusLine(getServer(), platform.statusToggles(), platform.settings(), platform.messages(), getLogger()), 20L, 20L);
@@ -329,7 +335,6 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         GuiSessionManager guiSessions = new GuiSessionManager();
         ModuleRegistry moduleRegistry = new ModuleRegistry();
         MaterialIconProvider icons = new MaterialIconProvider(getLogger());
-        GuiFramework guiFramework = new GuiFramework(guiSessions, icons, new ModuleGuiStyle(moduleRegistry, icons, guiPages));
         // The one GuiListener for the whole plugin - see docs/development/gui-framework.md.
         guiListener = new GuiListener(guiSessions, this, player -> platform == null ? null : platform.messages().localeOf(player));
         getServer().getPluginManager().registerEvents(guiListener, this);
@@ -349,6 +354,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         MessageService messages = new YamlLocaleMessageService(
                 getDataFolder().toPath().resolve("lang"), this::getResource, BUNDLED_LOCALES, settingsService, getLogger());
         services.register(LoginGuard.class, new LoginGuard(settingsService, messages, getLogger()));
+        GuiFramework guiFramework = new GuiFramework(guiSessions, icons, new ModuleGuiStyle(moduleRegistry, icons, guiPages),
+                GuiObjections.of(actionExecutor, messages));
         StatusToggleRegistry statusToggles = new StatusToggleRegistry();
         NotificationService notifications = new InGameNotificationService(statusToggles, messages);
 
@@ -444,6 +451,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
     }
 
     private void registerBuiltInModules(ModuleManager moduleManager, SettingsService settings) {
+        // First, so that its guard is there before anything can be done to anybody. No switch - see the module.
+        moduleManager.register(new RanksModule());
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_PLAYERS_ENABLED, PlayersModule::new);
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_MODERATION_ENABLED, ModerationModule::new);
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_SERVER_ENABLED, ServerModule::new);

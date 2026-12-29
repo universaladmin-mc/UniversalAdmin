@@ -380,6 +380,7 @@ moderation:
     staffmode-no-snapshot: "<red>Für diesen Spieler gibt es keinen wiederherzustellenden Staff-Modus-Snapshot."
     staffmode-busy: "<red>Der Staff-Modus wird gerade umgeschaltet - versuche es gleich noch einmal."
     ipban-other-server: "<red>Ein IP-Bann braucht den Spieler auf diesem Server - <white>{0}</white> ist auf <white>{1}</white>. Erst <white>/admin tp {0}</white>, oder per Name bannen."
+    ipban-shared-address: "<red>Von derselben Adresse spielt jemand, gegen den du nicht vorgehen darfst - ein IP-Bann würde auch diese Person aussperren. Banne stattdessen per Name."
     no-voice-chat: "<red>Mit UniversalAdmin ist kein Voice-Chat verbunden. Installiere UniversalAdmin Voice Chat, um Spieler in Simple Voice Chat stummzuschalten."
   enforcement:
     no-reason: "Kein Grund angegeben."
@@ -1102,6 +1103,9 @@ audit:
       players-walk-speed:
         title: "Laufgeschwindigkeit"
         text: "{0} hat die Laufgeschwindigkeit von {1} auf {2} gesetzt"
+      ranks-forget:
+        title: "Aus den Rängen entfernt"
+        text: "{0} hat {2} aus den Team-Rängen entfernt"
       reports-claim:
         title: "Meldung übernommen"
         text: "{0} hat Meldung {1} übernommen: {2}"
@@ -1463,7 +1467,9 @@ commands:
     section-header: "<gold>Einstellungen in <white>{0}</white> <gray>({1}):"
     entry: "<gray>{0}: <white>{1}"
     entry-restart: "<gray>{0}: <white>{1}</white> <yellow>(Neustart)"
+    entry-hidden: "<gray>{0}: <dark_gray>nur in der config.yml"
     value: "<gold>{0}</gold><gray> = <white>{1}</white> (Standard {2})</gray>\n<dark_gray>{3}"
+    value-hidden: "<gold>{0}</gold> <gray>ist nur in der config.yml zu sehen und zu ändern.</gray>\n<dark_gray>{1}"
   toggle:
     usage: ""
   kick:
@@ -1698,6 +1704,9 @@ commands:
   unnick:
     usage: "[spieler]"
     description: "Beendet einen Nick - deinen oder, mit Berechtigung, den eines anderen Spielers."
+  ranks:
+    usage: "[forget <spieler>]"
+    description: "Zeigt, wer welchen Team-Rang hat."
   backup:
     usage: "<spieler>"
     description: "Sichert, was ein Spieler gerade bei sich trägt."
@@ -1731,6 +1740,9 @@ menu:
     nick:
       name: "<light_purple>Nick"
       description: "<gray>Unter einem anderen Namen und Skin spielen."
+    ranks:
+      name: "<#c98a4b>Ränge"
+      description: "<gray>Wer welchen Team-Rang hat und wie man einen vergibt."
     players:
       name: "<gold>Spieler"
       description: "<gray>Spieler, Profile, Inventare und Aktionen."
@@ -2101,6 +2113,13 @@ settings:
         staff-marker:
           name: "Eingefroren: Marker fürs Team"
           description: "Das Team sieht über dem Kopf, wer eingefroren hat und seit wann."
+      mute:
+        block-writing:
+          name: "Stumm: nicht schreiben"
+          description: "Stummgeschaltete können nicht auf Schilder, in Bücher und auf Items schreiben."
+        blocked-commands:
+          name: "Stumm: gesperrte Befehle"
+          description: "Befehle, die Stummgeschaltete nicht benutzen können, ohne Schrägstrich. Leer: Nur der Chat ist gesperrt."
       notes:
         join-alert:
           name: "Notizen beim Joinen"
@@ -2236,6 +2255,10 @@ settings:
         max-results:
           name: "Spieler pro Suche"
           description: "Höchstens so viele Spieler pro Suche oder Offline-Liste."
+    ranks:
+      protect-operators:
+        name: "Operatoren schützen"
+        description: "Wer kein Operator ist, kann nicht gegen Operatoren vorgehen."
     reports:
       cooldown:
         name: "Abstand zwischen Meldungen"
@@ -2529,14 +2552,17 @@ backups:
       title: "<yellow>Eine Wiederherstellung wartet"
       what: "<gray>Sicherung <white>#{0}</white> ({1})"
       who: "<gray>Von <white>{0}</white>, vor {1}"
-      until: "<gray>Passiert, sobald es möglich ist"
+      until-join: "<gray>Geschieht, wenn der Spieler beitritt"
+      until-respawn: "<gray>Geschieht, sobald der Spieler respawnt"
       until-server: "<gray>Passiert, sobald der Spieler auf <aqua>{0}</aqua> ist"
+      until-staff-mode: "<gray>Geschieht, sobald der Spieler den Staff-Modus verlässt"
       cancel-hint: "<red>Klicken zum Abbrechen"
 
 nick:
   audit:
     random: "(zufällig)"
   toggle:
+    choose: "<dark_gray>Klicken, um einen Nick zu wählen"
     nicked: "Nick {0}"
     plain: "Nick"
   set-skin: "<green>Du wirst jetzt als <white>{0}</white> angezeigt, mit dem Skin von <white>{1}</white>."
@@ -2592,6 +2618,80 @@ nick:
       skin-random: "Ein zufälliger Skin"
       skin-account: "Skin des Accounts unten"
       account: "Account für den Skin"
+ranks:
+  standing:
+    none: "<gray>kein Rang</gray>"
+    helper: "<green>Helfer</green>"
+    moderator: "<aqua>Moderator</aqua>"
+    admin: "<red>Admin</red>"
+    owner: "<gold>Inhaber</gold>"
+    operator: "<light_purple>Operator</light_purple>"
+    all-permissions: "<light_purple>Alle Rechte</light_purple>"
+  source:
+    permission: "Berechtigung {0}"
+    operator: "Operator des Servers"
+    all-permissions: "hat die Berechtigung *"
+  refused:
+    higher: "<red><white>{0}</white> hat einen höheren Rang als du."
+    equal: "<red><white>{0}</white> hat denselben Rang wie du."
+    operator: "<red><white>{0}</white> ist Operator dieses Servers, du nicht."
+    undo: "<red>Das hat <white>{0}</white> entschieden, und der Rang ist höher als deiner."
+    # Statt des Namens, wenn jemand unter einem Nick spielt, den du nicht durchschauen darfst.
+    somebody: "Dieser Spieler"
+    loading: "<red>Die Team-Ränge werden noch gelesen - versuche es gleich noch einmal."
+  operators:
+    protected: "<green>Operatoren sind geschützt"
+    protected-means: "<gray>Nur Operatoren und Inhaber können gegen sie vorgehen."
+    unprotected: "<yellow>Operatoren sind nicht geschützt"
+    unprotected-means: "<gray>Auch Teammitglieder ohne OP können gegen sie vorgehen."
+    unprotected-how: "<gray>So schützt du sie: <white>ranks.protect-operators: true</white> in config.yml, dann /admin reload."
+    unprotected-owner: "<gray>Du bist kein Operator? Gib dir vorher <white>uarank.owner</white>."
+  advice:
+    no-owner: "<yellow>Noch ist niemand als Inhaber bekannt. Gib dir (oder deiner Inhaber-Gruppe) <white>uarank.owner</white>."
+    operator: "<yellow><white>{0}</white> ist Operator, zählt wegen des Rangs aber als {1}."
+    all-permissions: "<yellow><white>{0}</white> hat alle Rechte, zählt wegen des Rangs aber als {1}."
+    more: "<yellow>... und {0} weitere."
+    owner-instead: "<gray>Ist jemand davon Inhaber? Gib ihm (oder seiner Gruppe) <white>uarank.owner</white>."
+  not-running: "<red>Die Team-Ränge laufen nicht. <white>Niemand ist geschützt</white>, und die Ränge bringen keine Rechte. Warum, steht in der Konsole; starte den Server neu, wenn es behoben ist."
+  forget:
+    done: "<green><white>{0}</white> steht nicht mehr in der Team-Liste."
+    done-others: "<green>Was andere Server über den Rang von <white>{0}</white> notiert hatten, ist entfernt. Jetzt zählt der Rang auf diesem Server."
+    unknown: "<red><white>{0}</white> steht nicht in der Team-Liste - <white>/admin ranks</white> zeigt sie."
+    current: "<red><white>{0}</white> hat diesen Rang noch. Entziehe ihn in deinem Berechtigungs-Plugin (oder mit <white>/deop</white>), dann verschwindet der Eintrag von selbst."
+  list:
+    empty: "<gray>Niemand hat einen Team-Rang, und es gibt keinen Operator."
+    header: "<gold>Team ({0}):"
+    entry: "<white>{0}</white> <dark_gray>-</dark_gray> {1} <gray>seit {2} ({3})</gray><dark_gray>, zuletzt bestätigt {4}</dark_gray>"
+    entry-server: "<white>{0}</white> <dark_gray>-</dark_gray> {1} <gray>auf {5} seit {2} ({3})</gray><dark_gray>, zuletzt bestätigt {4}</dark_gray>"
+    how-owner: "<gold>1. <gray>Gib zuerst dir (oder deiner Inhaber-Gruppe) den höchsten Rang, mit LuckPerms: <click:suggest_command:''/lp user NAME permission set {0}''><aqua>/lp user NAME permission set {0}</aqua></click>"
+    how-why: "<dark_gray>    Gruppen erben Ränge: Eine Inhaber-Gruppe über der Admin-Gruppe würde als Admin zählen."
+    how: "<gold>2. <gray>Dann dein Team, zum Beispiel: <click:suggest_command:''/lp user NAME permission set {0}''><aqua>/lp user NAME permission set {0}</aqua></click>"
+  how:
+    header: "<gold>Ränge mit LuckPerms vergeben <gray>(Zeile anklicken, dann den Namen eintragen):"
+    team: "<gold>2. <gray>Dann dein Team:"
+    command: "<click:suggest_command:''/lp user NAME permission set {0}''><aqua>/lp user NAME permission set {0}</aqua></click> <dark_gray>-</dark_gray> {1}"
+  gui:
+    title: "<#8a5a2b><bold>Team-Ränge"
+    own: "<white>Du: {0}"
+    entry: "<white>{0}"
+    standing: "<gray>Rang: {0}"
+    server: "<aqua>{0}</aqua><gray>: {1}"
+    source: "<gray>Durch: <white>{0}"
+    since: "<gray>Bekannt seit: <white>{0}"
+    confirmed: "<gray>Zuletzt bestätigt: <white>{0}"
+    how: "<yellow>So vergibst du einen Rang"
+    how-1: "<gray>Ein Rang ist eine Berechtigung in deinem Berechtigungs-Plugin."
+    how-2: "<gray>Sie bringt die üblichen Rechte mit."
+    how-owner: "<white>Zuerst du selbst (oder deine Inhaber-Gruppe): Inhaber."
+    how-why-1: "<gray>Gruppen erben Ränge: Eine Inhaber-Gruppe über"
+    how-why-2: "<gray>der Admin-Gruppe würde als Admin zählen."
+    advice: "<yellow>Bitte prüfen"
+    how-rank: "{0} <dark_gray>- {1}"
+    how-click: "<yellow>Klick: die Befehle für LuckPerms"
+    forget-hint: "<dark_gray>Hat diesen Rang nicht mehr? Klick: entfernen"
+    forget: "<red>{0} aus den Rängen entfernen?"
+    forget-confirm-1: "<gray>Was über den Rang notiert ist, schützt sie dann nicht mehr."
+    forget-confirm-2: "<gray>Hat sie den Rang noch, steht sie nach dem nächsten Join wieder hier."
 chat:
   toggle:
     staff-chat: "Staff-Chat"
@@ -2656,6 +2756,8 @@ chat:
       server: "<dark_gray>[{0}]</dark_gray> "
       surface: " ({0})"
       switched-off: "<dark_gray>[<gold>Chat</gold>]</dark_gray> <yellow>Die Prüfung von <white>{0}</white> dauert zu lange. Dieser Eintrag der Wortliste ist bis zum nächsten /admin reload aus."
+      protected: "<dark_gray>[<gold>Chat</gold>]</dark_gray> {0} <yellow>wäre bestraft worden ({1}: {2} Verstöße in {3}), ist aber geschützt."
+      no-text: "<gray><i>(Text nicht übertragen)</i></gray>"
       mute: "<click:run_command:''/admin moderate {0} mute''><hover:show_text:''<gray>Formular zum Stummschalten von {0} öffnen''><red>[Stummschalten]</red></hover></click>"
       profile: "<click:run_command:''/admin player {0}''><hover:show_text:''<gray>Profil von {0} öffnen''><aqua>[Profil]</aqua></hover></click>"
     rule:
@@ -2781,6 +2883,7 @@ chat:
       words: "<yellow>Verbotene Wörter"
       words-count: "<gray>Einträge: <white>{0}"
       words-hint: "<dark_gray>Klick: ansehen und ändern"
+      words-look: "<dark_gray>Klick: ansehen"
       words-title: "<gold>Verbotene Wörter"
       words-add: "<green>Wort hinzufügen"
       words-add-hint: "<gray>Gilt sofort."

@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.backups.gui;
 
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.GuiActions;
@@ -75,7 +76,8 @@ public final class BackupListPage extends AbstractListGuiPage<BackupSummary> {
             context.view().place(CREATE_SLOT, new GuiButton(GuiItem.of(Material.WRITABLE_BOOK, text("backups.gui.list.create"),
                     List.of(text("backups.gui.list.create-hint", target.name()))), BackupsPermissions.CREATE,
                     click -> GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, click.viewer(),
-                            BackupActionIds.CREATE, target, null, () -> this.open(click.viewer()))), viewer);
+                            BackupActionIds.CREATE, target, null, () -> this.open(click.viewer())))
+                    .against(BackupActionIds.CREATE, ActionTarget.player(target.id(), target.name())), viewer);
         }
         ctx.restores().waitingFor(target.id()).thenAccept(order -> order.ifPresent(waiting -> ctx.scheduler().runOnMainThread(() -> {
             if (context.view().isOpenFor(viewer)) {
