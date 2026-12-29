@@ -26,6 +26,7 @@ import dev.universaladmin.modules.server.ServerLifecycleService;
 import dev.universaladmin.modules.server.ServerPermissions;
 import dev.universaladmin.modules.server.action.BroadcastTitleInput;
 import dev.universaladmin.modules.server.action.ServerActionIds;
+import dev.universaladmin.player.Whereabouts;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +36,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -54,6 +56,12 @@ public final class ServerHomePage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ServerPermissions.VIEW, ServerPermissions.BROADCAST, ServerPermissions.MAINTENANCE,
+                ServerPermissions.RESTART, ServerPermissions.SHUTDOWN, CorePermissions.DOCTOR);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("server.gui.home.title");
     }
@@ -70,7 +78,7 @@ public final class ServerHomePage extends AbstractGuiPage {
         Player viewer = context.viewer();
         boolean mayView = viewer.hasPermission(ServerPermissions.VIEW.value());
         if (mayView) {
-            GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("server.gui.home.row.status"), statusTiles());
+            GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("server.gui.home.row.status"), statusTiles(viewer));
         }
         GuiRows.place(view, viewer, 1, 0, GuiGlass.LIME, text("server.gui.home.row.broadcast"), List.of(
                 new GuiButton(GuiItem.of(Material.PAPER, text("server.gui.home.broadcast-message"), wrapped("server.gui.home.broadcast-message-lore")),
@@ -90,7 +98,7 @@ public final class ServerHomePage extends AbstractGuiPage {
     }
 
     /** What the server is and how it is doing - the value in the name, readable without hovering. */
-    private List<GuiButton> statusTiles() {
+    private List<GuiButton> statusTiles(Player viewer) {
         ServerDashboardSnapshot snapshot = ctx.dashboardService().snapshot();
         String cpu = snapshot.cpuLoadPercent().isPresent()
                 ? String.format(Locale.ROOT, "%.0f%%", snapshot.cpuLoadPercent().getAsDouble())
@@ -99,8 +107,8 @@ public final class ServerHomePage extends AbstractGuiPage {
                 tile(Material.BOOK, "server.gui.home.version", "v" + snapshot.pluginVersion(),
                         wrapped("server.gui.home.version-lore", snapshot.pluginVersion(), snapshot.paperVersion(),
                                 snapshot.minecraftVersion(), snapshot.javaVersion())),
-                tile(Material.CLOCK, "server.gui.home.uptime", DurationParser.format(snapshot.uptime()), List.of()),
-                tile(Material.PLAYER_HEAD, "server.gui.home.players", snapshot.onlinePlayers() + " / " + snapshot.maxPlayers(), List.of()),
+                tile(Material.RECOVERY_COMPASS, "server.gui.home.uptime", DurationParser.format(snapshot.uptime()), List.of()),
+                tile(Material.PLAYER_HEAD, "server.gui.home.players", Whereabouts.seen(viewer, Bukkit.getOnlinePlayers()) + " / " + snapshot.maxPlayers(), List.of()),
                 tile(Material.GRASS_BLOCK, "server.gui.home.worlds", String.valueOf(snapshot.worldCount()), List.of()),
                 tile(Material.REDSTONE, "server.gui.home.memory",
                         formatMegabytes(snapshot.usedMemoryBytes()) + " / " + formatMegabytes(snapshot.maxMemoryBytes()) + " MB", List.of()),

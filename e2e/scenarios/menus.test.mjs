@@ -93,6 +93,31 @@ suite('menus', ({ server, scenario }) => {
     }
   })
 
+  scenario('a page that has nothing for somebody says so instead of being empty', async () => {
+    await server.join('NothingGuest')
+    const helper = await server.join('NothingHelper', { permissions: ['menu.open', 'players.view', 'moderation.use'] })
+    const { menu } = helper
+    await helper.open('/admin player NothingGuest', 'NothingGuest')
+    await menu.open(t('players.gui.profile.actions'), t('players.gui.actions.title', 'NothingGuest'))
+    await menu.find(t('gui.nothing-allowed'))
+    assert.deepEqual(menu.items.filter(item => item.slot >= 9).map(item => item.name).length, 1, String(menu))
+
+    // With players.view there would be the way to the profile.
+    await server.permission('NothingHelper', 'players.view', false)
+    await helper.open('/admin moderate NothingGuest', t('moderation.gui.moderate.title', 'NothingGuest'))
+    await menu.find(t('gui.nothing-allowed'))
+
+    // Something is in force, but it is not theirs to lift.
+    await server.permission('NothingHelper', 'moderation.unban', true)
+    await server.command('mute NothingGuest shouting', t('moderation.result.mute', 'NothingGuest', 'shouting'))
+    await helper.open('/admin moderate NothingGuest', t('moderation.gui.moderate.title', 'NothingGuest'))
+    await menu.find(t('moderation.gui.moderate.nothing-to-lift'))
+    await server.permission('NothingHelper', 'moderation.unmute', true)
+    await menu.click(t('gui.refresh'))
+    await menu.gone(t('moderation.gui.moderate.nothing-to-lift'))
+    await server.command('unmute NothingGuest', t('moderation.result.unmute', 'NothingGuest', 1))
+  })
+
   async function openWorld (player) {
     await player.open('/admin', t('gui.main-menu.title'))
     await player.menu.open(t('menu.core.worlds.name'), t('worlds.gui.home.title'))
@@ -254,7 +279,12 @@ suite('menus', ({ server, scenario }) => {
   scenario('the profile of a player and the actions behind it say below every button what it does', async () => {
     const admin = await server.join('ToldAdmin', { op: true })
     await server.join('ToldGuest')
+    // Two buttons with one picture are told apart by reading only. Heads differ by whose they are.
+    const pictures = () => admin.menu.items.filter(({ name, type }) => name && type !== 'player_head' && !type.endsWith('_stained_glass_pane'))
+      .map(({ type }) => type)
+    const twice = () => pictures().filter((type, index, all) => all.indexOf(type) !== index)
     await admin.open('/punish ToldGuest', t('moderation.gui.moderate.title', 'ToldGuest'))
+    assert.deepEqual(twice(), [])
     await admin.menu.open(t('moderation.gui.moderate.profile', 'ToldGuest'), /^ToldGuest$/)
     // The numbers are looked up after the page is drawn, and bring an item of their own.
     await admin.menu.find(t('moderation.gui.moderate.history-count', 0))
@@ -263,6 +293,9 @@ suite('menus', ({ server, scenario }) => {
     const silent = () => admin.menu.items.filter(({ slot, name, lore, type }) =>
       slot !== 4 && name && lore.length === 0 && !type.endsWith('_stained_glass_pane') && !everywhere.some(text => equals(text, name)))
     assert.deepEqual(silent().map(item => item.name), [])
+    assert.deepEqual(twice(), [])
+    const where = await admin.menu.find(t('players.gui.profile.info.where', 'world'))
+    assert.ok(!where.lore.some(line => line.startsWith(`${t('players.gui.field.world')}:`)), `the world twice: ${where.lore.join(' | ')}`)
     await admin.menu.open(t('players.gui.profile.actions'), t('players.gui.actions.title', 'ToldGuest'))
     assert.deepEqual(silent().map(item => item.name), [])
   })
@@ -292,6 +325,34 @@ suite('menus', ({ server, scenario }) => {
       assert.equal(logged.filter(text => text.includes(`Profile button e2e:broken-${part} failed`)).length, 1, `the warning about "${part}"`)
     }
     assert.equal(logged.length, 3, logged.join('\n'))
+  })
+
+  scenario('with twelve extensions nothing is missing from the main menu and the settings', async () => {
+    const admin = await server.join('ManyAdmin', { op: true })
+    assert.equal(await server.query('e2e extensions 12'), '')
+    try {
+      const { menu } = admin
+      const rest = async title => {
+        const seen = menu.names.filter(name => name.startsWith('Extra '))
+        await menu.open(t('gui.more-buttons', ANY), title)
+        return [...seen, ...menu.names.filter(name => name.startsWith('Extra '))]
+      }
+      const twelve = Array.from({ length: 12 }, (_, i) => `Extra ${i + 1}`).sort()
+
+      await admin.open('/admin', t('gui.main-menu.title'))
+      // The last group still has its row, with the way to the settings.
+      for (const name of [t('menu.core.server.name'), t('menu.core.settings.name'), t('gui.help.button')]) await menu.find(name)
+      assert.deepEqual((await rest(t('gui.main-menu.group.players'))).sort(), twelve)
+      await menu.open('Extra 12', t('team.help.title'))
+      await menu.open(t('gui.back'), t('gui.main-menu.group.players'))
+      await menu.open(t('gui.back'), t('gui.main-menu.title'))
+
+      await menu.open(t('menu.core.settings.name'), t('settings.gui.home.title'))
+      assert.deepEqual((await rest(t('settings.gui.home.group.extensions'))).sort(), twelve)
+      await menu.open('Extra 12', t('settings.gui.section.title', 'Extra 12'))
+    } finally {
+      await server.restart()
+    }
   })
 
   // Later versions leave a menu open when its player is teleported: there this would prove nothing.

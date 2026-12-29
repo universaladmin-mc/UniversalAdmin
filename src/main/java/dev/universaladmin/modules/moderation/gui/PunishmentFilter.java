@@ -48,6 +48,10 @@ record PunishmentFilter(Kind kind, PlayerRef player, PlayerRef staff, Standing s
                 standing == Standing.ANY ? null : standing == Standing.IN_FORCE, text, limit, offset);
     }
 
+    boolean onlyWarningsInForceOfOnePlayer() {
+        return player != null && kind == Kind.WARNINGS && standing == Standing.IN_FORCE;
+    }
+
     PunishmentFilter of(Kind only) {
         return new PunishmentFilter(only, player, staff, standing, text);
     }

@@ -10,6 +10,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Boat;
+import org.bukkit.entity.ChestedHorse;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -38,8 +39,8 @@ import org.bukkit.inventory.InventoryHolder;
  * default. Beyond the configured {@code protected-types} list
  * ({@link PerformanceSettings#ENTITY_CLEAR_PROTECTED_TYPES}), this also
  * always protects what plainly belongs to somebody: named, tamed, and
- * leashed entities, whatever a player rides, a chest boat, minecart or
- * donkey with items in it, a boat or minecart with anybody in it, the
+ * leashed entities, whatever a player rides or has put a saddle, a harness,
+ * armour or a chest on, a chest boat or minecart with items in it, a boat or minecart with anybody in it, the
  * monster somebody put there for a farm, a zombie villager somebody is
  * curing, items on display that nobody can pick up, and another plugin's
  * NPCs - a config typo should not be the only thing standing between a
@@ -72,6 +73,8 @@ public final class EntityClearFilter {
     private static final float DROPS_FOR_CERTAIN = 1f;
     private static final List<EquipmentSlot> SLOTS = List.of(
             EquipmentSlot.HAND, EquipmentSlot.OFF_HAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
+
+    private static final List<EquipmentSlot> PUT_ON = List.of(EquipmentSlot.SADDLE, EquipmentSlot.BODY);
 
     /** The metadata key plugins with NPCs mark them with (Citizens and others). */
     private static final String NPC_METADATA = "NPC";
@@ -125,7 +128,7 @@ public final class EntityClearFilter {
         if (entity instanceof Leashable leashable && leashable.isLeashed()) {
             return false;
         }
-        return !entity.hasMetadata(NPC_METADATA) && !carriesPlayer(entity) && !carriesItems(entity) && !staysOnPurpose(entity)
+        return !entity.hasMetadata(NPC_METADATA) && !carriesPlayer(entity) && !wearsSomething(entity) && !carriesItems(entity) && !staysOnPurpose(entity)
                 && !(isLasting(entity) && (lasting == Lasting.KEEP || lasting == Lasting.REMOVE_HOLDERS && !holdsSomethingPickedUp(entity)));
     }
 
@@ -178,7 +181,21 @@ public final class EntityClearFilter {
         return false;
     }
 
-    /** Chest and hopper minecarts, chest boats, donkeys, saddled horses - and a mineshaft's chest nobody has opened yet. */
+    /**
+     * What only a player puts on an animal: the saddle of a pig or a strider,
+     * the harness of a happy ghast, a horse's or a wolf's armour, a llama's
+     * carpet, a donkey's chest. Not the armour of a monster, which it may
+     * have spawned with.
+     */
+    private static boolean wearsSomething(Entity entity) {
+        if (entity instanceof ChestedHorse animal && animal.isCarryingChest()) {
+            return true;
+        }
+        EntityEquipment equipment = entity instanceof LivingEntity living ? living.getEquipment() : null;
+        return equipment != null && PUT_ON.stream().map(equipment::getItem).anyMatch(item -> item != null && !item.isEmpty());
+    }
+
+    /** Chest and hopper minecarts, chest boats, donkeys - and a mineshaft's chest nobody has opened yet. */
     private static boolean carriesItems(Entity entity) {
         if (entity instanceof LootableInventory loot && loot.hasLootTable()) {
             return true;

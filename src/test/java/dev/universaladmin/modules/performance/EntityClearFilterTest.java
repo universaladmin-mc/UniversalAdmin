@@ -15,6 +15,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Boat;
 import org.bukkit.entity.Chicken;
 import org.bukkit.entity.Cow;
+import org.bukkit.entity.Donkey;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Hoglin;
@@ -128,6 +129,32 @@ class EntityClearFilterTest {
         when(boat.isLeashed()).thenReturn(true);
 
         assertFalse(EntityClearFilter.isClearable(boat, Set.of(EntityType.OAK_BOAT)));
+    }
+
+    /** Neither named nor tame: somebody rides them all the same. */
+    @Test
+    void neverClearsAnAnimalWithASaddleOrAHarness() {
+        for (EquipmentSlot slot : List.of(EquipmentSlot.SADDLE, EquipmentSlot.BODY)) {
+            ItemStack worn = mock(ItemStack.class);
+            EntityEquipment equipment = mock(EntityEquipment.class);
+            LivingEntity animal = mock(LivingEntity.class);
+            when(animal.getType()).thenReturn(EntityType.STRIDER);
+            when(animal.getEquipment()).thenReturn(equipment);
+            assertTrue(EntityClearFilter.isClearable(animal, Set.of(EntityType.STRIDER)));
+
+            when(equipment.getItem(slot)).thenReturn(worn);
+            assertFalse(EntityClearFilter.isClearable(animal, Set.of(EntityType.STRIDER)), slot.toString());
+        }
+    }
+
+    @Test
+    void neverClearsADonkeyWithAChest() {
+        Donkey donkey = mock(Donkey.class);
+        when(donkey.getType()).thenReturn(EntityType.DONKEY);
+        assertTrue(EntityClearFilter.isClearable(donkey, Set.of(EntityType.DONKEY)));
+
+        when(donkey.isCarryingChest()).thenReturn(true);
+        assertFalse(EntityClearFilter.isClearable(donkey, Set.of(EntityType.DONKEY)));
     }
 
     @Test

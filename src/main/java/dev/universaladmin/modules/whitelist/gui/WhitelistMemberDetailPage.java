@@ -2,6 +2,7 @@ package dev.universaladmin.modules.whitelist.gui;
 
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionTarget;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiButton;
@@ -24,7 +25,6 @@ import java.util.List;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -47,6 +47,11 @@ public final class WhitelistMemberDetailPage extends AbstractGuiPage {
     @Override
     protected boolean refreshable() {
         return false;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, WhitelistPermissions.VIEW);
     }
 
     @Override
@@ -106,7 +111,7 @@ public final class WhitelistMemberDetailPage extends AbstractGuiPage {
         Component name = Component.text(member.playerName(), NamedTextColor.GOLD);
         List<Component> lore = List.of(Component.text(member.playerId().toString(), NamedTextColor.DARK_GRAY));
         if (member.online()) {
-            return GuiItem.playerHead(Bukkit.getOfflinePlayer(member.playerId()), name, lore);
+            return GuiItem.playerHead(new PlayerRef(member.playerId(), member.playerName()), name, lore);
         }
         return GuiItem.of(Material.SKELETON_SKULL, name, lore);
     }

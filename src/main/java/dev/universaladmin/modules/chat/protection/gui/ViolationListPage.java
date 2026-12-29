@@ -14,6 +14,7 @@ import dev.universaladmin.gui.GuiSession;
 import dev.universaladmin.gui.PlayerTools;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.chat.protection.ProtectionPermissions;
 import dev.universaladmin.modules.chat.protection.ProtectionRule;
 import dev.universaladmin.modules.chat.protection.ProtectionSettings;
 import dev.universaladmin.modules.chat.protection.Violation;
@@ -50,6 +51,11 @@ public final class ViolationListPage extends AbstractListGuiPage<Violation> {
         super(player == null ? ID : GuiPageId.core("chat.protection.violations-of"), ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
         this.player = player;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ProtectionPermissions.VIOLATIONS);
     }
 
     @Override

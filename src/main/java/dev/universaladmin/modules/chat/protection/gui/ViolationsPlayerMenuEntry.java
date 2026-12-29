@@ -45,7 +45,7 @@ public final class ViolationsPlayerMenuEntry implements PlayerMenuEntry {
 
     @Override
     public GuiItem icon(Player viewer, PlayerRef target) {
-        return GuiItem.of(Material.NAME_TAG, text("chat.protection.gui.profile-button"), List.of(text("chat.protection.gui.profile-button-lore")));
+        return GuiItem.of(Material.SHIELD, text("chat.protection.gui.profile-button"), List.of(text("chat.protection.gui.profile-button-lore")));
     }
 
     private Component text(String key) {

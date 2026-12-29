@@ -135,6 +135,12 @@ public record Punishment(
                 createdAt, expiresAt, false, revokedAt, revokedBy, metadata, template, muteKind);
     }
 
+    /** For somebody who knows the player by another name than the recorded one. */
+    public Punishment calling(String targetName) {
+        return new Punishment(id, type, targetId, targetName, targetIp, actorId, actorName, reason,
+                createdAt, expiresAt, active, revokedAt, revokedBy, metadata, template, muteKind);
+    }
+
     public Punishment withId(long id) {
         return new Punishment(id, type, targetId, targetLastKnownName, targetIp, actorId, actorName, reason,
                 createdAt, expiresAt, active, revokedAt, revokedBy, metadata, template, muteKind);

@@ -1,17 +1,18 @@
 package dev.universaladmin.modules.backups.action;
 
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.backups.BackupTimes;
 import dev.universaladmin.modules.backups.BackupsPermissions;
-import dev.universaladmin.modules.backups.HiddenPlayers;
 import dev.universaladmin.modules.backups.RestoreOrder;
 import dev.universaladmin.modules.backups.RestoreOutcome;
 import dev.universaladmin.notification.AlertKind;
 import dev.universaladmin.notification.CoreAlert;
 import dev.universaladmin.notification.StaffAlerts;
+import dev.universaladmin.player.Whereabouts;
 import java.util.Locale;
 import java.util.UUID;
 import org.bukkit.Bukkit;
@@ -39,7 +40,7 @@ public final class RestoreNotices {
     /** Tells whoever asked for a restore that had to wait - unless they are not to know that the player is here. */
     void tellStaff(RestoreOrder order, RestoreOutcome.Applied applied) {
         Player staff = order.requestedById() == null ? null : Bukkit.getPlayer(order.requestedById());
-        if (staff == null || HiddenPlayers.visible(staff, order.playerId()).isEmpty()) {
+        if (staff == null || Whereabouts.here(staff, new PlayerRef(order.playerId(), order.playerName())).isEmpty()) {
             return;
         }
         String id = String.valueOf(order.backupId());
@@ -56,7 +57,7 @@ public final class RestoreNotices {
         String key = "backups.notify.given-up-" + givenUp.obstacle().name().toLowerCase(Locale.ROOT);
         for (Player staff : Bukkit.getOnlinePlayers()) {
             boolean concerned = staff.getUniqueId().equals(order.requestedById()) || alerts.wants(staff, ALERT);
-            if (concerned && HiddenPlayers.visible(staff, order.playerId()).isPresent()) {
+            if (concerned && Whereabouts.here(staff, new PlayerRef(order.playerId(), order.playerName())).isPresent()) {
                 tell(staff, key, String.valueOf(order.backupId()), order.playerName());
             }
         }

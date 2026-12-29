@@ -9,8 +9,10 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.modules.performance.PerformancePermissions;
 import dev.universaladmin.modules.performance.PerformanceSettings;
 import dev.universaladmin.modules.performance.PerformanceSnapshot;
+import dev.universaladmin.player.Whereabouts;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -18,6 +20,7 @@ import java.util.OptionalDouble;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -40,6 +43,11 @@ public final class PerformanceHomePage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, PerformancePermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("performance.gui.home.title");
     }
@@ -55,7 +63,7 @@ public final class PerformanceHomePage extends AbstractGuiPage {
         GuiView view = context.view();
         Player viewer = context.viewer();
         PerformanceSnapshot snapshot = ctx.samplingService().snapshot();
-        GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("performance.gui.home.row.now"), tiles(snapshot));
+        GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("performance.gui.home.row.now"), tiles(snapshot, viewer));
         GuiRows.place(view, viewer, 1, 0, GuiGlass.LIGHT_BLUE, text("performance.gui.home.row.health"), lights(snapshot));
         GuiRows.place(view, viewer, 2, 0, GuiGlass.BLUE, text("performance.gui.home.row.details"), List.of(
                 GuiButton.of(GuiItem.of(Material.FILLED_MAP, text("performance.gui.home.worlds-nav"),
@@ -70,7 +78,7 @@ public final class PerformanceHomePage extends AbstractGuiPage {
     }
 
     /** The value in the name - readable without hovering. */
-    private List<GuiButton> tiles(PerformanceSnapshot snapshot) {
+    private List<GuiButton> tiles(PerformanceSnapshot snapshot, Player viewer) {
         OptionalDouble avgTps5m = ctx.samplingService().history().averageTps();
         List<Component> tpsLore = new ArrayList<>();
         tpsLore.add(Component.text(String.format(Locale.ROOT, "1m %.2f · 5m %.2f · 15m %.2f",
@@ -84,7 +92,7 @@ public final class PerformanceHomePage extends AbstractGuiPage {
                 tile(Material.REDSTONE, "performance.gui.home.memory", String.format(Locale.ROOT, "%.0f%%", snapshot.usedMemoryPercent()),
                         List.of(Component.text(formatMegabytes(snapshot.usedMemoryBytes()) + " / " + formatMegabytes(snapshot.maxMemoryBytes()) + " MB",
                                 NamedTextColor.GRAY))),
-                tile(Material.PLAYER_HEAD, "performance.gui.home.players", String.valueOf(snapshot.onlinePlayers()), List.of()),
+                tile(Material.PLAYER_HEAD, "performance.gui.home.players", String.valueOf(Whereabouts.seen(viewer, Bukkit.getOnlinePlayers())), List.of()),
                 tile(Material.GRASS_BLOCK, "performance.gui.home.chunks", String.valueOf(snapshot.loadedChunks()), List.of()),
                 tile(Material.ZOMBIE_HEAD, "performance.gui.home.entities", String.valueOf(snapshot.entityCount()), List.of()),
                 tile(Material.FILLED_MAP, "performance.gui.home.worlds", String.valueOf(snapshot.worldCount()), List.of()),

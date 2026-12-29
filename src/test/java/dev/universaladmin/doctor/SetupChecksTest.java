@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.universaladmin.config.ServerSetting;
 import dev.universaladmin.doctor.ServerFacts.PluginFact;
 import dev.universaladmin.health.HealthResult;
 import dev.universaladmin.health.HealthStatus;
@@ -19,9 +20,13 @@ import org.junit.jupiter.api.Test;
 /** Who can join under whose name, and the other things that are a matter of how the server is set up. */
 class SetupChecksTest {
 
-    private static final ProxySetup ALONE = new ProxySetup(false, false, false);
-    private static final ProxySetup BUNGEE_CORD = new ProxySetup(true, false, false);
-    private static final ProxySetup VELOCITY = new ProxySetup(false, true, true);
+    private static final ProxySetup ALONE = proxy(false, false, false);
+    private static final ProxySetup BUNGEE_CORD = proxy(true, false, false);
+    private static final ProxySetup VELOCITY = proxy(false, true, true);
+
+    private static ProxySetup proxy(boolean bungeeCord, boolean velocity, boolean secret) {
+        return new ProxySetup(bungeeCord, velocity, secret, new ServerSetting("settings.bungeecord", "spigot.yml", null));
+    }
 
     private static ServerFacts offline(String... runningPlugins) {
         return new ServerFacts(false, "", 1, plugins(runningPlugins));
@@ -65,8 +70,8 @@ class SetupChecksTest {
     @Test
     void velocityIsSafeWithItsSecretOnly() {
         assertEquals("OK doctor.login.velocity", login(offline(), VELOCITY));
-        assertEquals("FAIL doctor.login.no-secret", login(offline(), new ProxySetup(false, true, false)));
-        assertEquals("OK doctor.login.velocity", login(offline(), new ProxySetup(true, true, true)), "Velocity is asked first");
+        assertEquals("FAIL doctor.login.no-secret", login(offline(), proxy(false, true, false)));
+        assertEquals("OK doctor.login.velocity", login(offline(), proxy(true, true, true)), "Velocity is asked first");
     }
 
     /** What the proxy does with the accounts is in its own files, on a machine this server cannot look at. */
@@ -83,7 +88,10 @@ class SetupChecksTest {
     void aServerThatChecksItselfLocksOutEverybodyBehindAProxy() {
         assertEquals("FAIL doctor.login.proxy-locked-out", login(online(1), VELOCITY));
         assertEquals("FAIL doctor.login.proxy-locked-out", login(online(1), BUNGEE_CORD));
-        assertEquals("OK doctor.login.ok", login(online(1), new ProxySetup(false, true, false)), "Paper leaves that off");
+        assertEquals(List.of("proxies.velocity.enabled", "config/paper-global.yml"), SetupChecks.login(online(1), VELOCITY).getFirst().arguments());
+        assertEquals(List.of("settings.bungeecord", "spigot.yml"), SetupChecks.login(online(1), BUNGEE_CORD).getFirst().arguments(),
+                "what to switch off is where this server has it");
+        assertEquals("OK doctor.login.ok", login(online(1), proxy(false, true, false)), "Paper leaves that off");
     }
 
     @Test
@@ -104,7 +112,7 @@ class SetupChecksTest {
         assertEquals("OK doctor.login.bungee-local",
                 login(new ServerFacts(false, "127.0.0.1", 1, List.of(new PluginFact("AuthMe", "5.6", true, false))), BUNGEE_CORD));
         assertEquals("OK doctor.login.velocity", login(offline("AuthMe"), VELOCITY));
-        assertEquals("FAIL doctor.login.no-secret", login(offline("AuthMe"), new ProxySetup(false, true, false)));
+        assertEquals("FAIL doctor.login.no-secret", login(offline("AuthMe"), proxy(false, true, false)));
     }
 
     /** The advice alone would take every inventory from a server that has been running for a year. */

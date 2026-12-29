@@ -8,6 +8,7 @@ import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.gui.GuiItem;
+import dev.universaladmin.gui.GuiLore;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
@@ -26,7 +27,6 @@ import dev.universaladmin.modules.moderation.action.UnbanInput;
 import dev.universaladmin.modules.moderation.action.UnfreezeInput;
 import dev.universaladmin.modules.moderation.action.UnmuteInput;
 import dev.universaladmin.permission.PermissionNode;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -79,6 +79,11 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, ModerationPermissions.USE);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("moderation.gui.moderate.title", target.name());
     }
@@ -93,16 +98,13 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
     }
 
     private void renderPunish(GuiView view, Player viewer) {
-        boolean any = false;
-        if (viewer.hasPermission(ModerationPermissions.PUNISH.value())) {
-            view.place(GuiRows.slot(PUNISH_ROW, TEMPLATE_COLUMN), template(ctx, target, () -> open(viewer)), viewer);
-            any = true;
-        }
+        GuiButton template = template(ctx, target, () -> open(viewer));
+        view.place(GuiRows.slot(PUNISH_ROW, TEMPLATE_COLUMN), template, viewer);
+        boolean any = template.isVisibleTo(viewer);
         for (PunishKind kind : PunishKind.values()) {
-            if (kind.allowedBy(viewer).isPresent()) {
-                view.place(GuiRows.slot(PUNISH_ROW, COLUMNS.get(kind)), punish(ctx, viewer, target, kind, () -> open(viewer)), viewer);
-                any = true;
-            }
+            GuiButton button = punish(ctx, viewer, target, kind, () -> open(viewer));
+            view.place(GuiRows.slot(PUNISH_ROW, COLUMNS.get(kind)), button, viewer);
+            any |= button.isVisibleTo(viewer);
         }
         if (any) {
             label(view, PUNISH_ROW, GuiGlass.RED, "moderation.gui.moderate.row.punish");
@@ -112,11 +114,11 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
     /** The button of {@code kind} - here and in the profile's row -, grey while it cannot work. */
     static GuiButton punish(ModerationGuiContext ctx, Player viewer, PlayerRef target, PunishKind kind, Runnable back) {
         GuiButton button = new GuiButton(kind.item(ctx),
-                kind.allowedBy(viewer).orElse(null), click -> PunishForm.open(ctx, click.viewer(), target, kind, back));
-        if (kind == PunishKind.KICK && !ctx.online(viewer, target.id())) {
+                kind.allowedBy(viewer).orElse(kind.permission()), click -> PunishForm.open(ctx, click.viewer(), target, kind, back));
+        if (kind == PunishKind.KICK && !ctx.online(viewer, target)) {
             return button.unavailable(ctx.text("moderation.gui.moderate.not-online"));
         }
-        if (kind == PunishKind.IP_BAN && !ctx.onlineHere(viewer, target.id())) {
+        if (kind == PunishKind.IP_BAN && !ctx.onlineHere(viewer, target)) {
             return button.unavailable(ctx.text("moderation.gui.moderate.not-here"));
         }
         return button.against(kind.actionFor(viewer), ActionTarget.player(target.id(), target.name()));
@@ -164,10 +166,10 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
                     List.of(text("moderation.gui.moderate.nothing-in-force-hint"))));
             return;
         }
-        lift(view, viewer, 1, bans, "unban", ModerationPermissions.UNBAN, ModerationActionIds.UNBAN, () -> askUnban(viewer, bans));
-        lift(view, viewer, 2, mutes, "unmute", ModerationPermissions.UNMUTE, ModerationActionIds.UNMUTE,
+        boolean any = lift(view, viewer, 1, bans, "unban", ModerationPermissions.UNBAN, ModerationActionIds.UNBAN, () -> askUnban(viewer, bans));
+        any |= lift(view, viewer, 2, mutes, "unmute", ModerationPermissions.UNMUTE, ModerationActionIds.UNMUTE,
                 () -> run(viewer, ModerationActionIds.UNMUTE, new UnmuteInput(target.id())));
-        lift(view, viewer, 3, freezes, "unfreeze", ModerationPermissions.UNFREEZE, ModerationActionIds.UNFREEZE,
+        any |= lift(view, viewer, 3, freezes, "unfreeze", ModerationPermissions.UNFREEZE, ModerationActionIds.UNFREEZE,
                 () -> run(viewer, ModerationActionIds.UNFREEZE, new UnfreezeInput(target.id())));
         if (!warnings.isEmpty()) {
             // One warning at a time: which one is chosen in the list, and taken back on its page.
@@ -175,21 +177,26 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
                     List.of(text("moderation.gui.moderate.removewarn-lore"))).amount(warnings.size()), ModerationPermissions.REMOVE_WARN,
                     click -> click.open(PunishmentListPage.warningsForTarget(ctx, target)))
                     .against(ModerationActionIds.REMOVE_WARN, actionTarget()), viewer);
+            any |= viewer.hasPermission(ModerationPermissions.REMOVE_WARN.value());
+        }
+        if (!any) {
+            view.place(GuiRows.slot(LIFT_ROW, 1), GuiItem.glass(GuiGlass.GRAY, text("moderation.gui.moderate.nothing-to-lift"),
+                    GuiLore.wrap(text("moderation.gui.moderate.nothing-to-lift-hint"))));
         }
     }
 
-    /** Lifts all of {@code punishments} at once, so whoever may not undo one of their issuers' decisions may not lift any. */
-    private void lift(GuiView view, Player viewer, int column, List<Punishment> punishments, String key, PermissionNode permission,
+    /**
+     * Lifts all of {@code punishments} at once, so whoever may not undo one of their issuers' decisions may not lift any.
+     *
+     * @return whether there is a button now
+     */
+    private boolean lift(GuiView view, Player viewer, int column, List<Punishment> punishments, String key, PermissionNode permission,
             ActionId action, Runnable onClick) {
         if (punishments.isEmpty()) {
-            return;
+            return false;
         }
-        List<Component> lore = new ArrayList<>();
-        for (Punishment punishment : punishments) {
-            lore.addAll(wrapped("moderation.gui.moderate.lift-lore", PunishmentTexts.name(punishment, messages),
-                    PunishmentTexts.reason(punishment, messages), punishment.actorName()));
-        }
-        GuiButton button = new GuiButton(GuiItem.of(Material.LIME_DYE, text("moderation.gui.moderate." + key), lore), permission, click -> onClick.run())
+        GuiButton button = new GuiButton(GuiItem.of(Material.LIME_DYE, text("moderation.gui.moderate." + key),
+                PunishmentTexts.inForce(punishments, messages)), permission, click -> onClick.run())
                 .against(action, actionTarget());
         for (Punishment punishment : punishments) {
             if (punishment.actorId() != null) {
@@ -197,6 +204,7 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
             }
         }
         view.place(GuiRows.slot(LIFT_ROW, column), button, viewer);
+        return button.isVisibleTo(viewer);
     }
 
     /** The reason and the rest of the time are gone with the ban, so one click is not enough. */
@@ -204,10 +212,7 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
         ConfirmationDialog.Builder question = ConfirmationDialog.ask(text("moderation.gui.moderate.unban-question", target.name()))
                 .icon(Material.LIME_DYE)
                 .confirmLabel(text("moderation.gui.moderate.unban"));
-        for (Punishment ban : bans) {
-            question.line(text("moderation.gui.moderate.lift-lore", PunishmentTexts.name(ban, messages), PunishmentTexts.reason(ban, messages),
-                    ban.actorName()));
-        }
+        PunishmentTexts.inForce(bans, messages).forEach(question::line);
         Question.ask(viewer, framework, messages, ctx.settings(), question,
                 () -> run(viewer, ModerationActionIds.UNBAN, new UnbanInput(target.id())));
     }

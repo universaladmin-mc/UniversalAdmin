@@ -1,5 +1,6 @@
 package dev.universaladmin.gui;
 
+import dev.universaladmin.command.builtin.CorePermissions;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.localization.ComponentMessages;
@@ -14,6 +15,7 @@ import dev.universaladmin.module.ModuleState;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.network.NetworkVisibility;
 import dev.universaladmin.permission.PermissionNode;
+import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.status.MaintenanceStatus;
 import dev.universaladmin.status.Nicks;
 import dev.universaladmin.status.PlayerStatus;
@@ -61,12 +63,11 @@ public final class MainMenuPage extends AbstractGuiPage {
 
     private static final Logger LOGGER = Logger.getLogger(MainMenuPage.class.getName());
     private static final int GROUP_COLUMNS = GuiLayout.COLUMNS - 1;
+    private static final int GROUP_ROWS = 3;
     /** The page and the permissions of built-in modules, by name: the menu does not depend on the modules. */
     private static final GuiPageId MAINTENANCE = GuiPageId.core("server.maintenance");
     private static final PermissionNode MAINTENANCE_PERMISSION = PermissionNode.core("server.maintenance");
     private static final PermissionNode PLAYERS_PERMISSION = PermissionNode.core("players.view");
-    /** Whoever runs the server; giving rights to others is their business. */
-    private static final PermissionNode TEAM_PERMISSION = PermissionNode.core("settings.manage");
 
     private final ModuleRegistry moduleRegistry;
     private final GuiRegistry guiPages;
@@ -74,11 +75,13 @@ public final class MainMenuPage extends AbstractGuiPage {
     private final ServiceRegistry services;
     private final NetworkService network;
     private final FindPlayer findPlayer;
+    private final TaskScheduler scheduler;
     /** One module's button or switch must not take the whole menu away. */
     private final Contributed contributed;
 
     public MainMenuPage(GuiFramework framework, MessageService messages, ModuleRegistry moduleRegistry, GuiRegistry guiPages,
-            StatusToggleRegistry toggles, ServiceRegistry services, NetworkService network, FindPlayer findPlayer) {
+            StatusToggleRegistry toggles, ServiceRegistry services, NetworkService network, FindPlayer findPlayer,
+            TaskScheduler scheduler) {
         super(ID, framework, messages);
         this.moduleRegistry = moduleRegistry;
         this.guiPages = guiPages;
@@ -86,6 +89,7 @@ public final class MainMenuPage extends AbstractGuiPage {
         this.services = services;
         this.network = network;
         this.findPlayer = findPlayer;
+        this.scheduler = scheduler;
         this.contributed = new Contributed(messages, LOGGER);
     }
 
@@ -93,6 +97,11 @@ public final class MainMenuPage extends AbstractGuiPage {
     @Override
     public boolean live() {
         return true;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, CorePermissions.MENU);
     }
 
     @Override
@@ -130,7 +139,7 @@ public final class MainMenuPage extends AbstractGuiPage {
                     text(open == 0 ? "gui.main-menu.status.reports-none" : "gui.main-menu.status.reports", open), lore).glint(open > 0));
         });
         double tps = Math.min(20.0, Bukkit.getTPS()[0]);
-        tile(view, viewer, 12, module("performance"), List.of(text("gui.main-menu.status.tps-hint")), lore -> GuiItem.of(Material.CLOCK,
+        tile(view, viewer, 12, module("performance"), List.of(text("gui.main-menu.status.tps-hint")), lore -> GuiItem.of(Material.COMPARATOR,
                 text(tps >= 18.0 ? "gui.main-menu.status.tps-good" : tps >= 15.0 ? "gui.main-menu.status.tps-slow" : "gui.main-menu.status.tps-bad",
                         String.format(Locale.ROOT, "%.1f", tps)), lore));
         services.get(MaintenanceStatus.class).ifPresent(maintenance -> {
@@ -203,17 +212,16 @@ public final class MainMenuPage extends AbstractGuiPage {
     }
 
     private int renderGroups(GuiView view, Player viewer) {
-        List<Entry> entries = Stream.concat(moduleEntries(viewer), ownEntries(viewer))
-                .filter(entry -> entry.button().isVisibleTo(viewer))
-                .sorted(Comparator.comparingInt(Entry::order).thenComparing(Entry::name))
-                .toList();
+        List<Entry> entries = entries(viewer);
+        MenuGroup[] groups = MenuGroup.values();
+        int[] rows = MoreButtonsPage.rows(Stream.of(groups).mapToInt(group -> of(group, entries).size()).toArray(), GROUP_COLUMNS, GROUP_ROWS);
         int row = 2;
-        for (MenuGroup group : MenuGroup.values()) {
-            List<GuiButton> buttons = entries.stream().filter(entry -> entry.group() == group).map(Entry::button).toList();
+        for (MenuGroup group : groups) {
+            Component label = text("gui.main-menu.group." + group.name().toLowerCase(Locale.ROOT));
+            List<GuiButton> buttons = fit(viewer, label, who -> of(group, entries(who)), rows[group.ordinal()] * GROUP_COLUMNS);
             // A group with more buttons than a row continues in the next one, under the same label.
-            for (int start = 0; start < buttons.size() && row <= 4; start += GROUP_COLUMNS, row++) {
-                view.place(row * GuiLayout.COLUMNS, GuiItem.glass(groupGlass(group),
-                        text("gui.main-menu.group." + group.name().toLowerCase(Locale.ROOT)), List.of()));
+            for (int start = 0; start < buttons.size(); start += GROUP_COLUMNS, row++) {
+                view.place(row * GuiLayout.COLUMNS, GuiItem.glass(groupGlass(group), label, List.of()));
                 for (int i = start; i < Math.min(buttons.size(), start + GROUP_COLUMNS); i++) {
                     view.place(row * GuiLayout.COLUMNS + 1 + (i - start), buttons.get(i), viewer);
                 }
@@ -222,13 +230,29 @@ public final class MainMenuPage extends AbstractGuiPage {
         return entries.size();
     }
 
+    private List<Entry> entries(Player viewer) {
+        return Stream.concat(moduleEntries(viewer), ownEntries(viewer))
+                .filter(entry -> entry.button().isVisibleTo(viewer))
+                .sorted(Comparator.comparingInt(Entry::order).thenComparing(Entry::name))
+                .toList();
+    }
+
+    private static List<GuiButton> of(MenuGroup group, List<Entry> entries) {
+        return entries.stream().filter(entry -> entry.group() == group).map(Entry::button).toList();
+    }
+
+    /** With enough extensions no row is long enough: the last place leads to the rest. */
+    private List<GuiButton> fit(Player viewer, Component label, Function<Player, List<GuiButton>> buttons, int room) {
+        return MoreButtonsPage.fit(framework, messages, scheduler, viewer, new MoreButtonsPage.Row(label, this::mayOpen, buttons), room);
+    }
+
     private Stream<Entry> moduleEntries(Player viewer) {
         return moduleRegistry.withState(ModuleState.ENABLED).stream()
                 .map(Module::descriptor)
                 .filter(descriptor -> descriptor.homePage() != null && guiPages.get(descriptor.homePage()).isPresent())
                 .filter(descriptor -> descriptor.opensFor(viewer))
                 // Whoever gets "Staff & rights" finds the ranks there - one door is enough.
-                .filter(descriptor -> !(descriptor.homePage().equals(TeamHelpPage.RANKS) && viewer.hasPermission(TEAM_PERMISSION.value())))
+                .filter(descriptor -> !(descriptor.homePage().equals(TeamHelpPage.RANKS) && viewer.hasPermission(TeamHelpPage.PERMISSION.value())))
                 .map(descriptor -> {
                     String name = "Main menu button of " + descriptor.id();
                     return new Entry(descriptor.menuGroup(), descriptor.menuOrder(), descriptor.displayName(),
@@ -247,7 +271,7 @@ public final class MainMenuPage extends AbstractGuiPage {
         }
         guiPages.get(TeamHelpPage.ID).ifPresent(page -> own.add(new Entry(MenuGroup.SYSTEM, 92, "Team", new GuiButton(
                 GuiItem.of(Material.GOLDEN_HELMET, text("team.help.button"), List.of(text("team.help.button-hint"), text("gui.hint.open"))),
-                TEAM_PERMISSION, ctx -> ctx.open(page)))));
+                TeamHelpPage.PERMISSION, ctx -> ctx.open(page)))));
         own.add(new Entry(MenuGroup.SYSTEM, 94, "Help", GuiButton.of(GuiItem.of(Material.KNOWLEDGE_BOOK, text("gui.help.button"),
                 wrapped("gui.help.button-hint")), ctx -> {
                     ctx.viewer().closeInventory();
@@ -268,29 +292,31 @@ public final class MainMenuPage extends AbstractGuiPage {
     // --- Row 5: my status -----------------------------------------------------
 
     private void renderToggles(GuiView view, Player viewer) {
-        List<StatusToggle> visible = toggles.toggles().stream()
-                .filter(toggle -> contributed.ask(name(toggle),
-                        () -> toggle.permission() == null || viewer.hasPermission(toggle.permission().value()), () -> false))
-                .toList();
-        if (visible.isEmpty()) {
+        Component label = text("gui.main-menu.my-status");
+        List<GuiButton> buttons = fit(viewer, label, this::switches, GuiLayout.TOOL_RIGHT_3 - GuiLayout.TOOL_LEFT_1);
+        if (buttons.isEmpty()) {
             return;
         }
-        view.place(GuiLayout.TOOL_LEFT_1, GuiItem.glass(GuiGlass.BLACK, text("gui.main-menu.my-status"), List.of()));
-        int slot = GuiLayout.TOOL_LEFT_2;
-        for (StatusToggle toggle : visible) {
-            if (slot > GuiLayout.TOOL_RIGHT_3) {
-                break;
-            }
-            GuiItem item = contributed.ask(name(toggle), () -> toggleItem(toggle, viewer), () -> null);
-            if (item == null) {
-                continue;
-            }
-            view.place(slot++, GuiButton.of(item, contributed.click(name(toggle), ctx -> toggle.toggle(ctx, () -> {
-                if (ctx.viewer().isOnline()) {
-                    this.open(ctx.viewer());
-                }
-            }))), viewer);
+        view.place(GuiLayout.TOOL_LEFT_1, GuiItem.glass(GuiGlass.BLACK, label, List.of()));
+        for (int i = 0; i < buttons.size(); i++) {
+            view.place(GuiLayout.TOOL_LEFT_2 + i, buttons.get(i), viewer);
         }
+    }
+
+    private List<GuiButton> switches(Player viewer) {
+        List<GuiButton> buttons = new ArrayList<>();
+        for (StatusToggle toggle : toggles.toggles()) {
+            GuiItem item = contributed.ask(name(toggle), () -> toggle.permission() == null
+                    || viewer.hasPermission(toggle.permission().value()) ? toggleItem(toggle, viewer) : null, () -> null);
+            if (item != null) {
+                buttons.add(GuiButton.of(item, contributed.click(name(toggle), ctx -> toggle.toggle(ctx, () -> {
+                    if (ctx.viewer().isOnline()) {
+                        this.open(ctx.viewer());
+                    }
+                }))));
+            }
+        }
+        return buttons;
     }
 
     private static String name(StatusToggle toggle) {

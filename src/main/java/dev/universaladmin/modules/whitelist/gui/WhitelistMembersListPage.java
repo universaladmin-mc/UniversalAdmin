@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.whitelist.gui;
 
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
@@ -7,13 +8,13 @@ import dev.universaladmin.gui.GuiLore;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.localization.Dates;
 import dev.universaladmin.modules.whitelist.WhitelistMemberView;
+import dev.universaladmin.modules.whitelist.WhitelistPermissions;
 import dev.universaladmin.modules.whitelist.WhitelistScope;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -36,6 +37,11 @@ public final class WhitelistMembersListPage extends AbstractListGuiPage<Whitelis
         super(ID, ctx.framework(), ctx.messages(), ctx.scheduler());
         this.ctx = ctx;
         this.scope = scope;
+    }
+
+    @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, WhitelistPermissions.VIEW);
     }
 
     @Override
@@ -63,7 +69,7 @@ public final class WhitelistMembersListPage extends AbstractListGuiPage<Whitelis
         lore.add(text("gui.hint.open"));
         Component name = Component.text(member.playerName(), NamedTextColor.GOLD);
         if (member.online()) {
-            return GuiItem.playerHead(Bukkit.getOfflinePlayer(member.playerId()), name, lore);
+            return GuiItem.playerHead(new PlayerRef(member.playerId(), member.playerName()), name, lore);
         }
         return GuiItem.of(Material.SKELETON_SKULL, name, lore);
     }

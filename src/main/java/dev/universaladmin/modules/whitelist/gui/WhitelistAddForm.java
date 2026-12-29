@@ -141,7 +141,7 @@ final class WhitelistAddForm {
         account.ifPresent(players::add);
         players.addAll(matches);
         SelectionDialog.open(viewer, ctx.framework(), ctx.messages(), ctx.scheduler(), text("whitelist.gui.add.select-player"), players,
-                player -> GuiItem.playerHead(Bukkit.getOfflinePlayer(player.id()), Component.text(player.name(), NamedTextColor.GOLD),
+                player -> GuiItem.playerHead(player, Component.text(player.name(), NamedTextColor.GOLD),
                         List.of(text(account.filter(player::equals).isPresent() ? "whitelist.gui.add.never-here" : "whitelist.gui.add.was-here"),
                                 text("gui.hint.choose"))),
                 (selectCtx, player) -> add(viewer, typed, expiresAt, player, () -> caller.open(viewer)));

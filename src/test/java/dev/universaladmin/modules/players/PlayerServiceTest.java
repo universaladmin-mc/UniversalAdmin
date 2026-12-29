@@ -1,6 +1,5 @@
 package dev.universaladmin.modules.players;
 
-import java.util.Collection;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -8,9 +7,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -106,7 +107,7 @@ class PlayerServiceTest {
         try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
             bukkit.when(() -> Bukkit.getPlayer(playerId)).thenReturn(vanished);
 
-            PlayerSnapshot snapshot = service.snapshot(playerId, viewer).join().orElseThrow();
+            PlayerSnapshot snapshot = service.snapshot(new PlayerRef(playerId, "Notch"), viewer).join().orElseThrow();
 
             assertFalse(snapshot.online());
             assertEquals(joined, snapshot.lastSeen());
@@ -128,8 +129,8 @@ class PlayerServiceTest {
         try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
             bukkit.when(() -> Bukkit.getOfflinePlayer(any(UUID.class))).thenReturn(known);
 
-            assertEquals(elsewhere, service.snapshot(regular, null).join().orElseThrow().firstJoin());
-            assertEquals(here, service.snapshot(newcomer, null).join().orElseThrow().firstJoin());
+            assertEquals(elsewhere, service.snapshot(new PlayerRef(regular, "Notch"), null).join().orElseThrow().firstJoin());
+            assertEquals(here, service.snapshot(new PlayerRef(newcomer, "Steve"), null).join().orElseThrow().firstJoin());
         }
     }
 
@@ -144,12 +145,12 @@ class PlayerServiceTest {
         try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
             bukkit.when(() -> Bukkit.getOfflinePlayer(any(UUID.class))).thenReturn(unknownHere);
 
-            PlayerSnapshot snapshot = service.snapshot(playerId, null).join().orElseThrow();
+            PlayerSnapshot snapshot = service.snapshot(new PlayerRef(playerId, "Notch"), null).join().orElseThrow();
 
             assertEquals("Notch", snapshot.name());
             assertEquals(seen, snapshot.lastSeen());
             assertTrue(!snapshot.online());
-            assertTrue(service.snapshot(UUID.randomUUID(), null).join().isEmpty());
+            assertTrue(service.snapshot(new PlayerRef(UUID.randomUUID(), "Nobody"), null).join().isEmpty());
         }
     }
 

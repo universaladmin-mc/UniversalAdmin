@@ -61,7 +61,8 @@ public final class AuditLogModule implements Module {
         AuditService auditService = context.platform().auditService();
         AuditLogGuiContext gui = new AuditLogGuiContext(
                 context.platform().guiFramework(), context.platform().messages(), context.platform().scheduler(), auditService,
-                context.platform().actions(), context.platform().moduleRegistry(), context.platform().services(), detailsPermission);
+                context.platform().actions(), context.platform().moduleRegistry(), context.platform().services(),
+                viewPermission, detailsPermission);
         context.platform().guiPages().register(new AuditLogListPage(gui));
         context.resources().closeable(() -> context.platform().guiPages().unregister(AuditLogListPage.ID));
 

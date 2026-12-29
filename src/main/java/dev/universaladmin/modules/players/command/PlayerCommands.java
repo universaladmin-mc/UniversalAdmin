@@ -125,7 +125,7 @@ public final class PlayerCommands {
                 return;
             }
             Player viewer = invocation.sender() instanceof Player player ? player : null;
-            invocation.withPlayer(0, target -> players.snapshot(target.id(), viewer).whenComplete((snapshot, error) -> {
+            invocation.withPlayer(0, target -> players.snapshot(target, viewer).whenComplete((snapshot, error) -> {
                 if (error != null) {
                     invocation.reply("command.error.internal");
                 } else if (snapshot.isEmpty()) {
@@ -400,7 +400,8 @@ public final class PlayerCommands {
             }
             Player viewer = invocation.player().orElseThrow();
             invocation.onlinePlayer(0).ifPresent(target -> {
-                PlayerRef ref = new PlayerRef(target.getUniqueId(), PlayerNames.real(target));
+                PlayerRef ref = PlayerNames.asTyped(viewer, invocation.args().get(0),
+                        new PlayerRef(target.getUniqueId(), PlayerNames.shownTo(viewer, target)));
                 if (enderChest) {
                     gui.get().openEnderChest(viewer, ref);
                 } else {

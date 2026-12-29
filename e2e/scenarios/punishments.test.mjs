@@ -416,6 +416,37 @@ suite('punishments', ({ server, scenario }) => {
   })
 
   // Last: everybody here plays from the same address.
+  scenario('whoever may only take warnings back sees the warnings of that player and nothing else', async () => {
+    await server.join('OnlyWarned')
+    await server.join('SomebodyElse')
+    await server.command('warn OnlyWarned was rude', t('moderation.result.warn', 'OnlyWarned', 'was rude'))
+    await server.command('warn OnlyWarned rude again', t('moderation.result.warn', 'OnlyWarned', 'rude again'))
+    await server.command('mute OnlyWarned not their business', t('moderation.result.mute', 'OnlyWarned', 'not their business'))
+    await server.command('warn SomebodyElse of somebody else', t('moderation.result.warn', 'SomebodyElse', 'of somebody else'))
+    const helper = await server.join('TakeBackHelper', { permissions: ['menu.open', 'moderation.use', 'moderation.removewarn'] })
+    const { menu } = helper
+    const says = text => menu.texts.some(line => line.includes(text))
+
+    await helper.open('/admin moderate OnlyWarned', t('moderation.gui.moderate.title', 'OnlyWarned'))
+    await menu.open(t('moderation.gui.moderate.removewarn', 2), t('moderation.gui.list.title.warnings'))
+    await until(() => says('was rude') && says('rude again'), { message: () => `the warnings. ${menu}` })
+    assert.ok(!says('not their business') && !says('of somebody else'), String(menu))
+    // Nothing on the page makes it a list of something else.
+    for (const name of ['filter.open', 'filter.clear', 'search', 'only-in-force']) {
+      assert.ok(!menu.item(t(`moderation.gui.list.${name}`)), `${name} is there. ${menu}`)
+    }
+    const rude = menu.items.find(item => item.lore.some(line => line.includes('was rude')))
+    await menu.clickSlot(rude.slot)
+    await menu.shown(t('moderation.gui.detail.title', 'OnlyWarned'))
+    assert.ok(!menu.names.some(name => appearsIn(t('moderation.gui.detail.all', 'OnlyWarned'), name)), String(menu))
+    const since = helper.now()
+    await menu.click(t('moderation.gui.detail.remove-warn'))
+    const question = helper.form
+    if (question) question.submit()
+    await helper.sees(t('moderation.result.removewarn', 'OnlyWarned', ANY), { since })
+    await server.command('unmute OnlyWarned', t('moderation.result.unmute', 'OnlyWarned', 1))
+  })
+
   scenario('an IP ban disconnects and refuses every account from that address, but not who issued it', async () => {
     // Everybody here plays from the same address.
     const mod = await server.join('IpMod', { op: true })

@@ -77,7 +77,7 @@ for clearing up. Every button has the number of what would go in its name:
 |---|---|---|
 | Items on the ground | all dropped items | items with a name, and those a shop plugin shows |
 | Monsters | everything that spawns again by itself | bosses, zombie villagers, monsters with a name or in a boat or minecart, those that guard a structure (elder guardians, shulkers, piglin brutes, evokers, vindicators) |
-| Animals | animals, fish and bats - **the cows and chickens of your players' farms, too** | named, tamed and leashed ones, horses with a saddle or a chest |
+| Animals | animals, fish and bats - **the cows and chickens of your players' farms, too** | tame and leashed ones, and whatever has a name, a saddle, a harness, armor or a chest |
 | Empty minecarts | plain minecarts nobody sits in | those with a villager in them, with a chest or a hopper |
 | All of it | the four above | villagers, golems, boats, armor stands and everything above |
 
@@ -137,10 +137,10 @@ default, filter + live preview + confirmation + audit every time:
   stripped from the requested type set before anything runs - a caller
   cannot opt back into removing a protected type by asking for it directly.
 - **What plainly belongs to somebody is always skipped**, regardless of
-  type: named, tamed and leashed entities, whatever a player rides, chest
-  boats, chest and hopper minecarts, donkeys and horses with something in
-  their inventory (also a mineshaft's chest nobody has opened yet),
-  minecarts and boats with anybody in them, and NPCs of other plugins
+  type: named, tamed and leashed entities, whatever a player rides or has put
+  a saddle, a harness, armor or a chest on, chest boats, chest and hopper
+  minecarts with something in them (also a mineshaft's chest nobody has
+  opened yet), minecarts and boats with anybody in them, and NPCs of other plugins
   (metadata key `NPC`, as Citizens sets it). So is what was meant to stay: a
   monster in a boat or minecart, as iron farms need them, a zombie villager
   being cured, and an item nobody can pick up, as shop plugins show them. A

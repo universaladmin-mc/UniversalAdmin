@@ -1,17 +1,17 @@
 package dev.universaladmin.modules.backups.gui;
 
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiActions;
-import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiPage;
 import dev.universaladmin.modules.backups.BackupCause;
 import dev.universaladmin.modules.backups.BackupService;
 import dev.universaladmin.modules.backups.BackupSummary;
 import dev.universaladmin.modules.backups.BackupsSettings;
-import dev.universaladmin.modules.backups.HiddenPlayers;
 import dev.universaladmin.modules.backups.RestoreScope;
 import dev.universaladmin.modules.backups.action.BackupActionIds;
 import dev.universaladmin.modules.backups.action.RestoreBackupAction;
+import dev.universaladmin.player.Whereabouts;
 import dev.universaladmin.settings.CoreSettings;
 import java.util.ArrayList;
 import java.util.List;
@@ -65,10 +65,12 @@ final class RestoreDialog {
             body.add(ctx.texts().text("backups.gui.restore.no-undo"));
         }
         body.addAll(warnings);
-        ConfirmationDialog.open(viewer, ctx.framework(), ctx.messages(),
-                ctx.texts().text("backups.gui.restore.title", summary.playerName(), String.valueOf(summary.id())), body,
-                warnings.isEmpty() ? ConfirmationDialog.DangerLevel.WARNING : ConfirmationDialog.DangerLevel.DANGEROUS,
-                confirmed -> restore(confirmed.viewer(), scope, onThisServer), GuiClickContext::back);
+        ConfirmationDialog.Builder question = ConfirmationDialog
+                .ask(ctx.texts().text("backups.gui.restore.title", summary.playerName(), String.valueOf(summary.id())))
+                .danger(warnings.isEmpty() ? ConfirmationDialog.DangerLevel.WARNING : ConfirmationDialog.DangerLevel.DANGEROUS)
+                .confirmLabel(ctx.texts().text("backups.gui.restore.confirm"));
+        body.forEach(question::line);
+        question.open(viewer, ctx.framework(), ctx.messages(), confirmed -> restore(confirmed.viewer(), scope, onThisServer));
     }
 
     /** At once, at the next join, or on the server it belongs to. */
@@ -77,7 +79,7 @@ final class RestoreDialog {
         if (!onThisServer && !ctx.restores().here(summary.place().server())) {
             return ctx.texts().text("backups.gui.restore.when-server", summary.place().server());
         }
-        return ctx.texts().text(HiddenPlayers.visible(viewer, summary.playerId()).isPresent()
+        return ctx.texts().text(Whereabouts.here(viewer, new PlayerRef(summary.playerId(), summary.playerName())).isPresent()
                 ? "backups.gui.restore.when-now" : "backups.gui.restore.when-join");
     }
 
@@ -87,7 +89,7 @@ final class RestoreDialog {
         if (place.world() == null || !ctx.restores().here(place.server())) {
             return Optional.empty();
         }
-        return HiddenPlayers.visible(viewer, backup.summary().playerId())
+        return Whereabouts.here(viewer, new PlayerRef(backup.summary().playerId(), backup.summary().playerName()))
                 .map(player -> player.getWorld().getName())
                 .filter(now -> !withoutDimension(now).equals(withoutDimension(place.world())))
                 .map(now -> ctx.texts().text("backups.gui.restore.other-world", place.world(), now));

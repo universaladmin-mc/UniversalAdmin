@@ -9,8 +9,11 @@ import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLore;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiSwitch;
+import dev.universaladmin.gui.Meanwhile;
 import dev.universaladmin.gui.Question;
 import dev.universaladmin.gui.SelectionDialog;
+import dev.universaladmin.localization.LocaleScope;
+import dev.universaladmin.modules.settings.SettingsPermissions;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SetSettingAction;
 import dev.universaladmin.settings.SettingChange;
@@ -37,11 +40,15 @@ import org.bukkit.entity.Player;
  * {@code config.yml} (comments kept) and audited. Sensitive settings are
  * shown masked and can only be changed in the file.
  */
-final class SettingsSectionPage extends AbstractListGuiPage<SettingDefinition<?>> {
+final class SettingsSectionPage extends AbstractListGuiPage<SettingsSectionPage.Shown> {
 
     private static final GuiPageId ID = GuiPageId.core("settings.section");
     /** Longer values are in the lines below: a name is one line that does not wrap. */
     private static final int VALUE_IN_NAME = 24;
+
+    /** @param value what the page says it is - somebody else may have changed it by the time of a click */
+    record Shown(SettingDefinition<?> definition, String value) {
+    }
 
     private final SettingsGuiContext ctx;
     /** {@code null} for the section of an extension. */
@@ -65,21 +72,28 @@ final class SettingsSectionPage extends AbstractListGuiPage<SettingDefinition<?>
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, SettingsPermissions.MANAGE);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return topic == null ? text("settings.gui.section.title", ctx.nameOf(section)) : text("settings.topic." + topic.id() + ".name");
     }
 
     @Override
-    protected CompletableFuture<List<SettingDefinition<?>>> loadItems(Player viewer) {
-        return CompletableFuture.completedFuture(topic == null
+    protected CompletableFuture<List<Shown>> loadItems(Player viewer) {
+        List<SettingDefinition<?>> settings = topic == null
                 ? SettingsTopic.others(ctx.offered()).getOrDefault(section, List.of())
-                : SettingsTopic.sorted(ctx.offered()).getOrDefault(topic, List.of()));
+                : SettingsTopic.sorted(ctx.offered()).getOrDefault(topic, List.of());
+        return CompletableFuture.completedFuture(settings.stream().map(setting -> new Shown(setting, chosen(setting))).toList());
     }
 
     @Override
-    protected GuiItem render(SettingDefinition<?> definition) {
+    protected GuiItem render(Shown shown) {
+        SettingDefinition<?> definition = shown.definition();
         String path = definition.key().configPath();
-        String chosen = chosen(definition);
+        String chosen = shown.value();
         String value = SettingTexts.value(messages, path, chosen);
         List<Component> lore = new ArrayList<>(GuiLore.wrap(
                 Component.text(SettingTexts.description(messages, definition), NamedTextColor.GRAY)));
@@ -117,33 +131,34 @@ final class SettingsSectionPage extends AbstractListGuiPage<SettingDefinition<?>
     }
 
     @Override
-    protected void onSelect(GuiClickContext context, SettingDefinition<?> definition) {
+    protected void onSelect(GuiClickContext context, Shown shown) {
+        SettingDefinition<?> definition = shown.definition();
+        String chosen = shown.value();
         if (definition.sensitive() || fixed(definition)) {
             return;
         }
         Player viewer = context.viewer();
         String path = definition.key().configPath();
         if (context.clickType() == GuiClickType.RIGHT || context.clickType() == GuiClickType.SHIFT_RIGHT) {
-            if (!Objects.equals(chosen(definition), formatDefault(definition))) {
-                change(viewer, definition, formatDefault(definition), () -> askForReset(viewer, definition));
+            if (!Objects.equals(chosen, formatDefault(definition))) {
+                change(viewer, shown, formatDefault(definition), () -> askForReset(viewer, shown));
             }
             return;
         }
         if (isBoolean(definition)) {
-            change(viewer, definition, String.valueOf(!Boolean.parseBoolean(chosen(definition))));
+            change(viewer, shown, String.valueOf(!Boolean.parseBoolean(chosen)));
             return;
         }
         List<String> options = isLanguage(definition) ? languages() : definition.type().suggestions();
         if (options.isEmpty()) {
-            new SettingForm(ctx, definition, chosen(definition), () -> this.open(viewer)).open(viewer, typed -> change(viewer, definition, typed));
+            new SettingForm(ctx, definition, chosen, () -> this.open(viewer)).open(viewer, typed -> change(viewer, shown, typed));
             return;
         }
-        String chosen = chosen(definition);
         SelectionDialog.open(viewer, framework, messages, ctx.scheduler(), text("settings.gui.choose.title", SettingTexts.name(messages, path)), options,
                 option -> GuiItem.of(option.equals(chosen) ? Material.LIME_DYE : Material.GRAY_DYE,
                         text("settings.gui.choose.option", SettingTexts.value(messages, path, option)),
                         option.equals(formatDefault(definition)) ? List.of(text("settings.gui.choose.default")) : List.of()).glint(option.equals(chosen)),
-                (selectCtx, option) -> change(viewer, definition, option));
+                (selectCtx, option) -> change(viewer, shown, option));
     }
 
     /** What config.yml says - for a setting that needs a restart not the value in use, if it was changed since. */
@@ -158,8 +173,8 @@ final class SettingsSectionPage extends AbstractListGuiPage<SettingDefinition<?>
         return messages.availableLocales().stream().sorted().toList();
     }
 
-    private void change(Player viewer, SettingDefinition<?> definition, String value) {
-        change(viewer, definition, value, () -> apply(viewer, definition, value));
+    private void change(Player viewer, Shown shown, String value) {
+        change(viewer, shown, value, () -> apply(viewer, shown, value));
     }
 
     /**
@@ -168,7 +183,11 @@ final class SettingsSectionPage extends AbstractListGuiPage<SettingDefinition<?>
      * @param value          {@code null} for the default
      * @param withoutWarning what happens if there is nothing to warn about
      */
-    private void change(Player viewer, SettingDefinition<?> definition, String value, Runnable withoutWarning) {
+    private void change(Player viewer, Shown shown, String value, Runnable withoutWarning) {
+        if (changedMeanwhile(viewer, shown)) {
+            return;
+        }
+        SettingDefinition<?> definition = shown.definition();
         String path = definition.key().configPath();
         String next = value == null ? formatDefault(definition) : value;
         Optional<String> warning = next.equals(ctx.settings().display(definition))
@@ -189,21 +208,39 @@ final class SettingsSectionPage extends AbstractListGuiPage<SettingDefinition<?>
         }
         Question.ask(viewer, framework, messages, ctx.settings(), question
                 .confirmLabel(text(off ? "settings.gui.warning.confirm-off" : "settings.gui.warning.confirm")),
-                () -> apply(viewer, definition, value));
+                () -> apply(viewer, shown, value));
     }
 
-    private void askForReset(Player viewer, SettingDefinition<?> definition) {
+    /** Then nothing is changed: what the click was about is no longer there. */
+    private boolean changedMeanwhile(Player viewer, Shown shown) {
+        String now = chosen(shown.definition());
+        if (now.equals(shown.value())) {
+            return false;
+        }
+        String path = shown.definition().key().configPath();
+        LocaleScope.run(messages.localeOf(viewer), () ->
+                Meanwhile.changed(viewer, messages, SettingTexts.name(messages, path), SettingTexts.value(messages, path, now)));
+        this.open(viewer);
+        return true;
+    }
+
+    private void askForReset(Player viewer, Shown shown) {
+        SettingDefinition<?> definition = shown.definition();
         String path = definition.key().configPath();
         Question.ask(viewer, framework, messages, ctx.settings(), ConfirmationDialog.ask(text("settings.gui.reset.title"))
                         .danger(ConfirmationDialog.DangerLevel.WARNING)
+                        .confirmLabel(text("settings.gui.reset.confirm"))
                         .line(text("settings.gui.reset.body", SettingTexts.name(messages, path),
                                 SettingTexts.value(messages, path, formatDefault(definition)))),
-                () -> apply(viewer, definition, null));
+                () -> apply(viewer, shown, null));
     }
 
-    private void apply(Player viewer, SettingDefinition<?> definition, String value) {
+    private void apply(Player viewer, Shown shown, String value) {
+        if (changedMeanwhile(viewer, shown)) {
+            return;
+        }
         GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, viewer,
-                SetSettingAction.ID, new SetSettingAction.Input(definition.key().configPath(), value), null, () -> this.open(viewer));
+                SetSettingAction.ID, new SetSettingAction.Input(shown.definition().key().configPath(), value), null, () -> this.open(viewer));
     }
 
     /** Switched off, this menu would be gone, and with it the way back: only config.yml can do that, as the description says. */

@@ -129,6 +129,13 @@ There is a doctor in the house, and every menu says what it does.
   option `database.trust-server-key`. The same goes for the proxy plugins, and
   the import from LiteBans and AdvancedBan has its own message. See
   [MySQL 8 without SSL](docs/user/database.md#mysql-8-without-ssl).
+- Paper 26.4 behind BungeeCord: UniversalAdmin took the server for one without a
+  proxy and moved nobody any more - no `/admin send`, `tp` or `tphere` to another
+  server. That Paper version moves the settings of `spigot.yml` into
+  `config/paper-global.yml`, where nobody looked. Servers behind Velocity were
+  not affected.
+- Paper 26.4: a restart script with a name of its own was not found, for the same
+  reason, so the menu and the schedule said that a restart only stops the server.
 - A database outage is one warning with the reason and one line when it is
   over, instead of a stack trace from every module.
 - MySQL/MariaDB: during an outage a command says after about 10 seconds that it
@@ -145,6 +152,11 @@ There is a doctor in the house, and every menu says what it does.
   could fall to their death when they came back.
 - Vanished players are no longer counted or named in the server list, not even
   in the seconds after they leave.
+- The Server, Performance and Worlds pages and their commands counted vanished
+  staff for everybody, and so did the answers to an announcement and to clearing
+  the chat. Whoever may not see them gets the number without them.
+- A staff member without `universaladmin.nick.see` who opened a player by the
+  real name could see in the menu that this player is online under a nick.
 - The text for network maintenance stays when MiniMOTD runs on the Velocity or
   BungeeCord proxy.
 - Player heads in menus and in staff mode no longer ask Mojang for a skin with
@@ -158,7 +170,19 @@ There is a doctor in the house, and every menu says what it does.
   titles can be read on the chest.
 - Forms had two **Cancel** buttons.
 - Removing a kind of entity keeps minecarts and boats with anybody in them, for
-  example a villager, not only those with a monster.
+  example a villager, not only those with a monster. It also keeps whatever
+  wears a saddle or a harness, such as pigs, striders and happy ghasts.
+- With many extensions the last buttons of the main menu, Settings among them,
+  were missing. Every group has its row now, and the rest is behind "More".
+- A page on which somebody may do nothing was empty from top to bottom. It says
+  so now.
+- Whoever lost a permission could go on with the page or the inventory they had
+  open. It closes now, and says why.
+- Two staff on the same page: a click on "off" switched a setting, a game rule or
+  a player's flying on again if somebody else had been faster. Now nothing
+  happens, and the page shows how it is.
+- Two staff who edited the list of players allowed during maintenance at the
+  same time: the later save dropped the names of the earlier one.
 - The punishment list showed the address of imported IP bans to staff without
   `universaladmin.players.ip`.
 
@@ -176,7 +200,8 @@ There is a doctor in the house, and every menu says what it does.
   (grey, with the reason), `GuiSwitch` (on and off), `ConfirmationDialog.ask`,
   `AbstractGuiPage#nothingHere` and `AbstractListGuiPage#emptyItem`,
   `GuiRows#label`, `GuiLore`, `PlayerMenuEntry#detailedIcon` for a number that is
-  looked up, and `ModuleDescriptor.Builder#menuForAnyOf`. The rules behind it
+  looked up, `GuiClickContext#canGoBack`, a `GuiItem#playerHead` for a
+  `PlayerRef`, and `ModuleDescriptor.Builder#menuForAnyOf`. The rules behind it
   are in
   [ADR 0037](docs/architecture/decisions/0037-menus-that-answer.md).
 - `SettingsService#waitingForRestart`: the settings that were changed but only

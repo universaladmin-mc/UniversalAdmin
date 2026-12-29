@@ -52,6 +52,8 @@ class RealLangFilesTest {
     // like that.
     private static final Pattern KEY_LOOKUP_CALL = Pattern.compile(
             "(?:MessageKey\\.of|HealthResult\\.(?:ok|warn|fail)|(?<![.\\w])text|\\.reply|\\.line)\\(([^)]*)\\)");
+    /** {@code {0}} or {@code {0,choice,...}}. */
+    private static final Pattern PARAMETER = Pattern.compile("\\{\\d+[,}]");
     private static final Pattern KEY_SHAPED_LITERAL = Pattern.compile("\"([a-z][a-z0-9_-]*(?:\\.[a-z0-9_-]+)+)\"");
 
     @Test
@@ -112,19 +114,34 @@ class RealLangFilesTest {
         // MessageFormat treats a single ' as the start of a quoted section,
         // so "don't {0}" silently swallows the parameter. Templates without
         // parameters are returned verbatim and may use plain apostrophes.
-        Pattern parameter = Pattern.compile("\\{\\d+}");
         Pattern singleApostrophe = Pattern.compile("(?<!')'(?!')");
         Set<String> offenders = new LinkedHashSet<>();
         for (String fileName : List.of("en_US.yml", "de_DE.yml")) {
             YamlConfiguration config = loadRealLangFile(fileName);
             for (String key : config.getKeys(true)) {
                 String value = config.getString(key);
-                if (config.isString(key) && parameter.matcher(value).find() && singleApostrophe.matcher(value).find()) {
+                if (config.isString(key) && PARAMETER.matcher(value).find() && singleApostrophe.matcher(value).find()) {
                     offenders.add(fileName + ": " + key);
                 }
             }
         }
         assertTrue(offenders.isEmpty(), () -> "Templates with {n} parameters must write apostrophes as '': " + offenders);
+    }
+
+    /** The other way round: without a parameter nothing makes one apostrophe of two, and both are on the screen. */
+    @Test
+    void templatesWithoutParametersDoNotDoubleTheirApostrophes() throws IOException {
+        Set<String> offenders = new LinkedHashSet<>();
+        for (String fileName : List.of("en_US.yml", "de_DE.yml")) {
+            YamlConfiguration config = loadRealLangFile(fileName);
+            for (String key : config.getKeys(true)) {
+                String value = config.getString(key);
+                if (config.isString(key) && !PARAMETER.matcher(value).find() && value.contains("''")) {
+                    offenders.add(fileName + ": " + key);
+                }
+            }
+        }
+        assertTrue(offenders.isEmpty(), () -> "Templates without {n} parameters show '' as it is: " + offenders);
     }
 
     /** In the main menu a row says what is in it: "Server" beside a button "Server" says it twice. */

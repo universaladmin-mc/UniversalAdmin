@@ -29,6 +29,11 @@ final class NewTaskPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, SchedulePermissions.MANAGE);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("schedule.gui.new-title");
     }
@@ -56,6 +61,6 @@ final class NewTaskPage extends AbstractGuiPage {
         GuiRows.place(context.view(), viewer, 1, 0, GuiGlass.LIGHT_BLUE, label, more);
         GuiRows.place(context.view(), viewer, 2, 0, GuiGlass.LIME, text("schedule.gui.row-suggestions"), Suggestion.buttons(gui, viewer));
         context.view().place(GuiLayout.TOOL_LEFT_1, GuiButton.of(
-                GuiItem.of(Material.CLOCK, text("schedule.gui.all-tasks")), ctx -> gui.openHome(ctx.viewer())), viewer);
+                GuiItem.of(Material.DAYLIGHT_DETECTOR, text("schedule.gui.all-tasks")), ctx -> gui.openHome(ctx.viewer())), viewer);
     }
 }

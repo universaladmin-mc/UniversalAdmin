@@ -56,6 +56,11 @@ public final class NetworkPlayerPage extends AbstractGuiPage {
     }
 
     @Override
+    protected boolean mayOpen(Player viewer) {
+        return hasOneOf(viewer, NetworkPermissions.VIEW);
+    }
+
+    @Override
     protected Component title(Player viewer) {
         return text("network.gui.player.title", player.name());
     }
@@ -86,7 +91,7 @@ public final class NetworkPlayerPage extends AbstractGuiPage {
                 List.of(text("network.gui.player.bring-lore", ctx.network().serverName()))),
                 NetworkPermissions.SEND, click -> move(click, NetworkActions.BRING, player.name())).against(NetworkActions.BRING, target());
         view.place(GuiLayout.contentSlot(21), here ? bring.unavailable(text("network.gui.player.bring-here")) : bring, viewer);
-        view.place(GuiLayout.contentSlot(22), new GuiButton(GuiItem.of(Material.COMPASS, text("network.gui.player.send"),
+        view.place(GuiLayout.contentSlot(22), new GuiButton(GuiItem.of(Material.OAK_BOAT, text("network.gui.player.send"),
                 List.of(text("network.gui.player.send-lore"))), NetworkPermissions.SEND,
                 click -> chooseServer(ctx, click.viewer(), player)).against(NetworkActions.SEND, target()), viewer);
         Optional<PlayerTools> profiles = ctx.services().get(PlayerTools.class);

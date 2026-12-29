@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +17,7 @@ import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.scheduler.ImmediateScheduler;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -75,7 +77,7 @@ class UndoableClickTest {
     void theWayBackIsTheSameActionWithTheOldValue() {
         answers(ActionResult.success("neu", MessageKey.of("command.done")));
 
-        click.undo(viewer, ID, "alt");
+        click.undo(viewer, ID, "alt", Optional::empty);
 
         verify(actions).execute(eq(ID), any(), eq("alt"));
     }
@@ -88,10 +90,19 @@ class UndoableClickTest {
 
         click.<String, Integer, String>run(viewer, ID, "neu", off, result -> 7, drawnAgain::incrementAndGet);
         verify(actions).execute(eq(ID), any(), eq("neu"));
-        click.undo(viewer, off, 7);
+        click.undo(viewer, off, 7, Optional::empty);
 
         verify(actions).execute(eq(off), any(), eq(7));
         assertEquals(1, drawnAgain.get());
+    }
+
+    /** Two in one menu: taking back one's own change overwrote what the other one had chosen since. */
+    @Test
+    void whatSomebodyElseChangedSinceStays() {
+        click.undo(viewer, ID, "alt", () -> Optional.of(new UndoableClick.Other("Inventar behalten", MessageKey.of("gui.on"))));
+
+        verify(actions, never()).execute(any(), any(), any());
+        assertTrue(said().contains("Inventar behalten ist jetzt an"), said());
     }
 
     private void answers(ActionResult<String> result) {
@@ -99,7 +110,11 @@ class UndoableClickTest {
     }
 
     private String run(String previous) {
-        click.<String, String>run(viewer, ID, "neu", result -> previous, drawnAgain::incrementAndGet);
+        click.<String, String>run(viewer, ID, "neu", result -> previous, change -> Optional.empty(), drawnAgain::incrementAndGet);
+        return said();
+    }
+
+    private String said() {
         ArgumentCaptor<Component> sent = ArgumentCaptor.forClass(Component.class);
         verify(viewer).sendMessage(sent.capture());
         return PlainTextComponentSerializer.plainText().serialize(sent.getValue());

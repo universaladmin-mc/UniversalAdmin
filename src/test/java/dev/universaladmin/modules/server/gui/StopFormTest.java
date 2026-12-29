@@ -32,7 +32,7 @@ class StopFormTest {
     /** Better read before than after the click: without the script Paper only stops the server. */
     @Test
     void theRestartFormSaysThatThereIsNoScript(@TempDir Path folder) throws IOException {
-        assertTrue(read(folder, false).contains("there is no restart script (./start.sh"), read(folder, false));
+        assertTrue(read(folder, false).contains("there is no restart script (./start.sh, see spigot.yml)"), read(folder, false));
         assertFalse(read(folder, true).contains("restart script"), read(folder, true));
 
         Files.createFile(folder.resolve("start.sh"));

@@ -59,7 +59,7 @@ public final class WatchUnseenEntry implements PlayerMenuEntry {
     @Override
     public GuiButton button(Player viewer, PlayerRef target) {
         GuiButton button = PlayerMenuEntry.super.button(viewer, target);
-        return ctx.onlineHere(viewer, target.id()) ? button : button.unavailable(ctx.text("moderation.gui.moderate.not-here"));
+        return ctx.onlineHere(viewer, target) ? button : button.unavailable(ctx.text("moderation.gui.moderate.not-here"));
     }
 
     @Override

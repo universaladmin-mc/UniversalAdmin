@@ -3,11 +3,11 @@ package dev.universaladmin.modules.auditlog.gui;
 import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.audit.AuditEvent;
 import dev.universaladmin.audit.StaffCommandListener;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.GuiItem;
 import java.util.List;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 
 /** What an entry looks like in the list: the head of the player it was done to, otherwise something for what it was about. */
@@ -20,7 +20,7 @@ final class AuditIcons {
         ActionTarget target = event.target();
         UUID player = target == null ? null : target.playerId();
         return player != null
-                ? GuiItem.playerHead(Bukkit.getOfflinePlayer(player), name, lore)
+                ? GuiItem.playerHead(new PlayerRef(player, target.displayName() == null ? "" : target.displayName()), name, lore)
                 : GuiItem.of(material(event), name, lore);
     }
 
@@ -55,6 +55,7 @@ final class AuditIcons {
             case "worlds" -> Material.GRASS_BLOCK;
             case "whitelist" -> Material.FILLED_MAP;
             case "performance" -> Material.CLOCK;
+            case "schedule" -> Material.DAYLIGHT_DETECTOR;
             case "network" -> Material.ENDER_EYE;
             case "settings" -> Material.COMPARATOR;
             case StaffCommandListener.MODULE -> Material.COMMAND_BLOCK;

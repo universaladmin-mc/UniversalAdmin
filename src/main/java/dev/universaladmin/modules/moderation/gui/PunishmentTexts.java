@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.moderation.gui;
 
+import dev.universaladmin.gui.AndMore;
 import dev.universaladmin.gui.GuiLore;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.Dates;
@@ -12,6 +13,9 @@ import dev.universaladmin.modules.moderation.PunishmentState;
 import dev.universaladmin.modules.moderation.PunishmentType;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -19,6 +23,9 @@ import org.bukkit.Material;
 
 /** How a punishment reads in the menus - the same on every page that shows one. */
 final class PunishmentTexts {
+
+    /** Somebody may have fifty warnings; the list of punishments has them all. */
+    private static final int IN_FORCE_SHOWN = 5;
 
     private PunishmentTexts() {
     }
@@ -53,6 +60,20 @@ final class PunishmentTexts {
     static String reason(Punishment punishment, MessageService messages) {
         return punishment.reason() == null || punishment.reason().isBlank()
                 ? messages.get(MessageKey.of("common.none")) : punishment.reason();
+    }
+
+    /**
+     * What is in force, for the tooltip of one icon: what holds the player
+     * back first, then the warnings, the newest of each at the top.
+     */
+    static List<Component> inForce(Collection<Punishment> punishments, MessageService messages) {
+        List<Component> lines = new ArrayList<>();
+        punishments.stream().sorted(Comparator.comparing((Punishment punishment) -> punishment.type() == PunishmentType.WARN)
+                        .thenComparing(Punishment::createdAt, Comparator.reverseOrder()))
+                .limit(IN_FORCE_SHOWN).forEach(punishment -> lines.addAll(GuiLore.wrap(text(messages, "moderation.gui.moderate.lift-lore",
+                        name(punishment, messages), reason(punishment, messages), punishment.actorName()))));
+        lines.addAll(AndMore.line(messages, punishments.size(), IN_FORCE_SHOWN));
+        return lines;
     }
 
     /** What became of it, e.g. "In force, 2 days 6 hours left" or "Lifted by Mia, 24.12.2026 18:30"; empty for a kick. */
