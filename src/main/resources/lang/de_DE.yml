@@ -1292,6 +1292,7 @@ command:
     not-found: "<red>Nicht gefunden: {0}"
     disabled: "<red>Diese Funktion ist gerade deaktiviert."
     invalid: "<red>{0}"
+    self-target: "<red>Das kannst du nicht bei dir selbst tun."
     internal: "<red>Da ist etwas schiefgelaufen - Details stehen im Server-Log."
     player-not-found: "<red>Ein Spieler namens <white>{0}</white> war noch nie auf diesem Server."
     player-not-online: "<red><white>{0}</white> ist nicht online."

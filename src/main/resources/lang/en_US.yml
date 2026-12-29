@@ -1295,6 +1295,7 @@ command:
     not-found: "<red>Not found: {0}"
     disabled: "<red>This feature is currently disabled."
     invalid: "<red>{0}"
+    self-target: "<red>You cannot do that to yourself."
     internal: "<red>Something went wrong - the details are in the server log."
     player-not-found: "<red>No player named <white>{0}</white> has played on this server."
     player-not-online: "<red><white>{0}</white> is not online."
