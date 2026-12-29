@@ -146,6 +146,7 @@ nav:
           - architecture/decisions/0035-guards-in-the-action-pipeline.md
           - architecture/decisions/0036-staff-ranks.md
           - architecture/decisions/0039-doctor.md
+          - architecture/decisions/0040-punishment-numbers-and-notes.md
           - architecture/decisions/0041-staff-alerts.md
           - architecture/decisions/0042-utf8mb4-tables.md
   - Releases:

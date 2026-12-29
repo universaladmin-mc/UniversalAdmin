@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite'
+import { join } from 'node:path'
 import { ANY, assert, sleep, suite, t, until } from '../lib/harness.mjs'
 
 suite('punishments', ({ server, scenario }) => {
@@ -128,6 +130,110 @@ suite('punishments', ({ server, scenario }) => {
     await mod.run('/unban BanGuest', t('moderation.action.not-banned'))
   })
 
+  scenario('the number on the ban screen leads staff to the punishment and to the notes on it', async () => {
+    const mod = await server.join('NumberMod', { op: true })
+    const helper = await server.join('NumberHelper', { permissions: ['menu.open', 'moderation.view'] })
+    const guest = await server.join('NumberGuest')
+    const since = mod.now()
+    await server.command('ban NumberGuest flying', t('moderation.result.ban', 'NumberGuest', 'flying'))
+    const screen = await guest.kicked()
+    const number = /#(\d+)/.exec(screen)?.[1]
+    assert.ok(number, screen)
+    await mod.sees(t('moderation.number', number), { since })
+    assert.ok((await server.tryJoin('NumberGuest')).refused.includes(`#${number}`), 'the number at the login')
+
+    await mod.run(`/admin punishment ${number} note seen on https://example.com/clip`, t('moderation.punishment.note-added', number))
+    await mod.run(`/admin punishment ${number}`, 'https://example.com/clip')
+    const shown = helper.now()
+    await helper.run(`/admin punishment ${number}`, t('moderation.punishment.reason', 'flying'))
+    await sleep(500)
+    assert.ok(!helper.saw('example.com', shown), 'a note without the permission for notes')
+    await helper.run(`/admin punishment ${number} note me too`, t('error.no-permission'))
+
+    await mod.run(`/admin punishment ${number} lift`, t('moderation.result.unban', 'NumberGuest', 1))
+    await mod.run(`/admin punishment ${number} lift`, t('moderation.punishment.nothing-to-lift', number))
+    await server.join('NumberGuest')
+  })
+
+  scenario('lifting one ban by its number leaves the other one in force and names it', async () => {
+    const mod = await server.join('LiftMod', { op: true })
+    const helper = await server.join('LiftHelper', { op: true })
+    const guest = await server.join('LiftGuest')
+    await server.command('ban LiftGuest cheating', t('moderation.result.ban', 'LiftGuest', 'cheating'))
+    const cheating = /#(\d+)/.exec(await guest.kicked())[1]
+    const spam = /#(\d+)/.exec(await server.command('ban LiftGuest 1h spam', t('moderation.result.tempban', 'LiftGuest', 'spam')))[1]
+
+    const since = helper.now()
+    const answer = await mod.run(`/admin punishment ${spam} lift`, t('moderation.result.unban-others', 'LiftGuest', spam, `#${cheating}`))
+    assert.ok(answer.includes(`#${cheating}`), answer)
+    await helper.sees(t('moderation.notify.unban-others', 'LiftMod', 'LiftGuest'), { since })
+    assert.match((await server.tryJoin('LiftGuest')).refused, /cheating/)
+
+    // The button of the menu does the same.
+    await server.command('ban LiftGuest 1h spam again', t('moderation.result.tempban', 'LiftGuest', 'spam again'))
+    await mod.open('/punish LiftGuest', t('moderation.gui.moderate.title', 'LiftGuest'))
+    await mod.menu.open(t('moderation.gui.moderate.history'), t('moderation.gui.list.target-title'))
+    await mod.menu.clickSlot(mod.menu.items.find(item => item.lore.some(line => line.includes('spam again'))).slot)
+    await mod.menu.shown(t('moderation.gui.detail.title'))
+    const clicked = mod.now()
+    await mod.menu.click(t('moderation.gui.detail.unban'))
+    await mod.sees(t('moderation.result.unban-others', 'LiftGuest', ANY, `#${cheating}`), { since: clicked })
+    assert.match((await server.tryJoin('LiftGuest')).refused, /cheating/)
+
+    await mod.run(`/admin punishment ${cheating} lift`, t('moderation.result.unban', 'LiftGuest', 1))
+    await server.join('LiftGuest')
+  })
+
+  scenario('the address of an imported IP ban is only for staff who may see addresses', async () => {
+    const mod = await server.join('AddressMod', { op: true })
+    const helper = await server.join('AddressHelper', { permissions: ['menu.open', 'moderation.use', 'moderation.view'] })
+    await server.query('ban-ip 203.0.113.77 VPN')
+    server.console('admin import vanilla confirm')
+    const number = await until(() => server.readDatabase(database => database.prepare(
+      "SELECT id FROM punishments WHERE target_last_known_name = '203.0.113.77'").get()?.id), { message: 'the import' })
+
+    await mod.run(`/admin punishment ${number}`, '203.0.113.77')
+    const since = helper.now()
+    await helper.run(`/admin punishment ${number}`, t('moderation.ip-address'))
+    await helper.run(`/admin punishment ${number} profile`, t('moderation.punishment.no-profile', number))
+    assert.ok(!helper.saw('203.0.113', since), helper.transcript(since))
+
+    await helper.open('/admin', t('gui.main-menu.title'))
+    await helper.menu.open(t('menu.core.moderation.name'), t('moderation.gui.home.title'))
+    await helper.menu.open(t('moderation.gui.home.active'), t('moderation.gui.list.active-title'))
+    await until(() => helper.menu.names.some(name => name.includes(`#${number} - IP address`)), { message: () => String(helper.menu) })
+    assert.ok(!helper.menu.texts.some(text => text.includes('203.0.113')), String(helper.menu))
+    await server.query('pardon-ip 203.0.113.77')
+  })
+
+  scenario("a mistake in the owner's line or in lang/ never costs the ban screen", async () => {
+    const lines = {
+      SpaceUrl: ["<gray>Appeal: <click:open_url:'https://example.com/ban appeal'>over here</click>", 'over here'],
+      Placeholder: ["<gray>Appeal: <click:open_url:'https://example.com/?ban={0}'>over here</click>", 'over here'],
+      NoScheme: ["<gray>Appeal: <click:open_url:'example.com'><hover:show_item:nothing>over here</hover></click>", 'over here'],
+      Selector: ["Appeal: <selector:'@e[broken'> <nbt:block:nowhere:path> <score:@s:none> <lang:no.such.key> over here", 'over here'],
+      TwoLines: ['one\\ntwo', 'one\ntwo']
+    }
+    for (const [name, [line, shown]] of Object.entries(lines)) {
+      const guest = await server.join(name)
+      server.configure({ 'moderation.ban-screen.extra-line': line })
+      await server.command('admin reload', t('command.reload.success', ANY))
+      await server.command(`ban ${name} testing`, t('moderation.result.ban', name, 'testing'))
+      for (const screen of [await guest.kicked(), (await server.tryJoin(name)).refused]) {
+        assert.ok(screen.includes('testing') && screen.includes(shown), `${name}: ${screen}`)
+      }
+    }
+    server.configure({ 'moderation.ban-screen.extra-line': '' })
+    server.write('plugins/UniversalAdmin/lang/en_US.yml', JSON.stringify({
+      moderation: { enforcement: { 'banned-permanent': "Reason: {0} <click:open_url:'example.com/ban appeal'>Appeal</click>" } }
+    }))
+    await server.command('admin reload', t('command.reload.success', ANY))
+    const refused = (await server.tryJoin('TwoLines')).refused
+    assert.ok(refused.includes('Reason: testing') && refused.includes('Appeal'), refused)
+    server.write('plugins/UniversalAdmin/lang/en_US.yml', '{}')
+    await server.command('admin reload', t('command.reload.success', ANY))
+  })
+
   scenario('a short ban ends on its own', async () => {
     const guest = await server.join('ShortGuest')
     await server.command('ban ShortGuest 4s short', t('moderation.result.tempban', 'ShortGuest', 'short'))
@@ -255,6 +361,28 @@ suite('punishments', ({ server, scenario }) => {
     await mod.run('/checkban IpGuest', /evading/)
     await mod.run('/unban IpGuest', t('moderation.result.unban', 'IpGuest', 1))
     await server.join('IpOther')
+  })
+
+  scenario('without a table for the notes bans stay in force, and only the notes are off', async () => {
+    const guest = await server.join('TableGuest')
+    const number = /#(\d+)/.exec(await server.command('ban TableGuest flying', t('moderation.result.ban', 'TableGuest', 'flying')))[1]
+    await guest.kicked()
+    await server.stop()
+    const database = new DatabaseSync(join(server.folder, 'plugins', 'UniversalAdmin', 'data.db'))
+    database.exec("DROP TABLE ua_punishment_notes; CREATE VIEW ua_punishment_notes AS SELECT 1; " +
+      "DELETE FROM ua_extension_migrations WHERE namespace = 'core:moderation'")
+    database.close()
+
+    server.allowError('Notes on punishments are off')
+    const since = server.log.length
+    await server.start()
+    await server.logged('Notes on punishments are off', { since })
+    assert.match((await server.tryJoin('TableGuest')).refused, /flying/)
+    const mod = await server.join('TableMod', { op: true })
+    await mod.run(`/admin punishment ${number}`, t('moderation.punishment.reason', 'flying'))
+    await mod.run(`/admin punishment ${number} note seen it`, t('moderation.punishment.notes-off'))
+    await mod.run(`/admin punishment ${number} lift`, t('moderation.result.unban', 'TableGuest', 1))
+    await server.join('TableGuest')
   })
 })
 

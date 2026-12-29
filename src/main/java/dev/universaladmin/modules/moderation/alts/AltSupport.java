@@ -204,7 +204,7 @@ public final class AltSupport {
             }
             pending.remove(player.getUniqueId());
             event.disallow(PlayerLoginEvent.Result.KICK_BANNED,
-                    ComponentMessages.render(ctx.messages().get(MessageKey.of("moderation.alts.refused"))));
+                    ComponentMessages.renderScreen(ctx.messages().get(MessageKey.of("moderation.alts.refused"))));
             announce(PlayerNames.real(player), banned);
         }
 

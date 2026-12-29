@@ -21,6 +21,7 @@ import dev.universaladmin.modules.moderation.VanishStateMigration;
 import dev.universaladmin.modules.moderation.alts.AltsMigration;
 import dev.universaladmin.modules.moderation.importing.ImportRecordsMigration;
 import dev.universaladmin.modules.moderation.notes.PlayerNotesMigration;
+import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNotesMigration;
 import dev.universaladmin.modules.notices.NoticesMigration;
 import dev.universaladmin.modules.players.PlayerProfileIndexMigration;
 import dev.universaladmin.modules.players.PlayerProfileMigration;
@@ -67,7 +68,7 @@ class AllMigrationsIntegrationTest {
             assertDoesNotThrow(runner::runPending); // a restart against an already-migrated DB must not re-apply or fail
 
             assertEquals(19, appliedMigrationCount(dataSource));
-            assertEquals(4, appliedModuleMigrationCount(dataSource));
+            assertEquals(5, appliedModuleMigrationCount(dataSource));
         } finally {
             ((AutoCloseable) dataSource).close();
         }
@@ -100,7 +101,7 @@ class AllMigrationsIntegrationTest {
             assertDoesNotThrow(newVersion::runPending);
 
             assertEquals(19, appliedMigrationCount(dataSource));
-            assertEquals(4, appliedModuleMigrationCount(dataSource));
+            assertEquals(5, appliedModuleMigrationCount(dataSource));
             try (Connection connection = dataSource.getConnection();
                     Statement statement = connection.createStatement();
                     ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM whitelist_entries")) {
@@ -166,6 +167,7 @@ class AllMigrationsIntegrationTest {
         runner.register(new AltsMigration());
         runner.register(new ScheduleMigration());
         runner.register(new BackupsMigration());
+        runner.register(new PunishmentNotesMigration());
         runner.register(new NoticesMigration());
         runner.register(new AlertsMigration());
     }

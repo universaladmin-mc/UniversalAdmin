@@ -27,10 +27,10 @@ public interface PlayerProfileRepository extends Repository<PlayerProfile, UUID>
 
 ## 3. Migration
 
-Creates the table. A new module returns its own id from `namespace()`
+Creates the table. A module returns its own id from `namespace()`
 (`ModuleId.core("schedule").toString()`) and counts from version 1, so it
 takes nobody's number, and a migration that fails only stops this module. The
-modules from before 2.0 go on in the shared numbering from 1000 - see
+numbers from 1000 of the modules from before 2.0 get no new ones - see
 [storage.md](../architecture/storage.md#migrations). Handle dialect
 differences (SQLite vs. MySQL/MariaDB) via
 `connection.getMetaData().getDatabaseProductName()`, see
@@ -87,7 +87,9 @@ instead, the table doesn't exist yet at the point where that same
 triggers a database read immediately when built (even asynchronously/
 fire-and-forget), that's a guaranteed `no such table` error, not a
 theoretical risk (see
-[docs/architecture/threading.md](../architecture/threading.md)).
+[docs/architecture/threading.md](../architecture/threading.md)). The exception
+is a table the module can do without, see
+[storage.md](../architecture/storage.md#when-a-migration-fails).
 
 ```java
 public final class PlayersModule implements Module {

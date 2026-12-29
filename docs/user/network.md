@@ -127,7 +127,11 @@ each server decides by its own
 [`database.when-login-check-fails`](database.md#when-the-database-stops-answering),
 which turns players away until the database answers. A server without
 UniversalAdmin lets everyone in: if your network has some, `false` is the safe
-choice. The ban screen texts are in the same file.
+choice. The ban screen texts are in the same file: `messages.ban-number` shows
+the [number of the ban](modules/moderation.md#punishment-numbers), and
+`messages.extra-line` is your own line at the end, for example where to appeal.
+The servers have the same line in `moderation.ban-screen.extra-line` - set
+both, players see whichever turns them away.
 
 During [network maintenance](#maintenance) the proxy refuses every login
 except players with `universaladmin.bypass.maintenance` - on the proxy, so

@@ -36,7 +36,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.settings.manage` | op | Settings GUI and `/admin settings` |
 | **Players** | | |
 | `universaladmin.players.view` | op | Player browser, profiles, `/admin info` |
-| `universaladmin.players.ip` | op | See a player's IP address |
+| `universaladmin.players.ip` | op | See a player's IP address, and that of an imported IP ban without a player |
 | `universaladmin.players.teleport` | op | Teleport to/with players |
 | `universaladmin.players.heal` / `.feed` / `.extinguish` | op | Heal, feed, extinguish |
 | `universaladmin.players.effects.add` / `.remove` / `.clear` | op | Potion effects |
@@ -52,7 +52,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.ranks.forget` | op | Remove somebody from the list who lost their rank while offline |
 | **Moderation** | | |
 | `universaladmin.moderation.use` | op | Moderation GUI, punishment wizard |
-| `universaladmin.moderation.view` | op | Punishment history, `/check` |
+| `universaladmin.moderation.view` | op | Punishment history, `/check`, `/admin punishment <number>` |
 | `universaladmin.moderation.kick` | op | Kick |
 | `universaladmin.moderation.ban` / `.tempban` / `.ipban` | op | Bans |
 | `universaladmin.moderation.mute` / `.tempmute` | op | Mutes |
@@ -62,7 +62,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.bypass.alt-check` | op | Join although an account sharing the address is banned (with `moderation.alts.refuse-banned-alts`) |
 | `universaladmin.moderation.unban` / `.unmute` | op | Lift bans/mutes |
 | `universaladmin.moderation.freeze` / `.unfreeze` | op | Freeze |
-| `universaladmin.moderation.notes` | op | Staff notes; "player with notes joined" alert |
+| `universaladmin.moderation.notes` | op | Staff notes on players and on punishments; "player with notes joined" alert |
 | `universaladmin.moderation.import` | op | `/admin import` - import punishments from other plugins |
 | `universaladmin.moderation.notify` | op | Be told when staff punish or pardon someone |
 | `universaladmin.moderation.vanish` | op | Vanish yourself |

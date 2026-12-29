@@ -9,6 +9,7 @@ import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.moderation.action.ModerationActionIds;
+import dev.universaladmin.modules.moderation.action.ModerationResults;
 import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
@@ -17,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Supplier;
+import java.util.function.Function;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 
@@ -74,7 +75,8 @@ public final class StaffPunishmentNotifier implements ActionEventListener {
         }
         Punishment punishment = punishmentOf(executed.result().value());
         if (punishment != null) {
-            announce(executed.id(), punishment, executed.context().actor().displayName(), executed.context().actor().playerId(), null);
+            announce(executed.id(), punishment, ModerationResults.othersInForce(executed.result()), executed.context().actor().displayName(),
+                    executed.context().actor().playerId(), null);
         }
     }
 
@@ -82,9 +84,10 @@ public final class StaffPunishmentNotifier implements ActionEventListener {
      * Sends the announcement to every staff member online here except the
      * one who acted.
      *
-     * @param server the server it happened on, {@code null} for this one
+     * @param othersInForce only this one was lifted, the player stays banned, muted or frozen because of another
+     * @param server        the server it happened on, {@code null} for this one
      */
-    void announce(ActionId id, Punishment punishment, String actorName, UUID actorId, String server) {
+    void announce(ActionId id, Punishment punishment, boolean othersInForce, String actorName, UUID actorId, String server) {
         String key = KEYS.get(id);
         if (key == null || !settings.get(ModerationSettings.NOTIFY_STAFF)) {
             return;
@@ -92,22 +95,23 @@ public final class StaffPunishmentNotifier implements ActionEventListener {
         if (punishment.isMute() && punishment.muteKind() != MuteKind.FULL && ISSUED_MUTES.contains(id)) {
             key = key + (punishment.muteKind() == MuteKind.CHAT ? "-chat" : "-voice");
         }
-        String messageKey = key;
-        Supplier<Component> rendered = () -> {
+        String messageKey = othersInForce ? key + "-others" : key;
+        Function<Player, Component> rendered = player -> {
             String duration = punishment.expiresAt() == null
                     ? messages.get(MessageKey.of("moderation.gui.permanent"))
                     : DurationParser.formatRemaining(punishment.expiresAt());
             String text = messages.get(MessageKey.of(messageKey), actorName,
-                    punishment.targetLastKnownName(), punishment.reason() == null ? "-" : punishment.reason(), duration);
+                    ModerationFormat.targetName(punishment, player.hasPermission(ModerationPermissions.ADDRESSES.value()), messages),
+                    punishment.reason() == null ? "-" : punishment.reason(), duration);
             if (server != null) {
                 text = messages.get(MessageKey.of("moderation.notify.from-server"), server) + text;
             }
-            return ComponentMessages.render(text);
+            return Component.textOfChildren(ComponentMessages.render(text), PunishmentNumbers.forStaff(punishment, messages));
         };
         scheduler.runOnMainThread(() -> {
             for (Player player : alerts.receivers(ModerationAlerts.PUNISHMENTS)) {
                 if (!player.getUniqueId().equals(actorId)) {
-                    player.sendMessage(LocaleScope.call(messages.localeOf(player), rendered));
+                    player.sendMessage(LocaleScope.call(messages.localeOf(player), () -> rendered.apply(player)));
                 }
             }
         });

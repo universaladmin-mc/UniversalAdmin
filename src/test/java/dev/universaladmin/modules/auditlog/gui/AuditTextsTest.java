@@ -73,6 +73,16 @@ class AuditTextsTest {
     }
 
     @Test
+    void theNumbersOfPunishmentsComeBehindTheSentence() {
+        AuditEvent kick = event("moderation.kick", null, Map.of("arg.0", "Notch", "arg.1", "Spam", "number", "12"), "Kicked Notch: Spam");
+        AuditEvent unban = event("moderation.unban", null, Map.of("number", "12,15"), "Unbanned Notch");
+
+        assertEquals("Admin hat Notch gekickt: Spam #12", plain(AuditTexts.sentence(MESSAGES, kick)));
+        assertEquals("Admin: Unbanned Notch #12, #15", plain(AuditTexts.sentence(MESSAGES, unban)));
+        assertTrue(AuditTexts.isArg("number"), "not among the details once more");
+    }
+
+    @Test
     void anOldEntryWithoutItsValuesKeepsItsStoredSummary() {
         AuditEvent kick = event("moderation.kick", null, Map.of(), "Kicked Notch: Spam");
 

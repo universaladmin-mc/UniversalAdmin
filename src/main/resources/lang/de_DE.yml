@@ -255,8 +255,44 @@ moderation:
     unban: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat</green> <white>{1}</white> <green>entbannt</green>"
     unmute: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat die Stummschaltung von</green> <white>{1}</white> <green>aufgehoben</green>"
     unfreeze: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat</green> <white>{1}</white> <green>freigegeben</green>"
+    # Eine von mehreren wurde aufgehoben, siehe /admin punishment <nummer> lift.
+    unban-others: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat einen Bann von</green> <white>{1}</white> <green>aufgehoben</green> <gray>(weiterhin gebannt)"
+    unmute-others: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat eine Stummschaltung von</green> <white>{1}</white> <green>aufgehoben</green> <gray>(weiterhin stummgeschaltet)"
+    unfreeze-others: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat ein Einfrieren von</green> <white>{1}</white> <green>aufgehoben</green> <gray>(weiterhin eingefroren)"
     removewarn: "<dark_gray>[Team]</dark_gray> <white>{0}</white> <green>hat eine Verwarnung von</green> <white>{1}</white> <green>entfernt</green>"
     from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
+  # Statt der Adresse eines IP-Banns ohne Spieler (aus einem Import), für Teammitglieder, die keine Adressen sehen dürfen.
+  ip-address: "IP-Adresse"
+  # Hinter einer Zeile für das Team, etwa der Meldung über eine Strafe.
+  number: " <click:run_command:''/admin punishment {0}''><hover:show_text:''<gray>Alles dazu anzeigen''><dark_gray>#{0}</dark_gray></hover></click>"
+  punishment:
+    header: "<gold>{0} #{1}</gold> <gray>-</gray> <white>{2}</white> {3}"
+    reason: "<gray>Grund: <white>{0}"
+    by: "<gray>Von: <white>{0}</white>, {1}"
+    until: "<gray>Bis: <white>{0}"
+    template: "<gray>Vorlage: <white>{0}"
+    imported: "<gray>Importiert aus: <white>{0}"
+    lifted: "<gray>Aufgehoben: <white>{0}"
+    notes: "<gray>Notizen:"
+    no-notes: "<gray>Notizen: <white>keine"
+    note: "<dark_gray>-</dark_gray> <gray>{0}, {1}:</gray> <white>{2}"
+    more-notes: "<dark_gray>- es gibt ältere; im Menü stehen alle"
+    not-found: "<red>Es gibt keine Strafe <white>#{0}</white>."
+    nothing-to-lift: "<yellow>Strafe <white>#{0}</white> ist nicht in Kraft, es gibt also nichts aufzuheben."
+    no-profile: "<yellow>Strafe <white>#{0}</white> ist ein IP-Bann ohne Spieler, es gibt also kein Profil."
+    notes-off: "<red>Notizen zu Strafen sind aus: Ihre Datenbanktabelle ließ sich nicht anlegen. Der Grund steht im Server-Log."
+    note-added: "<green>Notiz zu Strafe <white>#{0}</white> gespeichert."
+    button:
+      profile: "<click:run_command:''/admin punishment {0} profile''><hover:show_text:''<gray>Profil öffnen''><aqua>[Profil]</aqua></hover></click>"
+      lift: "<click:suggest_command:''/admin punishment {0} lift''><hover:show_text:''<gray>Schreibt den Befehl in deine Chatzeile, Enter hebt die Strafe auf''><green>[Aufheben]</green></hover></click>"
+      note: "<click:suggest_command:''/admin punishment {0} note ''><hover:show_text:''<gray>Schreibt den Befehl in deine Chatzeile, deine Notiz kommt dahinter''><yellow>[Notiz schreiben]</yellow></hover></click>"
+    gui:
+      notes: "<aqua>Notizen"
+      notes-lore: "<gray>Was das Team zu dieser Strafe aufgeschrieben hat"
+      prompt: "Was soll das Team dazu wissen? ({0}) Links zu Aufnahmen kann man später anklicken."
+      note: "<gold>{0}</gold><gray>, {1}"
+      note-hint: "<dark_gray>Klick: im Chat zeigen, dort gehen die Links"
+      note-in-chat: "<gold>{0}</gold> <gray>- {1}, {2}:</gray> <white>{3}"
   notes:
     added: "<green>Notiz über <white>{0}</white> gespeichert <dark_gray>(#{1})</dark_gray>."
     removed: "<yellow>Notiz <white>#{0}</white> über <white>{1}</white> gelöscht."
@@ -404,6 +440,12 @@ moderation:
     frozen-disconnect: "<yellow>{0} hat die Verbindung getrennt, während eingefroren."
     staffmode-recovered: "<yellow>Deine Staff-Modus-Sitzung wurde nicht sauber beendet - dein ursprüngliches Inventar wurde wiederhergestellt."
     permission-lost: "<yellow>{0} wurde ausgeschaltet - dir fehlt inzwischen das Recht dafür."
+    # Unter den Texten oben, damit Spieler sagen können, welche Strafe sie meinen. "" zeigt keine.
+    number:
+      ban: "\n<gray>Bann #{0}"
+      kick: "\n<gray>Kick #{0}"
+      mute: "\n<gray>Stummschaltung #{0}"
+      warn: "\n<gray>Verwarnung #{0}"
   gui:
     action:
       success: "<green>Erledigt."
@@ -447,8 +489,8 @@ moderation:
       status-inactive: "<dark_gray>Inaktiv"
     detail:
       title: "<gold>Strafdetails"
-      unban: "<green>Entbannen"
-      unmute: "<green>Stummschaltung aufheben"
+      unban: "<green>Diesen Bann aufheben"
+      unmute: "<green>Diese Stummschaltung aufheben"
       unfreeze: "<green>Auftauen"
       remove-warn: "<green>Verwarnung entfernen"
       field-target: "<white>Ziel: {0}"
@@ -546,6 +588,10 @@ moderation:
     unban: "<gray><white>{0}</white> entbannt <dark_gray>({1} Bann(e) aufgehoben)</dark_gray>."
     unmute: "<gray><white>{0}</white> entmutet <dark_gray>({1} Mute(s) aufgehoben)</dark_gray>."
     unfreeze: "<gray><white>{0}</white> aufgetaut."
+    # Eine von mehreren wurde über ihre Nummer aufgehoben; {2} sind die anderen, zum Anklicken.
+    unban-others: "<gray>Bann <white>#{1}</white> aufgehoben. <white>{0}</white> <yellow>bleibt gebannt</yellow> wegen {2}."
+    unmute-others: "<gray>Stummschaltung <white>#{1}</white> aufgehoben. <white>{0}</white> <yellow>bleibt stummgeschaltet</yellow> wegen {2}."
+    unfreeze-others: "<gray>Einfrieren <white>#{1}</white> aufgehoben. <white>{0}</white> <yellow>bleibt eingefroren</yellow> wegen {2}."
     removewarn: "<gray>Verwarnung <dark_gray>#{1}</dark_gray> von <white>{0}</white> entfernt."
     vanish-on: "<gray>Du bist jetzt <light_purple>unsichtbar</light_purple> - nur das Team sieht dich."
     vanish-off: "<gray>Du bist wieder <white>sichtbar</white>."
@@ -1109,6 +1155,9 @@ audit:
       moderation-notes-remove:
         title: "Notiz entfernt"
         text: "{0} hat Notiz #{2} entfernt"
+      moderation-punishment-note:
+        title: "Notiz zu einer Strafe"
+        text: "{0} hat eine Notiz zu #{2} ({1}) geschrieben: {3}"
       moderation-punish:
         title: "Mit Vorlage bestraft"
         text: "{0} hat {1} mit einer Vorlage bestraft"
@@ -1689,7 +1738,7 @@ commands:
     usage: "<spieler> [seite]"
     description: "Zeigt alle Strafen, die ein Spieler erhalten hat."
     header: "<gold>Historie von <white>{0}</white> <gray>({1} Einträge, Seite {2}/{3})"
-    entry: "<dark_gray>#{0}</dark_gray> <white>{1}</white> <gray>- {2} <dark_gray>|</dark_gray> von {3}, {4}</gray> {5}"
+    entry: "<click:run_command:''/admin punishment {0}''><hover:show_text:''<gray>Alles dazu anzeigen''><dark_gray>#{0}</dark_gray></hover></click> <white>{1}</white> <gray>- {2} <dark_gray>|</dark_gray> von {3}, {4}</gray> {5}"
     more: "<gray>Weiter: <white>/{0} {1} {2}"
     empty: "<green>{0} hat eine weiße Weste."
     status-active: "<red>[aktiv]"
@@ -1699,6 +1748,9 @@ commands:
       waiting: "<yellow>[noch nicht gesehen]"
       shown: "<gray>[gesehen {0}]"
       confirmed: "<green>[bestätigt {0}]"
+  punishment:
+    usage: "<nummer> [note <text>|lift|profile]"
+    description: "Zeigt alles zur Strafe mit dieser Nummer, ergänzt eine Notiz oder hebt sie auf."
   check:
     usage: "<spieler>"
     description: "Zeigt, ob ein Spieler gerade gebannt, stumm oder eingefroren ist."
@@ -2276,6 +2328,10 @@ settings:
         retention:
           name: "Adressen merken für"
           description: "Wie lange eine Login-Adresse für die Erkennung gemerkt wird."
+      ban-screen:
+        extra-line:
+          name: "Eigene Zeile auf dem Bannbildschirm"
+          description: "Unter dem Grund, z. B. wo man Einspruch einlegt. Leer: keine."
       durations:
         presets:
           name: "Vorgegebene Dauern"

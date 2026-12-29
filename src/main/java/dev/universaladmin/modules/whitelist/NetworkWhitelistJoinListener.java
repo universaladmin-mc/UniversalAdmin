@@ -35,6 +35,6 @@ public final class NetworkWhitelistJoinListener implements Listener {
             return;
         }
         event.disallow(PlayerLoginEvent.Result.KICK_WHITELIST,
-                ComponentMessages.render(messages.get(MessageKey.of("whitelist.enforcement.network"))));
+                ComponentMessages.renderScreen(messages.get(MessageKey.of("whitelist.enforcement.network"))));
     }
 }

@@ -92,7 +92,7 @@ public final class PunishmentEnforcer {
             case KICK -> network.disconnect(target, kickScreen(punishment));
             case BAN, TEMP_BAN, IP_BAN -> network.disconnect(target, banScreen(punishment));
             case MUTE, TEMP_MUTE -> target.sendMessage(muteNotice(punishment));
-            case WARN -> target.sendMessage(render("moderation.enforcement.warned", reason(punishment)));
+            case WARN -> target.sendMessage(numbered(render("moderation.enforcement.warned", reason(punishment)), punishment));
             case FREEZE -> {
                 if (settings.get(ModerationSettings.FREEZE_BLOCK_MOVEMENT)) {
                     // A boat or horse would carry them on.
@@ -112,9 +112,18 @@ public final class PunishmentEnforcer {
 
     /** The screen a banned player sees - on the kick and when trying to join. */
     public Component banScreen(Punishment punishment) {
-        return punishment.permanent()
-                ? render("moderation.enforcement.banned-permanent", reason(punishment))
-                : render("moderation.enforcement.banned-temp", reason(punishment), expiry(punishment));
+        Component text = punishment.permanent()
+                ? renderScreen("moderation.enforcement.banned-permanent", reason(punishment))
+                : renderScreen("moderation.enforcement.banned-temp", reason(punishment), expiry(punishment));
+        return Component.textOfChildren(numbered(text, punishment), extraLine());
+    }
+
+    /** What the owner has to say on the ban screen, e.g. where to appeal ({@link ModerationSettings#BAN_SCREEN_EXTRA_LINE}). */
+    private Component extraLine() {
+        String line = settings.get(ModerationSettings.BAN_SCREEN_EXTRA_LINE);
+        // Typed into the settings menu, a line break is a backslash and an n.
+        return line == null || line.isBlank() ? Component.empty()
+                : Component.textOfChildren(Component.newline(), ComponentMessages.renderScreen(line.replace("\\n", "\n")));
     }
 
     /** {@link #muteNotice} in {@code player}'s language. */
@@ -129,13 +138,18 @@ public final class PunishmentEnforcer {
             case VOICE -> "moderation.enforcement.voice-muted";
             case FULL -> "moderation.enforcement.muted";
         };
-        return punishment.permanent()
+        return numbered(punishment.permanent()
                 ? render(prefix + "-permanent", reason(punishment))
-                : render(prefix + "-temp", reason(punishment), expiry(punishment));
+                : render(prefix + "-temp", reason(punishment), expiry(punishment)), punishment);
     }
 
     private Component kickScreen(Punishment punishment) {
-        return render("moderation.enforcement.kicked", reason(punishment));
+        return numbered(renderScreen("moderation.enforcement.kicked", reason(punishment)), punishment);
+    }
+
+    /** {@code text} with the number of the punishment below it, to ask the staff about it. */
+    private Component numbered(Component text, Punishment punishment) {
+        return Component.textOfChildren(text, PunishmentNumbers.forPlayer(punishment, messages));
     }
 
     private String expiry(Punishment punishment) {
@@ -150,5 +164,9 @@ public final class PunishmentEnforcer {
 
     private Component render(String key, Object... args) {
         return ComponentMessages.render(messages.get(MessageKey.of(key), args));
+    }
+
+    private Component renderScreen(String key, Object... args) {
+        return ComponentMessages.renderScreen(messages.get(MessageKey.of(key), args));
     }
 }

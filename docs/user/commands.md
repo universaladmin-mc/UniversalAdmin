@@ -54,10 +54,14 @@ permission listed is checked by the action itself, not just by the command.
 | `/admin punish <player> [template] [note]` | `/punish` | `moderation.use`; applying a template `moderation.punish` + the step's own node | The next step of a punishment template - see [moderation.md](modules/moderation.md#punishment-templates). Without a template: the punishment wizard (console and Discord: what each template would do) |
 | `/admin unban <player>` | `/unban` | `moderation.unban` | Lift a ban |
 | `/admin unmute <player>` | `/unmute` | `moderation.unmute` | Lift a mute |
-| `/admin unwarn <id>` | `/unwarn` | `moderation.removewarn` | Remove a warning (id from `/history`) |
+| `/admin unwarn <id>` | `/unwarn` | `moderation.removewarn` | Remove a warning (its number, from `/history`) |
 | `/admin freeze <player> [reason]` | `/freeze` | `moderation.freeze` | Freeze in place |
 | `/admin unfreeze <player>` | `/unfreeze` | `moderation.unfreeze` | Unfreeze |
-| `/admin history <player> [page]` | `/history` | `moderation.view` | Full punishment history with ids; for a warning also whether the player has seen it |
+| `/admin history <player> [page]` | `/history` | `moderation.view` | Full punishment history with numbers; for a warning also whether the player has seen it |
+| `/admin punishment <number>` | - | `moderation.view` | Everything about one punishment, with buttons - see [moderation.md](modules/moderation.md#punishment-numbers) |
+| `/admin punishment <number> note <text>` | - | `moderation.view` + `moderation.notes` | Write a note or a link on it |
+| `/admin punishment <number> lift` | - | `moderation.view` + the node for lifting it (`moderation.unban`, ...) | Lift this ban, mute, freeze or warning; others of the player stay |
+| `/admin punishment <number> profile` | - | `moderation.view` + `players.view` | Open the player's profile |
 | `/admin alts <player> [forget]` | - | `moderation.alts` (`forget`: `moderation.alts.forget`) | Possible alts - accounts from the same address (opt-in, see [moderation.md](modules/moderation.md#alt-detection)) |
 | `/admin check <player>` | `/checkban` | `moderation.view` | Banned / muted / frozen right now? |
 | `/admin moderate <player> [mute]` | - | `moderation.use` | Opens the punishment wizard GUI (also `/punish <player>`); with `mute` straight the mute form |

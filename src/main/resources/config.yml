@@ -121,6 +121,13 @@ moderation:
   # Tell other online staff (universaladmin.moderation.notify) whenever
   # someone is punished or pardoned.
   notify-staff: true
+  ban-screen:
+    # A line of your own at the end of the ban screen, for example where to
+    # appeal: "<gray>Appeal: <white>https://example.com/appeal". The player
+    # can tell you the number above it (/admin punishment <number>).
+    # MiniMessage, \n starts another line, empty = none. Behind a proxy with
+    # UniversalAdmin the same goes into messages.extra-line of its config.yml.
+    extra-line: ""
   notes:
     # Tell staff when a player with staff notes joins.
     join-alert: true

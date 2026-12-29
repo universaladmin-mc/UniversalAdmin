@@ -58,10 +58,18 @@ update-check:
   enabled: true
 
 messages:
-  # MiniMessage. <reason>, <expires> and <remaining> are filled in as plain text.
+  # MiniMessage. <reason>, <expires>, <remaining> and <number> are filled in as plain text.
   banned-permanent: "<red><bold>You are banned from this network.</bold></red>\n\n<gray>Reason: <white><reason>"
   banned-temporary: "<red><bold>You are banned from this network.</bold></red>\n\n<gray>Reason: <white><reason>\n<gray>Until: <white><expires> <dark_gray>(<remaining> left)"
   no-reason: "No reason given"
+  # Behind both texts, as on the servers: with this number your staff find the
+  # ban (/admin punishment <number>). Empty = none.
+  ban-number: "\n<gray>Ban <white>#<number>"
+  # A line of your own at the end of the ban screen, for example where to
+  # appeal: "<gray>Appeal: <white>https://example.com/appeal". \n starts
+  # another line, empty = none. The servers have the same in
+  # moderation.ban-screen.extra-line.
+  extra-line: ""
   # Shown to players refused during network maintenance, unless
   # /admin maintenance network set its own message.
   maintenance: "<red><bold>The network is under maintenance.</bold></red>\n\n<gray>Please try again later."

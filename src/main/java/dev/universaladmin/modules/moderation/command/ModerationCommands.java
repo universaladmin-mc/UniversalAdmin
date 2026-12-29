@@ -9,6 +9,7 @@ import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
+import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -16,6 +17,7 @@ import dev.universaladmin.modules.moderation.ModerationFormat;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.ModerationSettings;
 import dev.universaladmin.modules.moderation.Punishment;
+import dev.universaladmin.modules.moderation.PunishmentNumbers;
 import dev.universaladmin.modules.moderation.PunishmentQuery;
 import dev.universaladmin.modules.moderation.PunishmentService;
 import dev.universaladmin.modules.moderation.PunishmentType;
@@ -54,6 +56,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 
 /**
@@ -457,10 +460,12 @@ public final class ModerationCommands {
 
         private void report(CommandInvocation invocation, Optional<Punishment> active, String activeKey, String inactiveKey) {
             active.ifPresentOrElse(
-                    punishment -> invocation.line(MessageKey.of(activeKey),
-                            punishment.reason() == null ? "-" : punishment.reason(),
-                            ModerationFormat.expiry(punishment.expiresAt(), deps.settings(), deps.messages()),
-                            punishment.actorName() == null ? "CONSOLE" : punishment.actorName()),
+                    punishment -> invocation.send(Component.textOfChildren(
+                            ComponentMessages.render(invocation.messages().get(MessageKey.of(activeKey),
+                                    punishment.reason() == null ? "-" : punishment.reason(),
+                                    ModerationFormat.expiry(punishment.expiresAt(), deps.settings(), deps.messages()),
+                                    punishment.actorName() == null ? "CONSOLE" : punishment.actorName())),
+                            PunishmentNumbers.forStaff(punishment, invocation.messages()))),
                     () -> invocation.line(MessageKey.of(inactiveKey)));
         }
 
@@ -594,7 +599,8 @@ public final class ModerationCommands {
         }
     }
 
-    private static String status(MessageService messages, Punishment punishment) {
+    /** Whether {@code punishment} is in force, expired or lifted; nothing for a kick. */
+    static String status(MessageService messages, Punishment punishment) {
         if (punishment.revokedAt() != null) {
             return messages.get(MessageKey.of("commands.history.status-revoked"),
                     punishment.revokedBy() == null ? "-" : punishment.revokedBy());

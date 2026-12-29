@@ -15,6 +15,16 @@ public record AuditDetails(
         String reason, String oldValue, String newValue, String world, AuditPosition position,
         Map<String, Object> metadata, String correlationId) {
 
+    /**
+     * The {@link #metadata()} key of the number staff know the thing by that
+     * the action was about, such as a punishment's; several are joined with
+     * {@code ,}. The audit log shows it behind the sentence of the entry:
+     * "Admin banned Steve: Griefing #1234".
+     *
+     * @since 2.4
+     */
+    public static final String NUMBER = "number";
+
     public static final AuditDetails EMPTY = new AuditDetails(null, null, null, null, null, Map.of(), null);
 
     public AuditDetails {

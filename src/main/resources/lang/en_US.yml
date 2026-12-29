@@ -258,8 +258,44 @@ moderation:
     unban: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>unbanned</green> <white>{1}</white>"
     unmute: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>unmuted</green> <white>{1}</white>"
     unfreeze: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>unfroze</green> <white>{1}</white>"
+    # One of several was lifted, see /admin punishment <number> lift.
+    unban-others: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>lifted a ban of</green> <white>{1}</white> <gray>(still banned)"
+    unmute-others: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>lifted a mute of</green> <white>{1}</white> <gray>(still muted)"
+    unfreeze-others: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>lifted a freeze of</green> <white>{1}</white> <gray>(still frozen)"
     removewarn: "<dark_gray>[Staff]</dark_gray> <white>{0}</white> <green>removed a warning from</green> <white>{1}</white>"
     from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
+  # Instead of the address of an IP ban without a player (from an import), for staff who may not see addresses.
+  ip-address: "IP address"
+  # Behind a line for staff, such as the announcement of a punishment.
+  number: " <click:run_command:''/admin punishment {0}''><hover:show_text:''<gray>Show everything about it''><dark_gray>#{0}</dark_gray></hover></click>"
+  punishment:
+    header: "<gold>{0} #{1}</gold> <gray>-</gray> <white>{2}</white> {3}"
+    reason: "<gray>Reason: <white>{0}"
+    by: "<gray>By: <white>{0}</white>, {1}"
+    until: "<gray>Until: <white>{0}"
+    template: "<gray>Template: <white>{0}"
+    imported: "<gray>Imported from: <white>{0}"
+    lifted: "<gray>Lifted: <white>{0}"
+    notes: "<gray>Notes:"
+    no-notes: "<gray>Notes: <white>none"
+    note: "<dark_gray>-</dark_gray> <gray>{0}, {1}:</gray> <white>{2}"
+    more-notes: "<dark_gray>- there are older ones; the menu shows them all"
+    not-found: "<red>There is no punishment <white>#{0}</white>."
+    nothing-to-lift: "<yellow>Punishment <white>#{0}</white> is not in force, so there is nothing to lift."
+    no-profile: "<yellow>Punishment <white>#{0}</white> is an IP ban without a player, so there is no profile."
+    notes-off: "<red>Notes on punishments are off: their database table could not be created. The server log says why."
+    note-added: "<green>Note on punishment <white>#{0}</white> saved."
+    button:
+      profile: "<click:run_command:''/admin punishment {0} profile''><hover:show_text:''<gray>Open the profile''><aqua>[Profile]</aqua></hover></click>"
+      lift: "<click:suggest_command:''/admin punishment {0} lift''><hover:show_text:''<gray>Puts the command into your chat line, Enter lifts it''><green>[Lift]</green></hover></click>"
+      note: "<click:suggest_command:''/admin punishment {0} note ''><hover:show_text:''<gray>Puts the command into your chat line, type your note behind it''><yellow>[Add a note]</yellow></hover></click>"
+    gui:
+      notes: "<aqua>Notes"
+      notes-lore: "<gray>What staff wrote down about this punishment"
+      prompt: "What should the team know about it? ({0}) Links to recordings can be clicked later."
+      note: "<gold>{0}</gold><gray>, {1}"
+      note-hint: "<dark_gray>Click: show it in the chat, where its links work"
+      note-in-chat: "<gold>{0}</gold> <gray>- {1}, {2}:</gray> <white>{3}"
   notes:
     added: "<green>Note about <white>{0}</white> saved <dark_gray>(#{1})</dark_gray>."
     removed: "<yellow>Note <white>#{0}</white> about <white>{1}</white> deleted."
@@ -407,6 +443,12 @@ moderation:
     frozen-disconnect: "<yellow>{0} disconnected while frozen."
     staffmode-recovered: "<yellow>Your staff-mode session was not exited cleanly - your original inventory has been restored."
     permission-lost: "<yellow>{0} was switched off - you no longer have the permission for it."
+    # Below the texts above, so that players can tell you which punishment they mean. "" shows none.
+    number:
+      ban: "\n<gray>Ban #{0}"
+      kick: "\n<gray>Kick #{0}"
+      mute: "\n<gray>Mute #{0}"
+      warn: "\n<gray>Warning #{0}"
   gui:
     action:
       success: "<green>Done."
@@ -450,8 +492,8 @@ moderation:
       status-inactive: "<dark_gray>Inactive"
     detail:
       title: "<gold>Punishment Detail"
-      unban: "<green>Unban"
-      unmute: "<green>Unmute"
+      unban: "<green>Lift this ban"
+      unmute: "<green>Lift this mute"
       unfreeze: "<green>Unfreeze"
       remove-warn: "<green>Remove Warning"
       field-target: "<white>Target: {0}"
@@ -549,6 +591,10 @@ moderation:
     unban: "<gray>Unbanned <white>{0}</white> <dark_gray>({1} ban(s) lifted)</dark_gray>."
     unmute: "<gray>Unmuted <white>{0}</white> <dark_gray>({1} mute(s) lifted)</dark_gray>."
     unfreeze: "<gray>Unfroze <white>{0}</white>."
+    # One of several was lifted by its number; {2} are the others, to click.
+    unban-others: "<gray>Lifted ban <white>#{1}</white>. <white>{0}</white> <yellow>stays banned</yellow> because of {2}."
+    unmute-others: "<gray>Lifted mute <white>#{1}</white>. <white>{0}</white> <yellow>stays muted</yellow> because of {2}."
+    unfreeze-others: "<gray>Lifted freeze <white>#{1}</white>. <white>{0}</white> <yellow>stays frozen</yellow> because of {2}."
     removewarn: "<gray>Removed warning <dark_gray>#{1}</dark_gray> from <white>{0}</white>."
     vanish-on: "<gray>You are now <light_purple>vanished</light_purple> - only staff can see you."
     vanish-off: "<gray>You are <white>visible</white> again."
@@ -1112,6 +1158,9 @@ audit:
       moderation-notes-remove:
         title: "Note removed"
         text: "{0} removed note #{2}"
+      moderation-punishment-note:
+        title: "Note on a punishment"
+        text: "{0} wrote a note on #{2} ({1}): {3}"
       moderation-punish:
         title: "Punished with a template"
         text: "{0} punished {1} with a template"
@@ -1692,7 +1741,7 @@ commands:
     usage: "<player> [page]"
     description: "Shows every punishment a player has received."
     header: "<gold>History of <white>{0}</white> <gray>({1} entries, page {2}/{3})"
-    entry: "<dark_gray>#{0}</dark_gray> <white>{1}</white> <gray>- {2} <dark_gray>|</dark_gray> by {3}, {4}</gray> {5}"
+    entry: "<click:run_command:''/admin punishment {0}''><hover:show_text:''<gray>Show everything about it''><dark_gray>#{0}</dark_gray></hover></click> <white>{1}</white> <gray>- {2} <dark_gray>|</dark_gray> by {3}, {4}</gray> {5}"
     more: "<gray>More: <white>/{0} {1} {2}"
     empty: "<green>{0} has a clean record."
     status-active: "<red>[active]"
@@ -1702,6 +1751,9 @@ commands:
       waiting: "<yellow>[not seen yet]"
       shown: "<gray>[seen {0}]"
       confirmed: "<green>[confirmed {0}]"
+  punishment:
+    usage: "<number> [note <text>|lift|profile]"
+    description: "Shows everything about the punishment with this number, adds a note to it or lifts it."
   check:
     usage: "<player>"
     description: "Shows whether a player is banned, muted or frozen right now."
@@ -2279,6 +2331,10 @@ settings:
         retention:
           name: "Keep addresses for"
           description: "How long a login address is remembered for alt detection."
+      ban-screen:
+        extra-line:
+          name: "Your own line on the ban screen"
+          description: "Below the reason, e.g. where to appeal. Empty: none."
       durations:
         presets:
           name: "Duration presets"
