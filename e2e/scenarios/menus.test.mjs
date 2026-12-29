@@ -1,0 +1,375 @@
+import { MINECRAFT_VERSION } from '../lib/config.mjs'
+import { ANY, appearsIn, assert, de, foreignTo, sleep, suite, t, until } from '../lib/harness.mjs'
+
+const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'ranks', 'settings']
+const TITLES = {
+  players: 'players.gui.home.title',
+  moderation: 'moderation.gui.home.title',
+  backups: 'backups.gui.list.title',
+  reports: 'reports.gui.list.title',
+  chat: 'chat.gui.title',
+  nick: 'nick.gui.title',
+  server: 'server.gui.home.title',
+  worlds: 'worlds.gui.home.title',
+  whitelist: 'whitelist.gui.home.title',
+  performance: 'performance.gui.home.title',
+  'audit-log': 'audit.gui.title',
+  ranks: 'ranks.gui.title',
+  settings: 'settings.gui.home.title'
+}
+
+suite('menus', ({ server, scenario }) => {
+  scenario('every module page opens from the main menu, and back leads there again', async () => {
+    const admin = await server.join('MenuAdmin', { op: true })
+    const main = await admin.open('/admin', t('gui.main-menu.title'))
+    for (const module of MODULES) {
+      await main.open(t(`menu.core.${module}.name`), t(TITLES[module]))
+      assertClean(`the page "${admin.menu.title}"`, admin.menu.texts)
+      await main.open(t('gui.back'), t('gui.main-menu.title'))
+    }
+  })
+
+  scenario('the main menu only offers what somebody may use', async () => {
+    const helper = await server.join('MenuHelper', { permissions: ['menu.open', 'reports.view'] })
+    const guest = await server.join('MenuGuest')
+    const menu = await helper.open('/admin', t('gui.main-menu.title'))
+    assert.ok(menu.item(t('menu.core.reports.name')))
+    for (const module of MODULES.filter(name => name !== 'reports')) {
+      assert.equal(menu.item(t(`menu.core.${module}.name`)), undefined, module)
+    }
+    await guest.run('/admin', /./)
+    assert.ok(!guest.menu.isOpen)
+  })
+
+  async function openWorld (player) {
+    await player.open('/admin', t('gui.main-menu.title'))
+    await player.menu.open(t('menu.core.worlds.name'), t('worlds.gui.home.title'))
+    await player.menu.open(/^world$/, /^world$/)
+  }
+
+  async function openChest (player) {
+    const { x, y, z } = player.bot.entity.position.floored().offset(1, 0, 0)
+    await server.query(`setblock ${x} ${y} ${z} minecraft:chest`)
+    const chest = await until(() => {
+      const found = player.bot.blockAt(player.bot.entity.position.clone().set(x, y, z))
+      return found?.name === 'chest' && found
+    }, { message: 'the chest' })
+    await player.bot.activateBlock(chest)
+    await until(() => player.menu.isOpen && player.menu.filled, { message: 'the chest to open' })
+  }
+
+  /** A button is only done when its entry in the audit log is written: until `during` is over, none is. */
+  async function withSlowDatabase (during) {
+    const lock = server.lockDatabase()
+    try {
+      await during()
+    } finally {
+      lock.release()
+    }
+  }
+
+  /** Runs `step` and waits for the answer `done`, which a slow database holds back until `step` is over. */
+  async function slowly (player, done, step) {
+    const since = player.now()
+    await withSlowDatabase(async () => {
+      await step()
+      await server.tick()
+      assert.ok(!player.saw(done, since), `"${done}" already`)
+    })
+    await player.sees(done, { since })
+  }
+
+  scenario.knownBug('a page left while its button is still working does not come back',
+    'pages reopen themselves when an action is done, without checking whether they are still open', async () => {
+      const admin = await server.join('LeftThePage', { op: true })
+      const main = t('gui.main-menu.title')
+      const openMain = () => admin.open('/admin', main)
+      const setSpawn = () => admin.menu.clickSlot(admin.menu.items.find(item =>
+        item.lore.some(line => appearsIn(t('worlds.gui.buttons.set-spawn'), line))).slot)
+      const setTime = async () => {
+        await admin.menu.click(CLOCK)
+        ;(await admin.asked(t('worlds.gui.buttons.set-time'))).submit({ value: '6000' })
+      }
+      const SPAWN_SET = t('worlds.result.spawn-set', ANY, ANY)
+      const ways = [
+        ['the menu closed', setSpawn, () => admin.menu.close(), SPAWN_SET],
+        ['the main menu opened', setSpawn, openMain, SPAWN_SET],
+        ['a chest opened', setSpawn, async () => { await admin.menu.close(); await openChest(admin) }, SPAWN_SET],
+        ['the main menu opened after a form', setTime, openMain, t('worlds.result.time-set', ANY, ANY, ANY)]
+      ]
+      const back = []
+      for (const [way, click, leave, done] of ways) {
+        await openWorld(admin)
+        const since = admin.now()
+        let left
+        await withSlowDatabase(async () => {
+          await click()
+          await server.tick()
+          await leave()
+          left = admin.menu.title
+          assert.notEqual(left, 'world', way)
+          assert.ok(!admin.saw(done, since), `${way}: done before the page was left`)
+        })
+        await admin.sees(done, { since })
+        await sleep(1_500)
+        if (admin.menu.title !== left) back.push(`${way}: "${admin.menu.title}" instead of "${left}"`)
+      }
+      assert.deepEqual(back, [], 'the page opened again by itself')
+    }, { fixedIn: '2.2.0' })
+
+  scenario('a page left while it still asks the database does not come back', async () => {
+    const admin = await server.join('LeftTheQuestion', { op: true })
+    await server.join('AskedAbout')
+    const ways = {
+      'choosing a template': async () => {
+        await admin.open('/punish AskedAbout', t('moderation.gui.moderate.title', 'AskedAbout'))
+        return () => admin.menu.click(t('moderation.gui.moderate.template'))
+      },
+      'looking for a player in the audit log': async () => {
+        await admin.open('/admin', t('gui.main-menu.title'))
+        await admin.menu.open(t('menu.core.audit-log.name'), t('audit.gui.title'))
+        await admin.menu.open(t('audit.gui.filter.open'), t('audit.gui.filter.page-title'))
+        return async () => {
+          await admin.menu.click(t('audit.gui.filter.enter-actor'))
+          ;(await admin.asked(t('audit.gui.filter.enter-actor'))).submit({ value: 'NobodyKnowsMe' })
+        }
+      }
+    }
+    const back = []
+    for (const [way, prepare] of Object.entries(ways)) {
+      const ask = await prepare()
+      await withSlowDatabase(async () => {
+        // Reading waits behind something that wants to write.
+        server.console('warn AskedAbout keeps the database busy')
+        await server.tick()
+        await ask()
+        await server.tick()
+        if (admin.menu.isOpen) await admin.menu.close()
+        assert.ok(!admin.menu.isOpen, way)
+      })
+      await sleep(3_000)
+      if (admin.menu.isOpen) back.push(`${way}: "${admin.menu.title}"`)
+    }
+    assert.deepEqual(back, [], 'a page opened by itself')
+  })
+
+  scenario('after a form, a choice or a confirmation the page is there again', async () => {
+    const admin = await server.join('BackOnPage', { op: true })
+    const forward = (done, step) => slowly(admin, done, step)
+
+    await openWorld(admin)
+    await forward(t('worlds.result.time-set', ANY, ANY, ANY), async () => {
+      await admin.menu.click(CLOCK)
+      ;(await admin.asked(t('worlds.gui.buttons.set-time'))).submit({ value: '6000' })
+    })
+    await admin.menu.shown(/^world$/)
+
+    await forward(t('worlds.result.weather-set', ANY, ANY), async () => {
+      await admin.menu.click(new RegExp(`^${t('worlds.gui.field.weather').pattern}: `))
+      await admin.menu.shown(t('worlds.gui.buttons.set-weather'))
+      await admin.menu.click(t('worlds.gui.weather.rain'))
+    })
+    await admin.menu.shown(/^world$/)
+    await admin.menu.find(new RegExp(`: ${t('worlds.gui.weather.rain').pattern}`))
+
+    // Cancelling is not an action and leads back at once.
+    await admin.menu.click(CLOCK)
+    ;(await admin.asked(t('worlds.gui.buttons.set-time'))).cancel()
+    await admin.menu.shown(/^world$/)
+
+    await server.query('summon minecraft:pig 5 -60 5')
+    await admin.open('/admin', t('gui.main-menu.title'))
+    await admin.menu.open(t('menu.core.performance.name'), t('performance.gui.home.title'))
+    await admin.menu.open(t('performance.gui.home.entities-nav'), t('performance.gui.entities.title'))
+    await forward(t('performance.result.entities-cleared', ANY, ANY, ANY), async () => {
+      await admin.menu.open(t('performance.gui.entities.clear-all'), t('performance.gui.entities.clear-all'))
+      await admin.menu.click(t('gui.confirm'))
+    })
+    await admin.menu.shown(t('performance.gui.entities.title'))
+  })
+
+  // Later versions leave a menu open when its player is teleported: there this would prove nothing.
+  if (MINECRAFT_VERSION === '1.21.7') {
+    scenario('a teleport closes the menu, and afterwards the page is there again', async () => {
+      const admin = await server.join('Teleported', { op: true })
+      await server.query('tp Teleported 60.5 -60 60.5')
+      await until(() => Math.abs(admin.bot.entity.position.x - 60.5) < 1, { message: 'the teleport away' })
+      await openWorld(admin)
+      await slowly(admin, t('worlds.result.teleported-spawn', ANY, ANY), async () => {
+        await admin.menu.click(t('worlds.gui.buttons.teleport'))
+        await until(() => !admin.menu.isOpen, { message: 'the teleport to close the menu' })
+      })
+      await admin.menu.shown(/^world$/)
+      assert.ok(Math.abs(admin.bot.entity.position.x - 60.5) > 10, 'still at the old place')
+    })
+  }
+
+  scenario('every page and form behind the menus opens without an error', async () => {
+    await fill(server, 'en')
+    const crawler = new Crawler(await server.join('Crawl_en', { op: true }), t)
+    await crawler.run()
+    crawler.report()
+    assert.ok(crawler.pages.size > 40, `only ${crawler.pages.size} pages: ${[...crawler.pages].join(', ')}`)
+    assert.ok(crawler.forms.size > 12, `only ${crawler.forms.size} forms: ${[...crawler.forms].join(', ')}`)
+  })
+
+  scenario('a German game gets German pages only, on a server that speaks English', async () => {
+    await fill(server, 'de')
+    const crawler = new Crawler(await server.join('Crawl_de', { op: true, language: 'de_de' }), de,
+      { depth: 2, foreign: foreignTo('de_DE', 'en_US') })
+    await crawler.run()
+    crawler.report()
+    assert.ok(crawler.pages.size > 25, `only ${crawler.pages.size} pages: ${[...crawler.pages].join(', ')}`)
+  })
+})
+
+/** The time on the page of a world, e.g. "Time: 12:00". */
+const CLOCK = new RegExp(`^${t('worlds.gui.field.time').pattern}: `)
+
+/** Something to show on every list: players online and offline, punishments, reports, notes, whitelist entries. */
+async function fill (server, suffix) {
+  // An earlier crawl switched on what it could.
+  await server.query('admin whitelist off')
+  await server.query('admin chat unlock')
+  await server.query('difficulty peaceful')
+  const name = `Seed_${suffix}`
+  const seed = await server.join(name)
+  const other = await server.join(`Other_${suffix}`)
+  await other.run(`/report ${name} griefing my house`, t('reports.filed', name))
+  await server.command(`admin notes ${name} add keeps coming back`, t('moderation.notes.added', name))
+  await server.command(`admin whitelist add ${name}`, t('whitelist.result.added', name))
+  await server.command(`warn ${name} warned`, t('moderation.result.warn', name))
+  await server.command(`mute ${name} 1h muted`, t('moderation.result.tempmute', name))
+  await server.command(`ban Other_${suffix} 1h banned`, t('moderation.result.tempban', `Other_${suffix}`))
+  await other.kicked()
+  await seed.sees(/./, { since: 0 })
+}
+
+/** Nothing on a page or form may show a missing text, an unfilled placeholder, raw markup or another language. */
+function assertClean (where, texts, foreign = () => false) {
+  for (const text of texts) {
+    assert.doesNotMatch(text, /\[missing: |\{\d+\}|<\/?(?:red|green|gray|white|gold|aqua|yellow|bold)>|\bnull\b/, `on ${where}`)
+    assert.ok(!foreign(text), `another language on ${where}: ${text}`)
+  }
+}
+
+/**
+ * Clicks its way through everything that can be reached from the main menu. It never confirms anything, and leaves out
+ * what cannot be undone by the next click or would end the crawl.
+ */
+class Crawler {
+  constructor (player, texts, { depth = 5, foreign } = {}) {
+    this.player = player
+    this.depth = depth
+    this.foreign = foreign
+    this.t = texts
+    this.pages = new Set()
+    this.forms = new Set()
+    this.clicks = 0
+    this.never = [
+      'gui.close', 'gui.back', 'gui.home', 'gui.refresh', 'gui.loading', 'gui.confirm', 'gui.cancel',
+      'gui.next-page', 'gui.previous-page', 'gui.page-indicator',
+      // Takes the own inventory (and with it the way back) or moves the crawler away from the menu.
+      'moderation.gui.home.staffmode-enter'
+    ].map(key => texts(key))
+    this.never.push(texts('gui.main-menu.toggle-off', texts('moderation.toggle.staff-mode')))
+    // The world stays peaceful: a monster that kills the crawler closes the menu.
+    this.never.push(/^options\.difficulty\.(easy|normal|hard)$/)
+  }
+
+  get menu () { return this.player.menu }
+
+  async run () {
+    try {
+      await this.#home()
+      await this.#visit([])
+    } catch (error) {
+      error.message = `${error.message}\n  The last click was on ${this.last ?? 'nothing yet'}.`
+      throw error
+    }
+  }
+
+  report () {
+    console.log(`${this.player.name}: ${this.clicks} clicks, ${this.pages.size} kinds of pages, ${this.forms.size} kinds of forms`)
+    if (process.env.E2E_VERBOSE) console.log(`  Pages: ${[...this.pages].join(', ')}\n  Forms: ${[...this.forms].join(', ')}`)
+  }
+
+  async #home () { await this.player.open('/admin', this.t('gui.main-menu.title')) }
+
+  /** Everything worth a click on the page that is open now, then on to what it leads to. */
+  async #visit (path) {
+    assertClean(`the page "${this.menu.title}"`, this.menu.texts, this.foreign)
+    const kind = this.#kind(this.menu.title)
+    this.pages.add(kind)
+    if (path.length >= this.depth) return
+    for (const name of this.#candidates(kind)) {
+      if (!await this.#goTo(path, kind)) return
+      await this.#click(name, path, kind)
+    }
+  }
+
+  /** A page is the same kind for every player, report or world. */
+  #kind (title) {
+    return title.replace(/(?:Seed|Other|Crawl)_\w+/g, '*').replace(/MenuAdmin|MenuHelper|MenuGuest/g, '*').replace(/#\d+/g, '#').replace(/world\w*/, 'world')
+  }
+
+  #candidates (kind) {
+    const items = this.menu.items.filter(item => item.slot !== 4 && !this.never.some(text => appearsIn(text, item.name)))
+    // Settings have a test of their own; changing all of them here would change what the crawl sees.
+    if (appearsIn(this.t('settings.gui.section.title', ANY), kind)) return items.slice(0, 1).map(item => item.name)
+    // One or two entries stand for a whole list.
+    const list = this.menu.item(this.t('gui.page-indicator'))
+    let entries = 0
+    return items.filter(item => !list || item.slot >= 45 || item.slot < 9 || ++entries <= 2).map(item => item.name)
+  }
+
+  /** Back to the page at the end of `path`, from wherever the last click led. */
+  async #goTo (path, kind) {
+    this.player.form?.cancel()
+    if (this.menu.isOpen && this.#kind(this.menu.title) === kind) return true
+    await this.#home()
+    for (const step of path) {
+      const item = this.menu.item(step)
+      // Gone since: a report somebody handled, a switch that now says "on".
+      if (!item) return false
+      const before = this.menu.title
+      await this.menu.clickSlot(item.slot)
+      await until(() => this.menu.isOpen && this.menu.filled && this.menu.title !== before && !this.menu.item(this.t('gui.loading')),
+        { message: () => `the page behind "${step}". ${this.menu}` })
+    }
+    return this.#kind(this.menu.title) === kind
+  }
+
+  async #click (name, path, kind) {
+    const item = this.menu.item(name)
+    if (!item) return
+    const since = this.player.now()
+    const title = this.menu.title
+    this.clicks++
+    this.last = `"${name}" on ${[...path, title].join(' > ')}`
+    this.player.form = null
+    await this.menu.clickSlot(item.slot)
+    const where = `after clicking "${name}" on ${[...path, title].join(' > ')}`
+    await until(() => this.player.form || !this.menu.isOpen || this.menu.title !== title, { timeout: 400 }).catch(() => {})
+    if (this.menu.isOpen) await until(() => this.menu.filled && !this.menu.item(this.t('gui.loading')), { message: `the page to load ${where}` })
+    // A button that closes the menu goes on, e.g. with a teleport - which would close the next menu, too. It says when it is done.
+    else if (!this.player.form) await until(() => this.player.saw(/./, since, 'system'), { timeout: 3_000 }).catch(() => {})
+    for (const error of ['command.error.internal', 'gui.error', 'players.gui.action.error', 'moderation.gui.action.error', 'server.gui.action.error']) {
+      assert.ok(!this.player.saw(this.t(error), since), `"${this.t(error)}" ${where}`)
+      assert.ok(!this.menu.item(this.t(error)), `the page shows "${this.t(error)}" ${where}`)
+    }
+    assert.ok(this.player.online, `disconnected ${where}: ${this.player.refused}`)
+    if (this.player.form) {
+      await this.player.server.tick()
+      this.forms.add(this.#kind(this.player.form.title))
+      assertClean(`the form ${where}`, this.player.form.texts, this.foreign)
+      this.player.form.cancel()
+      await sleep(100)
+      return
+    }
+    if (this.menu.isOpen && this.menu.title !== title) {
+      const next = this.#kind(this.menu.title)
+      if (!this.pages.has(next) && next !== kind) await this.#visit([...path, name])
+    }
+  }
+}

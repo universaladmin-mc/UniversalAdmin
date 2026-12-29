@@ -411,6 +411,7 @@ moderation:
     staffmode-no-snapshot: "<red>That player has no pending staff-mode snapshot to recover."
     staffmode-busy: "<red>Staff mode is still switching - try again in a moment."
     ipban-other-server: "<red>An IP ban needs the player on this server - <white>{0}</white> is on <white>{1}</white>. Use <white>/admin tp {0}</white> first, or ban by name."
+    ipban-shared-address: "<red>Somebody you may not act against plays from the same address - an IP ban would lock them out, too. Ban by name instead."
     no-voice-chat: "<red>No voice chat is connected to UniversalAdmin. Install UniversalAdmin Voice Chat to mute players in Simple Voice Chat."
   enforcement:
     no-reason: "No reason given."
@@ -1140,6 +1141,9 @@ audit:
       players-walk-speed:
         title: "Walk speed"
         text: "{0} set the walk speed of {1} to {2}"
+      ranks-forget:
+        title: "Removed from the ranks"
+        text: "{0} removed {2} from the staff ranks"
       reports-claim:
         title: "Report taken"
         text: "{0} took report {1}: {2}"
@@ -1492,7 +1496,9 @@ commands:
     section-header: "<gold>Settings in <white>{0}</white> <gray>({1}):"
     entry: "<gray>{0}: <white>{1}"
     entry-restart: "<gray>{0}: <white>{1}</white> <yellow>(restart)"
+    entry-hidden: "<gray>{0}: <dark_gray>only in config.yml"
     value: "<gold>{0}</gold><gray> = <white>{1}</white> (default {2})</gray>\n<dark_gray>{3}"
+    value-hidden: "<gold>{0}</gold> <gray>can only be seen and changed in config.yml.</gray>\n<dark_gray>{1}"
   toggle:
     usage: ""
   kick:
@@ -1730,6 +1736,9 @@ commands:
   unnick:
     usage: "[player]"
     description: "Ends a nick - yours or, with permission, another player's."
+  ranks:
+    usage: "[forget <player>]"
+    description: "Shows who has which staff rank."
   backup:
     usage: "<player>"
     description: "Backs up what a player carries right now."
@@ -1763,6 +1772,9 @@ menu:
     nick:
       name: "<light_purple>Nick"
       description: "<gray>Play under another name and skin."
+    ranks:
+      name: "<#c98a4b>Ranks"
+      description: "<gray>Who has which staff rank, and how to give one."
     players:
       name: "<gold>Players"
       description: "<gray>Browse players, profiles, inventories and actions."
@@ -2137,6 +2149,13 @@ settings:
         staff-marker:
           name: "Frozen: marker for staff"
           description: "Staff see who froze a player and since when above their head."
+      mute:
+        block-writing:
+          name: "Muted: no writing"
+          description: "Muted players cannot write on signs, in books or on items."
+        blocked-commands:
+          name: "Muted: blocked commands"
+          description: "Commands a muted player cannot use, without the slash. Empty: a mute only blocks the chat."
       notes:
         join-alert:
           name: "Notes on join"
@@ -2272,6 +2291,10 @@ settings:
         max-results:
           name: "Players per search"
           description: "At most this many players per search or list of offline players."
+    ranks:
+      protect-operators:
+        name: "Protect operators"
+        description: "Staff who are not operators cannot act against operators."
     reports:
       cooldown:
         name: "Time between reports"
@@ -2565,14 +2588,17 @@ backups:
       title: "<yellow>A restore is waiting"
       what: "<gray>Backup <white>#{0}</white> ({1})"
       who: "<gray>By <white>{0}</white>, {1} ago"
-      until: "<gray>Happens as soon as they can get it"
+      until-join: "<gray>Happens when they join"
+      until-respawn: "<gray>Happens as soon as they respawn"
       until-server: "<gray>Happens as soon as they are on <aqua>{0}"
+      until-staff-mode: "<gray>Happens as soon as they leave staff mode"
       cancel-hint: "<red>Click to cancel it"
 
 nick:
   audit:
     random: "(random)"
   toggle:
+    choose: "<dark_gray>Click to choose a nick"
     nicked: "Nick {0}"
     plain: "Nick"
   set-skin: "<green>You are now shown as <white>{0}</white>, with the skin of <white>{1}</white>."
@@ -2628,6 +2654,80 @@ nick:
       skin-random: "A random skin"
       skin-account: "Skin of the account below"
       account: "Account for the skin"
+ranks:
+  standing:
+    none: "<gray>no rank</gray>"
+    helper: "<green>Helper</green>"
+    moderator: "<aqua>Moderator</aqua>"
+    admin: "<red>Admin</red>"
+    owner: "<gold>Owner</gold>"
+    operator: "<light_purple>Operator</light_purple>"
+    all-permissions: "<light_purple>All permissions</light_purple>"
+  source:
+    permission: "permission {0}"
+    operator: "operator of the server"
+    all-permissions: "has the permission *"
+  refused:
+    higher: "<red><white>{0}</white> has a higher rank than you."
+    equal: "<red><white>{0}</white> has the same rank as you."
+    operator: "<red><white>{0}</white> is an operator of this server, and you are not."
+    undo: "<red>That was decided by <white>{0}</white>, who has a higher rank than you."
+    # Instead of the name, if they play under a nick you may not see through.
+    somebody: "This player"
+    loading: "<red>The staff ranks are still being read - try again in a moment."
+  operators:
+    protected: "<green>Operators are protected"
+    protected-means: "<gray>Only operators and owners can act against them."
+    unprotected: "<yellow>Operators are not protected"
+    unprotected-means: "<gray>Staff who are not operators can act against them, too."
+    unprotected-how: "<gray>To protect them: <white>ranks.protect-operators: true</white> in config.yml, then /admin reload."
+    unprotected-owner: "<gray>Not an operator yourself? Give yourself <white>uarank.owner</white> first."
+  advice:
+    no-owner: "<yellow>Nobody is known as owner yet. Give yourself (or your owner group) <white>uarank.owner</white>."
+    operator: "<yellow><white>{0}</white> is an operator, but counts as {1} because of that rank."
+    all-permissions: "<yellow><white>{0}</white> has every permission, but counts as {1} because of that rank."
+    more: "<yellow>... and {0} more."
+    owner-instead: "<gray>Is one of them an owner? Give them (or their group) <white>uarank.owner</white>."
+  not-running: "<red>The staff ranks are not running. <white>Nobody is protected</white>, and the ranks bring no permissions. The console says why; after that is fixed, restart the server."
+  forget:
+    done: "<green><white>{0}</white> is no longer listed as staff."
+    done-others: "<green>What other servers had noted about the rank of <white>{0}</white> is removed. Now the rank on this server counts."
+    unknown: "<red><white>{0}</white> is not listed as staff - <white>/admin ranks</white> shows who is."
+    current: "<red><white>{0}</white> still has that rank. Take it away in your permission plugin (or with <white>/deop</white>), then it disappears here by itself."
+  list:
+    empty: "<gray>Nobody has a staff rank, and there is no operator."
+    header: "<gold>Staff ({0}):"
+    entry: "<white>{0}</white> <dark_gray>-</dark_gray> {1} <gray>since {2} ({3})</gray><dark_gray>, last confirmed {4}</dark_gray>"
+    entry-server: "<white>{0}</white> <dark_gray>-</dark_gray> {1} <gray>on {5} since {2} ({3})</gray><dark_gray>, last confirmed {4}</dark_gray>"
+    how-owner: "<gold>1. <gray>First give yourself (or your owner group) the highest rank, with LuckPerms: <click:suggest_command:''/lp user NAME permission set {0}''><aqua>/lp user NAME permission set {0}</aqua></click>"
+    how-why: "<dark_gray>    Groups inherit ranks: an owner group above the admin group would count as admin."
+    how: "<gold>2. <gray>Then your team, for example: <click:suggest_command:''/lp user NAME permission set {0}''><aqua>/lp user NAME permission set {0}</aqua></click>"
+  how:
+    header: "<gold>Give ranks with LuckPerms <gray>(click to copy a line, then type the name):"
+    team: "<gold>2. <gray>Then your team:"
+    command: "<click:suggest_command:''/lp user NAME permission set {0}''><aqua>/lp user NAME permission set {0}</aqua></click> <dark_gray>-</dark_gray> {1}"
+  gui:
+    title: "<#8a5a2b><bold>Staff ranks"
+    own: "<white>You: {0}"
+    entry: "<white>{0}"
+    standing: "<gray>Rank: {0}"
+    server: "<aqua>{0}</aqua><gray>: {1}"
+    source: "<gray>From: <white>{0}"
+    since: "<gray>Known since: <white>{0}"
+    confirmed: "<gray>Last confirmed: <white>{0}"
+    how: "<yellow>How to give a rank"
+    how-1: "<gray>A rank is one permission in your permission plugin."
+    how-2: "<gray>It brings the usual rights along."
+    how-owner: "<white>First yourself (or your owner group): owner."
+    how-why-1: "<gray>Groups inherit ranks: an owner group above"
+    how-why-2: "<gray>the admin group would count as admin."
+    advice: "<yellow>Please check"
+    how-rank: "{0} <dark_gray>- {1}"
+    how-click: "<yellow>Click: the commands for LuckPerms"
+    forget-hint: "<dark_gray>Does not have this rank any more? Click: remove"
+    forget: "<red>Remove {0} from the ranks?"
+    forget-confirm-1: "<gray>What is noted about their rank no longer protects them."
+    forget-confirm-2: "<gray>If they still have the rank, they are back here at their next join."
 chat:
   toggle:
     staff-chat: "Staff chat"
@@ -2692,6 +2792,8 @@ chat:
       server: "<dark_gray>[{0}]</dark_gray> "
       surface: " ({0})"
       switched-off: "<dark_gray>[<gold>Chat</gold>]</dark_gray> <yellow><white>{0}</white> takes too long to check. This entry of the word list is off until the next /admin reload."
+      protected: "<dark_gray>[<gold>Chat</gold>]</dark_gray> {0} <yellow>would have been punished ({1}: {2} violations in {3}), but is protected."
+      no-text: "<gray><i>(text not passed on)</i></gray>"
       mute: "<click:run_command:''/admin moderate {0} mute''><hover:show_text:''<gray>Open the mute form for {0}''><red>[Mute]</red></hover></click>"
       profile: "<click:run_command:''/admin player {0}''><hover:show_text:''<gray>Open the profile of {0}''><aqua>[Profile]</aqua></hover></click>"
     rule:
@@ -2817,6 +2919,7 @@ chat:
       words: "<yellow>Blocked words"
       words-count: "<gray>Entries: <white>{0}"
       words-hint: "<dark_gray>Click: show and change"
+      words-look: "<dark_gray>Click: show"
       words-title: "<gold>Blocked words"
       words-add: "<green>Add a word"
       words-add-hint: "<gray>Applies at once."

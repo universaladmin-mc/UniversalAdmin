@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -35,6 +36,10 @@ import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.chat.SignedMessage;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.block.Block;
+import org.bukkit.block.Sign;
+import org.bukkit.block.sign.Side;
+import org.bukkit.block.sign.SignSide;
 import org.bukkit.command.CommandMap;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.SignChangeEvent;
@@ -217,19 +222,131 @@ class ProtectionListenerTest {
     }
 
     private SignChangeEvent sign(String... lines) {
+        return sign(List.of("", "", "", ""), lines);
+    }
+
+    private SignChangeEvent sign(List<String> before, String... lines) {
+        SignSide side = mock(SignSide.class);
+        when(side.lines()).thenReturn(components(before));
+        Sign sign = mock(Sign.class);
+        when(sign.getSide(Side.BACK)).thenReturn(side);
+        Block block = mock(Block.class);
+        when(block.getState()).thenReturn(sign);
         SignChangeEvent event = mock(SignChangeEvent.class);
+        when(event.getBlock()).thenReturn(block);
+        when(event.getSide()).thenReturn(Side.BACK);
         when(event.getPlayer()).thenReturn(writer);
-        when(event.lines()).thenReturn(Stream.of(lines).<Component>map(Component::text).toList());
+        when(event.lines()).thenReturn(components(List.of(lines)));
         return event;
     }
 
     private PlayerEditBookEvent book(String... pages) {
+        return book(List.of(), pages);
+    }
+
+    private PlayerEditBookEvent book(List<String> before, String... pages) {
+        BookMeta old = mock(BookMeta.class);
+        when(old.pages()).thenReturn(components(before));
         BookMeta meta = mock(BookMeta.class);
-        when(meta.pages()).thenReturn(Stream.of(pages).<Component>map(Component::text).toList());
+        when(meta.pages()).thenReturn(components(List.of(pages)));
         PlayerEditBookEvent event = mock(PlayerEditBookEvent.class);
         when(event.getPlayer()).thenReturn(writer);
+        when(event.getPreviousBookMeta()).thenReturn(old);
         when(event.getNewBookMeta()).thenReturn(meta);
         return event;
+    }
+
+    private static List<Component> components(List<String> texts) {
+        return texts.stream().<Component>map(Component::text).toList();
+    }
+
+    /** Staff may write an invite on a sign; who adds a greeting below it did not. */
+    @Test
+    void whatWasOnASignBeforeIsNotThePlayers() {
+        List<String> before = List.of("our discord", "discord.gg/meinserver", "", "");
+
+        SignChangeEvent greeting = sign(before, "our discord", "discord.gg/meinserver", "hi", "");
+        listener.onSign(greeting);
+        SignChangeEvent moved = sign(before, "discord.gg/meinserver", "our discord", "", "");
+        listener.onSign(moved);
+        verify(greeting, never()).setCancelled(true);
+        verify(moved, never()).setCancelled(true);
+        verify(violations, never()).report(any(), any(), any(), any());
+
+        for (List<String> lines : List.of(List.of("our discord", "discord.gg/meinserver", "join", "example.com"),
+                List.of("our discord", "discord.gg/anotherone", "", ""),
+                List.of("our discord", "discord.gg/meinserver", "discord.gg/meinserver", ""))) {
+            SignChangeEvent own = sign(before, lines.toArray(String[]::new));
+            listener.onSign(own);
+            verify(own).setCancelled(true);
+        }
+    }
+
+    /** One line was there and harmless, together with the new one it is an address. */
+    @Test
+    void whatAPlayerMakesOfAnOldTextIsTheirs() {
+        SignChangeEvent added = sign(List.of("example", "", "", ""), "example", ".com", "", "");
+        listener.onSign(added);
+        verify(added).setCancelled(true);
+
+        SignChangeEvent replaced = sign(List.of("staff", ".com", "", ""), "evil", ".com", "", "");
+        listener.onSign(replaced);
+        verify(replaced).setCancelled(true);
+    }
+
+    @Test
+    void onlyTheOwnWordOnASignIsStarred() {
+        SignChangeEvent event = sign(List.of("badword", "", "", ""), "badword", "you badword", "", "");
+
+        listener.onSign(event);
+
+        verify(event, never()).line(eq(0), any());
+        verify(event).line(1, Component.text("you *******"));
+        verify(violations).report(any(), any(), any(), any());
+    }
+
+    @Test
+    void whatWasInABookBeforeIsNotThePlayers() {
+        List<String> before = List.of("rules", "visit example.com");
+
+        PlayerEditBookEvent more = book(before, "a new first page", "rules", "visit example.com for more");
+        listener.onBook(more);
+        verify(more, never()).setCancelled(true);
+        verify(violations, never()).report(any(), any(), any(), any());
+
+        PlayerEditBookEvent twice = book(before, "rules", "visit example.com", "visit example.com");
+        listener.onBook(twice);
+        verify(twice).setCancelled(true);
+    }
+
+    /** "Steve keeps writing join example.com" has to reach whoever can do something about it. */
+    @Test
+    void staffCanBeToldInPrivateWhatSomebodyWrote() {
+        Player staff = player();
+        when(staff.getName()).thenReturn("Mod");
+        when(staff.hasPermission(ProtectionPermissions.NOTIFY.value())).thenReturn(true);
+        when(writer.canSee(staff)).thenReturn(true);
+        bukkit.when(() -> Bukkit.getPlayerExact("mod")).thenReturn(staff);
+        Player friend = player();
+        when(writer.canSee(friend)).thenReturn(true);
+        bukkit.when(() -> Bukkit.getPlayerExact("friend")).thenReturn(friend);
+
+        assertFalse(command("/msg Mod Steve writes JOIN EXAMPLE.COM YOU BADWORD all the time").isCancelled());
+        assertEquals("/msg Mod he said badword", command("/msg Mod he said badword").getMessage());
+        verify(violations, never()).report(any(), any(), any(), any());
+        assertTrue(command("/msg Friend join example.com").isCancelled());
+        assertTrue(command("/msg Nobody join example.com").isCancelled());
+
+        // Still no way to flood them.
+        for (int i = 0; i < 3; i++) {
+            command("/msg Mod number " + i + " writes example.com");
+        }
+        assertTrue(command("/msg Mod and another one").isCancelled());
+
+        // That a message gets through must not tell who is there unseen.
+        fixture.clock.pass(Duration.ofMinutes(1));
+        when(writer.canSee(staff)).thenReturn(false);
+        assertTrue(command("/msg Mod Steve writes join example.com").isCancelled());
     }
 
     /** Floodgate puts a sign before the names of Bedrock players. */

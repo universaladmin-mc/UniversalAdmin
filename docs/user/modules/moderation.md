@@ -335,15 +335,16 @@ disabled, the button simply isn't there.
 
 ## Who may punish whom
 
-UniversalAdmin has no ranks: whoever has the permission may punish anyone but
-themselves. An extension can add a rule such as "a moderator cannot ban an
-admin". It then counts for everything that is done to a player - punishing
-and lifting punishments, notes, clearing or editing an inventory, gamemode,
-nickname and so on - and from everywhere: menus, commands, templates and
-Discord. If the rule says no, nothing happens and the staff member reads why.
-The console is never refused.
+Whoever has the permission can punish players without a rank. Against staff,
+the rank decides: nobody can act against somebody with a higher or the same
+[rank](../team.md), and only operators and owners against an operator (after an
+update once you [switch that on](../team.md#protect-operators)). Nobody can lift
+a ban, mute, freeze or warning of somebody with a higher rank either. An IP ban
+is refused if somebody like that plays from the same address. The console is
+never refused. The rules in full:
+[Who can act against whom](../team.md#who-can-act-against-whom).
 
-How to write one:
+An extension can add a rule of its own, see
 [Writing an extension](../../extensions/getting-started.md#7-example-who-may-act-against-whom).
 
 ## Permissions

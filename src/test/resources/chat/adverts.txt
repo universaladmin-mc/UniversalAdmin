@@ -137,3 +137,69 @@ www.coolsmp.irgendwas
 45.81.23.9
 connect 5.9.12.30
 1.21.60.10:25565
+
+# A second collection.
+join play.examplecubes.net
+join my server play.examplecraft.de
+kommt alle auf mc.examplelava.eu
+come to hub.examplemega.org its better
+play . examplecubes . net
+play,examplecubes,net
+play examplecubes net => passes
+play(dot)examplecubes(dot)net
+play dot examplecubes dot net
+play punkt examplecubes punkt de
+play[.]examplecubes[.]net
+PLAY.SUPERBLOCKS.NET
+P L A Y . S U P E R B L O C K S . N E T
+p.l.a.y.e.x.a.m.p.l.e.c.u.b.e.s.n.e.t => passes
+examplecubes.net
+examplecubes.gg => passes
+examplecubes.xyz
+examplecubes.fun => passes
+examplecubes.club => passes
+examplecubes.me => passes
+examplecubes.pro => passes
+examplecubes.minehut.gg
+examplecubes.aternos.me
+examplecubes.mcserver.us => passes
+examplecubes.falixsrv.me
+new server.examplecubes.net join now
+http://examplecubes.net
+https://www.examplecubes.net/vote
+https://discord.gg/abc123
+discord.gg/abc123
+discord . gg / abc123
+discord gg abc123 => passes
+dsc.gg/examplecubes
+discord.com/invite/abc123
+disc0rd.gg/abc123
+invite.gg/examplecubes
+45.12.88.201
+45.12.88.201:25565
+45 12 88 201 => passes
+45,12,88,201:25577
+45.12.88.201 port 25566
+45(.)12(.)88(.)201
+45-12-88-201 => passes
+join 45.12.88.201 for free op
+ip: examplecubes.net:19132
+examplecubes.net:25565
+free rank at store.examplecubes.net
+cheap ranks examplecubes.tebex.io
+examp1ecubes.n3t => passes
+ехampleсubes.nеt
+examplecubes。net
+examplecubes․net
+examplecubes.net
+examplecubes.n e t
+examplecubes .net => passes
+examplecubes. net => passes
+examplecubes..net => passes
+super-blocks.net
+super_blocks.net
+examplecubes-dot-net => passes
+bit.ly/3abcXYZ
+youtube.com/@examplecubeslp
+twitch.tv/examplecubes
+t.me/examplecubes

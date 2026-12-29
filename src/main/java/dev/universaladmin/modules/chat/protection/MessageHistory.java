@@ -22,18 +22,22 @@ import java.util.concurrent.ConcurrentHashMap;
 final class MessageHistory {
 
     private static final int MAX_PER_PLAYER = 50;
+    private static final int HIGHEST_COUNTDOWN = 60;
+    /** Faster is not counting, but sending numbers. */
+    private static final Duration FASTEST_COUNTDOWN = Duration.ofMillis(500);
 
-    private record Sent(Instant at, String recipient, String essence) {
+    /** @param countdown whether it was the next number of a countdown, which {@link #countsDown} says */
+    private record Sent(Instant at, String recipient, String essence, boolean countdown) {
     }
 
     private final Map<UUID, Deque<Sent>> players = new ConcurrentHashMap<>();
 
     /** @param recipient whom it was for; empty for everybody */
-    void sent(UUID playerId, String recipient, String essence, Instant now) {
+    void sent(UUID playerId, String recipient, String essence, boolean countdown, Instant now) {
         players.compute(playerId, (id, known) -> {
             Deque<Sent> messages = known == null ? new ArrayDeque<>() : known;
             synchronized (messages) {
-                messages.addLast(new Sent(now, recipient, essence));
+                messages.addLast(new Sent(now, recipient, essence, countdown));
                 if (messages.size() > MAX_PER_PLAYER) {
                     messages.removeFirst();
                 }
@@ -42,7 +46,29 @@ final class MessageHistory {
         });
     }
 
-    /** How many messages the player sent in the last {@code within}. */
+    /** Whether the player's last message was a number, and {@code essence} is the one below it. */
+    boolean countsDown(UUID playerId, String recipient, String essence, Instant now) {
+        int number = number(essence);
+        Deque<Sent> messages = number < 0 ? null : players.get(playerId);
+        if (messages == null) {
+            return false;
+        }
+        synchronized (messages) {
+            Sent last = messages.peekLast();
+            return last != null && last.recipient().equals(recipient) && number(last.essence()) == number + 1
+                    && !last.at().plus(FASTEST_COUNTDOWN).isAfter(now);
+        }
+    }
+
+    private static int number(String essence) {
+        if (essence.isEmpty() || essence.length() > 2 || !essence.chars().allMatch(c -> c >= '0' && c <= '9')) {
+            return -1;
+        }
+        int number = Integer.parseInt(essence);
+        return number <= HIGHEST_COUNTDOWN ? number : -1;
+    }
+
+    /** How many messages the player sent in the last {@code within}; the numbers of a countdown are one, its first. */
     int count(UUID playerId, Duration within, Instant now) {
         return count(playerId, within, now, null, null, 100);
     }
@@ -58,10 +84,10 @@ final class MessageHistory {
         synchronized (messages) {
             for (Iterator<Sent> newest = messages.descendingIterator(); newest.hasNext(); ) {
                 Sent message = newest.next();
-                if (message.at().isBefore(since)) {
+                if (!message.at().isAfter(since)) {
                     break;
                 }
-                if (essence == null || recipient.equals(message.recipient()) && Similarity.sameMessage(essence, message.essence(), percent)) {
+                if (essence == null ? !message.countdown() : recipient.equals(message.recipient()) && Similarity.sameMessage(essence, message.essence(), percent)) {
                     count++;
                 }
             }

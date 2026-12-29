@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.moderation.gui;
 
 import dev.universaladmin.action.ActionId;
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiClickContext;
@@ -76,8 +77,10 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
 
         RevokeAction revoke = revokeActionFor();
         if (revoke != null && viewer.hasPermission(revoke.permission.value())) {
-            view.place(REVOKE_SLOT,
-                    GuiButton.of(GuiItem.of(Material.LIME_WOOL, text(revoke.labelKey)), this::revoke), viewer);
+            GuiButton button = GuiButton.of(GuiItem.of(Material.LIME_WOOL, text(revoke.labelKey)), this::revoke)
+                    .against(revoke.actionId, ActionTarget.player(punishment.targetId(), punishment.targetLastKnownName()));
+            view.place(REVOKE_SLOT, punishment.actorId() == null ? button
+                    : button.undoing(revoke.actionId, ActionTarget.player(punishment.actorId(), punishment.actorName())), viewer);
         }
     }
 

@@ -110,7 +110,9 @@ public final class PlayersModule implements Module {
             }
         });
 
-        context.resources().listener(new PlayerActivityListener(playerService, sessionTracker));
+        PlayerActivityListener activity = new PlayerActivityListener(playerService, sessionTracker);
+        context.resources().listener(activity);
+        context.resources().closeable(() -> activity.saw(context.platform().plugin().getServer().getOnlinePlayers()));
 
         PlayersSettings.registerAll(context.platform().settingRegistry());
         PlayerPermissions.registerAll(context.platform().permissions());

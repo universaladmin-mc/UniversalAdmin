@@ -69,7 +69,8 @@ public final class PunishmentEnforcer {
         }
     }
 
-    private static String addressOf(Player player) {
+    /** The address {@code player} plays from, as an IP ban stores it; {@code null} if there is none. */
+    public static String addressOf(Player player) {
         InetSocketAddress address = player.getAddress();
         return address == null || address.getAddress() == null ? null : address.getAddress().getHostAddress();
     }

@@ -39,7 +39,13 @@ public final class ConfigCompletion {
             new UpdateValue("chat.protection.enabled", false, "modules.chat",
                     "New: chat protection against advertising, blocked words, spam and shouting. It is switched OFF, so your chat works "
                             + "as before.",
-                    "To switch it on: /admin filter on, or /admin -> Chat -> Chat protection."));
+                    "To switch it on: /admin filter on, or /admin -> Chat -> Chat protection."),
+            // The ranks have no switch under "modules", so theirs always counts as on.
+            new UpdateValue("ranks.protect-operators", false, "modules.ranks",
+                    "New: operators can be protected from staff who are not operators. It is switched OFF, so everybody can act against "
+                            + "the same players as before.",
+                    "Recommended. To switch it on: ranks.protect-operators: true in config.yml, then /admin reload. If you are not an "
+                            + "operator yourself, give yourself the permission uarank.owner first."));
 
     private ConfigCompletion() {
     }

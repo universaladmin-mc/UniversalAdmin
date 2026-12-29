@@ -30,18 +30,28 @@ every new action would have had to remember to.
   (`ActionDefinition.Builder#affects`, `#affectsNobody`). A test enables the
   built-in modules and compares the actions without a guard with a list, so
   that a new one cannot be forgotten.
-- **Not asked: the console, the plugin itself, and players acting on
-  themselves.** Otherwise a rule could lock everybody out, stop a scheduled
+- **Not asked: the console, the plugin's own housekeeping, and players acting
+  on themselves.** Otherwise a rule could lock everybody out, stop a scheduled
   unban, or keep people of the same rank from healing themselves. Discord is
-  asked. Its actors have no player id, just like the console - telling them
+  asked, and since 2.3 rules that punish by themselves
+  (`ActorType.AUTOMATIC`): nobody decided to act there, which is no reason to
+  protect less. Their actors have no player id, just like the console - telling them
   apart is why the guard gets the whole context.
 - **A guard that throws is an objection.** The action does not happen and the
   log names the guard.
 - **What is not an action asks by itself**, with `ActionExecutor#objection`:
   the live inventory and ender chest editors (which then stay view-only), and
-  removing a note, where the player is only known after the note was read.
+  removing a note, where the player is only known after the note was read, and
+  an IP ban about everybody else at the address.
+- **Whose decision is undone is a second question** (`checkUndo`,
+  `ActionExecutor#undoObjection`), asked about the issuer before a punishment is
+  lifted. It has no objection by default, so a guard only about targets stays a
+  lambda.
+- **Menus ask beforehand** (`GuiButton#against`, `#undoing`) and show a grey
+  button with the reason. That is why a guard must be cheap and must not have
+  side effects.
 
-UniversalAdmin registers no guard of its own. Staff ranks would be the first.
+UniversalAdmin's own guard are the [staff ranks](0036-staff-ranks.md).
 
 ## Consequences
 
@@ -50,8 +60,9 @@ UniversalAdmin registers no guard of its own. Staff ranks would be the first.
 - A guard answers synchronously, often on the main thread. Ranks of offline
   players have to be in memory.
 - `ActionDefinition` has one more component; the old constructor stays.
-- An IP ban is asked about the player it names, not about everybody else who
-  uses that address.
+- An IP ban knows who is online on this server, and with alt detection the
+  accounts that used the address lately. Without it, nobody is asked about an
+  offline player who shares the address.
 - Actions against nobody in particular (maintenance mode, clearing the chat)
   are not asked about, although they reach everybody.
 

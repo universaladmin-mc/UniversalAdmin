@@ -77,7 +77,7 @@ class ModerationActionsWiringTest {
                         Logger.getLogger("test"));
         ModerationModule.registerActions(registry, NEVER_INVOKED, punishmentServiceNeverInvoked(), NOOP_MESSAGES,
                 new FreezeRuntimeState(), vanishServiceNeverInvoked, new GodmodeState(), new CollisionState(), new StaffModeState(),
-                null, staffModeServiceNeverInvoked, null, null, null, null);
+                null, staffModeServiceNeverInvoked, null, null, null, null, null, null);
     }
 
     @Test

@@ -43,6 +43,13 @@ class AddressDetectorTest {
         "gracias.de nada", "merci.de rien", "ok.si vamos", "va bene.si va", "ciao.io sono marco", "salut.au revoir", "oui.il est la", "ist kaputt.li ist auch",
         "bis gleich.gl hf", "ok.gd", "wohne in köln.berlin ist mir zu groß", "sorry.tk war keine absicht", "ok.de server lagt", "das ist alles.lt wiki geht das",
         "привет.ее нет дома", "все.ее дом там", "был сом.сом уплыл",
+        // Endings that are also what people call a country, or "nicht" in half of Germany.
+        "das tat weh.au", "from.uk or us?", "where are you from.uk?", "what region.eu or na", "moment.ch komme gleich", "muss los.gr",
+        "bis dann.gr an alle", "he is in london.uk is far away", "siema.pl serwer?", "warschau.pl ist schön", "er kommt aus zürich.ch fährt er oft hin",
+        "funktioniert.net schlecht", "gefällt mir hier.net so gut", "die farm ist riesig.net schlecht", "vamos.de una vez", "klaar.de server is weer online",
+        "kommt auf insel.fun für alle", "join clan.best clan on the server", "wer spielt beispiel.io",
+        // Four numbers without a word about a server.
+        "koords 100.64.200.70", "kaufe 100.200.50.25 stück", "preise: 99.150.200.250", "treffen bei 100 . 64 . 200 . 70",
         // Versions of Bedrock.
         "ich spiele auf der 1.21.93.1", "bedrock 1.21.132.3 ist da", "minecraft 26.10.132.3", "ip 1.21.60.10",
         // Slashes, colons and numbers that prove nothing.
@@ -61,6 +68,7 @@ class AddressDetectorTest {
         "example.de ist besser|example.de",
         "EXAMPLE.COM|EXAMPLE.COM",
         "https://example.com/shop?a=1 jetzt|https://example.com/shop?a=1",
+        "schaut auf https://example.com/shop, lohnt sich!|https://example.com/shop",
         "http://foo.unknownending/x|http://foo.unknownending/x",
         "www.example.irgendwas|www.example.irgendwas",
         "play.example.net|play.example.net",
@@ -115,6 +123,19 @@ class AddressDetectorTest {
         "beispiel.fun: 25565|beispiel.fun: 25565",
         "beispiel.de/en|beispiel.de/en",
         "play.shop.com|play.shop.com",
+        "unser server beispiel.ch hat offen|beispiel.ch",
+        "beispiel.ch|beispiel.ch",
+        "beispiel.eu join now|beispiel.eu",
+        "beispielcraft.eu ist offen|beispielcraft.eu",
+        "spiel.beispiel.ch ist offen|spiel.beispiel.ch",
+        "beispiel.eu/vote bitte|beispiel.eu/vote",
+        "beispiel.net ist besser|beispiel.net",
+        // Four numbers with one, or all by themselves.
+        "203.0.113.5|203.0.113.5",
+        "mein server 203.0.113.5|203.0.113.5",
+        "203.0.113.5 port 25570|203.0.113.5",
+        "spielt mit auf 203.0.113.5|203.0.113.5",
+        "203(.)0(.)113(.)5 ist besser|203(.)0(.)113(.)5",
         // Where every address is a server.
         "beispiel.aternos.me|beispiel.aternos.me",
         "beispiel.aternos.me ist offen|beispiel.aternos.me",

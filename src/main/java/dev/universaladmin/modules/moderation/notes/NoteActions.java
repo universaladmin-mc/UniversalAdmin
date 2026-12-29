@@ -79,13 +79,20 @@ public final class NoteActions {
                 PlayerNote note = found.get();
                 // Whom the note is about is only known now, so the guards are asked here and not before the action.
                 Optional<ActionResult.Failure<PlayerNote>> objection =
-                        executor.objection(context, REMOVE, ActionTarget.player(note.targetId(), note.targetName()));
+                        executor.<PlayerNote>objection(context, REMOVE, ActionTarget.player(note.targetId(), note.targetName()))
+                                .or(() -> objectionOfAuthor(context, note));
                 if (objection.isPresent()) {
                     return CompletableFuture.completedFuture(objection.get());
                 }
                 return notes.deleteById(id).thenApply(ignored -> ActionResult.success(note, MessageKey.of("moderation.notes.removed"),
                         Long.toString(note.id()), note.targetName()));
             });
+        }
+
+        /** Removing a note undoes what its author did - or a helper could remove what an admin wrote about them. */
+        private Optional<ActionResult.Failure<PlayerNote>> objectionOfAuthor(ActionContext context, PlayerNote note) {
+            return note.authorId() == null ? Optional.empty()
+                    : executor.undoObjection(context, REMOVE, ActionTarget.player(note.authorId(), note.authorName()));
         }
     }
 }

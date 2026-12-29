@@ -145,6 +145,19 @@ class AltServiceTest {
         assertTrue(service.checkLogin(STEVES_ALT, "SteveAlt", home).join().isEmpty());
     }
 
+    /** What an IP ban would lock out along with the player it is for. */
+    @Test
+    void whoPlaysFromAnAddress() throws Exception {
+        InetAddress home = InetAddress.getByName("198.51.100.20");
+        service.checkLogin(STEVE, "Steve", home).join();
+        service.checkLogin(SISTER, "Sister", home).join();
+        service.checkLogin(UUID.randomUUID(), "Stranger", InetAddress.getByName("192.0.2.1")).join();
+
+        assertEquals(List.of("Sister", "Steve"), service.accountsAt(home).join().stream().map(AltMatch::name).sorted().toList());
+        values.put(ModerationSettings.ALTS_ENABLED, false);
+        assertEquals(List.of(), service.accountsAt(home).join());
+    }
+
     @Test
     void forgettingAndTheRetentionPeriodDeleteAddresses() throws Exception {
         InetAddress home = InetAddress.getByName("198.51.100.20");

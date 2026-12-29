@@ -192,6 +192,8 @@ maintenance state, 1007 whitelist, 1008 `ua_player_notes`, 1009
 `punishments.mute_kind` (see [ADR 0022](decisions/0022-mute-kinds-and-voice-chat.md)), 1017
 `ua_nicks` (see [ADR 0025](decisions/0025-nick-system.md)), 1020
 `ua_staff_snapshots` (replaces `staff_mode_snapshots`, with a scope per server).
+In the namespace `core:ranks`: 1 `ua_staff_ranks` (see
+[ADR 0036](decisions/0036-staff-ranks.md)).
 
 Modules with a numbering of their own: `core:backups` 1
 `ua_inventory_backups`, `ua_inventory_restores` and `ua_inventory_handouts` (see

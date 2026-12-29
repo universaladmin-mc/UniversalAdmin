@@ -18,7 +18,12 @@ import java.util.function.Predicate;
  */
 public final class PunishmentService {
 
-    private static final Set<PunishmentType> BANS = Set.of(PunishmentType.BAN, PunishmentType.TEMP_BAN, PunishmentType.IP_BAN);
+    /** What {@link #unban} lifts. */
+    public static final Set<PunishmentType> BANS = Set.of(PunishmentType.BAN, PunishmentType.TEMP_BAN, PunishmentType.IP_BAN);
+    /** What {@link #unmute} lifts. */
+    public static final Set<PunishmentType> MUTES = Set.of(PunishmentType.MUTE, PunishmentType.TEMP_MUTE);
+    /** More punishments of one kind than anybody has in force at once. */
+    private static final int ALL_IN_FORCE = 1000;
 
     private final PunishmentRepository repository;
 
@@ -121,6 +126,11 @@ public final class PunishmentService {
         return repository.findActiveFreeze(targetId, Instant.now());
     }
 
+    /** Everything of {@code types} that is in force for {@code targetId} - what lifting them would lift. */
+    public CompletableFuture<List<Punishment>> inForce(UUID targetId, Set<PunishmentType> types) {
+        return repository.findByQuery(new PunishmentQuery(targetId, types, true, ALL_IN_FORCE));
+    }
+
     /** Revokes every currently-active BAN/TEMP_BAN/IP_BAN row for {@code targetId}. */
     public CompletableFuture<List<Punishment>> unban(UUID targetId, String revokedBy) {
         return repository.revokeActiveByTarget(targetId, BANS, Instant.now(), revokedBy);
@@ -128,8 +138,7 @@ public final class PunishmentService {
 
     /** Revokes every currently-active MUTE/TEMP_MUTE row for {@code targetId}. */
     public CompletableFuture<List<Punishment>> unmute(UUID targetId, String revokedBy) {
-        return repository.revokeActiveByTarget(
-                targetId, Set.of(PunishmentType.MUTE, PunishmentType.TEMP_MUTE), Instant.now(), revokedBy);
+        return repository.revokeActiveByTarget(targetId, MUTES, Instant.now(), revokedBy);
     }
 
     /** Revokes the currently-active FREEZE for {@code targetId}, if any. */

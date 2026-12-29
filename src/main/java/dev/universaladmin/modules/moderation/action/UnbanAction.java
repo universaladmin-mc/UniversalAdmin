@@ -16,9 +16,11 @@ public final class UnbanAction implements Action<UnbanInput, List<Punishment>> {
     public static final ActionId ID = ModerationActionIds.UNBAN;
 
     private final PunishmentService punishmentService;
+    private final Lifting lifting;
 
-    public UnbanAction(PunishmentService punishmentService) {
+    public UnbanAction(PunishmentService punishmentService, Lifting lifting) {
         this.punishmentService = punishmentService;
+        this.lifting = lifting;
     }
 
     @Override
@@ -28,8 +30,9 @@ public final class UnbanAction implements Action<UnbanInput, List<Punishment>> {
 
     @Override
     public CompletableFuture<ActionResult<List<Punishment>>> execute(ActionContext context, UnbanInput input) {
-        return punishmentService.unban(input.targetId(), context.actor().displayName()).thenApply(revoked -> revoked.isEmpty()
-                ? ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.not-banned"))
-                : ModerationResults.lifted(revoked, "moderation.result.unban"));
+        return lifting.unlessRefused(context, ID, punishments -> punishments.inForce(input.targetId(), PunishmentService.BANS),
+                () -> punishmentService.unban(input.targetId(), context.actor().displayName()).thenApply(revoked -> revoked.isEmpty()
+                        ? ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("moderation.action.not-banned"))
+                        : ModerationResults.lifted(revoked, "moderation.result.unban")));
     }
 }

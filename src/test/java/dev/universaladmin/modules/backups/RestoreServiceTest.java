@@ -357,6 +357,7 @@ class RestoreServiceTest {
         steve.state = PlayerInventories.State.DEAD;
         RestoreOutcome.Waiting dead = assertInstanceOf(RestoreOutcome.Waiting.class, restoreNow(death, RestoreScope.EVERYTHING));
         assertEquals(RestoreOutcome.Until.RESPAWN, dead.until());
+        assertEquals(RestoreOutcome.Until.RESPAWN, restores.waitsFor(dead.order(), UUID.randomUUID()));
         assertEquals(List.of(), restores.due());
         steve.state = PlayerInventories.State.READY;
         assertEquals(List.of(dead.order()), restores.due(), "as soon as they respawn");
@@ -365,6 +366,7 @@ class RestoreServiceTest {
         steve.state = PlayerInventories.State.STAFF_MODE;
         RestoreOutcome.Waiting staffMode = assertInstanceOf(RestoreOutcome.Waiting.class, restoreNow(death, RestoreScope.EVERYTHING));
         assertEquals(RestoreOutcome.Until.STAFF_MODE_LEFT, staffMode.until());
+        assertEquals(RestoreOutcome.Until.STAFF_MODE_LEFT, restores.waitsFor(staffMode.order(), UUID.randomUUID()));
         assertCarries(item("dirt", 5));
         assertEquals(List.of(), restores.due());
         steve.state = PlayerInventories.State.READY;
@@ -604,6 +606,7 @@ class RestoreServiceTest {
         RestoreOutcome.Waiting waiting = assertInstanceOf(RestoreOutcome.Waiting.class, restoreNow(death, RestoreScope.EVERYTHING));
 
         assertEquals(RestoreOutcome.Until.OTHER_SERVER, waiting.until());
+        assertEquals(RestoreOutcome.Until.OTHER_SERVER, restores.waitsFor(waiting.order(), UUID.randomUUID()));
         assertEquals("skyblock", waiting.order().server());
         verify(network).publish(RestoreService.NETWORK_TOPIC, Map.of("player", Captures.STEVE.toString()));
         restores.onJoin(Captures.STEVE).join();

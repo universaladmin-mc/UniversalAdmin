@@ -133,6 +133,33 @@ public final class JdbcAltRepository implements AltRepository {
     }
 
     @Override
+    public CompletableFuture<List<AltMatch>> findByAddress(String addressHash, Instant since, int limit) {
+        return scheduler.supplyAsync(() -> {
+            try (Connection connection = dataSource.getConnection();
+                    PreparedStatement statement = connection.prepareStatement("""
+                            SELECT player_id, player_name, last_seen FROM ua_player_addresses
+                            WHERE address_hash = ? AND last_seen >= ?
+                            ORDER BY last_seen DESC
+                            LIMIT ?
+                            """)) {
+                statement.setString(1, addressHash);
+                statement.setLong(2, since.toEpochMilli());
+                statement.setInt(3, limit);
+                List<AltMatch> accounts = new ArrayList<>();
+                try (ResultSet result = statement.executeQuery()) {
+                    while (result.next()) {
+                        accounts.add(new AltMatch(UUID.fromString(result.getString("player_id")), result.getString("player_name"),
+                                1, Instant.ofEpochMilli(result.getLong("last_seen")), false));
+                    }
+                }
+                return accounts;
+            } catch (SQLException e) {
+                throw new StorageException("Failed to look up the accounts at an address", e);
+            }
+        });
+    }
+
+    @Override
     public CompletableFuture<Integer> forget(UUID playerId) {
         return delete("DELETE FROM ua_player_addresses WHERE player_id = ?", statement -> statement.setString(1, playerId.toString()));
     }
