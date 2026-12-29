@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.chat.protection;
 
 import dev.universaladmin.modules.chat.protection.detect.BlockedWords;
+import dev.universaladmin.modules.chat.protection.detect.InvalidEntryException;
 import dev.universaladmin.modules.chat.protection.detect.WordEntry;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -25,7 +26,6 @@ import java.util.logging.Logger;
 public final class BlockedWordsFile {
 
     public static final String FILE_NAME = "blocked-words.txt";
-    private static final String COMMENT = "#";
 
     private final Path file;
     private final Logger logger;
@@ -59,13 +59,10 @@ public final class BlockedWordsFile {
      * Adds a line.
      *
      * @return {@code false} if the entry is there already
-     * @throws IllegalArgumentException with a readable reason if the entry is not valid
+     * @throws InvalidEntryException if the entry is not valid
      */
     public synchronized boolean add(String entry) throws IOException {
-        String line = WordEntry.parse(entry).line();
-        if (line.startsWith(COMMENT) || line.indexOf('\n') >= 0) {
-            throw new IllegalArgumentException("the entry must not start with #");
-        }
+        String line = WordEntry.parse(entry.replaceAll("\\R", " ")).line();
         List<String> lines = lines();
         if (find(lines, line).isPresent()) {
             return false;
@@ -102,7 +99,7 @@ public final class BlockedWordsFile {
     }
 
     private static Optional<Integer> find(List<String> lines, String entry) {
-        if (entry.isEmpty() || entry.startsWith(COMMENT)) {
+        if (entry.isEmpty() || entry.startsWith(WordEntry.COMMENT)) {
             return Optional.empty();
         }
         Optional<Integer> ignoringCapitals = Optional.empty();
@@ -132,12 +129,12 @@ public final class BlockedWordsFile {
         List<WordEntry> entries = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i).replace("\uFEFF", "").trim();
-            if (line.isEmpty() || line.startsWith(COMMENT)) {
+            if (line.isEmpty() || line.startsWith(WordEntry.COMMENT)) {
                 continue;
             }
             try {
                 entries.add(WordEntry.parse(line));
-            } catch (IllegalArgumentException e) {
+            } catch (InvalidEntryException e) {
                 if (report) {
                     logger.warning(FILE_NAME + ", line " + (i + 1) + ": " + e.getMessage() + " - ignored.");
                 }

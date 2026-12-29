@@ -18,6 +18,7 @@ import java.util.Locale;
 public final class WordEntry {
 
     public static final String REGEX = "regex:";
+    public static final String COMMENT = "#";
     private static final String EXCEPTION = "!";
     private static final int MAX_LENGTH = 100;
 
@@ -37,19 +38,21 @@ public final class WordEntry {
     }
 
     /**
-     * @throws IllegalArgumentException with a readable reason if nothing
-     *     useful can be made of {@code line}
+     * @throws InvalidEntryException if nothing useful can be made of {@code line}
      */
     public static WordEntry parse(String line) {
         String trimmed = line.trim();
         if (trimmed.isEmpty()) {
-            throw new IllegalArgumentException("the entry is empty");
+            throw new InvalidEntryException(InvalidEntryException.Problem.EMPTY);
+        }
+        if (trimmed.startsWith(COMMENT)) {
+            throw new InvalidEntryException(InvalidEntryException.Problem.COMMENT);
         }
         if (trimmed.toLowerCase(Locale.ROOT).startsWith(REGEX)) {
             return new WordEntry(trimmed, Kind.REGEX, List.of(), GuardedPattern.compile(trimmed.substring(REGEX.length()).trim()));
         }
         if (trimmed.length() > MAX_LENGTH) {
-            throw new IllegalArgumentException("the entry is longer than " + MAX_LENGTH + " characters");
+            throw new InvalidEntryException(InvalidEntryException.Problem.TOO_LONG, Integer.toString(MAX_LENGTH));
         }
         boolean exception = trimmed.startsWith(EXCEPTION);
         List<WordPattern> words = new ArrayList<>();
@@ -57,13 +60,13 @@ public final class WordEntry {
             words.add(WordPattern.of(part));
         }
         if (words.isEmpty()) {
-            throw new IllegalArgumentException("the entry has no letters or digits - use " + REGEX + " for symbols");
+            throw new InvalidEntryException(InvalidEntryException.Problem.NO_LETTERS);
         }
         if (exception && words.size() > 1) {
-            throw new IllegalArgumentException("an exception is a single word");
+            throw new InvalidEntryException(InvalidEntryException.Problem.LONG_EXCEPTION);
         }
         if (words.size() == 1 && words.getFirst().tooGeneral()) {
-            throw new IllegalArgumentException("with * the entry needs at least two letters, or it would match almost everything");
+            throw new InvalidEntryException(InvalidEntryException.Problem.TOO_GENERAL);
         }
         return new WordEntry(trimmed, exception ? Kind.EXCEPTION : words.size() > 1 ? Kind.PHRASE : Kind.WORD, List.copyOf(words), null);
     }

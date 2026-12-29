@@ -7,6 +7,7 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.chat.protection.BlockedWordsFile;
+import dev.universaladmin.modules.chat.protection.detect.InvalidEntryException;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingChange;
 import dev.universaladmin.settings.SettingParseException;
@@ -113,9 +114,9 @@ public final class ProtectionActions {
                     return words.add(entry)
                             ? ActionResult.<Void>success(null, MessageKey.of("chat.protection.words.added"), entry.trim())
                             : ActionResult.<Void>failure(FailureReason.CONFLICT, MessageKey.of("chat.protection.words.known"), entry.trim());
-                } catch (IllegalArgumentException e) {
-                    return ActionResult.<Void>failure(FailureReason.VALIDATION, MessageKey.of("chat.protection.words.invalid"),
-                            entry.trim(), e.getMessage());
+                } catch (InvalidEntryException e) {
+                    return ActionResult.<Void>failure(FailureReason.VALIDATION,
+                            MessageKey.of("chat.protection.words.problem." + e.problem().id()), e.detail());
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
                 }

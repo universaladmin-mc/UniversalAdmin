@@ -33,15 +33,14 @@ public final class GuardedPattern {
     }
 
     /**
-     * @throws IllegalArgumentException with a readable reason if the
-     *     expression is invalid, too long, or matches every message
+     * @throws InvalidEntryException if the expression is invalid, too long, or matches every message
      */
     public static GuardedPattern compile(String regex) {
         if (regex.isBlank()) {
-            throw new IllegalArgumentException("the expression is empty");
+            throw new InvalidEntryException(InvalidEntryException.Problem.EMPTY);
         }
         if (regex.length() > MAX_LENGTH) {
-            throw new IllegalArgumentException("the expression is longer than " + MAX_LENGTH + " characters");
+            throw new InvalidEntryException(InvalidEntryException.Problem.TOO_LONG, Integer.toString(MAX_LENGTH));
         }
         long repetitions = 1;
         Matcher counts = REPETITION.matcher(regex);
@@ -49,19 +48,19 @@ public final class GuardedPattern {
             String highest = counts.group(2) == null || counts.group(2).isEmpty() ? counts.group(1) : counts.group(2);
             repetitions *= highest.length() > 6 ? MAX_REPETITIONS + 1 : Math.max(1, Long.parseLong(highest));
             if (repetitions > MAX_REPETITIONS) {
-                throw new IllegalArgumentException("the expression repeats something too often");
+                throw new InvalidEntryException(InvalidEntryException.Problem.ENDLESS_EXPRESSION);
             }
         }
         GuardedPattern guarded;
         try {
             guarded = new GuardedPattern(Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE));
         } catch (PatternSyntaxException e) {
-            throw new IllegalArgumentException(e.getDescription() + " (at character " + (e.getIndex() + 1) + ")", e);
+            throw new InvalidEntryException(InvalidEntryException.Problem.BROKEN_EXPRESSION, e.getDescription());
         } catch (StackOverflowError e) {
-            throw new IllegalArgumentException("the expression is nested too deeply", e);
+            throw new InvalidEntryException(InvalidEntryException.Problem.ENDLESS_EXPRESSION);
         }
         if (guarded.matchesNothing()) {
-            throw new IllegalArgumentException("the expression also matches an empty text, so it would match every message");
+            throw new InvalidEntryException(InvalidEntryException.Problem.MATCHES_EVERYTHING);
         }
         return guarded;
     }
