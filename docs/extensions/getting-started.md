@@ -133,11 +133,13 @@ public final class TicketsModule implements Module {
 
 ## 6. Useful hooks
 
-- `context.subscribeAudit(event -> ...)` - every recorded admin action, from
-  every module, in one uniform shape (`AuditEvent`). The Discord extension is
-  built on this.
+- `context.subscribeAudit(event -> ...)` - every audited admin action, from
+  every module, in one uniform shape (`AuditEvent`), for describing what
+  happened. The Discord extension is built on this. It also works on a server
+  that stores no audit log; `event.id()` is `null` then.
 - `context.subscribe(event -> ...)` - raw `ActionEvent`s (executing,
-  executed, failed) including the input object.
+  executed, failed) including the input and the result, for reacting to what
+  happened.
 - `context.platform().services().get(SomeService.class)` - services other
   modules published, e.g. the Reports module's `ReportService`.
 - `ua.network()` - the other servers of a Velocity/BungeeCord network

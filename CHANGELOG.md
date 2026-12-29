@@ -28,6 +28,9 @@ because 1.10 reads like a step back from 1.9.
 - A mute now also stops private messages and writing on signs, in books and
   on items. To keep it to the chat, set `moderation.mute.blocked-commands`
   to an empty list and `moderation.mute.block-writing` to `false`.
+- While the database gives no answer, players are asked to try again in a
+  moment instead of being let in without a ban check. Set
+  `database.when-login-check-fails` to `allow` if you prefer it open.
 
 ### Added
 
@@ -36,6 +39,11 @@ because 1.10 reads like a step back from 1.9.
 - **A mute has no way around it any more**: it also covers commands others
   read (`/me`, `/msg`, `/tell`, ...) and text on signs, in books and on
   renamed items.
+- **A copy of your data before every update.** When a new version starts for
+  the first time, the settings and the SQLite database are copied to
+  `plugins/UniversalAdmin/backups/` first; the newest five copies are kept
+  (`update.backups`). [How to go
+  back](docs/user/database.md#going-back-to-an-earlier-version).
 - In a network, the player who filed a report is told the outcome on
   whichever server they are.
 - The audit log filter lists every module, including extensions, and finds
@@ -77,6 +85,11 @@ because 1.10 reads like a step back from 1.9.
 
 **Moderation**
 
+- A short database error during a login no longer lets banned players in, and
+  a slow database no longer holds up the chat.
+- With the audit log switched off, mutes take effect at once on signs, in
+  commands and in voice chat, and extensions such as Discord hear about
+  every action.
 - Frozen players can no longer use vehicles, portals, entities or attacks,
   drop items or swap hands.
 - Logging in twice with the same account no longer clears freeze, vanish or
@@ -155,6 +168,8 @@ because 1.10 reads like a step back from 1.9.
 - `UniversalAdminProvider.supports("2.1")` tells whether the running
   UniversalAdmin has an API version. Comparing `API_VERSION` never worked:
   the compiler copies the constant into the extension.
+- Audit listeners are also told about events that are not stored (audit log
+  switched off, or saving failed); their id is `null`.
 
 ## [1.10.0] - 2026-12-06
 

@@ -28,6 +28,13 @@ database:
   # Requires a restart.
   type: sqlite
 
+  # The database gives no answer while a player logs in (locked, overloaded,
+  # the MySQL server is down), so nobody can tell whether they are banned:
+  #   refuse - turn them away with "please try again in a moment"
+  #   allow  - let them in unchecked, banned players too
+  # Why refuse is the default: docs/user/database.md. No restart needed.
+  when-login-check-fails: refuse
+
   # --- sqlite ---
   # File inside the plugin's data folder.
   file: data.db
@@ -82,7 +89,8 @@ commands:
     disabled: []
 
 audit:
-  # Record every admin action in the audit log.
+  # Record every admin action in the audit log. Extensions that forward them,
+  # like Discord, work either way.
   enabled: true
   # Days of audit history to keep. 0 = keep forever. Cleanup runs hourly.
   retention-days: 0
@@ -289,6 +297,10 @@ update:
   # next restart. A major version with breaking changes waits for
   # /admin update.
   auto-download: true
+  # Before a new version starts for the first time, the settings, texts and the
+  # SQLite database are copied into plugins/UniversalAdmin/backups/. This many
+  # of these copies are kept; 0: none are made.
+  backups: 5
 
 web:
   # Reserved for a future web panel. Has no effect yet.

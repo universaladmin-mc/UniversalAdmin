@@ -14,7 +14,7 @@ import java.sql.Statement;
  * boxes exceeds), and the table is utf8mb4 whatever the database's default
  * is, because an emoji in a death message must not cost the backup.
  *
- * <p>Can run again after it was cut off: everything is only created if it is
+ * <p>Can run again after MySQL was cut off in it: everything is only created if it is
  * not there yet. MySQL knows no {@code CREATE INDEX IF NOT EXISTS}, so there
  * the indexes are part of the table.
  */
@@ -22,7 +22,7 @@ public final class BackupsMigration implements Migration {
 
     @Override
     public String namespace() {
-        return "inventory-backups";
+        return BackupsModule.ID.toString();
     }
 
     @Override

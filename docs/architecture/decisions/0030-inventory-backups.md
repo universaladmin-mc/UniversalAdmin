@@ -64,8 +64,8 @@ the player quits.
   into a `BLOB` (64 KB). Backups above 15 MB are refused with a warning -
   below MySQL's default packet limit of 16 MB.
 - **A numbering of its own** for the module's migrations (namespace
-  `inventory-backups`), like an extension: it takes no number from anybody
-  and can be repeated after it was cut off.
+  `core:backups`): it takes no number from anybody, and if one fails, only
+  the backups are off. It can be repeated after MySQL was cut off in it.
 
 ## Consequences
 
