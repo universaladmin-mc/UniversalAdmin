@@ -16,6 +16,7 @@ import dev.universaladmin.gui.PlayerTools;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.chat.protection.ProtectionRule;
+import dev.universaladmin.modules.chat.protection.ProtectionSettings;
 import dev.universaladmin.modules.chat.protection.Violation;
 import dev.universaladmin.status.Nicks;
 import java.time.Duration;
@@ -99,6 +100,16 @@ final class ViolationListPage extends AbstractListGuiPage<Violation> {
         String name = player == null ? violation.shownName() : player.name();
         return new Violation(violation.id(), violation.server(), violation.playerId(), name, name, violation.rule(), violation.surface(),
                 violation.reaction(), violation.text(), violation.detail(), violation.createdAt());
+    }
+
+    @Override
+    protected GuiItem emptyItem(Player viewer) {
+        if (player != null) {
+            return nothingHere(text("chat.protection.gui.violations-empty"), text("chat.protection.gui.violations-empty-of", player.name()));
+        }
+        boolean filtered = filter(ctx.framework().sessions().sessionFor(viewer.getUniqueId())) != null;
+        return nothingHere(text("chat.protection.gui.violations-empty"), text(filtered ? "chat.protection.gui.violations-empty-filtered"
+                : ctx.settings().get(ProtectionSettings.ENABLED) ? "chat.protection.gui.violations-empty-hint" : "chat.protection.gui.violations-empty-off"));
     }
 
     @Override

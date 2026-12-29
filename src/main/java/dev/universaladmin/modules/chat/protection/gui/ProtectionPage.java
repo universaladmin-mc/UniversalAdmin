@@ -3,13 +3,12 @@ package dev.universaladmin.modules.chat.protection.gui;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
-import dev.universaladmin.gui.GuiClickContext;
-import dev.universaladmin.gui.GuiClickType;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
+import dev.universaladmin.gui.GuiSwitch;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -27,10 +26,10 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /**
- * {@code /admin} → Chat → Chat protection: every rule with what it reacts to
- * and what it does then, green or red below it for on or off. A left click
- * switches, a right click opens the rule's settings. Then where else is
- * checked, the word list and the last violations.
+ * {@code /admin} → Chat → Chat protection: the main switch, the word list and
+ * the last violations; then every rule with what it reacts to and what it does
+ * then - a click opens its settings, the dye below it switches it on or off;
+ * and where else is checked.
  */
 public final class ProtectionPage extends AbstractGuiPage {
 
@@ -54,43 +53,41 @@ public final class ProtectionPage extends AbstractGuiPage {
         Player viewer = context.viewer();
         boolean active = ctx.settings().get(ProtectionSettings.ENABLED);
 
+        List<Component> main = new ArrayList<>(wrapped(active ? "chat.protection.gui.main-hint" : "chat.protection.gui.main-off-hint"));
+        main.add(text(active ? "gui.hint.switch-off" : "gui.hint.switch-on"));
+        GuiRows.place(view, viewer, 0, 0, GuiGlass.YELLOW, text("chat.protection.gui.title"), List.of(
+                new GuiButton(GuiSwitch.item(messages, active, text("chat.protection.gui.main"), main), ProtectionPermissions.MANAGE,
+                        click -> change(ctx, click.viewer(), ProtectionActions.Change.mainSwitch(!active), () -> this.open(click.viewer()))),
+                new GuiButton(GuiItem.of(Material.BOOK, text("chat.protection.gui.words-with-count", ctx.words().entries().size()),
+                                List.of(text("chat.protection.gui.words-hint"))),
+                        ProtectionPermissions.MANAGE, click -> click.open(new BlockedWordsPage(ctx))),
+                new GuiButton(GuiItem.of(Material.BELL, text("chat.protection.gui.violations"),
+                                List.of(text("chat.protection.gui.violations-hint"), text("gui.hint.open"))),
+                        ProtectionPermissions.MANAGE, click -> click.open(new ViolationListPage(ctx, null)))));
+
         List<GuiButton> rules = new ArrayList<>();
         int column = 1;
         for (ProtectionRule rule : ProtectionRule.values()) {
             boolean on = ctx.settings().get(ProtectionSettings.of(rule).enabled());
-            Component name = text(on ? "chat.protection.gui.rule-on" : "chat.protection.gui.rule-off", ctx.texts().name(rule));
-            List<Component> lore = lore(rule, on, active);
-            rules.add(new GuiButton(GuiItem.of(icon(rule), name, lore), ProtectionPermissions.MANAGE, onRule(rule)));
-            view.place(GuiRows.slot(1, column++), new GuiButton(GuiItem.glass(active && on ? GuiGlass.LIME : GuiGlass.RED, name, lore),
-                    ProtectionPermissions.MANAGE, onRule(rule)), viewer);
+            Component label = text("chat.protection.gui.rule", ctx.texts().name(rule));
+            rules.add(new GuiButton(GuiItem.of(icon(rule), GuiSwitch.name(messages, on, label), lore(rule, active)),
+                    ProtectionPermissions.MANAGE, click -> new RuleForm(ctx, rule).open(click.viewer(), () -> this.open(click.viewer()))));
+            view.place(GuiRows.slot(2, column++), switchButton(ProtectionSettings.of(rule).enabled(), ProtectionTexts.nameKey(rule),
+                    active ? List.of() : List.of(text("chat.protection.gui.all-off"))), viewer);
         }
-        GuiRows.place(view, viewer, 0, 0, active ? GuiGlass.LIGHT_BLUE : GuiGlass.RED,
-                text(active ? "chat.protection.gui.rules" : "chat.protection.gui.rules-off"), rules);
+        GuiRows.place(view, viewer, 1, 0, GuiGlass.LIGHT_BLUE, text("chat.protection.gui.rules"), rules);
 
-        GuiRows.place(view, viewer, 2, 0, GuiGlass.CYAN, text("chat.protection.gui.surfaces"), List.of(
-                switchButton(ProtectionSettings.COMMANDS, "command", Material.PAPER),
-                switchButton(ProtectionSettings.SIGNS, "sign", Material.OAK_SIGN),
-                switchButton(ProtectionSettings.BOOKS, "book", Material.WRITABLE_BOOK),
-                switchButton(ProtectionSettings.ANVILS, "anvil", Material.ANVIL)));
-
-        GuiRows.place(view, viewer, 3, 0, GuiGlass.YELLOW, text("chat.protection.gui.more"), List.of(
-                new GuiButton(GuiItem.of(active ? Material.LIME_DYE : Material.GRAY_DYE, text("chat.protection.gui.main"),
-                                List.of(status(active), text(active ? "chat.protection.gui.main-hint" : "chat.protection.gui.main-off-hint"),
-                                        text("chat.protection.gui.click-toggle"))),
-                        ProtectionPermissions.MANAGE,
-                        click -> change(ctx, click.viewer(), ProtectionActions.Change.mainSwitch(!active), () -> this.open(click.viewer()))),
-                new GuiButton(GuiItem.of(Material.BOOK, text("chat.protection.gui.words"),
-                                List.of(text("chat.protection.gui.words-count", ctx.words().entries().size()), text("chat.protection.gui.words-hint"))),
-                        ProtectionPermissions.MANAGE, click -> click.open(new BlockedWordsPage(ctx))),
-                new GuiButton(GuiItem.of(Material.BELL, text("chat.protection.gui.violations"),
-                                List.of(text("chat.protection.gui.violations-hint"))),
-                        ProtectionPermissions.MANAGE, click -> click.open(new ViolationListPage(ctx, null)))));
+        GuiRows.place(view, viewer, 3, 0, GuiGlass.CYAN, text("chat.protection.gui.surfaces"), List.of(
+                surface(ProtectionSettings.COMMANDS, "command", Material.PAPER),
+                surface(ProtectionSettings.SIGNS, "sign", Material.OAK_SIGN),
+                surface(ProtectionSettings.BOOKS, "book", Material.WRITABLE_BOOK),
+                surface(ProtectionSettings.ANVILS, "anvil", Material.ANVIL)));
     }
 
-    private List<Component> lore(ProtectionRule rule, boolean on, boolean active) {
+    /** What the rule reacts to, and what happens then. */
+    private List<Component> lore(ProtectionRule rule, boolean active) {
         ProtectionSettings.RuleKeys keys = ProtectionSettings.of(rule);
         List<Component> lore = new ArrayList<>();
-        lore.add(active || !on ? status(on) : text("chat.protection.gui.all-off"));
         for (String line : ctx.messages().get(MessageKey.of("chat.protection.rule." + rule.id() + ".explained")).split("\n")) {
             lore.add(text("chat.protection.gui.line", MessageService.markup(line)));
         }
@@ -100,31 +97,27 @@ public final class ProtectionPage extends AbstractGuiPage {
         lore.add(text(ctx.settings().get(keys.notifyStaff()) ? "chat.protection.gui.notifies" : "chat.protection.gui.silent"));
         lore.add(text("chat.protection.gui.punishment", MessageService.markup(ctx.texts().punishment(rule))));
         lore.add(Component.empty());
-        lore.add(text("chat.protection.gui.click-toggle"));
-        lore.add(text("chat.protection.gui.click-form"));
+        if (!active) {
+            lore.add(text("chat.protection.gui.all-off"));
+        }
+        lore.add(text("gui.hint.change"));
         return lore;
     }
 
-    private GuiButton.ClickHandler onRule(ProtectionRule rule) {
-        return click -> {
-            if (click.clickType() == GuiClickType.RIGHT || click.clickType() == GuiClickType.SHIFT_RIGHT) {
-                new RuleForm(ctx, rule).open(click.viewer(), () -> this.open(click.viewer()));
-            } else {
-                toggle(click.viewer(), ProtectionTexts.nameKey(rule), ProtectionSettings.of(rule).enabled());
-            }
-        };
-    }
-
-    private GuiButton switchButton(SettingKey<Boolean> key, String surface, Material icon) {
-        boolean on = ctx.settings().get(key);
+    private GuiButton surface(SettingKey<Boolean> key, String surface, Material icon) {
         MessageKey name = MessageKey.of("chat.protection.surface." + surface);
-        return new GuiButton(GuiItem.of(icon, text(on ? "chat.protection.gui.rule-on" : "chat.protection.gui.rule-off", messages.get(name)),
-                        List.of(status(on), text("chat.protection.gui.surface-hint." + surface), text("chat.protection.gui.click-toggle"))),
+        boolean on = ctx.settings().get(key);
+        List<Component> lore = List.of(text("chat.protection.gui.surface-hint." + surface), text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"));
+        return new GuiButton(GuiSwitch.item(messages, icon, on, text("chat.protection.gui.rule", messages.get(name)), lore),
                 ProtectionPermissions.MANAGE, click -> toggle(click.viewer(), name, key));
     }
 
-    private Component status(boolean on) {
-        return text(on ? "chat.protection.gui.on" : "chat.protection.gui.off");
+    private GuiButton switchButton(SettingKey<Boolean> key, MessageKey name, List<Component> before) {
+        boolean on = ctx.settings().get(key);
+        List<Component> lore = new ArrayList<>(before);
+        lore.add(text(on ? "gui.hint.switch-off" : "gui.hint.switch-on"));
+        return new GuiButton(GuiSwitch.item(messages, on, text("chat.protection.gui.rule", messages.get(name)), lore),
+                ProtectionPermissions.MANAGE, click -> toggle(click.viewer(), name, key));
     }
 
     private void toggle(Player viewer, MessageKey subject, SettingKey<Boolean> key) {
