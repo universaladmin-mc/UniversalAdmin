@@ -11,6 +11,7 @@ import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.UniversalAdmin;
+import dev.universaladmin.core.id.Key;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
@@ -31,6 +32,11 @@ import dev.universaladmin.module.ModuleId;
 import dev.universaladmin.permission.PermissionDefault;
 import dev.universaladmin.permission.PermissionDefinition;
 import dev.universaladmin.permission.PermissionNode;
+import dev.universaladmin.schedule.TaskKind;
+import dev.universaladmin.schedule.TaskOptions;
+import dev.universaladmin.schedule.TaskOutcome;
+import dev.universaladmin.schedule.TaskRun;
+import dev.universaladmin.schedule.TaskStart;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingDefinition;
 import dev.universaladmin.settings.SettingKey;
@@ -54,6 +60,7 @@ import org.bukkit.entity.Player;
  *   <li>a <b>command</b> ({@code /admin greet <player>}, shortcut {@code /greet}),
  *   <li>a <b>GUI page</b> with its own main-menu button,
  *   <li>a <b>player-profile button</b> ("Greet") on every player's profile,
+ *   <li>a <b>kind of scheduled task</b> ("Greet everyone") for {@code /admin schedule},
  *   <li>an <b>audit listener</b> that logs every action anyone performs.
  * </ul>
  *
@@ -99,6 +106,7 @@ public final class ExampleModule implements Module {
         context.registerCommand(new GreetCommand());
         context.registerPage(new HomePage(platform));
         context.registerPlayerMenuEntry(new GreetMenuEntry(platform));
+        context.registerTaskKind(new GreetTask(platform.messages()));
 
         // Every recorded audit event, from every module - e.g. to forward to
         // another system. Runs off the main thread.
@@ -232,6 +240,62 @@ public final class ExampleModule implements Module {
             Player viewer = context.viewer();
             GuiActions.runAndReport(platform.actionExecutor(), platform.scheduler(), platform.messages(), viewer,
                     GREET, target, null, () -> { });
+        }
+    }
+
+    /** Greeting everyone as something the server does on its own at a fixed time. */
+    static final class GreetTask implements TaskKind {
+
+        // Stored with every task somebody plans: never change it.
+        private static final Key KEY = Key.of("example", "greet-everyone");
+
+        private final MessageService messages;
+
+        GreetTask(MessageService messages) {
+            this.messages = messages;
+        }
+
+        @Override
+        public Key id() {
+            return KEY;
+        }
+
+        @Override
+        public MessageKey name() {
+            return MessageKey.of("example.task.name");
+        }
+
+        @Override
+        public MessageKey description() {
+            return MessageKey.of("example.task.description");
+        }
+
+        @Override
+        public Material icon() {
+            return Material.CAKE;
+        }
+
+        @Override
+        public String summary(TaskOptions options) {
+            return messages.get(MessageKey.of("example.task.what"));
+        }
+
+        /** Whoever plans it needs the permission for greeting by hand, too. */
+        @Override
+        public List<PermissionNode> permissions(TaskOptions options) {
+            return List.of(PERMISSION);
+        }
+
+        @Override
+        public TaskRun start(TaskStart start) {
+            List<CompletableFuture<ActionResult<Void>>> greetings = Bukkit.getOnlinePlayers().stream()
+                    .map(player -> start.<PlayerRef, Void>run(GREET, new PlayerRef(player.getUniqueId(), player.getName())))
+                    .toList();
+            if (greetings.isEmpty()) {
+                return TaskRun.of(TaskOutcome.skipped(MessageKey.of("example.task.nobody")));
+            }
+            return TaskRun.of(CompletableFuture.allOf(greetings.toArray(CompletableFuture[]::new))
+                    .thenApply(done -> TaskOutcome.done(MessageKey.of("example.task.done"), greetings.size())));
         }
     }
 }

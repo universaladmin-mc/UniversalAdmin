@@ -105,6 +105,7 @@ modules:
   nick: true
   backups: true
   server: true
+  schedule: true
   worlds: true
   whitelist: true
   performance: true
@@ -172,6 +173,9 @@ moderation:
     block-interaction: true
     block-inventory: true
     block-commands: true
+    # Commands a frozen player can still use, for example to answer staff:
+    # [r, reply, msg]. Without the slash; aliases of a command count too.
+    allowed-commands: []
     # A title for the frozen player until they are free.
     show-title: true
     # A marker above a frozen player's head, only for staff who may freeze:
@@ -262,6 +266,7 @@ chat:
         - minecraft.net
         - minecraft.wiki
         - modrinth.com
+        - curseforge.com
         - youtube.com
         - youtu.be
         - wikipedia.org
@@ -362,6 +367,13 @@ ranks:
   # an operator yourself, give yourself uarank.owner first - otherwise you can
   # no longer act against operators either.
   protect-operators: true
+  # The staff ranks have the permissions they had in this version of
+  # UniversalAdmin. An update never gives them more by itself: if a new version
+  # brings something with permissions of its own, the ranks get them when you
+  # enter that version here and restart. docs/user/team.md lists them.
+  # "2.4": moderators see the schedule, admins plan tasks, owners also plan
+  # console commands and tasks for other servers of a network.
+  rights-version: "2.4"
 
 backups:
   # When the inventory of a player is backed up, and how many backups of each
@@ -405,6 +417,18 @@ server:
     enabled: true
     # Seconds-left marks that get a warning broadcast.
     broadcast-steps: ["60", "30", "10", "5", "4", "3", "2", "1"]
+
+schedule:
+  # Time zone the times of the schedule are in, e.g. Europe/Berlin. Empty:
+  # the server's own. In a network, set the same one on every server.
+  time-zone: ""
+  # Allow scheduled tasks that run console commands. Whoever may create them
+  # (universaladmin.schedule.commands) can do everything the console can, so
+  # this can only be switched on here, not in the menu.
+  console-commands: false
+  # Record scheduled announcements in the audit log. Everything else the
+  # schedule does is always recorded.
+  audit-announcements: true
 
 whitelist:
   gui:

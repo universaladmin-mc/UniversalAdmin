@@ -115,7 +115,9 @@ public final class FreezeGuardListener implements Listener {
 
     @EventHandler
     public void onCommand(PlayerCommandPreprocessEvent event) {
-        block(event.getPlayer(), ModerationSettings.FREEZE_BLOCK_COMMANDS, event);
+        if (!CommandNames.matches(settings.get(ModerationSettings.FREEZE_ALLOWED_COMMANDS), event.getMessage())) {
+            block(event.getPlayer(), ModerationSettings.FREEZE_BLOCK_COMMANDS, event);
+        }
     }
 
     private void blockInventory(InventoryInteractEvent event) {

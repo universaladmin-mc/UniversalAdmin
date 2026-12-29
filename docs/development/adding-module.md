@@ -1,10 +1,10 @@
-# Adding a New Module (or Building Out a Skeleton)
+# Adding a New Module
 
-Seven of the eight built-in modules (all except `players`) are currently
-skeletons: they implement `Module`, register an example permission, and
-nothing else. This guide uses
-[`dev.universaladmin.modules.players`](../../src/main/java/dev/universaladmin/modules/players)
-as the complete template - the same steps apply for a brand-new module.
+How a built-in module is put together, step by step. The snippets come from
+[`dev.universaladmin.modules.players`](../../src/main/java/dev/universaladmin/modules/players),
+shortened to what a step is about. A feature that not every server needs is
+better off as an [extension](../extensions/getting-started.md), which works the
+same way.
 
 ## 1. Domain Model
 
@@ -31,7 +31,8 @@ Creates the table. A module returns its own id from `namespace()`
 (`ModuleId.core("schedule").toString()`) and counts from version 1, so it
 takes nobody's number, and a migration that fails only stops this module. The
 numbers from 1000 of the modules from before 2.0 get no new ones - see
-[storage.md](../architecture/storage.md#migrations). Handle dialect differences (SQLite vs. MySQL/MariaDB) via
+[storage.md](../architecture/storage.md#migrations). Handle dialect
+differences (SQLite vs. MySQL/MariaDB) via
 `connection.getMetaData().getDatabaseProductName()`, see
 `PlayerProfileMigration`/`AuditSchemaMigration` as an example.
 
@@ -129,8 +130,8 @@ dependency without a real reason - see
 
 Prefer `ModuleContext`'s `register*` methods (`registerAction`,
 `registerPage`, `registerCommand`, `registerPermission`, `registerSetting`,
-`registerService`, `registerPlayerMenuEntry`, `registerListener`,
-`subscribe`, `subscribeAudit`): each registers *and* removes itself again
+`registerService`, `registerPlayerMenuEntry`, `registerTaskKind`,
+`registerListener`, `subscribe`, `subscribeAudit`): each registers *and* removes itself again
 when the module is disabled. Anything else that must not outlive the module
 goes through `context.resources()` - see
 [modules.md](../architecture/modules.md#resource-cleanup):

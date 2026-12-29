@@ -39,6 +39,7 @@ import dev.universaladmin.modules.worlds.action.WorldBorderLimits;
 import dev.universaladmin.modules.worlds.command.WorldCommands;
 import dev.universaladmin.modules.worlds.gui.WorldsGuiContext;
 import dev.universaladmin.modules.worlds.gui.WorldsHomePage;
+import dev.universaladmin.modules.worlds.task.WorldSettingsTask;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.util.List;
 import java.util.Locale;
@@ -90,6 +91,7 @@ public final class WorldsModule implements Module {
         context.resources().closeable(() -> context.platform().guiPages().unregister(WorldsHomePage.ID));
 
         WorldCommands.all(infoService).forEach(context::registerCommand);
+        context.registerTaskKind(new WorldSettingsTask(context.platform().messages()));
     }
 
     /** Package-private so {@code WorldActionsWiringTest} can use it without a full {@link ModuleContext}. */

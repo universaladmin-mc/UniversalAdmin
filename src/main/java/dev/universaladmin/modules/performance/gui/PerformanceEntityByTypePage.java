@@ -8,6 +8,7 @@ import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.localization.GameNames;
 import dev.universaladmin.modules.performance.EntityTypeCount;
 import dev.universaladmin.modules.performance.PerformancePermissions;
+import dev.universaladmin.modules.performance.PerformanceSamplingService.ClearPreview;
 import dev.universaladmin.modules.performance.action.ClearEntitiesAction;
 import dev.universaladmin.modules.performance.action.ClearEntitiesInput;
 import java.util.ArrayList;
@@ -80,14 +81,14 @@ public final class PerformanceEntityByTypePage extends AbstractListGuiPage<Perfo
         if (!viewer.hasPermission(PerformancePermissions.ENTITY_CLEAR.value()) || ctx.samplingService().isProtected(item.type())) {
             return;
         }
-        int preview = ctx.samplingService().previewClearCount(EnumSet.of(item.type()), null);
-        if (preview == 0) {
+        ClearPreview preview = ctx.samplingService().previewClear(EnumSet.of(item.type()), null);
+        if (preview.count() == 0) {
             viewer.sendMessage(text("performance.gui.entities.nothing-to-clear"));
             return;
         }
         Object name = GameNames.arg(GameNames.entity(item.type()));
         ConfirmationDialog.open(viewer, framework, messages, text("performance.gui.entities.clear-type", name),
-                List.of(text("performance.gui.entities.clear-type-confirm", Integer.toString(preview), name)),
+                ctx.preview(preview, text("performance.gui.entities.clear-type-confirm", Integer.toString(preview.count()), name)),
                 ConfirmationDialog.DangerLevel.DANGEROUS,
                 confirmCtx -> PerformanceGuiActions.<ClearEntitiesInput>runAction(ctx, viewer, ClearEntitiesAction.ID,
                         new ClearEntitiesInput(EnumSet.of(item.type()), null), () -> this.open(viewer)),

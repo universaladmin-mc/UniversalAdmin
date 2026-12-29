@@ -27,6 +27,7 @@ import dev.universaladmin.settings.SettingsService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -79,7 +80,8 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
         context.view().place(GuiLayout.TOOL_LEFT_1,
                 GuiButton.of(GuiItem.of(Material.WRITABLE_BOOK, text("ranks.gui.how"), lore), click -> explain(click.viewer())), viewer);
         context.view().place(GuiLayout.TOOL_LEFT_2, operators());
-        List<Component> advice = RankTexts.advice(messages, staff).stream().map(ComponentMessages::render).toList();
+        List<Component> advice = Stream.concat(RankTexts.advice(messages, staff).stream(),
+                RankTexts.olderRights(messages, RanksSettings.rightsVersion(settings)).stream()).map(ComponentMessages::render).toList();
         if (!advice.isEmpty()) {
             context.view().place(GuiLayout.TOOL_LEFT_3, GuiItem.of(Material.BELL, text("ranks.gui.advice"), advice));
         }

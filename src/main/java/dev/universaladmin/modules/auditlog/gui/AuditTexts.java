@@ -9,6 +9,7 @@ import dev.universaladmin.localization.MessageService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -30,6 +31,11 @@ public final class AuditTexts {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\d+)");
     private static final Pattern KEY = Pattern.compile("[A-Za-z0-9_.\\-]+");
+    /** Last parts of a text key that say nothing about what it names. */
+    private static final Set<String> GENERIC = Set.of("name", "title", "label", "text");
+
+    /** Longer lines of a value are broken. */
+    private static final int LINE = 60;
 
     private AuditTexts() {
     }
@@ -65,6 +71,25 @@ public final class AuditTexts {
         return Component.text(event.actor().displayName() + ": " + event.summary());
     }
 
+    /**
+     * A stored value as lines of an item's description, with its own line
+     * breaks. What was planned can be twenty commands long.
+     */
+    static List<String> lines(String value) {
+        List<String> lines = new ArrayList<>();
+        for (String part : value.split("\\R")) {
+            String rest = part;
+            while (rest.length() > LINE) {
+                int space = rest.lastIndexOf(' ', LINE);
+                int end = space <= 0 ? LINE : space;
+                lines.add(rest.substring(0, end));
+                rest = rest.substring(end).stripLeading();
+            }
+            lines.add(rest);
+        }
+        return lines;
+    }
+
     /** Whether the stored metadata key is one of the sentence's values - not shown again among the details. */
     static boolean isArg(String metadataKey) {
         return metadataKey.startsWith(ActionExecutor.AUDIT_ARG_PREFIX) || metadataKey.equals(AuditDetails.NUMBER);
@@ -94,10 +119,17 @@ public final class AuditTexts {
         }
         if (lower.startsWith("text:") && KEY.matcher(value.substring(5)).matches()) {
             MessageKey key = MessageKey.of(value.substring(5));
-            if (messages.has(key)) {
-                return MessageService.markup(messages.get(key));
-            }
+            return messages.has(key) ? MessageService.markup(messages.get(key)) : withoutText(key);
         }
         return value;
+    }
+
+    /** What the key of a text is about: "backup world" of {@code backup.tasks.backup-world.name}, whose extension is gone. */
+    private static String withoutText(MessageKey key) {
+        List<String> parts = new ArrayList<>(List.of(key.value().split("\\.")));
+        while (parts.size() > 1 && GENERIC.contains(parts.getLast())) {
+            parts.removeLast();
+        }
+        return parts.getLast().replace('-', ' ').replace('_', ' ');
     }
 }

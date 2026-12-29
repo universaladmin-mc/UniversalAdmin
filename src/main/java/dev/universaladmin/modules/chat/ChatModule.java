@@ -19,6 +19,7 @@ import dev.universaladmin.modules.chat.action.ChatActions;
 import dev.universaladmin.modules.chat.command.ChatCommands;
 import dev.universaladmin.modules.chat.gui.ChatHomePage;
 import dev.universaladmin.modules.chat.protection.ChatProtectionSupport;
+import dev.universaladmin.modules.chat.task.ClearChatTask;
 import dev.universaladmin.network.NetworkListener;
 import java.time.Duration;
 import java.util.List;
@@ -110,5 +111,6 @@ public final class ChatModule implements Module {
         ChatCommands.all(chat).forEach(context::registerCommand);
         // Its listener has to come after ChatListener, see ProtectionListener.
         ChatProtectionSupport.register(context, module, chat);
+        context.registerTaskKind(new ClearChatTask(platform.messages()));
     }
 }

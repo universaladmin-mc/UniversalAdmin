@@ -20,6 +20,7 @@ import dev.universaladmin.modules.players.PlayerProfileIndexMigration;
 import dev.universaladmin.modules.players.PlayerProfileMigration;
 import dev.universaladmin.modules.reports.ReportsMigration;
 import dev.universaladmin.modules.reports.ReportsServerMigration;
+import dev.universaladmin.modules.schedule.ScheduleMigration;
 import dev.universaladmin.modules.server.MaintenanceScopeMigration;
 import dev.universaladmin.modules.server.ServerMaintenanceMigration;
 import dev.universaladmin.modules.whitelist.WhitelistMigration;
@@ -123,6 +124,7 @@ class AllMigrationsIntegrationTest {
         runner.register(new MuteKindMigration());
         runner.register(new WhitelistScopeMigration());
         runner.register(new AltsMigration());
+        runner.register(new ScheduleMigration());
         runner.register(new BackupsMigration());
         runner.register(new PunishmentNotesMigration());
     }

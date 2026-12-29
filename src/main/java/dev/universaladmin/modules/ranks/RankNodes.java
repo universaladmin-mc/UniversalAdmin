@@ -16,15 +16,17 @@ import org.bukkit.plugin.PluginManager;
 final class RankNodes implements AutoCloseable {
 
     private final PluginManager plugins;
+    private final RightsVersion version;
 
-    RankNodes(PluginManager plugins) {
+    RankNodes(PluginManager plugins, RightsVersion version) {
         this.plugins = plugins;
+        this.version = version;
     }
 
     void register(Iterable<? extends Player> online) {
         for (StaffRank rank : StaffRank.values()) {
             Map<String, Boolean> rights = new LinkedHashMap<>();
-            rank.rights().forEach(right -> rights.put(right.value(), true));
+            rank.rights(version).forEach(right -> rights.put(right.value(), true));
             add(new Permission(rank.node().value(), "Staff rank, with everything that belongs to it", PermissionDefault.FALSE, rights));
         }
         add(new Permission(Standing.WILDCARD_PROBE.value(), "Not a rank - do not give it to anybody", PermissionDefault.FALSE));

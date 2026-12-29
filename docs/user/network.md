@@ -11,7 +11,7 @@ network mode, and the servers know each other.
 | **Teleports across servers**: `/admin tp Steve` takes you to Steve's server, right next to him; `/admin tphere Steve` brings him to you; `/admin send Steve minigames`; `/admin connect survival` | proxy messaging + an arrival teleport on the target server |
 | **Bans, mutes, warnings, kicks and freezes work everywhere at once**: ban Steve on the lobby while he plays on survival - survival removes him from the whole network immediately | shared punishments + a message between the servers |
 | **Staff chat across servers**: `[Staff] [lobby] Mod: hi` | message channel |
-| **Staff notifications, report alerts and [chat protection](modules/chat.md#chat-protection) notices from every server**, tagged with the server name | message channel |
+| **Staff notifications, report alerts, [chat protection](modules/chat.md#chat-protection) notices and failed [scheduled tasks](modules/schedule.md#when-a-task-fails) from every server**, tagged with the server name | message channel |
 | **Network alerts**: `/admin alert <message>` on every server | message channel |
 | **One audit log** for the whole network, every entry tagged with its server | shared database |
 | Commands find **every player of the network**, also ones who only ever played on another server | shared player profiles |
@@ -75,8 +75,14 @@ network:
 ```
 
 `server-name` may stay empty - UniversalAdmin then asks the proxy when the
-first player joins and uses that name. Setting it is better: the server
-appears in the network list right from the start.
+first player joins, and remembers the name for the next start (in
+`plugins/UniversalAdmin/network-server-name.properties`, together with the
+server's port). Setting it is better: the server has its name right from the
+start, and tasks of the [schedule](modules/schedule.md#in-a-network) planned
+for this server run even before anybody has ever joined. If you copy a server
+folder to another machine and keep the port, delete that file in the copy:
+until the first player joins there, it takes itself for the old server - with
+that one's tasks and maintenance.
 
 Restart the servers. The log says
 `Network mode: this server is 'lobby'.` - and `/admin status` shows
@@ -146,7 +152,7 @@ the login - before the player reaches a server.
 | Key | Default | |
 |---|---|---|
 | `network.enabled` | `false` | Network mode on/off. Needs `database.type: mysql`. Restart. |
-| `network.server-name` | `""` | This server's name as the proxy knows it. Empty: asked from the proxy. Restart. |
+| `network.server-name` | `""` | This server's name as the proxy knows it. Empty: asked from the proxy when a player joins, and remembered. Restart. |
 | `network.poll-interval` | `1s` | How often messages from the other servers are fetched (250ms - 10s). Restart. |
 | `network.list-other-servers` | `true` | Also list servers without UniversalAdmin (from the proxy). |
 

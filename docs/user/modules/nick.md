@@ -18,7 +18,7 @@ the way it does: [ADR 0025](../../architecture/decisions/0025-nick-system.md).
 | `/nick random` | A made-up name (or one from `nick.random-names`) and a random skin |
 | `/unnick` or `/nick off` | Be yourself again |
 | `/unnick <player>` or `/nick off <player>` | End another player's nick (`universaladmin.nick.others`) |
-| `/nick list` | Every nick shown right now, with the real name, skin and server (`universaladmin.nick.see`) |
+| `/nick list` | Every nick shown right now, with the real name, skin and server (`universaladmin.nick.see`) - without vanished staff you do not see |
 
 The commands are also `/admin nick ...` and `/admin unnick ...`; `/nick`
 and `/unnick` are shortcuts while `commands.shortcuts` is on. The same is

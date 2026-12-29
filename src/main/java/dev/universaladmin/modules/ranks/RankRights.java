@@ -1,20 +1,39 @@
 package dev.universaladmin.modules.ranks;
 
 import dev.universaladmin.permission.PermissionNode;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * What comes with each {@link StaffRank}. Written out, without wildcards, and
- * closed since 2.3: servers install updates on their own, and an update must
- * not give anybody a right their owner has not given them. A permission added
- * later is therefore never added here - {@code RankRightsTest} keeps both.
+ * What comes with each {@link StaffRank}. Written out, without wildcards.
+ *
+ * <p>Servers install updates on their own, and an update must not give anybody
+ * a right their owner has not given them. A permission added later is
+ * therefore in {@link #SINCE} as well: a server that was updated gets it once
+ * its owner raises {@link RanksSettings#RIGHTS_VERSION}, a new one has it from
+ * the start. What is here without that never changes - {@code RankRightsTest}
+ * keeps both.
  *
  * <p>Helper and moderator are the templates the docs had before. What stops
  * the server, changes its configuration or its plugins, or reaches the whole
  * network is left to the owner.
  */
 final class RankRights {
+
+    /** The permissions as they were when the ranks came. */
+    static final RightsVersion FIRST = new RightsVersion(2, 3);
+
+    /** What came later, and with which version. */
+    static final Map<PermissionNode, RightsVersion> SINCE = Map.of(
+            PermissionNode.core("schedule.view"), new RightsVersion(2, 4),
+            PermissionNode.core("schedule.manage"), new RightsVersion(2, 4),
+            PermissionNode.core("schedule.commands"), new RightsVersion(2, 4),
+            PermissionNode.core("schedule.network"), new RightsVersion(2, 4));
+
+    /** With this one a rank has everything listed here. */
+    static final RightsVersion NEWEST = SINCE.values().stream().max(Comparator.naturalOrder()).orElse(FIRST);
 
     static final List<PermissionNode> HELPER = nodes(
             "menu.open",
@@ -38,7 +57,8 @@ final class RankRights {
             "backups.view", "backups.create", "backups.teleport",
             "audit.view",
             "whitelist.view", "whitelist.add",
-            "network.send");
+            "network.send",
+            "schedule.view");
 
     static final List<PermissionNode> ADMIN = and(MODERATOR,
             "status", "update.notify", "ranks.view", "ranks.forget",
@@ -58,12 +78,14 @@ final class RankRights {
             "whitelist.remove", "whitelist.toggle", "whitelist.temporary", "bypass.network-whitelist",
             "performance.view", "performance.entity-clear",
             "audit.details",
-            "network.alert");
+            "network.alert",
+            "schedule.manage");
 
     static final List<PermissionNode> OWNER = and(ADMIN,
             "settings.manage", "reload", "update.apply",
             "server.shutdown", "server.maintenance.network", "whitelist.network",
-            "moderation.import");
+            "moderation.import",
+            "schedule.commands", "schedule.network");
 
     private RankRights() {
     }

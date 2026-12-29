@@ -105,6 +105,9 @@ one final "shutting down/restarting now" message). Every player reads these
 messages in their own language. Only one shutdown/restart countdown can be
 active at a time.
 
+A restart every night, with warnings of its own, is a task of the
+[Schedule](schedule.md) module; it uses the same countdown.
+
 **Shutdown** calls `Bukkit.shutdown()` - always works, no platform caveats.
 
 **Restart limitations.** "Restart" calls `Server#restart()`, Paper/Spigot's
