@@ -61,7 +61,9 @@ public final class StaffModeService {
         RECOVERED,
         NOT_ONLINE,
         NO_SNAPSHOT,
-        BUSY
+        BUSY,
+        /** They have just joined: the same is running for them already. */
+        RECOVERING
     }
 
     /** One running enter/exit. */
@@ -220,7 +222,7 @@ public final class StaffModeService {
                         : exit(player.get()).thenApply(outcome -> switch (outcome) {
                             case RESTORED -> RecoveryOutcome.RECOVERED;
                             case NO_SNAPSHOT -> RecoveryOutcome.NO_SNAPSHOT;
-                            case BUSY -> RecoveryOutcome.BUSY;
+                            case BUSY -> isRecovering(targetId) ? RecoveryOutcome.RECOVERING : RecoveryOutcome.BUSY;
                             case LEFT -> RecoveryOutcome.NOT_ONLINE;
                         }));
     }

@@ -553,12 +553,12 @@ public final class ModerationModule implements Module {
         return number == 0 ? List.of(PlayerNames.of(targetId)) : List.of(PlayerNames.of(targetId), Long.toString(number));
     }
 
-    /** {@code " (template spam)"} for a punishment issued through a template, else empty. */
     /** How long a temporary punishment runs, for the audit sentence - "-" without an end. */
     private static String until(Instant expiresAt) {
         return expiresAt == null ? "-" : DurationParser.formatRemaining(expiresAt);
     }
 
+    /** {@code " (template spam)"} for a punishment issued through a template, else empty. */
     private static String templateSuffix(String template) {
         return template == null ? "" : " (template " + template + ")";
     }

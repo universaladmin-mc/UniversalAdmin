@@ -420,6 +420,7 @@ moderation:
     staffmode-no-snapshot: "<red>That player has no pending staff-mode snapshot to recover."
     staffmode-busy: "<red>Staff mode is still switching - try again in a moment."
     staffmode-recovering: "<red>Your inventory is still being checked - try again in a moment."
+    staffmode-recovering-other: "<red>The inventory of <white>{0}</white> is still being checked - try again in a moment."
     ipban-other-server: "<red>An IP ban needs the player on this server - <white>{0}</white> is on <white>{1}</white>. Use <white>/admin tp {0}</white> first, or ban by name."
     ipban-shared-address: "<red>Somebody you may not act against plays from the same address - an IP ban would lock them out, too. Ban by name instead."
     no-voice-chat: "<red>No voice chat is connected to UniversalAdmin. Install UniversalAdmin Voice Chat to mute players in Simple Voice Chat."
