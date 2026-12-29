@@ -53,7 +53,9 @@ Nine rules hold for every page, built in or of an extension:
    exactly, an "undo" in chat replaces the question (`UndoableClick`).
 5. **Every right click has a second way with a left click.** It may be a
    shortcut, never the only way.
-6. **An empty page says what would be here**, and how it gets there.
+6. **An empty page says what would be here**, and how it gets there. A page
+   whose buttons all need a permission the viewer lacks says that: `GuiView`
+   notices it, no page has to.
 7. **One word per thing**, in the menu, in chat, in the audit log and in the
    documentation. German without English leftovers; ban, kick and mute are
    German words by now.
@@ -68,6 +70,14 @@ Nine rules hold for every page, built in or of an extension:
    is taken away. It is asked each time it is drawn and on every click. If a
    page shows more to one viewer than to another, it draws less, not a filter
    the viewer can take off.
+10. **A click does what its button said, or nothing.** Two people have the same
+   page open, and one of them changes something: the other one's "off" must not
+   switch it on again. The page keeps what it showed and compares before it
+   acts (`Meanwhile`); the viewer reads what it is now. A form writes only what
+   was changed in it. "Undo" takes back the viewer's own change and leaves
+   alone what somebody chose since.
+11. **A tooltip has an end.** What can be long is cut off and counted: "and 45
+   more" (`AndMore`). The same goes for a row of buttons (`MoreButtonsPage`).
 
 What ADR 0027 decided stays: the frame, the rows behind glass panes, staff
 status in the action bar. There is still no sidebar and no boss bar.

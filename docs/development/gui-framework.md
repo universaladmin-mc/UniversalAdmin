@@ -429,7 +429,9 @@ section of the [development rules](architecture-rules.md).
 
 A module registers its main page in `GuiRegistry` and names it in its
 descriptor (`.menu(HomePage.ID, permission)`); modules of extensions appear in
-the row their `MenuGroup` says.
+the row their `MenuGroup` says. Every group keeps a row of its own, whatever is
+installed: with more than eight buttons the last place is "More", a page with
+the rest (`MoreButtonsPage`). The same goes for the extensions in the settings.
 
 **A page whose parts have permissions of their own** is declared with
 `.menuForAnyOf(HomePage.ID, first, others...)`: whoever holds one of them gets
@@ -535,6 +537,16 @@ See "Rules for Every Page" and
   game writes into a tooltip on its own, such as the attack damage of a sword.
   To show a real item with everything it says, use `new GuiItem(itemStack)`.
 - **`AbstractListGuiPage#emptyItem(viewer)`** and `nothingHere(name, hint)`.
+- **A page without anything for the viewer says so**, if it left out buttons for
+  lack of a permission. Leave the permission to the `GuiButton` instead of
+  asking for it before, and it works by itself.
+- **`GuiClickContext#canGoBack()`**: whether `back()` leads to a page - it does
+  not on a page that was opened by a command.
+- **`GuiItem#playerHead(player, name, lore)`** also takes a `PlayerRef`: the head
+  of the real skin, of a record for example, also while the player has a nick.
+- **`PlayerNames`**: `shownTo(viewer, player)`, `isBehindNick(viewer, player)` and
+  `inRecordOf(viewer, asked, recorded)` - what a menu may call a player, see
+  [ADR 0025](../architecture/decisions/0025-nick-system.md).
 - **`AbstractGuiPage#mayOpen(viewer)`** and `hasOneOf(viewer, permissions...)` -
   see "Permissions". A page of an extension from before 2.5 stays open to
   whoever gets to it, as it was.
