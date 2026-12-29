@@ -76,7 +76,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | **Reports** | | |
 | `universaladmin.reports.create` | **everyone** | `/report` |
 | `universaladmin.reports.view` | op | See reports, get notified about new ones |
-| `universaladmin.reports.manage` | op | Claim, resolve, reject, teleport to reports |
+| `universaladmin.reports.manage` | op | Take, give away, comment, resolve and reject reports, teleport to them |
 | `universaladmin.reports.bypass-limits` | op | No report cooldown or open-report limit |
 | **Chat** | | |
 | `universaladmin.chat.staff` | op | Read and write staff chat |

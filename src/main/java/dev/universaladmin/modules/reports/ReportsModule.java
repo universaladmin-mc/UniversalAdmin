@@ -15,13 +15,16 @@ import dev.universaladmin.module.ModuleContext;
 import dev.universaladmin.module.ModuleDescriptor;
 import dev.universaladmin.module.ModuleId;
 import dev.universaladmin.modules.reports.action.CreateReportAction;
+import dev.universaladmin.modules.reports.action.HandleReportActions;
 import dev.universaladmin.modules.reports.action.TeleportToReportAction;
 import dev.universaladmin.modules.reports.action.UpdateReportAction;
 import dev.universaladmin.modules.reports.command.ReportCommands;
+import dev.universaladmin.modules.reports.gui.BackToReportEntry;
 import dev.universaladmin.modules.reports.gui.ReportListPage;
 import dev.universaladmin.modules.reports.gui.ReportsGui;
 import dev.universaladmin.modules.reports.gui.ReportsGuiContext;
 import dev.universaladmin.modules.reports.gui.ReportsPlayerMenuEntry;
+import dev.universaladmin.modules.reports.jdbc.JdbcReportCommentRepository;
 import dev.universaladmin.modules.reports.jdbc.JdbcReportRepository;
 import dev.universaladmin.network.NetworkListener;
 import dev.universaladmin.permission.TopStaff;
@@ -67,6 +70,7 @@ public final class ReportsModule implements Module {
     public void onLoad(ModuleContext context) {
         context.registerMigration(new ReportsMigration());
         context.registerMigration(new ReportsServerMigration());
+        context.registerMigration(new ReportCommentsMigration());
     }
 
     @Override
@@ -76,6 +80,7 @@ public final class ReportsModule implements Module {
         ReportsSettings.all().forEach(context::registerSetting);
         ReportsPermissions.all().forEach(context::registerPermission);
 
+        JdbcReportCommentRepository comments = new JdbcReportCommentRepository(platform.storage().dataSource(), platform.scheduler());
         ReportService reports = new ReportService(new JdbcReportRepository(platform.storage().dataSource(), platform.scheduler()),
                 Clock.systemUTC(), player -> platform.services().get(TopStaff.class).map(top -> top.includes(player))
                         .orElseGet(() -> Bukkit.getOfflinePlayer(player).isOp()));
@@ -123,26 +128,77 @@ public final class ReportsModule implements Module {
             context.registerAction(ActionDefinition.builder(update)
                     .permission(ReportsPermissions.MANAGE)
                     .module(module)
-                    .target(input -> Optional.of(ActionTarget.of("report", String.valueOf(input.reportId()), "#" + input.reportId())))
+                    .target(input -> Optional.of(report(input.reportId())))
                     .auditArgs(input -> List.of(input.note() == null || input.note().isBlank() ? "-" : input.note()))
                     .auditSummary(input -> kind.name().charAt(0) + kind.name().substring(1).toLowerCase(java.util.Locale.ROOT)
                             + " report #" + input.reportId() + (input.note() == null || input.note().isBlank() ? "" : ": " + input.note()))
-                    .auditDetails((input, result) -> AuditDetails.builder().correlationId("report#" + input.reportId()).build())
+                    .auditDetails((input, result) -> correlated(input.reportId()))
                     .build());
         }
+        registerHandling(context, reports, comments);
+
+        HandlerNotices handlers = new HandlerNotices(platform.notifications(), platform.messages(), platform.scheduler(), platform.network());
+        reports.onHandedOver(handlers::handedOver);
+        NetworkListener remoteHandedOver = handlers::onNetworkMessage;
+        platform.network().subscribe(HandlerNotices.NETWORK_TOPIC, remoteHandedOver);
+        context.resources().closeable(() -> platform.network().unsubscribe(HandlerNotices.NETWORK_TOPIC, remoteHandedOver));
+
         context.registerAction(ActionDefinition.builder(new TeleportToReportAction(reports, platform.scheduler(), platform.network()))
                 .permission(ReportsPermissions.MANAGE)
                 .module(module)
                 .notAudited()
                 .build());
 
+        ReportVisits visits = new ReportVisits(platform.actions(), Clock.systemUTC());
+        context.subscribe(visits);
         ReportsGuiContext guiContext = new ReportsGuiContext(platform.guiFramework(), platform.messages(), platform.scheduler(),
-                platform.actionExecutor(), reports, platform.playerMenu(), platform.services());
+                platform.actionExecutor(), settings, reports, comments, visits, platform.playerMenu(), platform.network(), platform.services());
         context.registerPage(new ReportListPage(guiContext));
         context.registerPlayerMenuEntry(new ReportsPlayerMenuEntry(guiContext));
-        ReportCommands.all(reports, new ReportsGui(guiContext)).forEach(context::registerCommand);
+        context.registerPlayerMenuEntry(new BackToReportEntry(guiContext));
+        ReportCommands.all(reports, comments, new ReportsGui(guiContext)).forEach(context::registerCommand);
 
         context.registerListener(new ReportReminderListener(reports, settings, platform.messages(), platform.scheduler()));
+    }
+
+    /** What happens to a report between taking and closing it. */
+    private static void registerHandling(ModuleContext context, ReportService reports, ReportCommentRepository comments) {
+        String module = ID.key().name();
+        context.registerAction(ActionDefinition.builder(new HandleReportActions.Release(reports))
+                .permission(ReportsPermissions.MANAGE)
+                .module(module)
+                .target(id -> Optional.of(report(id)))
+                .auditSummary(id -> "Put back report #" + id)
+                .auditDetails((id, result) -> correlated(id))
+                .build());
+        context.registerAction(ActionDefinition.builder(new HandleReportActions.Assign(reports, context.platform().scheduler()))
+                .permission(ReportsPermissions.MANAGE)
+                .module(module)
+                .target(input -> Optional.of(report(input.reportId())))
+                .auditArgs(input -> List.of(input.receiver().name()))
+                .auditSummary(input -> "Gave report #" + input.reportId() + " to " + input.receiver().name())
+                .auditDetails((input, result) -> correlated(input.reportId()))
+                .build());
+        context.registerAction(ActionDefinition.builder(new HandleReportActions.Comment(reports, comments))
+                .permission(ReportsPermissions.MANAGE)
+                .module(module)
+                .target(input -> Optional.of(report(input.reportId())))
+                .validator((action, input) -> input.text().isBlank() || input.text().length() > HandleReportActions.MAX_COMMENT
+                        ? Optional.of(ValidationError.of(ActionResult.FailureReason.VALIDATION,
+                                MessageKey.of("reports.action.comment-length"), HandleReportActions.MAX_COMMENT))
+                        : Optional.empty())
+                .auditArgs(input -> List.of(input.text().trim()))
+                .auditSummary(input -> "Commented on report #" + input.reportId() + ": " + input.text().trim())
+                .auditDetails((input, result) -> correlated(input.reportId()))
+                .build());
+    }
+
+    private static ActionTarget report(long id) {
+        return ActionTarget.of("report", Long.toString(id), "#" + id);
+    }
+
+    private static AuditDetails correlated(long reportId) {
+        return AuditDetails.builder().correlationId("report#" + reportId).build();
     }
 
     /** Non-blank, at least {@code reports.min-reason-length}, at most {@value #MAX_REASON_LENGTH} characters. */

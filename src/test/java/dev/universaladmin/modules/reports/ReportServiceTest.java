@@ -2,10 +2,12 @@ package dev.universaladmin.modules.reports;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.modules.reports.ReportService.CreateResult;
+import dev.universaladmin.modules.reports.ReportService.HandedOver;
 import dev.universaladmin.modules.reports.ReportService.UpdateResult;
 import java.time.Clock;
 import java.time.Duration;
@@ -177,6 +179,66 @@ class ReportServiceTest {
         assertInstanceOf(CreateResult.Created.class, service.create(draft(REPORTER, TARGET), Duration.ofSeconds(60), 3).join());
     }
 
+    /** Whoever worked on it went on working on it, and both wrote to the player. */
+    @Test
+    void takingOverTellsTheOneItIsTakenFrom() {
+        List<HandedOver> told = new ArrayList<>();
+        service.onHandedOver(told::add);
+        Report report = file(TARGET);
+        UUID alex = UUID.randomUUID();
+
+        service.claim(report.id(), STAFF, "Mod").join();
+        assertEquals(List.of(), told);
+
+        service.claim(report.id(), alex, "Alex").join();
+        assertEquals(1, told.size());
+        assertEquals(STAFF, told.get(0).from());
+        assertEquals("Alex", told.get(0).report().handlerName());
+    }
+
+    @Test
+    void whoeverGetsAReportHandlesItAndIsTold() {
+        List<HandedOver> told = new ArrayList<>();
+        service.onHandedOver(told::add);
+        Report report = file(TARGET);
+        UUID alex = UUID.randomUUID();
+
+        Report given = assertInstanceOf(UpdateResult.Updated.class, service.assign(report.id(), alex, "Alex", STAFF, "Mod").join()).report();
+
+        assertEquals(alex, given.handlerId());
+        assertEquals(ReportStatus.CLAIMED, given.status());
+        assertEquals(List.of(new HandedOver(given, null, STAFF, "Mod")), told);
+    }
+
+    /** Otherwise a friend could give a helper the report about themselves - or they could pass it on to a friend. */
+    @Test
+    void nobodyIsGivenOrPassesOnAReportAboutThemselves() {
+        Report report = file(STAFF);
+        UUID alex = UUID.randomUUID();
+
+        assertInstanceOf(UpdateResult.AboutReceiver.class, service.assign(report.id(), STAFF, "Mod", alex, "Alex").join());
+        assertInstanceOf(UpdateResult.AboutThemselves.class, service.assign(report.id(), alex, "Alex", STAFF, "Mod").join());
+        assertEquals(ReportStatus.OPEN, service.find(report.id()).join().orElseThrow().status());
+    }
+
+    @Test
+    void onlyWhoeverTookAReportPutsItBack() {
+        Report report = file(TARGET);
+        assertInstanceOf(UpdateResult.NotTheirs.class, service.release(report.id(), STAFF).join());
+        service.claim(report.id(), STAFF, "Mod").join();
+        assertInstanceOf(UpdateResult.NotTheirs.class, service.release(report.id(), UUID.randomUUID()).join());
+
+        Report released = assertInstanceOf(UpdateResult.Updated.class, service.release(report.id(), STAFF).join()).report();
+
+        assertEquals(ReportStatus.OPEN, released.status());
+        assertNull(released.handlerId());
+        assertNull(released.handlerName());
+    }
+
+    private Report file(UUID target) {
+        return ((CreateResult.Created) service.create(draft(REPORTER, target), Duration.ZERO, 0).join()).report();
+    }
+
     @Test
     void unknownReportsAreReportedAsNotFound() {
         assertInstanceOf(UpdateResult.NotFound.class, service.claim(999, STAFF, "Mod").join());
@@ -264,6 +326,12 @@ class ReportServiceTest {
         public CompletableFuture<List<Report>> findByStatus(Set<ReportStatus> statuses, int limit) {
             return CompletableFuture.completedFuture(sorted(reports.values().stream()
                     .filter(report -> statuses.contains(report.status())).limit(limit).toList()));
+        }
+
+        @Override
+        public CompletableFuture<List<Report>> findWaiting(int limit) {
+            return CompletableFuture.completedFuture(reports.values().stream().filter(report -> report.status().isOpen())
+                    .sorted(Comparator.comparing(Report::createdAt)).limit(limit).toList());
         }
 
         @Override

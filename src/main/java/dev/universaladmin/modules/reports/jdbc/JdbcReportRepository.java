@@ -67,6 +67,15 @@ public final class JdbcReportRepository implements ReportRepository {
     }
 
     @Override
+    public CompletableFuture<List<Report>> findWaiting(int limit) {
+        return query("SELECT * FROM ua_reports WHERE status IN (?, ?) ORDER BY created_at, id LIMIT ?", statement -> {
+            statement.setString(1, ReportStatus.OPEN.name());
+            statement.setString(2, ReportStatus.CLAIMED.name());
+            statement.setInt(3, limit);
+        });
+    }
+
+    @Override
     public CompletableFuture<List<Report>> findByTarget(UUID targetId, int limit) {
         return query("SELECT * FROM ua_reports WHERE target_id = ? ORDER BY created_at DESC LIMIT ?", statement -> {
             statement.setString(1, targetId.toString());

@@ -68,6 +68,12 @@ public record Report(
                 staffId, staffName, resolution, world, x, y, z, server, createdAt, now);
     }
 
+    /** Nobody handles it any more. */
+    public Report release(Instant now) {
+        return new Report(id, reporterId, reporterName, targetId, targetName, reason, ReportStatus.OPEN,
+                null, null, resolution, world, x, y, z, server, createdAt, now);
+    }
+
     /** Resolves or rejects the report. */
     public Report close(ReportStatus closedStatus, UUID staffId, String staffName, String note, Instant now) {
         if (closedStatus.isOpen()) {

@@ -17,17 +17,30 @@ public interface PlayerTools {
     /** What {@link #goTo} and {@link #bring} ask for. */
     PermissionNode TELEPORT = PermissionNode.core("players.teleport");
 
+    /** What {@link #openInventory} asks for. */
+    PermissionNode VIEW_INVENTORY = PermissionNode.core("players.inventory.view");
+
     void openProfile(Player viewer, PlayerRef target);
 
     /** From a button of a page: "back" on the profile leads to that page again. */
     default void openProfile(GuiClickContext click, PlayerRef target) {
-        GuiPage from = click.page();
-        click.session().pushHistory(() -> from.open(click.viewer()));
+        remember(click);
         openProfile(click.viewer(), target);
     }
 
     /** The live inventory; the target has to be online. */
     void openInventory(Player viewer, PlayerRef target);
+
+    /** From a button of a page: "back" in the inventory leads to that page again. */
+    default void openInventory(GuiClickContext click, PlayerRef target) {
+        remember(click);
+        openInventory(click.viewer(), target);
+    }
+
+    private static void remember(GuiClickContext click) {
+        GuiPage from = click.page();
+        click.session().pushHistory(() -> from.open(click.viewer()));
+    }
 
     /** The live ender chest; the target has to be online. */
     void openEnderChest(Player viewer, PlayerRef target);

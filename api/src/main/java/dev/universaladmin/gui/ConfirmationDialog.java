@@ -69,6 +69,7 @@ public final class ConfirmationDialog {
         private DangerLevel danger = DangerLevel.NORMAL;
         private Material icon;
         private Component confirmLabel;
+        private Component cancelLabel;
         private GuiButton.ClickHandler onCancel = GuiClickContext::back;
 
         private Builder(Component title) {
@@ -95,6 +96,12 @@ public final class ConfirmationDialog {
         /** What the confirming button says instead of "Confirm" - the action itself, e.g. "Restart now". */
         public Builder confirmLabel(Component label) {
             this.confirmLabel = label;
+            return this;
+        }
+
+        /** What the other button says instead of "Cancel" - for a question that is not a warning, e.g. "Keep it open". */
+        public Builder cancelLabel(Component label) {
+            this.cancelLabel = label;
             return this;
         }
 
@@ -243,7 +250,8 @@ public final class ConfirmationDialog {
             // The items either side of a choice are part of it - a bigger target to click, in the colour of the choice.
             GuiItem confirm = GuiItem.of(framework.icons().confirm(question.danger),
                     question.confirmLabel != null ? question.confirmLabel : text("gui.confirm"), question.lines);
-            GuiItem cancel = GuiItem.of(framework.icons().cancel(), text("gui.cancel"));
+            GuiItem cancel = GuiItem.of(framework.icons().cancel(),
+                    question.cancelLabel != null ? question.cancelLabel : text("gui.cancel"));
             for (int offset = -1; offset <= 1; offset++) {
                 view.place(CONFIRM_SLOT + offset, GuiButton.of(confirm, onConfirm), viewer);
                 view.place(CANCEL_SLOT + offset, GuiButton.of(cancel, onCancel), viewer);

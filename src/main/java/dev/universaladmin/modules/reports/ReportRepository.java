@@ -7,10 +7,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/** Persistence for {@link Report}s - see {@code JdbcReportRepository}. Newest first everywhere. */
+/** Persistence for {@link Report}s - see {@code JdbcReportRepository}. Newest first, except {@link #findWaiting}. */
 public interface ReportRepository extends Repository<Report, Long> {
 
     CompletableFuture<List<Report>> findByStatus(Set<ReportStatus> statuses, int limit);
+
+    /** The open reports, whoever waits longest first. */
+    CompletableFuture<List<Report>> findWaiting(int limit);
 
     CompletableFuture<List<Report>> findByTarget(UUID targetId, int limit);
 

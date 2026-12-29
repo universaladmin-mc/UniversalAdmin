@@ -97,6 +97,9 @@ played on another server.
 | `/admin reports open\|all` | - | `reports.view` | List reports in chat |
 | `/admin reports view <id>` | - | `reports.view` | Report details (GUI for players) |
 | `/admin reports claim\|resolve\|reject <id> [note]` | - | `reports.manage` | Handle a report |
+| `/admin reports release <id>` | - | `reports.manage` | Put a report back that you have taken |
+| `/admin reports assign <id> <player>` | - | `reports.manage` | Give a report to somebody on the team |
+| `/admin reports comment <id> <text>` | - | `reports.manage` | Write something down for whoever goes on with it |
 
 ## Chat
 

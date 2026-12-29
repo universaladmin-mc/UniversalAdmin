@@ -235,13 +235,8 @@ public final class GuiView implements InventoryHolder {
         }
     }
 
-    /**
-     * Whether the page drew something into {@code slot} - the black pane of
-     * unused space does not count.
-     *
-     * @since 2.5
-     */
-    public boolean isTaken(int slot) {
+    /** Whether the page drew something into {@code slot} - the black pane of unused space does not count. */
+    boolean isTaken(int slot) {
         return taken.contains(slot);
     }
 

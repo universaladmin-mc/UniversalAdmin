@@ -140,7 +140,7 @@ A version is unique within its namespace:
 
 - **1-999**: core migrations (e.g. `AuditSchemaMigration`, version 1),
   registered directly in `UniversalAdminPlugin`.
-- **1000-1020**: the built-in modules from before 2.0, in the same shared
+- **1000-1021**: the built-in modules from before 2.0, in the same shared
   numbering (e.g. `PlayerProfileMigration`, version 1000). A module that has
   numbers here goes on with them, after the highest one used so far.
 - **New built-in modules** (since 2.0) return their module id from
@@ -190,7 +190,8 @@ maintenance state, 1007 whitelist, 1008 `ua_player_notes`, 1009
 `ua_player_addresses` and `ua_alt_key` (see [ADR 0020](decisions/0020-alt-detection.md)), 1016
 `punishments.mute_kind` (see [ADR 0022](decisions/0022-mute-kinds-and-voice-chat.md)), 1017
 `ua_nicks` (see [ADR 0025](decisions/0025-nick-system.md)), 1020
-`ua_staff_snapshots` (replaces `staff_mode_snapshots`, with a scope per server).
+`ua_staff_snapshots` (replaces `staff_mode_snapshots`, with a scope per server), 1021
+`ua_report_comments`.
 In the namespace `core:ranks`: 1 `ua_staff_ranks` (see
 [ADR 0036](decisions/0036-staff-ranks.md)).
 

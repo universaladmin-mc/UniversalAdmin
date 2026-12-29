@@ -54,7 +54,7 @@ class GuardedActionsTest {
             "moderation.staffmode.exit", "moderation.vanish",
             "network.alert", "network.connect", "network.goto",
             "performance.clear-entities", "performance.teleport",
-            "reports.claim", "reports.reject", "reports.resolve", "reports.teleport",
+            "reports.assign", "reports.claim", "reports.comment", "reports.reject", "reports.release", "reports.resolve", "reports.teleport",
             "server.broadcast.actionbar", "server.broadcast.message", "server.broadcast.title",
             "server.maintenance.allowed-players", "server.maintenance.disable", "server.maintenance.enable",
             "server.maintenance.network.allowed-players", "server.maintenance.network.disable", "server.maintenance.network.enable",

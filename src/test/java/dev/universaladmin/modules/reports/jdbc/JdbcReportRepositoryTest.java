@@ -2,9 +2,12 @@ package dev.universaladmin.modules.reports.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.modules.reports.Report;
+import dev.universaladmin.modules.reports.ReportComment;
+import dev.universaladmin.modules.reports.ReportCommentsMigration;
 import dev.universaladmin.modules.reports.ReportService;
 import dev.universaladmin.modules.reports.ReportStatus;
 import dev.universaladmin.modules.reports.ReportTally;
@@ -17,6 +20,7 @@ import dev.universaladmin.storage.jdbc.DataSourceFactory;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -63,6 +67,7 @@ class JdbcReportRepositoryTest {
         MigrationRunner migrations = new MigrationRunner(dataSource, Logger.getLogger("test"));
         migrations.register(new ReportsMigration());
         migrations.register(new ReportsServerMigration());
+        migrations.register(new ReportCommentsMigration());
         migrations.runPending();
         repository = new JdbcReportRepository(dataSource, IMMEDIATE);
     }
@@ -70,6 +75,37 @@ class JdbcReportRepositoryTest {
     @AfterEach
     void close() throws Exception {
         ((AutoCloseable) dataSource).close();
+    }
+
+    @Test
+    void theOneWaitingLongestComesFirst() {
+        UUID alina = UUID.randomUUID();
+        Instant now = Instant.ofEpochMilli(1_000_000);
+        Report later = file(UUID.randomUUID(), alina, now.plusSeconds(60));
+        Report earlier = file(UUID.randomUUID(), alina, now);
+        Report closed = file(UUID.randomUUID(), alina, now.minusSeconds(60));
+        repository.updateIfOpen(closed.close(ReportStatus.REJECTED, null, "Mod", null, now)).join();
+        repository.updateIfOpen(later.claim(UUID.randomUUID(), "Mod", now)).join();
+
+        assertEquals(List.of(earlier.id(), later.id()), repository.findWaiting(10).join().stream().map(Report::id).toList());
+        assertEquals(1, repository.findWaiting(1).join().size());
+    }
+
+    @Test
+    void commentsBelongToTheirReportInTheOrderTheyWereWritten() {
+        JdbcReportCommentRepository comments = new JdbcReportCommentRepository(dataSource, IMMEDIATE);
+        UUID mod = UUID.randomUUID();
+        Instant now = Instant.ofEpochMilli(1_000_000);
+        comments.add(new ReportComment(0, 9, mod, "Mod", "Waiting for his answer", now)).join();
+        comments.add(new ReportComment(0, 9, null, "CONSOLE", "He has answered", now.plusSeconds(5))).join();
+        comments.add(new ReportComment(0, 10, mod, "Mod", "Another one", now)).join();
+
+        List<ReportComment> found = comments.of(9).join();
+
+        assertEquals(List.of("Waiting for his answer", "He has answered"), found.stream().map(ReportComment::text).toList());
+        assertEquals(mod, found.get(0).authorId());
+        assertNull(found.get(1).authorId());
+        assertEquals(now, found.get(0).createdAt());
     }
 
     /** Two staff members read the same open report: whoever closes it first decides. */

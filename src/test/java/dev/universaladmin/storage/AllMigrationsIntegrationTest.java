@@ -17,6 +17,7 @@ import dev.universaladmin.modules.moderation.importing.ImportRecordsMigration;
 import dev.universaladmin.modules.moderation.notes.PlayerNotesMigration;
 import dev.universaladmin.modules.players.PlayerProfileIndexMigration;
 import dev.universaladmin.modules.players.PlayerProfileMigration;
+import dev.universaladmin.modules.reports.ReportCommentsMigration;
 import dev.universaladmin.modules.reports.ReportsMigration;
 import dev.universaladmin.modules.reports.ReportsServerMigration;
 import dev.universaladmin.modules.server.MaintenanceScopeMigration;
@@ -56,7 +57,7 @@ class AllMigrationsIntegrationTest {
             assertDoesNotThrow(runner::runPending);
             assertDoesNotThrow(runner::runPending); // a restart against an already-migrated DB must not re-apply or fail
 
-            assertEquals(19, appliedMigrationCount(dataSource));
+            assertEquals(20, appliedMigrationCount(dataSource));
             assertEquals(1, appliedModuleMigrationCount(dataSource));
         } finally {
             ((AutoCloseable) dataSource).close();
@@ -89,7 +90,7 @@ class AllMigrationsIntegrationTest {
             registerAllBuiltInMigrations(newVersion);
             assertDoesNotThrow(newVersion::runPending);
 
-            assertEquals(19, appliedMigrationCount(dataSource));
+            assertEquals(20, appliedMigrationCount(dataSource));
             assertEquals(1, appliedModuleMigrationCount(dataSource));
             try (Connection connection = dataSource.getConnection();
                     Statement statement = connection.createStatement();
@@ -116,6 +117,7 @@ class AllMigrationsIntegrationTest {
         runner.register(new PlayerNotesMigration());
         runner.register(new ReportsMigration());
         runner.register(new ReportsServerMigration());
+        runner.register(new ReportCommentsMigration());
         runner.register(new ImportRecordsMigration());
         runner.register(new MaintenanceScopeMigration());
         runner.register(new PunishmentTemplateMigration());

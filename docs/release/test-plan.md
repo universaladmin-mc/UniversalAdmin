@@ -146,7 +146,12 @@ settings, issue some bans, then upgrade):
 - [ ] [A] click **[View]** → detail page: Claim → status "In progress";
       teleport to player / to location; Resolve with a note → [P] gets the
       thank-you; Reject works the same.
-- [ ] Report list: hopper toggles open/all; closed reports show their note.
+- [ ] Report list: the four filters at the bottom, with numbers; closed
+      reports show their note.
+- [ ] Take over a report from somebody → it asks, and they are told; give one
+      to somebody; put one back; comment; the arrows go through the open ones.
+- [ ] Mute the reported player from the report → it asks whether to close it,
+      then the next open report comes.
 - [ ] Profile → Reports lists reports about that player.
 - [ ] Admin rejoins with open reports → reminder.
 - [ ] `/admin reports open|all|view 1|claim 1|resolve 1 done` from the console.

@@ -12,6 +12,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -55,6 +57,25 @@ public final class ReportService {
         /** The report is about the one who wants to handle it, see {@link #isTheirOwn}. */
         record AboutThemselves(Report report) implements UpdateResult {
         }
+
+        /** The report is about the one it was to be given to. */
+        record AboutReceiver(Report report) implements UpdateResult {
+        }
+
+        /** Only the one who took a report can put it back. */
+        record NotTheirs(Report report) implements UpdateResult {
+        }
+    }
+
+    /**
+     * A report changed hands without the one it concerns doing it: taken over
+     * by somebody, or given to somebody.
+     *
+     * @param report with its new handler
+     * @param from   who handled it before, {@code null} if nobody
+     * @param byId   who did this, {@code null} for the console
+     */
+    public record HandedOver(Report report, UUID from, UUID byId, String byName) {
     }
 
     private static final Set<ReportStatus> OPEN = EnumSet.of(ReportStatus.OPEN, ReportStatus.CLAIMED);
@@ -63,12 +84,18 @@ public final class ReportService {
     private final Clock clock;
     private final Predicate<UUID> topStaff;
     private final Map<UUID, Instant> lastReportAt = new ConcurrentHashMap<>();
+    private volatile Consumer<HandedOver> onHandedOver = change -> { };
 
     /** @param topStaff whether nobody is above a player on this server - they handle a report about themselves, too */
     public ReportService(ReportRepository repository, Clock clock, Predicate<UUID> topStaff) {
         this.repository = repository;
         this.clock = clock;
         this.topStaff = topStaff;
+    }
+
+    /** Called whenever a report was taken over or given to somebody, from any thread. */
+    public void onHandedOver(Consumer<HandedOver> listener) {
+        this.onHandedOver = listener;
     }
 
     /**
@@ -131,36 +158,53 @@ public final class ReportService {
 
     /** Marks an open report as being handled by a staff member. Re-claiming a claimed report hands it over. */
     public CompletableFuture<UpdateResult> claim(long id, UUID staffId, String staffName) {
+        return ifOpen(id, staffId, report -> handOver(report, staffId, staffName, staffId, staffName));
+    }
+
+    /** Gives an open report to {@code staffId}, whether or not somebody handles it already. */
+    public CompletableFuture<UpdateResult> assign(long id, UUID staffId, String staffName, UUID byId, String byName) {
+        return ifOpen(id, byId, report -> isTheirOwn(report, staffId)
+                ? CompletableFuture.completedFuture(new UpdateResult.AboutReceiver(report))
+                : handOver(report, staffId, staffName, byId, byName));
+    }
+
+    /** Puts a report back that {@code staffId} has taken. */
+    public CompletableFuture<UpdateResult> release(long id, UUID staffId) {
+        return ifOpen(id, null, report -> report.handlerId() == null || !report.handlerId().equals(staffId)
+                ? CompletableFuture.completedFuture(new UpdateResult.NotTheirs(report))
+                : store(report.release(clock.instant())));
+    }
+
+    private CompletableFuture<UpdateResult> handOver(Report report, UUID toId, String toName, UUID byId, String byName) {
+        return store(report.claim(toId, toName, clock.instant())).thenApply(result -> {
+            boolean concernsSomebodyElse = report.handlerId() != null && !report.handlerId().equals(byId) || toId != null && !toId.equals(byId);
+            if (result instanceof UpdateResult.Updated updated && concernsSomebodyElse) {
+                onHandedOver.accept(new HandedOver(updated.report(), report.handlerId(), byId, byName));
+            }
+            return result;
+        });
+    }
+
+    /** @param by whose own report it must not be, {@code null} to leave that out */
+    private CompletableFuture<UpdateResult> ifOpen(long id, UUID by, Function<Report, CompletableFuture<UpdateResult>> change) {
         return repository.findById(id).thenCompose(found -> {
             if (found.isEmpty()) {
-                return CompletableFuture.<UpdateResult>completedFuture(new UpdateResult.NotFound());
+                return CompletableFuture.completedFuture(new UpdateResult.NotFound());
             }
             Report report = found.get();
             if (!report.status().isOpen()) {
-                return CompletableFuture.<UpdateResult>completedFuture(new UpdateResult.AlreadyClosed(report));
+                return CompletableFuture.completedFuture(new UpdateResult.AlreadyClosed(report));
             }
-            if (isTheirOwn(report, staffId)) {
-                return CompletableFuture.<UpdateResult>completedFuture(new UpdateResult.AboutThemselves(report));
+            if (isTheirOwn(report, by)) {
+                return CompletableFuture.completedFuture(new UpdateResult.AboutThemselves(report));
             }
-            return store(report.claim(staffId, staffName, clock.instant()));
+            return change.apply(report);
         });
     }
 
     /** Resolves or rejects an open report with an optional staff note. */
     public CompletableFuture<UpdateResult> close(long id, ReportStatus status, UUID staffId, String staffName, String note) {
-        return repository.findById(id).thenCompose(found -> {
-            if (found.isEmpty()) {
-                return CompletableFuture.<UpdateResult>completedFuture(new UpdateResult.NotFound());
-            }
-            Report report = found.get();
-            if (!report.status().isOpen()) {
-                return CompletableFuture.<UpdateResult>completedFuture(new UpdateResult.AlreadyClosed(report));
-            }
-            if (isTheirOwn(report, staffId)) {
-                return CompletableFuture.<UpdateResult>completedFuture(new UpdateResult.AboutThemselves(report));
-            }
-            return store(report.close(status, staffId, staffName, note, clock.instant()));
-        });
+        return ifOpen(id, staffId, report -> store(report.close(status, staffId, staffName, note, clock.instant())));
     }
 
     /** Another staff member - here or on another server - may have closed it since it was read: theirs stands. */
@@ -178,6 +222,11 @@ public final class ReportService {
 
     public CompletableFuture<List<Report>> open(int limit) {
         return repository.findByStatus(OPEN, limit);
+    }
+
+    /** The open reports in the order they are worked through: whoever waits longest first. */
+    public CompletableFuture<List<Report>> waiting(int limit) {
+        return repository.findWaiting(limit);
     }
 
     public CompletableFuture<List<Report>> recent(int limit) {

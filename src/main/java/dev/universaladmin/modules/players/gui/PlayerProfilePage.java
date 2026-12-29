@@ -9,10 +9,12 @@ import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
+import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.gui.MorePlayerButtonsPage;
+import dev.universaladmin.gui.PlayerHead;
 import dev.universaladmin.gui.PlayerMenuButtons;
 import dev.universaladmin.gui.PlayerMenuEntry;
-import dev.universaladmin.gui.PlayerRecord;
 import dev.universaladmin.localization.Dates;
 import dev.universaladmin.localization.Durations;
 import dev.universaladmin.localization.GameNames;
@@ -117,31 +119,11 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         placeToolbar(view, viewer, snapshot);
     }
 
-    /** Name and state of the player; what is in force against them is known a moment later. */
     private void placeHead(GuiView view, Player viewer, PlayerSnapshot snapshot, Optional<NetworkPlayer> elsewhere) {
         Component presence = elsewhere.map(player -> text("players.gui.field.status-elsewhere", player.server()))
                 .orElseGet(() -> text(snapshot.online() ? "players.gui.field.status-online" : "players.gui.field.status-offline"));
-        boolean anywhere = snapshot.online() || elsewhere.isPresent();
-        view.place(ProfilePlaces.STATE, head(anywhere, Component.text(targetName, NamedTextColor.GOLD), List.of(presence)));
-        ctx.services().get(PlayerRecord.class).filter(record -> record.visibleTo(viewer)).ifPresent(record -> {
-            String locale = LocaleScope.current();
-            record.of(targetId).thenAccept(found -> ctx.scheduler().runOnMainThread(() -> LocaleScope.run(locale, () -> {
-                if (!view.isOpenFor(viewer)) {
-                    return;
-                }
-                PlayerRecord.Standing standing = found.get();
-                List<Component> lore = new ArrayList<>();
-                lore.add(presence);
-                lore.addAll(standing.lines());
-                view.place(ProfilePlaces.STATE, head(anywhere, Component.join(JoinConfiguration.noSeparators(),
-                        Component.text(targetName, NamedTextColor.GOLD), Component.text(" - ", NamedTextColor.GRAY), standing.text()), lore)
-                        .glint(standing.inForce()));
-            })));
-        });
-    }
-
-    private GuiItem head(boolean online, Component name, List<Component> lore) {
-        return online ? GuiItem.playerHead(Bukkit.getOfflinePlayer(targetId), name, lore) : GuiItem.of(Material.SKELETON_SKULL, name, lore);
+        new PlayerHead(ctx.services(), ctx.scheduler()).place(view, ProfilePlaces.STATE, viewer, target,
+                snapshot.online() || elsewhere.isPresent(), List.of(presence), List.of(), null);
     }
 
     /** What this module does itself. Everything here needs the player on this server. */
@@ -190,27 +172,16 @@ public final class PlayerProfilePage extends AbstractGuiPage {
             buttons.place(view, ProfilePlaces.FIRST_OTHER + i, others.get(i), viewer, target);
         }
         if (shown < others.size()) {
-            List<PlayerMenuEntry> rest = others.subList(shown, others.size());
-            view.place(ProfilePlaces.LAST_OTHER, GuiButton.of(GuiItem.of(Material.BUNDLE, text("players.gui.profile.more", rest.size())),
-                    click -> click.open(new MoreButtonsPage(ctx, target, rest))), viewer);
+            view.place(ProfilePlaces.LAST_OTHER,
+                    MorePlayerButtonsPage.button(framework, messages, ctx.scheduler(), target, others.subList(shown, others.size())), viewer);
         }
     }
 
-    /** A label in front of each row that has something in it. */
     private void placeLabels(GuiView view) {
-        label(view, ProfilePlaces.RECORD_LABEL, GuiGlass.BLUE, "players.gui.profile.group.record");
-        label(view, ProfilePlaces.GO_LABEL, GuiGlass.CYAN, "players.gui.profile.group.go");
-        label(view, ProfilePlaces.PUNISH_LABEL, GuiGlass.RED, "players.gui.profile.group.punish");
-        label(view, ProfilePlaces.HELP_LABEL, GuiGlass.LIME, "players.gui.profile.group.help");
-    }
-
-    private void label(GuiView view, int slot, GuiGlass glass, String key) {
-        for (int column = 1; column < GuiLayout.COLUMNS - 1; column++) {
-            if (view.isTaken(slot + column)) {
-                view.place(slot, GuiItem.glass(glass, text(key), List.of()));
-                return;
-            }
-        }
+        GuiRows.label(view, ProfilePlaces.RECORD_LABEL, GuiGlass.BLUE, text("players.gui.profile.group.record"));
+        GuiRows.label(view, ProfilePlaces.GO_LABEL, GuiGlass.CYAN, text("players.gui.profile.group.go"));
+        GuiRows.label(view, ProfilePlaces.PUNISH_LABEL, GuiGlass.RED, text("players.gui.profile.group.punish"));
+        GuiRows.label(view, ProfilePlaces.HELP_LABEL, GuiGlass.LIME, text("players.gui.profile.group.help"));
     }
 
     /** The previous and next online player (by name) either side, UUID and address in the middle. */
