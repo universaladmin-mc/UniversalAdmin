@@ -139,10 +139,8 @@ Modrinth hiccup never fails the GitHub release. The version type
 (release/beta/alpha) is derived from the version string.
 
 Project page content (description, gallery, links) is maintained by hand -
-see [modrinth.md](modrinth.md) and, for the two extensions,
-[modrinth-extensions.md](modrinth-extensions.md). All three projects are in
-the public collection
-[UniversalAdmin](https://modrinth.com/collection/DrMT8zro).
+see [modrinth.md](modrinth.md) and, for the extensions,
+[modrinth-extensions.md](modrinth-extensions.md).
 
 ## Compatibility
 
