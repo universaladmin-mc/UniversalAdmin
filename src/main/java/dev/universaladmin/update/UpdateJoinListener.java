@@ -3,7 +3,8 @@ package dev.universaladmin.update;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageService;
-import dev.universaladmin.permission.PermissionNode;
+import dev.universaladmin.notification.AlertKind;
+import dev.universaladmin.notification.StaffAlerts;
 import java.util.List;
 import java.util.function.Supplier;
 import org.bukkit.entity.Player;
@@ -24,22 +25,24 @@ public final class UpdateJoinListener implements Listener {
 
     private final Plugin plugin;
     private final Supplier<UpdateCheckService> service;
-    private final PermissionNode notifyPermission;
+    private final StaffAlerts alerts;
+    private final AlertKind alert;
     private final MessageService messages;
 
     /** @param service the running update check, {@code null} while there is none */
-    public UpdateJoinListener(Plugin plugin, Supplier<UpdateCheckService> service, PermissionNode notifyPermission,
+    public UpdateJoinListener(Plugin plugin, Supplier<UpdateCheckService> service, StaffAlerts alerts, AlertKind alert,
             MessageService messages) {
         this.plugin = plugin;
         this.service = service;
-        this.notifyPermission = notifyPermission;
+        this.alerts = alerts;
+        this.alert = alert;
         this.messages = messages;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        if (!player.hasPermission(notifyPermission.value())) {
+        if (!alerts.wants(player, alert)) {
             return;
         }
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {

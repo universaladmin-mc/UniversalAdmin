@@ -13,6 +13,7 @@ import dev.universaladmin.gui.StatusToggle;
 import dev.universaladmin.health.HealthCheck;
 import dev.universaladmin.health.HealthCheckRegistry;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.notification.AlertKind;
 import dev.universaladmin.permission.PermissionDefinition;
 import dev.universaladmin.schedule.TaskKind;
 import dev.universaladmin.settings.SettingDefinition;
@@ -80,6 +81,17 @@ public record ModuleContext(ModuleId moduleId, UniversalAdmin platform, Logger l
     public void registerTaskKind(TaskKind kind) {
         platform.taskKinds().register(kind);
         resources.closeable(() -> platform.taskKinds().unregister(kind.id()));
+    }
+
+    /**
+     * Gives an alert a switch in {@code /admin alerts}, for everybody with its
+     * permission - see {@link AlertKind}.
+     *
+     * @since 2.5
+     */
+    public void registerAlert(AlertKind kind) {
+        platform.alerts().register(kind);
+        resources.closeable(() -> platform.alerts().unregister(kind));
     }
 
     /**

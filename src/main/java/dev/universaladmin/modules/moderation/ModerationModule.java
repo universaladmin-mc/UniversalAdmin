@@ -92,6 +92,7 @@ import dev.universaladmin.modules.moderation.notes.PlayerNotesMigration;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplateService;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.network.ScopeKeys;
+import dev.universaladmin.notice.PlayerNotices;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.punishment.TemplatePunisher;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -234,7 +235,14 @@ public final class ModerationModule implements Module {
                 new StaffPermissionGuard(staffModeService, vanishService, godmodeState, messages),
                 PERMISSION_GUARD_TICKS, PERMISSION_GUARD_TICKS));
 
-        PunishmentEnforcer enforcer = new PunishmentEnforcer(messages, context.platform().settings(), network, freezeRuntimeState);
+        WarningNotices warnings = new WarningNotices(services, punishmentService, messages);
+        context.subscribe(warnings);
+        services.get(PlayerNotices.class).ifPresent(notices -> {
+            notices.register(warnings);
+            context.resources().closeable(() -> notices.unregister(warnings));
+        });
+        PunishmentEnforcer enforcer = new PunishmentEnforcer(
+                messages, context.platform().settings(), network, freezeRuntimeState, warnings::told);
         LoginGuard loginGuard = services.require(LoginGuard.class);
         // Read-only status for scoreboards, tab lists, placeholders and the
         // voice chat extension - and what the mute checks ask.
@@ -282,7 +290,9 @@ public final class ModerationModule implements Module {
         registerNotes(context);
         registerAlts(context, alts);
         registerImport(context);
-        StaffPunishmentNotifier notifier = new StaffPunishmentNotifier(messages, context.platform().settings(), scheduler);
+        StaffPunishmentNotifier notifier = new StaffPunishmentNotifier(
+                messages, context.platform().settings(), scheduler, context.platform().alerts());
+        ModerationAlerts.all().forEach(context::registerAlert);
         context.subscribe(notifier);
         // Network mode: punishments issued on another server take effect
         // here too (kick, ban screen, mute notice, freeze, the player's

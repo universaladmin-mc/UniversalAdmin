@@ -24,6 +24,7 @@ import dev.universaladmin.modules.reports.gui.ReportsGuiContext;
 import dev.universaladmin.modules.reports.gui.ReportsPlayerMenuEntry;
 import dev.universaladmin.modules.reports.jdbc.JdbcReportRepository;
 import dev.universaladmin.network.NetworkListener;
+import dev.universaladmin.notice.PlayerNotices;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.ReportOverview;
 import java.util.List;
@@ -86,7 +87,8 @@ public final class ReportsModule implements Module {
 
         String module = ID.key().name();
         CreateReportAction create = new CreateReportAction(
-                reports, settings, platform.notifications(), platform.messages(), platform.scheduler(), platform.network());
+                reports, settings, platform.notifications(), platform.messages(), platform.scheduler(), platform.network(),
+                platform.alerts());
         // Network mode: reports filed on the other servers alert the staff here too.
         NetworkListener remoteReports = message -> create.announce(message.get("reporter", "?"), message.get("target", "?"),
                 message.get("reason", ""), Long.parseLong(message.get("id", "0")), message.source());
@@ -106,9 +108,14 @@ public final class ReportsModule implements Module {
                         ? AuditDetails.builder().correlationId("report#" + report.id()).build()
                         : AuditDetails.EMPTY)
                 .build());
+        ReporterNotices notices = new ReporterNotices(platform.services(), reports, settings, platform.messages());
+        platform.services().get(PlayerNotices.class).ifPresent(waiting -> {
+            waiting.register(notices);
+            context.resources().closeable(() -> waiting.unregister(notices));
+        });
         for (UpdateReportAction.Kind kind : UpdateReportAction.Kind.values()) {
-            UpdateReportAction update = new UpdateReportAction(
-                    kind, reports, settings, platform.notifications(), platform.messages(), platform.scheduler(), platform.network());
+            UpdateReportAction update = new UpdateReportAction(kind, reports, settings, platform.notifications(), platform.messages(),
+                    platform.scheduler(), platform.network(), notices);
             if (kind == UpdateReportAction.Kind.RESOLVE) {
                 // One listener for both ways to close a report - the message says which.
                 NetworkListener remoteClosed = update::onNetworkMessage;
@@ -137,7 +144,10 @@ public final class ReportsModule implements Module {
         context.registerPlayerMenuEntry(new ReportsPlayerMenuEntry(guiContext));
         ReportCommands.all(reports, new ReportsGui(guiContext)).forEach(context::registerCommand);
 
-        context.registerListener(new ReportReminderListener(reports, settings, platform.messages(), platform.scheduler()));
+        context.registerAlert(ReportsAlerts.NEW);
+        context.registerAlert(ReportsAlerts.WAITING);
+        context.registerListener(new ReportReminderListener(
+                reports, settings, platform.messages(), platform.scheduler(), platform.alerts()));
     }
 
     /** Non-blank, at least {@code reports.min-reason-length}, at most {@value #MAX_REASON_LENGTH} characters. */

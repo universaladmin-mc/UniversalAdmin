@@ -1,7 +1,7 @@
 import { MINECRAFT_VERSION } from '../lib/config.mjs'
 import { ANY, appearsIn, assert, de, equals, foreignTo, sleep, suite, t, until } from '../lib/harness.mjs'
 
-const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'ranks', 'schedule', 'settings']
+const MODULES = ['players', 'moderation', 'backups', 'reports', 'chat', 'nick', 'server', 'worlds', 'whitelist', 'performance', 'audit-log', 'ranks', 'schedule', 'alerts', 'settings']
 const TITLES = {
   players: 'players.gui.home.title',
   moderation: 'moderation.gui.home.title',
@@ -16,6 +16,7 @@ const TITLES = {
   'audit-log': 'audit.gui.title',
   ranks: 'ranks.gui.title',
   schedule: 'schedule.gui.title',
+  alerts: 'alerts.gui.title',
   settings: 'settings.gui.home.title'
 }
 
@@ -35,7 +36,8 @@ suite('menus', ({ server, scenario }) => {
     const guest = await server.join('MenuGuest')
     const menu = await helper.open('/admin', t('gui.main-menu.title'))
     assert.ok(menu.item(t('menu.core.reports.name')))
-    for (const module of MODULES.filter(name => name !== 'reports')) {
+    assert.ok(menu.item(t('menu.core.alerts.name')), 'everybody on the team chooses their own alerts')
+    for (const module of MODULES.filter(name => name !== 'reports' && name !== 'alerts')) {
       assert.equal(menu.item(t(`menu.core.${module}.name`)), undefined, module)
     }
     await guest.run('/admin', /./)

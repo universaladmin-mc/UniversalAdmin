@@ -6,7 +6,7 @@ import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
-import dev.universaladmin.modules.moderation.ModerationPermissions;
+import dev.universaladmin.modules.moderation.ModerationAlerts;
 import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
 import java.util.UUID;
@@ -45,7 +45,7 @@ public final class FreezeDisconnectNoticeAction implements Action<UUID, Void> {
     public CompletableFuture<ActionResult<Void>> execute(ActionContext context, UUID targetId) {
         OfflinePlayer target = Bukkit.getOfflinePlayer(targetId);
         String targetName = target.getName() != null ? target.getName() : targetId.toString();
-        notifications.notifyStaff(ModerationPermissions.FREEZE, Notification.localized(
+        notifications.notifyStaff(ModerationAlerts.FREEZE_QUITS, Notification.localized(
                 () -> messages.get(MessageKey.of("moderation.enforcement.frozen-disconnect"), targetName)));
         return CompletableFuture.completedFuture(ActionResult.success(null));
     }

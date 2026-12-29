@@ -382,6 +382,9 @@ moderation:
     ipban-other-server: "<red>Ein IP-Bann braucht den Spieler auf diesem Server - <white>{0}</white> ist auf <white>{1}</white>. Erst <white>/admin tp {0}</white>, oder per Name bannen."
     ipban-shared-address: "<red>Von derselben Adresse spielt jemand, gegen den du nicht vorgehen darfst - ein IP-Bann würde auch diese Person aussperren. Banne stattdessen per Name."
     no-voice-chat: "<red>Mit UniversalAdmin ist kein Voice-Chat verbunden. Installiere UniversalAdmin Voice Chat, um Spieler in Simple Voice Chat stummzuschalten."
+  notice:
+    warned: "<yellow>Du wurdest {0} verwarnt:</yellow> <white>{1}"
+    warned-no-reason: "<yellow>Du wurdest {0} verwarnt."
   enforcement:
     no-reason: "Kein Grund angegeben."
     kicked: "<red>Du wurdest gekickt.\n<gray>Grund: {0}"
@@ -456,6 +459,10 @@ moderation:
       status-active: "<red>Status: Aktiv"
       status-inactive: "<dark_gray>Status: Inaktiv"
       revoked: "<gray>Aufgehoben am {0} von {1}"
+      seen:
+        waiting: "<yellow>Der Spieler hat sie noch nicht gesehen"
+        shown: "<gray>Vom Spieler gesehen: {0}"
+        confirmed: "<green>Vom Spieler gelesen und bestätigt: {0}"
       field-template: "<gray>Vorlage: {0}"
     moderate:
       title: "<gold>Moderieren - {0}"
@@ -1573,6 +1580,9 @@ command:
 # (kein MiniMessage) hinter dem Befehl, "description" die Zeile in
 # /admin help. Die übrigen Schlüssel sind die Antworten des Befehls.
 commands:
+  alerts:
+    usage: "[list | <art> [on|off]]"
+    description: "Wähle, welche Benachrichtigungen du bekommst."
   import:
     usage: "[litebans|advancedban|vanilla|essentials] [confirm]"
     description: "Importiert Bans, Mutes, Verwarnungen und Kicks aus einem anderen Plugin - erst Vorschau, dann confirm."
@@ -1685,6 +1695,10 @@ commands:
     status-active: "<red>[aktiv]"
     status-expired: "<dark_gray>[abgelaufen]"
     status-revoked: "<dark_gray>[aufgehoben von {0}]"
+    seen:
+      waiting: "<yellow>[noch nicht gesehen]"
+      shown: "<gray>[gesehen {0}]"
+      confirmed: "<green>[bestätigt {0}]"
   check:
     usage: "<spieler>"
     description: "Zeigt, ob ein Spieler gerade gebannt, stumm oder eingefroren ist."
@@ -1904,6 +1918,9 @@ commands:
 # menu.<namespace>.<modul>.name/description ergänzen.
 menu:
   core:
+    alerts:
+      name: "<#e0b040>Benachrichtigungen"
+      description: "<gray>Wähle, was dir ungefragt gemeldet wird."
     reports:
       name: "<gold>Meldungen"
       description: "<gray>Spieler-Meldungen - übernehmen, erledigen, hinteleportieren."
@@ -2414,6 +2431,10 @@ settings:
       skin-of-name:
         name: "Skin zum Namen"
         description: "/nick <name> trägt den Skin des Accounts mit diesem Namen, falls es ihn gibt."
+    notices:
+      wait-for:
+        name: "Später mitteilen"
+        description: "Wie lange Verwarnungen und Antworten auf Meldungen auf einen Spieler warten, der offline war (0s: sie werden nicht nachgereicht)."
     performance:
       alerts:
         cooldown:
@@ -2459,7 +2480,7 @@ settings:
         description: "Ein Meldungsgrund braucht mindestens so viele Zeichen."
       notify-reporter:
         name: "Meldenden informieren"
-        description: "Wer gemeldet hat, erfährt, ob die Meldung erledigt oder abgelehnt wurde."
+        description: "Wer gemeldet hat, erfährt, ob die Meldung erledigt oder abgelehnt wurde - wer offline ist, beim nächsten Beitritt."
       notify-sound:
         name: "Ton bei neuen Meldungen"
         description: "Das Team hört einen Ton, wenn eine Meldung kommt."
@@ -2565,6 +2586,8 @@ reports:
     reminder: "<gold>[Meldungen]</gold> <white>{0}</white> <gray>Meldung(en) warten auf Bearbeitung.</gray> <click:run_command:''/admin reports''><yellow><u>[Öffnen]</u></yellow></click>"
     reporter-resolved: "<green>Deine Meldung „<white>{0}</white>“ wurde vom Team bearbeitet. Danke!"
     reporter-rejected: "<gray>Deine Meldung „<white>{0}</white>“ wurde geprüft - diesmal war nichts zu tun. Danke für deine Hilfe!"
+    later-resolved: "<green>Deine Meldung „<white>{1}</white>“ wurde {0} vom Team bearbeitet. Danke!"
+    later-rejected: "<gray>Deine Meldung „<white>{1}</white>“ wurde {0} geprüft - diesmal war nichts zu tun. Danke für deine Hilfe!"
     from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
   gui:
     profile-button: "<gold>Meldungen"
@@ -2602,6 +2625,77 @@ reports:
   teleported-target: "<gray>Zu <white>{1}</white> teleportiert <dark_gray>(Report #{0} · {2})</dark_gray>."
   teleported-location: "<gray>Zum Ort von Report <white>#{0}</white> über <white>{1}</white> teleportiert <dark_gray>({2})</dark_gray>."
   teleported-remote: "<gray>Du wirst für Meldung <white>#{0}</white> über <white>{1}</white> zu <aqua>{2}</aqua> geschickt..."
+
+notices:
+  header: "<gold>Während du weg warst:"
+  entry: "<dark_gray>-</dark_gray> {0}"
+  more: "<gray>Und {0} weitere, wenn du das nächste Mal kommst."
+  understood: "<hover:show_text:'<gray>Das Team sieht dann, dass du es gelesen hast'><green><u>[Verstanden]</u></green></hover>"
+  confirmed: "<gray>Danke, ist notiert."
+  ago:
+    now: "gerade eben"
+    minute: "vor einer Minute"
+    minutes: "vor {0} Minuten"
+    hour: "vor einer Stunde"
+    hours: "vor {0} Stunden"
+    day: "vor einem Tag"
+    days: "vor {0} Tagen"
+
+alerts:
+  unknown: "<red>Die Benachrichtigung <white>{0}</white> gibt es für dich nicht - <white>/admin alerts list</white> zeigt, welche es gibt."
+  none: "<gray>Für das, was du auf diesem Server darfst, gibt es keine Benachrichtigungen."
+  switched-on: "<green>Darüber wirst du wieder informiert: <white>{0}"
+  switched-off: "<gray>Darüber wirst du nicht mehr informiert: <white>{0}"
+  list:
+    header: "<gold>Deine Benachrichtigungen <gray>(zum Umschalten anklicken):"
+    wanted: "<click:run_command:''/admin alerts {0} off''><hover:show_text:''<gray>Klicken zum Ausschalten''><dark_gray>-</dark_gray> <green>an</green> <white>{1}</white> <dark_gray>({0})</dark_gray></hover></click>"
+    unwanted: "<click:run_command:''/admin alerts {0} on''><hover:show_text:''<gray>Klicken zum Einschalten''><dark_gray>-</dark_gray> <red>aus</red> <white>{1}</white> <dark_gray>({0})</dark_gray></hover></click>"
+  gui:
+    title: "<#8a6d1a><bold>Deine Benachrichtigungen"
+    about: "<gold>Nur für dich"
+    about-1: "<gray>Wähle, was dir ungefragt gemeldet wird."
+    about-2: "<gray>Das gilt auf jedem Server des Netzwerks."
+    about-3: "<gray>Was niemand verpassen darf, hat keinen Schalter."
+    kind: "<gold>{0}"
+    what: "<gray>{0}"
+    wanted: "<green>{0}: an"
+    unwanted: "<red>{0}: aus"
+    click-off: "<dark_gray>Klicken zum Ausschalten"
+    click-on: "<dark_gray>Klicken zum Einschalten"
+  kind:
+    punishments:
+      name: "Strafen"
+      description: "Jemand wird bestraft, oder eine Strafe wird aufgehoben."
+    freeze-quits:
+      name: "Verlassen trotz Freeze"
+      description: "Jemand verlässt den Server, obwohl er eingefroren ist."
+    notes:
+      name: "Spieler mit Notizen"
+      description: "Jemand kommt auf den Server, über den es Team-Notizen gibt."
+    alts:
+      name: "Mögliche Zweitaccounts"
+      description: "Jemand kommt mit der Adresse eines gebannten Spielers."
+    reports:
+      name: "Neue Meldungen"
+      description: "Ein Spieler meldet einen anderen - der Text und der Ton."
+    open-reports:
+      name: "Offene Meldungen"
+      description: "Wie viele Meldungen warten, jedes Mal wenn du auf den Server kommst."
+    chat-protection:
+      name: "Chatschutz"
+      description: "Eine Regel des Chatschutzes hat etwas gefunden."
+    performance:
+      name: "Performance"
+      description: "Der Server läuft langsam, oder der Speicher wird knapp."
+    scheduled-tasks:
+      name: "Geplante Aufgaben"
+      description: "Ein geplanter Neustart oder ein geplantes Herunterfahren steht bevor, oder eine geplante Aufgabe ist fehlgeschlagen."
+    updates:
+      name: "Updates"
+      description: "Es gibt eine neue Version - sofort und jedes Mal, wenn du auf den Server kommst."
+    failed-restores:
+      name: "Gescheiterte Wiederherstellungen"
+      description: "Ein Inventar, das auf den Spieler gewartet hat, ließ sich nicht wiederherstellen."
 
 backups:
   cause:

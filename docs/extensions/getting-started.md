@@ -231,6 +231,9 @@ public final class TicketsModule implements Module {
 - A line in `/admin doctor` (2.5): `context.registerHealthCheck(...)` tells
   the server owner whether what your extension needs works, see
   [below](#8-example-a-line-in-admin-doctor).
+- Alerts (2.5): `ModuleContext#registerAlert` gives something you tell staff
+  a switch in `/admin alerts` ([example](#9-example-an-alert-with-a-switch)).
+  `notifyStaff` with a permission works as before and has no switch.
 - `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
   in a later version. From 2.0 on the API has the version of UniversalAdmin.
   Do not compare the constant `API_VERSION` yourself: the compiler copies it
@@ -337,6 +340,41 @@ mybot:
 - The first argument of `ok`, `warn` and `fail` is a key from your language
   file, not a sentence. A sentence is shown on the page, but not in the report.
 - When your module is disabled, the check is gone.
+
+## 9. Example: an alert with a switch
+
+Everybody on the staff chooses in `/admin alerts` what they are told. For an
+alert of your extension to be there, describe it once and send it by its kind
+instead of to a permission (since 2.5):
+
+```java
+private static final AlertKind NEW_TICKET = new AlertKind(
+        Key.of("tickets", "new"),                  // stored with everybody's choice: never rename it
+        TicketPermissions.VIEW,                    // who is told, and who sees the switch
+        MessageKey.of("tickets.alert.new.name"),   // "New tickets"
+        MessageKey.of("tickets.alert.new.description"),
+        Material.PAPER);
+
+@Override
+public void onEnable(ModuleContext context) {
+    context.registerAlert(NEW_TICKET);
+    ...
+}
+
+// main thread
+platform.notifications().notifyStaff(NEW_TICKET, Notification.localized(
+        () -> messages.get(MessageKey.of("tickets.alert.new.text"), ticket.id())));
+```
+
+`platform.alerts()` answers whom that would reach (`receivers`) and whether one
+player wants it (`wants`), for a text that differs per reader or a reminder
+after joining. Both answer from memory. Something that must not be missed gets
+no kind: send it with `notifyStaff(permission, ...)`, and it reaches everybody
+who has it.
+
+An extension that also runs on versions before 2.5 asks
+`UniversalAdminProvider.supports("2.5")` first, and keeps everything that
+mentions `AlertKind` in a class of its own.
 
 ## Reference
 

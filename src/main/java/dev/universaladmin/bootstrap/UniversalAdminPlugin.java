@@ -50,12 +50,14 @@ import dev.universaladmin.login.LoginGuard;
 import dev.universaladmin.module.Module;
 import dev.universaladmin.module.ModuleManager;
 import dev.universaladmin.module.ModuleRegistry;
+import dev.universaladmin.modules.alerts.AlertsModule;
 import dev.universaladmin.modules.auditlog.AuditLogModule;
 import dev.universaladmin.modules.backups.BackupsModule;
 import dev.universaladmin.modules.chat.ChatModule;
 import dev.universaladmin.modules.moderation.ModerationModule;
 import dev.universaladmin.modules.network.NetworkModule;
 import dev.universaladmin.modules.nick.NickModule;
+import dev.universaladmin.modules.notices.NoticesModule;
 import dev.universaladmin.modules.performance.PerformanceModule;
 import dev.universaladmin.modules.players.PlayersModule;
 import dev.universaladmin.modules.ranks.RanksFailure;
@@ -71,8 +73,12 @@ import dev.universaladmin.network.NetworkPresenceListener;
 import dev.universaladmin.network.NetworkSchemaMigration;
 import dev.universaladmin.network.NetworkVanishMigration;
 import dev.universaladmin.network.jdbc.JdbcNetworkRepository;
+import dev.universaladmin.notification.AlertKind;
+import dev.universaladmin.notification.CoreAlert;
+import dev.universaladmin.notification.DefaultStaffAlerts;
 import dev.universaladmin.notification.InGameNotificationService;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.permission.PermissionDefinition;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.permission.PermissionRegistry;
@@ -112,6 +118,7 @@ import java.util.Random;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.random.RandomGenerator;
+import org.bukkit.Material;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.ServicePriority;
@@ -162,6 +169,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
 
     /** Shared between {@link #bootstrapCore} (permission registration) and {@link #startUpdateChecks} (who gets notified). */
     private static final PermissionNode UPDATE_NOTIFY_PERMISSION = PermissionNode.core("update.notify");
+    private static final AlertKind UPDATE_ALERT = CoreAlert.of("updates", UPDATE_NOTIFY_PERMISSION, Material.NETHER_STAR);
 
     /** Locales shipped inside the jar - see {@link YamlLocaleMessageService} for the override layering. */
     private static final List<String> BUNDLED_LOCALES = List.of("en_US", "de_DE");
@@ -236,7 +244,9 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         storage.storeEveryCharacter();
 
         moduleManager.enableAll();
-        RanksFailure.announce(platform.moduleRegistry(), platform.commands(), getLogger());
+        if (RanksFailure.announce(platform.moduleRegistry(), platform.commands(), getLogger())) {
+            getServer().getPluginManager().registerEvents(new RanksFailure.JoinWarning(this, platform.messages()), this);
+        }
 
         permissionSync.sync();
         // Extensions (plugins with depend: [UniversalAdmin]) enable after
@@ -368,12 +378,14 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         GuiFramework guiFramework = new GuiFramework(guiSessions, icons, new ModuleGuiStyle(moduleRegistry, icons, guiPages),
                 GuiObjections.of(actionExecutor, messages));
         StatusToggleRegistry statusToggles = new StatusToggleRegistry();
-        NotificationService notifications = new InGameNotificationService(statusToggles, messages);
+        StaffAlerts alerts = new DefaultStaffAlerts(services);
+        NotificationService notifications = new InGameNotificationService(statusToggles, messages, alerts);
 
         UniversalAdmin platform = new UniversalAdminPlatform(
                 this, getPluginMeta().getVersion(), startedAt, getLogger(), settingRegistry, settingsService,
                 scheduler, storage, services, actions, actionExecutor, guiPages, guiFramework, new PlayerMenuRegistry(), statusToggles,
-                new TaskKindRegistry(), new CommandRegistry(), extensions, permissions, moduleRegistry, auditService, messages, notifications, network);
+                new TaskKindRegistry(), new CommandRegistry(), extensions, permissions, moduleRegistry, auditService, messages, notifications, alerts,
+                network);
 
         // First of two migration runs (see the second one in onEnable(),
         // before moduleManager.enableAll()): this one only covers the two
@@ -465,6 +477,9 @@ public final class UniversalAdminPlugin extends JavaPlugin {
     private void registerBuiltInModules(ModuleManager moduleManager, SettingsService settings) {
         // First, so that its guard is there before anything can be done to anybody. No switch - see the module.
         moduleManager.register(new RanksModule());
+        // Before the modules that have something to tell. No switches either.
+        moduleManager.register(new NoticesModule());
+        moduleManager.register(new AlertsModule());
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_PLAYERS_ENABLED, PlayersModule::new);
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_MODERATION_ENABLED, ModerationModule::new);
         registerIfEnabled(moduleManager, settings, CoreSettings.MODULE_SERVER_ENABLED, ServerModule::new);
@@ -572,13 +587,14 @@ public final class UniversalAdminPlugin extends JavaPlugin {
      * has otherwise started fine.
      */
     private void startUpdateChecks(UniversalAdmin platform) {
+        platform.alerts().register(UPDATE_ALERT);
         try {
             updateChecks = UpdateCheckBootstrap.start(
                     platform.settings(), platform.scheduler(), updateTargets, releaseClients, updateDownloader,
-                    platform.notifications(), platform.messages(), UPDATE_NOTIFY_PERMISSION, randomGenerator(),
+                    platform.notifications(), platform.messages(), UPDATE_ALERT, randomGenerator(),
                     getLogger());
             getServer().getPluginManager().registerEvents(new UpdateJoinListener(this,
-                    () -> updateChecks == null ? null : updateChecks.service(), UPDATE_NOTIFY_PERMISSION,
+                    () -> updateChecks == null ? null : updateChecks.service(), platform.alerts(), UPDATE_ALERT,
                     platform.messages()), this);
         } catch (RuntimeException e) {
             getLogger().log(Level.WARNING,

@@ -27,7 +27,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | Node | Default | What it allows |
 |---|---|---|
 | **Core** | | |
-| `universaladmin.menu.open` | op | Open the `/admin` main menu |
+| `universaladmin.menu.open` | op | Open the `/admin` main menu, choose your own [alerts](alerts.md) |
 | `universaladmin.status` | op | `/admin status`, `/admin modules` |
 | `universaladmin.doctor` | op | `/admin doctor` and its report file. Shows error messages and the names of servers and plugins, so give it to people who look after the server |
 | `universaladmin.reload` | op | `/admin reload` |
@@ -134,6 +134,9 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | **Proxy plugins** (on the proxy) | | |
 | `universaladmin.velocity.status` | - | `/uavelocity` (Velocity) |
 | `universaladmin.bungee.status` | - | `/uabungee` (BungeeCord) |
+
+Everybody can switch off for themselves what a permission tells them - see
+[Alerts for staff](alerts.md).
 
 ## How checks work
 

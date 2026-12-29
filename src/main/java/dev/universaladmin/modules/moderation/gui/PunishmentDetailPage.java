@@ -9,18 +9,22 @@ import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.moderation.ModerationFormat;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.Punishment;
+import dev.universaladmin.modules.moderation.WarningNotices;
 import dev.universaladmin.modules.moderation.action.ModerationActionIds;
 import dev.universaladmin.modules.moderation.action.RemoveWarnInput;
 import dev.universaladmin.modules.moderation.action.UnbanInput;
 import dev.universaladmin.modules.moderation.action.UnfreezeInput;
 import dev.universaladmin.modules.moderation.action.UnmuteInput;
 import dev.universaladmin.modules.moderation.templates.PunishmentTemplate;
+import dev.universaladmin.notice.NoticeReceipt;
 import dev.universaladmin.permission.PermissionNode;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -64,7 +68,12 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
     protected void renderContent(GuiRenderContext context) {
         GuiView view = context.view();
         Player viewer = context.viewer();
-        view.place(INFO_SLOT, GuiItem.of(Material.PAPER, Component.text(ModerationFormat.typeName(punishment, messages), NamedTextColor.GOLD), detailLore()));
+        view.place(INFO_SLOT, info(null));
+        WarningNotices.receipts(ctx.services(), List.of(punishment)).thenAccept(receipts -> {
+            if (receipts.containsKey(punishment.id())) {
+                ctx.scheduler().runOnMainThread(() -> view.place(INFO_SLOT, info(receipts.get(punishment.id()))));
+            }
+        });
 
         RevokeAction revoke = revokeActionFor();
         if (revoke != null && viewer.hasPermission(revoke.permission.value())) {
@@ -73,6 +82,16 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
             view.place(REVOKE_SLOT, punishment.actorId() == null ? button
                     : button.undoing(revoke.actionId, ActionTarget.player(punishment.actorId(), punishment.actorName())), viewer);
         }
+    }
+
+    /** @param receipt whether the player has seen the warning, {@code null} while or if that is not known */
+    private GuiItem info(NoticeReceipt receipt) {
+        List<Component> lore = new ArrayList<>(detailLore());
+        String seen = WarningNotices.describe(receipt, punishment, "moderation.gui.detail.seen", messages, ctx.settings());
+        if (!seen.isEmpty()) {
+            lore.add(ComponentMessages.render(seen));
+        }
+        return GuiItem.of(Material.PAPER, Component.text(ModerationFormat.typeName(punishment, messages), NamedTextColor.GOLD), lore);
     }
 
     private List<Component> detailLore() {

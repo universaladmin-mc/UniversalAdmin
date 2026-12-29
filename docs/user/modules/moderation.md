@@ -76,6 +76,10 @@ alt detection know a player's IP ban, too.
 - **Commands and writing** - `MuteGuardListener`, see
   [Ways around a mute](#ways-around-a-mute).
 
+- **Warnings** - shown right away to a player who is online, and at the next
+  join to one who is not, see [Warnings for somebody who is
+  offline](#warnings-for-somebody-who-is-offline).
+
 Both listeners are pure event-to-service-call translation - the actual
 "is this in force" decision lives in `PunishmentService`, not the listener.
 
@@ -113,6 +117,37 @@ client-side (the same "load a bounded batch, slice in memory" shape every
 other list page in this plugin uses). Clicking a row opens its detail page,
 which shows the full record and, if it's still active, an Unban/Unmute/
 Remove Warning button gated on the matching permission.
+
+## Warnings for somebody who is offline
+
+A warning - from the menu, a command, a [template](#punishment-templates),
+Discord, the chat protection or another server - waits for a player who is
+offline. When they are back they read
+
+> You were warned 2 days ago: spam [Understood]
+
+Several of them, and [what came of their reports](reports.md#for-players),
+are one message.
+
+- **When:** a few seconds after joining, as soon as the player walks a block or
+  writes in the chat. Before the password an auth plugin refuses both, and so
+  does being frozen - they read it afterwards. A mute makes no difference. An
+  auth plugin that lets players walk before the password (AuthMe with
+  `allowMovement: true`) cannot be recognised: whoever joins under that name
+  may read it then.
+- **Once:** shown is done, in a network on whichever server they join first.
+  The click on **[Understood]** is voluntary: repeating the message until then
+  would annoy everybody who read it and did not click.
+- **Not told:** a warning that was removed in the meantime, one older than
+  `notices.wait-for` (90 days), and any from before the update to 2.5.
+  `notices.wait-for: 0s` switches this off; in a network each server decides
+  for itself, and what one does not tell waits for the others.
+- As in the message to a player who is online, the staff member is not named.
+
+**Staff see whether it was read:** the detail page of a warning and
+`/history` say "not seen yet", when the player saw it, or when they confirmed
+it. That is kept for a year; older warnings, and those from before 2.5, say
+nothing about it.
 
 ## Commands
 
@@ -254,8 +289,9 @@ contain addresses anyway.
 
 Every punishment and pardon - from the GUI, a command or an extension - is
 announced to other online staff with `universaladmin.moderation.notify`:
-"Mod banned Steve (7d): griefing". Switch it off with
-`moderation.notify-staff: false`.
+"Mod banned Steve (7d): griefing". Switch it off for everybody with
+`moderation.notify-staff: false`, or only for yourself with
+`/admin alerts punishments off` - see [Alerts for staff](../alerts.md).
 
 ## Staff notes
 
@@ -357,7 +393,9 @@ expires_at)` for the housekeeping sweep, and `target_ip` for the IP-ban
 join check. Staff notes live in `ua_player_notes` (`PlayerNotesMigration`,
 version 1008); alt detection uses `ua_player_addresses` (player, address
 hash, name, first and last seen; index on the hash) and `ua_alt_key`
-(`AltsMigration`, version 1015).
+(`AltsMigration`, version 1015). Who has seen which warning is in
+`ua_player_notices` (namespace `core:notices`): the number of the warning, the
+player and three points in time, no texts. Lines older than a year are deleted.
 
 ## Tests
 

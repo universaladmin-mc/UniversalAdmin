@@ -148,6 +148,8 @@ suite('kick', ({ server, scenario }) => {
   matter.
 - **Wait for something**, with `until(...)`, `player.sees(...)` or
   `menu.find(...)` - never for a fixed time.
+- **Clicking** goes by the text: `menu.click(...)` in a menu,
+  `player.clickText(...)` in the chat.
 - **Names of their own**: players leave after each scenario, but what is in
   the database stays.
 - **The chat protection is on**, as on every new server: a sixth message

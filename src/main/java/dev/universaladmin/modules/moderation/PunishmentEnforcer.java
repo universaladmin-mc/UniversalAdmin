@@ -9,6 +9,7 @@ import dev.universaladmin.settings.SettingsService;
 import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -30,12 +31,20 @@ public final class PunishmentEnforcer {
     private final SettingsService settings;
     private final NetworkService network;
     private final FreezeRuntimeState freezeState;
+    private final Consumer<Punishment> warned;
 
     public PunishmentEnforcer(MessageService messages, SettingsService settings, NetworkService network, FreezeRuntimeState freezeState) {
+        this(messages, settings, network, freezeState, warning -> { });
+    }
+
+    /** @param warned told about every warning its player was shown right away - {@link WarningNotices#told} */
+    PunishmentEnforcer(MessageService messages, SettingsService settings, NetworkService network, FreezeRuntimeState freezeState,
+            Consumer<Punishment> warned) {
         this.messages = messages;
         this.settings = settings;
         this.network = network;
         this.freezeState = freezeState;
+        this.warned = warned;
     }
 
     /** Applies {@code punishment} to its target if they are online here. */
@@ -53,6 +62,9 @@ public final class PunishmentEnforcer {
         }
         // What the target sees, in their language - not the language of the staff member punishing them.
         LocaleScope.run(messages.localeOf(target), () -> notify(target, punishment));
+        if (punishment.type() == PunishmentType.WARN) {
+            warned.accept(punishment);
+        }
     }
 
     /**

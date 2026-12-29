@@ -3,6 +3,18 @@
 
 import nbt from 'prismarine-nbt'
 
+/** The part of a text with `expected` in it that does something when it is clicked: {action, ...}, or undefined. */
+export function clickIn (component, matches) {
+  if (component === null || typeof component !== 'object') return undefined
+  const parts = Array.isArray(component) ? component : [...(component.extra ?? []), ...(component.with ?? [])]
+  for (const part of parts) {
+    const found = clickIn(part, matches)
+    if (found) return found
+  }
+  const click = component.click_event ?? component.clickEvent
+  return click && matches(plainText(component)) ? click : undefined
+}
+
 export function plainText (component) {
   if (component === null || component === undefined) return ''
   if (Buffer.isBuffer(component)) return component.toString('utf8')

@@ -45,6 +45,7 @@ extension at runtime whether it is there.
 | Observing every action | `ActionEventListener` | `subscribe` |
 | Observing every audit entry | `AuditListener` | `subscribeAudit` |
 | Notifications | `NotificationService` | - |
+| Alerts staff can switch off for themselves (2.5) | `AlertKind`, `StaffAlerts` ([example](../extensions/getting-started.md#9-example-an-alert-with-a-switch), [ADR 0041](decisions/0041-staff-alerts.md)) | `registerAlert` |
 | Threading | `TaskScheduler` (`supplyAsync`, `runOnMainThread`, `supplyOnMainThread`) | - |
 | Other servers of a network (1.1) | `NetworkService` (`UniversalAdmin#network`): servers, players, messages, moving players - a no-op without network mode | `subscribe`/`unsubscribe` on the service |
 | Any known player, network-wide (1.1) | `PlayerDirectory` service, `CommandInvocation#withPlayer` | - |

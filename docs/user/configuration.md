@@ -143,6 +143,12 @@ database - the setup is in [network.md](network.md).
 There is nothing to switch on for the staff ranks: they are permissions, see
 [Setting up your team](team.md).
 
+## `notices`
+
+| Key | Type | Default | Notes |
+|---|---|---|---|
+| `notices.wait-for` | duration | `90d` | How long [warnings](modules/moderation.md#warnings-for-somebody-who-is-offline) and answers to reports wait for a player who was offline, at most `365d`. `0s`: this server does not tell them later, in a network they wait for the others. Reloadable live. |
+
 ## Module sections
 
 Each module keeps its settings in its own section - `players.*`,

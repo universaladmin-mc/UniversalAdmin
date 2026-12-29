@@ -15,12 +15,15 @@ import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.Source;
 import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.modules.backups.action.ApplyWaitingRestoreAction;
 import dev.universaladmin.modules.backups.action.CreateBackupAction;
 import dev.universaladmin.modules.backups.action.RestoreNotices;
 import dev.universaladmin.modules.backups.action.TeleportToBackupAction;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.notification.AlertChoices;
+import dev.universaladmin.notification.DefaultStaffAlerts;
 import dev.universaladmin.permission.PermissionEvaluator;
 import dev.universaladmin.scheduler.ImmediateScheduler;
 import java.time.Instant;
@@ -102,6 +105,8 @@ class BackupActionsTest {
         return staff;
     }
 
+    private final ServiceRegistry services = new ServiceRegistry();
+
     private void applyWaiting(RestoreOutcome outcome, RestoreOrder order) {
         when(restores.applyWaiting(Captures.STEVE)).thenReturn(CompletableFuture.completedFuture(outcome));
         UUID adminId = online.getUniqueId();
@@ -109,7 +114,7 @@ class BackupActionsTest {
             bukkit.when(() -> Bukkit.getPlayer(Captures.STEVE)).thenReturn(player);
             bukkit.when(() -> Bukkit.getPlayer(adminId)).thenReturn(online);
             bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(player, online, helper));
-            new ApplyWaitingRestoreAction(restores, new RestoreNotices(RealMessages.load("en_US")), scheduler).execute(admin, order).join();
+            new ApplyWaitingRestoreAction(restores, new RestoreNotices(RealMessages.load("en_US"), new DefaultStaffAlerts(services)), scheduler).execute(admin, order).join();
         }
     }
 
@@ -155,6 +160,19 @@ class BackupActionsTest {
         }
         assertEquals(RestoreOutcome.Obstacle.values().length, heardByHelper.size());
         heardByHelper.forEach(text -> assertTrue(text.contains("#7") && text.contains("Steve"), text));
+    }
+
+    @Test
+    void whoAskedForItHearsThatItWasGivenUpEvenWithTheAlertSwitchedOff() {
+        when(online.hasPermission("universaladmin.backups.restore")).thenReturn(true);
+        when(helper.hasPermission("universaladmin.backups.restore")).thenReturn(true);
+        services.register(AlertChoices.class, (player, kind) -> kind.equals(RestoreNotices.ALERT.id()));
+
+        RestoreOrder order = order();
+        applyWaiting(new RestoreOutcome.GivenUp(order, RestoreOutcome.Obstacle.UNSTEADY), order);
+
+        assertEquals(1, heardByAdmin.size());
+        assertEquals(List.of(), heardByHelper);
     }
 
     @Test

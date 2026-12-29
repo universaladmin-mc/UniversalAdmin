@@ -82,7 +82,7 @@ suite('config', ({ server, scenario }) => {
     assert.match(report, /config-last-good\.yml/)
     assert.equal(server.read(CONFIG), broken, 'config.yml was changed')
     await server.command('admin settings get reports.max-open-per-player', /reports\.max-open-per-player = 8/)
-    await server.command('admin modules', t('command.modules.header', 14))
+    await server.command('admin modules', t('command.modules.header', 16))
     const admin = await server.join('BrokenAdmin', { op: true })
     await admin.open('/admin', t('gui.main-menu.title'))
 
