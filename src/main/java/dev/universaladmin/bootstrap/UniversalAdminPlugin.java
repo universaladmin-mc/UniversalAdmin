@@ -129,7 +129,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  *       itself. There is nothing a partially-initialized UniversalAdmin
  *       could safely do. A bad *value* in config.yml is different - see
  *       {@link YamlSettingsService}, which falls back to defaults instead of
- *       throwing, so a typo in {@code gui.page-size} never reaches here.
+ *       throwing, so a typo in {@code audit.retention-days} never reaches here.
  *   <li>{@link #onEnable()} module phase - {@link ModuleManager#loadAll()}
  *       then {@link ModuleManager#enableAll()}, for whichever built-in
  *       modules are enabled in {@code modules.*} (see {@link CoreSettings}).

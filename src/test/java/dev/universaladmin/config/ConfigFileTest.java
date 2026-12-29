@@ -97,31 +97,31 @@ class ConfigFileTest {
         file.load();
         YamlSettingsService settings = settings();
         // The owner edits the file and forgets /admin reload; then someone uses the settings menu.
-        Files.writeString(path, Files.readString(path).replace("retention-days: 0", "retention-days: 90"));
+        Files.writeString(path, Files.readString(path).replace("confirmations: true", "confirmations: false"));
 
-        settings.set("gui.page-size", "18");
+        settings.set("audit.retention-days", "18");
 
         YamlConfiguration saved = YamlConfiguration.loadConfiguration(path.toFile());
-        assertEquals(90, saved.getInt("audit.retention-days"));
-        assertEquals(18, saved.getInt("gui.page-size"));
-        assertEquals(18, settings.get(CoreSettings.GUI_PAGE_SIZE));
+        assertEquals(Boolean.FALSE, saved.get("gui.confirmations"));
+        assertEquals(18, saved.getInt("audit.retention-days"));
+        assertEquals(18, settings.get(CoreSettings.AUDIT_RETENTION_DAYS));
     }
 
     @Test
     void aChangeThatCannotBeSavedIsTakenBackAndReported() throws Exception {
-        Files.writeString(path, "config-version: 3\ngui:\n  # Rows of a list page.\n  page-size: 27\n");
+        Files.writeString(path, "config-version: 3\naudit:\n  # Nearly a month.\n  retention-days: 27\n");
         file.load();
         SettingRegistry registry = registry();
         YamlSettingsService settings = new YamlSettingsService(registry, file, LOGGER);
         assertTrue(path.toFile().setWritable(false));
         try {
             ActionResult<SettingChange> result = new SetSettingAction(settings, registry, inline())
-                    .execute(new ActionContext(Actor.console(), Source.COMMAND), new SetSettingAction.Input("gui.page-size", "18")).join();
+                    .execute(new ActionContext(Actor.console(), Source.COMMAND), new SetSettingAction.Input("audit.retention-days", "18")).join();
 
             ActionResult.Failure<SettingChange> failure = assertInstanceOf(ActionResult.Failure.class, result);
             assertEquals("settings.action.not-saved", failure.messageKey().value());
-            assertEquals(27, settings.get(CoreSettings.GUI_PAGE_SIZE));
-            assertEquals(27, file.config().getInt("gui.page-size"));
+            assertEquals(27, settings.get(CoreSettings.AUDIT_RETENTION_DAYS));
+            assertEquals(27, file.config().getInt("audit.retention-days"));
         } finally {
             path.toFile().setWritable(true);
         }

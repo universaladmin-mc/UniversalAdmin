@@ -30,12 +30,12 @@ reads `config.yml` directly.
 ## `SettingKey` namespacing vs. the YAML path
 
 ```java
-SettingKey<Integer> GUI_PAGE_SIZE = SettingKey.of("core", "gui.page-size");
+SettingKey<Integer> AUDIT_RETENTION_DAYS = SettingKey.of("core", "audit.retention-days");
 ```
 
 Two different strings, two different jobs:
 
-- **`configPath`** (`"gui.page-size"`) is the literal dotted path into
+- **`configPath`** (`"audit.retention-days"`) is the literal dotted path into
   `config.yml`. It must be globally unique - `SettingRegistry.register`
   throws if two definitions claim the same path, *regardless of namespace*,
   because they'd be fighting over the same line in the same file.
@@ -48,9 +48,9 @@ Two different strings, two different jobs:
 ## Registering a setting
 
 ```java
-registry.register(SettingDefinition.builder(GUI_PAGE_SIZE, SettingTypes.INTEGER, 45)
-        .description("Inventory GUI page size; must be a multiple of 9 between 9 and 54.")
-        .validator(SettingValidators.multipleOf(9).and(SettingValidators.intRange(9, 54)))
+registry.register(SettingDefinition.builder(AUDIT_RETENTION_DAYS, SettingTypes.INTEGER, 0)
+        .description("How many days of audit history to keep; 0 = unlimited (never deleted).")
+        .validator(SettingValidators.intRange(0, 3650))
         .build());
 ```
 
@@ -92,7 +92,7 @@ sections) is registered today. This is the pattern for when one needs to.
 ## Reading a setting
 
 ```java
-int pageSize = context.platform().settings().get(CoreSettings.GUI_PAGE_SIZE);
+int days = context.platform().settings().get(CoreSettings.AUDIT_RETENTION_DAYS);
 ```
 
 Never fails: an absent key returns the default; a value that fails to

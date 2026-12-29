@@ -1732,9 +1732,6 @@ settings:
       confirmations:
         name: "Ask before risky clicks"
         description: "Ask before bans and other risky actions in menus."
-      page-size:
-        name: "Menu size"
-        description: "Slots of a menu page, a multiple of 9 up to 54."
       status-line:
         name: "Status line"
         description: "Staff see what they have switched on (vanish, godmode, nick ...) in the action bar."

@@ -31,7 +31,6 @@ public final class CoreSettings {
     public static final SettingKey<Boolean> DATABASE_SSL = SettingKey.of("core", "database.ssl");
     public static final SettingKey<Integer> DATABASE_POOL_SIZE = SettingKey.of("core", "database.pool-size");
 
-    public static final SettingKey<Integer> GUI_PAGE_SIZE = SettingKey.of("core", "gui.page-size");
     public static final SettingKey<Boolean> GUI_CONFIRMATIONS = SettingKey.of("core", "gui.confirmations");
     public static final SettingKey<Boolean> GUI_STATUS_LINE = SettingKey.of("core", "gui.status-line");
 
@@ -87,10 +86,6 @@ public final class CoreSettings {
 
         registerDatabaseSettings(registry);
 
-        registry.register(SettingDefinition.builder(GUI_PAGE_SIZE, SettingTypes.INTEGER, 45)
-                .description("Inventory GUI page size; must be a multiple of 9 between 9 and 54.")
-                .validator(SettingValidators.multipleOf(9).and(SettingValidators.intRange(9, 54)))
-                .build());
         registry.register(SettingDefinition.builder(GUI_CONFIRMATIONS, SettingTypes.BOOLEAN, true)
                 .description("Ask for confirmation before destructive GUI actions.")
                 .build());

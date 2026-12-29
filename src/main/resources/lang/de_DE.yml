@@ -1729,9 +1729,6 @@ settings:
       confirmations:
         name: "Vor riskanten Klicks fragen"
         description: "Vor Bans und anderen riskanten Aktionen in Menüs nachfragen."
-      page-size:
-        name: "Menügröße"
-        description: "Plätze einer Menüseite, ein Vielfaches von 9 bis 54."
       status-line:
         name: "Statuszeile"
         description: "Das Team sieht in der Actionbar, was es eingeschaltet hat (Vanish, Godmode, Nick ...)."

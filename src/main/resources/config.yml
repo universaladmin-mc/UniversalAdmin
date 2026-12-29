@@ -44,8 +44,6 @@ database:
   pool-size: 10
 
 gui:
-  # Inventory GUI page size; a multiple of 9 between 9 and 54.
-  page-size: 45
   # Ask for confirmation before destructive GUI actions.
   confirmations: true
   # Show staff what they have switched on in the action bar, e.g.
