@@ -31,6 +31,12 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
     }
   }
 
+  /** A command can overtake the closing of a menu, which then closes the page that the command has just opened. */
+  async function closeMenu (player) {
+    await player.menu.close()
+    await server.tick()
+  }
+
   /** The packets of `players` from here on, for assertUnknown(). */
   const from = (...players) => players.map(player => [player, player.packets.now()])
 
@@ -98,7 +104,7 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
     await lead.sees(`${REAL} reported Onlooker`, { since: since.lead })
     const reports = await mod.open('/admin reports', t('reports.gui.list.title'))
     assert.ok(reports.texts.some(text => text?.includes(NICK)), reports.texts.join(', '))
-    await reports.close()
+    await closeMenu(mod)
     for (const line of [`/report ${NICK} sings`, `/warn ${NICK} mind your tone`, `/mute ${NICK} 5m loud`, `/unmute ${NICK}`,
       `/chatmute ${NICK} 5m loud`, `/unmute ${NICK}`, `/freeze ${NICK} stand still`, `/unfreeze ${NICK}`, `/history ${NICK}`,
       `/admin notes ${NICK} add keep an eye on this one`, `/admin notes ${NICK}`, `/admin alts ${NICK}`, `/admin info ${NICK}`,
@@ -114,7 +120,7 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
       [`/invsee ${NICK}`, NICK], [`/endersee ${NICK}`, NICK], [`/admin backups ${NICK}`, NICK]]) {
       await mod.open(line, title)
       await sleep(1_200) // Drawn again at least once.
-      await mod.menu.close()
+      await closeMenu(mod)
     }
     for (const [module, title] of [['players', 'players.gui.home.title'], ['moderation', 'moderation.gui.home.title'],
       ['reports', 'reports.gui.list.title'], ['nick', 'nick.gui.title']]) {
