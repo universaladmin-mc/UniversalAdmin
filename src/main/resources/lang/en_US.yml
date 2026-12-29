@@ -1466,6 +1466,9 @@ audit:
   value:
     until: "until {0}"
     permanent: "permanently"
+    slots: "{0} of {1} slots used"
+    removed: "{0} removed"
+    waiting: "waiting for the player"
 
 gui:
   welcome:

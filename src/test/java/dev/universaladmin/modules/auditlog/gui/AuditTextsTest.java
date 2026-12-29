@@ -142,6 +142,21 @@ class AuditTextsTest {
         assertEquals(Optional.empty(), AuditValues.change(german, entry));
     }
 
+    /** What the modules store is made for a file; the page says it in the viewer's language. */
+    @Test
+    void whatTheModulesStoreIsReadableToo() {
+        MessageService german = RealMessages.load("de_DE");
+
+        assertEquals("Friedlich", AuditValues.value(german, event("worlds.difficulty.set", null, Map.of(), "x"), "PEACEFUL"));
+        assertEquals("Gewitter", AuditValues.value(german, event("worlds.weather.set", null, Map.of(), "x"), "THUNDER"));
+        assertEquals("2 von 46 Plätzen belegt",
+                AuditValues.value(german, event("players.inventory.clear", null, Map.of(), "x"), "2/46 slots occupied"));
+        assertEquals("12 entfernt", AuditValues.value(german, event("performance.entities.clear", null, Map.of(), "x"), "removed=12"));
+        assertEquals("wartet auf den Spieler", AuditValues.value(german, event("backups.restore", null, Map.of(), "x"), "waiting"));
+        // A game rule of the same name is a game rule.
+        assertEquals("PEACEFUL", AuditValues.value(german, event("worlds.gamerule.set", null, Map.of(), "x"), "PEACEFUL"));
+    }
+
     @Test
     void anActionWithoutTextsShowsItsTypeAndSummary() {
         AuditEvent other = event("something.else", null, Map.of(), "Did something");

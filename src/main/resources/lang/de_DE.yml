@@ -1463,6 +1463,9 @@ audit:
   value:
     until: "bis {0}"
     permanent: "dauerhaft"
+    slots: "{0} von {1} Plätzen belegt"
+    removed: "{0} entfernt"
+    waiting: "wartet auf den Spieler"
 
 gui:
   welcome:
@@ -1940,7 +1943,7 @@ menu:
       description: "<gray>Spielern zurückgeben, was sie verloren haben."
     chat:
       name: "<aqua>Chat"
-      description: "<gray>Chat sperren und leeren, Langsam-Modus, Chatschutz."
+      description: "<gray>Chat sperren und leeren, Slowmode, Chatschutz."
     nick:
       name: "<light_purple>Nick"
       description: "<gray>Unter einem anderen Namen und Skin spielen."

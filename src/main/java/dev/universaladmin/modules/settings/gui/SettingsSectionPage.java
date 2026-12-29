@@ -92,10 +92,12 @@ final class SettingsSectionPage extends AbstractListGuiPage<SettingDefinition<?>
         }
         if (!chosen.equals(ctx.settings().display(definition))) {
             lore.addAll(wrapped("settings.gui.section.waiting", SettingTexts.value(messages, path, ctx.settings().display(definition))));
-        } else if (definition.requiresRestart()) {
+        } else if (definition.requiresRestart() && !fixed(definition)) {
             lore.add(text("settings.gui.section.restart"));
         }
-        lore.add(text(hint(definition)));
+        if (!fixed(definition)) {
+            lore.add(text(hint(definition)));
+        }
         // Where it is in config.yml, for those who edit the file.
         lore.add(Component.text(path, NamedTextColor.DARK_GRAY));
 
@@ -116,7 +118,7 @@ final class SettingsSectionPage extends AbstractListGuiPage<SettingDefinition<?>
 
     @Override
     protected void onSelect(GuiClickContext context, SettingDefinition<?> definition) {
-        if (definition.sensitive()) {
+        if (definition.sensitive() || fixed(definition)) {
             return;
         }
         Player viewer = context.viewer();
@@ -202,6 +204,11 @@ final class SettingsSectionPage extends AbstractListGuiPage<SettingDefinition<?>
     private void apply(Player viewer, SettingDefinition<?> definition, String value) {
         GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, viewer,
                 SetSettingAction.ID, new SetSettingAction.Input(definition.key().configPath(), value), null, () -> this.open(viewer));
+    }
+
+    /** Switched off, this menu would be gone, and with it the way back: only config.yml can do that, as the description says. */
+    private boolean fixed(SettingDefinition<?> definition) {
+        return definition.key().equals(CoreSettings.MODULE_SETTINGS_ENABLED) && Boolean.parseBoolean(chosen(definition));
     }
 
     private static boolean isBoolean(SettingDefinition<?> definition) {
