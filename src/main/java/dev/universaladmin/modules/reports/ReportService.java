@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 
 /**
  * Business rules for player reports: who may file one (not about yourself,
@@ -50,21 +51,33 @@ public final class ReportService {
 
         record AlreadyClosed(Report report) implements UpdateResult {
         }
+
+        /** The report is about the one who wants to handle it, see {@link #isTheirOwn}. */
+        record AboutThemselves(Report report) implements UpdateResult {
+        }
     }
 
     private static final Set<ReportStatus> OPEN = EnumSet.of(ReportStatus.OPEN, ReportStatus.CLAIMED);
 
     private final ReportRepository repository;
     private final Clock clock;
+    private final Predicate<UUID> topStaff;
     private final Map<UUID, Instant> lastReportAt = new ConcurrentHashMap<>();
 
-    public ReportService(ReportRepository repository, Clock clock) {
+    /** @param topStaff whether nobody is above a player on this server - they handle a report about themselves, too */
+    public ReportService(ReportRepository repository, Clock clock, Predicate<UUID> topStaff) {
         this.repository = repository;
         this.clock = clock;
+        this.topStaff = topStaff;
     }
 
-    public ReportService(ReportRepository repository) {
-        this(repository, Clock.systemUTC());
+    /**
+     * Whether {@code report} is about {@code staffId} and therefore for
+     * somebody else to handle: taking, resolving and rejecting it is refused,
+     * looking at it is not. Whoever has nobody above them is excepted.
+     */
+    public boolean isTheirOwn(Report report, UUID staffId) {
+        return report.targetId().equals(staffId) && !topStaff.test(staffId);
     }
 
     /**
@@ -126,6 +139,9 @@ public final class ReportService {
             if (!report.status().isOpen()) {
                 return CompletableFuture.<UpdateResult>completedFuture(new UpdateResult.AlreadyClosed(report));
             }
+            if (isTheirOwn(report, staffId)) {
+                return CompletableFuture.<UpdateResult>completedFuture(new UpdateResult.AboutThemselves(report));
+            }
             return store(report.claim(staffId, staffName, clock.instant()));
         });
     }
@@ -139,6 +155,9 @@ public final class ReportService {
             Report report = found.get();
             if (!report.status().isOpen()) {
                 return CompletableFuture.<UpdateResult>completedFuture(new UpdateResult.AlreadyClosed(report));
+            }
+            if (isTheirOwn(report, staffId)) {
+                return CompletableFuture.<UpdateResult>completedFuture(new UpdateResult.AboutThemselves(report));
             }
             return store(report.close(status, staffId, staffName, note, clock.instant()));
         });

@@ -2392,6 +2392,7 @@ reports:
     reason-too-long: "<red>That reason is too long (at most {0} characters)."
     not-found: "<red>There is no report <white>#{0}</white>."
     already-closed: "<red>Report <white>#{0}</white> is already closed."
+    about-yourself: "<red>This report is about you - somebody else on the team has to handle it."
     no-location: "<red>This report has no location, or its world is not loaded."
   notify:
     new: "<gold>[Report #{3}]</gold> <white>{0}</white> <gray>reported</gray> <white>{1}</white><gray>: {2}</gray> <click:run_command:''/admin reports view {3}''><yellow><u>[View]</u></yellow></click>"

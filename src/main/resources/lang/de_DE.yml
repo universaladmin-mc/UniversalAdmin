@@ -2389,6 +2389,7 @@ reports:
     reason-too-long: "<red>Der Grund ist zu lang (höchstens {0} Zeichen)."
     not-found: "<red>Es gibt keine Meldung <white>#{0}</white>."
     already-closed: "<red>Meldung <white>#{0}</white> ist bereits abgeschlossen."
+    about-yourself: "<red>Diese Meldung geht über dich - jemand anderes aus dem Team muss sie bearbeiten."
     no-location: "<red>Diese Meldung hat keinen Ort, oder ihre Welt ist nicht geladen."
   notify:
     new: "<gold>[Meldung #{3}]</gold> <white>{0}</white> <gray>meldet</gray> <white>{1}</white><gray>: {2}</gray> <click:run_command:''/admin reports view {3}''><yellow><u>[Ansehen]</u></yellow></click>"

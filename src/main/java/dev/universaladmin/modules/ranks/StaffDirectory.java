@@ -166,6 +166,11 @@ public final class StaffDirectory {
         return stored.orElseGet(() -> server.operator(player) ? Standing.OPERATOR : Standing.NONE);
     }
 
+    /** Whether nobody on this server is above {@code player} - see {@link dev.universaladmin.permission.TopStaff}. */
+    boolean top(UUID player) {
+        return standingHere(player).level() >= Standing.OPERATOR.level();
+    }
+
     /** The member of the staff called {@code name}, for the few places that know nothing but a name. */
     Optional<UUID> byName(String name) {
         return known.values().stream().flatMap(records -> records.values().stream())

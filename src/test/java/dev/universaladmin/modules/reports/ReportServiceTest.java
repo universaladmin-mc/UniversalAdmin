@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,7 +33,8 @@ class ReportServiceTest {
 
     private final MutableClock clock = new MutableClock(Instant.parse("2026-10-01T12:00:00Z"));
     private final FakeReportRepository repository = new FakeReportRepository();
-    private final ReportService service = new ReportService(repository, clock);
+    private final Set<UUID> topStaff = new HashSet<>();
+    private final ReportService service = new ReportService(repository, clock, topStaff::contains);
 
     @Test
     void acceptsAReportAndStoresItAsOpen() {
@@ -105,6 +107,38 @@ class ReportServiceTest {
 
         assertInstanceOf(UpdateResult.AlreadyClosed.class, service.claim(report.id(), STAFF, "Mod").join());
         assertInstanceOf(UpdateResult.AlreadyClosed.class, service.close(report.id(), ReportStatus.RESOLVED, STAFF, "Mod", null).join());
+    }
+
+    /** A helper could reject the report about themselves, and nobody would have seen it. */
+    @Test
+    void aReportAboutOneselfIsForSomebodyElse() {
+        Report report = ((CreateResult.Created) service.create(draft(REPORTER, STAFF), Duration.ZERO, 0).join()).report();
+
+        assertTrue(service.isTheirOwn(report, STAFF));
+        assertInstanceOf(UpdateResult.AboutThemselves.class, service.claim(report.id(), STAFF, "Mod").join());
+        assertInstanceOf(UpdateResult.AboutThemselves.class, service.close(report.id(), ReportStatus.REJECTED, STAFF, "Mod", null).join());
+        assertEquals(ReportStatus.OPEN, service.find(report.id()).join().orElseThrow().status());
+
+        assertInstanceOf(UpdateResult.Updated.class, service.claim(report.id(), UUID.randomUUID(), "Alex").join());
+        assertInstanceOf(UpdateResult.AboutThemselves.class, service.close(report.id(), ReportStatus.RESOLVED, STAFF, "Mod", null).join());
+    }
+
+    /** With nobody above them, nobody else could ever handle it. */
+    @Test
+    void anOwnerHandlesAReportAboutThemselves() {
+        topStaff.add(STAFF);
+        Report report = ((CreateResult.Created) service.create(draft(REPORTER, STAFF), Duration.ZERO, 0).join()).report();
+
+        assertInstanceOf(UpdateResult.Updated.class, service.claim(report.id(), STAFF, "Owner").join());
+        assertInstanceOf(UpdateResult.Updated.class, service.close(report.id(), ReportStatus.REJECTED, STAFF, "Owner", null).join());
+    }
+
+    /** The console and Discord have no player id, so no report is about them. */
+    @Test
+    void somebodyWithoutAPlayerHandlesEveryReport() {
+        Report report = ((CreateResult.Created) service.create(draft(REPORTER, TARGET), Duration.ZERO, 0).join()).report();
+
+        assertInstanceOf(UpdateResult.Updated.class, service.close(report.id(), ReportStatus.RESOLVED, null, "CONSOLE", null).join());
     }
 
     /** Read as open, closed by someone else a moment later: the claim must not open it again. */

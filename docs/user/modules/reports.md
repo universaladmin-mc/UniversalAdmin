@@ -37,6 +37,9 @@ scene later.
   - **Claim** - "I'll handle this" (others see who is on it),
   - **Resolve** / **Reject** - with an optional note. Whoever closes a report
     first decides: someone who had it open meanwhile is told it is closed,
+  - a report about **yourself** you can read, but somebody else has to claim,
+    resolve or reject it. Owners and operators are excepted - nobody is above
+    them (see [Staff ranks](../team.md)),
   - **Teleport to the reported player** (if online) or **to the report location**,
   - every profile button for the reported player (Moderate, Staff notes, ...)
     is right on the report page; their head opens the whole profile.

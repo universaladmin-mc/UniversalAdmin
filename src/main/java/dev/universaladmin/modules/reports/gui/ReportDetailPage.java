@@ -98,8 +98,12 @@ final class ReportDetailPage extends AbstractGuiPage {
             actions.add(new GuiButton(GuiItem.of(Material.COMPASS, text("reports.gui.detail.teleport-location")), ReportsPermissions.MANAGE,
                     ctx2 -> teleport(ctx2.viewer(), false)));
         }
+        boolean theirOwn = ctx.reports().isTheirOwn(report, viewer.getUniqueId());
         int slot = GuiLayout.contentSlot(FIRST_ACTION);
         for (GuiButton button : actions) {
+            if (theirOwn && report.status().isOpen() && slot < GuiLayout.contentSlot(FIRST_ACTION + 3)) {
+                button = button.unavailable(text("reports.action.about-yourself"));
+            }
             if (button.isVisibleTo(viewer)) {
                 view.place(slot++, button, viewer);
             }

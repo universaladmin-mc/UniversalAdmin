@@ -24,10 +24,13 @@ import dev.universaladmin.modules.reports.gui.ReportsGuiContext;
 import dev.universaladmin.modules.reports.gui.ReportsPlayerMenuEntry;
 import dev.universaladmin.modules.reports.jdbc.JdbcReportRepository;
 import dev.universaladmin.network.NetworkListener;
+import dev.universaladmin.permission.TopStaff;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.ReportOverview;
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
+import org.bukkit.Bukkit;
 
 /**
  * Player reports: {@code /report <player> <reason>} for everyone, with a
@@ -73,7 +76,9 @@ public final class ReportsModule implements Module {
         ReportsSettings.all().forEach(context::registerSetting);
         ReportsPermissions.all().forEach(context::registerPermission);
 
-        ReportService reports = new ReportService(new JdbcReportRepository(platform.storage().dataSource(), platform.scheduler()));
+        ReportService reports = new ReportService(new JdbcReportRepository(platform.storage().dataSource(), platform.scheduler()),
+                Clock.systemUTC(), player -> platform.services().get(TopStaff.class).map(top -> top.includes(player))
+                        .orElseGet(() -> Bukkit.getOfflinePlayer(player).isOp()));
         context.registerService(ReportService.class, reports);
         // Open-report count for scoreboards and placeholders: refreshed after
         // every report action and every few seconds (reports from other servers).

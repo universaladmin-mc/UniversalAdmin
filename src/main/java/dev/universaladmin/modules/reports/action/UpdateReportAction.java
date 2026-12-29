@@ -97,6 +97,8 @@ public final class UpdateReportAction implements Action<UpdateReportAction.Input
                     FailureReason.NOT_FOUND, MessageKey.of("reports.action.not-found"), String.valueOf(input.reportId()));
             case UpdateResult.AlreadyClosed closed -> ActionResult.failure(
                     FailureReason.CONFLICT, MessageKey.of("reports.action.already-closed"), String.valueOf(input.reportId()));
+            case UpdateResult.AboutThemselves own -> ActionResult.failure(
+                    FailureReason.NOT_PERMITTED, MessageKey.of("reports.action.about-yourself"), String.valueOf(input.reportId()));
         });
     }
 
