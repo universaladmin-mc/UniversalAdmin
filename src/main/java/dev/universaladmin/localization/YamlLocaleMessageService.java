@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.text.Format;
 import java.text.MessageFormat;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -124,12 +125,15 @@ public final class YamlLocaleMessageService implements MessageService {
         if (args.length == 0) {
             return template;
         }
-        Object[] safeArgs = new Object[args.length];
-        for (int i = 0; i < args.length; i++) {
-            safeArgs[i] = sanitize(args[i]);
-        }
         try {
-            return MessageFormat.format(template, safeArgs);
+            MessageFormat pattern = new MessageFormat(template);
+            Format[] formats = pattern.getFormatsByArgumentIndex();
+            Object[] safeArgs = new Object[args.length];
+            for (int i = 0; i < args.length; i++) {
+                boolean ownFormat = i < formats.length && formats[i] != null;
+                safeArgs[i] = isWholeNumber(args[i]) && !ownFormat ? args[i].toString() : sanitize(args[i]);
+            }
+            return pattern.format(safeArgs);
         } catch (IllegalArgumentException e) {
             // A broken pattern in a server owner's override (an unbalanced
             // brace or quote) must not turn every use of the key into an
@@ -165,6 +169,16 @@ public final class YamlLocaleMessageService implements MessageService {
         Set<String> locales = new TreeSet<>(bundled.keySet());
         locales.addAll(overrides.keySet());
         return locales;
+    }
+
+    /**
+     * Written as they are, unless the text has a format of its own
+     * ({@code {0,number}}): MessageFormat would turn warning 1234 into
+     * "1,234" - or "1.234", by the server's system language -, and the id
+     * staff type into the next command would not be one.
+     */
+    private static boolean isWholeNumber(Object arg) {
+        return arg instanceof Integer || arg instanceof Long || arg instanceof Short || arg instanceof Byte;
     }
 
     private static Object sanitize(Object arg) {
