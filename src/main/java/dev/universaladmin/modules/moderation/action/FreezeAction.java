@@ -4,8 +4,6 @@ import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
-import dev.universaladmin.localization.MessageKey;
-import dev.universaladmin.modules.moderation.ModerationPolicy;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentEnforcer;
 import dev.universaladmin.modules.moderation.PunishmentService;
@@ -31,14 +29,12 @@ public final class FreezeAction implements Action<FreezeInput, Punishment> {
     private final TaskScheduler scheduler;
     private final PunishmentService punishmentService;
     private final PunishmentEnforcer enforcer;
-    private final ModerationPolicy policy;
     private final TargetNames names;
 
-    public FreezeAction(TaskScheduler scheduler, PunishmentService punishmentService, PunishmentEnforcer enforcer, ModerationPolicy policy, TargetNames names) {
+    public FreezeAction(TaskScheduler scheduler, PunishmentService punishmentService, PunishmentEnforcer enforcer, TargetNames names) {
         this.scheduler = scheduler;
         this.punishmentService = punishmentService;
         this.enforcer = enforcer;
-        this.policy = policy;
         this.names = names;
     }
 
@@ -49,10 +45,6 @@ public final class FreezeAction implements Action<FreezeInput, Punishment> {
 
     @Override
     public CompletableFuture<ActionResult<Punishment>> execute(ActionContext context, FreezeInput input) {
-        if (!policy.canPunish(context.actor(), PunishmentType.FREEZE, input.targetId())) {
-            return CompletableFuture.completedFuture(ActionResult.failure(
-                    ActionResult.FailureReason.NOT_PERMITTED, MessageKey.of("moderation.action.policy-denied")));
-        }
         CompletableFuture<ActionResult<Punishment>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
             names.nameOf(input.targetId()).thenCompose(targetName -> punishmentService.issue(PunishmentType.FREEZE, input.targetId(), targetName, null,

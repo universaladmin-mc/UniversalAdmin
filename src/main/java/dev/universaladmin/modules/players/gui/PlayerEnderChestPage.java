@@ -1,16 +1,22 @@
 package dev.universaladmin.modules.players.gui;
 
+import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.gui.AbstractGuiPage;
+import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.modules.players.PlayerPermissions;
+import dev.universaladmin.modules.players.action.PlayerActionIds;
 import dev.universaladmin.modules.players.inventory.LiveInventoryKind;
 import dev.universaladmin.modules.players.inventory.LiveInventorySlot;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -43,7 +49,7 @@ public final class PlayerEnderChestPage extends AbstractGuiPage {
 
     @Override
     protected Component title(Player viewer) {
-        return text(viewer.hasPermission(PlayerPermissions.ENDERCHEST_EDIT.value())
+        return text(mayEdit(viewer) && objection(viewer).isEmpty()
                 ? "players.gui.enderchest.title" : "players.gui.enderchest.title-view-only", targetName);
     }
 
@@ -57,14 +63,26 @@ public final class PlayerEnderChestPage extends AbstractGuiPage {
             return;
         }
 
-        boolean canEdit = viewer.hasPermission(PlayerPermissions.ENDERCHEST_EDIT.value());
+        Optional<ActionResult.Failure<Object>> objection = mayEdit(viewer) ? objection(viewer) : Optional.empty();
+        boolean canEdit = mayEdit(viewer) && objection.isEmpty();
         view.editable(canEdit);
         view.place(LiveInventoryLayout.LEGEND_SLOT, GuiButton.of(GuiItem.of(Material.ENDER_EYE, text("players.gui.enderchest.legend"),
-                List.of(text(canEdit ? "players.gui.inventory.legend-live-edit" : "players.gui.inventory.legend-live-view"))),
+                List.of(objection.map(failure -> ComponentMessages.render(GuiActions.failureText(messages, failure)))
+                                .orElseGet(() -> text(canEdit
+                                        ? "players.gui.inventory.legend-live-edit" : "players.gui.inventory.legend-live-view")))),
                 clickCtx -> { }), viewer);
 
         List<LiveInventorySlot> slots = LiveInventoryLayout.enderChest();
         LiveInventoryLayout.lockFreeSlots(view, viewer, slots);
         ctx.liveInventory().start(view, viewer, target, LiveInventoryKind.ENDER_CHEST, canEdit, slots);
+    }
+
+    private static boolean mayEdit(Player viewer) {
+        return viewer.hasPermission(PlayerPermissions.ENDERCHEST_EDIT.value());
+    }
+
+    /** Why it stays view-only although the viewer has the permission - the legend says so. */
+    private Optional<ActionResult.Failure<Object>> objection(Player viewer) {
+        return ctx.editObjection(viewer, PlayerActionIds.ENDERCHEST_EDIT, ActionTarget.player(targetId, targetName));
     }
 }

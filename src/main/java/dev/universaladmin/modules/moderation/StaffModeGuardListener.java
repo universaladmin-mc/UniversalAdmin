@@ -7,6 +7,7 @@ import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.gui.PlayerTools;
 import dev.universaladmin.gui.SelectionDialog;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.LocaleScope;
@@ -17,11 +18,6 @@ import dev.universaladmin.modules.moderation.action.UnfreezeInput;
 import dev.universaladmin.modules.moderation.gui.ModerationGuiContext;
 import dev.universaladmin.modules.moderation.gui.ModeratePlayerPage;
 import dev.universaladmin.modules.moderation.gui.PunishmentListPage;
-import dev.universaladmin.modules.players.PlayerPermissions;
-import dev.universaladmin.modules.players.action.PlayerActionIds;
-import dev.universaladmin.modules.players.action.TeleportInput;
-import dev.universaladmin.modules.players.action.TeleportKind;
-import dev.universaladmin.modules.players.gui.PlayersGui;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.permission.PermissionNode;
@@ -188,15 +184,12 @@ public final class StaffModeGuardListener implements Listener {
         switch (tool) {
             case PLAYER_INSPECTOR -> open(staff, ModerationPermissions.VIEW,
                     () -> PunishmentListPage.forTarget(guiContext, target.getUniqueId()).open(staff));
-            case INVENTORY_INSPECTOR -> open(staff, PlayerPermissions.INVENTORY_VIEW,
-                    () -> playersGui(staff).ifPresent(gui -> gui.openInventory(staff, ref)));
-            case ENDERCHEST_INSPECTOR -> open(staff, PlayerPermissions.ENDERCHEST_VIEW,
-                    () -> playersGui(staff).ifPresent(gui -> gui.openEnderChest(staff, ref)));
+            case INVENTORY_INSPECTOR -> playerTools(staff).ifPresent(tools -> tools.openInventory(staff, ref));
+            case ENDERCHEST_INSPECTOR -> playerTools(staff).ifPresent(tools -> tools.openEnderChest(staff, ref));
             case FREEZE_TOOL -> toggleFreeze(staff, target);
             case MODERATE_TOOL -> open(staff, ModerationPermissions.USE,
                     () -> new ModeratePlayerPage(guiContext, target.getUniqueId(), PlayerNames.real(target)).open(staff));
-            case TELEPORT_TOOL -> run(staff, PlayerActionIds.TELEPORT,
-                    TeleportInput.of(TeleportKind.ADMIN_TO_PLAYER, target.getUniqueId()));
+            case TELEPORT_TOOL -> playerTools(staff).ifPresent(tools -> tools.goTo(staff, ref));
             default -> {
                 // TELEPORT_PICKER/VANISH_TOGGLE/EXIT_STAFF_MODE don't need a target - handled in onInteract.
             }
@@ -212,13 +205,13 @@ public final class StaffModeGuardListener implements Listener {
         }
     }
 
-    /** The Players module's live inventory editors - absent while that module is disabled. */
-    private Optional<PlayersGui> playersGui(Player staff) {
-        Optional<PlayersGui> gui = services.get(PlayersGui.class);
-        if (gui.isEmpty()) {
+    /** The Players module's part of the tools - absent while that module is disabled. */
+    private Optional<PlayerTools> playerTools(Player staff) {
+        Optional<PlayerTools> tools = services.get(PlayerTools.class);
+        if (tools.isEmpty()) {
             staff.sendMessage(text("command.error.disabled"));
         }
-        return gui;
+        return tools;
     }
 
     @EventHandler
@@ -326,25 +319,29 @@ public final class StaffModeGuardListener implements Listener {
                 (clickCtx, target) -> openTeleportActionChoice(clickCtx.viewer(), target));
     }
 
-    /** Opens the "teleport to them" vs. "bring them" choice for {@code target}, then runs {@code PlayerActionIds#TELEPORT}. */
+    /** Opens the "teleport to them" vs. "bring them" choice for {@code target}. */
     private void openTeleportActionChoice(Player staff, Player target) {
         SelectionDialog.open(staff, guiContext.framework(), guiContext.messages(), guiContext.scheduler(),
                 text("moderation.gui.staffmode.teleport-picker.select-action", target.getName()),
                 List.of(TeleportChoice.TO_TARGET, TeleportChoice.BRING_TARGET),
                 choice -> GuiItem.of(choice.material, text(choice.labelKey)),
-                (clickCtx, choice) -> run(staff, PlayerActionIds.TELEPORT, TeleportInput.of(choice.kind, target.getUniqueId())));
+                (clickCtx, choice) -> playerTools(staff).ifPresent(tools -> {
+                    PlayerRef ref = new PlayerRef(target.getUniqueId(), PlayerNames.real(target));
+                    switch (choice) {
+                        case TO_TARGET -> tools.goTo(staff, ref);
+                        case BRING_TARGET -> tools.bring(staff, ref);
+                    }
+                }));
     }
 
     private enum TeleportChoice {
-        TO_TARGET(TeleportKind.ADMIN_TO_PLAYER, Material.ENDER_PEARL, "moderation.gui.staffmode.teleport-picker.to-target"),
-        BRING_TARGET(TeleportKind.BRING_TO_ADMIN, Material.LEAD, "moderation.gui.staffmode.teleport-picker.bring-target");
+        TO_TARGET(Material.ENDER_PEARL, "moderation.gui.staffmode.teleport-picker.to-target"),
+        BRING_TARGET(Material.LEAD, "moderation.gui.staffmode.teleport-picker.bring-target");
 
-        private final TeleportKind kind;
         private final Material material;
         private final String labelKey;
 
-        TeleportChoice(TeleportKind kind, Material material, String labelKey) {
-            this.kind = kind;
+        TeleportChoice(Material material, String labelKey) {
             this.material = material;
             this.labelKey = labelKey;
         }

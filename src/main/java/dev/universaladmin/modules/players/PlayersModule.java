@@ -10,6 +10,7 @@ import dev.universaladmin.core.PlayerDirectory;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.GuiGlass;
+import dev.universaladmin.gui.PlayerTools;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.module.GuiIcon;
 import dev.universaladmin.module.MenuGroup;
@@ -26,11 +27,11 @@ import dev.universaladmin.modules.players.action.PlayerActionIds;
 import dev.universaladmin.modules.players.action.PlayerActionRegistrar;
 import dev.universaladmin.modules.players.action.RecordInventoryEditAction;
 import dev.universaladmin.modules.players.action.TeleportInput;
+import dev.universaladmin.modules.players.action.TeleportKind;
 import dev.universaladmin.modules.players.action.TeleportPlayerAction;
 import dev.universaladmin.modules.players.command.PlayerCommands;
 import dev.universaladmin.modules.players.gui.OnlinePlayersListPage;
 import dev.universaladmin.modules.players.gui.PlayerBrowserHomePage;
-import dev.universaladmin.modules.players.gui.PlayersGui;
 import dev.universaladmin.modules.players.inventory.LiveInventoryService;
 import dev.universaladmin.modules.players.jdbc.JdbcPlayerProfileRepository;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -117,9 +118,7 @@ public final class PlayersModule implements Module {
         registerActions(context, playerService, scheduler);
         LiveInventoryService liveInventory = startLiveInventory(context);
         PlayerBrowserHomePage homePage = registerGui(context, playerService, liveInventory);
-        // Other modules (e.g. the Staff Mode inspectors) open the players'
-        // inventory/ender chest editors through this.
-        context.registerService(PlayersGui.class, homePage.gui());
+        context.registerService(PlayerTools.class, homePage.gui());
         PlayerCommands.all(playerService, homePage::gui, context.platform().messages(), context.platform().network())
                 .forEach(context::registerCommand);
     }
@@ -161,6 +160,7 @@ public final class PlayersModule implements Module {
                 .permission(PlayerPermissions.TELEPORT)
                 .module(module)
                 .target(PlayersModule::teleportTarget)
+                .affects(PlayersModule::movedBy)
                 .validator((actionContext, input) -> input.validPosition()
                         ? Optional.empty()
                         : Optional.of(ValidationError.of(
@@ -174,6 +174,7 @@ public final class PlayersModule implements Module {
                 .permission(PlayerPermissions.INVENTORY_EDIT)
                 .module(module)
                 .target(PlayersModule::editTarget)
+                .affectsNobody() // already done - the editor asks the guards before it opens for editing
                 .auditArgs(input -> List.of(input.targetName(), input.summary().changedSlots()))
                 .auditSummary(input -> "Edited inventory of " + input.targetName() + " live ("
                         + input.summary().changedSlots() + " slot(s) changed)")
@@ -184,6 +185,7 @@ public final class PlayersModule implements Module {
                 .permission(PlayerPermissions.ENDERCHEST_EDIT)
                 .module(module)
                 .target(PlayersModule::editTarget)
+                .affectsNobody() // already done - the editor asks the guards before it opens for editing
                 .auditArgs(input -> List.of(input.targetName(), input.summary().changedSlots()))
                 .auditSummary(input -> "Edited ender chest of " + input.targetName() + " live ("
                         + input.summary().changedSlots() + " slot(s) changed)")
@@ -203,6 +205,11 @@ public final class PlayersModule implements Module {
 
     private static Optional<ActionTarget> teleportTarget(TeleportInput input) {
         return Optional.of(ActionTarget.player(input.targetId(), PlayerNames.of(input.targetId())));
+    }
+
+    /** Going to somebody is not done to them - every other kind moves the target. */
+    static Optional<ActionTarget> movedBy(TeleportInput input) {
+        return input.kind() == TeleportKind.ADMIN_TO_PLAYER ? Optional.empty() : teleportTarget(input);
     }
 
     private static Optional<ActionTarget> editTarget(InventoryEditRecord input) {

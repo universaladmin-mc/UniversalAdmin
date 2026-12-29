@@ -144,7 +144,10 @@ dropping, eating, moving items) shows up in the editor within one tick, and
 with `...inventory.edit`/`...enderchest.edit` every change made in the
 editor lands in the player's inventory within one tick - no Save button. A
 viewer with only `...view` sees the same live view but cannot move
-anything. If the player logs off, the editor closes with a notice. The
+anything. The same goes for a player whom an extension's rule protects from
+that viewer ([who may punish whom](moderation.md#who-may-punish-whom)); the
+explanation in the bottom row then says why. If the player logs off, the
+editor closes with a notice. The
 Staff Mode Inventory/Ender Chest Inspector tools (see
 [staff-tools.md](staff-tools.md#tools)) open exactly these pages.
 

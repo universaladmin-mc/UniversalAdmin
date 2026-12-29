@@ -375,7 +375,6 @@ moderation:
     not-muted: "<red>Dieser Spieler ist nicht stummgeschaltet."
     not-frozen: "<red>Dieser Spieler ist nicht eingefroren."
     warn-not-found: "<red>Diese Verwarnung existiert nicht mehr."
-    policy-denied: "<red>Du darfst diesen Spieler nicht bestrafen."
     staffmode-already-active: "<red>Du befindest dich bereits im Staff-Modus."
     staffmode-not-active: "<red>Du befindest dich nicht im Staff-Modus."
     staffmode-no-snapshot: "<red>Für diesen Spieler gibt es keinen wiederherzustellenden Staff-Modus-Snapshot."

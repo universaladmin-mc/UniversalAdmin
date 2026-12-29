@@ -2,12 +2,15 @@ package dev.universaladmin.modules.moderation.notes;
 
 import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
+import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
+import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.localization.MessageKey;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -54,9 +57,11 @@ public final class NoteActions {
     public static final class Remove implements Action<Long, PlayerNote> {
 
         private final PlayerNoteRepository notes;
+        private final ActionExecutor executor;
 
-        public Remove(PlayerNoteRepository notes) {
+        public Remove(PlayerNoteRepository notes, ActionExecutor executor) {
             this.notes = notes;
+            this.executor = executor;
         }
 
         @Override
@@ -66,11 +71,21 @@ public final class NoteActions {
 
         @Override
         public CompletableFuture<ActionResult<PlayerNote>> execute(ActionContext context, Long id) {
-            return notes.findById(id).thenCompose(found -> found.isEmpty()
-                    ? CompletableFuture.completedFuture(ActionResult.<PlayerNote>failure(
-                            FailureReason.NOT_FOUND, MessageKey.of("moderation.notes.not-found"), String.valueOf(id)))
-                    : notes.deleteById(id).thenApply(ignored -> ActionResult.success(found.get(), MessageKey.of("moderation.notes.removed"),
-                            Long.toString(found.get().id()), found.get().targetName())));
+            return notes.findById(id).thenCompose(found -> {
+                if (found.isEmpty()) {
+                    return CompletableFuture.completedFuture(ActionResult.<PlayerNote>failure(
+                            FailureReason.NOT_FOUND, MessageKey.of("moderation.notes.not-found"), String.valueOf(id)));
+                }
+                PlayerNote note = found.get();
+                // Whom the note is about is only known now, so the guards are asked here and not before the action.
+                Optional<ActionResult.Failure<PlayerNote>> objection =
+                        executor.objection(context, REMOVE, ActionTarget.player(note.targetId(), note.targetName()));
+                if (objection.isPresent()) {
+                    return CompletableFuture.completedFuture(objection.get());
+                }
+                return notes.deleteById(id).thenApply(ignored -> ActionResult.success(note, MessageKey.of("moderation.notes.removed"),
+                        Long.toString(note.id()), note.targetName()));
+            });
         }
     }
 }
