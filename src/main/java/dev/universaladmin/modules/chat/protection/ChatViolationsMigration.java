@@ -1,6 +1,6 @@
 package dev.universaladmin.modules.chat.protection;
 
-import dev.universaladmin.storage.migration.Migration;
+import dev.universaladmin.storage.Migration;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;

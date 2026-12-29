@@ -10,6 +10,7 @@ import dev.universaladmin.status.PlayerStatus;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -128,43 +129,45 @@ public final class ProtectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onBook(PlayerEditBookEvent event) {
+        if (!protection.checks(Surface.BOOK)) {
+            return;
+        }
         Player player = event.getPlayer();
         BookMeta book = event.getNewBookMeta();
+        // The title first, then every page.
+        List<Component> parts = new ArrayList<>(book.pages());
+        parts.addFirst(event.isSigning() && book.title() != null ? book.title() : Component.empty());
         boolean changed = false;
-        if (event.isSigning() && book.title() != null) {
-            ChatProtection.Verdict verdict = check(player, Surface.BOOK, MessageComponents.plain(book.title()));
+        ChatProtection.Verdict blocked = null;
+        // One book is one violation per rule, however many pages are full of it.
+        Map<ProtectionRule, ChatProtection.Hit> hits = new EnumMap<>(ProtectionRule.class);
+        String found = "";
+        for (int i = 0; i < parts.size() && blocked == null; i++) {
+            String text = MessageComponents.plain(parts.get(i));
+            ChatProtection.Verdict verdict = verdictOn(player, Surface.BOOK, text);
+            verdict.hits().forEach(hit -> hits.putIfAbsent(hit.rule(), hit));
+            found = found.isEmpty() && !verdict.hits().isEmpty() ? text : found;
             if (verdict.blocked()) {
-                refuse(event, verdict);
-                return;
-            }
-            if (verdict.changed()) {
-                book.title(MessageComponents.apply(book.title(), verdict.edits()));
+                blocked = verdict;
+                found = text;
+            } else if (verdict.changed()) {
+                parts.set(i, MessageComponents.apply(parts.get(i), verdict.edits()));
                 changed = true;
             }
         }
-        List<Component> pages = new ArrayList<>(book.pages());
-        for (int i = 0; i < pages.size(); i++) {
-            ChatProtection.Verdict verdict = check(player, Surface.BOOK, MessageComponents.plain(pages.get(i)));
-            if (verdict.blocked()) {
-                refuse(event, verdict);
-                return;
+        report(player, Surface.BOOK, found, List.copyOf(hits.values()));
+        if (blocked != null) {
+            event.setCancelled(true);
+            // The client already shows the new text; the server still has the old one.
+            player.updateInventory();
+            explain(player, blocked, null);
+        } else if (changed) {
+            if (event.isSigning() && book.title() != null) {
+                book.title(parts.getFirst());
             }
-            if (verdict.changed()) {
-                pages.set(i, MessageComponents.apply(pages.get(i), verdict.edits()));
-                changed = true;
-            }
-        }
-        if (changed) {
-            book.pages(pages);
+            book.pages(parts.subList(1, parts.size()));
             event.setNewBookMeta(book);
         }
-    }
-
-    private void refuse(PlayerEditBookEvent event, ChatProtection.Verdict verdict) {
-        event.setCancelled(true);
-        // The client already shows the new text; the server still has the old one.
-        event.getPlayer().updateInventory();
-        explain(event.getPlayer(), verdict, null);
     }
 
     /** Taking the renamed item out of the anvil - before that, the name is still being typed. */
@@ -197,17 +200,25 @@ public final class ProtectionListener implements Listener {
     }
 
     private ChatProtection.Verdict check(Player player, Surface surface, String text) {
-        ChatProtection.Verdict verdict = protection.check(new ChatProtection.Message(player.getUniqueId(), text, surface,
-                ProtectionPermissions.exemptions(player), onlineNames(Bukkit.getOnlinePlayers())));
-        if (!verdict.hits().isEmpty()) {
-            violations.report(new ViolationService.Offender(player.getUniqueId(), PlayerNames.real(player), player.getName()),
-                    surface, text, verdict.hits());
-        }
+        ChatProtection.Verdict verdict = verdictOn(player, surface, text);
+        report(player, surface, text, verdict.hits());
         return verdict;
     }
 
+    private ChatProtection.Verdict verdictOn(Player player, Surface surface, String text) {
+        return protection.check(new ChatProtection.Message(player.getUniqueId(), text, surface,
+                ProtectionPermissions.exemptions(player), onlineNames(Bukkit.getOnlinePlayers())));
+    }
+
+    private void report(Player player, Surface surface, String text, List<ChatProtection.Hit> hits) {
+        if (!hits.isEmpty()) {
+            violations.report(new ViolationService.Offender(player.getUniqueId(), PlayerNames.real(player), player.getName()),
+                    surface, text, hits);
+        }
+    }
+
     /** Both names of nicked players: neither is the writer's fault. */
-    static Set<String> onlineNames(Collection<? extends Player> players) {
+    public static Set<String> onlineNames(Collection<? extends Player> players) {
         Set<String> names = new HashSet<>();
         for (Player player : players) {
             names.add(player.getName().toLowerCase(Locale.ROOT));
