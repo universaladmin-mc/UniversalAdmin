@@ -645,6 +645,15 @@ worlds:
     actor-offline: "<red>You must be online to do that."
     invalid-gamerule-value: "<red><white>{0}</white> is not a valid value for <white>{1}</white>."
     gamerule-name-required: "<red>A gamerule name is required."
+    unknown-gamerule: "<red>This Minecraft version has no game rule <white>{0}</white>."
+    other-world: "<red>You are not in <white>{0}</white> - go there first."
+    spawn-refused: "<red>The spawn was not changed - another plugin or the server refused it."
+    teleport-refused: "<red>You could not be teleported - another plugin or the server refused it."
+    border-size-range: "<red>A world border is between {0} and {1} blocks wide."
+    border-center-range: "<red>The centre can be at most {0} blocks away from 0 in each direction."
+    border-damage-range: "<red>Damage and safe distance cannot be negative."
+    border-distance-range: "<red>The warning distance cannot be negative."
+    border-time-range: "<red>The time must be between 0 and {0} seconds."
   gui:
     row:
       world: "<aqua><bold>World"

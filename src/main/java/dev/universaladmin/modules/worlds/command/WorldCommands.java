@@ -4,8 +4,10 @@ import dev.universaladmin.command.AdminCommand;
 import dev.universaladmin.command.Arguments;
 import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
+import dev.universaladmin.localization.GameNames;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.worlds.WeatherState;
+import dev.universaladmin.modules.worlds.WorldFormat;
 import dev.universaladmin.modules.worlds.WorldInfoService;
 import dev.universaladmin.modules.worlds.WorldSummary;
 import dev.universaladmin.modules.worlds.WorldsPermissions;
@@ -22,6 +24,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.bukkit.Difficulty;
+import org.bukkit.GameRule;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
@@ -40,6 +43,10 @@ public final class WorldCommands {
             "day", 1000L, "noon", 6000L, "sunset", 12000L, "night", 13000L, "midnight", 18000L, "sunrise", 23000L);
 
     private WorldCommands() {
+    }
+
+    private static String environment(CommandInvocation invocation, WorldSummary summary) {
+        return invocation.messages().get(MessageKey.of("worlds.gui.environment." + summary.environment().name().toLowerCase(Locale.ROOT)));
     }
 
     public static List<AdminCommand> all(WorldInfoService info) {
@@ -62,8 +69,8 @@ public final class WorldCommands {
             invocation.line("commands.worlds.header", worlds.size());
             for (World world : worlds) {
                 WorldSummary summary = info.summary(world);
-                invocation.line("commands.worlds.entry", summary.name(), summary.environment().name().toLowerCase(Locale.ROOT),
-                        summary.players(), summary.loadedChunks(), summary.entities());
+                invocation.line("commands.worlds.entry", summary.name(), environment(invocation, summary),
+                        Integer.toString(summary.players()), Integer.toString(summary.loadedChunks()), Integer.toString(summary.entities()));
             }
         }
     }
@@ -93,13 +100,12 @@ public final class WorldCommands {
                 world = invocation.player().get().getWorld();
                 actionIndex = 0;
             } else {
-                Optional<World> named = Arguments.world(invocation.args().get(0));
-                if (named.isEmpty()) {
+                actionIndex = nameLength(invocation.args());
+                if (actionIndex == 0) {
                     invocation.reply("command.error.world-not-found", invocation.args().get(0));
                     return;
                 }
-                world = named.get();
-                actionIndex = 1;
+                world = Arguments.world(joined(invocation.args(), actionIndex)).orElseThrow();
             }
             String action = invocation.arg(actionIndex).map(arg -> arg.toLowerCase(Locale.ROOT)).orElse("info");
             int valueIndex = actionIndex + 1;
@@ -132,14 +138,16 @@ public final class WorldCommands {
         private void info(CommandInvocation invocation, World world) {
             WorldSummary summary = info.summary(world);
             invocation.line("commands.world.info.header", summary.name());
-            invocation.line("commands.world.info.environment", summary.environment().name().toLowerCase(Locale.ROOT));
-            invocation.line("commands.world.info.players", summary.players());
-            invocation.line("commands.world.info.chunks-entities", summary.loadedChunks(), summary.entities());
-            invocation.line("commands.world.info.difficulty", summary.difficulty().name().toLowerCase(Locale.ROOT));
-            invocation.line("commands.world.info.time", summary.time());
+            invocation.line("commands.world.info.environment", environment(invocation, summary));
+            invocation.line("commands.world.info.players", Integer.toString(summary.players()));
+            invocation.line("commands.world.info.chunks-entities", Integer.toString(summary.loadedChunks()),
+                    Integer.toString(summary.entities()));
+            invocation.line("commands.world.info.difficulty", GameNames.arg(GameNames.difficulty(summary.difficulty())));
+            invocation.line("commands.world.info.time", GameNames.clock(summary.time()) + " (" + summary.time() + ")");
+            WeatherState weather = WeatherState.of(summary.storm(), summary.thundering());
             invocation.line("commands.world.info.weather",
-                    WeatherState.of(summary.storm(), summary.thundering()).name().toLowerCase(Locale.ROOT));
-            invocation.line("commands.world.info.border", "%.0f".formatted(world.getWorldBorder().getSize()));
+                    invocation.messages().get(MessageKey.of("worlds.gui.weather." + weather.name().toLowerCase(Locale.ROOT))));
+            invocation.line("commands.world.info.border", WorldFormat.number(world.getWorldBorder().getSize()));
         }
 
         private void time(CommandInvocation invocation, String world, int valueIndex) {
@@ -248,7 +256,10 @@ public final class WorldCommands {
             }
             String first = invocation.args().get(0).toLowerCase(Locale.ROOT);
             boolean implicitWorld = ACTIONS.contains(first) && invocation.player().isPresent();
-            int actionIndex = implicitWorld ? 0 : 1;
+            int actionIndex = implicitWorld ? 0 : nameLength(invocation.args().subList(0, count - 1));
+            if (actionIndex == 0 && !implicitWorld) {
+                return restOfName(invocation.args().subList(0, count - 1));
+            }
             if (count == actionIndex + 1) {
                 return ACTIONS;
             }
@@ -259,9 +270,47 @@ public final class WorldCommands {
                 case "weather" -> valuePosition == 1 ? Arguments.enumNames(WeatherState.class) : List.of();
                 case "difficulty" -> valuePosition == 1 ? Arguments.enumNames(Difficulty.class) : List.of();
                 case "border" -> valuePosition == 1 ? List.of("center", "1000", "5000", "10000") : List.of();
-                case "gamerule" -> valuePosition == 1 ? gameRuleNames() : List.of();
+                case "gamerule" -> switch (valuePosition) {
+                    case 1 -> gameRuleNames();
+                    case 2 -> gameRuleValues(invocation.args().get(actionIndex + 1));
+                    default -> List.of();
+                };
                 default -> List.of();
             };
+        }
+
+        /**
+         * How many of the first arguments are the name of a loaded world -
+         * the longest one, a name may have spaces in it ({@code My World
+         * info}); {@code 0} if there is no such world.
+         */
+        private static int nameLength(List<String> args) {
+            for (int length = args.size(); length > 0; length--) {
+                if (Arguments.world(joined(args, length)).isPresent()) {
+                    return length;
+                }
+            }
+            return 0;
+        }
+
+        private static String joined(List<String> args, int length) {
+            return String.join(" ", args.subList(0, length));
+        }
+
+        /** What is still missing of the world names that begin with {@code typed} - completion only replaces the last word. */
+        private static List<String> restOfName(List<String> typed) {
+            String start = String.join(" ", typed).toLowerCase(Locale.ROOT) + " ";
+            return Arguments.worldNames().stream()
+                    .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(start))
+                    .map(name -> name.substring(start.length()))
+                    .toList();
+        }
+
+        /** {@code true} and {@code false} for a rule that is one or the other - a number is up to whoever types. */
+        @SuppressWarnings({"deprecation", "removal"})
+        private static List<String> gameRuleValues(String rule) {
+            GameRule<?> known = rule.isBlank() ? null : GameRule.getByName(rule);
+            return known != null && known.getType() == Boolean.class ? List.of("true", "false") : List.of();
         }
 
         /** Read from a live world, like the gamerule GUI - so rules added by newer game versions appear without a code change. */
