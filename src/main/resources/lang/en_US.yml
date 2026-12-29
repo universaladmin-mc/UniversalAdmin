@@ -2084,6 +2084,9 @@ settings:
           name: "Show time zone"
           description: "Add the server's time zone after every date."
       freeze:
+        allowed-commands:
+          name: "Frozen: allowed commands"
+          description: "Commands a frozen player can still use, for example to answer staff. Without the slash; aliases count too."
         block-commands:
           name: "Frozen: no commands"
           description: "Frozen players cannot use commands."

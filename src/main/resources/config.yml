@@ -165,6 +165,9 @@ moderation:
     block-interaction: true
     block-inventory: true
     block-commands: true
+    # Commands a frozen player can still use, for example to answer staff:
+    # [r, reply, msg]. Without the slash; aliases of a command count too.
+    allowed-commands: []
     # A title for the frozen player until they are free.
     show-title: true
     # A marker above a frozen player's head, only for staff who may freeze:
@@ -255,6 +258,7 @@ chat:
         - minecraft.net
         - minecraft.wiki
         - modrinth.com
+        - curseforge.com
         - youtube.com
         - youtu.be
         - wikipedia.org

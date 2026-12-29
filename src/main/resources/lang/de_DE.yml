@@ -2081,6 +2081,9 @@ settings:
           name: "Zeitzone anzeigen"
           description: "Hinter jedem Datum die Zeitzone des Servers zeigen."
       freeze:
+        allowed-commands:
+          name: "Eingefroren: erlaubte Befehle"
+          description: "Befehle, die Eingefrorene weiter benutzen können, z. B. um dem Team zu antworten. Ohne Schrägstrich; Aliasse zählen mit."
         block-commands:
           name: "Eingefroren: keine Befehle"
           description: "Eingefrorene können keine Befehle benutzen."
