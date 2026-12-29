@@ -256,6 +256,23 @@ class JdbcPunishmentRepositoryTest {
         }
     }
 
+    /** SQLite only knows the small letters of a to z. */
+    @Test
+    void anUmlautIsFoundInCapitalsAndInSmallLetters(@TempDir Path dir) throws Exception {
+        DataSource dataSource = openDatabase(dir, "umlauts.db");
+        try {
+            JdbcPunishmentRepository repository = new JdbcPunishmentRepository(dataSource, IMMEDIATE);
+            long id = repository.save(warning("Alina", null, "Übermäßiges Spammen", Instant.ofEpochMilli(1_000_000))).join().id();
+
+            for (String typed : List.of("Übermäßiges", "MÄßIG", "über", "Über", "spam")) {
+                assertEquals(List.of(id), found(repository, null, typed), typed);
+            }
+            assertEquals(List.of(), found(repository, null, "uber"));
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
     private static List<Long> found(JdbcPunishmentRepository repository, UUID staff, String text) {
         return repository.findByQuery(new PunishmentQuery(null, staff, null, null, text, 10, 0)).join().stream().map(Punishment::id).toList();
     }

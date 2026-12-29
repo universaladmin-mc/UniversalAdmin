@@ -14,12 +14,14 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.IntUnaryOperator;
 import java.util.regex.Pattern;
 import javax.sql.DataSource;
 
@@ -301,10 +303,28 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
             values.add(Long.parseLong(text.substring(1)));
             return;
         }
-        conditions.add("(LOWER(target_last_known_name) LIKE ? ESCAPE '!' OR LOWER(reason) LIKE ? ESCAPE '!')");
-        String anywhere = "%" + text.toLowerCase(Locale.ROOT).replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
-        values.add(anywhere);
-        values.add(anywhere);
+        Set<String> spellings = spellings(text);
+        conditions.add("(" + String.join(" OR ", Collections.nCopies(spellings.size(),
+                "LOWER(target_last_known_name) LIKE ? ESCAPE '!' OR LOWER(reason) LIKE ? ESCAPE '!'")) + ")");
+        for (String spelling : spellings) {
+            String anywhere = "%" + spelling.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+            values.add(anywhere);
+            values.add(anywhere);
+        }
+    }
+
+    /**
+     * LOWER leaves an "Ü" as it is on SQLite. So what is not ASCII is looked for as
+     * it was typed, in small and in capital letters - mostly these are the same.
+     */
+    private static Set<String> spellings(String text) {
+        return new LinkedHashSet<>(List.of(
+                spelled(text, letter -> letter), spelled(text, Character::toLowerCase), spelled(text, Character::toUpperCase)));
+    }
+
+    private static String spelled(String text, IntUnaryOperator notAscii) {
+        return text.codePoints().map(letter -> letter < 128 ? Character.toLowerCase(letter) : notAscii.applyAsInt(letter))
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString();
     }
 
     /** Binds {@code values} from the first parameter on; returns the next free index. */
