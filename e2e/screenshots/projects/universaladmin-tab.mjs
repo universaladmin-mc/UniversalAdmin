@@ -37,7 +37,7 @@ const shots = [
       await onDuty(server)
       await chat()
       await list()
-      await shot('What players see', 'The same moment for everybody else: vanished staff are not in the list at all.')
+      await shot('What players see', 'For everybody else, vanished staff are not in the list at all, and the marks are not there either.')
       await offDuty(server)
       await mayDo(true)
     }
@@ -63,7 +63,7 @@ const shots = [
       await server.as('Willow_K', '/nick Wren_H own')
       await chat(() => server.as(VIEWER, '/nick list'))
       await list()
-      await shot('Nicks stay secret', 'A moderator with a nick is an ordinary player in the list: no rank, no colour, not at the top.')
+      await shot('Nicks stay secret', 'A moderator with a nick is an ordinary player in the list: no rank, no colour, not at the top. The chat shows who it is to staff only.')
       await client.ask({ do: 'players', shown: false })
       await server.as('Willow_K', '/unnick')
     }

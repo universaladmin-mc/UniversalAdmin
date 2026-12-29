@@ -34,7 +34,7 @@ const shots = [
     async take ({ server, client, shot }) {
       await server.run('admin maintenance on Moving the market', 'admin minimotd end 2h30m')
       await client.servers('Oakhaven')
-      await shot('Back in about two hours', 'During maintenance the server list says so, and until when - with a text of your own.', { featured: true })
+      await shot('Maintenance with a time', 'During maintenance the server list says so, and until when - with a text of your own.', { featured: true })
     }
   }
 ]

@@ -61,7 +61,7 @@ const shots = [
       await client.press('Adventuring Time')
       await client.screen('Adventuring Time')
       await client.away()
-      await shot('Ask a friend', 'The list of missing biomes tells you which friend has already been there, also while they are offline.')
+      await shot('Ask a friend', 'The list of missing biomes tells you which friend has already been there.')
     }
   },
   {

@@ -107,7 +107,7 @@ const shots = [
       await client.ask({ do: 'write', text: 'light block' })
       await sleep(800)
       await client.ask({ do: 'point', ...recipe(15) })
-      await shot('A recipe for each level', 'All fifteen recipes are in the recipe book from the start, no command and no creative mode needed.')
+      await shot('A recipe for each level', 'All fifteen light blocks are in the recipe book, one for each level.')
       await recipeBook(client)
     }
   },
