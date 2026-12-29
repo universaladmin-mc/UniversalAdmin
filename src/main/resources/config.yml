@@ -92,6 +92,11 @@ audit:
   # Record every admin action in the audit log. Extensions that forward them,
   # like Discord, work either way.
   enabled: true
+  # Also record commands of the game and other plugins that hand out power or
+  # things or stop the server, when somebody of the team types them: /op, /give,
+  # /item, /gamemode, /effect, /kill, /lp, /stop and a few more. Never what may
+  # contain a password (/login, /register, ...).
+  staff-commands: true
   # Days of audit history to keep. 0 = keep forever. Cleanup runs hourly.
   retention-days: 0
 
@@ -426,8 +431,9 @@ maintenance:
   # in the database across restarts.
   enabled: false
   # Shown to players who cannot join during maintenance (MiniMessage),
-  # unless a custom message was given when maintenance was switched on.
-  kick-message: "<red>Server is currently under maintenance."
+  # unless a message was given when maintenance was switched on. Empty: the
+  # text of the language file (server.maintenance.at-the-door).
+  kick-message: ""
 
 # Anonymous usage statistics. Exactly what is sent (and what never is):
 # docs/user/telemetry.md

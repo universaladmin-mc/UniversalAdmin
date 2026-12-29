@@ -94,7 +94,7 @@ public final class NetworkHomePage extends AbstractListGuiPage<NetworkServer> {
         if (here) {
             lore.add(text("network.gui.server.here"));
         }
-        lore.add(text("network.gui.server.click"));
+        lore.add(text(server.online() ? "network.gui.server.click" : "gui.hint.open"));
         if (!here && server.online()) {
             lore.add(text("network.gui.server.right-click"));
         }
@@ -118,7 +118,7 @@ public final class NetworkHomePage extends AbstractListGuiPage<NetworkServer> {
     private void promptAlert(GuiClickContext click) {
         Player viewer = click.viewer();
         GuiTextInput.request(viewer, text("network.gui.alert"), text("network.gui.alert-prompt"), "",
-                text("gui.confirm"), text("gui.cancel"),
+                text("network.gui.alert-send"), text("gui.cancel"),
                 typed -> {
                     if (typed.isBlank()) {
                         this.open(viewer);

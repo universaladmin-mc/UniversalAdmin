@@ -6,6 +6,7 @@ import dev.universaladmin.command.AdminCommand;
 import dev.universaladmin.command.Arguments;
 import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
+import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.server.MaintenanceScope;
@@ -17,10 +18,13 @@ import dev.universaladmin.modules.server.ServerPermissions;
 import dev.universaladmin.modules.server.action.BroadcastTitleInput;
 import dev.universaladmin.modules.server.action.EnableMaintenanceInput;
 import dev.universaladmin.modules.server.action.ServerActionIds;
+import dev.universaladmin.modules.server.action.StopRequest;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -68,6 +72,8 @@ public final class ServerCommands {
 
         private static final List<String> SUBCOMMANDS = List.of("status", "title", "actionbar", "shutdown", "restart", "cancel", "broadcast");
 
+        private static final List<String> TIMES = List.of("now", "1m", "5m", "10m");
+
         private final ServerDashboardService dashboard;
 
         ServerControl(ServerDashboardService dashboard) {
@@ -95,8 +101,8 @@ public final class ServerCommands {
                     }
                     invocation.run(ServerActionIds.BROADCAST_ACTIONBAR, invocation.joinArgs(1));
                 }
-                case "shutdown" -> invocation.run(ServerActionIds.SHUTDOWN, emptyToNull(invocation.joinArgs(1)));
-                case "restart" -> invocation.run(ServerActionIds.RESTART, emptyToNull(invocation.joinArgs(1)));
+                case "shutdown" -> stop(invocation, ServerActionIds.SHUTDOWN, ServerActionIds.SHUTDOWN_IN);
+                case "restart" -> stop(invocation, ServerActionIds.RESTART, ServerActionIds.RESTART_IN);
                 case "cancel" -> cancel(invocation);
                 default -> invocation.usage(this);
             }
@@ -131,6 +137,28 @@ public final class ServerCommands {
             invocation.run(ServerActionIds.BROADCAST_TITLE, new BroadcastTitleInput(title, subtitle));
         }
 
+        /** {@code restart 5m Update} says when; without a time it is the configured countdown. */
+        private static void stop(CommandInvocation invocation, ActionId withCountdown, ActionId withTime) {
+            Optional<Duration> in = invocation.arg(1).flatMap(ServerControl::time);
+            if (in.isPresent()) {
+                invocation.run(withTime, new StopRequest(in.get(), emptyToNull(invocation.joinArgs(2))));
+            } else {
+                invocation.run(withCountdown, emptyToNull(invocation.joinArgs(1)));
+            }
+        }
+
+        /** {@code now}, {@code 30s} or {@code 5m}; empty if the word is the start of a reason. */
+        static Optional<Duration> time(String word) {
+            if (word.equalsIgnoreCase("now")) {
+                return Optional.of(Duration.ZERO);
+            }
+            try {
+                return DurationParser.parse(word);
+            } catch (DurationParseException e) {
+                return Optional.empty();
+            }
+        }
+
         /** Cancels whichever of a pending shutdown/restart is actually active. */
         private void cancel(CommandInvocation invocation) {
             invocation.<Void, Object>execute(ServerActionIds.CANCEL_SHUTDOWN, null).thenCompose(result ->
@@ -148,7 +176,11 @@ public final class ServerCommands {
 
         @Override
         public List<String> complete(CommandInvocation invocation) {
-            return invocation.argCount() <= 1 ? SUBCOMMANDS : List.of();
+            if (invocation.argCount() <= 1) {
+                return SUBCOMMANDS;
+            }
+            String sub = invocation.arg(0).orElse("").toLowerCase(Locale.ROOT);
+            return invocation.argCount() == 2 && (sub.equals("restart") || sub.equals("shutdown")) ? TIMES : List.of();
         }
 
         private static String emptyToNull(String value) {

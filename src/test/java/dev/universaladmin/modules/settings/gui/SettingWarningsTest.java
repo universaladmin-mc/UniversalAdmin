@@ -9,6 +9,7 @@ import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingDefinition;
 import dev.universaladmin.settings.SettingRegistry;
+import dev.universaladmin.settings.SettingTexts;
 import org.junit.jupiter.api.Test;
 
 /** One click used to move the server to an empty database, without a word. */
@@ -37,7 +38,7 @@ class SettingWarningsTest {
             for (SettingDefinition<?> definition : registry.all()) {
                 String path = definition.key().configPath();
                 if (path.startsWith("modules.")) {
-                    assertEquals(SettingsGuiContext.description(messages, definition),
+                    assertEquals(SettingTexts.description(messages, definition),
                             SettingWarnings.before(messages, path, "false").orElseThrow(), path);
                     assertFalse(SettingWarnings.before(messages, path, "true").isPresent(), path);
                 }

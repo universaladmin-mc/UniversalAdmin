@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.performance.gui;
 
+import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiGlass;
@@ -10,7 +11,6 @@ import dev.universaladmin.gui.GuiRows;
 import dev.universaladmin.gui.GuiView;
 import dev.universaladmin.modules.performance.PerformanceSettings;
 import dev.universaladmin.modules.performance.PerformanceSnapshot;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -63,7 +63,10 @@ public final class PerformanceHomePage extends AbstractGuiPage {
                         clickCtx -> clickCtx.open(new PerformanceWorldsPage(ctx))),
                 GuiButton.of(GuiItem.of(Material.SPAWNER, text("performance.gui.home.entities-nav"),
                         List.of(text("performance.gui.home.entities-nav-lore"), text("gui.hint.open"))),
-                        clickCtx -> clickCtx.open(new PerformanceEntityOverviewPage(ctx)))));
+                        clickCtx -> clickCtx.open(new PerformanceEntityOverviewPage(ctx))),
+                GuiButton.of(GuiItem.of(Material.LODESTONE, text("performance.gui.places.title-button"),
+                        List.of(text("performance.gui.places.title-lore"), text("gui.hint.open"))),
+                        clickCtx -> clickCtx.open(new PerformanceEntityPlacesPage(ctx, null, null)))));
     }
 
     /** The value in the name - readable without hovering. */
@@ -85,7 +88,7 @@ public final class PerformanceHomePage extends AbstractGuiPage {
                 tile(Material.GRASS_BLOCK, "performance.gui.home.chunks", String.valueOf(snapshot.loadedChunks()), List.of()),
                 tile(Material.ZOMBIE_HEAD, "performance.gui.home.entities", String.valueOf(snapshot.entityCount()), List.of()),
                 tile(Material.FILLED_MAP, "performance.gui.home.worlds", String.valueOf(snapshot.worldCount()), List.of()),
-                tile(Material.RECOVERY_COMPASS, "performance.gui.home.uptime", formatUptime(snapshot.uptime()), List.of()));
+                tile(Material.RECOVERY_COMPASS, "performance.gui.home.uptime", DurationParser.format(snapshot.uptime()), List.of()));
     }
 
     /**
@@ -101,9 +104,9 @@ public final class PerformanceHomePage extends AbstractGuiPage {
         Light mspt = snapshot.mspt() > msptLimit ? Light.BAD : snapshot.mspt() > msptLimit * 0.8 ? Light.CLOSE : Light.GOOD;
         Light memory = snapshot.usedMemoryPercent() > memoryLimit ? Light.BAD
                 : snapshot.usedMemoryPercent() > memoryLimit - 10 ? Light.CLOSE : Light.GOOD;
-        return List.of(light(tps, "performance.gui.home.tps", String.format(Locale.ROOT, "< %.1f", tpsLimit)),
-                light(mspt, "performance.gui.home.mspt", String.format(Locale.ROOT, "> %.0f ms", msptLimit)),
-                light(memory, "performance.gui.home.memory", String.format(Locale.ROOT, "> %.0f%%", memoryLimit)));
+        return List.of(light(tps, "tps", String.format(Locale.ROOT, "%.0f", tpsLimit)),
+                light(mspt, "mspt", String.format(Locale.ROOT, "%.0f", msptLimit)),
+                light(memory, "memory", String.format(Locale.ROOT, "%.0f", memoryLimit)));
     }
 
     private enum Light {
@@ -120,21 +123,22 @@ public final class PerformanceHomePage extends AbstractGuiPage {
         }
     }
 
-    private GuiButton light(Light light, String labelKey, String limit) {
-        Component name = Component.join(JoinConfiguration.noSeparators(), text(labelKey),
+    /** @param value {@code tps}, {@code mspt} or {@code memory} */
+    private GuiButton light(Light light, String value, String limit) {
+        Component name = Component.join(JoinConfiguration.noSeparators(), text("performance.gui.home." + value),
                 Component.text(": ", NamedTextColor.DARK_GRAY), text("performance.gui.home.light." + light.key));
-        return GuiButton.display(GuiItem.glass(light.glass, name, List.of(text("performance.gui.home.light.limit", limit))));
+        List<Component> lore = new ArrayList<>();
+        if (light != Light.GOOD) {
+            lore.addAll(wrapped("performance.gui.home.advice." + value));
+        }
+        lore.addAll(wrapped("performance.gui.home.limit." + value, limit));
+        return GuiButton.display(GuiItem.glass(light.glass, name, lore));
     }
 
     private GuiButton tile(Material material, String labelKey, String value, List<Component> lore) {
         Component name = Component.join(JoinConfiguration.noSeparators(), text(labelKey),
                 Component.text(": ", NamedTextColor.DARK_GRAY), Component.text(value, NamedTextColor.WHITE));
         return GuiButton.display(GuiItem.of(material, name, lore));
-    }
-
-    private String formatUptime(Duration uptime) {
-        long seconds = uptime.toSeconds();
-        return "%dh %dm %ds".formatted(seconds / 3600, (seconds % 3600) / 60, seconds % 60);
     }
 
     private String formatMegabytes(long bytes) {

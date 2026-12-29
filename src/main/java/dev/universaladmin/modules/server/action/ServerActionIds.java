@@ -20,5 +20,8 @@ public final class ServerActionIds {
     public static final ActionId SHUTDOWN = ActionId.core("server.shutdown");
     public static final ActionId CANCEL_SHUTDOWN = ActionId.core("server.shutdown.cancel");
     public static final ActionId RESTART = ActionId.core("server.restart");
+    /** At once or in so many minutes, instead of after the configured countdown. */
+    public static final ActionId SHUTDOWN_IN = ActionId.core("server.shutdown.in");
+    public static final ActionId RESTART_IN = ActionId.core("server.restart.in");
     public static final ActionId CANCEL_RESTART = ActionId.core("server.restart.cancel");
 }

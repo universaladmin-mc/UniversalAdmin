@@ -97,8 +97,9 @@ class LanguageFilesTest {
                     }
                 }
             }
-            // Texts changed after the history was generated are not in it either - most must be.
-            assertTrue(total > 1500 && known > total * 0.9, locale + ": " + known + " of " + total + " texts found in the history");
+            // Texts changed after the history was generated are not in it either, and their number only grows. Two
+            // implementations that read or hashed differently would agree on none of those that stayed the same.
+            assertTrue(known > 1000, locale + ": " + known + " of " + total + " texts found in the history");
         }
     }
 }

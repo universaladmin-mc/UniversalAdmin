@@ -1,8 +1,9 @@
 package dev.universaladmin.modules.server.gui;
 
 import dev.universaladmin.action.ActionId;
+import dev.universaladmin.core.ComponentStatus;
+import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.AbstractGuiPage;
-import dev.universaladmin.gui.ConfirmationDialog;
 import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiForm;
 import dev.universaladmin.gui.GuiGlass;
@@ -10,8 +11,11 @@ import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiPageId;
 import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiRows;
+import dev.universaladmin.gui.GuiSwitch;
 import dev.universaladmin.gui.GuiTextInput;
 import dev.universaladmin.gui.GuiView;
+import dev.universaladmin.gui.ModuleNames;
+import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.modules.server.MaintenanceScope;
 import dev.universaladmin.modules.server.MaintenanceState;
 import dev.universaladmin.modules.server.ServerDashboardSnapshot;
@@ -19,11 +23,11 @@ import dev.universaladmin.modules.server.ServerLifecycleService;
 import dev.universaladmin.modules.server.ServerPermissions;
 import dev.universaladmin.modules.server.action.BroadcastTitleInput;
 import dev.universaladmin.modules.server.action.ServerActionIds;
-import dev.universaladmin.settings.CoreSettings;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -33,10 +37,7 @@ import org.bukkit.entity.Player;
 
 /**
  * {@code server.home} - the Server module's dashboard: live environment info
- * plus navigation into broadcast/maintenance/shutdown/restart, registered by
- * {@code ServerModule} in place of the {@code PlaceholderGuiPage} {@code
- * UniversalAdminPlugin} used to register for this id (same precedent as
- * {@code players.home}/{@code moderation.home}).
+ * plus navigation into broadcast/maintenance/shutdown/restart.
  */
 public final class ServerHomePage extends AbstractGuiPage {
 
@@ -66,11 +67,12 @@ public final class ServerHomePage extends AbstractGuiPage {
         Player viewer = context.viewer();
         GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("server.gui.home.row.status"), statusTiles());
         GuiRows.place(view, viewer, 1, 0, GuiGlass.LIME, text("server.gui.home.row.broadcast"), List.of(
-                new GuiButton(GuiItem.of(Material.PAPER, text("server.gui.home.broadcast-message")),
+                new GuiButton(GuiItem.of(Material.PAPER, text("server.gui.home.broadcast-message"), wrapped("server.gui.home.broadcast-message-lore")),
                         ServerPermissions.BROADCAST, clickCtx -> promptBroadcastMessage(clickCtx.viewer())),
-                new GuiButton(GuiItem.of(Material.OAK_SIGN, text("server.gui.home.broadcast-title")),
+                new GuiButton(GuiItem.of(Material.OAK_SIGN, text("server.gui.home.broadcast-title"), wrapped("server.gui.home.broadcast-title-lore")),
                         ServerPermissions.BROADCAST, clickCtx -> promptBroadcastTitle(clickCtx.viewer())),
-                new GuiButton(GuiItem.of(Material.NAME_TAG, text("server.gui.home.broadcast-actionbar")),
+                new GuiButton(GuiItem.of(Material.NAME_TAG, text("server.gui.home.broadcast-actionbar"),
+                        wrapped("server.gui.home.broadcast-actionbar-lore")),
                         ServerPermissions.BROADCAST, clickCtx -> promptBroadcastActionbar(clickCtx.viewer()))));
         GuiRows.place(view, viewer, 2, 0, GuiGlass.ORANGE, text("server.gui.home.row.maintenance"), List.of(maintenanceTile(viewer)));
         GuiRows.place(view, viewer, 3, 0, GuiGlass.RED, text("server.gui.home.row.lifecycle"), lifecycleButtons(viewer));
@@ -86,16 +88,29 @@ public final class ServerHomePage extends AbstractGuiPage {
                 tile(Material.BOOK, "server.gui.home.version", "v" + snapshot.pluginVersion(), List.of(
                         text("server.gui.home.version-lore", snapshot.pluginVersion(), snapshot.paperVersion(),
                                 snapshot.minecraftVersion(), snapshot.javaVersion()))),
-                tile(Material.CLOCK, "server.gui.home.uptime", formatUptime(snapshot.uptime()), List.of()),
+                tile(Material.CLOCK, "server.gui.home.uptime", DurationParser.format(snapshot.uptime()), List.of()),
                 tile(Material.PLAYER_HEAD, "server.gui.home.players", snapshot.onlinePlayers() + " / " + snapshot.maxPlayers(), List.of()),
                 tile(Material.GRASS_BLOCK, "server.gui.home.worlds", String.valueOf(snapshot.worldCount()), List.of()),
                 tile(Material.REDSTONE, "server.gui.home.memory",
                         formatMegabytes(snapshot.usedMemoryBytes()) + " / " + formatMegabytes(snapshot.maxMemoryBytes()) + " MB", List.of()),
                 tile(Material.COMPARATOR, "server.gui.home.cpu", cpu,
                         List.of(text("server.gui.home.cores", snapshot.availableProcessors()))),
-                tile(Material.ENDER_CHEST, "server.gui.home.database", snapshot.databaseStatus().name(), List.of()),
+                tile(Material.ENDER_CHEST, "server.gui.home.database", plain(databaseKey(snapshot.databaseStatus())), List.of()),
                 tile(Material.BOOKSHELF, "server.gui.home.modules", String.valueOf(snapshot.enabledModules().size()),
-                        List.of(Component.text(String.join(", ", snapshot.enabledModules()), NamedTextColor.GRAY))));
+                        List.of(Component.text(snapshot.enabledModules().stream().map(this::moduleName).sorted(String.CASE_INSENSITIVE_ORDER)
+                                .collect(Collectors.joining(", ")), NamedTextColor.GRAY))));
+    }
+
+    private static String databaseKey(ComponentStatus status) {
+        return switch (status) {
+            case ONLINE -> "server.gui.home.database-fine";
+            case DEGRADED -> "server.gui.home.database-slow";
+            case OFFLINE, NOT_IMPLEMENTED -> "server.gui.home.database-gone";
+        };
+    }
+
+    private String moduleName(String module) {
+        return PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(ModuleNames.name(messages, ctx.modules(), module)));
     }
 
     private GuiButton tile(Material material, String labelKey, String value, List<Component> lore) {
@@ -109,7 +124,7 @@ public final class ServerHomePage extends AbstractGuiPage {
         MaintenanceState state = ctx.maintenanceService().current();
         MaintenanceState network = ctx.maintenanceService().current(MaintenanceScope.NETWORK);
         boolean active = state.enabled() || network.enabled();
-        List<Component> lore = new ArrayList<>();
+        List<Component> lore = new ArrayList<>(wrapped(active ? "server.gui.maintenance.on-effect" : "server.gui.maintenance.off-effect"));
         if (network.enabled()) {
             lore.add(text("server.gui.home.maintenance-network"));
         }
@@ -117,32 +132,52 @@ public final class ServerHomePage extends AbstractGuiPage {
         if (active && shown.reason() != null && !shown.reason().isBlank()) {
             lore.add(text("server.gui.home.maintenance-reason", shown.reason()));
         }
-        Material material = active ? Material.RED_WOOL : Material.LIME_WOOL;
-        Component name = text(active ? "server.gui.home.maintenance-on" : "server.gui.home.maintenance-off");
+        Component label = text("server.gui.maintenance.switch");
         if (!viewer.hasPermission(ServerPermissions.MAINTENANCE.value())) {
-            return GuiButton.display(GuiItem.of(material, name, lore));
+            return GuiButton.display(GuiSwitch.item(messages, Material.IRON_DOOR, active, label, lore));
         }
         lore.add(text("gui.hint.open"));
-        return GuiButton.of(GuiItem.of(material, name, lore), clickCtx -> clickCtx.open(new ServerMaintenancePage(ctx)));
+        return GuiButton.of(GuiSwitch.item(messages, Material.IRON_DOOR, active, label, lore),
+                clickCtx -> clickCtx.open(new ServerMaintenancePage(ctx)));
     }
 
-    /** Restart and shutdown - and, while one is counting down, the button to cancel it. */
+    /**
+     * Restart, stop, and the button that calls either off - in the same place
+     * whether something is counting down or not (ADR 0037).
+     */
     private List<GuiButton> lifecycleButtons(Player viewer) {
-        List<GuiButton> buttons = new ArrayList<>();
-        buttons.add(new GuiButton(GuiItem.of(Material.RESPAWN_ANCHOR, text("server.gui.home.restart")),
-                ServerPermissions.RESTART, clickCtx -> promptLifecycle(clickCtx.viewer(), false)));
-        buttons.add(new GuiButton(GuiItem.of(Material.MAGMA_BLOCK, text("server.gui.home.shutdown")),
-                ServerPermissions.SHUTDOWN, clickCtx -> promptLifecycle(clickCtx.viewer(), true)));
         ServerLifecycleService.PendingSnapshot pending = ctx.lifecycleService().pending();
-        if (pending.action() != ServerLifecycleService.PendingAction.NONE) {
-            boolean isShutdown = pending.action() == ServerLifecycleService.PendingAction.SHUTDOWN;
-            ActionId cancelId = isShutdown ? ServerActionIds.CANCEL_SHUTDOWN : ServerActionIds.CANCEL_RESTART;
-            buttons.add(new GuiButton(GuiItem.of(Material.BARRIER,
-                    text(isShutdown ? "server.gui.home.pending-shutdown" : "server.gui.home.pending-restart", pending.remainingSeconds())),
-                    isShutdown ? ServerPermissions.SHUTDOWN : ServerPermissions.RESTART,
-                    clickCtx -> ServerGuiActions.<Void>runAction(ctx, clickCtx.viewer(), cancelId, null, () -> this.open(clickCtx.viewer()))));
+        GuiButton restart = new GuiButton(GuiItem.of(Material.RESPAWN_ANCHOR, text("server.gui.home.restart"),
+                List.of(text("server.gui.home.restart-lore"), text("gui.hint.choose"))),
+                ServerPermissions.RESTART, clickCtx -> new StopForm(ctx, false).open(clickCtx.viewer(), () -> this.open(clickCtx.viewer())));
+        GuiButton shutdown = new GuiButton(GuiItem.of(Material.MAGMA_BLOCK, text("server.gui.home.shutdown"),
+                List.of(text("server.gui.home.shutdown-lore"), text("gui.hint.choose"))),
+                ServerPermissions.SHUTDOWN, clickCtx -> new StopForm(ctx, true).open(clickCtx.viewer(), () -> this.open(clickCtx.viewer())));
+        if (pending.action() == ServerLifecycleService.PendingAction.NONE) {
+            boolean mayStop = viewer.hasPermission(ServerPermissions.RESTART.value()) || viewer.hasPermission(ServerPermissions.SHUTDOWN.value());
+            return mayStop ? List.of(restart, shutdown, GuiButton.display(GuiItem.of(Material.BARRIER, text("server.gui.home.cancel")))
+                    .unavailable(text("server.gui.home.cancel-nothing"))) : List.of();
         }
-        return buttons;
+        Component busy = text("server.gui.home.cancel-first");
+        return List.of(restart.unavailable(busy), shutdown.unavailable(busy), cancelButton(viewer, pending));
+    }
+
+    /** Everybody on this page sees what is coming; calling it off needs the permission for starting it. */
+    private GuiButton cancelButton(Player viewer, ServerLifecycleService.PendingSnapshot pending) {
+        boolean stops = pending.action() == ServerLifecycleService.PendingAction.SHUTDOWN;
+        List<Component> lore = new ArrayList<>();
+        if (pending.reason() != null && !pending.reason().isBlank()) {
+            lore.add(text("server.gui.home.maintenance-reason", pending.reason()));
+        }
+        Component name = text(stops ? "server.gui.home.shutdown-soon" : "server.gui.home.restart-soon",
+                DurationParser.format(Duration.ofSeconds(pending.remainingSeconds())));
+        if (!viewer.hasPermission((stops ? ServerPermissions.SHUTDOWN : ServerPermissions.RESTART).value())) {
+            return GuiButton.display(GuiItem.of(Material.CLOCK, name, lore));
+        }
+        lore.add(text("server.gui.home.cancel-hint"));
+        ActionId cancel = stops ? ServerActionIds.CANCEL_SHUTDOWN : ServerActionIds.CANCEL_RESTART;
+        return GuiButton.of(GuiItem.of(Material.BARRIER, name, lore).glint(true),
+                clickCtx -> ServerGuiActions.<Void>runAction(ctx, clickCtx.viewer(), cancel, null, () -> this.open(clickCtx.viewer())));
     }
 
     private String plain(String key) {
@@ -153,7 +188,7 @@ public final class ServerHomePage extends AbstractGuiPage {
     private void promptBroadcastMessage(Player viewer) {
         GuiForm.builder(text("server.gui.home.broadcast-message"))
                 .multilineText("message", text("server.gui.prompt.message"), "", 255, 4)
-                .open(viewer, text("gui.confirm"), text("gui.cancel"),
+                .open(viewer, text("server.gui.prompt.send"), text("gui.cancel"),
                         response -> submitOrReopen(viewer, response.text("message"),
                                 message -> ServerGuiActions.runAction(ctx, viewer, ServerActionIds.BROADCAST_MESSAGE,
                                         message, () -> this.open(viewer))),
@@ -165,7 +200,7 @@ public final class ServerHomePage extends AbstractGuiPage {
         GuiForm.builder(text("server.gui.home.broadcast-title"))
                 .text("title", text("server.gui.prompt.title"), "", 128)
                 .text("subtitle", text("server.gui.prompt.subtitle"), "", 128)
-                .open(viewer, text("gui.confirm"), text("gui.cancel"),
+                .open(viewer, text("server.gui.prompt.send"), text("gui.cancel"),
                         response -> submitOrReopen(viewer, response.text("title"),
                                 title -> ServerGuiActions.runAction(ctx, viewer, ServerActionIds.BROADCAST_TITLE,
                                         new BroadcastTitleInput(title, response.textOrNull("subtitle")), () -> this.open(viewer))),
@@ -174,30 +209,11 @@ public final class ServerHomePage extends AbstractGuiPage {
 
     private void promptBroadcastActionbar(Player viewer) {
         GuiTextInput.request(viewer, text("server.gui.home.broadcast-actionbar"), text("server.gui.prompt.message"), "",
-                text("gui.confirm"), text("gui.cancel"),
+                text("server.gui.prompt.send"), text("gui.cancel"),
                 submitted -> submitOrReopen(viewer, submitted,
                         message -> ServerGuiActions.runAction(ctx, viewer, ServerActionIds.BROADCAST_ACTIONBAR,
                                 message, () -> this.open(viewer))),
                 () -> this.open(viewer));
-    }
-
-    private void promptLifecycle(Player viewer, boolean shutdown) {
-        GuiTextInput.request(viewer, text(shutdown ? "server.gui.home.shutdown" : "server.gui.home.restart"),
-                text("server.gui.prompt.reason-optional"), "", text("gui.confirm"), text("gui.cancel"),
-                reason -> confirmLifecycle(viewer, shutdown, reason == null || reason.isBlank() ? null : reason.trim()),
-                () -> this.open(viewer));
-    }
-
-    private void confirmLifecycle(Player viewer, boolean shutdown, String reason) {
-        ActionId actionId = shutdown ? ServerActionIds.SHUTDOWN : ServerActionIds.RESTART;
-        Runnable apply = () -> ServerGuiActions.runAction(ctx, viewer, actionId, reason, () -> this.open(viewer));
-        if (!ctx.settings().get(CoreSettings.GUI_CONFIRMATIONS)) {
-            apply.run();
-            return;
-        }
-        ConfirmationDialog.open(viewer, framework, messages, text(shutdown ? "server.gui.home.shutdown" : "server.gui.home.restart"),
-                List.of(text(shutdown ? "server.gui.confirm.shutdown" : "server.gui.confirm.restart")),
-                ConfirmationDialog.DangerLevel.DANGEROUS, confirmCtx -> apply.run(), confirmCtx -> confirmCtx.back());
     }
 
     private void submitOrReopen(Player viewer, String submitted, java.util.function.Consumer<String> onNonBlank) {
@@ -206,11 +222,6 @@ public final class ServerHomePage extends AbstractGuiPage {
             return;
         }
         onNonBlank.accept(submitted.trim());
-    }
-
-    private String formatUptime(Duration uptime) {
-        long seconds = uptime.toSeconds();
-        return "%dh %dm %ds".formatted(seconds / 3600, (seconds % 3600) / 60, seconds % 60);
     }
 
     private String formatMegabytes(long bytes) {

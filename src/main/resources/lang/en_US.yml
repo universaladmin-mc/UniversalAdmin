@@ -609,14 +609,16 @@ server:
   action:
     message-required: "<red>A message is required."
     title-required: "<red>A title is required."
-    already-pending: "<red>A shutdown or restart is already pending - cancel it first."
-    nothing-pending: "<red>Nothing is currently pending."
+    already-pending: "<red>A restart or stop is counting down already - call it off first."
+    nothing-pending: "<red>There is nothing to call off."
     label-shutdown: "Shutdown"
     label-restart: "Restart"
     countdown-warning: "<yellow>{0} in {1} second(s)."
+    countdown-warning-minutes: "<yellow>{0} in {1} minute(s)."
     executing-now: "<red>{0} now."
     countdown-cancelled: "<green>{0} cancelled."
-    network-required: "<red>Network maintenance needs network mode (network.enabled in config.yml)."
+    network-required: "<red>That needs network mode <gray>(network.enabled in config.yml)</gray>."
+    too-far-ahead: "<red>That is too far ahead - at most <white>{0}</white>."
   gui:
     action:
       success: "<green>Done."
@@ -636,66 +638,96 @@ server:
       worlds: "<gray>Worlds"
       memory: "<gray>Memory"
       cpu: "<gray>CPU"
-      cpu-unavailable: "<gray>n/a"
+      cpu-unavailable: "unknown"
       database: "<gray>Database"
-      modules: "<gray>Enabled Modules"
-      maintenance-on: "<red>Maintenance: ON"
-      maintenance-off: "<green>Maintenance: OFF"
+      modules: "<gray>Features on"
       maintenance-reason: "<gray>Reason: <white>{0}"
-      maintenance-network: "<red>The whole network is in maintenance"
-      broadcast-message: "<aqua>Broadcast Message"
-      broadcast-title: "<aqua>Broadcast Title"
-      broadcast-actionbar: "<aqua>Broadcast Actionbar"
-      maintenance-manage: "<yellow>Manage Maintenance Mode"
-      shutdown: "<red>Shutdown"
-      restart: "<red>Restart"
-      pending-shutdown: "<red>Shutdown in {0}s - click to cancel"
-      pending-restart: "<red>Restart in {0}s - click to cancel"
+      maintenance-network: "<yellow>The whole network is closed"
+      broadcast-message: "<aqua>Message to everyone"
+      broadcast-title: "<aqua>Title to everyone"
+      broadcast-actionbar: "<aqua>Short line to everyone"
+      shutdown: "<red>Stop the server"
+      restart: "<yellow>Restart"
+      database-fine: "fine"
+      database-slow: "limited"
+      database-gone: "not reachable"
+      broadcast-message-lore: "<gray>In chat, several lines if you like"
+      broadcast-title-lore: "<gray>Big letters in the middle of the screen"
+      broadcast-actionbar-lore: "<gray>One line above the hotbar, for a few seconds"
+      restart-lore: "<gray>At once or in a few minutes"
+      shutdown-lore: "<gray>It has to be started by hand again"
+      cancel: "<gray>Call it off"
+      cancel-nothing: "Nothing is counting down."
+      cancel-first: "A countdown is running - call it off first."
+      cancel-hint: "<yellow>Click to call it off"
+      restart-soon: "<yellow>Restart in <white>{0}"
+      shutdown-soon: "<red>The server stops in <white>{0}"
     prompt:
-      message: "Enter the message to broadcast"
-      title: "Enter the title"
-      subtitle: "Enter the subtitle (optional)"
-      reason-optional: "Enter a reason (optional)"
-      allowed-players: "Enter allowed player names, comma-separated"
-      maintenance-message: "Message for players who cannot join (optional)"
-    confirm:
-      shutdown: "<gray>This shuts the server down for everyone currently online."
-      restart: "<gray>This restarts the server - whether it comes back up depends on how it was started."
+      message: "Message"
+      title: "Title"
+      subtitle: "Small line below it (optional)"
+      reason-optional: "Reason (optional, for staff)"
+      allowed-players: "Names, separated by commas"
+      maintenance-message: "What players read who cannot join (optional)"
+      send: "Send"
     maintenance:
-      title: "<gold><bold>Maintenance Mode"
-      status-on: "<red>Maintenance mode is ON"
-      status-off: "<green>Maintenance mode is OFF"
+      title: "<gold><bold>Maintenance"
       status-reason: "<gray>Reason: <white>{0}"
-      enable: "<red>Enable Maintenance Mode"
-      disable: "<green>Disable Maintenance Mode"
-      confirm-enable: "<gray>Only bypass-permitted and allow-listed players will be able to join."
-      confirm-disable: "<gray>Every player will be able to join again."
-      allowed-players: "<aqua>Allowed Players"
-      allowed-players-lore: "<gray>{0} player(s) allowed to join anyway."
-      kick-prompt: "Kick players currently online without bypass?"
-      network-status-on: "<red>Network maintenance is ON"
-      network-status-off: "<green>Network maintenance is OFF"
-      network-enable: "<red>Enable Network Maintenance"
-      network-disable: "<green>Disable Network Maintenance"
-      network-confirm-enable: "<gray>On every server of the network, only bypass-permitted and allow-listed players will be able to join."
-      network-confirm-disable: "<gray>Every player will be able to join the network again."
-      network-allowed-players: "<aqua>Allowed Players (Network)"
+      enable: "<yellow>Switch on maintenance"
+      disable: "<yellow>Switch off maintenance?"
+      confirm-enable: "<gray>Then only staff and the allowed players can still join."
+      confirm-disable: "<gray>Everyone can join again."
+      allowed-players: "<aqua>Allowed players"
+      allowed-players-lore: "<gray>They can join during maintenance, too. Staff always can."
+      kick-prompt: "Kick everyone who may not be on the server now"
+      network-enable: "<yellow>Switch on maintenance in the whole network"
+      network-disable: "<yellow>Switch off maintenance in the whole network?"
+      network-confirm-enable: "<gray>Then only staff and the allowed players can still join, on all servers."
+      network-confirm-disable: "<gray>Everyone can join the network again."
+      network-allowed-players: "<aqua>Allowed players (network)"
+      row-server: "<gold><bold>This server"
+      row-network: "<light_purple><bold>Whole network"
+      switch: "<white>Maintenance"
+      on-effect: "<gray>Only staff and the allowed players can join."
+      off-effect: "<gray>Everyone can join."
+      network-on-effect: "<gray>On all servers only staff and the allowed players can join."
+      network-off-effect: "<gray>Everyone can join the network."
+      others-read: "<gray>The others read:"
+      switch-on: "Switch on"
+      switch-off: "Switch off"
+      allowed-count: "<aqua>Allowed players: <white>{0}"
+    stop:
+      countdown: "Everyone sees a countdown (except with \"At once\"). You can call it off on the Server page."
+      restart-note: "If the server does not come back by itself: start it at your host."
+      shutdown-note: "The server stops and has to be started by hand."
+      when: "When"
+      now: "At once"
+      in-one-minute: "In 1 minute"
+      in-minutes: "In {0} minutes"
+      in-seconds: "In {0} seconds"
+      reason: "Reason (optional, for the audit log)"
   result:
     broadcast: "<gray>Message sent to <white>{0}</white> online player(s)."
     actionbar: "<gray>Action bar shown to <white>{0}</white> online player(s)."
     title: "<gray>Title shown to <white>{0}</white> online player(s)."
-    restart-scheduled: "<gray>Restart scheduled - countdown <aqua>{0}</aqua> seconds. Cancel with <white>/admin server cancel</white>."
-    shutdown-scheduled: "<gray>Shutdown scheduled - countdown <aqua>{0}</aqua> seconds. Cancel with <white>/admin server cancel</white>."
-    restart-cancelled: "<gray>Restart <green>cancelled</green>."
-    shutdown-cancelled: "<gray>Shutdown <green>cancelled</green>."
-    maintenance-on: "<gray>Maintenance mode is now <red>ON</red>. Reason: <white>{0}</white> <dark_gray>({1} player(s) allowed)</dark_gray>"
-    maintenance-on-kick: "<gray>Maintenance mode is now <red>ON</red> - everyone without access was kicked. Reason: <white>{0}</white> <dark_gray>({1} player(s) allowed)</dark_gray>"
-    maintenance-off: "<gray>Maintenance mode is now <green>OFF</green> - everyone can join again."
-    maintenance-allowed: "<gray>Maintenance allow list saved: <white>{0}</white> player(s)."
-    network-maintenance-on: "<gray>Network maintenance is now <red>ON</red> on every server. Reason: <white>{0}</white> <dark_gray>({1} player(s) allowed)</dark_gray>"
-    network-maintenance-on-kick: "<gray>Network maintenance is now <red>ON</red> - everyone without access left the network. Reason: <white>{0}</white> <dark_gray>({1} player(s) allowed)</dark_gray>"
-    network-maintenance-off: "<gray>Network maintenance is now <green>OFF</green> - everyone can join the network again."
-    network-maintenance-allowed: "<gray>Network maintenance allow list saved: <white>{0}</white> player(s)."
+    restart-scheduled: "<gray>The server restarts in <aqua>{0}</aqua> seconds.</gray> <click:run_command:''/admin server cancel''><hover:show_text:''<gray>/admin server cancel''><red>[Call it off]</red></hover></click>"
+    shutdown-scheduled: "<gray>The server stops in <aqua>{0}</aqua> seconds.</gray> <click:run_command:''/admin server cancel''><hover:show_text:''<gray>/admin server cancel''><red>[Call it off]</red></hover></click>"
+    restart-cancelled: "<gray>The restart is <green>called off</green>."
+    shutdown-cancelled: "<gray>The server keeps running."
+    maintenance-on: "<gray>Maintenance is <yellow>on</yellow>. Reason: <white>{0}</white> <dark_gray>(allowed players: {1})</dark_gray>"
+    maintenance-on-kick: "<gray>Maintenance is <yellow>on</yellow>, everyone who may not be here was kicked. Reason: <white>{0}</white> <dark_gray>(allowed players: {1})</dark_gray>"
+    maintenance-off: "<gray>Maintenance is <green>over</green> - everyone can join again."
+    maintenance-allowed: "<gray>Players who may join during maintenance: <white>{0}</white>."
+    network-maintenance-on: "<gray>Maintenance is <yellow>on</yellow> on all servers. Reason: <white>{0}</white> <dark_gray>(allowed players: {1})</dark_gray>"
+    network-maintenance-on-kick: "<gray>Maintenance is <yellow>on</yellow> on all servers, everyone else was removed from the network. Reason: <white>{0}</white> <dark_gray>(allowed players: {1})</dark_gray>"
+    network-maintenance-off: "<gray>Maintenance is <green>over</green> on all servers - everyone can join the network again."
+    network-maintenance-allowed: "<gray>Players who may join during maintenance of the network: <white>{0}</white>."
+    restart-in: "<gray>The server restarts in <aqua>{0}</aqua>.</gray> <click:run_command:''/admin server cancel''><hover:show_text:''<gray>/admin server cancel''><red>[Call it off]</red></hover></click>"
+    shutdown-in: "<gray>The server stops in <aqua>{0}</aqua>.</gray> <click:run_command:''/admin server cancel''><hover:show_text:''<gray>/admin server cancel''><red>[Call it off]</red></hover></click>"
+    restart-now: "<gray>The server restarts now."
+    shutdown-now: "<gray>The server stops now."
+  maintenance:
+    at-the-door: "<yellow>We are working on the server.</yellow><newline><gray>Please try again later."
 
 worlds:
   action:
@@ -737,7 +769,7 @@ worlds:
       title: "<gold><bold>Worlds"
       environment: "Environment: {0}"
       players: "Players: {0}"
-      chunks: "Loaded Chunks: {0}"
+      chunks: "Loaded chunks: {0}"
       entities: "Entities: {0}"
       difficulty: "Difficulty: {0}"
       time: "Time: {0}"
@@ -748,7 +780,7 @@ worlds:
       seed: "Seed"
       spawn: "Spawn"
       players: "Players"
-      chunks: "Loaded Chunks"
+      chunks: "Loaded chunks"
       entities: "Entities"
       difficulty: "Difficulty"
       time: "Time"
@@ -756,12 +788,12 @@ worlds:
       border-size: "World border"
       spawn-lore: "<gray>New players start here, and whoever dies without a bed comes back here."
     buttons:
-      teleport: "<light_purple>Teleport to Spawn"
+      teleport: "<light_purple>Teleport to the spawn"
       set-spawn: "<gold>Move the spawn here"
       set-time: "<dark_aqua>Set the time"
       set-weather: "<dark_aqua>Choose the weather"
       set-difficulty: "<dark_red>Choose the difficulty"
-      border: "<yellow>World Border"
+      border: "<yellow>World border"
       gamerules: "<gold>Game rules"
       set-spawn-lore: "<gray>To where you are standing right now. You are asked first."
       set-spawn-elsewhere: "<gray>You have to stand in this world."
@@ -840,67 +872,92 @@ whitelist:
       error: "<red>Something went wrong running that action."
     home:
       title: "<gold><bold>Whitelist"
-      status-on: "<green>Whitelist: ON"
-      status-off: "<red>Whitelist: OFF"
-      enable: "<green>Enable"
-      disable: "<red>Disable"
-      members: "<aqua>Members"
-      members-lore: "<gray>Browse and search whitelisted players."
-      add: "<yellow>Add"
-      add-lore: "<gray>Search an offline player and whitelist them."
-      network-status-on: "<green>Network whitelist: ON"
-      network-status-off: "<red>Network whitelist: OFF"
-      network-lore: "<gray>{0} player(s) - applies on every server of the network"
-      network-enable: "<green>Enable for the Network"
-      network-disable: "<red>Disable for the Network"
-      network-members: "<aqua>Network Members"
-      network-add: "<yellow>Add to Network"
+      members: "<aqua>On the list: {0}"
+      members-lore: "<gray>Everyone on the whitelist."
+      add: "<yellow>Add somebody..."
+      add-lore: "<gray>Enter a name - also of somebody who has never been here."
+      switch: "<white>Whitelist"
+      network-switch: "<white>Network whitelist"
+      on-lore: "<gray>Only players on the list can join."
+      network-on-lore: "<gray>Only players on the list can join a server of the network."
+      off-lore: "<gray>Everyone can join."
     members:
-      title: "<gold>Whitelist Members"
-      network-title: "<gold>Network Whitelist"
-      managed: "<green>Managed by UniversalAdmin"
-      external: "<gray>Externally managed"
+      title: "<dark_aqua>On the whitelist"
+      network-title: "<dark_aqua>On the network whitelist"
+      managed: "<gray>Added by <white>{0}</white>, {1}"
+      external: "<gray>Added with Minecraft's own command or by another plugin"
+      until: "<yellow>Until {0}"
+      empty: "<yellow>Nobody is on the list"
+      empty-hint: "<gray>Add somebody on the page before this one."
     member:
-      added-by: "Added By"
-      added-at: "Added At"
+      added-by: "Added by"
+      added-at: "Added on"
       reason: "Reason"
       notes: "Notes"
-      expires: "Expires"
-      permanent: "Never"
-      source: "Source"
-      remove: "<red>Remove"
-      confirm-remove: "<gray>Remove {0} from the whitelist?"
+      expires: "Until"
+      permanent: "permanent"
+      source: "Origin"
+      remove: "<red>Take off the whitelist"
+      confirm-remove: "<gray>While the whitelist is on, {0} can no longer join."
+      remove-title: "<dark_red>Take {0} off the whitelist?"
     add:
-      title: "<gold>Add to Whitelist"
-      network-title: "<gold>Add to Network Whitelist"
-      search: "<aqua>Search Offline Player"
-      prompt-search: "Enter a player name"
-      no-matches: "<red>No offline players matched that name."
-      select-player: "Select a player"
-      prompt-reason: "Enter a reason (optional)"
-      prompt-notes: "Enter notes (optional)"
-      prompt-expiration: "Enter an expiration (e.g. 7d, 12h) or leave blank for permanent"
-      confirm: "<gray>Whitelist {0}?"
+      title: "<dark_aqua>Add to the whitelist"
+      network-title: "<dark_aqua>Add to the network whitelist"
+      select-player: "<dark_aqua>Which player?"
+      name: "Name of the player"
+      duration: "How long"
+      permanent: "permanent"
+      one-day: "1 day"
+      seven-days: "7 days"
+      thirty-days: "30 days"
+      own-duration: "Own duration (optional), e.g. 12h or 5d"
+      reason: "Reason (optional)"
+      submit: "<green>Add"
+      name-missing: "<red>Please enter a name."
+      no-account: "<red>There is no Minecraft account called <white>{0}</white>. Please check the spelling."
+      never-here: "<aqua>Has never been here"
+      was-here: "<gray>Has been here before"
+    row:
+      server: "<white><bold>This server"
+      network: "<aqua><bold>Network"
+    switch:
+      "on": "<dark_red>Switch the whitelist on?"
+      "off": "<dark_red>Switch the whitelist off?"
+      network-on: "<dark_red>Switch it on for all servers?"
+      network-off: "<dark_red>Switch it off for all servers?"
+      on-effect: "<gray>Then only the players on the list can join: <white>{0}</white>"
+      nobody: "<red>Nobody is on the list yet. Add yourself first, or only operators can come in."
+      off-effect: "<gray>Then everyone can join. The list stays."
+      confirm-on: "<gold>Switch on"
+      confirm-off: "<gold>Switch off"
   result:
-    enabled: "<gray>Whitelist is now <green>ON</green> <dark_gray>({0} player(s) listed)</dark_gray>."
-    disabled: "<gray>Whitelist is now <red>OFF</red> - anyone can join."
-    added: "<gray>Added <white>{0}</white> to the whitelist."
-    added-temporary: "<gray>Added <white>{0}</white> to the whitelist for <aqua>{1}</aqua>."
-    removed: "<gray>Removed <white>{0}</white> from the whitelist."
-    network-enabled: "<gray>Network whitelist is now <green>ON</green> on every server <dark_gray>({0} player(s) listed)</dark_gray>."
-    network-disabled: "<gray>Network whitelist is now <red>OFF</red>."
-    network-added: "<gray>Added <white>{0}</white> to the network whitelist."
-    network-added-temporary: "<gray>Added <white>{0}</white> to the network whitelist for <aqua>{1}</aqua>."
-    network-removed: "<gray>Removed <white>{0}</white> from the network whitelist."
+    enabled: "<gray>The whitelist is <green>on</green> now <dark_gray>({0} players on the list)</dark_gray>."
+    disabled: "<gray>The whitelist is <white>off</white> now - everyone can join."
+    added: "<white>{0}</white> <gray>is on the whitelist now.{1}"
+    added-temporary: "<white>{0}</white> <gray>is on the whitelist for <aqua>{1}</aqua> now.{2}"
+    removed: "<white>{0}</white> <gray>is no longer on the whitelist."
+    network-enabled: "<gray>The network whitelist is <green>on</green> now, on all servers <dark_gray>({0} players on the list)</dark_gray>."
+    network-disabled: "<gray>The network whitelist is <white>off</white> now."
+    network-added: "<white>{0}</white> <gray>is on the network whitelist now.{1}"
+    network-added-temporary: "<white>{0}</white> <gray>is on the network whitelist for <aqua>{1}</aqua> now.{2}"
+    network-removed: "<white>{0}</white> <gray>is no longer on the network whitelist."
+    but-off: " <yellow>It is switched off, though: at the moment everyone can join."
 
 performance:
   audit:
     all-worlds: "all worlds"
     all-types: "every type that is not protected"
+    group:
+      items: "items on the ground"
+      monsters: "monsters"
+      animals: "animals"
+      minecarts: "empty minecarts"
+      all: "items, monsters, animals and empty minecarts"
   action:
     no-clearable-types: "<red>Every selected type is protected or reserved for players - nothing to clear."
     no-types-selected: "<red>Select at least one entity type."
     world-not-found: "<red>That world is not currently loaded."
+    teleport-refused: "<red>You were not teleported - another plugin or the server prevented it."
   alert:
     tps-low: "Performance alert: TPS dropped to {1} (threshold {0})."
     mspt-high: "Performance alert: MSPT rose to {1}ms (threshold {0}ms)."
@@ -918,7 +975,6 @@ performance:
         good: "<green>good"
         close: "<yellow>close to the limit"
         bad: "<red>past the limit"
-        limit: "<gray>Staff are alerted at {0} (performance.alerts)"
       tps-hint: "<dark_gray>Ticks per second - 20 is full speed"
       mspt-hint: "<dark_gray>Milliseconds per tick - up to 50 keeps 20 TPS"
       title: "<gold><bold>Performance"
@@ -926,40 +982,95 @@ performance:
       tps-history-avg: "<gray>5m avg: <white>{0}"
       mspt: "<gray>MSPT"
       memory: "<gray>Memory"
-      players: "<gray>Online Players"
-      chunks: "<gray>Loaded Chunks"
+      players: "<gray>Players online"
+      chunks: "<gray>Loaded chunks"
       entities: "<gray>Entities"
-      worlds: "<gray>World Count"
+      worlds: "<gray>Worlds"
       uptime: "<gray>Uptime"
-      worlds-nav: "<aqua>World Performance"
-      worlds-nav-lore: "<gray>Players, loaded chunks, and entities per world."
-      entities-nav: "<aqua>Entity Overview"
-      entities-nav-lore: "<gray>Entities grouped by type and by world; clear a filtered set."
+      worlds-nav: "<aqua>World by world"
+      worlds-nav-lore: "<gray>Players, chunks and entities of each world"
+      entities-nav: "<aqua>Entities"
+      entities-nav-lore: "<gray>What there is, and clearing up"
+      limit:
+        tps: "<gray>Staff are warned when it drops below {0}."
+        mspt: "<gray>Staff are warned when it rises above {0} ms."
+        memory: "<gray>Staff are warned when it rises above {0} %."
+      advice:
+        tps: "<white>What helps: look for the place with the most entities (below). If there is none, a profiler such as /spark shows which plugin takes the time."
+        mspt: "<white>What helps: look for the place with the most entities (below). If there is none, a profiler such as /spark shows which plugin takes the time."
+        memory: "<white>Short peaks are normal. If it stays like this: restart the server, or give it more memory at your host."
     worlds:
-      title: "<gold><bold>World Performance"
+      title: "<gold><bold>World by world"
       players: "Players: {0}"
-      chunks: "Loaded Chunks: {0}"
+      chunks: "Loaded chunks: {0}"
       entities: "Entities: {0}"
+      click: "<yellow>Click: where the most entities are"
     entities:
-      title: "<gold><bold>Entity Overview"
-      total: "<gray>Total Entities"
-      by-type: "<aqua>By Type"
-      by-type-lore: "<gray>Every entity type currently loaded, sorted by count."
-      by-type-title: "<gold>Entities by Type"
-      by-world: "<aqua>By World"
-      by-world-lore: "<gray>Players, loaded chunks, and entities per world."
-      clear-all: "<red>Clear All Non-Protected"
-      clear-all-lore: "<gray>Removes every clearable entity across all worlds. Players and protected types are never touched."
-      clear-all-confirm: "<gray>This removes {0} entities across every loaded world. Players and protected types are never touched."
-      clear-type: "<red>Clear {0}"
-      clear-type-confirm: "<gray>This removes {0} entities of type {1} across every loaded world."
-      nothing-to-clear: "<gray>Nothing to clear."
-      count: "<gray>Count: <white>{0}"
-      protected: "<red>Protected - cannot be cleared."
-      click-to-clear: "<yellow>Click to clear."
+      title: "<gold><bold>Entities"
+      total: "<gray>Altogether: <white>{0}"
+      by-type: "<aqua>By kind"
+      by-type-lore: "<gray>Cows, zombies, items - the most first"
+      by-type-title: "<gold>Entities by kind"
+      by-world: "<aqua>By world"
+      by-world-lore: "<gray>Players, chunks and entities of each world"
+      clear-type: "<red>Remove all {0}?"
+      clear-type-confirm: "<gray>That is {0}x {1}, in all worlds."
+      nothing-to-clear: "<gray>There is nothing to remove right now."
+      protected: "<red>This kind is protected (Settings, Performance)."
+      row:
+        look: "<aqua><bold>Look"
+        clear: "<gold><bold>Clear up"
+      click-to-find: "<yellow>Click: where the most of them are"
+      clear-confirm: "<red>Remove {0}"
+      stays: "<gray>What stays: named, tamed and leashed ones, whatever carries a player or items, and other plugins' NPCs."
+      forever: "<red>This cannot be undone."
+      group:
+        items:
+          name: "<yellow>Items on the ground ({0})"
+          ask: "<red>Remove {0} items from the ground?"
+          lore: "<gray>All that lies around - also what somebody dropped a moment ago, or lost by dying."
+          stays: "<gray>What stays: items with a name."
+        monsters:
+          name: "<yellow>Monsters ({0})"
+          ask: "<red>Remove {0} monsters?"
+          lore: "<gray>Zombies, creepers and so on. New ones spawn by themselves."
+          stays: "<gray>What stays: monsters with a name, bosses, and those that guard a structure."
+        animals:
+          name: "<gold>Animals ({0})"
+          ask: "<red>Remove {0} animals?"
+          lore: "<red>The cows and chickens of your players' farms, too! They do not come back."
+          stays: "<gray>What stays: named, tamed and leashed animals, and horses with a saddle or a chest."
+        minecarts:
+          name: "<yellow>Empty minecarts ({0})"
+          ask: "<red>Remove {0} empty minecarts?"
+          lore: "<gray>Plain minecarts nobody sits in, also those waiting at a station."
+          stays: "<gray>What stays: minecarts with a villager in them, and those with a chest or a hopper."
+        all:
+          name: "<red>All of it ({0})"
+          ask: "<red>Remove {0} items, monsters, animals and minecarts?"
+          lore: "<red>The cows and chickens of your players' farms, too! They do not come back."
+          stays: "<gray>What stays: villagers, golems, boats, armor stands, and everything named, tamed or leashed."
+    places:
+      title: "<gold>Where the most entities are"
+      title-type: "<gold>Where the most are: {0}"
+      title-world: "<gold>Most entities in {0}"
+      title-button: "<aqua>Where the most are"
+      title-lore: "<gray>The fullest places, and a click takes you there"
+      count: "<white>{0} in one place"
+      count-type: "<white>{0}x {1}"
+      at: "<gray>{0}, {1} {2} {3}"
+      kind: "<gray>{0}x {1}"
+      more-kinds: "<dark_gray>and {0} other kinds"
+      teleport: "<yellow>Click to teleport there"
+      no-teleport: "<red>You are not allowed to teleport there."
+      none: "<gray>Nothing here right now"
+      none-hint: "<gray>Only what is near players counts: entities exist where chunks are loaded."
+      remove: "<red>Remove {0}x {1}"
+      all-stay: "<gray>All of them stay: they have a name, are tame or belong to somebody."
   result:
     entities-cleared: "<gray>Removed <aqua>{0}</aqua> entities <dark_gray>({1})</dark_gray> in <white>{2}</white>."
     all-worlds: "all worlds"
+    teleported: "<gray>Teleported to <white>{0}</white> <aqua>{1}</aqua>."
 
 audit:
   entry:
@@ -1001,11 +1112,13 @@ audit:
         title: "Slow mode"
         text: "{0} set slow mode to {2} (0s is off)"
       chat-staff-message:
-        title: "Staff chat"
+        title: "Message in the staff chat"
         text: "{0} wrote in the staff chat"
       chat-staff-toggle:
-        title: "Staff chat switched"
+        title: "Staff chat"
         text: "{0} switched the staff chat"
+        text-on: "{0} switched the staff chat on"
+        text-off: "{0} switched the staff chat off"
       chat-unlock:
         title: "Chat unlocked"
         text: "{0} unlocked the chat"
@@ -1030,6 +1143,8 @@ audit:
       moderation-godmode:
         title: "Godmode"
         text: "{0} switched godmode"
+        text-on: "{0} switched godmode on"
+        text-off: "{0} switched godmode off"
       moderation-import:
         title: "Import"
         text: "{0} imported punishments from {2}"
@@ -1045,6 +1160,8 @@ audit:
       moderation-no-collision:
         title: "No collision"
         text: "{0} switched collision"
+        text-on: "{0} cannot be pushed any more"
+        text-off: "{0} can be pushed again"
       moderation-notes-add:
         title: "Note added"
         text: "{0} wrote a note about {2}: {3}"
@@ -1084,12 +1201,14 @@ audit:
       moderation-vanish:
         title: "Vanish"
         text: "{0} switched vanish"
+        text-on: "{0} switched vanish on"
+        text-off: "{0} switched vanish off"
       moderation-warn:
         title: "Warning"
         text: "{0} warned {2}: {3}"
       network-alert:
-        title: "Network alert"
-        text: "{0} sent an alert to the network: {2}"
+        title: "Message to the network"
+        text: "{0} sent a message to the network: {2}"
       network-bring:
         title: "Brought"
         text: "{0} brought {2} to {3}"
@@ -1114,6 +1233,8 @@ audit:
       players-collision-toggle:
         title: "Collision"
         text: "{0} switched collision for {1}"
+        text-on: "{0} switched collision on for {1}"
+        text-off: "{0} switched collision off for {1}"
       players-effects-add:
         title: "Effect given"
         text: "{0} gave {1} {2} {3}"
@@ -1127,7 +1248,7 @@ audit:
         title: "Ender chest edited"
         text: "{0} edited the ender chest of {2} ({3} slots)"
       players-extinguish:
-        title: "Put out"
+        title: "Fire put out"
         text: "{0} put out the fire on {1}"
       players-feed:
         title: "Fed"
@@ -1138,6 +1259,8 @@ audit:
       players-fly-toggle:
         title: "Flight"
         text: "{0} switched flight for {1}"
+        text-on: "{0} let {1} fly"
+        text-off: "{0} stopped {1} from flying"
       players-gamemode:
         title: "Game mode"
         text: "{0} set the game mode of {1} to {2}"
@@ -1150,9 +1273,13 @@ audit:
       players-glow-toggle:
         title: "Glowing"
         text: "{0} switched glowing for {1}"
+        text-on: "{0} made {1} glow"
+        text-off: "{0} made {1} stop glowing"
       players-gravity-toggle:
         title: "Gravity"
         text: "{0} switched gravity for {1}"
+        text-on: "{0} switched gravity on for {1}"
+        text-off: "{0} switched gravity off for {1}"
       players-heal:
         title: "Healed"
         text: "{0} healed {1}"
@@ -1209,7 +1336,7 @@ audit:
         text: "{0} showed everyone a title: {2}"
       server-maintenance-allowed-players:
         title: "Maintenance list"
-        text: "{0} changed who may join during maintenance ({2} players)"
+        text: "{0} changed who may join during maintenance (now on the list: {2})"
       server-maintenance-disable:
         title: "Maintenance off"
         text: "{0} switched maintenance off"
@@ -1218,7 +1345,7 @@ audit:
         text: "{0} switched maintenance on: {2}"
       server-maintenance-network-allowed-players:
         title: "Network maintenance list"
-        text: "{0} changed who may join the network during maintenance ({2} players)"
+        text: "{0} changed who may join during the network maintenance (now on the list: {2})"
       server-maintenance-network-disable:
         title: "Network maintenance off"
         text: "{0} switched network maintenance off"
@@ -1232,14 +1359,14 @@ audit:
         title: "Restart cancelled"
         text: "{0} cancelled the restart"
       server-shutdown:
-        title: "Shutdown"
+        title: "Server stopped"
         text: "{0} stopped the server: {2}"
       server-shutdown-cancel:
-        title: "Shutdown cancelled"
-        text: "{0} cancelled the shutdown"
+        title: "Stopping cancelled"
+        text: "{0} cancelled stopping the server"
       settings-set:
         title: "Setting changed"
-        text: "{0} changed the setting {2}"
+        text: "{0} changed the setting \"{2}\""
       update-apply:
         title: "Update"
         text: "{0} looked for updates"
@@ -1297,11 +1424,24 @@ audit:
       worlds-weather-set:
         title: "Weather"
         text: "{0} set the weather in {2} to {3}"
+      staff-command:
+        title: "Command {3}"
+        text: "{0} used {2}"
+      performance-teleport:
+        title: "Teleported to entities"
+        text: "{0} teleported to entities in {2} ({3})"
+      server-restart-in:
+        title: "Restart"
+        text: "{0} restarted the server (in {2}): {3}"
+      server-shutdown-in:
+        title: "Server stopped"
+        text: "{0} stopped the server (in {2}): {3}"
   gui:
     row:
       entry: "<aqua><bold>Entry"
       details: "<aqua><bold>Details"
-    when: "<dark_gray>{0} · {1}"
+      more: "<light_purple><bold>Show more"
+    when: "<gray>{0} · {1}"
     source:
       gui: "menu"
       command: "command"
@@ -1309,47 +1449,84 @@ audit:
       api: "API"
       extension: "extension"
       system: "automatic"
-    title: "<gold>Audit Log"
-    detail-title: "<gold>Audit Entry"
+    title: "<gold>Audit log"
+    detail-title: "<gold>Audit entry"
     filter:
-      all: "<white>Filter: All"
-      success-only: "<green>Filter: Success only"
-      failures-only: "<red>Filter: Failures only"
-      hint: "Click to cycle"
-      open: "<gold>Filters..."
-      open-hint: "Filter by actor, module, or time range"
-      page-title: "<gold>Audit Log Filters"
-      any: "Any"
-      current: "<gray>Currently: <white>{0}"
-      pick-actor: "<yellow>Filter by Actor"
-      enter-actor: "Enter Actor Name"
-      enter-actor-label: "Type a player name"
-      clear-actor: "<red>Clear Actor Filter"
-      actor-not-found: "<red>No player with that name has ever been on this server."
-      pick-module: "<yellow>Filter by Module"
-      clear-module: "<red>Clear Module Filter"
-      clear-time: "<red>Clear Time Range"
+      open: "<gold>Filter..."
+      open-hint: "<gray>By person, area or day"
+      page-title: "<gold>Filter the audit log"
       time:
-        last-hour: "<aqua>Last Hour"
-        last-24h: "<aqua>Last 24 Hours"
-        last-7d: "<aqua>Last 7 Days"
-        all-time: "<aqua>All Time"
+        today: "<white>Today"
+        yesterday: "<white>Yesterday"
+        week: "<white>Last 7 days"
+        all: "<white>All of it"
+      open-hint-active: "<gray>Click to change it"
+      active: "<gold>Filter: <white>{0}"
+      part: "<gray>- {0}"
+      clear: "<yellow>Reset the filter"
+      not-set: "<gray>No filter is set."
+      row:
+        who: "<aqua><bold>Who"
+        whom: "<aqua><bold>To whom"
+        what: "<light_purple><bold>What"
+        when: "<yellow><bold>When"
+      who: "<white>By {0}"
+      who-all: "<white>By everybody"
+      who-title: "Who did it?"
+      whom: "<white>To {0}"
+      whom-all: "<white>To everybody"
+      whom-title: "To whom was it done?"
+      type-hint: "<gray>Click to enter a name"
+      name: "Player name"
+      nobody: "<red>Nobody called <white>{0}</white> has ever been here."
+      online: "<white>Somebody who is online"
+      myself: "<white>Myself"
+      everything: "<yellow>All again"
+      area-all: "<white>All areas"
+      area-title: "<gold>Which area?"
+      only-failures: "<white>Only what failed"
+      only-failures-hint: "<gray>What somebody tried but could not do, a ban without the right for it, say."
+      by: "by {0}"
+      about: "to {0}"
+      during:
+        today: "today"
+        yesterday: "yesterday"
+        week: "last 7 days"
+      failures: "only what failed"
     field:
-      actor: "<gray>Actor"
-      action: "<gray>Action"
-      module: "<gray>Module"
-      target: "<gray>Target"
-      time: "<gray>Time"
-      source: "<gray>Source"
+      actor: "<white>By {0}"
+      target: "<white>About: {0}"
+      time: "<white>{0}"
+      source: "<gray>Through: <white>{0}"
       result: "<gray>Result"
-      reason: "<gray>Reason"
-      old-new: "<gray>Old -> New"
-      location: "<gray>Location"
-      metadata: "<gray>Metadata"
-      correlation-id: "<gray>Correlation ID"
+      reason: "<gold>Reason"
+      location: "<gold>Place"
+      metadata: "<gold>Also stored"
+      correlation-id: "<gold>Request number"
+      before: "<gold>Before"
+      after: "<gold>After"
     result:
-      success: "<green>Success"
-      failure: "<red>Failure"
+      success: "<green>Worked"
+      failure: "<red>Failed"
+    more:
+      by: "<white>Everything by {0}"
+      about: "<white>Everything done to {0}"
+      area: "<white>Everything in this area: {0}"
+    no-details: "<gray>Nothing more is stored"
+    failed: "<red>Failed: {0}"
+    change: "<white>{0}"
+    on-server: "<gray>Server: <white>{0}"
+    page: "<gray>Page {0}"
+    empty: "<gray>Nothing recorded yet"
+    empty-hint: "<gray>What staff do from now on is listed here."
+    empty-filtered: "<gray>Nothing found"
+    empty-filtered-hint: "<gray>Nobody did anything that fits the filter. Reset it in the bottom left."
+  value:
+    until: "until {0}"
+    permanent: "permanently"
+    slots: "{0} of {1} slots used"
+    removed: "{0} removed"
+    waiting: "waiting for the player"
 
 gui:
   welcome:
@@ -1361,12 +1538,13 @@ gui:
     switch-off: "<gray>Click to switch off"
     choose: "<gray>Click to choose"
     current: "<green>This is how it is now"
+    change: "<gray>Click to change"
   home: "<gold>Main menu"
   back: "<gray>« Back"
   close: "<red>Close"
   refresh: "<green>Refresh"
-  next-page: "<gray>Next Page »"
-  previous-page: "<gray>« Previous Page"
+  next-page: "<gray>Next page »"
+  previous-page: "<gray>« Previous page"
   page-indicator: "<gray>Page {0}/{1}"
   loading: "<yellow>Loading..."
   empty: "<white>Nothing here"
@@ -1375,30 +1553,32 @@ gui:
   cancel: "<white>Cancel"
   main-menu:
     status:
-      players: "<green>{0} online"
-      players-vanished: "<gray>+ {0} vanished"
-      reports: "<gold>{0} open report(s)"
+      players: "<green>Online: {0}"
+      players-vanished: "<gray>Vanished: {0}"
+      reports: "<gold>Open reports: {0}"
       reports-none: "<green>No open reports"
-      tps: "<white>TPS {0}"
       tps-hint: "<gray>Ticks per second - 20 is full speed"
-      maintenance-on: "<red>Maintenance is on"
-      maintenance-off: "<green>Maintenance is off"
-      network: "<aqua>{0} server(s) · {1} player(s)"
-      me: "<white>{0}"
+      maintenance-on: "<red>Maintenance: on"
+      maintenance-off: "<white>Maintenance: off"
+      network: "<aqua>Servers: {0} · Players: {1}"
+      me: "<white>My profile: {0}"
       me-vanished: "<gray>Vanished"
       me-staff-mode: "<gray>In staff mode"
       me-godmode: "<gray>Godmode"
       me-nick: "<gray>Nicked as <white>{0}"
       me-plain: "<gray>Nothing switched on"
+      tps-good: "<green>TPS {0} - good"
+      tps-slow: "<yellow>TPS {0} - a little slow"
+      tps-bad: "<red>TPS {0} - the server lags"
+      maintenance-on-hint: "<gray>Only staff and the allowed players can join."
+      maintenance-off-hint: "<gray>Everyone can join."
     group:
-      players: "<white>Players & moderation"
-      server: "<white>Server & worlds"
-      system: "<white>System & extensions"
+      players: "<white>Players"
+      server: "<white>Server"
+      system: "<white>Administration"
     my-status: "<white>My status"
     toggle-on: "<green>{0}: on"
-    toggle-off: "<red>{0}: off"
-    toggle-on-hint: "<dark_gray>Click to switch off"
-    toggle-off-hint: "<dark_gray>Click to switch on"
+    toggle-off: "<gray>{0}: off"
     title: "<gold><bold>UniversalAdmin"
   placeholder:
     body: "<gray>{0} isn''t built yet - coming in a future update."
@@ -1412,6 +1592,22 @@ gui:
   undo:
     button: "<yellow>[Undo]"
     hint: "<gray>Click to take it back"
+  find-player:
+    button: "<gold>Find a player..."
+    button-hint: "<gray>Everybody who was ever here. A part of the name is enough."
+    title: "Find a player"
+    label: "Name, or a part of it"
+    results: "<dark_aqua>Players with \"{0}\""
+    nobody: "<red>Nobody whose name contains <white>{0}</white> has ever been here."
+    more: "<yellow>There are more hits than fit here - type more of the name."
+    online: "<green>Online"
+    offline: "<gray>Offline"
+    open: "<gray>Click for the profile"
+  help:
+    button: "<white>Help"
+    button-hint: "<gray>All commands you may use, in the chat, and the link to the manual."
+    documentation: "<gold>The manual: <click:open_url:'https://universaladmin-mc.github.io/UniversalAdmin/'><aqua><u>universaladmin-mc.github.io/UniversalAdmin</u></aqua></click>"
+  save: "Save"
 
 error:
   no-permission: "<red>You do not have permission to do that."
@@ -1459,7 +1655,7 @@ command:
     modules-active: "<gray>Active modules ({0}): <white>{1}"
     modules-failed: "<red>Failed modules: {0}"
     database-web: "<gray>Database: <white>{0}</white>  Web: <white>{1}"
-    network: "<gray>Network: <white>{0}</white> <dark_gray>({1} server(s), {2} player(s))</dark_gray>"
+    network: "<gray>Network: <white>{0}</white> <dark_gray>(servers: {1}, players: {2})</dark_gray>"
     network-off: "<gray>Network: <white>off</white>"
   modules:
     usage: ""
@@ -1682,8 +1878,8 @@ commands:
     usage: "<message>"
     description: "Sends a message to everyone (MiniMessage formatting allowed)."
   server:
-    usage: "[status|title <title> [| subtitle]|actionbar <text>|shutdown [reason]|restart [reason]|cancel]"
-    description: "Server status, broadcasts and a confirmed shutdown/restart."
+    usage: "[status|title <title> [| subtitle]|actionbar <text>|shutdown [now|5m] [reason]|restart [now|5m] [reason]|cancel]"
+    description: "State of the server, messages to everyone, restart and stop."
     status:
       header: "<gradient:#55ddff:#3399ff><bold>Server status</bold></gradient>"
       version: "<gray>Version: <white>UniversalAdmin {0}</white> on <white>{1}</white> (Minecraft {2}, Java {3})"
@@ -1696,10 +1892,10 @@ commands:
   maintenance:
     usage: "[network] <on [kick] [reason]|off|status|allow <player>|deny <player>|list>"
     description: "Maintenance mode: only staff and allowed players can join - this server or, with network, the whole network."
-    status-on: "<red>Maintenance mode is ON</red> <gray>- reason: {0}, {1} allowed player(s)"
-    status-off: "<green>Maintenance mode is OFF</green> <gray>({1} allowed player(s) on the list)"
-    network-status-on: "<red>Network maintenance is ON</red> <gray>- reason: {0}, {1} allowed player(s)"
-    network-status-off: "<green>Network maintenance is OFF</green> <gray>({1} allowed player(s) on the list)"
+    status-on: "<red>Maintenance is on</red> <gray>- reason: {0}, players who may join: {1}"
+    status-off: "<green>Maintenance is off</green> <gray>- players on the list: {1}"
+    network-status-on: "<red>Network maintenance is on</red> <gray>- reason: {0}, players who may join: {1}"
+    network-status-off: "<green>Network maintenance is off</green> <gray>- players on the list: {1}"
     allowed: "<gray>Allowed during maintenance: <white>{0}"
     network-allowed: "<gray>Allowed during network maintenance: <white>{0}"
     allow-added: "<green><white>{0}</white> may now join during maintenance."
@@ -1726,13 +1922,13 @@ commands:
   whitelist:
     usage: "[network] <on|off|add <player> [duration] [reason]|remove <player>|list>"
     description: "Manages the whitelist, including temporary access - with network, the one for the whole network."
-    network-status-on: "<green>Network whitelist is ON</green> <gray>- {0} player(s) on it"
-    network-status-off: "<red>Network whitelist is OFF</red> <gray>- {0} player(s) on it"
-    network-list-header-on: "<green>Network whitelist is ON</green> <gray>- {0} member(s):"
-    network-list-header-off: "<red>Network whitelist is OFF</red> <gray>- {0} member(s):"
+    network-status-on: "<green>The network whitelist is on</green> <gray>- players on it: {0}"
+    network-status-off: "<gray>The network whitelist is off - players on it: {0}"
+    network-list-header-on: "<green>The network whitelist is on</green> <gray>- players on it: {0}"
+    network-list-header-off: "<gray>The network whitelist is off - players on it: {0}"
     not-listed: "<red><white>{0}</white> is not on the whitelist."
-    list-header-on: "<green>Whitelist is ON</green> <gray>- {0} member(s):"
-    list-header-off: "<red>Whitelist is OFF</red> <gray>- {0} member(s):"
+    list-header-on: "<green>The whitelist is on</green> <gray>- players on it: {0}"
+    list-header-off: "<gray>The whitelist is off - players on it: {0}"
     list-entries: "<white>{0}"
   perf:
     usage: ""
@@ -1744,7 +1940,7 @@ commands:
     load: "<gray>Players <white>{0}</white>, worlds <white>{1}</white>, chunks <white>{2}</white>, entities <white>{3}"
     uptime: "<gray>Uptime: <white>{0}"
   entities:
-    usage: "[clear <type|all> [world] confirm]"
+    usage: "[clear <type|items|monsters|animals|minecarts|all> [world] confirm]"
     description: "Shows the most common entities, or clears a type safely."
     header: "<gold>Entities ({0} total) - most common types:"
     type-entry: "<gray>{0}: <white>{1}"
@@ -1813,7 +2009,7 @@ menu:
       description: "<gray>Give players back what they lost."
     chat:
       name: "<aqua>Chat"
-      description: "<gray>Staff chat, chat lock, slow mode, clear chat, chat protection."
+      description: "<gray>Lock and clear the chat, slow mode, chat protection."
     nick:
       name: "<light_purple>Nick"
       description: "<gray>Play under another name and skin."
@@ -1822,31 +2018,33 @@ menu:
       description: "<gray>Who has which staff rank, and how to give one."
     players:
       name: "<gold>Players"
-      description: "<gray>Browse players, profiles, inventories and actions."
+      description: "<gray>Who is online, profiles, inventories, teleporting."
     moderation:
       name: "<red>Moderation"
-      description: "<gray>Punishments, history, vanish and staff mode."
+      description: "<gray>Bans, mutes and everything else that was punished."
     server:
       name: "<aqua>Server"
-      description: "<gray>Dashboard, broadcasts, maintenance and restarts."
+      description: "<gray>Restart, maintenance, messages to everyone."
     worlds:
       name: "<green>Worlds"
-      description: "<gray>Time, weather, borders, spawn and gamerules."
+      description: "<gray>Time, weather, spawn, world border and game rules."
     whitelist:
       name: "<white>Whitelist"
-      description: "<gray>Who may join - including temporary access."
+      description: "<gray>Who may join - for a while, too."
     performance:
       name: "<yellow>Performance"
-      description: "<gray>TPS, memory, worlds and entity clean-up."
+      description: "<gray>Why it lags, and clearing up entities."
     audit-log:
-      name: "<light_purple>Audit Log"
-      description: "<gray>Every admin action, searchable and filterable."
+      name: "<light_purple>Audit log"
+      description: "<gray>Who did what?"
     settings:
       name: "<gray>Settings"
-      description: "<gray>Change UniversalAdmin settings in-game."
+      description: "<gray>Language, features, punishments - everything of config.yml."
     network:
       name: "<dark_aqua>Network"
-      description: "<gray>All servers, where players are, moving players between servers."
+      description: "<gray>All servers, who is where, sending players over."
+    commands:
+      name: "<white>Staff commands"
 
 settings:
   entry:
@@ -1856,8 +2054,11 @@ settings:
         description: "Record who did what."
         warning-off: "From then on nobody can look up who did what. What is recorded already stays."
       retention-days:
-        name: "Keep audit log for"
-        description: "Days of audit log to keep. 0: forever."
+        name: "Days in the audit log"
+        description: "Older entries are deleted. 0: nothing is ever deleted."
+      staff-commands:
+        name: "Record staff commands"
+        description: "Also what staff type themselves, such as /op, /give, /gamemode, /lp or /stop. Passwords are never recorded."
     backups:
       interval:
         name: "Regular backups"
@@ -1874,31 +2075,31 @@ settings:
           description: "How long a waiting restore leaves a player alone who just joined. More if a plugin shares inventories between servers and loads them slowly."
       keep:
         death:
-          name: "Backups: death"
+          name: "Backups at death"
           description: "How many are kept per player (0: none are taken)."
         quit:
-          name: "Backups: leaving"
+          name: "Backups when leaving"
           description: "How many are kept per player (0: none are taken)."
         join:
-          name: "Backups: joining"
+          name: "Backups when joining"
           description: "How many are kept per player (0: none are taken)."
         world-change:
-          name: "Backups: changing worlds"
+          name: "Backups when changing worlds"
           description: "How many are kept per player (0: none are taken)."
         interval:
-          name: "Backups: regular"
+          name: "Regular backups to keep"
           description: "How many are kept per player (0: none are taken)."
         before-clear:
-          name: "Backups: before clearing"
+          name: "Backups before clearing"
           description: "Before staff clear an inventory: how many are kept per player (0: none are taken)."
         before-staff-mode:
-          name: "Backups: before staff mode"
+          name: "Backups before staff mode"
           description: "How many are kept per player (0: none are taken)."
         before-restore:
-          name: "Backups: before a restore"
+          name: "Backups before a restore"
           description: "They undo a wrong restore: how many are kept per player (0: none are taken)."
         manual:
-          name: "Backups: taken by hand"
+          name: "Backups made by hand"
           description: "How many are kept per player."
     chat:
       clear-lines:
@@ -2116,21 +2317,27 @@ settings:
         description: "Connect to the database encrypted."
       type:
         name: "Database"
-        description: "sqlite (a file, nothing to set up) or mysql (also MariaDB, needed for networks)."
+        description: "SQLite is a file and needs nothing. MySQL or MariaDB need a server and are needed for a network."
         warning: "Needs a MySQL or MariaDB server that is set up. The other database starts empty: bans, notes, reports and everything else are not taken along."
+        value:
+          sqlite: "SQLite (a file)"
+          mysql: "MySQL / MariaDB"
       username:
         name: "Database user"
         description: "The user UniversalAdmin logs in with."
       when-login-check-fails:
         name: "Login without the database"
-        description: "The database does not answer, so nobody knows who is banned: refuse the login for now, or allow it."
+        description: "The database gives no answer, so nobody can tell who is banned: turn everybody away for now, or let everybody in."
+        value:
+          refuse: "refuse"
+          allow: "let in"
     general:
       per-player-language:
         name: "Language per player"
         description: "Menus and messages in the language of each player's game, if UniversalAdmin has it."
       language:
         name: "Language"
-        description: "The language of all texts, e.g. en_US or de_DE."
+        description: "The language of all texts."
     gui:
       confirmations:
         name: "Ask before risky clicks"
@@ -2143,8 +2350,8 @@ settings:
         name: "Maintenance"
         description: "Only players allowed to may join."
       kick-message:
-        name: "Maintenance message"
-        description: "What others see when they try to join during maintenance."
+        name: "Text during maintenance"
+        description: "What players read who cannot join during maintenance. Empty: a text in their language. Or type one when switching maintenance on."
     moderation:
       alts:
         enabled:
@@ -2152,7 +2359,7 @@ settings:
           description: "Find accounts that log in from the same address (only a keyed hash is kept)."
         notify-staff:
           name: "Report alts of banned players"
-          description: "Tell staff when a player joins who shares an address with a banned account."
+          description: "Staff are told when somebody joins with the address of a banned account."
         refuse-banned-alts:
           name: "Refuse alts of banned players"
           description: "Players who share an address with a banned account cannot join."
@@ -2161,7 +2368,7 @@ settings:
           description: "How long a login address is remembered for alt detection."
       durations:
         presets:
-          name: "Duration presets"
+          name: "Durations to choose from"
           description: "Durations offered for temporary punishments, next to your own."
       expiry:
         date-pattern:
@@ -2172,25 +2379,25 @@ settings:
           description: "Add the server's time zone after every date."
       freeze:
         block-commands:
-          name: "Frozen: no commands"
+          name: "No commands while frozen"
           description: "Frozen players cannot use commands."
         block-interaction:
-          name: "Frozen: no interaction"
+          name: "No using things while frozen"
           description: "Frozen players cannot use blocks or items."
         block-inventory:
-          name: "Frozen: no inventory"
+          name: "Inventory locked while frozen"
           description: "Frozen players cannot move items in their inventory."
         block-movement:
-          name: "Frozen: no moving"
+          name: "No moving while frozen"
           description: "Frozen players cannot move (looking around still works)."
         block-teleport:
-          name: "Frozen: no teleports"
+          name: "No teleporting while frozen"
           description: "Frozen players cannot be teleported."
         show-title:
-          name: "Frozen: title"
+          name: "Title for frozen players"
           description: "Frozen players see a title until they are free."
         staff-marker:
-          name: "Frozen: marker for staff"
+          name: "Marker above frozen players"
           description: "Staff see who froze a player and since when above their head."
       mute:
         block-writing:
@@ -2201,83 +2408,90 @@ settings:
           description: "Commands a muted player cannot use, without the slash. Empty: a mute only blocks the chat."
       notes:
         join-alert:
-          name: "Notes on join"
-          description: "Tell staff when a player with staff notes joins."
+          name: "Notes when a player joins"
+          description: "Staff are told when a player with notes joins."
       notify-staff:
         name: "Tell staff about punishments"
         description: "Online staff learn when someone is punished or pardoned."
       reasons:
         presets:
-          name: "Reason presets"
+          name: "Reasons to choose from"
           description: "Reasons offered when punishing, next to your own text."
       staffmode:
         auto-fly:
-          name: "Staff mode: flying"
+          name: "Flying in staff mode"
           description: "Flying is switched on with staff mode."
         auto-nocollision:
-          name: "Staff mode: no collision"
+          name: "No pushing in staff mode"
           description: "Collision is switched off with staff mode."
         auto-vanish:
-          name: "Staff mode: vanish"
+          name: "Vanish in staff mode"
           description: "Vanish is switched on with staff mode."
         target-range-blocks:
-          name: "Staff mode: tool range"
+          name: "Reach of the staff tools"
           description: "How far (in blocks, through walls) the staff mode tools reach."
       vanish:
         block-item-pickup:
-          name: "Vanish: no item pickup"
+          name: "No picking up items in vanish"
           description: "Vanished players do not pick up items."
         fake-join-on-unvanish:
-          name: "Vanish: fake join message"
-          description: "Show others a join message when someone becomes visible."
+          name: "Pretend to join after vanish"
+          description: "Everybody reads a join message when somebody becomes visible again."
         fake-leave-on-vanish:
-          name: "Vanish: fake quit message"
-          description: "Show others a quit message when someone vanishes."
+          name: "Pretend to leave for vanish"
+          description: "Everybody reads a leave message when somebody becomes invisible."
         hide-join-message:
-          name: "Vanish: hide join message"
-          description: "No join message when a vanished player comes back."
+          name: "Join unseen in vanish"
+          description: "No join message when somebody comes back invisible."
         hide-quit-message:
-          name: "Vanish: hide quit message"
-          description: "No quit message when a vanished player leaves."
+          name: "Leave unseen in vanish"
+          description: "No leave message when somebody invisible leaves."
         restore-on-reconnect:
-          name: "Vanish after rejoining"
-          description: "A vanished player stays vanished after leaving and coming back."
+          name: "Still in vanish after coming back"
+          description: "Who leaves invisible is invisible when they come back."
+      mute:
+        block-writing:
+          name: "Muted players write nowhere else"
+          description: "Muted players cannot write on signs, in books or on items."
+        blocked-commands:
+          name: "Commands muted players cannot use"
+          description: "Commands others would read, without the slash. Empty: only the chat is blocked."
     modules:
       audit:
-        name: "Module: Audit log"
+        name: "Audit log"
         description: "Without it the audit log cannot be looked at. It is still written."
       backups:
-        name: "Module: Inventory backups"
+        name: "Inventory backups"
         description: "Without it no inventories are kept, and lost items cannot be given back."
       chat:
-        name: "Module: Chat"
+        name: "Chat"
         description: "Without it there is no staff chat, no chat lock, no slow mode and no chat protection."
       moderation:
-        name: "Module: Moderation"
+        name: "Moderation"
         description: "Without it nobody can be punished, and existing bans and mutes no longer count. Vanish, staff mode and godmode are gone, too."
       nick:
-        name: "Module: Nick"
+        name: "Nick"
         description: "Without it nobody can play under another name."
       performance:
-        name: "Module: Performance"
+        name: "Performance"
         description: "Without it there are no values for TPS and memory, no warnings for staff and no clearing of entities."
       players:
-        name: "Module: Players"
+        name: "Players"
         description: "Without it there are no player lists and no profiles: no teleporting, no healing, no look into inventories."
       reports:
-        name: "Module: Reports"
+        name: "Reports"
         description: "Without it players cannot report anyone."
       server:
-        name: "Module: Server"
+        name: "Server"
         description: "Without it there is no maintenance, no restart from the menu and no message to everyone."
       settings:
-        name: "Module: Settings"
+        name: "Settings"
         description: "This menu and /admin settings. Can only be switched off in config.yml."
       whitelist:
-        name: "Module: Whitelist"
+        name: "Whitelist"
         description: "Without it the menu has no whitelist, and entries with an end no longer end. The whitelist itself goes on."
       worlds:
-        name: "Module: Worlds"
+        name: "Worlds"
         description: "Without it there are no pages for worlds, game rules and the world border."
     network:
       enabled:
@@ -2303,7 +2517,7 @@ settings:
         name: "Random skins"
         description: "Accounts whose skins /nick random picks from. Empty: own skin."
       restore-on-rejoin:
-        name: "Keep nick after rejoining"
+        name: "Keep the nick after leaving"
         description: "A nick stays when its player leaves and comes back."
       skin-of-name:
         name: "Skin of the name"
@@ -2355,8 +2569,8 @@ settings:
         name: "Sound on new reports"
         description: "Staff hear a sound when a report comes in."
       remind-staff-on-join:
-        name: "Open reports on join"
-        description: "Staff learn how many reports are open when they join."
+        name: "Open reports when joining"
+        description: "Staff read when joining how many reports are open."
     server:
       countdown:
         broadcast-steps:
@@ -2394,43 +2608,146 @@ settings:
         search-max-results:
           name: "Players per whitelist search"
           description: "At most this many players per whitelist search."
-  changed: "<gray>Setting <white>{0}</white> changed: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua>"
+  changed: "<gray><white>{0}</white> changed: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua>"
   action:
     unknown: "<red>There is no setting called <white>{0}</white>."
     sensitive: "<red><white>{0}</white> can only be changed in config.yml."
     invalid: "<red>Invalid value for <white>{0}</white>: {1}"
-    not-saved: "<red><white>{0}</white> was not changed: {1}"
+    not-saved: "<red><white>{0}</white> could not be changed: {1}"
     locks-out: "<red>Without the settings you could not switch them on again from here. Set <white>{0}</white> in config.yml if you really mean it."
   gui:
     home:
       title: "<gold><bold>Settings"
-      section-count: "<gray>{0} setting(s)"
-      section-restart: "<yellow>{0} of them need a restart"
-      section-open: "<dark_gray>Click to open"
+      group:
+        important: "<green><bold>Important"
+        team: "<aqua><bold>Players & staff"
+        server: "<gold><bold>Server"
+        experts: "<gray><bold>For experts"
+        extensions: "<light_purple><bold>Extensions"
+      module-off: "<red>\"{0}\" is switched off - see \"Features on/off\" above."
     section:
       title: "<gold>Settings - {0}"
-      value: "<gray>Value: <white>{0}"
+      value: "<gray>Now: <white>{0}"
       default: "<gray>Default: <white>{0}"
-      restart: "<yellow>⚠ Takes effect after a restart"
-      sensitive: "<red>Only editable in config.yml"
-      click-toggle: "<dark_gray>Click to toggle"
-      click-edit: "<dark_gray>Click to edit"
-      click-choose: "<dark_gray>Click to choose a value"
-      right-click-reset: "<dark_gray>Right-click to reset to the default"
+      restart: "<yellow>Needs a restart"
+      sensitive: "<red>Can only be changed in config.yml"
+      click-toggle: "<gray>Click to switch"
+      click-edit: "<gray>Click to change"
+      click-choose: "<gray>Click to choose"
+      name: "<gold>{0}"
+      name-value: "<gold>{0}: <white>{1}"
+      waiting: "<yellow>Applies after the restart. Until then: <white>{0}"
     edit:
-      title: "Edit setting"
-      label: "{0} - expects {1}"
+      name: "{0}"
+      expected: "New value - {0}"
+      reset: "Back to the default ({0})"
+      save: "<green>Save"
     choose:
       title: "<gold>{0}"
+      option: "<white>{0}"
+      default: "<gray>The default"
     reset:
-      title: "<yellow>Reset to default?"
-      body: "<gray>Reset <white>{0}</white> to <white>{1}</white>?"
+      title: "<yellow>Back to the default?"
+      body: "<gray><white>{0}</white> back to <white>{1}</white>?"
     warning:
       "off": "<dark_red>Switch off: {0}?"
       change: "<dark_red>{0}: {1}?"
       confirm: "<gold>Change it"
       confirm-off: "<gold>Switch off"
-  changed-restart: "<gray>Setting <white>{0}</white> saved: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua> <yellow>- takes effect after the next restart."
+    waiting:
+      title: "<gold>Waiting for a restart"
+      button: "<yellow>Waiting for a restart: {0}"
+      button-hint: "<gray>Changed, but not in use yet."
+      none: "<gray>Everything that was changed is in use."
+      none-hint: "<gray>Some settings only apply after a restart. Until then they are listed here."
+      now: "<gray>Now: <white>{0}"
+      then: "<gray>After the restart: <yellow>{0}"
+      take-back: "<gray>Click to take it back"
+  changed-restart: "<gray><white>{0}</white> saved: <dark_gray>{1}</dark_gray> → <aqua>{2}</aqua> <yellow>- applies after the next restart."
+  value:
+    "on": "on"
+    "off": "off"
+    empty: "empty"
+  expected:
+    whole-number: "a whole number, e.g. 30"
+    number: "a number, e.g. 18.5"
+    duration: "a duration, e.g. 30s, 5m, 1h or 2d"
+    list: "a list, with commas in between"
+    text: "a text"
+  problem:
+    type: "\"{0}\" does not fit here. Expected is {1}."
+    range: "It has to be between {0} and {1}."
+  unchanged: "<gray><white>{0}</white> stays as it is: <aqua>{2}</aqua>"
+  topic:
+    language:
+      name: "<gold>Language"
+      description: "<gray>English or German, and whether everybody gets their own."
+    features:
+      name: "<gold>Features on/off"
+      description: "<gray>Switch off what you do not need, from the chat to the whitelist."
+    updates:
+      name: "<gold>Updates"
+      description: "<gray>Look for new versions, load them, keep copies."
+    shortcuts:
+      name: "<gold>Short commands"
+      description: "<gray>/ban and /kick instead of /admin ban."
+    punishments:
+      name: "<gold>Punishments"
+      description: "<gray>Reasons and durations to choose from, what muted players may not do, who is told."
+    freeze:
+      name: "<gold>Freezing"
+      description: "<gray>What frozen players can and cannot do."
+    vanish:
+      name: "<gold>Vanish & staff mode"
+      description: "<gray>What happens when somebody on staff becomes invisible."
+    alts:
+      name: "<gold>Alt accounts"
+      description: "<gray>Find who plays with several accounts, and turn away banned ones."
+    reports:
+      name: "<gold>Reports"
+      description: "<gray>How often players may report, and who is told."
+    chat:
+      name: "<gold>Chat"
+      description: "<gray>Staff chat, clearing the chat, which commands are checked."
+    chat-protection:
+      name: "<gold>Chat protection"
+      description: "<gray>Advertising, blocked words, spam, capital letters."
+    nick:
+      name: "<gold>Nick"
+      description: "<gray>Playing under another name."
+    restart:
+      name: "<gold>Restart"
+      description: "<gray>The countdown before the server stops or restarts."
+    schedule:
+      name: "<gold>Schedule"
+      description: "<gray>What the server does on its own at a certain time."
+    maintenance:
+      name: "<gold>Maintenance"
+      description: "<gray>What players read who cannot join. Switched on and off on the Server page."
+    performance:
+      name: "<gold>Performance warnings"
+      description: "<gray>From when on staff are warned, and what is never cleared away."
+    menus:
+      name: "<gold>Menus"
+      description: "<gray>Questions before risky clicks, the line above the hotbar."
+    lists:
+      name: "<gold>Lists"
+      description: "<gray>How many players a search shows."
+    backups:
+      name: "<gold>Inventory backups"
+      description: "<gray>When an inventory is saved, and for how long."
+    database:
+      name: "<gold>Database"
+      description: "<gray>Where bans, notes and reports are stored."
+    network:
+      name: "<gold>Network"
+      description: "<gray>Several servers behind a proxy."
+    audit:
+      name: "<gold>Audit log"
+      description: "<gray>What is recorded, and for how long."
+    statistics:
+      name: "<gold>Statistics"
+      description: "<gray>What UniversalAdmin tells its developers, without names."
 
 reports:
   filed: "<green>Thanks! Your report about <white>{0}</white> was sent to the staff team."
@@ -2792,7 +3109,7 @@ chat:
   slowmode-none: "off"
   already-locked: "<yellow>The chat is already locked."
   already-unlocked: "<yellow>The chat is not locked."
-  clear-done: "<gray>Chat cleared for <white>{0}</white> player(s) - staff with bypass keep theirs."
+  clear-done: "<gray>Chat cleared for <white>{0}</white> players - staff keep theirs."
   status: "<gray>Chat: {0} <dark_gray>|</dark_gray> Slow mode: <white>{1}"
   state-locked: "<red>locked"
   state-open: "<green>open"
@@ -2804,29 +3121,29 @@ chat:
     format-network-via: "<dark_aqua>[Staff]</dark_aqua> <dark_gray>[{2}]</dark_gray> <dark_gray>[<blue>{3}</blue>]</dark_gray> <aqua>{0}</aqua><dark_gray>:</dark_gray> <white>{1}"
   gui:
     title: "<gold><bold>Chat"
-    lock: "<red>Lock the chat"
-    unlock: "<green>Unlock the chat"
-    lock-status-open: "<gray>The chat is open."
-    lock-status-locked: "<red>The chat is locked - only staff can talk."
+    lock-status-open: "<gray>Everyone can write."
+    lock-status-locked: "<gray>Only staff can write."
     slowmode: "<yellow>Slow mode"
-    slowmode-current: "<gray>Currently: <white>{0}"
-    slowmode-hint: "<dark_gray>Click: next preset - right-click: custom"
-    slowmode-prompt: "Delay between messages (e.g. 5s, 30s, 1m) - empty or off to disable"
+    slowmode-prompt: "Another time (optional), e.g. 45s, 2m"
     clear: "<red>Clear the chat"
     clear-hint: "<gray>Pushes old messages out of view for everyone except staff."
-    clear-confirm: "<gray>Clear the chat for every player without the bypass permission?"
-    staffchat: "<aqua>My staff chat mode"
-    staffchat-on: "<green>On - what you type goes to staff chat"
-    staffchat-off: "<gray>Off - type # first, or use /sc [message]"
-    protection: "<green>Chat protection"
-    protection-hint: "<green>On</green> <gray>- advertising, blocked words, repetitions, capital letters"
-    protection-click: "<dark_gray>Click: rules and last violations"
-    protection-off: "<red>Chat protection"
-    protection-off-status: "<red>Off - nothing is checked"
+    clear-confirm: "<gray>Clear the chat for everyone except staff?"
+    staffchat: "<aqua>My staff chat"
+    staffchat-on: "<gray>Whatever you write goes to staff chat."
+    staffchat-off: "<gray>You write to everyone. One message to staff only: # in front of it, or /sc"
+    protection: "<white>Chat protection"
+    protection-hint: "<gray>Checks for advertising, blocked words, repetitions and capital letters."
     protection-off-does: "<gray>Stops advertising and spam, hides blocked words."
     protection-off-mild: "<gray>Punishes nobody unless you set that up."
-    protection-off-click: "<green>Click: switch on"
-    protection-off-look: "<dark_gray>Right-click: look at the rules first"
+    open: "<white>Chat: <green>open"
+    locked: "<white>Chat: <red>locked"
+    click-lock: "<gray>Click to lock it"
+    click-unlock: "<gray>Click to open it again"
+    slowmode-now: "<yellow>Slow mode: <white>{0}"
+    slowmode-lore: "<gray>How long everyone waits between two messages"
+    slowmode-every: "One message every"
+    slowmode-step: "{0} seconds"
+    slowmode-off: "off"
   protection:
     issuer: "Chat protection"
     punish-note: "{0} violations in {1}"
@@ -2942,39 +3259,30 @@ chat:
     gui:
       title: "<gold><bold>Chat protection"
       rules: "<aqua>Rules"
-      rules-off: "<red>Rules - the chat protection is off"
       surfaces: "<dark_aqua>Also checked"
       more: "<yellow>More"
-      "on": "<green>On"
-      "off": "<red>Off"
-      all-off: "<red>On, but the chat protection is switched off"
-      rule-on: "<green>{0}"
-      rule-off: "<red>{0}"
+      all-off: "<yellow>The chat protection is switched off"
       line: "<gray>{0}"
       limit: "<gray>Reacts to: <white>{0}"
       reaction: "<gray>Then: <white>{0}"
       notifies: "<gray>Staff: <white>are told"
       silent: "<gray>Staff: <white>are not told"
       punishment: "<gray>Punishes: <white>{0}"
-      click-toggle: "<dark_gray>Click: on or off"
-      click-form: "<dark_gray>Right-click: settings"
       surface-hint:
         command: "<gray>/msg, /me and other commands others read"
         sign: "<gray>Advertising and blocked words on signs"
         book: "<gray>Advertising and blocked words in books"
         anvil: "<gray>Advertising and blocked words in item names"
-      main: "Chat protection"
-      main-hint: "<gray>Switches all rules at once."
-      main-off-hint: "<gray>Nothing is checked. Switched on, the green rules above apply."
-      words: "<yellow>Blocked words"
-      words-count: "<gray>Entries: <white>{0}"
-      words-hint: "<dark_gray>Click: show and change"
-      words-look: "<dark_gray>Click: show"
+      main: "<white>Chat protection"
+      main-hint: "<gray>The rules that are on apply to everyone except staff."
+      main-off-hint: "<gray>Nothing is checked. Switched on, the rules that are on apply."
+      words-hint: "<gray>Click to see and change them"
+      words-look: "<gray>Click to see them"
       words-title: "<gold>Blocked words"
       words-add: "<green>Add a word"
       words-add-hint: "<gray>Applies at once."
       words-file: "<gray>For long lists, edit <white>{0}"
-      words-remove: "<dark_gray>Click: remove"
+      words-remove: "<gray>Click to take it off the list"
       words-switched-off: "<red>Takes too long to check - off until the next /admin reload"
       words-kind:
         word: "<gray>Word"
@@ -2987,14 +3295,25 @@ chat:
       violations-title-of: "<gold>Violations - {0}"
       filter-all: "<yellow>All rules"
       filter-rule: "<yellow>Only: {0}"
-      filter-hint: "<dark_gray>Click: next rule - Right-click: previous"
+      filter-hint: "<gray>Click for the next rule"
       violation-rule: "<gray>{0}: <white>{1}"
       violation-reaction: "<gray>Message: {0}"
       violation-surface: "<gray>Where: <white>{0}"
       violation-time: "<gray><white>{0}</white> ago"
       violation-server: "<gray>Server: <white>{0}"
-      violation-open: "<dark_gray>Click: profile"
+      violation-open: "<gray>Click for the profile"
       profile-button: "<gold>Chat violations"
+      rule: "<white>{0}"
+      words-with-count: "<yellow>Blocked words: <white>{0}"
+      words-remove-title: "<yellow>Take it off the list?"
+      words-remove-confirm: "Take it off"
+      words-empty: "<white>No blocked words yet"
+      words-empty-hint: "<gray>Add the first one with the book below."
+      violations-empty: "<white>No violations"
+      violations-empty-hint: "<gray>What the chat protection finds is listed here."
+      violations-empty-off: "<gray>The chat protection is off - nothing is checked."
+      violations-empty-filtered: "<gray>None of this rule. The hopper below switches to another one."
+      violations-empty-of: "<gray>The chat protection found nothing from {0}."
 
 update:
   available: "<yellow>A new version of {2} is available: {0} (currently running {1}). Run /admin update to download it, then restart the server to apply it."
@@ -3027,7 +3346,7 @@ network:
     bring-here: "<gray>Brought <white>{0}</white> to you."
     send: "<gray>Sending <white>{0}</white> to <aqua>{1}</aqua>..."
     connect: "<gray>Connecting you to <aqua>{0}</aqua>..."
-    alert: "<gray>Alert sent to the whole network <dark_gray>({0} server(s) with UniversalAdmin)</dark_gray>."
+    alert: "<gray>Sent to everyone in the network <dark_gray>(servers with UniversalAdmin: {0})</dark_gray>."
   alert:
     format: "<dark_red>[<red><bold>Alert</bold></red>]</dark_red> <white>{0}"
   gui:
@@ -3036,9 +3355,9 @@ network:
     summary-servers: "<gray>Servers: <white>{0}</white> <dark_gray>({1} with UniversalAdmin)</dark_gray>"
     summary-players: "<gray>Players online: <white>{0}"
     summary-here: "<gray>You are on: <aqua>{0}"
-    alert: "<red>Alert"
-    alert-lore: "<gray>Broadcast a message on every server."
-    alert-prompt: "Alert text (MiniMessage formatting allowed)"
+    alert: "<gold>Message to all servers"
+    alert-lore: "<gray>Everyone in the network reads it in chat."
+    alert-prompt: "Message"
     server:
       name-online: "<green>● <white>{0}"
       name-offline: "<red>● <white>{0} <red>(offline)"
@@ -3050,8 +3369,8 @@ network:
       no-ua: "<dark_gray>Without UniversalAdmin - player list from the proxy"
       last-seen: "<gray>Last heartbeat: <white>{0}</white> ago"
       here: "<aqua>You are on this server."
-      click: "<yellow>Click: show players"
-      right-click: "<yellow>Right-click: go there"
+      click: "<gray>Click to see the players"
+      right-click: "<gray>Right-click to go there"
     server-title: "<dark_aqua>Network · {0}"
     connect: "<light_purple>Go to {0}"
     connect-lore: "<gray>Moves you to <white>{0}</white> through the proxy."
@@ -3061,7 +3380,7 @@ network:
       on-server: "<gray>Server: <aqua>{0}"
       since: "<gray>Online there for <white>{0}"
       no-ua: "<dark_gray>Server without UniversalAdmin"
-      click: "<yellow>Click: options"
+      click: "<gray>Click to teleport, send or open the profile"
       goto: "<light_purple>Teleport to player"
       goto-lore: "<gray>Takes you to <white>{0}</white>, right next to them."
       goto-here: "<gray>They are on this server - teleports you to them."
@@ -3072,9 +3391,17 @@ network:
       send-title: "<dark_aqua>Send {0} to..."
       profile: "<white>Profile"
       profile-lore: "<gray>History, notes and reports - shared by every server."
+      bring-here: "This player is on this server already."
     profile:
       on-server: "<light_purple>Online on {0}"
       click: "<gray>Click: teleport to <white>{0}</white> on that server"
+    alert-send: "Send"
+    server-off: "<white>This server is off right now"
+    server-off-hint: "<gray>As soon as it is running again, its players are listed here."
+    nobody: "<white>Nobody is online here"
+    nobody-hint: "<gray>Players who are on this server are listed here."
+  profile:
+    click: "<gray>Click to teleport to <white>{0}</white>, on that server"
 format:
   date: "yyyy-MM-dd"
   date-time: "yyyy-MM-dd HH:mm"
@@ -3090,3 +3417,50 @@ format:
       hours: "{0}h"
       minutes: "{0}m"
       seconds: "{0}s"
+toggle:
+  core:
+    moderation:
+      vanish:
+        description: "<gray>Nobody but staff sees you."
+      staffmode:
+        description: "<gray>Tools instead of your items, invisible, flying. Your items come back."
+      godmode:
+        description: "<gray>Nothing can hurt you."
+    nick:
+      nick:
+        description: "<gray>Play under another name."
+        hint-off: "<gray>Click to choose one"
+    chat:
+      staff:
+        description: "<gray>What you write only goes to staff."
+team:
+  help:
+    button: "<gold>Staff & rights"
+    button-hint: "<gray>A friend may help - but not do everything."
+    title: "<dark_aqua><bold>Staff & rights"
+    row:
+      plugin: "<blue><bold>Who gives rights"
+      roles: "<green><bold>The roles"
+      look: "<gold><bold>Look"
+    plugin:
+      found: "<green>{0} is installed"
+      found-lore: "<gray>That is where rights are given. Pick a role below, the command for it is in the chat then."
+      missing: "<gold>No permission plugin found"
+      missing-lore: "<gray>Without one there is only OP, and an operator may do everything: stop the server, ban you, give items. LuckPerms is free and enough.\n<yellow>Click: link in the chat"
+      link: "<gold>LuckPerms, free: <click:open_url:'https://luckperms.net/download'><aqua><u>luckperms.net/download</u></aqua></click> <gray>- put it into the plugins folder, restart, come back here."
+    role:
+      click: "<yellow>Click: the command in the chat"
+      helper:
+        name: "<green>Helper"
+        may: "<gray>Answers reports, warns, mutes, kicks and freezes, writes notes, teleports to players. Cannot ban."
+      moderator:
+        name: "<aqua>Moderator"
+        may: "<gray>All of that, and: ban and unban, staff mode, look into inventories, lock the chat, read the audit log."
+      admin:
+        name: "<red>Admin"
+        may: "<gray>All of that, and: heal, game modes, edit inventories, maintenance, restart, worlds, whitelist. Not the settings."
+      luckperms: "<gold>{0}: <click:suggest_command:''/lp user NAME permission set {1}''><hover:show_text:''<gray>Click, then replace NAME''><aqua>/lp user NAME permission set {1}</aqua></hover></click> <gray>(click, then enter the name)"
+      permission: "<gold>{0}: <gray>give the player this permission: <click:copy_to_clipboard:''{1}''><aqua>{1}</aqua></click> <gray>(click to copy)"
+      lists: "<gold>{0}: <gray>the ready list of permissions is in the <click:open_url:''https://universaladmin-mc.github.io/UniversalAdmin/user/permissions/#role-templates''><aqua><u>manual</u></aqua></click>."
+    ranks: "<gold>Who has which rank?"
+    ranks-lore: "<gray>Everybody who is staff, and since when."

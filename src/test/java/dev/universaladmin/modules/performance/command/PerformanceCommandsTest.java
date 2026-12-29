@@ -16,6 +16,7 @@ import dev.universaladmin.action.Actor;
 import dev.universaladmin.command.AdminCommand;
 import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.localization.RealMessages;
+import dev.universaladmin.modules.performance.EntityGroup;
 import dev.universaladmin.modules.performance.EntityOverviewSnapshot;
 import dev.universaladmin.modules.performance.PerformanceSamplingService;
 import dev.universaladmin.modules.performance.action.ClearEntitiesAction;
@@ -84,6 +85,14 @@ class PerformanceCommandsTest {
         verify(sampling).previewClearCount(Set.of(EntityType.ZOMBIE), "My World");
         // the count, and how to go on
         verify(console, times(2)).sendMessage(any(Component.class));
+    }
+
+    @Test
+    void theGroupsOfTheMenuHaveAName() {
+        command.execute(invocation("clear", "Monsters", "confirm"));
+
+        verify(executor).execute(eq(ClearEntitiesAction.ID), any(), eq(new ClearEntitiesInput(EntityGroup.MONSTERS.types(), null)));
+        assertTrue(command.complete(invocation("clear", "")).containsAll(List.of("all", "items", "monsters", "animals", "minecarts")));
     }
 
     @Test

@@ -147,7 +147,7 @@ A backup that was restored before needs `confirm` at the end. Details:
 | `/admin server [status]` | - | `server.view` | Version, uptime, players, memory, CPU |
 | `/admin server title <title> [\| subtitle]` | - | `server.broadcast` | Title for everyone |
 | `/admin server actionbar <text>` | - | `server.broadcast` | Action bar for everyone |
-| `/admin server shutdown\|restart [reason]` | - | `server.shutdown` / `server.restart` | With countdown (`server.countdown.*`) |
+| `/admin server shutdown\|restart [now\|5m] [reason]` | - | `server.shutdown` / `server.restart` | At once, in five minutes, or after the configured countdown (`server.countdown.*`) |
 | `/admin server cancel` | - | `server.shutdown` / `server.restart` | Cancel a pending shutdown/restart |
 | `/admin maintenance on [kick] [reason]` | `/maintenance` | `server.maintenance` | Maintenance mode - `kick` also kicks everyone without bypass |
 | `/admin maintenance off\|status\|list` | `/maintenance` | `server.maintenance` | `status` also shows the network's |
@@ -186,7 +186,7 @@ Leave out `[world]` to use the world you are in.
 |---|---|---|---|
 | `/admin perf` | `/lag` | `performance.view` | TPS, MSPT, memory, chunks, entities |
 | `/admin entities` | - | `performance.view` | Most common entity types, per-world counts |
-| `/admin entities clear <type\|all> [world] confirm` | - | `performance.entity-clear` | Safe entity clear - players and protected types are never removed |
+| `/admin entities clear <type\|items\|monsters\|animals\|minecarts\|all> [world] confirm` | - | `performance.entity-clear` | Safe entity clear - players and protected types are never removed |
 
 ## Audit log
 

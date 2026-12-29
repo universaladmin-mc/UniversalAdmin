@@ -22,9 +22,9 @@ Read-only, refreshed on every open/refresh click - never cached, never an
 - Used / max memory
 - CPU: available processor count always shown; process CPU load shown only
   when the JVM exposes it reliably (`com.sun.management.OperatingSystemMXBean`),
-  otherwise "n/a" - not every JVM guarantees this, hence "soweit zuverlässig"
-- Database status (`ONLINE`/`DEGRADED`/`OFFLINE`, from `PluginStatus`)
-- Enabled modules
+  otherwise "unknown"
+- Database: fine, limited or not reachable
+- The features that are on, by the names of the main menu
 
 ## Broadcasts
 
@@ -55,16 +55,20 @@ state has loaded, and as the default kick message.
 
 State: enabled, reason (admin-facing only, shown on the dashboard/audit
 log - never sent to a blocked player), message (MiniMessage kick-message
-override; falls back to `core.maintenance.kick-message` if blank), and an
-allow-list of player names (case-insensitive) who may join anyway.
+override; falls back to `core.maintenance.kick-message` if blank, and to the
+text of the language file if that is empty, too), and an
+allow-list of player names (case-insensitive) who may join anyway. The page
+shows all of it on one switch: who can still join, the reason, and what the
+others read.
 
-- **Enable** (`universaladmin.server.maintenance`) - one form: a reason,
-  the message players who cannot join see (optional, multi-line), and
+- **Switch on** (`universaladmin.server.maintenance`) - one form, which is
+  also the question: a reason, the message players who cannot join see
+  (optional, multi-line), and
   whether to kick every currently-online player without bypass. New
   joins are denied (`PlayerLoginEvent`) with the effective kick message
   unless the joining player holds `universaladmin.bypass.maintenance` or
   their name is on the allow-list.
-- **Disable** (`universaladmin.server.maintenance`) - reason/message are kept
+- **Switch off** (`universaladmin.server.maintenance`) - asks first; reason/message are kept
   (so re-enabling later doesn't lose them), only `enabled` flips. The form
   starts with them the next time; `/admin maintenance on` without a reason
   uses them as they are. Emptying a field in the form removes it.
@@ -89,21 +93,25 @@ Until 1.2.1 there was a single row that every server of a network shared;
 the upgrade copies it to `local`, and a network server reads that until it
 saves its own, so nothing changes at the moment of the upgrade.
 
-## Shutdown & Restart
+## Restart and Stop
 
-Both gated on their own permission (`universaladmin.server.shutdown` /
-`universaladmin.server.restart`), both require a dangerous confirmation
-(`gui.confirmations`, skippable like any other GUI confirmation), both take
-an optional reason, and both support a **Cancel** action while pending - a
-countdown with no way to abort would be a footgun.
+**Restart** and **Stop the server** (`universaladmin.server.restart` /
+`universaladmin.server.shutdown`) open one form: when - at once, in 1, 5 or
+10 minutes, or after the configured countdown - and a reason for the audit
+log. Nothing is asked after it.
 
-**Countdown** (`server.countdown.enabled`, default `true`): when enabled,
-broadcasts a warning at each of `server.countdown.broadcast-steps`'
-remaining-second marks (default `60, 30, 10, 5, 4, 3, 2, 1`), then executes.
-When disabled, executes immediately after confirmation (still broadcasting
-one final "shutting down/restarting now" message). Every player reads these
-messages in their own language. Only one shutdown/restart countdown can be
-active at a time.
+While something is counting down, both buttons are grey and the one beside
+them says what happens in how long; a click on it calls it off. So does the
+**[Call it off]** in chat and `/admin server cancel`. Only one restart or stop
+can be counting down at a time.
+
+**Countdown.** Every player reads the warnings in their own language: with a
+time of its own at once, then 60, 30, 15, 10, 5, 2 and 1 minutes before it,
+then at the seconds of `server.countdown.broadcast-steps` (default `60, 30,
+10, 5, 4, 3, 2, 1`). That list is also how long the configured countdown
+takes - the one the form starts with, and the one of `/admin server restart`
+without a time. With `server.countdown.enabled: false` both are "at once",
+with one final message.
 
 **Shutdown** calls `Bukkit.shutdown()` - always works, no platform caveats.
 
@@ -113,7 +121,7 @@ shutdown, but **whether the OS process actually relaunches afterward depends
 entirely on how the server was started**: a looping start script, or a
 process manager/hosting panel that restarts the process on exit (many do).
 On a bare `java -jar paper.jar` with no such wrapper, "Restart" behaves
-exactly like Shutdown - the process exits and nothing brings it back. There
+exactly like stopping the server - the process exits and nothing brings it back. There
 is no universal, guaranteed-real restart target across every possible Paper
 deployment, so this module uses the platform's own mechanism and documents
 the limitation rather than hardcoding a shell command that would only work
@@ -121,9 +129,10 @@ for some setups and silently fail (or do the wrong thing) for others.
 
 ## Commands
 
-`/admin server broadcast <message...>`, `/admin server shutdown [reason...]`,
-`/admin server restart [reason...]`, `/admin server cancel` - console's only
-path to these permissions (it has no GUI). `cancel` tries to cancel a
+`/admin server broadcast <message...>`, `/admin server shutdown [now|5m] [reason...]`,
+`/admin server restart [now|5m] [reason...]`, `/admin server cancel` - console's only
+path to these permissions (it has no GUI). The time is `now` or a duration up
+to a day (`30s`, `5m`, `1h`); anything else is the start of the reason. `cancel` tries to cancel a
 pending shutdown first, then a pending restart, whichever (if either) is
 actually active.
 
@@ -135,8 +144,8 @@ actually active.
 | `universaladmin.server.broadcast` | op | Broadcast messages/titles/actionbars |
 | `universaladmin.server.maintenance` | op | Enable/disable maintenance mode and manage its allow-list |
 | `universaladmin.server.maintenance.network` | op | The same for the whole network (network mode) |
-| `universaladmin.server.restart` | op | Restart the server (confirmation/countdown) |
-| `universaladmin.server.shutdown` | op | Shut down the server (confirmation/countdown) |
+| `universaladmin.server.restart` | op | Restart the server, call a restart off |
+| `universaladmin.server.shutdown` | op | Stop the server, call a stop off |
 | `universaladmin.bypass.maintenance` | op | Join while this server's or the network's maintenance mode is enabled |
 
 See [docs/user/permissions.md](../permissions.md) for how these fit into
@@ -147,8 +156,8 @@ for how a node on `ActionDefinition.Builder#permission(...)` gets enforced.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `server.countdown.enabled` | `true` | Broadcast a staged countdown before shutdown/restart, instead of running immediately after confirmation |
-| `server.countdown.broadcast-steps` | `60, 30, 10, 5, 4, 3, 2, 1` | Remaining-seconds marks the countdown broadcasts a warning at |
+| `server.countdown.enabled` | `true` | Whether a restart or stop without a time of its own has a countdown at all |
+| `server.countdown.broadcast-steps` | `60, 30, 10, 5, 4, 3, 2, 1` | Seconds before it at which players are warned; the first one is how long the countdown takes |
 
 Registered under the module's own `server` settings namespace (see
 [docs/development/settings.md](../../development/settings.md)). Neither

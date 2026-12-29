@@ -16,7 +16,7 @@ class SettingsSectionsTest {
     void whatHasNoEffectIsNotOffered() {
         SettingRegistry registry = new SettingRegistry();
         CoreSettings.registerAll(registry);
-        List<String> offered = new SettingsGuiContext(null, null, null, null, null, registry).sections().values().stream()
+        List<String> offered = new SettingsGuiContext(null, null, null, null, null, registry, null, null).sections().values().stream()
                 .flatMap(List::stream).map(SettingDefinition::key).map(key -> key.configPath()).toList();
 
         // Only the start value of a fresh installation: switching it here locked nobody out.

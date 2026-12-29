@@ -3,6 +3,8 @@ package dev.universaladmin.modules.performance;
 import dev.universaladmin.core.PluginStatus;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.performance.gui.PerformanceHomePage;
+import dev.universaladmin.modules.performance.gui.PerformanceWorldsPage;
 import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.settings.SettingsService;
@@ -19,6 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -112,6 +115,49 @@ public final class PerformanceSamplingService {
             }
         }
         return count;
+    }
+
+    /** What the button of each group would remove right now - counted in one go. Main thread only. */
+    public Map<EntityGroup, Integer> clearable() {
+        Set<EntityType> protectedTypes = EntityClearFilter.resolveProtectedTypes(
+                settings.get(PerformanceSettings.ENTITY_CLEAR_PROTECTED_TYPES), logger);
+        Set<EntityType> targets = EntityClearFilter.effectiveTargets(EntityGroup.ALL.types(), protectedTypes);
+        Map<EntityType, Integer> counts = new EnumMap<>(EntityType.class);
+        for (World world : Bukkit.getWorlds()) {
+            for (Entity entity : world.getEntities()) {
+                if (EntityClearFilter.isClearable(entity, targets)) {
+                    counts.merge(entity.getType(), 1, Integer::sum);
+                }
+            }
+        }
+        Map<EntityGroup, Integer> groups = new EnumMap<>(EntityGroup.class);
+        for (EntityGroup group : EntityGroup.values()) {
+            groups.put(group, group.types().stream().mapToInt(type -> counts.getOrDefault(type, 0)).sum());
+        }
+        return groups;
+    }
+
+    /**
+     * The chunks with the most entities, counted now. Main thread only.
+     *
+     * @param type      one kind only; {@code null} for all that move (see {@link EntityClearFilter#moves})
+     * @param worldName one world only; {@code null} for all
+     */
+    public List<EntityPlaces.Place> places(EntityType type, String worldName, int limit) {
+        List<EntityPlaces.Spot> spots = new ArrayList<>();
+        for (World world : Bukkit.getWorlds()) {
+            if (worldName != null && !world.getName().equals(worldName)) {
+                continue;
+            }
+            for (Entity entity : world.getEntities()) {
+                if (entity instanceof Player || (type == null ? !EntityClearFilter.moves(entity.getType()) : entity.getType() != type)) {
+                    continue;
+                }
+                Location at = entity.getLocation();
+                spots.add(new EntityPlaces.Spot(world.getName(), entity.getType(), at.getBlockX(), at.getBlockY(), at.getBlockZ(), entity.isOnGround()));
+            }
+        }
+        return EntityPlaces.most(spots, limit);
     }
 
     /** Takes a fresh sample, updates every cache above, records history, and checks alert thresholds. Main thread only. */

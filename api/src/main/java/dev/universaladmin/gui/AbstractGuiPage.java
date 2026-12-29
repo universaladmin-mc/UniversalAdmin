@@ -108,7 +108,7 @@ public abstract class AbstractGuiPage implements GuiPage {
 
     private void draw(Player viewer) {
         GuiSession session = framework.sessions().sessionFor(viewer.getUniqueId());
-        Component title = title(viewer);
+        Component title = framework.style().windowTitle(title(viewer));
         Optional<GuiWindow> reusable = reusableWindow(viewer);
         GuiWindow window = reusable.orElseGet(() -> new GuiWindow(viewer.getUniqueId(), rows, title));
         window.getInventory().clear();

@@ -64,6 +64,6 @@ public interface MaintenanceService {
         return blockedBy(player).isEmpty();
     }
 
-    /** The message for a player refused by {@code scope}: its {@link MaintenanceState#message()} if set, else the configured default. */
+    /** The message for a player refused by {@code scope}: its {@link MaintenanceState#message()} if set, else the configured one, else the one of the language file. */
     String kickMessage(MaintenanceScope scope);
 }

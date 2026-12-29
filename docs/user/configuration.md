@@ -174,7 +174,7 @@ Duration values accept a bare number of seconds, or a suffix: `30s`, `5m`,
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `maintenance.enabled` | boolean | `false` | Initial maintenance state on a fresh install; afterwards `/admin maintenance on\|off` and its stored state win. |
-| `maintenance.kick-message` | string (MiniMessage) | `<red>Server is currently under maintenance.` | Default message for players who cannot join. Reloadable live. |
+| `maintenance.kick-message` | string (MiniMessage) | empty | Default message for players who cannot join; empty shows the text of the language file (`server.maintenance.at-the-door`). Reloadable live. |
 
 ## `update`
 

@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.auditlog.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.action.Actor;
@@ -9,9 +10,11 @@ import dev.universaladmin.audit.AuditEvent;
 import dev.universaladmin.audit.AuditEventType;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.permission.PermissionEvaluator;
 import java.text.MessageFormat;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TranslatableComponent;
@@ -95,6 +98,63 @@ class AuditTextsTest {
         boolean translatable = sentence.children().stream().anyMatch(child -> child instanceof TranslatableComponent t
                 && t.key().equals("gameMode.creative"));
         assertEquals(true, translatable || sentence instanceof TranslatableComponent, plain(sentence));
+    }
+
+    /** "Sarah switched vanish" says nothing; which way it went is stored since 2.5. */
+    @Test
+    void aSwitchSaysWhichWayItWent() {
+        MessageService german = RealMessages.load("de_DE");
+        AuditEvent on = event("moderation.vanish", null, Map.of("state", "on"), "Toggled vanish");
+        AuditEvent off = event("moderation.vanish", null, Map.of("state", "off"), "Toggled vanish");
+        AuditEvent old = event("moderation.vanish", null, Map.of(), "Toggled vanish");
+
+        assertEquals("Vanish: an", plain(AuditTexts.title(german, on)));
+        assertEquals("Admin hat Vanish eingeschaltet", plain(AuditTexts.sentence(german, on)));
+        assertEquals("Vanish: aus", plain(AuditTexts.title(german, off)));
+        assertEquals("Admin hat Vanish ausgeschaltet", plain(AuditTexts.sentence(german, off)));
+        assertEquals("Vanish", plain(AuditTexts.title(german, old)));
+        assertEquals("Admin hat Vanish umgeschaltet", plain(AuditTexts.sentence(german, old)));
+    }
+
+    @Test
+    void aChangedSettingIsReadAsInTheMenu() {
+        MessageService german = RealMessages.load("de_DE");
+        ActionTarget target = ActionTarget.of("setting", "moderation.vanish.block-item-pickup", "moderation.vanish.block-item-pickup");
+        AuditEvent change = AuditEvent.builder(AuditEventType.core("settings.set"), Actor.console(), Source.COMMAND, "Changed setting")
+                .target(target).oldValue("true").newValue("false")
+                .metadata(Map.of("arg.0", "moderation.vanish.block-item-pickup")).build();
+
+        assertEquals("CONSOLE hat die Einstellung \"Keine Items aufheben im Vanish\" geändert", plain(AuditTexts.sentence(german, change)));
+        assertEquals(Optional.of("an → aus"), AuditValues.change(german, change));
+    }
+
+    @Test
+    void storedWordsAreTranslatedAndTheRestStays() {
+        MessageService german = RealMessages.load("de_DE");
+        AuditEvent entry = event("whitelist.add", null, Map.of(), "x");
+
+        assertEquals("dauerhaft", AuditValues.value(german, entry, "permanent"));
+        assertEquals("an", AuditValues.value(german, entry, "enabled"));
+        assertTrue(AuditValues.value(german, entry, "expires 2027-01-05T10:00:00Z").startsWith("bis 05.01.2027"),
+                AuditValues.value(german, entry, "expires 2027-01-05T10:00:00Z"));
+        assertEquals("expires soon", AuditValues.value(german, entry, "expires soon"));
+        assertEquals("0, 64, 0", AuditValues.value(german, entry, "0, 64, 0"));
+        assertEquals(Optional.empty(), AuditValues.change(german, entry));
+    }
+
+    /** What the modules store is made for a file; the page says it in the viewer's language. */
+    @Test
+    void whatTheModulesStoreIsReadableToo() {
+        MessageService german = RealMessages.load("de_DE");
+
+        assertEquals("Friedlich", AuditValues.value(german, event("worlds.difficulty.set", null, Map.of(), "x"), "PEACEFUL"));
+        assertEquals("Gewitter", AuditValues.value(german, event("worlds.weather.set", null, Map.of(), "x"), "THUNDER"));
+        assertEquals("2 von 46 Plätzen belegt",
+                AuditValues.value(german, event("players.inventory.clear", null, Map.of(), "x"), "2/46 slots occupied"));
+        assertEquals("12 entfernt", AuditValues.value(german, event("performance.entities.clear", null, Map.of(), "x"), "removed=12"));
+        assertEquals("wartet auf den Spieler", AuditValues.value(german, event("backups.restore", null, Map.of(), "x"), "waiting"));
+        // A game rule of the same name is a game rule.
+        assertEquals("PEACEFUL", AuditValues.value(german, event("worlds.gamerule.set", null, Map.of(), "x"), "PEACEFUL"));
     }
 
     @Test

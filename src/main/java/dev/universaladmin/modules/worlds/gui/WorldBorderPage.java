@@ -90,7 +90,7 @@ public final class WorldBorderPage extends AbstractGuiPage {
                 .text("x", text("worlds.gui.prompt.border-x"), WorldFormat.number(border.center().getX()), 16)
                 .text("z", text("worlds.gui.prompt.border-z"), WorldFormat.number(border.center().getZ()), 16)
                 .toggle("here", text("worlds.gui.prompt.border-here"), false)
-                .open(viewer, text("gui.confirm"), text("gui.cancel"), response -> {
+                .open(viewer, text("gui.save"), text("gui.cancel"), response -> {
                     boolean here = response.toggle("here");
                     if (here && !viewer.getWorld().getName().equals(worldName)) {
                         viewer.sendMessage(text("worlds.action.other-world", worldName));
@@ -115,7 +115,7 @@ public final class WorldBorderPage extends AbstractGuiPage {
         GuiForm.builder(text("worlds.gui.border.set-size"))
                 .text("size", text("worlds.gui.prompt.border-size-value"), WorldFormat.number(border.size()), 16)
                 .number("transition", text("worlds.gui.prompt.border-transition"), 0, MAX_TRANSITION_SECONDS, 5, 0)
-                .open(viewer, text("gui.confirm"), text("gui.cancel"), response -> {
+                .open(viewer, text("gui.save"), text("gui.cancel"), response -> {
                     Double size = decimal(viewer, response.text("size"));
                     if (size == null) {
                         return;
@@ -130,7 +130,7 @@ public final class WorldBorderPage extends AbstractGuiPage {
         GuiForm.builder(text("worlds.gui.border.set-damage"))
                 .text("amount", text("worlds.gui.prompt.border-damage-amount"), WorldFormat.number(border.damageAmount()), 16)
                 .text("buffer", text("worlds.gui.prompt.border-damage-buffer"), WorldFormat.number(border.damageBuffer()), 16)
-                .open(viewer, text("gui.confirm"), text("gui.cancel"), response -> {
+                .open(viewer, text("gui.save"), text("gui.cancel"), response -> {
                     Double amount = decimal(viewer, response.text("amount"));
                     Double buffer = amount == null ? null : decimal(viewer, response.text("buffer"));
                     if (buffer == null) {
@@ -145,7 +145,7 @@ public final class WorldBorderPage extends AbstractGuiPage {
         GuiForm.builder(text("worlds.gui.border.set-warning"))
                 .text("distance", text("worlds.gui.prompt.border-warning-distance"), String.valueOf(border.warningDistance()), 10)
                 .text("time", text("worlds.gui.prompt.border-warning-time"), String.valueOf(border.warningTime()), 10)
-                .open(viewer, text("gui.confirm"), text("gui.cancel"), response -> {
+                .open(viewer, text("gui.save"), text("gui.cancel"), response -> {
                     Integer distance = whole(viewer, response.text("distance"));
                     Integer time = distance == null ? null : whole(viewer, response.text("time"));
                     if (time == null) {

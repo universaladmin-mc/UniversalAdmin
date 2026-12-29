@@ -12,6 +12,10 @@ Wildcards work as usual - `universaladmin.*` grants everything,
 
 ## Role templates
 
+In the game, `/admin` → **Staff & rights** says whether a permission plugin is
+installed and what the usual roles may do, and puts the command for a role
+into the chat (needs `universaladmin.settings.manage`).
+
 For a helper, moderator, admin or owner you do not have to pick nodes: each
 has one permission that brings the usual ones along.
 
@@ -113,6 +117,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.bypass.network-whitelist` | op | Join while the network whitelist is on without being on it |
 | **Performance** | | |
 | `universaladmin.performance.view` | op | Dashboard, `/admin perf`; receives performance alerts |
+| `universaladmin.performance.teleport` | op | Teleport to the places with the most entities |
 | `universaladmin.performance.entity-clear` | op | Entity clear |
 | **Audit log** | | |
 | `universaladmin.audit.view` | op | Audit log list, `/admin audit` |

@@ -44,9 +44,10 @@ public final class UndoableClick {
 
     /**
      * @param back       the input that restores what was before, from the action's result; {@code null} if there is nothing to undo
-     * @param afterwards run on the main thread either way, e.g. to draw the page again
+     * @param afterwards run on the main thread either way, e.g. to draw the page again - unless the viewer went elsewhere meanwhile
      */
     public <I, R> void run(Player viewer, ActionId id, I input, Function<R, I> back, Runnable afterwards) {
+        Runnable next = GuiActions.ifStillThere(viewer, afterwards);
         actions.<I, R>execute(id, GuiActions.contextFor(viewer), input).whenComplete((result, error) -> scheduler.runOnMainThread(() -> {
             if (!viewer.isOnline()) {
                 return;
@@ -59,7 +60,7 @@ public final class UndoableClick {
                     viewer.sendMessage(line(viewer, id, result, back));
                 }
             });
-            afterwards.run();
+            next.run();
         }));
     }
 

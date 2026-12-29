@@ -45,7 +45,12 @@ public final class ConfigCompletion {
                     "New: operators can be protected from staff who are not operators. It is switched OFF, so everybody can act against "
                             + "the same players as before.",
                     "Recommended. To switch it on: ranks.protect-operators: true in config.yml, then /admin reload. If you are not an "
-                            + "operator yourself, give yourself the permission uarank.owner first."));
+                            + "operator yourself, give yourself the permission uarank.owner first."),
+            // Nothing players notice, but the team should hear from its owner that its commands are written down.
+            new UpdateValue("audit.staff-commands", false, "audit.enabled",
+                    "New: the audit log can also record commands like /op, /give, /gamemode and /lp when somebody of the team types them. "
+                            + "It is switched OFF.",
+                    "To switch it on: /admin settings set audit.staff-commands true, or /admin -> Settings -> Audit log."));
 
     private ConfigCompletion() {
     }

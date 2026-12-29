@@ -17,9 +17,9 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /**
- * {@code performance.worlds} - one read-only tile per loaded world from the
+ * {@code performance.worlds} - one tile per loaded world from the
  * cached {@link dev.universaladmin.modules.performance.PerformanceSamplingService#worldSnapshots()}
- * (players/loaded chunks/entities) - an already-in-memory list with pages
+ * (players/loaded chunks/entities); a click shows where its entities are - an already-in-memory list with pages
  * once there are more worlds than slots, the same shape as {@code
  * WorldsHomePage}.
  */
@@ -52,7 +52,7 @@ public final class PerformanceWorldsPage extends AbstractGuiPage {
         List<WorldPerformanceSnapshot> worlds = ctx.samplingService().worldSnapshots();
 
         if (worlds.isEmpty()) {
-            view.place(GuiLayout.contentSlot(GuiLayout.contentSize() / 2), GuiItem.of(framework.icons().empty(), text("gui.empty")));
+            view.place(GuiLayout.CENTER_SLOT, GuiItem.of(framework.icons().empty(), text("gui.empty")));
             return;
         }
 
@@ -64,8 +64,11 @@ public final class PerformanceWorldsPage extends AbstractGuiPage {
             List<Component> lore = List.of(
                     text("performance.gui.worlds.players", world.players()),
                     text("performance.gui.worlds.chunks", world.loadedChunks()),
-                    text("performance.gui.worlds.entities", world.entities()));
-            view.place(GuiLayout.contentSlot(i), GuiItem.of(Material.GRASS_BLOCK, Component.text(world.worldName(), NamedTextColor.GOLD), lore));
+                    text("performance.gui.worlds.entities", world.entities()),
+                    text("performance.gui.worlds.click"));
+            view.place(GuiLayout.contentSlot(i), GuiButton.of(
+                    GuiItem.of(Material.GRASS_BLOCK, Component.text(world.worldName(), NamedTextColor.GOLD), lore),
+                    click -> click.open(new PerformanceEntityPlacesPage(ctx, null, world.worldName()))), context.viewer());
         }
         if (pagination.maxPage() > 0) {
             renderPaging(view, context.viewer(), pagination);

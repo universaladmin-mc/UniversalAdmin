@@ -50,7 +50,8 @@ public final class SettingsModule implements Module {
         context.registerPermission(SettingsPermissions.manage());
 
         context.registerAction(ActionDefinition.builder(new SetSettingAction(
-                        context.platform().settings(), context.platform().settingRegistry(), context.platform().scheduler()))
+                        context.platform().settings(), context.platform().settingRegistry(), context.platform().scheduler(),
+                        context.platform().messages()))
                 .permission(SettingsPermissions.MANAGE)
                 .module(ID.key().name())
                 .target(input -> Optional.of(ActionTarget.of("setting", input.path(), input.path())))
@@ -64,7 +65,7 @@ public final class SettingsModule implements Module {
 
         SettingsGuiContext gui = new SettingsGuiContext(context.platform().guiFramework(), context.platform().messages(),
                 context.platform().scheduler(), context.platform().actionExecutor(), context.platform().settings(),
-                context.platform().settingRegistry());
+                context.platform().settingRegistry(), context.platform().guiPages(), context.platform().moduleRegistry());
         context.registerPage(new SettingsHomePage(gui));
         context.registerCommand(new SettingsCommand(gui, context.platform().guiPages()));
     }
