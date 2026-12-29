@@ -46,4 +46,9 @@ public record PlayerSnapshot(
     public PlayerSnapshot {
         activeEffects = List.copyOf(activeEffects);
     }
+
+    PlayerSnapshot withFirstJoin(Instant earlier) {
+        return new PlayerSnapshot(id, name, online, earlier, lastSeen, totalPlaytime, sessionDuration, world, x, y, z, gamemode, health,
+                maxHealth, food, saturation, experienceProgress, level, ping, locale, activeEffects, respawnLocation);
+    }
 }

@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.reports.gui;
 
 import dev.universaladmin.action.ActionExecutor;
+import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.PlayerMenuRegistry;
 import dev.universaladmin.localization.MessageService;
@@ -19,7 +20,8 @@ public record ReportsGuiContext(
         TaskScheduler scheduler,
         ActionExecutor actionExecutor,
         ReportService reports,
-        PlayerMenuRegistry playerMenu) {
+        PlayerMenuRegistry playerMenu,
+        ServiceRegistry services) {
 
     private static final DateTimeFormatter DATE_TIME =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());

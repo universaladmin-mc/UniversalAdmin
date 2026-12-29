@@ -286,6 +286,6 @@ public final class NickActions {
         if (cause instanceof NickNameTakenException taken) {
             return ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("nick.name-in-use"), taken.name());
         }
-        return ActionResult.failure(FailureReason.INTERNAL_ERROR, cause.getMessage());
+        return ActionResult.internalError(cause);
     }
 }

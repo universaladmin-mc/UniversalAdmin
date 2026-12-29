@@ -7,6 +7,61 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-29
+
+What a player lost can be given back.
+
+### Added
+
+- **Inventory backups.** What players carry is saved when they die, leave,
+  join or change worlds, and before staff clear an inventory or enter staff
+  mode: inventory, armor, offhand, ender chest and experience. An unchanged
+  inventory is not stored again, and old backups are cleaned up on their own.
+- Give it back from the player's profile or with
+  `/admin restore <player> death`: everything, only the ender chest, only the
+  experience, or single items. What the player carried until then is backed up
+  first, so a wrong restore can be undone.
+- Works for offline players: the restore waits until they join and can be
+  cancelled until then. It survives a crash and arrives once; if it cannot be
+  done, staff are told and it is tried again at the next join.
+- What was already given back is marked, and giving it a second time asks
+  first.
+- `/admin backup <player>` takes a backup by hand, `/admin backups <player>`
+  (`/invbackups`) lists them. New permissions `universaladmin.backups.view`,
+  `.create`, `.restore`, `.take` and `.teleport`; new settings under `backups`
+  in `config.yml`, including how many are kept, for how long and up to which
+  size (50 MB per player). See
+  [Inventory backups](docs/user/modules/backups.md).
+
+### Fixed
+
+- The staff mode teleport tools say so when the Players module is switched
+  off.
+- A failed action names its cause in the server log.
+- `/admin update` no longer shows up as "installed an update" in the audit log
+  when everything was up to date; the entry names what was installed.
+- The page of a report offers every button of the reported player's profile -
+  with all modules on, notes, alts or the inventory were missing - and no
+  longer "Online on ?" for somebody who is on this server. Their head opens
+  the profile.
+- "Frozen Players" lists who is frozen now, not every freeze there ever was.
+- "Back" on a list of choices (weather, time, effects, punishment templates,
+  settings, ...) leads to the page it was opened from instead of skipping it.
+- In a network the profile shows when somebody first joined any server, like
+  the player list does - not only this one.
+- A wrong duration or number in a form is named instead of "Something went
+  wrong", and the punishment form comes back with what was typed.
+
+### For extension developers
+
+- `ActionGuard` (`ModuleContext#registerGuard`) decides who may act against
+  whom, for example for staff ranks. It is asked for every action against a
+  player, from menus, commands, templates and Discord, including the live
+  inventory editors.
+- The `InventoryBackups` service backs up an inventory before your plugin
+  empties it; `PlayerStatus#ownInventory` tells whether a player carries their
+  own items or staff tools.
+
 ## [2.0.0] - 2026-12-29
 
 A look at every corner. Each module was gone through line by line for bugs,

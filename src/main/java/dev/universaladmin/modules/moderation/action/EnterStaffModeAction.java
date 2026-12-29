@@ -38,7 +38,7 @@ public final class EnterStaffModeAction implements Action<Void, Void> {
                 return;
             }
             staffModeService.enter(player).whenComplete((outcome, error) -> future.complete(error != null
-                    ? ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, error.getMessage())
+                    ? ActionResult.internalError(error)
                     : switch (outcome) {
                         case ENTERED -> ActionResult.success(null, MessageKey.of("moderation.result.staffmode-enter"));
                         case ALREADY_ACTIVE -> ActionResult.failure(

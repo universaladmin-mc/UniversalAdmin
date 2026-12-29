@@ -3,7 +3,7 @@
 ## Repository Pattern
 
 Every bit of persistence goes through a `Repository<T, ID>`
-([`src/main/java/dev/universaladmin/storage/Repository.java`](../../src/main/java/dev/universaladmin/storage/Repository.java)):
+([`src/main/java/dev/universaladmin/storage/Repository.java`](../../api/src/main/java/dev/universaladmin/storage/Repository.java)):
 
 ```java
 public interface Repository<T, ID> {
@@ -191,6 +191,10 @@ maintenance state, 1007 whitelist, 1008 `ua_player_notes`, 1009
 `punishments.mute_kind` (see [ADR 0022](decisions/0022-mute-kinds-and-voice-chat.md)), 1017
 `ua_nicks` (see [ADR 0025](decisions/0025-nick-system.md)), 1020
 `ua_staff_snapshots` (replaces `staff_mode_snapshots`, with a scope per server).
+
+Modules with a numbering of their own: `core:backups` 1
+`ua_inventory_backups`, `ua_inventory_restores` and `ua_inventory_handouts` (see
+[ADR 0030](decisions/0030-inventory-backups.md)).
 
 A migration registered after the start-up run - from a module's
 `onEnable` rather than its `onLoad` - runs right away when it is

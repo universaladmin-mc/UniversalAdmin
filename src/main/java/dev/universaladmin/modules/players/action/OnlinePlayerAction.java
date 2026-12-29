@@ -115,7 +115,7 @@ public final class OnlinePlayerAction<I, R> implements Action<I, R> {
                 // the ActionValidator nor the check above caught.
                 future.complete(ActionResult.failure(ActionResult.FailureReason.VALIDATION, e.getMessage()));
             } catch (RuntimeException e) {
-                future.complete(ActionResult.failure(ActionResult.FailureReason.INTERNAL_ERROR, e.getMessage()));
+                future.complete(ActionResult.internalError(e));
             }
         });
         return future;

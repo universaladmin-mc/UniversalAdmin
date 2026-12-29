@@ -6,7 +6,7 @@ Database access and other blocking IO **never** run on the Paper main
 thread. Anything touching the Bukkit API (inventories, entities, world
 access) runs **only** on the main thread. The crossover between the two
 goes exclusively through
-[`TaskScheduler`](../../src/main/java/dev/universaladmin/scheduler/TaskScheduler.java):
+[`TaskScheduler`](../../api/src/main/java/dev/universaladmin/scheduler/TaskScheduler.java):
 
 ```java
 public interface TaskScheduler {
