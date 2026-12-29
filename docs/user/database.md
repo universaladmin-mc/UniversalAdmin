@@ -101,15 +101,45 @@ limping along.
 
 ## Backups
 
-UniversalAdmin does not implement its own backup feature. Back up the
-database the same way you already back up the rest of your server:
+**Before an update** UniversalAdmin copies its own data: when a new version
+starts for the first time, the settings, language files, punishment templates
+and the SQLite database go to
+`plugins/UniversalAdmin/backups/<date>_before-<version>/` before anything is
+changed. The newest five of these copies are kept (`update.backups` in
+`config.yml`; 0 makes none).
 
-- **SQLite:** stop the server (or use a tool that understands SQLite's
-  WAL, so it doesn't copy the `.db` file mid-write) and copy `data.db`
-  together with `data.db-wal`/`data.db-shm` if present.
-- **MySQL/MariaDB:** use your existing database backup process
-  (`mysqldump`, a managed database's snapshot feature, etc.) - the same one
-  you'd use for any other plugin's tables in that database.
+**At any time** `/admin backup` makes such a copy while the server runs. It
+stays until you delete it.
+
+This does not replace a backup of your server: the copies are on the same
+disk. Extensions keep their own settings in their own folders.
+
+- **SQLite:** for your own backups copy `data.db` from one of these folders,
+  or stop the server and copy `data.db` together with
+  `data.db-wal`/`data.db-shm` if present. Copying `data.db` alone while the
+  server runs can miss the newest entries.
+- **MySQL/MariaDB:** the database is **not** in the copies. Use your existing
+  database backup process (`mysqldump`, a managed database's snapshot
+  feature, etc.) - the same one you'd use for any other plugin's tables in
+  that database.
+
+A copy contains what the originals contain, including the database password in
+`config.yml` and entries you deleted later. Do not share the folder.
+
+### Going back to an earlier version
+
+1. Stop the server.
+2. Set aside `data.db`, `data.db-wal`, `data.db-shm` and `config.yml` in
+   `plugins/UniversalAdmin/`, and put the files from the copy in their place.
+   What happened since the update (new punishments, audit entries) is not in
+   it.
+3. Replace the plugin's jar with the earlier version from
+   [the releases](https://github.com/universaladmin-mc/UniversalAdmin/releases)
+   and delete `plugins/update/`.
+4. Set `update.auto-download: false`, or the next restart updates again.
+5. Start the server - and please
+   [report](https://github.com/universaladmin-mc/UniversalAdmin/issues) what
+   was wrong with the new version.
 
 ## Security
 

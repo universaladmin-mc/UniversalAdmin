@@ -884,6 +884,9 @@ performance:
 audit:
   entry:
     core:
+      backup-create:
+        title: "Backup"
+        text: "{0} hat eine Kopie der Daten von UniversalAdmin gemacht"
       chat-clear:
         title: "Chat geleert"
         text: "{0} hat den Chat geleert"
@@ -1360,6 +1363,11 @@ command:
     recover:
       usage: "<red>Verwendung: /admin staff recover [spieler] - der Spieler muss online sein; weglassen, um dich selbst wiederherzustellen."
       error: "<red>Staff-Modus-Snapshot konnte nicht wiederhergestellt werden: {0}"
+  backup:
+    usage: ""
+    description: "Kopiert die Einstellungen und die Datenbank von UniversalAdmin in den Ordner backups."
+    created: "<green>Einstellungen und Datenbank nach <white>{0}</white> kopiert ({1} MB)."
+    no-database: "<yellow>Ohne die Datenbank: Sie liegt auf einem MySQL/MariaDB-Server und braucht dort ein eigenes Backup."
   update:
     usage: ""
     description: "Lädt die neueste Version von UniversalAdmin und seinen Extensions herunter (wird beim nächsten Neustart aktiv)."
@@ -1975,6 +1983,9 @@ settings:
       auto-download:
         name: "Updates herunterladen"
         description: "Neue Versionen selbst laden; sie gelten nach dem nächsten Neustart."
+      backups:
+        name: "Kopien vor Updates"
+        description: "So viele Kopien von Einstellungen und Datenbank aus der Zeit vor Updates bleiben. 0: Es werden keine gemacht."
       check-for-updates:
         name: "Nach Updates suchen"
         description: "Nach neuen UniversalAdmin-Versionen suchen und das Team informieren."

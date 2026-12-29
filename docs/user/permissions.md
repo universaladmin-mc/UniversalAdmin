@@ -77,6 +77,7 @@ universaladmin.*
 | `universaladmin.status` | op | `/admin status`, `/admin modules` |
 | `universaladmin.reload` | op | `/admin reload` |
 | `universaladmin.update.notify` | op | Be told when a new version is out |
+| `universaladmin.backup` | op | `/admin backup` |
 | `universaladmin.update.apply` | op | `/admin update` |
 | `universaladmin.settings.manage` | op | Settings GUI and `/admin settings` |
 | **Players** | | |
