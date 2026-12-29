@@ -93,6 +93,10 @@ If your servers share one inventory (a synchronization plugin), choose
 **Restore a part... → Everything, but on this server**. Single items can
 only be handed out on the server the backup is from.
 
+Give every server its `network.server-name`: a server without one only
+learns its name when the first player has joined, and a backup from before
+that belongs to a server nobody knows. (**on this server** restores it, too.)
+
 ## Good to know
 
 - **Updating Minecraft** is fine: the items are stored in the server's own
@@ -104,8 +108,8 @@ only be handed out on the server the backup is from.
 - **Staff tools are never backed up** - for a player in staff mode the
   backup from before counts.
 - **Items the player still has** are not taken into account: a restore
-  replaces, it does not add. But items they put into a chest since then stay
-  there.
+  replaces, it does not add. But what they put into a chest since then, or
+  what still lies where they died, stays there.
 - **Other plugins** that clear or replace inventories are not asked. Their
   world changes, deaths and joins are covered: the backup is taken before
   they act.

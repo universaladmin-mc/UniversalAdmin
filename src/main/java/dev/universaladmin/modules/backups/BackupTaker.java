@@ -38,11 +38,15 @@ public final class BackupTaker implements InventoryBackups {
     }
 
     /**
-     * Backs {@code player} up if {@code cause} is switched on. Never throws:
-     * what comes after it - staff mode, the next player when the server
-     * stops - must happen anyway.
+     * Backs {@code player} up if {@code cause} is switched on - unless they
+     * are on the death screen, where the backup of their death holds it all.
+     * Never throws: what comes after it - staff mode, the next player when
+     * the server stops - must happen anyway.
      */
     void take(Player player, BackupCause cause, String takenBy) {
+        if (player.isDead()) {
+            return;
+        }
         try {
             copy(player, cause, takenBy).ifPresent(this::store);
         } catch (RuntimeException | LinkageError e) {
@@ -83,9 +87,7 @@ public final class BackupTaker implements InventoryBackups {
             if (last != null && now - last >= nanos && looked < PER_SECOND) {
                 looked++;
                 lastLook.put(player.getUniqueId(), now);
-                if (!player.isDead()) {
-                    take(player, BackupCause.INTERVAL, null);
-                }
+                take(player, BackupCause.INTERVAL, null);
             }
         }
     }
