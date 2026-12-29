@@ -146,7 +146,20 @@ export class Player {
    */
   clickInventory (slot, { right = false, mode = 0 } = {}) { this.bot._client.write('window_click', windowClick(0, slot, right, mode)) }
 
-  /** These three share a packet with digging. */
+  /** Right-clicks a sign, which opens its editor, and enters a line. */
+  async writeOnSign ({ x, y, z }, text) {
+    const block = await until(() => {
+      const found = this.bot.blockAt(this.bot.entity.position.clone().set(x, y, z))
+      return found?.name.endsWith('sign') && found
+    }, { message: 'the sign' })
+    const opened = new Promise(resolve => this.bot._client.once('open_sign_entity', resolve))
+    await this.bot.activateBlock(block)
+    await opened
+    this.bot._client.write('update_sign', { location: { x, y, z }, isFrontText: true, text1: text, text2: '', text3: '', text4: '' })
+    await this.server.tick()
+  }
+
+  /** Dropping and swapping share a packet with digging. */
   #hands (status) {
     this.bot._client.write('block_dig', { status, location: { x: 0, y: 0, z: 0 }, face: 0, sequence: 0 })
   }

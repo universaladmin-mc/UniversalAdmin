@@ -85,7 +85,7 @@ suite('punishments', ({ server, scenario }) => {
 
       await server.query('setblock 21 -60 20 minecraft:air')
       await server.query('setblock 21 -60 20 minecraft:oak_sign')
-      await writeOnSign(guest, { x: 21, y: -60, z: 20 }, 'text on a sign')
+      await guest.writeOnSign({ x: 21, y: -60, z: 20 }, 'text on a sign')
       const sign = async () => (await server.query('data get block 21 -60 20 front_text.messages')).includes('text on a sign')
       if (muted) await guest.sees(notice, { since })
       else await until(sign, { message: 'the text on the sign' })
@@ -268,19 +268,6 @@ async function silent (listener, guest, text, notice, command = '') {
   await listener.sees('all quiet', { since: since.listener })
   assert.ok(!listener.saw(text, since.listener), `"${text}" got through`)
   await guest.sees(notice, { since: since.guest })
-}
-
-/** Right-clicks a sign, which opens its editor, and enters a line. */
-async function writeOnSign (player, { x, y, z }, text) {
-  const block = await until(() => {
-    const found = player.bot.blockAt(player.bot.entity.position.clone().set(x, y, z))
-    return found?.name.endsWith('sign') && found
-  }, { message: 'the sign' })
-  const opened = new Promise(resolve => player.bot._client.once('open_sign_entity', resolve))
-  await player.bot.activateBlock(block)
-  await opened
-  player.bot._client.write('update_sign', { location: { x, y, z }, isFrontText: true, text1: text, text2: '', text3: '', text4: '' })
-  await player.server.tick()
 }
 
 /** Opens an anvil with a stick, types a new name and takes the result; returns whether there was one. */

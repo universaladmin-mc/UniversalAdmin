@@ -87,7 +87,7 @@ What only shows on a running server - what other players see, what is in an
 inventory after a restart, whether a menu opens - is tested in
 [`e2e/`](../../e2e): it starts a real Paper server with the built plugin and
 plays the features through with [Mineflayer](https://github.com/PrismarineJS/mineflayer)
-clients. Needs Node.js 22 or newer and a JDK (21 for Minecraft 1.21.x, 25 for
+clients. Needs Node.js 22.13 or newer and a JDK (21 for Minecraft 1.21.x, 25 for
 26.x; the ones Gradle downloaded are found too).
 
 ```bash

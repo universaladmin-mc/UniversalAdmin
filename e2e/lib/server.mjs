@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { copyFileSync, cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { basename, delimiter, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { parse, parseDocument } from 'yaml'
 import { CACHE, MINECRAFT_VERSION, RUN } from './config.mjs'
 import { Player } from './player.mjs'
@@ -111,6 +112,23 @@ export class Server {
     const document = parseDocument(this.read(file))
     for (const [path, value] of Object.entries(values)) document.setIn(path.split('.'), value)
     this.write(file, document.toString())
+  }
+
+  /**
+   * Holds the database of the plugin the way another program would (a backup, a database browser): nothing can be
+   * written until `release()`. SQLite lets others go on reading, but the plugin has one connection - as soon as
+   * something wants to write, everybody waits behind it.
+   */
+  lockDatabase () {
+    const database = new DatabaseSync(join(this.folder, 'plugins', 'UniversalAdmin', 'data.db'), { timeout: 10_000 })
+    database.exec('BEGIN EXCLUSIVE')
+    return {
+      release () {
+        if (!database.isOpen) return
+        database.exec('ROLLBACK')
+        database.close()
+      }
+    }
   }
 
   // --- Running ---------------------------------------------------------------
