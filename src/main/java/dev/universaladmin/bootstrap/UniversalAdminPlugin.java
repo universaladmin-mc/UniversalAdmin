@@ -43,6 +43,7 @@ import dev.universaladmin.localization.LanguageFiles;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.YamlLocaleMessageService;
+import dev.universaladmin.login.LoginGuard;
 import dev.universaladmin.module.Module;
 import dev.universaladmin.module.ModuleManager;
 import dev.universaladmin.module.ModuleRegistry;
@@ -339,6 +340,7 @@ public final class UniversalAdminPlugin extends JavaPlugin {
         ActionExecutor actionExecutor = new ActionExecutor(actions, auditService, getLogger());
         MessageService messages = new YamlLocaleMessageService(
                 getDataFolder().toPath().resolve("lang"), this::getResource, BUNDLED_LOCALES, settingsService, getLogger());
+        services.register(LoginGuard.class, new LoginGuard(settingsService, messages, getLogger()));
         StatusToggleRegistry statusToggles = new StatusToggleRegistry();
         NotificationService notifications = new InGameNotificationService(statusToggles, messages);
 

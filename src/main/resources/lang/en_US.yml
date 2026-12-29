@@ -1303,6 +1303,10 @@ error:
 common:
   none: "none"
 
+# The disconnect screen when the database gives no answer during a login.
+login:
+  unchecked: "<yellow>Please try again in a moment.\n\n<gray>The server cannot check your login right now.\n<gray>It has nothing to do with you and is usually over quickly."
+
 command:
   # Prepended to every command reply. Set to "" to remove it.
   prefix: "<dark_gray>[<gradient:#55ddff:#3399ff>UA</gradient>]</dark_gray> "
@@ -1740,6 +1744,9 @@ settings:
       username:
         name: "Database user"
         description: "The user UniversalAdmin logs in with."
+      when-login-check-fails:
+        name: "Login without the database"
+        description: "The database does not answer, so nobody knows who is banned: refuse the login for now, or allow it."
     general:
       per-player-language:
         name: "Language per player"

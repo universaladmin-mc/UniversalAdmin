@@ -1300,6 +1300,10 @@ error:
 common:
   none: "keine"
 
+# Der Bildschirm, wenn die Datenbank während eines Logins keine Antwort gibt.
+login:
+  unchecked: "<yellow>Bitte versuche es gleich noch einmal.\n\n<gray>Der Server kann deinen Login gerade nicht prüfen.\n<gray>Mit dir hat das nichts zu tun, und meistens ist es schnell vorbei."
+
 command:
   # Wird jeder Befehlsantwort vorangestellt. Auf "" setzen, um es zu entfernen.
   prefix: "<dark_gray>[<gradient:#55ddff:#3399ff>UA</gradient>]</dark_gray> "
@@ -1737,6 +1741,9 @@ settings:
       username:
         name: "Datenbank-Benutzer"
         description: "Der Benutzer, mit dem sich UniversalAdmin anmeldet."
+      when-login-check-fails:
+        name: "Login ohne Datenbank"
+        description: "Die Datenbank antwortet nicht, niemand weiß also, wer gebannt ist: Login vorerst ablehnen (refuse) oder erlauben (allow)."
     general:
       per-player-language:
         name: "Sprache pro Spieler"

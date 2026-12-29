@@ -53,13 +53,18 @@ the file but did not reload yet survive an in-game change.
 | `database.password` | string | `""` | yes |
 | `database.ssl` | boolean | `true` | yes |
 | `database.pool-size` | integer, 1-100 | `10` | yes |
+| `database.when-login-check-fails` | `refuse` \| `allow` | `refuse` | no |
 
 `type: mysql` is also used for MariaDB - the bundled driver speaks
 MariaDB's wire protocol, which MySQL servers accept too, so there's no
-separate `mariadb` value. All database settings require a restart: a live
+separate `mariadb` value. The settings of the connection require a restart: a live
 connection-pool swap mid-session is exactly the kind of "unsafe to change
 live" setting `/admin reload` deliberately refuses to attempt (see
 [Reload](#reload)).
+
+`when-login-check-fails` decides about players who log in while the database
+gives no answer, so nobody can tell whether they are banned - see
+[Database](database.md#when-the-database-stops-answering).
 
 See [Database](database.md) for SQLite vs. MySQL/MariaDB in more depth -
 when to use which, setting up a MySQL user, what happens if the database

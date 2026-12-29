@@ -18,6 +18,7 @@ import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.login.LoginGuard;
 import dev.universaladmin.module.GuiIcon;
 import dev.universaladmin.module.MenuGroup;
 import dev.universaladmin.module.Module;
@@ -231,11 +232,12 @@ public final class ModerationModule implements Module {
                 PERMISSION_GUARD_TICKS, PERMISSION_GUARD_TICKS));
 
         PunishmentEnforcer enforcer = new PunishmentEnforcer(messages, context.platform().settings(), network, freezeRuntimeState);
+        LoginGuard loginGuard = services.require(LoginGuard.class);
 
-        context.resources().listener(new ModerationJoinListener(punishmentService, freezeRuntimeState, enforcer));
+        context.resources().listener(new ModerationJoinListener(punishmentService, freezeRuntimeState, enforcer, loginGuard));
         context.resources().listener(new GodmodeSyncListener(godmodeState, plugin));
         context.resources().listener(new ModerationChatListener(punishmentService, enforcer));
-        context.resources().listener(new VanishReconnectListener(vanishService, vanishRuntimeState, network));
+        context.resources().listener(new VanishReconnectListener(vanishService, vanishRuntimeState, network, loginGuard));
         context.resources().listener(new VanishEnforcementListener(vanishRuntimeState, context.platform().settings()));
         context.resources().listener(new FreezeGuardListener(freezeRuntimeState, context.platform().settings()));
         context.resources().listener(new FreezeDisconnectListener(freezeRuntimeState, context.platform().actionExecutor()));
@@ -630,7 +632,8 @@ public final class ModerationModule implements Module {
                 .build());
 
         AltSupport.Context ctx = new AltSupport.Context(platform.guiFramework(), platform.messages(), platform.scheduler(),
-                platform.actionExecutor(), alts, platform.settings(), platform.notifications(), platform.network(), context.logger());
+                platform.actionExecutor(), alts, platform.settings(), platform.notifications(), platform.network(),
+                platform.services().require(LoginGuard.class));
         context.registerPlayerMenuEntry(AltSupport.menuEntry(ctx));
         context.registerCommand(new AltSupport.AltsCommand(ctx));
         AltSupport.JoinListener listener = new AltSupport.JoinListener(ctx);

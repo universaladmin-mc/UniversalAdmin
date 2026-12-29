@@ -75,6 +75,13 @@ Both calls run before players can join. That's a deliberate exception:
 This is **not a template** for other code. Any other blocking operation
 belongs behind `TaskScheduler`.
 
+## Waiting on Purpose: the Login
+
+`AsyncPlayerPreLoginEvent` runs on a thread of its own, and the login has to
+wait for the answer. The checks there wait through `login.LoginGuard`, never
+with `join()`: it bounds the wait and knows what happens without an answer -
+see [ADR 0033](decisions/0033-login-without-the-database.md).
+
 ## No `Bukkit.reload()`
 
 UniversalAdmin never triggers a global Bukkit reload and doesn't direct

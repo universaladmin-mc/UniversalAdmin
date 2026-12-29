@@ -150,6 +150,10 @@ Full detail: [docs/architecture/threading.md](../architecture/threading.md).
   (virtual threads, see `PaperTaskScheduler`).
 - Anything touching the Bukkit API (inventories, entities, world) runs
   through `TaskScheduler.runOnMainThread`.
+- **A login check waits through `login.LoginGuard`, never with `join()`.** A
+  listener that throws has refused nothing; the guard bounds the wait and
+  applies the server owner's rule for no answer. See
+  [ADR 0033](../architecture/decisions/0033-login-without-the-database.md).
 - The documented exception: `MigrationRunner.runPending()` at plugin start
   in `UniversalAdminPlugin#onEnable`, before players can join - deliberately
   runs **twice** (once before, once after `ModuleManager.enableAll()`, since

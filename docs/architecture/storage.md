@@ -222,7 +222,8 @@ retroactively change this value. A periodic health check would be
 possible, but is deliberately deferred: it would need a recurring task
 (`TaskScheduler` doesn't offer one today, see [threading.md](threading.md))
 and the practical benefit without an auto-reconnect or auto-restart
-strategy behind it is limited.
+strategy behind it is limited. What a login does in the meantime is decided
+per login: [ADR 0033](decisions/0033-login-without-the-database.md).
 
 **Decision: a complete DB failure at startup disables the whole plugin, no
 degraded operation.** `StorageService` is a *critical* bootstrap component

@@ -8,13 +8,17 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import dev.universaladmin.action.ActionExecutor;
+import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.login.LoginGuard;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.settings.SettingsService;
 import java.net.InetAddress;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
@@ -34,6 +38,8 @@ class SecondLoginTest {
     private final UUID id = UUID.randomUUID();
     private final Player player = mock(Player.class);
     private final Set<String> permissions = new HashSet<>();
+    private final LoginGuard guard =
+            new LoginGuard(mock(SettingsService.class), mock(MessageService.class), Logger.getAnonymousLogger());
 
     SecondLoginTest() {
         when(player.getUniqueId()).thenReturn(id);
@@ -61,7 +67,7 @@ class SecondLoginTest {
     void aFrozenPlayerStaysFrozen() {
         FreezeRuntimeState state = new FreezeRuntimeState();
         PunishmentService punishments = punishments(true);
-        ModerationJoinListener joins = new ModerationJoinListener(punishments, state, mock(PunishmentEnforcer.class));
+        ModerationJoinListener joins = new ModerationJoinListener(punishments, state, mock(PunishmentEnforcer.class), guard);
         FreezeDisconnectListener quits = new FreezeDisconnectListener(state, mock(ActionExecutor.class));
         joins.onPreLogin(login());
         joins.onJoin(join());
@@ -77,7 +83,7 @@ class SecondLoginTest {
     @Test
     void unfrozenBetweenLoginAndJoinIsUnfrozen() {
         FreezeRuntimeState state = new FreezeRuntimeState();
-        ModerationJoinListener joins = new ModerationJoinListener(punishments(true), state, mock(PunishmentEnforcer.class));
+        ModerationJoinListener joins = new ModerationJoinListener(punishments(true), state, mock(PunishmentEnforcer.class), guard);
 
         joins.onPreLogin(login());
         state.setFrozen(id, false);
@@ -91,7 +97,7 @@ class SecondLoginTest {
     void theLoginClearsAFreezeThatIsOver() {
         FreezeRuntimeState state = new FreezeRuntimeState();
         state.setFrozen(id, true);
-        ModerationJoinListener joins = new ModerationJoinListener(punishments(false), state, mock(PunishmentEnforcer.class));
+        ModerationJoinListener joins = new ModerationJoinListener(punishments(false), state, mock(PunishmentEnforcer.class), guard);
 
         joins.onPreLogin(login());
         joins.onJoin(join());
@@ -113,7 +119,7 @@ class SecondLoginTest {
     void aVanishedPlayerStaysVanished() {
         permissions.add(ModerationPermissions.VANISH.value());
         VanishRuntimeState state = new VanishRuntimeState();
-        VanishReconnectListener listener = new VanishReconnectListener(vanish(state), state, mock(NetworkService.class));
+        VanishReconnectListener listener = new VanishReconnectListener(vanish(state), state, mock(NetworkService.class), guard);
         listener.onPreLogin(login());
         listener.onJoinFirst(join());
         assertTrue(state.isVanished(id));
@@ -129,7 +135,7 @@ class SecondLoginTest {
     @Test
     void vanishIsNotRestoredWithoutThePermission() {
         VanishRuntimeState state = new VanishRuntimeState();
-        VanishReconnectListener listener = new VanishReconnectListener(vanish(state), state, mock(NetworkService.class));
+        VanishReconnectListener listener = new VanishReconnectListener(vanish(state), state, mock(NetworkService.class), guard);
 
         listener.onPreLogin(login());
         listener.onJoinFirst(join());
