@@ -31,7 +31,7 @@ node e2e/gallery/run.mjs
 
 ## How long it takes
 
-About half an hour for both languages: 15 minutes to find every page in the
+About half an hour for both languages: 16 minutes to find every page in the
 first one, 5 to go the same ways in the second, the rest for filling the
 server, the pages in other states and drawing. `--render` takes less than a
 minute. Not part of the CI. Not at the same time as the end-to-end tests:
@@ -48,7 +48,8 @@ they clear the folder of its server.
 | `<language>/network.json`, `extra.json` | What was read, for `--render` |
 
 The number of a page is the same in every file and language of a run, but not
-in the next run. A name with a dotted underline is translated by the player's
+in the next run: which animals stand around is chance, and each kind has a
+page of its own. A name with a dotted underline is translated by the player's
 own game (items, effects, game modes) and always English here.
 
 "Extra" are pages in other states: with maintenance, chat lock, whitelist,
