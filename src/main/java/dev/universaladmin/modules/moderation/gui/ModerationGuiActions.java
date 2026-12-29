@@ -32,6 +32,7 @@ final class ModerationGuiActions {
 
     /** Runs {@code id} with {@code input}, notifies {@code viewer} of the outcome, then runs {@code onDone} back on the main thread. */
     static <I> void runAction(ModerationGuiContext ctx, Player viewer, ActionId id, I input, Runnable onDone) {
+        Runnable next = GuiActions.ifStillThere(viewer, onDone);
         ctx.actionExecutor().<I, Object>execute(id, contextFor(viewer), input)
                 .whenComplete((result, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!viewer.isOnline()) {
@@ -42,7 +43,7 @@ final class ModerationGuiActions {
                     } else {
                         notifyResult(viewer, ctx.messages(), id, result);
                     }
-                    onDone.run();
+                    next.run();
                 }));
     }
 
