@@ -125,6 +125,19 @@ suite('ranks', ({ server, scenario }) => {
     await helper.asked()
   })
 
+  scenario('the backups of a higher rank can be looked at, not given out or taken', async () => {
+    const moderator = await staff('BackupMod', 'moderator')
+    await staff('BackupAdmin', 'admin')
+    await server.join('BackupGuest')
+    const menu = await moderator.open('/admin backups BackupAdmin', t('backups.gui.list.title-of', 'BackupAdmin'))
+    const refused = await menu.find(t('backups.gui.list.create'))
+    assert.equal(refused.type, 'gray_stained_glass_pane')
+    assert.ok(refused.lore.some(line => appearsIn(t('ranks.refused.higher', 'BackupAdmin'), line)), refused.lore.join(' | '))
+
+    await moderator.open('/admin backups BackupGuest', t('backups.gui.list.title-of', 'BackupGuest'))
+    assert.notEqual((await menu.find(t('backups.gui.list.create'))).type, 'gray_stained_glass_pane')
+  })
+
   scenario('the page shows who has which rank, and forgets who lost it while offline', async () => {
     const owner = await server.join('PageOwner', { op: true })
     const helper = await staff('PageHelper', 'helper')
