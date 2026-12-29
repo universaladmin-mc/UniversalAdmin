@@ -52,6 +52,7 @@ public final class CoreSettings {
     public static final SettingKey<Boolean> MODULE_REPORTS_ENABLED = SettingKey.of("core", "modules.reports");
     public static final SettingKey<Boolean> MODULE_CHAT_ENABLED = SettingKey.of("core", "modules.chat");
     public static final SettingKey<Boolean> MODULE_NICK_ENABLED = SettingKey.of("core", "modules.nick");
+    public static final SettingKey<Boolean> MODULE_BACKUPS_ENABLED = SettingKey.of("core", "modules.backups");
 
     public static final SettingKey<Duration> PERFORMANCE_REFRESH_INTERVAL =
             SettingKey.of("core", "performance.refresh-interval");
@@ -118,6 +119,7 @@ public final class CoreSettings {
         registerModuleToggle(registry, MODULE_REPORTS_ENABLED, "Reports");
         registerModuleToggle(registry, MODULE_CHAT_ENABLED, "Chat");
         registerModuleToggle(registry, MODULE_NICK_ENABLED, "Nick");
+        registerModuleToggle(registry, MODULE_BACKUPS_ENABLED, "Inventory backups");
 
         registry.register(SettingDefinition.builder(PERFORMANCE_REFRESH_INTERVAL, SettingTypes.DURATION, Duration.ofSeconds(5))
                 .description("How often the Performance module refreshes its TPS/MSPT snapshot.")
