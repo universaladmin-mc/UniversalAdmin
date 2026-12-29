@@ -58,6 +58,7 @@ public final class ScheduleMigration implements Migration {
                         last_run BIGINT,
                         last_status VARCHAR(16),
                         last_result TEXT,
+                        recent_runs TEXT,
                         task_memory INTEGER NOT NULL,
                         PRIMARY KEY (task_id, server_key)
                     )

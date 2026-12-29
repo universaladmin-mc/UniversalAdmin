@@ -2825,7 +2825,14 @@ schedule:
     failed-with: "{0}"
     error: "unerwarteter Fehler - Details stehen im Server-Log"
   # An das Team mit Rechten für den Zeitplan, während eines Countdowns: {1} ist die Art der Aufgabe, z. B. Neustart.
-  notify: "<gold>[Zeitplan]</gold> <white>{0}</white><gray>: {1} um <white>{2}</white> (in {3}).</gray> <click:run_command:''/admin schedule skip #{4}''><hover:show_text:''<gray>Dieses Mal auslassen''><red>[Auslassen]</red></hover></click> <click:run_command:''/admin schedule postpone #{4} 30m''><hover:show_text:''<gray>Verschieben, der Countdown beginnt neu''><yellow>[+30 Min.]</yellow></hover></click> <click:run_command:''/admin schedule postpone #{4} 1h''><hover:show_text:''<gray>Verschieben, der Countdown beginnt neu''><yellow>[+1 Std.]</yellow></hover></click>"
+  notify: "<gold>[Zeitplan]</gold> <white>{0}</white><gray>: {1} um <white>{2}</white> (in {3}).</gray> <click:run_command:''/admin schedule skip #{4}''><hover:show_text:''<gray>Dieses Mal auslassen''><red>[Auslassen]</red></hover></click>"
+  # Zusätzlich für alle, die eine solche Aufgabe auch selbst planen dürften.
+  notify-postpone: " <click:run_command:''/admin schedule postpone #{0} 30m''><hover:show_text:''<gray>Verschieben, der Countdown beginnt neu''><yellow>[+30 Min.]</yellow></hover></click> <click:run_command:''/admin schedule postpone #{0} 1h''><hover:show_text:''<gray>Verschieben, der Countdown beginnt neu''><yellow>[+1 Std.]</yellow></hover></click>"
+  # An dasselbe Team, wenn eine Aufgabe fehlschlug, auf die gerade niemand wartete: {1} ist der Grund.
+  failed: "<gold>[Zeitplan]</gold> <white>{0}</white> <red>ist fehlgeschlagen: {1}</red>"
+  failed-show: " <click:run_command:''/admin schedule info #{0}''><hover:show_text:''<gray>Was sie tut und wann sie wieder läuft''><aqua>[Anzeigen]</aqua></hover></click>"
+  # Davor, wenn es auf einem anderen Server des Netzwerks passiert ist.
+  from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
   done:
     created: "<gray><white>{0}</white> angelegt: <aqua>{1}</aqua>."
     edited: "<gray><white>{0}</white> gespeichert: <aqua>{1}</aqua>."
@@ -2944,7 +2951,10 @@ schedule:
     row-danger: "<red>Löschen"
     info-what: "<gold>Was"
     info-when: "<gold>Wann"
-    info-last: "<gold>Letzter Lauf"
+    info-last: "<gold>Letzte Läufe"
+    past-done: "<gray>{0} <dark_gray>-</dark_gray> <green>{1}"
+    past-skipped: "<gray>{0} <dark_gray>-</dark_gray> <yellow>{1}"
+    past-failed: "<gray>{0} <dark_gray>-</dark_gray> <red>fehlgeschlagen: {1}"
     info-about: "<gold>Über die Aufgabe"
     what: "<white>{0}"
     about-id: "<gray>Nummer: <white>#{0}"

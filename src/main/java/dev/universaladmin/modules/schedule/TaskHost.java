@@ -2,6 +2,7 @@ package dev.universaladmin.modules.schedule;
 
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.schedule.TaskOutcome;
 import java.time.Duration;
 import java.time.LocalTime;
 import java.util.concurrent.CompletableFuture;
@@ -18,4 +19,7 @@ public interface TaskHost {
 
     /** Tells staff what is coming at {@code at}, with buttons to skip or postpone it. */
     void tellStaff(ScheduledTask task, LocalTime at, Duration remaining);
+
+    /** Tells staff, on every server of a network, that a run failed. */
+    void tellFailure(ScheduledTask task, TaskOutcome outcome);
 }

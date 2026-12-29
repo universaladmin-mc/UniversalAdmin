@@ -109,7 +109,7 @@ public final class ScheduleCommand extends BaseAdminCommand {
         } else {
             invocation.line("commands.schedule.info-last", view.state().lastRun() == null ? "-"
                             : texts.moment(view.state().lastRun(), schedule.now(), schedule.zone()),
-                    gui.result(outcome));
+                    texts.result(outcome));
         }
     }
 

@@ -1475,6 +1475,8 @@ schedule.error.too-often	4726e41cfde105d6
 schedule.error.uneven-interval	c5774f749f7587e2
 schedule.error.unknown	d7cf6d9fba849434
 schedule.error.warning-too-long	64dbf3cdf107243f
+schedule.failed	2f3d760fe57b2b53
+schedule.failed-show	e8405194c1f38e2e
 schedule.form.all-servers	8809046d6a888218
 schedule.form.create	25f9df7f7188f6c0
 schedule.form.date	711ee20eea51941a
@@ -1494,6 +1496,7 @@ schedule.form.unit	4e545960f1bffc13
 schedule.form.unit-hours	404314b1f4bd8fa2
 schedule.form.unit-minutes	90e63d85fa1ab2c8
 schedule.form.zone	feeda11ea75e55e8
+schedule.from-server	bc0c81822f735e41
 schedule.gui.about-all-servers	59761b684dc6faa6
 schedule.gui.about-created	af804d0e35a9c812
 schedule.gui.about-id	c12987a95e0cfdee
@@ -1520,7 +1523,7 @@ schedule.gui.gone	42cc27cf87f04669
 schedule.gui.header-hint	b7e0b17797122185
 schedule.gui.header-zone	51090e60bb70f680
 schedule.gui.info-about	8f867e3eea5d5abe
-schedule.gui.info-last	fa42a8f87ccec43a
+schedule.gui.info-last	03fb1890cb7969fc
 schedule.gui.info-what	45af8f5b74a776f2
 schedule.gui.info-when	c1a55414bb5d1783
 schedule.gui.is-off	d1d6d57702109d49
@@ -1545,6 +1548,9 @@ schedule.gui.next	b326ccfdbf96b338
 schedule.gui.next-postponed	c5b17e8bd6be9c6e
 schedule.gui.only-here	44d4a3421279613f
 schedule.gui.over	ab6090509161a24a
+schedule.gui.past-done	fccc1f55c7933603
+schedule.gui.past-failed	3f7eae50c70cd302
+schedule.gui.past-skipped	05cee5632ad20e4a
 schedule.gui.plan-current	d2deffd412a49f04
 schedule.gui.plan-hint.daily	ced0cf5320093871
 schedule.gui.plan-hint.every	74bbeaa3a2f29e0c
@@ -1584,7 +1590,8 @@ schedule.gui.when-title	b6f3f9ef58213ee7
 schedule.kind-broken	cd76cbe377299148
 schedule.kind-nameless	740109f974216d5b
 schedule.kind-unknown	10a9a9a4c3b3d3c8
-schedule.notify	781a5559468309ed
+schedule.notify	808c4172161bdb36
+schedule.notify-postpone	8e3658cb600dd6e9
 schedule.plan.daily	cd438f441d96604b
 schedule.plan.every-hour	07c71652389a2fa6
 schedule.plan.every-hours	7412648e6448edbc

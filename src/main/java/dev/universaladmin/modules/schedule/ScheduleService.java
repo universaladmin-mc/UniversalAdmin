@@ -64,6 +64,8 @@ public final class ScheduleService {
     public static final long DAYS_AHEAD = PlanCalculator.MOVED_AHEAD.toDays();
     /** A countdown that begins too late for its warnings is still at least this long. */
     static final Duration SHORTEST_COUNTDOWN = Duration.ofSeconds(10);
+    /** A task that keeps failing for the same reason tells staff again after an hour, give or take a late run. */
+    static final Duration SAME_FAILURE = Duration.ofMinutes(55);
     private static final Duration CLOCK_SET_BACK = Duration.ofSeconds(1);
     private static final Duration SAME_DAY = Duration.ofDays(1);
     private static final int ASK_AGAIN = 60;
@@ -116,6 +118,9 @@ public final class ScheduleService {
         private int held;
         /** Changes are stored one after the other, each on top of the one before. */
         private CompletableFuture<?> changing = CompletableFuture.completedFuture(null);
+        /** The failure staff was told about last, and when. */
+        private MessageKey toldFailure;
+        private Instant toldAt;
 
         private Entry(ScheduledTask task, TaskState state) {
             this.task = task;
@@ -452,7 +457,10 @@ public final class ScheduleService {
             } catch (RuntimeException | LinkageError e) {
                 // One broken task must not stop the others.
                 logger.log(Level.SEVERE, e, () -> "The scheduled task \"" + entry.task.name() + "\" failed");
-                finished(entry, TaskOutcome.failed(MessageKey.of("schedule.result.error")));
+                TaskOutcome failed = TaskOutcome.failed(MessageKey.of("schedule.result.error"));
+                entry.state = entry.state.withOutcome(failed, now);
+                store(entry);
+                tellIfFailed(entry, failed);
                 plan(entry, now);
             }
         }
@@ -502,7 +510,7 @@ public final class ScheduleService {
     /** Stored only if it is news: a message every minute while nobody is online is nothing to write down each time. */
     private void leftOut(Entry entry, TaskOutcome why) {
         boolean news = !why.equals(entry.state.outcome());
-        entry.state = entry.state.withOutcome(why);
+        entry.state = entry.state.leftOut(why, clock.instant());
         if (news) {
             store(entry);
         }
@@ -551,15 +559,16 @@ public final class ScheduleService {
             return CompletableFuture.completedFuture(TaskOutcome.skipped(CHANGED));
         }
         Instant now = clock.instant();
-        if (remaining == null) {
+        boolean byHand = remaining == null;
+        if (byHand) {
             entry.beforeRun = null;
             entry.state = entry.state.begunByHand(now);
         }
         Optional<MessageKey> unavailable = entry.kind.unavailable();
         if (unavailable.isPresent()) {
-            return notStarted(entry, TaskOutcome.failed(unavailable.get()));
+            return notStarted(entry, TaskOutcome.failed(unavailable.get()), byHand);
         }
-        Duration left = remaining == null ? entry.lead : remaining;
+        Duration left = byHand ? entry.lead : remaining;
         Run run = new Run(entry, left, now.plus(left));
         entry.run = run;
         TaskRun started;
@@ -568,7 +577,7 @@ public final class ScheduleService {
             started = LocaleScope.call(null, () -> entry.kind.start(run));
         } catch (RuntimeException | LinkageError e) {
             logger.log(Level.SEVERE, e, () -> "The scheduled task \"" + entry.task.name() + "\" failed");
-            return notStarted(entry, TaskOutcome.failed(MessageKey.of("schedule.result.error")));
+            return notStarted(entry, TaskOutcome.failed(MessageKey.of("schedule.result.error")), byHand);
         }
         run.started(started.countdown());
         return onMain(started.outcome().handle((answer, error) -> {
@@ -583,16 +592,16 @@ public final class ScheduleService {
                 if (run.countdown == null) {
                     entry.run = null;
                 }
-                finished(entry, outcome);
+                finished(entry, outcome, byHand);
             }
             return outcome;
         });
     }
 
-    private CompletableFuture<TaskOutcome> notStarted(Entry entry, TaskOutcome why) {
+    private CompletableFuture<TaskOutcome> notStarted(Entry entry, TaskOutcome why, boolean byHand) {
         entry.run = null;
         entry.beforeRun = null;
-        finished(entry, why);
+        finished(entry, why, byHand);
         return CompletableFuture.completedFuture(why);
     }
 
@@ -719,8 +728,31 @@ public final class ScheduleService {
     }
 
     private void finished(Entry entry, TaskOutcome outcome) {
+        finished(entry, outcome, false);
+    }
+
+    /** @param answered whether somebody waits for the outcome and gets it as the answer to their click */
+    private void finished(Entry entry, TaskOutcome outcome, boolean answered) {
         entry.state = entry.state.withOutcome(outcome);
         store(entry);
+        if (!answered) {
+            tellIfFailed(entry, outcome);
+        }
+    }
+
+    private void tellIfFailed(Entry entry, TaskOutcome outcome) {
+        if (outcome.status() != TaskOutcome.Status.FAILED) {
+            return;
+        }
+        Instant now = clock.instant();
+        // Every minute the same message helps nobody.
+        if (outcome.key().equals(entry.toldFailure) && Duration.between(entry.toldAt, now).abs().compareTo(SAME_FAILURE) < 0) {
+            return;
+        }
+        entry.toldFailure = outcome.key();
+        entry.toldAt = now;
+        ScheduledTask task = entry.task;
+        scheduler.runOnMainThread(() -> host.tellFailure(task, outcome));
     }
 
     // --- Planning ---------------------------------------------------------------
@@ -843,8 +875,10 @@ public final class ScheduleService {
         boolean settled = entry.state.lastPlanned() != null || entry.state.skipUntil() != null;
         // Moved, and the new time passed as well.
         if (!settled || entry.state.deferredUntil() != null) {
-            entry.state = entry.state.settled(entry.plan(), PlanCalculator.at(once, zone.get()));
-            finished(entry, TaskOutcome.skipped(MessageKey.of("schedule.result.missed")));
+            Instant missed = entry.state.deferredUntil() == null ? PlanCalculator.at(once, zone.get()) : entry.state.deferredUntil();
+            entry.state = entry.state.settled(entry.plan(), PlanCalculator.at(once, zone.get()))
+                    .withOutcome(TaskOutcome.skipped(MessageKey.of("schedule.result.missed")), missed);
+            store(entry);
         }
     }
 

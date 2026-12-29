@@ -2828,7 +2828,14 @@ schedule:
     failed-with: "{0}"
     error: "unexpected error - the details are in the server log"
   # To staff who may manage the schedule, during a countdown: {1} is the kind of task, e.g. Restart.
-  notify: "<gold>[Schedule]</gold> <white>{0}</white><gray>: {1} at <white>{2}</white> (in {3}).</gray> <click:run_command:''/admin schedule skip #{4}''><hover:show_text:''<gray>Leave it out this time''><red>[Skip]</red></hover></click> <click:run_command:''/admin schedule postpone #{4} 30m''><hover:show_text:''<gray>Move it, the countdown starts again''><yellow>[+30 min]</yellow></hover></click> <click:run_command:''/admin schedule postpone #{4} 1h''><hover:show_text:''<gray>Move it, the countdown starts again''><yellow>[+1 h]</yellow></hover></click>"
+  notify: "<gold>[Schedule]</gold> <white>{0}</white><gray>: {1} at <white>{2}</white> (in {3}).</gray> <click:run_command:''/admin schedule skip #{4}''><hover:show_text:''<gray>Leave it out this time''><red>[Skip]</red></hover></click>"
+  # Added for those who may plan such a task themselves.
+  notify-postpone: " <click:run_command:''/admin schedule postpone #{0} 30m''><hover:show_text:''<gray>Move it, the countdown starts again''><yellow>[+30 min]</yellow></hover></click> <click:run_command:''/admin schedule postpone #{0} 1h''><hover:show_text:''<gray>Move it, the countdown starts again''><yellow>[+1 h]</yellow></hover></click>"
+  # To the same staff, when a task failed that nobody was waiting for: {1} says why.
+  failed: "<gold>[Schedule]</gold> <white>{0}</white> <red>failed: {1}</red>"
+  failed-show: " <click:run_command:''/admin schedule info #{0}''><hover:show_text:''<gray>What it does, and when it runs next''><aqua>[Show]</aqua></hover></click>"
+  # In front of it, if it happened on another server of the network.
+  from-server: "<dark_gray>[<gray>{0}</gray>]</dark_gray> "
   done:
     created: "<gray>Created <white>{0}</white>: <aqua>{1}</aqua>."
     edited: "<gray>Saved <white>{0}</white>: <aqua>{1}</aqua>."
@@ -2947,7 +2954,10 @@ schedule:
     row-danger: "<red>Delete"
     info-what: "<gold>What"
     info-when: "<gold>When"
-    info-last: "<gold>Last run"
+    info-last: "<gold>Last runs"
+    past-done: "<gray>{0} <dark_gray>-</dark_gray> <green>{1}"
+    past-skipped: "<gray>{0} <dark_gray>-</dark_gray> <yellow>{1}"
+    past-failed: "<gray>{0} <dark_gray>-</dark_gray> <red>failed: {1}"
     info-about: "<gold>About"
     what: "<white>{0}"
     about-id: "<gray>Number: <white>#{0}"

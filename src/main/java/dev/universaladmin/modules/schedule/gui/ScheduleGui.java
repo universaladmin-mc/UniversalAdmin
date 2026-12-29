@@ -8,6 +8,7 @@ import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.modules.schedule.PastRun;
 import dev.universaladmin.modules.schedule.SchedulePermissions;
 import dev.universaladmin.modules.schedule.ScheduleService;
 import dev.universaladmin.modules.schedule.ScheduleTexts;
@@ -23,7 +24,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 
 /** What the pages of the Schedule module share: their dependencies, and a task in words. */
@@ -112,19 +112,19 @@ public record ScheduleGui(
             return text("schedule.gui.never-ran");
         }
         String key = "schedule.gui.last-" + outcome.status().id();
-        String result = result(outcome);
+        String result = texts.result(outcome);
         return view.state().lastRun() == null ? text(key + "-only", result)
                 : text(key, texts.moment(view.state().lastRun(), schedule.now(), schedule.zone()), result);
     }
 
-    /** An outcome without colours: it may come from another module, and each status has one colour here. */
-    public String result(TaskOutcome outcome) {
-        return messages.has(outcome.key()) ? plain(outcome.text(messages))
-                : messages.get(MessageKey.of("schedule.result.no-details"));
-    }
-
-    static String plain(String message) {
-        return PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(message));
+    /** The last runs on this server, the newest first. */
+    List<Component> runs(TaskView view) {
+        List<Component> lines = new ArrayList<>();
+        for (PastRun run : view.state().runs()) {
+            String key = "schedule.gui.past-" + run.outcome().status().id();
+            lines.add(text(key, texts.moment(run.at(), schedule.now(), schedule.zone()), texts.result(run.outcome())));
+        }
+        return lines.isEmpty() ? List.of(last(view)) : lines;
     }
 
     private static Duration left(Instant now, Instant until) {

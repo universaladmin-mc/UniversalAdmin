@@ -7,13 +7,16 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.gui.GuiForm;
+import dev.universaladmin.gui.StatusToggleRegistry;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.RealMessages;
+import dev.universaladmin.notification.InGameNotificationService;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.schedule.RecordedStart;
 import dev.universaladmin.schedule.TaskOptions;
@@ -24,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
@@ -82,6 +86,29 @@ class AnnouncementTaskTest {
         run(TaskOptions.NONE.with("texts", "Welcome | have fun").with("channel", "title"), -1);
 
         verify(notifications).broadcastTitle(eq(Component.text("Welcome")), eq(Component.text("have fun")), any(), any(), any());
+    }
+
+    /**
+     * A locked chat, slow mode, the chat protection and mutes listen to what
+     * players write. An announcement is sent to every player directly, so
+     * none of them is asked - whatever its text and however it is shown.
+     */
+    @Test
+    void whatPlayersMayNotWriteCanStillBeAnnounced() {
+        Player player = mock(Player.class);
+        bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(player));
+        AnnouncementTask real = new AnnouncementTask(messages,
+                new InGameNotificationService(mock(StatusToggleRegistry.class), messages), services);
+        String advertising = "JOIN discord.gg/ourserver NOW!!!!!!!!!!";
+
+        for (String channel : List.of("chat", "actionbar", "title")) {
+            real.start(new RecordedStart(TaskOptions.NONE.with("texts", advertising).with("channel", channel), Duration.ZERO)).outcome().join();
+        }
+
+        verify(player).sendMessage(Component.text(advertising));
+        verify(player).sendActionBar(Component.text(advertising));
+        verify(player).showTitle(any(Title.class));
+        bukkit.verify(Bukkit::getPluginManager, never());
     }
 
     @Test

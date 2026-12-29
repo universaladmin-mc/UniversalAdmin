@@ -66,7 +66,7 @@ final class TaskPage extends AbstractGuiPage {
         GuiRows.place(context.view(), viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("schedule.gui.row-info"), List.of(
                 GuiButton.display(GuiItem.of(view.kind() == null ? Material.BARRIER : view.kind().icon(), text("schedule.gui.info-what"), what(view))),
                 GuiButton.display(GuiItem.of(Material.CLOCK, text("schedule.gui.info-when"), when(view))),
-                GuiButton.display(GuiItem.of(Material.PAPER, text("schedule.gui.info-last"), List.of(gui.last(view)))),
+                GuiButton.display(GuiItem.of(Material.PAPER, text("schedule.gui.info-last"), runs(view))),
                 GuiButton.display(GuiItem.of(Material.NAME_TAG, text("schedule.gui.info-about"), about(task)))));
         GuiRows.place(context.view(), viewer, 1, 0, GuiGlass.LIME, text("schedule.gui.row-do"), actions(view, viewer));
         if (view.kind() != null) {
@@ -100,6 +100,14 @@ final class TaskPage extends AbstractGuiPage {
         lines.add(text("schedule.gui.when", gui.texts().plan(view.task().plan())));
         lines.addAll(gui.state(view));
         lines.add(text("schedule.gui.header-zone", gui.texts().clock(gui.schedule().now(), gui.schedule().zone()), gui.schedule().zone().getId()));
+        return lines;
+    }
+
+    private List<Component> runs(TaskView view) {
+        List<Component> lines = new ArrayList<>(gui.runs(view));
+        if (gui.network().enabled() && view.task().server() == null) {
+            lines.add(text("schedule.gui.only-here", gui.network().serverName()));
+        }
         return lines;
     }
 
@@ -167,7 +175,11 @@ final class TaskPage extends AbstractGuiPage {
         ConfirmationDialog.open(ctx.viewer(), framework, messages, text("schedule.gui.run-title", task.name()),
                 Stream.concat(Stream.of(text("schedule.gui.what", gui.texts().summary(task))), here(task, runHint(view)).stream()).toList(),
                 ConfirmationDialog.DangerLevel.WARNING,
-                confirm -> run(confirm, ScheduleActions.RUN, ScheduleActions.RunInput.byHand(task)), GuiClickContext::back);
+                confirm -> {
+                    // Not after the run: a backup takes minutes, and the question would stay open all the time.
+                    this.open(confirm.viewer());
+                    run(confirm, ScheduleActions.RUN, ScheduleActions.RunInput.byHand(task));
+                }, GuiClickContext::back);
     }
 
     private void edit(GuiClickContext ctx, ScheduledTask task, Consumer<TaskForms> open) {

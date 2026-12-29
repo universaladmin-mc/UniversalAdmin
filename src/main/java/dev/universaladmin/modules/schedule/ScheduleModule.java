@@ -21,6 +21,7 @@ import dev.universaladmin.modules.schedule.gui.ScheduleGui;
 import dev.universaladmin.modules.schedule.gui.ScheduleHomePage;
 import dev.universaladmin.modules.schedule.jdbc.JdbcScheduleRepository;
 import dev.universaladmin.network.NetworkListener;
+import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.schedule.TaskKind;
 import dev.universaladmin.schedule.TaskOutcome;
 import dev.universaladmin.scheduler.TaskScheduler;
@@ -80,10 +81,11 @@ public final class ScheduleModule implements Module {
         Kinds kinds = new Kinds(platform.taskKinds(), context.logger());
         ScheduleTexts texts = new ScheduleTexts(platform.messages(), kinds, () -> settings.get(CoreSettings.LANGUAGE));
         TaskRules rules = new TaskRules(kinds, texts);
+        ServerTaskHost host = new ServerTaskHost(platform.actionExecutor(), platform.notifications(), platform.messages(),
+                platform.network(), rules, texts);
         ScheduleService service = new ScheduleService(
                 new JdbcScheduleRepository(platform.storage().dataSource(), scheduler, context.logger()),
-                kinds, new ServerTaskHost(platform.actionExecutor(), platform.notifications(), platform.messages(), texts),
-                platform.network(), scheduler, clock, zone, context.logger());
+                kinds, host, platform.network(), scheduler, clock, zone, context.logger());
         // Runs are actions of the plugin itself, so they are in the audit log like everything staff does.
         service.plannedRun((task, remaining) ->
                 !kinds.get(task.kind()).map(TaskKind::routine).orElse(false) || settings.get(ScheduleSettings.AUDIT_ANNOUNCEMENTS)
@@ -101,9 +103,8 @@ public final class ScheduleModule implements Module {
         context.registerPage(new ScheduleHomePage(gui));
         context.registerCommand(new ScheduleCommand(service, texts, gui));
 
-        NetworkListener remoteChange = message -> service.onNetworkChange();
-        platform.network().subscribe(ScheduleService.NETWORK_TOPIC, remoteChange);
-        context.resources().closeable(() -> platform.network().unsubscribe(ScheduleService.NETWORK_TOPIC, remoteChange));
+        subscribe(context, ScheduleService.NETWORK_TOPIC, message -> service.onNetworkChange());
+        subscribe(context, ServerTaskHost.FAILED_TOPIC, host);
 
         // A tick later: a module switched on later in the start than its migration runs still finds its tables.
         var timers = platform.plugin().getServer().getScheduler();
@@ -116,6 +117,12 @@ public final class ScheduleModule implements Module {
             }
         }, 1L, RELOAD_TICKS));
         context.resources().task(timers.runTaskTimer(platform.plugin(), service::tick, SECOND, SECOND));
+    }
+
+    private static void subscribe(ModuleContext context, String topic, NetworkListener listener) {
+        NetworkService network = context.platform().network();
+        network.subscribe(topic, listener);
+        context.resources().closeable(() -> network.unsubscribe(topic, listener));
     }
 
     private static void registerActions(

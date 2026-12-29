@@ -2,10 +2,12 @@ package dev.universaladmin.modules.schedule.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.universaladmin.core.id.Key;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.modules.schedule.PastRun;
 import dev.universaladmin.modules.schedule.ScheduleMigration;
 import dev.universaladmin.modules.schedule.SchedulePlan;
 import dev.universaladmin.modules.schedule.ScheduledTask;
@@ -18,6 +20,8 @@ import dev.universaladmin.storage.MigrationRunner;
 import dev.universaladmin.storage.jdbc.DataSourceFactory;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalTime;
@@ -101,7 +105,9 @@ class JdbcScheduleRepositoryTest {
     void everyServerHasItsOwnState() {
         Instant planned = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         TaskState lobby = new TaskState(1, "server:lobby", "daily 04:00", planned, null, planned.plusSeconds(1800), planned.minusSeconds(900),
-                TaskOutcome.done(MessageKey.of("server.task.restart.started"), "04:00", "Grüße, \"x\""), 2);
+                TaskOutcome.done(MessageKey.of("server.task.restart.started"), "04:00", "Grüße, \"x\""),
+                List.of(new PastRun(planned.minusSeconds(900), TaskOutcome.done(MessageKey.of("server.task.restart.started"), "04:00", "Grüße, \"x\"")),
+                        new PastRun(planned.minusSeconds(9000), TaskOutcome.skipped(MessageKey.of("schedule.result.changed")))), 2);
         TaskState survival = TaskState.fresh(1, "server:survival");
         repository.saveState(lobby).join();
         repository.saveState(survival).join();
@@ -110,12 +116,37 @@ class JdbcScheduleRepositoryTest {
         assertEquals(List.of(survival), repository.findStates("server:survival").join());
 
         TaskState next = new TaskState(1, "server:lobby", "daily 04:00", planned, planned.plusSeconds(60), null, planned,
-                TaskOutcome.failed(MessageKey.of("schedule.result.error")), 0);
+                TaskOutcome.failed(MessageKey.of("schedule.result.error")), List.of(), 0);
         repository.saveState(next).join();
         assertEquals(List.of(next), repository.findStates("server:lobby").join());
 
         repository.deleteById(1L).join();
         assertTrue(repository.findStates("server:lobby").join().isEmpty());
+    }
+
+    /** Only the line about that run is lost, not the state of the task. */
+    @Test
+    void aPastRunThatCannotBeReadIsLeftOut() throws Exception {
+        PastRun readable = new PastRun(Instant.ofEpochMilli(5000), TaskOutcome.done(MessageKey.of("test.done"), 3));
+        TaskState state = new TaskState(1, "server:lobby", "daily 04:00", null, null, null, readable.at(), readable.outcome(),
+                List.of(readable), 4);
+        repository.saveState(state).join();
+
+        store("recent_runs", "[[\"9000\",\"postponed-by-a-newer-version\",\"x\"],[\"5000\",\"done\",\"test.done\",\"3\"],[],null]");
+        assertEquals(List.of(state), repository.findStates("server:lobby").join());
+
+        store("recent_runs", "nonsense");
+        assertEquals(List.of(), repository.findStates("server:lobby").join().getFirst().runs());
+        store("last_result", "nonsense");
+        assertNull(repository.findStates("server:lobby").join().getFirst().outcome());
+    }
+
+    private void store(String column, String value) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("UPDATE ua_schedule_state SET " + column + " = ?")) {
+            statement.setString(1, value);
+            statement.executeUpdate();
+        }
     }
 
     @Test

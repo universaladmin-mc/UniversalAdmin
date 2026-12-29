@@ -8,24 +8,41 @@ import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.Source;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.network.NetworkListener;
+import dev.universaladmin.network.NetworkMessage;
+import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.schedule.TaskKind;
+import dev.universaladmin.schedule.TaskOutcome;
 import java.time.Duration;
 import java.time.LocalTime;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 
 /** Actions of a task run as UniversalAdmin itself, so their checks and audit entries are the same as when staff does it. */
-final class ServerTaskHost implements TaskHost {
+final class ServerTaskHost implements TaskHost, NetworkListener {
+
+    /** Tells staff on the other servers of a network that a task failed here. */
+    static final String FAILED_TOPIC = "core.schedule.failed";
 
     private final ActionExecutor actions;
     private final NotificationService notifications;
     private final MessageService messages;
+    private final NetworkService network;
+    private final TaskRules rules;
     private final ScheduleTexts texts;
 
-    ServerTaskHost(ActionExecutor actions, NotificationService notifications, MessageService messages, ScheduleTexts texts) {
+    ServerTaskHost(ActionExecutor actions, NotificationService notifications, MessageService messages, NetworkService network,
+            TaskRules rules, ScheduleTexts texts) {
         this.actions = actions;
         this.notifications = notifications;
         this.messages = messages;
+        this.network = network;
+        this.rules = rules;
         this.texts = texts;
     }
 
@@ -39,10 +56,43 @@ final class ServerTaskHost implements TaskHost {
         return actions.execute(action, systemContext(), input);
     }
 
+    /** Everyone gets the buttons they may use: postponing a restart takes the permission for it, skipping it does not. */
     @Override
     public void tellStaff(ScheduledTask task, LocalTime at, Duration remaining) {
-        notifications.notifyStaff(SchedulePermissions.MANAGE, Notification.localized(() -> messages.get(
-                MessageKey.of("schedule.notify"), task.name(), texts.kind(task.kind()), at.toString(),
-                texts.duration(remaining), String.valueOf(task.id()))));
+        Optional<TaskKind> kind = rules.kind(task.kind());
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (!player.hasPermission(SchedulePermissions.MANAGE.value())) {
+                continue;
+            }
+            boolean mayPostpone = kind.isPresent()
+                    && rules.checkPermissions(kind.get(), task.options(), node -> player.hasPermission(node.value())).isEmpty();
+            notifications.notifyPlayer(player.getUniqueId(), Notification.localized(() -> {
+                String id = String.valueOf(task.id());
+                String text = messages.get(MessageKey.of("schedule.notify"), task.name(), texts.kind(task.kind()), at.toString(),
+                        texts.duration(remaining), id);
+                return mayPostpone ? text + messages.get(MessageKey.of("schedule.notify-postpone"), id) : text;
+            }));
+        }
+    }
+
+    @Override
+    public void tellFailure(ScheduledTask task, TaskOutcome outcome) {
+        notifications.notifyStaff(SchedulePermissions.MANAGE, Notification.localized(() -> failed(task.name(), outcome)
+                + messages.get(MessageKey.of("schedule.failed-show"), String.valueOf(task.id()))));
+        if (network.enabled()) {
+            network.publish(FAILED_TOPIC, Map.of("task", task.name(), "outcome", Outcomes.encode(outcome)));
+        }
+    }
+
+    /** A task failed on another server. */
+    @Override
+    public void onMessage(NetworkMessage message) {
+        Outcomes.decode(TaskOutcome.Status.FAILED.id(), message.get("outcome", "")).ifPresent(outcome ->
+                notifications.notifyStaff(SchedulePermissions.MANAGE, Notification.localized(() ->
+                        messages.get(MessageKey.of("schedule.from-server"), message.source()) + failed(message.get("task", "?"), outcome))));
+    }
+
+    private String failed(String task, TaskOutcome outcome) {
+        return messages.get(MessageKey.of("schedule.failed"), task, texts.result(outcome));
     }
 }

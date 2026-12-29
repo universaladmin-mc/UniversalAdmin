@@ -1,11 +1,13 @@
 package dev.universaladmin.modules.schedule;
 
 import dev.universaladmin.core.id.Key;
+import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.Words;
 import dev.universaladmin.schedule.TaskKind;
+import dev.universaladmin.schedule.TaskOutcome;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
@@ -24,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /**
  * Plans, times and durations in words - "every day at 04:00", "tomorrow at
@@ -147,6 +150,13 @@ public final class ScheduleTexts {
     /** More about what a task does, for its page. */
     public List<Component> details(ScheduledTask task) {
         return kinds.get(task.kind()).map(kind -> kind.details(task.options())).orElse(List.of());
+    }
+
+    /** An outcome without colours: it may come from another module, and each status has one colour here. */
+    public String result(TaskOutcome outcome) {
+        return messages.has(outcome.key())
+                ? PlainTextComponentSerializer.plainText().serialize(ComponentMessages.render(outcome.text(messages)))
+                : text("schedule.result.no-details");
     }
 
     private Locale locale() {
