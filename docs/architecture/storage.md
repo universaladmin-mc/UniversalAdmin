@@ -86,8 +86,9 @@ restoring `setAutoCommit(true)` itself.
 - `busy_timeout=5000` - avoids an immediate "database is locked" if
   something outside the pool (e.g. a backup tool) briefly locks the file.
 
-No automatic backup: see [docs/user/database.md](../user/database.md) for
-the deliberate decision not to build a dedicated feature for that.
+`storage.backup.DataBackup` copies the data folder with the SQLite database
+before the first start of another version - see
+[ADR 0034](decisions/0034-backup-before-an-update.md).
 
 ## Dialect Differences
 

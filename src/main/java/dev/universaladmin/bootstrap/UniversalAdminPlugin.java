@@ -80,6 +80,7 @@ import dev.universaladmin.settings.YamlSettingsService;
 import dev.universaladmin.status.PlayerStatus;
 import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.DatabaseType;
+import dev.universaladmin.storage.backup.DataBackup;
 import dev.universaladmin.storage.jdbc.JdbcStorageService;
 import dev.universaladmin.telemetry.PlayerCounts;
 import dev.universaladmin.telemetry.TelemetryBootstrap;
@@ -93,6 +94,7 @@ import dev.universaladmin.update.UpdateTargets;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Random;
@@ -291,6 +293,8 @@ public final class UniversalAdminPlugin extends JavaPlugin {
      * not something to isolate per-module. See docs/architecture/modules.md.
      */
     private UniversalAdmin bootstrapCore(Instant startedAt) {
+        // Before anything below changes a file or a table for this version.
+        new DataBackup(getDataFolder().toPath(), Clock.systemDefaultZone(), getLogger()).beforeUpdate(getPluginMeta().getVersion());
         saveDefaultConfig();
         // lang/<locale>.yml holds only the server owner's own texts; an old
         // full copy is cleaned once - see LanguageFiles and ADR 0026.

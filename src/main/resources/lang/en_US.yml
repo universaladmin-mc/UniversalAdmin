@@ -1986,6 +1986,9 @@ settings:
       auto-download:
         name: "Download updates"
         description: "Download new versions on their own; they are used after the next restart."
+      backups:
+        name: "Copies before updates"
+        description: "How many copies of settings and database are kept from before updates. 0: none are made."
       check-for-updates:
         name: "Look for updates"
         description: "Check for a new UniversalAdmin release and tell staff."
