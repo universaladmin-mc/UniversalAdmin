@@ -1,6 +1,8 @@
 package dev.universaladmin.modules.chat.protection.detect;
 
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Words {@link AddressDetector} knows to tell a forgotten space ("kommt auf
@@ -100,6 +102,20 @@ final class ChatWords {
             "links", "rechts", "left", "oben", "unten", "deutsch", "englisch", "german", "english", "deutschland", "berlin", "hamburg", "köln", "wien",
             "münchen", "bayern", "minecraft", "java", "bedrock");
 
+    /** Said to one player after the other, without umlauts and with every letter once: {@link Similarity#courtesy}. */
+    private static final Set<String> COURTESIES = Stream.of(
+            "welcome", "wb", "welcomeback", "hello", "hi", "hey", "hiya", "heyo", "yo", "morning", "goodmorning", "goodnight", "gn", "gm", "bye", "byebye",
+            "cya", "thanks", "thank", "thankyou", "thx", "ty", "tysm", "np", "sorry", "sry", "congrats", "congratulations", "grats", "gz", "gg",
+            "ggs", "ggwp", "wp", "gl", "glhf", "hf",
+            "willkommen", "willkommenzurück", "hallo", "halli", "hallöchen", "hej", "moin", "moinmoin", "servus", "grüßdich", "grüezi", "tag", "gutenmorgen",
+            "gutenabend", "gutennacht", "gutenacht", "morgen", "nabend", "tschüss", "tschüssi", "tschau", "ciao", "bisdann", "bisspäter", "danke",
+            "dankeschön", "dankedir", "bitte", "bitteschön", "gerne", "glückwunsch", "gratuliere", "gratulation",
+            "bienvenue", "bienvenido", "bienvenidos", "bienvenida", "benvenuto", "benvenuti", "bonjour", "bonsoir", "salut", "merci", "hola", "buenas",
+            "gracias", "adios", "grazie", "buongiorno", "obrigado", "obrigada", "bemvindo", "welkom", "hoi", "bedankt", "dankje", "witaj", "witam", "siema",
+            "cześć", "dzięki", "tak", "hoşgeldin", "teşekkürler", "sağol", "спасибо", "привет")
+            .map(word -> WordPattern.squeezed(Similarity.essence(FoldedText.of(word))))
+            .collect(Collectors.toUnmodifiableSet());
+
     /** Parts of the names servers have: "coolcraft", "mysmp", "funmc". */
     private static final Set<String> SERVER_PARTS = Set.of("craft", "smp", "pvp", "server", "network");
     private static final Set<String> NO_SERVERS = Set.of("minecraft", "aircraft", "witchcraft", "handcraft", "warcraft", "starcraft", "gameserver",
@@ -110,6 +126,10 @@ final class ChatWords {
 
     static boolean ordinary(String word) {
         return ORDINARY.contains(word);
+    }
+
+    static boolean courtesy(String squeezed) {
+        return COURTESIES.contains(squeezed);
     }
 
     /** Whether {@code name} says itself that it is a server. */

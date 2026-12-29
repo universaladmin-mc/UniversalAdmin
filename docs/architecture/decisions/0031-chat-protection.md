@@ -112,6 +112,22 @@ Private messages are compared per recipient - wishing five friends a happy
 new year is no spam - and other numbers make another message: "at 100 64 200"
 and "at 150 64 200". Counting is per server and in memory.
 
+Two things people do that look like spam are not: one word of thanks or
+greeting may be repeated three times as often as anything else - somebody
+welcomes everybody who joins - and the numbers of a countdown are one
+message, if they come at the pace of counting. Both are recognised by what is
+written (`ChatWords`, `MessageHistory#countsDown`), not by settings: nobody
+would look for them.
+
+**Only what the player added counts** on signs, in books and in the names of
+items (`TextBefore`). Finds are compared with those in the text as it was,
+and crossed off one by one. Comparing lines instead would blame whoever adds
+a word to a line with an invite, and would miss an address made of an old and
+a new line. A private message to somebody who watches over the chat is not
+checked for its content: a protection that punishes the player who reports an
+advert works for the advertiser. It is limited to staff the writer can see
+under their real name, since "it was sent" is an answer, too.
+
 **Violations are stored** in `ua_chat_violations`, at most one per second,
 player and rule, with the text and with the name others saw, for staff who
 may not know who is behind a nick; they are deleted after

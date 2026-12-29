@@ -33,6 +33,11 @@ public final class ProtectionPermissions {
         return List.copyOf(all);
     }
 
+    /** Who watches over the chat. */
+    static boolean watches(Permissible player) {
+        return player.hasPermission(NOTIFY.value()) || player.hasPermission(MANAGE.value());
+    }
+
     /** The rules {@code player} does not have to follow. */
     static Set<ProtectionRule> exemptions(Permissible player) {
         if (player.hasPermission(BYPASS.value())) {

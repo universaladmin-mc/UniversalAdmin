@@ -66,7 +66,7 @@ public final class Effort {
     }
 
     /** Whether nothing more is looked at, because either is used up. */
-    boolean exhausted() {
+    public boolean exhausted() {
         return left <= 0 || outOfTime;
     }
 

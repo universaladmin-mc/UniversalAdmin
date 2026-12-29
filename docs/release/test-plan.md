@@ -180,6 +180,10 @@ settings, issue some bans, then upgrade):
 - [ ] Chat protection, muted [Player]: `/msg <name> example.com`, a sign and a
       book with it → only the mute answers, `/admin filter` and the list of
       violations know nothing of it.
+- [ ] Chat protection: with `chat.protection.bypass` write an invite on a sign,
+      as [Player] add "hi" below it → saved, no violation; add a second invite
+      → not saved. As [Player] `/msg <staff> somebody writes example.com` →
+      arrives.
 - [ ] Chat protection menu: left-click switches a rule, right-click opens its
       form, the last violations open the profile.
 - [ ] `punish.after: 3` with the template `spam` → the third violation

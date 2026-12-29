@@ -573,6 +573,10 @@ public final class AddressDetector {
                 while (to < text.length() && text.charAt(to) != ' ') {
                     to++;
                 }
+                // The sentence goes on after it: "discord.gg/example, come along".
+                while (".,;:!?)\"'".indexOf(text.charAt(to - 1)) >= 0) {
+                    to--;
+                }
             }
             String path = text.substring(pathStart, to);
             add(start, to, end, host, path, host + (port > 0 ? text.substring(hostEnd, port).replace(" ", "") : "") + path);

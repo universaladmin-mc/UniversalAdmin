@@ -68,6 +68,7 @@ class AddressDetectorTest {
         "example.de ist besser|example.de",
         "EXAMPLE.COM|EXAMPLE.COM",
         "https://example.com/shop?a=1 jetzt|https://example.com/shop?a=1",
+        "schaut auf https://example.com/shop, lohnt sich!|https://example.com/shop",
         "http://foo.unknownending/x|http://foo.unknownending/x",
         "www.example.irgendwas|www.example.irgendwas",
         "play.example.net|play.example.net",

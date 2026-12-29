@@ -54,8 +54,8 @@ form), with `/admin settings` or in `config.yml`.
 |---|---|---|
 | **Advertising** | Web addresses, invite links and IP addresses, also written like `example . com` or `example (dot) com` | Not sent, staff are told |
 | **Blocked words** | The words in [`blocked-words.txt`](#blocked-words) - empty until you add some | Stars instead of the word |
-| **Too many messages** | More than 5 messages in 5 seconds | Not sent |
-| **Repeated messages** | The same message, or nearly the same, more than 3 times in 45 seconds. Private messages count per recipient, a message with other numbers in it is another one, and short ones like "gg" may be repeated | Not sent |
+| **Too many messages** | More than 5 messages in 5 seconds. Counting down from 60 or less, one number per message, is one | Not sent |
+| **Repeated messages** | The same message, or nearly the same, more than 3 times in 45 seconds. Private messages count per recipient, a message with other numbers in it is another one, and short ones like "gg" may be repeated. One word of thanks or greeting ("welcome", "danke") is fine three times as often | Not sent |
 | **Stretched letters** | One letter or sign more than 5 times in a row, except in colour codes such as `#FFFFFF` | Cut to 5 |
 | **Capital letters** | At least 70 % capital letters in a message with 10 or more letters. Names of online players do not count | Lower case |
 
@@ -63,8 +63,9 @@ Ordinary sentences are left alone: "ok.dann bis gleich", "3.5 hearts",
 "1.21.11", "e.g. this", "where are you from.uk?" and "at 100.64.200.70" are
 no addresses, and `ass` on the word list does not match "class". In doubt a
 message is sent. That also means that some adverts get through:
-`example.fun` may be somebody who forgot a space, "join example.fun" is not. Names at hosts where every address is somebody's
-server (`example.aternos.me`, `example.minehut.gg`) always count.
+`example.fun` may be somebody who forgot a space, "join example.fun" is not.
+Names at hosts where every address is somebody's server
+(`example.aternos.me`, `example.minehut.gg`) always count.
 
 **What happens to the message** (`reaction`):
 
@@ -102,11 +103,21 @@ have from the start.
 **Where it checks:** the chat, `/msg`, `/me` and the other commands of
 `chat.protection.commands`, signs, books and names given on an anvil. On
 signs, books and items only advertising and blocked words count - a sign in
-capital letters is just a sign. Never staff chat, and never players with
+capital letters is just a sign - and only what the player adds: who writes
+"hi" below the invite you put on a sign did not write the invite. Never staff
+chat, and never players with
 `universaladmin.chat.protection.bypass` or the bypass of one rule. A locked
 chat, slow mode and mutes come first: what they stop is not checked and is no
 violation, also commands, signs and books a muted player cannot use. A
 message the protection stops does not count for slow mode.
+
+**Telling staff about an advert works:** a private message to somebody who is
+told about violations or may see them (`universaladmin.chat.protection.notify`
+or `.manage`) may contain anything. Only too many and repeated messages are
+still stopped. This needs the exact name of a player the writer can see, and
+who is not nicked - otherwise a message that gets through would give away who
+is there. Answers with `/r` are checked as always, because their text does
+not say whom they are for; `/report` never is.
 
 **Commands** are listed the way they are typed: `msg <player> <text>` skips
 one word and checks the rest, `mail send <player> <text>` only `/mail send`.
@@ -122,9 +133,9 @@ invite, `discord.gg` would allow every one.
 happened to it, for 30 days (`keep-violations`), also on the player's
 profile. The list holds the messages themselves, private ones included -
 set `keep-violations: 0s` if you do not want that stored, written to the log
-or passed on to the other servers of a network. Who may not see real names reads the name the player had when they wrote
-it. In a network the
-list is shared, so the shortest time of all servers applies to it.
+or passed on to the other servers of a network. Who may not see real names
+reads the name the player had when they wrote it. In a network the list is
+shared, so the shortest time of all servers applies to it.
 
 ### Blocked words
 

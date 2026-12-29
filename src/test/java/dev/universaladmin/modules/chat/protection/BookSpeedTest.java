@@ -8,6 +8,7 @@ import dev.universaladmin.modules.chat.protection.detect.Effort;
 import dev.universaladmin.modules.chat.protection.detect.Efforts;
 import dev.universaladmin.modules.chat.protection.detect.WordEntry;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -92,17 +93,37 @@ class BookSpeedTest {
         Effort effort = Efforts.withoutClock();
         ChatProtection protection = protection(list);
 
-        List<ChatProtection.Verdict> verdicts = pages.stream().map(page -> protection.check(message(page), effort)).toList();
+        List<ChatProtection.Verdict> verdicts = pages.stream().map(page -> protection.check(message(page), TextBefore.NOTHING, effort)).toList();
 
         assertTrue(verdicts.getLast().changed());
     }
 
+    /** Every find is compared with those in the book as it was: ten thousand on both sides, in another order. */
+    @Test
+    void aBookFullOfOldAddressesNeverStopsTheServerEither() {
+        List<String> before = new ArrayList<>(List.of(pages("different words", null)));
+        before.replaceAll(page -> page.replace(" ", ".com "));
+        List<String> after = new ArrayList<>(before);
+        Collections.shuffle(after, new Random(5));
+
+        long millis = Long.MAX_VALUE;
+        for (int round = 0; round < 3; round++) {
+            millis = Math.min(millis, check(list("*", "*", 2000), after.toArray(String[]::new), new TextBefore(before)));
+        }
+
+        assertTrue(millis <= LIMIT_MILLIS, millis + " ms");
+    }
+
     private static long check(BlockedWords list, String[] pages) {
+        return check(list, pages, TextBefore.NOTHING);
+    }
+
+    private static long check(BlockedWords list, String[] pages, TextBefore before) {
         ChatProtection protection = protection(list);
         Effort effort = new Effort();
         long start = System.nanoTime();
         for (String page : pages) {
-            protection.check(message(page), effort);
+            protection.check(message(page), before, effort);
         }
         return (System.nanoTime() - start) / 1_000_000;
     }

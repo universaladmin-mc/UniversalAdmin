@@ -287,7 +287,8 @@ chat:
 
     # The same message more often than so many times. Can only block or allow.
     # Private messages count per recipient; with other numbers in it, it is
-    # another message.
+    # another message. One word of thanks or greeting ("welcome") may be
+    # repeated three times as often.
     repeat:
       enabled: true
       reaction: block
