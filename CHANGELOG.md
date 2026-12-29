@@ -7,6 +7,19 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+### Fixed
+
+- A database outage is really only two lines in the log now: the connection pool
+  no longer adds stack traces and the misleading advice to shorten
+  `maxLifetime`. What it says outside an outage is still there, see
+  [When the database stops answering](docs/user/database.md#when-the-database-stops-answering).
+- `/admin doctor` during an outage writes one line to the log for each run
+  instead of a stack trace for each check.
+- "The database answers again, after ... seconds" counts from the first attempt
+  that failed, not from the moment it gave up.
+- The proxy plugins say why they cannot log in to the database, for example
+  that the password is wrong, instead of "Connection is not available".
+
 ## [2.5.0] - 2026-12-29
 
 There is a doctor in the house.

@@ -206,6 +206,7 @@ gives it back.
 
 ## What's Still Missing
 
-- The end-to-end tests do not cover moving players between servers, the
-  extensions, and anything that needs Mojang's servers
-  (skins, looking up players who never joined).
+- The end-to-end tests do not cover a real proxy (of the proxy plugins only the
+  login to the database and their checks), moving players between servers, the
+  extensions, and anything that needs Mojang's servers (skins, looking up
+  players who never joined).

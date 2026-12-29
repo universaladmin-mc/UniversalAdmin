@@ -77,7 +77,7 @@ network('network-outage', ({ lobby, survival, scenario }) => {
 
   scenario('the database itself is restarted: both servers find back to it and to each other', async () => {
     const mod = await lobby.join('BothMod', { op: true })
-    await joinKnown(survival, 'BothGuest', mod)
+    await (await joinKnown(survival, 'BothGuest', mod)).quit()
     await withoutDatabase([lobby, survival], () => sleep(12_000))
     for (const server of [lobby, survival]) await letsIn(server, 'BothOther')
     const guest = await joinKnown(survival, 'BothGuest', mod)
