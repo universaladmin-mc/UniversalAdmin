@@ -548,10 +548,10 @@ server:
   action:
     message-required: "<red>Eine Nachricht ist erforderlich."
     title-required: "<red>Ein Titel ist erforderlich."
-    already-pending: "<red>Ein Shutdown oder Restart läuft bereits - zuerst abbrechen."
+    already-pending: "<red>Ein Shutdown oder Neustart läuft bereits - zuerst abbrechen."
     nothing-pending: "<red>Aktuell steht nichts aus."
     label-shutdown: "Shutdown"
-    label-restart: "Restart"
+    label-restart: "Neustart"
     countdown-warning: "<yellow>{0} in {1} Sekunde(n)."
     executing-now: "<red>{0} jetzt."
     countdown-cancelled: "<green>{0} abgebrochen."

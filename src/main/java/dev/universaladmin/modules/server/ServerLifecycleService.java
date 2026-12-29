@@ -1,16 +1,16 @@
 package dev.universaladmin.modules.server;
 
-import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.module.ModuleResources;
+import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
 import dev.universaladmin.settings.SettingsService;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -79,7 +79,7 @@ public final class ServerLifecycleService {
         if (task != null) {
             task.cancel();
         }
-        notifications.broadcast(text("server.action.countdown-cancelled", label(pending)));
+        broadcast("server.action.countdown-cancelled", pending, remainingSeconds);
         reset();
         return true;
     }
@@ -116,13 +116,13 @@ public final class ServerLifecycleService {
             return;
         }
         if (broadcastSteps.contains(remainingSeconds)) {
-            notifications.broadcast(text("server.action.countdown-warning", label(action), remainingSeconds));
+            broadcast("server.action.countdown-warning", action, remainingSeconds);
         }
         remainingSeconds--;
     }
 
     private void execute(PendingAction action) {
-        notifications.broadcast(text("server.action.executing-now", label(action)));
+        broadcast("server.action.executing-now", action, 0);
         reset();
         switch (action) {
             case SHUTDOWN -> Bukkit.shutdown();
@@ -139,11 +139,17 @@ public final class ServerLifecycleService {
         activeTask = null;
     }
 
-    private String label(PendingAction action) {
-        return messages.get(MessageKey.of(action == PendingAction.RESTART ? "server.action.label-restart" : "server.action.label-shutdown"));
-    }
-
-    private Component text(String key, Object... args) {
-        return ComponentMessages.render(messages.get(MessageKey.of(key), args));
+    /**
+     * To every player in their own language - not in the one of whoever
+     * started or cancelled the countdown. {@code {0}} is the action's name,
+     * {@code {1}} the seconds left where the text has them.
+     */
+    private void broadcast(String key, PendingAction action, int seconds) {
+        MessageKey label = MessageKey.of(action == PendingAction.RESTART ? "server.action.label-restart" : "server.action.label-shutdown");
+        Notification notification =
+                Notification.localized(() -> messages.get(MessageKey.of(key), messages.get(label), Integer.toString(seconds)));
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            notifications.notifyPlayer(player.getUniqueId(), notification);
+        }
     }
 }
