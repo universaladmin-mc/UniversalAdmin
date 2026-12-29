@@ -117,8 +117,9 @@ public final class ProtectionListener implements Listener {
         List<Player> viewers = event.viewers().stream().filter(Player.class::isInstance).map(Player.class::cast).toList();
         event.viewers().removeAll(viewers);
         for (Player viewer : viewers) {
-            // Who hides the chat would still be shown messages of the server.
-            if (viewer.getClientOption(ClientOption.CHAT_VISIBILITY) == ClientOption.ChatVisibility.FULL) {
+            // Who hides what players write would still be shown messages of the server.
+            ClientOption.ChatVisibility visibility = viewer.getClientOption(ClientOption.CHAT_VISIBILITY);
+            if (visibility != ClientOption.ChatVisibility.HIDDEN && visibility != ClientOption.ChatVisibility.SYSTEM) {
                 viewer.sendMessage(event.renderer().render(writer, writer.displayName(), event.message(), viewer));
             }
         }
