@@ -31,6 +31,7 @@ import dev.universaladmin.modules.nick.NickModule;
 import dev.universaladmin.modules.performance.PerformanceModule;
 import dev.universaladmin.modules.players.PlayersModule;
 import dev.universaladmin.modules.players.action.PlayerTargetInput;
+import dev.universaladmin.modules.ranks.RanksModule;
 import dev.universaladmin.modules.reports.ReportsModule;
 import dev.universaladmin.modules.server.ServerModule;
 import dev.universaladmin.modules.settings.SettingsModule;
@@ -87,7 +88,7 @@ class AuditEntriesTest {
     private static final List<Module> MODULES = List.of(
             new PlayersModule(), new ModerationModule(), new ServerModule(), new WorldsModule(), new WhitelistModule(),
             new PerformanceModule(), new AuditLogModule(), new SettingsModule(), new ReportsModule(), new ChatModule(),
-            new NickModule(), new NetworkModule());
+            new NickModule(), new NetworkModule(), new RanksModule());
 
     /** Their input holds a potion effect type, which only exists on a running server. */
     private static final Set<String> NEEDS_A_SERVER = Set.of("core:players.effects.add", "core:players.effects.remove");

@@ -1,0 +1,91 @@
+package dev.universaladmin.modules.ranks;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.mockStatic;
+
+import dev.universaladmin.command.builtin.CorePermissions;
+import dev.universaladmin.module.BuiltInModules;
+import dev.universaladmin.permission.PermissionNode;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
+import org.bukkit.Bukkit;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
+
+/** What comes with a rank is a promise to everybody who gave somebody one. */
+class RankRightsTest {
+
+    /**
+     * Permissions that come with no rank. A permission added after 2.1 goes
+     * here and into docs/user/team.md, never into {@link RankRights}: servers
+     * update on their own, and nobody is given a right by an update.
+     */
+    private static final Set<String> IN_NO_RANK = Set.of(
+            "universaladmin.reports.create", // everybody has it
+            "uarank.helper", "uarank.moderator", "uarank.admin", "uarank.owner", "uarank.every-permission");
+
+    @Test
+    void theRightsOfTheRanksDoNotChange() throws IOException {
+        List<String> now = new ArrayList<>();
+        for (StaffRank rank : StaffRank.values()) {
+            rank.rights().forEach(right -> now.add(rank.name().toLowerCase(Locale.ROOT) + " " + right.value()));
+        }
+        try (InputStream file = RankRightsTest.class.getResourceAsStream("/ranks/rights-2.1.txt")) {
+            assertEquals(new String(file.readAllBytes(), StandardCharsets.UTF_8).lines().toList(), now);
+        }
+    }
+
+    @Test
+    void everyPermissionIsInARankOrLeftOutOnPurpose(@TempDir Path dataFolder) throws ReflectiveOperationException, IOException {
+        BuiltInModules modules = new BuiltInModules(dataFolder);
+        CorePermissions.registerAll(modules.permissions());
+        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class, RETURNS_DEEP_STUBS)) {
+            modules.enable(bukkit);
+        }
+        Set<String> existing = new TreeSet<>();
+        modules.permissions().all().forEach(definition -> existing.add(definition.node().value()));
+        // The plugin registers these itself.
+        List.of("menu.open", "reload", "update.notify", "update.apply").forEach(name -> existing.add("universaladmin." + name));
+
+        Set<String> accountedFor = new TreeSet<>(IN_NO_RANK);
+        RankRights.OWNER.forEach(right -> accountedFor.add(right.value()));
+        assertEquals(accountedFor, existing);
+    }
+
+    @Test
+    void aRankHasEverythingTheOneBelowHas() {
+        List<PermissionNode> lower = List.of();
+        for (StaffRank rank : StaffRank.values()) {
+            assertTrue(rank.rights().containsAll(lower), rank.name());
+            assertEquals(Set.copyOf(rank.rights()).size(), rank.rights().size(), rank + " lists something twice");
+            lower = rank.rights();
+        }
+    }
+
+    /** Our docs recommend {@code universaladmin.*} for admins - and no rank may bring another one along. */
+    @Test
+    void noWildcardAndNoRankMakesSomebodyAnOwner() {
+        for (StaffRank rank : StaffRank.values()) {
+            assertFalse(rank.node().value().startsWith("universaladmin"), rank.name());
+            assertTrue(rank.rights().stream().allMatch(right -> right.value().startsWith("universaladmin.")), rank.name());
+        }
+    }
+
+    @Test
+    void whatStopsOrChangesTheServerIsLeftToTheOwner() {
+        for (String name : List.of("settings.manage", "reload", "update.apply", "server.shutdown", "moderation.import")) {
+            assertFalse(RankRights.ADMIN.contains(PermissionNode.core(name)), name);
+        }
+    }
+}

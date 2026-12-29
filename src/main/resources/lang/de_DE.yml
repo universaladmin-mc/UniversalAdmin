@@ -1074,6 +1074,9 @@ audit:
       players-walk-speed:
         title: "Laufgeschwindigkeit"
         text: "{0} hat die Laufgeschwindigkeit von {1} auf {2} gesetzt"
+      ranks-forget:
+        title: "Aus den Rängen entfernt"
+        text: "{0} hat {2} aus den Team-Rängen entfernt"
       reports-claim:
         title: "Meldung übernommen"
         text: "{0} hat Meldung {1} übernommen: {2}"
@@ -1644,6 +1647,9 @@ commands:
   unnick:
     usage: "[spieler]"
     description: "Beendet einen Nick - deinen oder, mit Berechtigung, den eines anderen Spielers."
+  ranks:
+    usage: "[forget <spieler>]"
+    description: "Zeigt, wer welchen Team-Rang hat."
 
 # Hauptmenü-Beschriftungen der Module. Erweiterungen können eigene unter
 # menu.<namespace>.<modul>.name/description ergänzen.
@@ -1658,6 +1664,9 @@ menu:
     nick:
       name: "<light_purple>Nick"
       description: "<gray>Unter einem anderen Namen und Skin spielen."
+    ranks:
+      name: "<#c98a4b>Ränge"
+      description: "<gray>Wer welchen Team-Rang hat und wie man einen vergibt."
     players:
       name: "<gold>Spieler"
       description: "<gray>Spieler, Profile, Inventare und Aktionen."
@@ -1945,6 +1954,10 @@ settings:
         max-results:
           name: "Spieler pro Suche"
           description: "Höchstens so viele Spieler pro Suche oder Offline-Liste."
+    ranks:
+      protect-operators:
+        name: "Operatoren schützen"
+        description: "Wer kein Operator ist, kann nicht gegen Operatoren vorgehen."
     reports:
       cooldown:
         name: "Abstand zwischen Meldungen"
@@ -2149,6 +2162,56 @@ nick:
       skin-random: "Ein zufälliger Skin"
       skin-account: "Skin des Accounts unten"
       account: "Account für den Skin"
+ranks:
+  standing:
+    none: "<gray>kein Rang</gray>"
+    helper: "<green>Helfer</green>"
+    moderator: "<aqua>Moderator</aqua>"
+    admin: "<red>Admin</red>"
+    owner: "<gold>Inhaber</gold>"
+    operator: "<light_purple>Operator</light_purple>"
+    all-permissions: "<light_purple>Alle Rechte</light_purple>"
+  source:
+    permission: "Berechtigung {0}"
+    operator: "Operator des Servers"
+    all-permissions: "hat die Berechtigung *"
+  refused:
+    higher: "<red><white>{0}</white> hat einen höheren Rang als du."
+    equal: "<red><white>{0}</white> hat denselben Rang wie du."
+    operator: "<red><white>{0}</white> ist Operator dieses Servers, du nicht."
+    undo: "<red>Das hat <white>{0}</white> entschieden, und der Rang ist höher als deiner."
+    loading: "<red>Die Team-Ränge werden noch gelesen - versuche es gleich noch einmal."
+  forget:
+    done: "<green><white>{0}</white> steht nicht mehr in der Team-Liste."
+    unknown: "<red><white>{0}</white> steht nicht in der Team-Liste - <white>/admin ranks</white> zeigt sie."
+    current: "<red><white>{0}</white> hat diesen Rang noch. Entziehe ihn in deinem Berechtigungs-Plugin (oder mit <white>/deop</white>), dann verschwindet der Eintrag von selbst."
+  list:
+    empty: "<gray>Niemand hat einen Team-Rang, und es gibt keinen Operator."
+    header: "<gold>Team ({0}):"
+    entry: "<white>{0}</white> <dark_gray>-</dark_gray> {1} <gray>seit {2} ({3})</gray><dark_gray>, zuletzt bestätigt {4}</dark_gray>"
+    entry-server: "<white>{0}</white> <dark_gray>-</dark_gray> {1} <gray>auf {5} seit {2} ({3})</gray><dark_gray>, zuletzt bestätigt {4}</dark_gray>"
+    how: "<gray>Einen Rang vergibst du in deinem Berechtigungs-Plugin, mit LuckPerms: <click:suggest_command:''/lp user NAME permission set {0}''><aqua>/lp user NAME permission set {0}</aqua></click>"
+  how:
+    header: "<gold>Rang mit LuckPerms vergeben <gray>(Zeile anklicken, dann den Namen eintragen):"
+    command: "<click:suggest_command:''/lp user NAME permission set {0}''><aqua>/lp user NAME permission set {0}</aqua></click> <dark_gray>-</dark_gray> {1}"
+  gui:
+    title: "<#8a5a2b><bold>Team-Ränge"
+    own: "<white>Du: {0}"
+    entry: "<white>{0}"
+    standing: "<gray>Rang: {0}"
+    server: "<aqua>{0}</aqua><gray>: {1}"
+    source: "<gray>Durch: <white>{0}"
+    since: "<gray>Bekannt seit: <white>{0}"
+    confirmed: "<gray>Zuletzt bestätigt: <white>{0}"
+    how: "<yellow>So vergibst du einen Rang"
+    how-1: "<gray>Ein Rang ist eine Berechtigung in deinem Berechtigungs-Plugin."
+    how-2: "<gray>Sie bringt die üblichen Rechte mit."
+    how-rank: "{0} <dark_gray>- {1}"
+    how-click: "<yellow>Klick: die Befehle für LuckPerms"
+    forget-hint: "<dark_gray>Rang verloren und nicht mehr da gewesen? Klick: entfernen"
+    forget: "<red>{0} aus den Rängen entfernen?"
+    forget-confirm-1: "<gray>Offline ist die Person dann nicht mehr geschützt."
+    forget-confirm-2: "<gray>Hat sie den Rang noch, steht sie nach dem nächsten Join wieder hier."
 chat:
   toggle:
     staff-chat: "Staff-Chat"

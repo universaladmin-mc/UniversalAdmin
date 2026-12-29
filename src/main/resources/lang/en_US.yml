@@ -1077,6 +1077,9 @@ audit:
       players-walk-speed:
         title: "Walk speed"
         text: "{0} set the walk speed of {1} to {2}"
+      ranks-forget:
+        title: "Removed from the ranks"
+        text: "{0} removed {2} from the staff ranks"
       reports-claim:
         title: "Report taken"
         text: "{0} took report {1}: {2}"
@@ -1647,6 +1650,9 @@ commands:
   unnick:
     usage: "[player]"
     description: "Ends a nick - yours or, with permission, another player's."
+  ranks:
+    usage: "[forget <player>]"
+    description: "Shows who has which staff rank."
 
 # Main menu labels for each module. Extensions may add their own under
 # menu.<namespace>.<module>.name/description.
@@ -1661,6 +1667,9 @@ menu:
     nick:
       name: "<light_purple>Nick"
       description: "<gray>Play under another name and skin."
+    ranks:
+      name: "<#c98a4b>Ranks"
+      description: "<gray>Who has which staff rank, and how to give one."
     players:
       name: "<gold>Players"
       description: "<gray>Browse players, profiles, inventories and actions."
@@ -1948,6 +1957,10 @@ settings:
         max-results:
           name: "Players per search"
           description: "At most this many players per search or list of offline players."
+    ranks:
+      protect-operators:
+        name: "Protect operators"
+        description: "Staff who are not operators cannot act against operators."
     reports:
       cooldown:
         name: "Time between reports"
@@ -2152,6 +2165,56 @@ nick:
       skin-random: "A random skin"
       skin-account: "Skin of the account below"
       account: "Account for the skin"
+ranks:
+  standing:
+    none: "<gray>no rank</gray>"
+    helper: "<green>Helper</green>"
+    moderator: "<aqua>Moderator</aqua>"
+    admin: "<red>Admin</red>"
+    owner: "<gold>Owner</gold>"
+    operator: "<light_purple>Operator</light_purple>"
+    all-permissions: "<light_purple>All permissions</light_purple>"
+  source:
+    permission: "permission {0}"
+    operator: "operator of the server"
+    all-permissions: "has the permission *"
+  refused:
+    higher: "<red><white>{0}</white> has a higher rank than you."
+    equal: "<red><white>{0}</white> has the same rank as you."
+    operator: "<red><white>{0}</white> is an operator of this server, and you are not."
+    undo: "<red>That was decided by <white>{0}</white>, who has a higher rank than you."
+    loading: "<red>The staff ranks are still being read - try again in a moment."
+  forget:
+    done: "<green><white>{0}</white> is no longer listed as staff."
+    unknown: "<red><white>{0}</white> is not listed as staff - <white>/admin ranks</white> shows who is."
+    current: "<red><white>{0}</white> still has that rank. Take it away in your permission plugin (or with <white>/deop</white>), then it disappears here by itself."
+  list:
+    empty: "<gray>Nobody has a staff rank, and there is no operator."
+    header: "<gold>Staff ({0}):"
+    entry: "<white>{0}</white> <dark_gray>-</dark_gray> {1} <gray>since {2} ({3})</gray><dark_gray>, last confirmed {4}</dark_gray>"
+    entry-server: "<white>{0}</white> <dark_gray>-</dark_gray> {1} <gray>on {5} since {2} ({3})</gray><dark_gray>, last confirmed {4}</dark_gray>"
+    how: "<gray>A rank is given in your permission plugin, with LuckPerms: <click:suggest_command:''/lp user NAME permission set {0}''><aqua>/lp user NAME permission set {0}</aqua></click>"
+  how:
+    header: "<gold>Give a rank with LuckPerms <gray>(click to copy a line, then type the name):"
+    command: "<click:suggest_command:''/lp user NAME permission set {0}''><aqua>/lp user NAME permission set {0}</aqua></click> <dark_gray>-</dark_gray> {1}"
+  gui:
+    title: "<#8a5a2b><bold>Staff ranks"
+    own: "<white>You: {0}"
+    entry: "<white>{0}"
+    standing: "<gray>Rank: {0}"
+    server: "<aqua>{0}</aqua><gray>: {1}"
+    source: "<gray>From: <white>{0}"
+    since: "<gray>Known since: <white>{0}"
+    confirmed: "<gray>Last confirmed: <white>{0}"
+    how: "<yellow>How to give a rank"
+    how-1: "<gray>A rank is one permission in your permission plugin."
+    how-2: "<gray>It brings the usual rights along."
+    how-rank: "{0} <dark_gray>- {1}"
+    how-click: "<yellow>Click: the commands for LuckPerms"
+    forget-hint: "<dark_gray>Lost the rank and has not been back? Click: remove"
+    forget: "<red>Remove {0} from the ranks?"
+    forget-confirm-1: "<gray>They are no longer protected while they are offline."
+    forget-confirm-2: "<gray>If they still have the rank, they are back here at their next join."
 chat:
   toggle:
     staff-chat: "Staff chat"

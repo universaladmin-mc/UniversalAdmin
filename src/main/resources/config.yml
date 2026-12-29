@@ -215,6 +215,14 @@ nick:
   # own skin.
   random-skins: [MHF_Steve, MHF_Alex]
 
+ranks:
+  # Staff who are not operators cannot ban, kick, freeze ... an operator, also
+  # while the operator is offline. Operators can still do it to each other.
+  # Staff ranks (permissions uarank.helper, .moderator, .admin, .owner) have
+  # nothing to switch on: docs/user/team.md. Can only be changed here, not in
+  # the game.
+  protect-operators: true
+
 server:
   countdown:
     # Broadcast a countdown before a shutdown/restart.
