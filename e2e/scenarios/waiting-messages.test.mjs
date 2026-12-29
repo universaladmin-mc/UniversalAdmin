@@ -16,8 +16,10 @@ suite('waiting-messages', { config: { 'reports.cooldown': '0s' } }, ({ server, s
     await mod.run('/history WaitGuest', t('commands.history.seen.waiting'))
 
     let guest = await server.join('WaitGuest')
-    // Whoever does not play yet may still have to type a password.
-    await stays(() => !guest.saw('spamming the shop'), { duration: 4_000, message: 'nothing is told before the player plays' })
+    // Whoever does not play yet may still have to type a password - auth plugins let a key of the hotbar pass.
+    await sleep(3_500)
+    guest.bot.setQuickBarSlot(5)
+    await stays(() => !guest.saw('spamming the shop'), { duration: 2_000, message: 'nothing is told before the player plays' })
     await guest.walk()
     const told = await guest.sees(warned('spamming the shop'), { since: 0 })
     assert.ok(!told.includes('WaitMod'), `it names the moderator: ${told}`)
@@ -80,8 +82,9 @@ suite('waiting-messages', { config: { 'reports.cooldown': '0s' } }, ({ server, s
     const since = there.now()
     await server.command('admin warn ThereGuest too loud', t('moderation.result.warn', 'ThereGuest', 'too loud'))
     await there.sees(t('moderation.enforcement.warned', 'too loud'), { since })
-    // Long enough on the server that nobody has to ask whether they were still logging in.
+    // Warned before their first step, and that step is enough to know that it was they who read it.
     await playsForAWhile(there)
+    assert.ok(!there.saw(warned('too loud')), 'it was repeated right away')
     await there.quit()
     await server.restart()
 
@@ -98,6 +101,6 @@ suite('waiting-messages', { config: { 'reports.cooldown': '0s' } }, ({ server, s
 async function playsForAWhile (player) {
   await sleep(3_500)
   await player.walk()
-  player.bot.setQuickBarSlot(3)
+  player.say('good evening everybody')
   await sleep(1_500)
 }

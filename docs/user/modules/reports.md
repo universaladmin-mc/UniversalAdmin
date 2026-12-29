@@ -62,7 +62,7 @@ handled what.
 | `reports.min-reason-length` | `3` | Minimum reason length |
 | `reports.notify-sound` | `true` | Sound for staff on a new report |
 | `reports.remind-staff-on-join` | `true` | Open-report reminder on join |
-| `reports.notify-reporter` | `true` | Tell the reporter when the report was closed, at the next join if they are offline |
+| `reports.notify-reporter` | `true` | Tell the reporter when the report was closed, at the next join if they are offline. In a network the server the reporter is on decides: where it is off nobody is told, and the answer waits for a server that tells it |
 | `modules.reports` | `true` | Switch the whole module off (restart) |
 
 ## Permissions

@@ -7,6 +7,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.universaladmin.localization.RealMessages;
@@ -14,10 +16,12 @@ import dev.universaladmin.modules.notices.jdbc.JdbcNoticeRepository;
 import dev.universaladmin.notice.NoticeReceipt;
 import dev.universaladmin.notice.NoticeSource;
 import dev.universaladmin.scheduler.ImmediateScheduler;
+import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.storage.DatabaseConfig;
 import dev.universaladmin.storage.MigrationRunner;
 import dev.universaladmin.storage.jdbc.DataSourceFactory;
+import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -40,7 +44,14 @@ import javax.sql.DataSource;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,10 +83,16 @@ class NoticeServiceTest {
     private static final class Warnings implements NoticeSource {
         private final Map<Long, String> inForce = new HashMap<>();
         private boolean broken;
+        private boolean tells = true;
 
         @Override
         public String kind() {
             return "warning";
+        }
+
+        @Override
+        public boolean tellsHere() {
+            return tells;
         }
 
         @Override
@@ -106,10 +123,14 @@ class NoticeServiceTest {
     }
 
     private NoticeService server() {
+        return server(settings, new ImmediateScheduler());
+    }
+
+    private NoticeService server(SettingsService settings, TaskScheduler scheduler) {
         Logger quiet = Logger.getAnonymousLogger();
         quiet.setFilter(record -> false);
         NoticeService server = new NoticeService(new JdbcNoticeRepository(dataSource, new ImmediateScheduler()), settings,
-                RealMessages.load("en_US"), new ImmediateScheduler(), frozen::contains, clock, quiet);
+                RealMessages.load("en_US"), scheduler, frozen::contains, clock, quiet);
         server.register(warnings);
         return server;
     }
@@ -196,6 +217,36 @@ class NoticeServiceTest {
         assertEquals(1, read.size());
     }
 
+    /** Auth plugins refuse a step and a message before the password, but not a key of the hotbar: whoever presses it may be a stranger. */
+    @Test
+    void aKeyOfTheHotbarTellsNothing() {
+        warned(1, "spam", now);
+        Player stranger = joins(lobby, Locale.US);
+        now = now.plus(A_MOMENT);
+        List<Event> beforeThePassword = List.of(
+                new PlayerItemHeldEvent(stranger, 0, 1),
+                new PlayerMoveEvent(stranger, new Location(null, 1.5, 64, 1.5), new Location(null, 1.7, 60, 1.3, 90, 10)));
+        beforeThePassword.forEach(event -> fire(new NoticeListener(lobby), event));
+        assertEquals(List.of(), read);
+        assertFalse(receipt(1).seen());
+
+        fire(new NoticeListener(lobby), new PlayerMoveEvent(stranger, new Location(null, 1.5, 64, 1.5), new Location(null, 2.1, 64, 1.5)));
+        assertEquals(1, read.size());
+    }
+
+    /** Hands {@code event} to every handler for it, like the server does. */
+    private static void fire(Listener listener, Event event) {
+        for (Method method : listener.getClass().getDeclaredMethods()) {
+            if (method.isAnnotationPresent(EventHandler.class) && method.getParameterTypes()[0] == event.getClass()) {
+                try {
+                    method.invoke(listener, event);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            }
+        }
+    }
+
     /** Whoever is online is told right away, by the server they are on; the one it happened on may write its line later. */
     @Test
     void whoWasToldRightAwayIsNotToldAgain() {
@@ -211,16 +262,44 @@ class NoticeServiceTest {
         assertTrue(receipt(1).seen() && receipt(2).seen());
     }
 
+    /** Somebody's very first words are an advertisement: they read the warning, take a step, and need not read it again. */
     @Test
-    void whoWasToldWhileStillLoggingInIsToldAgain() {
+    void whoWasToldBeforeTheirFirstStepHasSeenItWithThatStep() {
         Player player = joins(lobby, Locale.US);
         warned(1, "spam", now);
         lobby.told("warning", 1, mia, now);
-        assertFalse(receipt(1).seen());
+        assertFalse(receipt(1).seen(), "a stranger could have read it");
 
         now = now.plus(A_MOMENT);
         lobby.plays(player);
+        assertEquals(List.of(), read);
+        assertEquals(now, receipt(1).seenAt());
+    }
+
+    @Test
+    void whoLeavesWithoutAStepIsToldAgain() {
+        Player stranger = joins(lobby, Locale.US);
+        warned(1, "spam", now);
+        lobby.told("warning", 1, mia, now);
+        now = now.plus(A_MOMENT);
+        lobby.left(stranger);
+
+        joinsAndPlays(lobby);
         assertEquals(1, read.size());
+    }
+
+    @Test
+    void whatIsToldAnywayNamesWhatTheyWereJustToldAsWell() {
+        warned(1, "from yesterday", now);
+        now = now.plus(Duration.ofDays(1));
+        Player player = joins(lobby, Locale.US);
+        warned(2, "from just now", now);
+        lobby.told("warning", 2, mia, now);
+
+        now = now.plus(A_MOMENT);
+        lobby.plays(player);
+        assertTrue(read.getFirst().contains("from yesterday") && read.getFirst().contains("from just now"), read.toString());
+        assertTrue(receipt(1).seen() && receipt(2).seen());
     }
 
     @Test
@@ -255,6 +334,53 @@ class NoticeServiceTest {
         assertEquals(List.of(), read);
 
         joinsAndPlays(lobby);
+        assertEquals(1, read.size());
+    }
+
+    /** {@code reports.notify-reporter: false} on the lobby of a network: nobody is told there, and the others still know it. */
+    @Test
+    void whereItIsSwitchedOffItWaitsOn() {
+        warned(1, "spam", now);
+        warnings.tells = false;
+        joinsAndPlays(lobby);
+        assertEquals(List.of(), read);
+
+        warnings.tells = true;
+        joinsAndPlays(survival);
+        assertEquals(1, read.size());
+    }
+
+    /** {@code notices.wait-for: 0s} on one server: it tells nobody later, but takes nothing from the others. */
+    @Test
+    void aServerThatTellsNothingLaterLeavesItToTheOthers() {
+        SettingsService never = mock(SettingsService.class);
+        when(never.get(NoticesSettings.WAIT_FOR)).thenReturn(Duration.ZERO);
+        NoticeService hub = server(never, new ImmediateScheduler());
+        warnings.inForce.put(1L, "spam");
+        hub.happened("warning", 1, mia, now);
+        Player player = joinsAndPlays(hub);
+        hub.left(player);
+        assertEquals(List.of(), read);
+
+        joinsAndPlays(survival);
+        assertEquals(1, read.size());
+    }
+
+    /** Bukkit refuses the task that would show it: marked as seen, it would be lost. */
+    @Test
+    void whatCannotBeShownBecauseTheServerStopsIsToldTheNextTime() {
+        TaskScheduler stopping = mock(TaskScheduler.class);
+        doAnswer(call -> {
+            call.<Runnable>getArgument(0).run();
+            return null;
+        }).doThrow(new IllegalPluginAccessException("Plugin attempted to register task while disabled")).when(stopping).runOnMainThread(any());
+        warned(1, "spam", now);
+        joinsAndPlays(server(settings, stopping));
+        assertEquals(List.of(), read);
+        verify(stopping, times(2)).runOnMainThread(any());
+        assertFalse(receipt(1).seen());
+
+        joinsAndPlays(survival);
         assertEquals(1, read.size());
     }
 

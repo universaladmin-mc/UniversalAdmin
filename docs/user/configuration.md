@@ -145,7 +145,7 @@ There is nothing to switch on for the staff ranks: they are permissions, see
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `notices.wait-for` | duration | `90d` | How long [warnings](modules/moderation.md#warnings-for-somebody-who-is-offline) and answers to reports wait for a player who was offline, at most `365d`. `0s`: they are never told later. Reloadable live. |
+| `notices.wait-for` | duration | `90d` | How long [warnings](modules/moderation.md#warnings-for-somebody-who-is-offline) and answers to reports wait for a player who was offline, at most `365d`. `0s`: this server does not tell them later, in a network they wait for the others. Reloadable live. |
 
 ## Module sections
 

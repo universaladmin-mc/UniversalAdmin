@@ -196,7 +196,8 @@ reports:
 # What players are told later because they were offline when it happened:
 # warnings and what came of their reports. Shown once, a moment after joining.
 notices:
-  # Not told any more after this long (0s: never told later, at most 365d).
+  # Not told any more after this long (at most 365d). 0s: this server never
+  # tells anything later; in a network the others still do.
   # Nothing from before the update that brought this is told.
   wait-for: 90d
 

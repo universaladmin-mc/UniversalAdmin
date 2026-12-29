@@ -42,10 +42,8 @@ public final class ReporterNotices implements NoticeSource {
 
     /** {@code report} was resolved or rejected; before anybody knows whether its reporter is online somewhere. */
     public void closed(Report report) {
-        if (settings.get(ReportsSettings.NOTIFY_REPORTER)) {
-            services.get(PlayerNotices.class).ifPresent(notices ->
-                    notices.happened(KIND, report.id(), report.reporterId(), report.updatedAt()));
-        }
+        services.get(PlayerNotices.class).ifPresent(notices ->
+                notices.happened(KIND, report.id(), report.reporterId(), report.updatedAt()));
     }
 
     /** The reporter is on this server and was just told what came of the report. */
@@ -58,11 +56,14 @@ public final class ReporterNotices implements NoticeSource {
         return KIND;
     }
 
+    /** The server the reporter is on decides, not the one the report was closed on - as for a reporter who is online. */
+    @Override
+    public boolean tellsHere() {
+        return settings.get(ReportsSettings.NOTIFY_REPORTER);
+    }
+
     @Override
     public CompletableFuture<Map<Long, UnaryOperator<String>>> texts(UUID playerId, Collection<Long> refs) {
-        if (!settings.get(ReportsSettings.NOTIFY_REPORTER)) {
-            return CompletableFuture.completedFuture(Map.of());
-        }
         List<CompletableFuture<Optional<Report>>> found = refs.stream().map(reports::find).toList();
         return CompletableFuture.allOf(found.toArray(CompletableFuture[]::new)).thenApply(ignored -> found.stream()
                 .map(CompletableFuture::join).flatMap(Optional::stream)

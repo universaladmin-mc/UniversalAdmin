@@ -12,6 +12,11 @@ public record NoticeRecord(String kind, long ref, UUID playerId, Instant happene
         return new NoticeRecord(kind, ref, playerId, happenedAt, new NoticeReceipt(null, null));
     }
 
+    /** About the same thing, whatever is known of it. */
+    boolean sameAs(NoticeRecord other) {
+        return kind.equals(other.kind) && ref == other.ref;
+    }
+
     public NoticeRecord seen(Instant at) {
         return new NoticeRecord(kind, ref, playerId, happenedAt, new NoticeReceipt(at, null));
     }

@@ -5,15 +5,16 @@ import org.bukkit.Location;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 /**
- * Tells the {@link NoticeService} who joined and who really plays. An auth
- * plugin refuses all of this before the password, or puts the player back
- * where they were: whatever still counts at the end is a player who can read.
+ * Tells the {@link NoticeService} who joined and who really plays: somebody
+ * who walked a block or wrote in the chat. Auth plugins refuse these two
+ * before the password, or put the player back where they were. Nothing else
+ * counts - many let a key of the hotbar, a click or a look around pass, and
+ * then a stranger under the player's name would read what waits for them.
  */
 final class NoticeListener implements Listener {
 
@@ -41,11 +42,6 @@ final class NoticeListener implements Listener {
         if (from.getBlockX() != to.getBlockX() || from.getBlockZ() != to.getBlockZ()) {
             notices.plays(event.getPlayer());
         }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onSlot(PlayerItemHeldEvent event) {
-        notices.plays(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

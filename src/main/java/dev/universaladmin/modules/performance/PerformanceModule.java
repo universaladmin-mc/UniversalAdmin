@@ -73,8 +73,8 @@ public final class PerformanceModule implements Module {
         Plugin plugin = context.platform().plugin();
 
         PerformanceSamplingService samplingService = new PerformanceSamplingService(
-                context.platform()::status, context.platform().notifications(), context.platform().messages(),
-                settings, context.logger());
+                context.platform()::status, context.platform().notifications(), context.platform().alerts(),
+                context.platform().messages(), settings, context.logger());
         // Sampled once synchronously here (onEnable already runs on the main
         // thread during plugin startup, see Module's javadoc) so the
         // dashboard has real data on the very first open, instead of an

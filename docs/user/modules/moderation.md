@@ -129,15 +129,19 @@ offline. When they are back they read
 Several of them, and [what came of their reports](reports.md#for-players),
 are one message.
 
-- **When:** a few seconds after joining, as soon as the player walks a block,
-  changes the slot or writes something. While an auth plugin asks for the
-  password none of that is possible, nor for somebody who is frozen - they
-  read it afterwards. A mute makes no difference.
+- **When:** a few seconds after joining, as soon as the player walks a block or
+  writes in the chat. Before the password an auth plugin refuses both, and so
+  does being frozen - they read it afterwards. A mute makes no difference. An
+  auth plugin that lets players walk before the password (AuthMe with
+  `allowMovement: true`) cannot be recognised: whoever joins under that name
+  may read it then.
 - **Once:** shown is done, in a network on whichever server they join first.
   The click on **[Understood]** is voluntary: repeating the message until then
   would annoy everybody who read it and did not click.
 - **Not told:** a warning that was removed in the meantime, one older than
   `notices.wait-for` (90 days), and any from before the update to 2.5.
+  `notices.wait-for: 0s` switches this off; in a network each server decides
+  for itself, and what one does not tell waits for the others.
 - As in the message to a player who is online, the staff member is not named.
 
 **Staff see whether it was read:** the detail page of a warning and

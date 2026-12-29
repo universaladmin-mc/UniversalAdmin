@@ -15,6 +15,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,9 +32,9 @@ import org.bukkit.entity.Player;
  *
  * <p><b>Shown once is done.</b> A notice counts as seen when it was shown to a
  * player who demonstrably plays: they have been here for a moment and walked
- * a block, changed the slot or wrote in the chat. While an auth plugin asks
- * for a password or somebody is frozen all of that is refused, so nothing is
- * shown and nothing gets lost. Repeating it until the click on "Understood"
+ * a block or wrote in the chat. While an auth plugin asks for a password or
+ * somebody is frozen both are refused, so nothing is shown and nothing gets
+ * lost. Repeating it until the click on "Understood"
  * would nag everybody who read it and did not click, on every server of a
  * network; so the click only adds that they confirmed it.
  *
@@ -63,7 +64,8 @@ public final class NoticeService implements PlayerNotices {
     /** Who joined and has not done anything yet. */
     private final Map<UUID, Arrival> arriving = new ConcurrentHashMap<>();
 
-    private record Arrival(Player player, Instant at) {
+    /** @param told what they were told directly since; seen as soon as it is clear that it was they who read it */
+    private record Arrival(Player player, Instant at, Set<NoticeRecord> told) {
     }
 
     NoticeService(NoticeRepository repository, SettingsService settings, MessageService messages, TaskScheduler scheduler,
@@ -95,9 +97,17 @@ public final class NoticeService implements PlayerNotices {
 
     @Override
     public void told(String kind, long ref, UUID playerId, Instant happenedAt) {
-        if (!arriving.containsKey(playerId)) {
-            logFailure(repository.seen(NoticeRecord.waiting(kind, ref, playerId, happenedAt).seen(clock.instant())));
+        NoticeRecord notice = NoticeRecord.waiting(kind, ref, playerId, happenedAt);
+        Arrival arrival = arriving.get(playerId);
+        if (arrival == null) {
+            seen(notice);
+        } else {
+            arrival.told().add(notice);
         }
+    }
+
+    private void seen(NoticeRecord notice) {
+        logFailure(repository.seen(notice.seen(clock.instant())));
     }
 
     @Override
@@ -113,7 +123,7 @@ public final class NoticeService implements PlayerNotices {
     }
 
     void joined(Player player) {
-        arriving.put(player.getUniqueId(), new Arrival(player, clock.instant()));
+        arriving.put(player.getUniqueId(), new Arrival(player, clock.instant(), ConcurrentHashMap.newKeySet()));
     }
 
     /** A second login has joined by the time the first one quits. */
@@ -128,7 +138,7 @@ public final class NoticeService implements PlayerNotices {
             return;
         }
         if (arriving.remove(player.getUniqueId(), arrival)) {
-            tell(player);
+            tell(player, arrival.told());
         }
     }
 
@@ -136,31 +146,30 @@ public final class NoticeService implements PlayerNotices {
     private record Line(NoticeRecord notice, UnaryOperator<String> text) {
     }
 
-    private void tell(Player player) {
-        Duration waitFor = settings.get(NoticesSettings.WAIT_FOR);
-        if (waitFor.isZero()) {
-            return;
-        }
+    /** @param told what they have already been told directly: not repeated, unless there is a message with something older anyway */
+    private void tell(Player player, Set<NoticeRecord> told) {
         UUID id = player.getUniqueId();
-        logFailure(repository.findWaiting(id, clock.instant().minus(waitFor), LOOKED_AT)
-                .thenCompose(waiting -> lines(id, waiting))
-                .thenAccept(lines -> {
-                    if (!lines.isEmpty()) {
-                        scheduler.runOnMainThread(() -> show(player, lines));
-                    }
-                }));
+        Duration waitFor = settings.get(NoticesSettings.WAIT_FOR);
+        CompletableFuture<List<Line>> found = waitFor.isZero() ? CompletableFuture.completedFuture(List.of())
+                : repository.findWaiting(id, clock.instant().minus(waitFor), LOOKED_AT).thenCompose(waiting -> lines(id, waiting));
+        logFailure(found.thenAccept(lines -> {
+            if (lines.stream().allMatch(line -> told.stream().anyMatch(line.notice()::sameAs))) {
+                told.forEach(this::seen);
+            } else {
+                scheduler.runOnMainThread(() -> show(player, lines));
+            }
+        }));
     }
 
     /** What {@code waiting} says today; what has settled itself is struck off. */
     private CompletableFuture<List<Line>> lines(UUID playerId, List<NoticeRecord> waiting) {
         Map<String, List<NoticeRecord>> byKind = waiting.stream()
-                .filter(notice -> sources.containsKey(notice.kind()))
                 .collect(Collectors.groupingBy(NoticeRecord::kind, LinkedHashMap::new, Collectors.toList()));
         Map<NoticeRecord, UnaryOperator<String>> texts = new ConcurrentHashMap<>();
         List<CompletableFuture<Void>> asked = new ArrayList<>();
         byKind.forEach((kind, notices) -> {
             NoticeSource source = sources.get(kind);
-            if (source == null) {
+            if (source == null || !source.tellsHere()) {
                 return;
             }
             asked.add(source.texts(playerId, notices.stream().map(NoticeRecord::ref).toList()).thenAccept(found -> {
@@ -197,19 +206,29 @@ public final class NoticeService implements PlayerNotices {
         List<Line> chosen = lines.stream().limit(SHOWN_AT_ONCE).toList();
         int more = lines.size() - chosen.size();
         Instant now = clock.instant();
-        logFailure(repository.claim(chosen.stream().map(Line::notice).toList(), now).thenAccept(claimed -> scheduler.runOnMainThread(() -> {
-            if (claimed.isEmpty()) {
-                return;
-            }
-            if (!isHere(player)) {
+        logFailure(repository.claim(chosen.stream().map(Line::notice).toList(), now).thenAccept(claimed -> {
+            try {
+                scheduler.runOnMainThread(() -> send(player, chosen, claimed, more, now));
+            } catch (RuntimeException e) {
+                logger.log(Level.FINE, "The server stops, what waits for a player is told the next time", e);
                 logFailure(repository.release(claimed, now));
-                return;
             }
-            LocaleScope.run(messages.localeOf(player), () -> player.sendMessage(message.of(
-                    chosen.stream().filter(line -> claimed.contains(line.notice()))
-                            .map(line -> line.text().apply(message.ago(Duration.between(line.notice().happenedAt(), now)))).toList(),
-                    more, () -> confirm(player, claimed))));
-        })));
+        }));
+    }
+
+    /** @param claimed those of {@code chosen} no other server was faster with; marked as seen at {@code now} */
+    private void send(Player player, List<Line> chosen, List<NoticeRecord> claimed, int more, Instant now) {
+        if (claimed.isEmpty()) {
+            return;
+        }
+        if (!isHere(player)) {
+            logFailure(repository.release(claimed, now));
+            return;
+        }
+        LocaleScope.run(messages.localeOf(player), () -> player.sendMessage(message.of(
+                chosen.stream().filter(line -> claimed.contains(line.notice()))
+                        .map(line -> line.text().apply(message.ago(Duration.between(line.notice().happenedAt(), now)))).toList(),
+                more, () -> confirm(player, claimed))));
     }
 
     void confirm(Player player, List<NoticeRecord> notices) {

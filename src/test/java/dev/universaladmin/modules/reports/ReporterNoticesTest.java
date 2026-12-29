@@ -1,10 +1,9 @@
 package dev.universaladmin.modules.reports;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -87,17 +86,18 @@ class ReporterNoticesTest {
                 + " - no action was needed this time. Thanks for helping!", texts.get(rejected.id()).apply("an hour ago"));
     }
 
+    /** One server of a network that tells nobody neither keeps an answer from the others nor settles it. */
     @Test
-    void nothingWaitsWhereReportersAreNotTold() {
+    void whereReportersAreNotToldTheAnswerWaits() {
+        when(settings.get(ReportsSettings.NOTIFY_REPORTER)).thenReturn(false);
         Report resolved = closed(report("flies at spawn"), ReportStatus.RESOLVED);
         notices.closed(resolved);
-        verify(waiting).happened("report", resolved.id(), mia, resolved.updatedAt());
 
-        when(settings.get(ReportsSettings.NOTIFY_REPORTER)).thenReturn(false);
-        Report other = closed(report("flies at spawn"), ReportStatus.RESOLVED);
-        notices.closed(other);
-        verify(waiting, never()).happened(any(), org.mockito.ArgumentMatchers.eq(other.id()), any(), any());
-        verify(waiting, never()).told(any(), anyLong(), any(), any());
-        assertEquals(Map.of(), notices.texts(mia, List.of(resolved.id())).join());
+        verify(waiting).happened("report", resolved.id(), mia, resolved.updatedAt());
+        assertFalse(notices.tellsHere());
+        assertEquals(java.util.Set.of(resolved.id()), notices.texts(mia, List.of(resolved.id())).join().keySet());
+
+        when(settings.get(ReportsSettings.NOTIFY_REPORTER)).thenReturn(true);
+        assertTrue(notices.tellsHere());
     }
 }

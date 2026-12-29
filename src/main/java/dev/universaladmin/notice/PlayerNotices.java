@@ -35,8 +35,8 @@ public interface PlayerNotices {
 
     /**
      * {@code playerId} is on this server and was just told directly. Counts
-     * as seen - unless they have only just joined and not moved yet: whoever
-     * is still typing a password reads nothing else, so they are told again.
+     * as seen - for somebody who has only just joined as soon as they play:
+     * until then it may be a stranger who does not know the password.
      */
     void told(String kind, long ref, UUID playerId, Instant happenedAt);
 
