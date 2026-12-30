@@ -215,6 +215,8 @@ what the picture shows:
     before they try to join, with a text of your own.
 13. **Frozen, and who did it** - Staff see above a frozen player who froze
     them, and for how long.
+14. **Update from the menu** - UniversalAdmin and its extensions: green is up to
+    date, yellow has a new version. A click installs only that one.
 
 ## Version uploads
 
