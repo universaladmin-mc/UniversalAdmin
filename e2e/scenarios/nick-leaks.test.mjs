@@ -76,9 +76,7 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
     }
 
     await whispers(NICK, REAL)
-    // From then on the server knows the player by both names.
-    await server.query(`kill ${REAL}`)
-    await until(async () => (await server.query(`data get entity ${NICK} Health`)).includes('20.0'), { message: 'the respawn' })
+    await star.die()
     await whispers(NICK, REAL)
 
     const offered = await guest.bot.tabComplete('/msg ', true, false)
@@ -197,6 +195,91 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
     assert.ok(mod.menu.texts.some(text => text?.includes('Offline')), mod.menu.texts.join(', '))
     await stays(() => mod.packets.holding(NICK, since).length === 0, { duration: 1_500, message: () => `nothing about ${NICK}: ${mod.packets.holding(NICK, since)}` })
     for (const name of [REAL, NICK]) await lead.run(`/heal ${name}`, t('players.result.heal', ANY, ANY))
+  })
+
+  scenario('trying out names finds out nobody', async () => {
+    const [REAL, NICK, HIDDEN, HIDDEN_NICK, LEFT, LEFT_NICK] = ['Ulric_V', 'Yarrow', 'Vera_V', 'Mallow', 'Edda_V', 'Fern']
+    const gone = await server.join('Gone_One')
+    gone.leave()
+    await nicked(REAL, NICK)
+    const vera = await server.join(HIDDEN, { permissions: ['nick.use', 'moderation.vanish'] })
+    await vera.run(`/nick ${HIDDEN_NICK} own`, t('nick.set-own-skin', HIDDEN_NICK))
+    await vera.run('/vanish', t('moderation.result.vanish-on'))
+    await (await nicked(LEFT, LEFT_NICK)).quit()
+    await server.permission('Prober', 'bypass.vanish', false)
+    const mod = await unknowing('Prober')
+    const vip = await server.join('Vip', { permissions: ['nick.use'] })
+    const asked = async (player, line, name) => (await answer(player, line.replace('NAME', name))).text.replaceAll(name, 'NAME')
+
+    const known = await asked(vip, '/nick NAME own', 'Gone_One')
+    for (const name of [REAL, HIDDEN, LEFT]) assert.equal(await asked(vip, '/nick NAME own', name), known, name)
+    assert.equal(await asked(vip, '/nick NAME own', HIDDEN_NICK), await asked(vip, '/nick NAME own', LEFT_NICK))
+    await vip.run(`/nick ${NICK} own`, t('nick.name-in-use', NICK))
+
+    const none = await asked(mod, '/unnick NAME', 'Gone_One')
+    for (const name of [REAL, HIDDEN, LEFT]) assert.equal(await asked(mod, '/unnick NAME', name), none, name)
+    const everything = from(mod, vip)
+    for (const name of [NICK, HIDDEN_NICK, LEFT_NICK]) await mod.run(`/unnick ${name}`, t('nick.cleared-nick', name))
+    assertUnknown(HIDDEN, everything)
+    assertUnknown(LEFT, everything)
+  })
+
+  // The same date on two pages says that they are about the same player.
+  scenario('the page of a nick has nothing in common with that of the account', async () => {
+    const [REAL, NICK] = ['Dora_V', 'Sorrel']
+    const star = await nicked(REAL, NICK)
+    const id = star.bot.player.uuid
+    const mod = await unknowing('Warden')
+    const lead = await server.join('Lead', { op: true })
+    const info = async (player, name) => {
+      const since = player.now()
+      await player.run(`/admin info ${name}`, t('commands.info.header', name, ANY))
+      await server.tick()
+      return player.messages.slice(since + 1).map(({ text }) => text)
+    }
+    const page = async name => {
+      await mod.open(`/admin player ${name}`, name)
+      await sleep(1_200)
+      const texts = mod.menu.texts.join('\n')
+      await closeMenu(mod)
+      return texts
+    }
+
+    for (const here of [true, false]) {
+      if (!here) await star.quit()
+      const [nick, account] = [await info(mod, NICK), await info(mod, REAL)]
+      assert.ok(nick.length > 0 && account.some(line => line.includes(id)))
+      assert.deepEqual(nick.filter(line => account.includes(line)), [], here ? 'while they are here' : 'after they left')
+      assert.ok(!nick.join().includes(id))
+      assert.ok(!(await page(NICK)).includes(id))
+      assert.ok((await page(REAL)).includes(id))
+    }
+    assert.ok((await info(lead, REAL)).some(line => line.includes(id)))
+  })
+
+  scenario('the staff chat has the nick for whoever may not look behind it, and the audit log has both', async () => {
+    const [REAL, NICK] = ['Edgar_V', 'Fennel']
+    const star = await server.join(REAL, { op: true })
+    await star.run(`/nick ${NICK} own`, t('nick.set-own-skin', NICK))
+    const mod = await unknowing('Scribe')
+    const lead = await server.join('Lead', { op: true })
+    const everything = from(mod)
+    const since = [mod.now(), lead.now()]
+    star.say('/sc hello staff')
+    await mod.sees(t('chat.staff.format', NICK, 'hello staff'), { since: since[0] })
+    await lead.sees(t('chat.staff.format', REAL, 'hello staff'), { since: since[1] })
+    for (const line of [`/warn ${NICK} a`, `/heal ${NICK}`, `/freeze ${NICK} b`, `/admin notes ${NICK} add c`, `/admin whitelist add ${NICK}`]) {
+      await mod.run(line, NICK)
+    }
+    assertUnknown(REAL, everything)
+    const entries = await until(() => {
+      const found = server.readDatabase(database => database.prepare("SELECT action_id AS action, target_display_name AS target, metadata FROM audit_log WHERE actor_name = 'Scribe'").all())
+      return found.length >= 5 && found
+    }, { message: 'the audit log' })
+    for (const { action, target, metadata } of entries) {
+      assert.equal(target, REAL, action)
+      assert.equal(JSON.parse(metadata)['target-nick'], NICK, action)
+    }
   })
 
   // Whoever joins is known by the real name, so that is what the list has to have - and nobody has to be told.

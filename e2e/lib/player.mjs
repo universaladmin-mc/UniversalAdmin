@@ -222,6 +222,8 @@ export class Player {
 
   /** Dies, and waits for the respawn - or only for the death screen. */
   async die ({ respawn = true } = {}) {
+    // A nick makes the server respawn them in place, and mineflayer takes them for dead from then on.
+    this.bot.isAlive = true
     const seen = Promise.all((respawn ? ['death', 'spawn'] : ['death']).map(event => new Promise(resolve => this.bot.once(event, resolve))))
     await this.server.query(`kill ${this.name}`)
     await seen
