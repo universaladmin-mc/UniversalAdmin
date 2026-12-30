@@ -145,6 +145,7 @@ public final class PlayerActionsPage extends AbstractGuiPage {
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.SET_XP, new SetFloatValueInput(targetId, (float) (v / 100.0))))));
         buttons.add(button(Material.ENCHANTED_BOOK, "players.gui.actions.set-level", PlayerPermissions.SET_LEVEL, PlayerActionIds.SET_LEVEL,
                 clickCtx -> promptWholeNumber(clickCtx.viewer(), "players.gui.actions.prompt-level",
+                        Whereabouts.here(clickCtx.viewer(), asked()).map(p -> Integer.toString(p.getLevel())).orElse(""),
                         v -> runAction(clickCtx.viewer(), PlayerActionIds.SET_LEVEL, new SetIntValueInput(targetId, v)))));
 
         buttons.add(fly(target));
@@ -310,8 +311,8 @@ public final class PlayerActionsPage extends AbstractGuiPage {
         return attribute == null ? 20 : (float) attribute.getValue();
     }
 
-    private void promptWholeNumber(Player viewer, String promptKey, IntConsumer onValue) {
-        GuiTextInput.request(viewer, text("players.gui.actions.title", targetName), text(promptKey), "",
+    private void promptWholeNumber(Player viewer, String promptKey, String current, IntConsumer onValue) {
+        GuiTextInput.request(viewer, text("players.gui.actions.title", targetName), text(promptKey), current,
                 text("gui.confirm"), text("gui.cancel"),
                 submitted -> {
                     try {

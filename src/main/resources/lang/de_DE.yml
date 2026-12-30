@@ -855,7 +855,7 @@ server:
       reason-optional: "Grund (optional, fürs Team)"
       allowed-players: "Namen, durch Komma getrennt"
       maintenance-message: "Was die anderen beim Beitreten lesen (optional)"
-      send: "Senden"
+      send: "<green>Senden"
     maintenance:
       title: "<gold><bold>Wartung"
       status-reason: "<gray>Grund: <white>{0}"
@@ -879,7 +879,7 @@ server:
       network-on-effect: "<gray>Auf allen Servern können nur das Team und die erlaubten Spieler beitreten."
       network-off-effect: "<gray>Alle können dem Netzwerk beitreten."
       others-read: "<gray>Die anderen lesen:"
-      switch-on: "Einschalten"
+      switch-on: "<yellow>Einschalten"
       switch-off: "Ausschalten"
       allowed-count: "<aqua>Erlaubte Spieler: <white>{0}"
       network-switch: "<white>Wartung im ganzen Netzwerk"
@@ -1958,7 +1958,7 @@ gui:
     button: "<white>Hilfe"
     button-hint: "<gray>Alle Befehle, die du benutzen darfst, im Chat - und der Link zur Anleitung."
     documentation: "<gold>Die Anleitung (englisch): <click:open_url:'https://universaladmin-mc.github.io/UniversalAdmin/'><aqua><u>universaladmin-mc.github.io/UniversalAdmin</u></aqua></click>"
-  save: "Speichern"
+  save: "<green>Speichern"
   more-buttons: "<light_purple>Mehr ({0})"
   more-buttons-title: "<light_purple>Mehr zu {0}"
   filter:
@@ -4129,7 +4129,7 @@ chat:
       word-help: "<gray>wort: nur für sich <dark_gray>-</dark_gray> wort*: auch mit Endung <dark_gray>-</dark_gray> *wort*: auch in anderen Wörtern\n!wort: nie verboten <dark_gray>-</dark_gray> regex:...: regulärer Ausdruck"
       try-help: "<gray>Schreib etwas so, wie es ein Spieler in den Chat schreiben würde."
       try-text: "Text"
-      try-submit: "Ausprobieren"
+      try-submit: "<aqua>Ausprobieren"
     gui:
       title: "<gold><bold>Chatschutz"
       rules: "<aqua>Regeln"

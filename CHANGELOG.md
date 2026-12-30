@@ -128,6 +128,8 @@ Updates with a look first, for the extensions too, and a nick that keeps its sec
 - In the form of a setting with a long default, such as **Never cleared**, the box for
   "back to the default" ran out of the window and pushed the text field after it. It
   shows only the beginning of the default now.
+- The form for the level of a player starts with the level they have, as the ones for
+  health, food and XP do.
 - `/msg <real name>` answered with the nick and gave it away. For everybody
   without `universaladmin.nick.see` it now finds nobody.
 - `/admin whitelist remove <name>` and `/admin maintenance deny <name>` took off the

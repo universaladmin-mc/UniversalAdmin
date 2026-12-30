@@ -98,9 +98,9 @@ the click landing (a real race, not a hypothetical one).
 | Heal | `players.heal` |
 | Feed | `players.feed` |
 | Extinguish | `players.extinguish` |
-| Clear Effects | `players.effects.clear` |
-| Add Effect | `players.effects.add` |
-| Remove Effect | `players.effects.remove` |
+| Clear all effects | `players.effects.clear` |
+| Add an effect | `players.effects.add` |
+| Remove an effect | `players.effects.remove` |
 | Set Health | `players.set.health` |
 | Set Food | `players.set.food` |
 | Set XP (progress) | `players.set.xp` |
@@ -213,7 +213,7 @@ page has no UUID, First Join, Total Playtime and respawn location, because the p
 of the account has the same.
 
 Not available offline: World, Coordinates, Gamemode, Health, Food,
-Saturation, XP, Level, Ping, Locale, Active Effects, IP address, Inventory,
+Saturation, XP, Level, Ping, Locale, Active effects, IP address, Inventory,
 Ender Chest. The profile page leaves these fields out for an offline player
 rather than showing them blank, and greys out the buttons that need them.
 
