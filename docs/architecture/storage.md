@@ -208,7 +208,9 @@ In the namespace `core:ranks`: 1 `ua_staff_ranks` (see
 
 Modules with a numbering of their own: `core:backups` 1
 `ua_inventory_backups`, `ua_inventory_restores` and `ua_inventory_handouts` (see
-[ADR 0030](decisions/0030-inventory-backups.md)), `core:chat` 1
+[ADR 0030](decisions/0030-inventory-backups.md)), 2 `ua_inventory_restores.asked_as`,
+`core:players` 1 `player_profiles.seen_before` (both for
+[ADR 0025](decisions/0025-nick-system.md)), `core:chat` 1
 `ua_chat_violations` (see [ADR 0031](decisions/0031-chat-protection.md)),
 `core:reports` 1 `ua_report_comments`,
 `core:moderation` 1 `ua_punishment_notes` (see

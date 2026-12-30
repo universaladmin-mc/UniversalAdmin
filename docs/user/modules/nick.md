@@ -40,7 +40,14 @@ ends it.
 - Not a nick an offline player keeps for when they come back.
 
 When a player joins whose name is somebody's nick, that nick ends: the
-name is theirs.
+name is theirs. That goes for the nick of somebody who has left, too; they are
+told when they come back.
+
+A refused name does not tell why more than it has to: "has played here" is the
+answer for everybody you cannot see, whether they left long ago, are vanished or
+play under a nick. With `nick.allow-known-names` on it is different: the name of
+somebody who has left is free then, so a name that is refused belongs to somebody
+who is here.
 
 ## Who sees the real name
 
@@ -55,7 +62,12 @@ name is theirs.
   If they ask for the real name - in a command, in the search of the menu or in a
   filter - they get somebody who is offline, and nothing says that it is the one
   behind the nick. The same goes for commands from Discord, where the roles
-  decide.
+  decide. In the staff chat they read the nick as well. With
+  `universaladmin.nick.others` they can end a nick by its name, and the answer does
+  not say whose it was.
+- **The page of a nick**, in the menu and in `/admin info`, has no UUID, no first
+  join, no playtime and no respawn point for them: the page of the account has the
+  same ones.
 - **The records keep the real identity.** Punishments, notes, reports,
   inventory edits, the player profiles and the audit log store the real
   player. The audit log also shows it to everybody who may read it, and keeps
@@ -76,6 +88,7 @@ with. UniversalAdmin makes them work with a nick:
   `universaladmin.nick.see` reach the player by both names.
 - A [vanished](staff-tools.md#vanish) player is not found either, except by those
   who can see them.
+- A nick that has ended finds nobody, or whoever wears it now.
 
 A message to a nick arrives without the signature of its sender, because the
 command was changed on the way. It reads the same, but it cannot be reported to
@@ -122,10 +135,17 @@ does not on purpose:
   can still ban, mute, warn or freeze an account by its real name, and it hits
   the player behind the nick. Whoever sees that player leave at that moment
   knows.
-- **Punishments and notes.** They belong to the account. Staff who read the
-  history by the nick and by the real name find the same entries with the same
-  numbers. The search of the punishment list finds a nicked player by the nick
+- **Punishments, notes, reports and backups.** They belong to the account. Staff
+  who look at them by the nick and by the real name find the same entries with the
+  same numbers. The search of the punishment list finds a nicked player by the nick
   only, unless the reason has the other name in it.
+- **The beginning and the end of a nick.** Old entries are called by the nick only
+  as long as there is one. Whoever knows an entry, or looks at the list before and
+  after, sees one name turn into the other.
+- **The last visit.** While somebody plays under a nick, the lists say that the
+  account was last seen before that. Once they have left, both were last seen at the
+  same minute. In a network the other servers need up to five seconds to notice that
+  somebody has come; until then their list says "just now".
 - **The audit log** names real players. Give `universaladmin.audit.view` only to
   staff who may know them.
 - **`/admin alts`** lists the other accounts of a player, which may well tell who
@@ -139,7 +159,11 @@ does not on purpose:
 - **Other plugins and the commands for operators.** `/tp`, `/data`, `/list uuids`
   and the like look for the real name and answer with the nick, and so do some
   plugins with their own `/msg`.
-- **The console and the log files** of the server.
+- **The console and the log files** of the server, also what is written in the
+  staff chat.
+- **Discord.** The [Discord extension](../../extensions/discord.md) posts real names,
+  in the channel for the staff chat, too. Let only those read these channels who may
+  know them.
 - **The proxy.** Its chat, tab list and commands see the real name.
 
 ## Good to know
@@ -147,7 +171,9 @@ does not on purpose:
 - **Other plugins** see the nick: `Player#getName()` returns it, so chat
   formats, scoreboards and placeholders such as `%player_name%` show the
   nick. Their own records (permissions, economy) stay with the player's
-  UUID and real name.
+  UUID and real name. What the server itself saves about a player has the real
+  name. Before 2.6 it was the nick for whoever left under it after a death, and
+  other plugins read that name until the player comes back once.
 - **Vanilla commands** for operators (`/tp`, `/give` ...) and plugins that look
   players up by their exact name find a nicked player by the real name, not by
   the nick - Paper keeps the name the player joined with for that. Plugins

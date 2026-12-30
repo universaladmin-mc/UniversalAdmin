@@ -213,6 +213,8 @@ gives it back.
   everything the server sent to that client, also what the game does not show,
   such as hover texts, the commands behind buttons and the data of a skin
   (`nick-leaks.test.mjs`).
+- **What the server saved about a player** is NBT: `nick-respawn.test.mjs` reads and
+  changes it with `prismarine-nbt`, to be a server that an older version left behind.
 - **Names of their own**: players leave after each scenario, but what is in
   the database stays.
 - **The chat protection is on**, as on every new server: a sixth message

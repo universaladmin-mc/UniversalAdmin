@@ -3,7 +3,8 @@
 ## Status
 
 Accepted (1.7.0), amended in 2.6.0: staff who may not see real names are not
-told them, and the game's whispers know nicks - see the end of the decision.
+told them, the game's whispers know nicks, and Paper gets the real name whenever
+it writes one down - see the end of the decision.
 
 ## Context
 
@@ -98,6 +99,15 @@ The rules forbid packet hacks and NMS in the core.
     by the nick connects the two.
   - Lists of accounts - whitelist, maintenance, ranks, offline players - keep the
     real name and show no nick. A nick put on such a list is stored as the account.
+    A name typed to take somebody off means the account of that name first, and
+    the one who has it as a nick only if there is none.
+  - Two pages about one player must not say the same thing that nobody else has:
+    the page of a nick leaves out the UUID, the first join, the playtime and the
+    respawn point, and the account was last seen before the visit that goes on
+    (`player_profiles.seen_before`, on every server of the network).
+  - A refusal says no more than the rest: whose nick has ended, a name that was
+    guessed and one that nobody has get the same answer, also from `/nick` and
+    `/unnick`.
   - The name that was asked for travels with the action (`ActionContext#asked`)
     and never into a record: what is stored and audited is the real name.
   - One rule decides all of this: `PlayerNames#mayKnow`. Everything else in
@@ -109,6 +119,22 @@ The rules forbid packet hacks and NMS in the core.
   name the game knows, the name of somebody the sender may not know to be online
   by one nobody can have. The game answers itself, in its own words and in the
   same tick. A command of that name from another plugin is not touched.
+- **Paper only ever writes down the real name (2.6).** It does so twice, each time
+  from the profile the player has at that moment: when they respawn, into the index
+  that finds online players by name, and after they have left, into their data
+  (`bukkit.lastKnownName`, which is what `OfflinePlayer#getName` answers). With the
+  nick on, the index kept the nick after it had ended or was somebody else's, and a
+  ban by it hit the wrong account. So the own profile is put on right before both,
+  hidden from everybody so that the name does not flash up: from the end of
+  `PlayerRespawnEvent` to the first event after the respawn
+  (`PlayerChangedWorldEvent` or `PlayerPostRespawnEvent`), and from the end of
+  `PlayerQuitEvent`. Every other plugin sees the nick in all of these events.
+- **Names are looked up as if that had failed.** The data of a player who died under a
+  nick before 2.6 has the nick, and so does whatever Paper saves while they play if the
+  server then crashes. `PlayerNames#of` therefore asks the stored nicks, then what
+  UniversalAdmin remembers, then the server's list of logins, and only then the saved
+  data. A player found by name counts only if they are called that now, by the nick
+  or by the real name (`Arguments#onlinePlayer`).
 
 ## Consequences
 
@@ -116,12 +142,10 @@ The rules forbid packet hacks and NMS in the core.
   (`Bukkit#getPlayerExact`, vanilla commands such as `/tp`) and does not
   update that index when the profile changes: other plugins' and vanilla
   commands keep finding a nicked player by their real name, and not by the
-  nick (UniversalAdmin's own commands and the game's whispers aside). To keep
-  that index right,
-  the real profile is given back while the player quits (hidden first, so
-  nobody sees the name flash). After a respawn Paper also knows the nick;
-  then the nick stays on at the quit, and Paper keeps the real name pointing
-  at the departed player until they join again.
+  nick (UniversalAdmin's own commands and the game's whispers aside).
+- A respawn under a nick sends the player their own profile twice, and everybody
+  else sees them come back a tick later. Code that runs inside the respawn, after
+  the event, reads the real name.
 - A whisper whose name was replaced arrives unsigned: the signature covers the
   text of the command, and Paper drops it when a plugin changes the line.
 - The signed data of a skin contains the name of its account. A nick with the
@@ -129,6 +153,8 @@ The rules forbid packet hacks and NMS in the core.
   a client does not show a skin whose data was changed.
 - The nick somebody has now is what staff who may not know read in old records,
   too: when it starts or ends, the name in the entry changes for them.
+- What was already stored under a nick as the real name, by a ban after such a death
+  before 2.6, stays that way. It cannot be told from a real name.
 - The UUID stays the player's own - a client mod that shows UUIDs, or the
   UUID hover of a name in chat, leads to the real account. Death messages
   lose that hover for nicked players; other messages built by vanilla or

@@ -64,6 +64,12 @@ One row for this server and, in a network, a second one for all servers:
   the entry whoever added it. Notes that older versions asked for are still
   shown there.
 
+The list is one of accounts. If you add somebody by a [nick](nick.md) while they are
+here, their account is on it. The nick of somebody who has left is refused, because
+Mojang only knows a stranger by that name: add them by the real name.
+`/admin whitelist remove <name>` takes off the account that is called that; the one
+who has the name as a nick is only meant if there is none.
+
 ## Temporary whitelist entries
 
 An Add can carry an optional expiration (needs
