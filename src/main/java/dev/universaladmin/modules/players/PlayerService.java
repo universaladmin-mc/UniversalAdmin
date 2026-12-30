@@ -2,6 +2,7 @@ package dev.universaladmin.modules.players;
 
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.player.Whereabouts;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Duration;
@@ -16,6 +17,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiFunction;
+import java.util.function.UnaryOperator;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
@@ -43,20 +46,32 @@ public final class PlayerService {
     private final PlayerProfileRepository repository;
     private final TaskScheduler scheduler;
     private final PlayerSessionTracker sessionTracker;
+    private final NetworkService network;
 
-    public PlayerService(PlayerProfileRepository repository, TaskScheduler scheduler, PlayerSessionTracker sessionTracker) {
+    public PlayerService(PlayerProfileRepository repository, TaskScheduler scheduler, PlayerSessionTracker sessionTracker, NetworkService network) {
         this.repository = repository;
         this.scheduler = scheduler;
         this.sessionTracker = sessionTracker;
+        this.network = network;
     }
 
     public CompletableFuture<PlayerProfile> getOrCreateProfile(UUID playerId, String currentName) {
+        return seenNow(playerId, currentName, (known, now) -> known.withLastSeen(currentName, now));
+    }
+
+    /**
+     * {@link #getOrCreateProfile} for somebody who has just come.
+     *
+     * @param fromOtherServer from one of this network: they were online already
+     */
+    public CompletableFuture<PlayerProfile> joined(UUID playerId, String currentName, boolean fromOtherServer) {
+        return seenNow(playerId, currentName, (known, now) -> known.joined(currentName, now, fromOtherServer));
+    }
+
+    private CompletableFuture<PlayerProfile> seenNow(UUID playerId, String currentName, BiFunction<PlayerProfile, Instant, PlayerProfile> seen) {
         return repository.findById(playerId).thenCompose(existing -> {
             Instant now = Instant.now();
-            PlayerProfile profile = existing
-                    .map(p -> p.withLastSeen(currentName, now))
-                    .orElseGet(() -> new PlayerProfile(playerId, currentName, now, now));
-            return repository.save(profile);
+            return repository.save(existing.map(known -> seen.apply(known, now)).orElseGet(() -> new PlayerProfile(playerId, currentName, now, now)));
         });
     }
 
@@ -93,12 +108,9 @@ public final class PlayerService {
         List<PlayerProfile> readable = new ArrayList<>();
         boolean changed = false;
         for (PlayerProfile profile : profiles) {
-            Optional<Instant> seen = Bukkit.getPlayer(profile.id()) == null
-                    || Whereabouts.here(viewer, new PlayerRef(profile.id(), profile.lastKnownName())).isPresent()
-                    ? Optional.empty()
-                    : sessionTracker.before(profile.id()).map(PlayerSessionTracker.Before::seen);
-            readable.add(seen.map(before -> new PlayerProfile(profile.id(), profile.lastKnownName(), profile.firstJoin(), before)).orElse(profile));
-            changed |= seen.isPresent();
+            boolean hidden = onlineUnknownTo(viewer, new PlayerRef(profile.id(), profile.lastKnownName()));
+            readable.add(hidden ? profile.beforeThisVisit() : profile);
+            changed |= hidden;
         }
         if (changed && sort == PlayerSort.LAST_SEEN_DESC) {
             readable.sort(Comparator.comparing(PlayerProfile::lastSeen).reversed());
@@ -106,6 +118,17 @@ public final class PlayerService {
             readable.sort(Comparator.comparing(PlayerProfile::lastSeen));
         }
         return readable;
+    }
+
+    /** Whether {@code player} is online, here or on another server of the network, and {@code viewer} is not to know. */
+    private boolean onlineUnknownTo(Player viewer, PlayerRef player) {
+        if (viewer == null) {
+            return false;
+        }
+        if (Bukkit.getPlayer(player.id()) != null) {
+            return Whereabouts.here(viewer, player).isEmpty();
+        }
+        return network.enabled() && network.player(player.id()).isPresent() && Whereabouts.inNetwork(viewer, network, player).isEmpty();
     }
 
     /** Bounded/filtered/sorted profile lookup backing the Offline/Search/Recently-Seen GUI lists. */
@@ -123,7 +146,9 @@ public final class PlayerService {
      * @param target by the name the viewer asked for or was shown
      * @param viewer who gets to see it: somebody they may not know to be
      *               online ({@link Whereabouts}) is offline to them, with what
-     *               was known before they joined; {@code null} for the
+     *               was known before they joined, and of a nick they may not
+     *               look behind they get what belongs to the nick only (see
+     *               {@link PlayerSnapshot#ofNick}); {@code null} for the
      *               console, which sees everyone
      */
     public CompletableFuture<Optional<PlayerSnapshot>> snapshot(PlayerRef target, Player viewer) {
@@ -131,41 +156,46 @@ public final class PlayerService {
         CompletableFuture<Optional<PlayerSnapshot>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
             Player online = Bukkit.getPlayer(playerId);
-            boolean hidden = online != null && viewer != null && Whereabouts.here(viewer, target).isEmpty();
-            boolean named = viewer == null || PlayerNames.mayKnow(viewer, playerId);
+            boolean hidden = onlineUnknownTo(viewer, target);
+            UnaryOperator<PlayerSnapshot> readable = viewer == null || PlayerNames.mayKnow(viewer, playerId) ? found -> found
+                    : PlayerNames.isNickTo(viewer, target) ? found -> found.withName(target.name()).ofNick()
+                    : found -> found.withName(target.name());
             if (online != null && !hidden) {
-                withStoredFirstJoin(buildOnlineSnapshot(online)).thenAccept(snapshot -> future.complete(Optional.of(snapshot)));
+                PlayerSnapshot live = buildOnlineSnapshot(online);
+                stored(playerId).thenAccept(profile -> future.complete(Optional.of(readable.apply(profile.map(live::since).orElse(live)))));
                 return;
             }
             // Of somebody hidden the server itself would say "last seen now".
-            CompletableFuture<Optional<PlayerSnapshot>> known = hidden
+            CompletableFuture<Optional<PlayerSnapshot>> known = online != null
                     ? CompletableFuture.completedFuture(sessionTracker.before(playerId).map(before -> hiddenSnapshot(online, before)))
                     : scheduler.supplyAsync(() -> buildOfflineSnapshot(playerId));
-            known.thenCompose(snapshot -> snapshot.isPresent()
-                    ? withStoredFirstJoin(snapshot.get()).thenApply(Optional::of)
-                    : repository.findById(playerId).thenApply(profile -> profile.map(PlayerService::storedSnapshot)))
+            known.thenCompose(server -> server.isPresent()
+                    ? stored(playerId).thenApply(profile -> Optional.of(profile.map(found -> corrected(server.get(), found, hidden)).orElse(server.get())))
+                    : repository.findById(playerId).thenApply(profile -> profile.map(found -> storedSnapshot(hidden ? found.beforeThisVisit() : found))))
                     .whenComplete((snapshot, error) -> {
                 if (error != null) {
                     future.completeExceptionally(error);
                 } else {
-                    future.complete(named ? snapshot : snapshot.map(found -> found.withName(target.name())));
+                    future.complete(snapshot.map(readable));
                 }
             });
         });
         return future;
     }
 
+    /** What the server knows about somebody who is not here - it may call them by a nick, and does not know the rest of the network. */
+    private static PlayerSnapshot corrected(PlayerSnapshot server, PlayerProfile stored, boolean hidden) {
+        PlayerSnapshot corrected = server.since(stored).withName(stored.lastKnownName());
+        return hidden ? corrected.withLastSeen(stored.beforeThisVisit().lastSeen()) : corrected;
+    }
+
     /**
-     * Bukkit knows when somebody first joined <em>this</em> server; the
-     * database may know them longer - from another server of the network, or
-     * from before the world was reset. Never fails and never waits long: a
-     * profile without the older date is better than none.
+     * What the database has on top of what Bukkit knows about a player. Never
+     * fails and never waits long: a profile page without it is better than none.
      */
-    private CompletableFuture<PlayerSnapshot> withStoredFirstJoin(PlayerSnapshot snapshot) {
-        return repository.findById(snapshot.id()).copy().completeOnTimeout(Optional.empty(), 2, TimeUnit.SECONDS)
-                .handle((profile, error) -> error != null ? snapshot : profile.map(PlayerProfile::firstJoin)
-                        .filter(stored -> snapshot.firstJoin() == null || stored.isBefore(snapshot.firstJoin()))
-                        .map(snapshot::withFirstJoin).orElse(snapshot));
+    private CompletableFuture<Optional<PlayerProfile>> stored(UUID playerId) {
+        return repository.findById(playerId).copy().completeOnTimeout(Optional.empty(), 2, TimeUnit.SECONDS)
+                .exceptionally(error -> Optional.empty());
     }
 
     private PlayerSnapshot buildOnlineSnapshot(Player player) {
@@ -208,7 +238,7 @@ public final class PlayerService {
         Location respawn = offline.getRespawnLocation();
         return Optional.of(offlineSnapshot(
                 playerId,
-                offline.getName() != null ? offline.getName() : playerId.toString(),
+                PlayerNames.of(playerId),
                 firstPlayed > 0 ? Instant.ofEpochMilli(firstPlayed) : null,
                 lastSeen > 0 ? Instant.ofEpochMilli(lastSeen) : null,
                 playtime(offline),

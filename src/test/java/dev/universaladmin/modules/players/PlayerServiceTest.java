@@ -2,6 +2,7 @@ package dev.universaladmin.modules.players;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -9,6 +10,8 @@ import static org.mockito.Mockito.when;
 
 import dev.universaladmin.core.NickedPlayer;
 import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.network.NetworkPlayer;
+import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Duration;
 import java.time.Instant;
@@ -63,7 +66,8 @@ class PlayerServiceTest {
 
     private final Map<UUID, PlayerProfile> store = new ConcurrentHashMap<>();
     private final PlayerSessionTracker sessions = new PlayerSessionTracker();
-    private final PlayerService service = new PlayerService(new InMemoryPlayerProfileRepository(store), IMMEDIATE, sessions);
+    private final NetworkService network = mock(NetworkService.class);
+    private final PlayerService service = new PlayerService(new InMemoryPlayerProfileRepository(store), IMMEDIATE, sessions, network);
 
     @Test
     void createsAProfileOnFirstSeen() {
@@ -125,8 +129,8 @@ class PlayerServiceTest {
         Instant now = Instant.parse("2026-12-29T12:00:00Z");
         UUID steve = UUID.randomUUID();
         try (NickedPlayer server = new NickedPlayer()) {
-            sessions.recordBefore(server.id, new PlayerSessionTracker.Before(before, Duration.ofHours(3)));
-            PlayerProfile nicked = new PlayerProfile(server.id, NickedPlayer.REAL, first, now);
+            sessions.recordBefore(server.id, new PlayerSessionTracker.Before(now, Duration.ofHours(3)));
+            PlayerProfile nicked = new PlayerProfile(server.id, NickedPlayer.REAL, first, now, before);
             PlayerProfile left = new PlayerProfile(steve, "Steve", first, before.plusSeconds(60));
             store.put(server.id, nicked);
 
@@ -136,10 +140,82 @@ class PlayerServiceTest {
             assertEquals(before, snapshot.lastSeen());
             assertEquals(Duration.ofHours(3), snapshot.totalPlaytime());
 
-            List<PlayerProfile> readable = service.readableBy(server.aide, List.of(nicked, left), PlayerSort.LAST_SEEN_DESC);
-            assertEquals(List.of("Steve", NickedPlayer.REAL), readable.stream().map(PlayerProfile::lastKnownName).toList());
-            assertEquals(before, readable.get(1).lastSeen());
+            assertSeenBefore(server, List.of(nicked, left), before);
             assertEquals(List.of(nicked, left), service.readableBy(server.lead, List.of(nicked, left), PlayerSort.LAST_SEEN_DESC));
+        }
+    }
+
+    private void assertSeenBefore(NickedPlayer server, List<PlayerProfile> profiles, Instant before) {
+        List<PlayerProfile> readable = service.readableBy(server.aide, profiles, PlayerSort.LAST_SEEN_DESC);
+        assertEquals(List.of("Steve", NickedPlayer.REAL), readable.stream().map(PlayerProfile::lastKnownName).toList());
+        assertEquals(before, readable.get(1).lastSeen());
+    }
+
+    /** The lobby said "just now" of somebody who is nicked on survival. */
+    @Test
+    void thatHoldsForTheOtherServersOfTheNetwork() {
+        Instant first = Instant.parse("2026-05-01T12:00:00Z");
+        Instant before = Instant.parse("2026-12-01T12:00:00Z");
+        Instant now = Instant.parse("2026-12-29T12:00:00Z");
+        try (NickedPlayer server = new NickedPlayer()) {
+            server.bukkit.when(() -> Bukkit.getPlayer(server.id)).thenReturn(null);
+            OfflinePlayer neverHere = mock(OfflinePlayer.class);
+            server.bukkit.when(() -> Bukkit.getOfflinePlayer(server.id)).thenReturn(neverHere);
+            when(network.enabled()).thenReturn(true);
+            when(network.player(server.id)).thenReturn(Optional.of(new NetworkPlayer(server.id, NickedPlayer.NICK, "survival", now)));
+            PlayerProfile nicked = new PlayerProfile(server.id, NickedPlayer.REAL, first, now, before);
+            PlayerProfile left = new PlayerProfile(UUID.randomUUID(), "Steve", first, before.plusSeconds(60));
+            store.put(server.id, nicked);
+
+            assertSeenBefore(server, List.of(nicked, left), before);
+            assertEquals(before, service.snapshot(server.byRealName(), server.aide).join().orElseThrow().lastSeen());
+            assertEquals(now, service.snapshot(server.byRealName(), server.lead).join().orElseThrow().lastSeen());
+            assertEquals(List.of(nicked, left), service.readableBy(server.lead, List.of(nicked, left), PlayerSort.LAST_SEEN_DESC));
+        }
+    }
+
+    /** The same first join on the page of the nick and on that of the account says whose nick it is. */
+    @Test
+    void whatBelongsToTheAccountIsNotSaidOfANick() {
+        Instant first = Instant.parse("2026-05-01T12:00:00Z");
+        Instant now = Instant.parse("2026-12-29T12:00:00Z");
+        try (NickedPlayer server = new NickedPlayer()) {
+            store.put(server.id, new PlayerProfile(server.id, NickedPlayer.REAL, first, now));
+            server.left();
+            OfflinePlayer saved = mock(OfflinePlayer.class);
+            when(saved.hasPlayedBefore()).thenReturn(true);
+            when(saved.getFirstPlayed()).thenReturn(first.toEpochMilli());
+            when(saved.getLastSeen()).thenReturn(now.toEpochMilli());
+            server.bukkit.when(() -> Bukkit.getOfflinePlayer(server.id)).thenReturn(saved);
+
+            PlayerSnapshot nick = service.snapshot(server.byNick(), server.aide).join().orElseThrow();
+            assertEquals(NickedPlayer.NICK, nick.name());
+            assertNull(nick.firstJoin());
+            assertNull(nick.lastSeen());
+            assertNull(nick.totalPlaytime());
+
+            PlayerSnapshot account = service.snapshot(server.byNick(), server.lead).join().orElseThrow();
+            assertEquals(NickedPlayer.REAL, account.name());
+            assertEquals(first, account.firstJoin());
+            assertEquals(now, account.lastSeen());
+        }
+    }
+
+    /** Before 2.6 a player who died under a nick and left was saved with it. */
+    @Test
+    void theNameOnRecordCountsNotTheOneTheServerSaved() {
+        UUID playerId = UUID.randomUUID();
+        Instant joined = Instant.parse("2026-05-01T12:00:00Z");
+        store.put(playerId, new PlayerProfile(playerId, "Juniper_V", joined, joined));
+        OfflinePlayer saved = mock(OfflinePlayer.class);
+        when(saved.hasPlayedBefore()).thenReturn(true);
+        when(saved.getName()).thenReturn("Thistle");
+        when(saved.getFirstPlayed()).thenReturn(joined.toEpochMilli());
+        when(saved.getLastSeen()).thenReturn(joined.toEpochMilli());
+        try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
+            bukkit.when(() -> Bukkit.getOfflinePlayer(any(UUID.class))).thenReturn(saved);
+
+            assertEquals("Juniper_V", service.snapshot(new PlayerRef(playerId, "Juniper_V"), null).join().orElseThrow().name());
         }
     }
 

@@ -7,6 +7,7 @@ import dev.universaladmin.modules.players.PlayerProfile;
 import dev.universaladmin.modules.players.PlayerProfileIndexMigration;
 import dev.universaladmin.modules.players.PlayerProfileMigration;
 import dev.universaladmin.modules.players.PlayerSearchQuery;
+import dev.universaladmin.modules.players.PlayerSeenBeforeMigration;
 import dev.universaladmin.modules.players.PlayerSort;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.storage.DatabaseConfig;
@@ -62,6 +63,7 @@ class JdbcPlayerProfileRepositoryTest {
         try {
             MigrationRunner migrations = new MigrationRunner(dataSource, Logger.getLogger("test"));
             migrations.register(new PlayerProfileMigration());
+            migrations.register(new PlayerSeenBeforeMigration());
             migrations.runPending();
 
             JdbcPlayerProfileRepository repository = new JdbcPlayerProfileRepository(dataSource, IMMEDIATE);
@@ -92,11 +94,27 @@ class JdbcPlayerProfileRepositoryTest {
     }
 
     @Test
+    void whenTheyWereSeenBeforeThisVisitIsKept(@TempDir Path dir) throws Exception {
+        withRepository(dir, repository -> {
+            Instant before = Instant.ofEpochMilli(5000);
+            PlayerProfile known = new PlayerProfile(UUID.randomUUID(), "Steve", Instant.ofEpochMilli(1000), before);
+            repository.save(known).join();
+            assertEquals(Optional.of(known), repository.findById(known.id()).join());
+
+            PlayerProfile here = new PlayerProfile(known.id(), "Steve", known.firstJoin(), Instant.ofEpochMilli(9000), before);
+            repository.save(here).join();
+            assertEquals(Optional.of(here), repository.findById(known.id()).join());
+            assertEquals(List.of(here), repository.search(new PlayerSearchQuery(null, PlayerSort.LAST_SEEN_DESC, 2)).join());
+        });
+    }
+
+    @Test
     void searchFiltersByNameSortsAndLimits(@TempDir Path dir) throws Exception {
         DataSource dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("players-search.db"), dir);
         try {
             MigrationRunner migrations = new MigrationRunner(dataSource, Logger.getLogger("test"));
             migrations.register(new PlayerProfileMigration());
+            migrations.register(new PlayerSeenBeforeMigration());
             migrations.register(new PlayerProfileIndexMigration());
             migrations.runPending();
 
@@ -174,6 +192,7 @@ class JdbcPlayerProfileRepositoryTest {
         try {
             MigrationRunner migrations = new MigrationRunner(dataSource, Logger.getLogger("test"));
             migrations.register(new PlayerProfileMigration());
+            migrations.register(new PlayerSeenBeforeMigration());
             migrations.runPending();
             test.accept(new JdbcPlayerProfileRepository(dataSource, IMMEDIATE));
         } finally {

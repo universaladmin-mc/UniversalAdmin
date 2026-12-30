@@ -118,6 +118,7 @@ players:
         condition-unknown: "<gray>Leben: nur bekannt, wenn online"
       uuid: "<white>UUID"
       uuid-chat: "<gray>UUID von {0}: "
+      uuid-nick: "<gray>Das ist ein Nick. Die UUID gehört zum Konto dahinter."
       previous: "<white>Vorheriger: {0}"
       next: "<white>Nächster: {0}"
       moderate: "<red>Alles zum Bestrafen"
@@ -2230,6 +2231,7 @@ commands:
     first-join: "<gray>Erster Join: <white>{0}"
     last-seen: "<gray>Zuletzt gesehen: <white>{0}"
     playtime: "<gray>Gesamtspielzeit: <white>{0}"
+    nick: "<gray>Das ist ein Nick: UUID, erster Join und Spielzeit gehören zum Konto dahinter."
     location: "<gray>Position: <white>{0}</white> bei <white>{1}, {2}, {3}"
     state: "<gray>Spielmodus <white>{0}</white>, Leben <white>{1}</white>, Hunger <white>{2}</white>, Ping <white>{3}ms"
   heal:

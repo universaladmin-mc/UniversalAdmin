@@ -121,6 +121,7 @@ players:
         condition-unknown: "<gray>Health: only known while online"
       uuid: "<white>UUID"
       uuid-chat: "<gray>UUID of {0}: "
+      uuid-nick: "<gray>This is a nick. The UUID belongs to the account behind it."
       previous: "<white>Previous: {0}"
       next: "<white>Next: {0}"
       moderate: "<red>All about punishing"
@@ -2233,6 +2234,7 @@ commands:
     first-join: "<gray>First join: <white>{0}"
     last-seen: "<gray>Last seen: <white>{0}"
     playtime: "<gray>Total playtime: <white>{0}"
+    nick: "<gray>This is a nick: UUID, first join and playtime belong to the account behind it."
     location: "<gray>Location: <white>{0}</white> at <white>{1}, {2}, {3}"
     state: "<gray>Gamemode <white>{0}</white>, health <white>{1}</white>, food <white>{2}</white>, ping <white>{3}ms"
   heal:
