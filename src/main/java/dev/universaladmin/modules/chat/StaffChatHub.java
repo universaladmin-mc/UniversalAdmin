@@ -41,7 +41,7 @@ public final class StaffChatHub implements StaffChat {
         if (text.isEmpty() || delivery == null) {
             return;
         }
-        delivery.deliver(sender, text, null, via);
+        delivery.deliver(sender, null, text, null, via);
         network.publish(ChatActions.StaffMessage.NETWORK_TOPIC,
                 via == null ? Map.of("sender", sender, "message", text) : Map.of("sender", sender, "message", text, "via", via));
         fire(new Message(sender, text, null, via));
