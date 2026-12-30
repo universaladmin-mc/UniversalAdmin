@@ -25,6 +25,7 @@ suite('nick after a death', { config: { 'chat.protection.enabled': false } }, ({
     const since = player.now()
     player.say(line.replace('NAME', name))
     await until(() => player.now() > since, { message: `${player.name} to be answered "${line}"` })
+    await server.tick() // The rest of a longer answer would be taken for the next one.
     return player.messages[since].text.replaceAll(name, 'NAME').replace(/#\d+/, '#1')
   }
 

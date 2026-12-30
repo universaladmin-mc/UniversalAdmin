@@ -22,6 +22,7 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
     const since = player.now()
     player.say(line)
     await until(() => player.now() > since, { message: `${player.name} to be answered "${line}"` })
+    await server.tick() // The rest of a longer answer would be taken for the next one.
     return player.messages[since]
   }
 
