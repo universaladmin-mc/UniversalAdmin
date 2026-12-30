@@ -1,7 +1,6 @@
 package dev.universaladmin.modules.players;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -38,9 +37,20 @@ class PlayerProfileTest {
 
     @Test
     void onTheFirstVisitThereIsNothingBefore() {
-        PlayerProfile isNew = new PlayerProfile(left.id(), "Juniper_V", now, now);
+        PlayerProfile here = PlayerProfile.firstVisit(left.id(), "Juniper_V", now);
+        PlayerProfile back = here.withLastSeen("Juniper_V", now.plusSeconds(3600)).joined("Juniper_V", now.plusSeconds(3620), false);
 
-        assertNull(isNew.seenBefore());
-        assertEquals(now, isNew.withLastSeen("Juniper_V", now.plusSeconds(3600)).beforeThisVisit().lastSeen());
+        assertEquals(now, here.beforeThisVisit().lastSeen());
+        assertEquals(now, back.beforeThisVisit().lastSeen(), "not that they were here a moment ago");
+    }
+
+    /** Everybody is back within a minute of the restart that installed the update - or is on a server that is not updated yet. */
+    @Test
+    void aProfileFromBeforeTheUpdateSaysWhenTheyWereLastSeen() {
+        PlayerProfile here = left.joined("Juniper_V", yesterday.plusSeconds(20), false);
+
+        assertEquals(yesterday, here.beforeThisVisit().lastSeen(), "not the first join, months ago");
+        assertEquals(yesterday, left.beforeThisVisit().lastSeen());
+        assertEquals(yesterday, left.joined("Juniper_V", now, true).beforeThisVisit().lastSeen());
     }
 }

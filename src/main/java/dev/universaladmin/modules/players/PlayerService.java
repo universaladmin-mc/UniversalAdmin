@@ -71,7 +71,7 @@ public final class PlayerService {
     private CompletableFuture<PlayerProfile> seenNow(UUID playerId, String currentName, BiFunction<PlayerProfile, Instant, PlayerProfile> seen) {
         return repository.findById(playerId).thenCompose(existing -> {
             Instant now = Instant.now();
-            return repository.save(existing.map(known -> seen.apply(known, now)).orElseGet(() -> new PlayerProfile(playerId, currentName, now, now)));
+            return repository.save(existing.map(known -> seen.apply(known, now)).orElseGet(() -> PlayerProfile.firstVisit(playerId, currentName, now)));
         });
     }
 
