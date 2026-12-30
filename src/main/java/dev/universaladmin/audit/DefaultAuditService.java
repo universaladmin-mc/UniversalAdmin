@@ -4,14 +4,17 @@ import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.ActorType;
 import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.UniversalAdminProvider;
 import dev.universaladmin.settings.CoreSettings;
 import dev.universaladmin.settings.SettingsService;
+import dev.universaladmin.status.Nicks;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
@@ -75,33 +78,35 @@ public final class DefaultAuditService implements AuditService {
 
     /**
      * The audit log names nicked players by their real name - whoever built
-     * the entry may only have known the nick. The nick goes into the
-     * metadata ({@code actor-nick}, {@code target-nick}).
+     * the entry may only have known the nick. The nick they had goes into the
+     * metadata ({@code actor-nick}, {@code target-nick}), whichever of both
+     * the entry came with.
      */
     private AuditEvent withRealNames(AuditEvent entry) {
         Actor actor = entry.actor();
         ActionTarget target = entry.target();
         Map<String, Object> metadata = new HashMap<>(entry.metadata());
         if (actor.type() == ActorType.PLAYER && actor.playerId() != null) {
-            String real = PlayerNames.real(actor.playerId(), actor.displayName());
-            if (!real.equals(actor.displayName())) {
-                metadata.put("actor-nick", actor.displayName());
-                actor = new Actor(actor.type(), actor.playerId(), real, actor.permissions());
+            nick(actor.playerId()).ifPresent(nick -> metadata.put("actor-nick", nick));
+            actor = new Actor(actor.type(), actor.playerId(), PlayerNames.real(actor.playerId(), actor.displayName()), actor.permissions());
+        }
+        if (target != null && ActionTarget.PLAYER_TYPE.equals(target.type()) && target.playerId() != null) {
+            nick(target.playerId()).ifPresent(nick -> metadata.put("target-nick", nick));
+            if (target.displayName() != null) {
+                target = new ActionTarget(target.type(), target.id(), PlayerNames.real(target.playerId(), target.displayName()));
             }
         }
-        if (target != null && ActionTarget.PLAYER_TYPE.equals(target.type()) && target.displayName() != null) {
-            String real = PlayerNames.real(target.playerId(), target.displayName());
-            if (!real.equals(target.displayName())) {
-                metadata.put("target-nick", target.displayName());
-                target = new ActionTarget(target.type(), target.id(), real);
-            }
-        }
-        if (actor == entry.actor() && target == entry.target()) {
+        if (metadata.equals(entry.metadata())) {
             return entry;
         }
         return new AuditEvent(entry.id(), entry.timestamp(), actor, entry.type(), entry.module(), target,
                 entry.source(), entry.success(), entry.reason(), entry.oldValue(), entry.newValue(), entry.world(),
                 entry.position(), entry.summary(), metadata, entry.correlationId());
+    }
+
+    private static Optional<String> nick(UUID playerId) {
+        return UniversalAdminProvider.find().flatMap(platform -> platform.services().get(Nicks.class))
+                .flatMap(nicks -> nicks.kept(playerId)).map(Nicks.Nick::name);
     }
 
     private AuditEvent withServer(AuditEvent entry) {
