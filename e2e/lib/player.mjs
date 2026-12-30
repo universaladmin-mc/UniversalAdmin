@@ -233,11 +233,20 @@ export class Player {
 
   /** Dies, and waits for the respawn - or only for the death screen. */
   async die ({ respawn = true } = {}) {
-    // A nick makes the server respawn them in place, and mineflayer takes them for dead from then on.
-    this.bot.isAlive = true
-    const seen = Promise.all((respawn ? ['death', 'spawn'] : ['death']).map(event => new Promise(resolve => this.bot.once(event, resolve))))
-    await this.server.query(`kill ${this.name}`)
-    await seen
+    let [dead, back] = [false, false]
+    this.bot.once('death', () => {
+      dead = true
+      this.bot.once('spawn', () => { back = true })
+    })
+    // Whoever has just come into a world cannot be hurt until their game has loaded it.
+    await until(async () => {
+      // A nick makes the server respawn them in place, and mineflayer takes them for dead from then on.
+      this.bot.isAlive = true
+      await this.server.query(`kill ${this.name}`)
+      await until(() => dead, { timeout: 1_000 })
+      return true
+    }, { timeout: 20_000, message: `${this.name} to die` })
+    if (respawn) await until(() => back, { message: `${this.name} to respawn` })
   }
 
   /** Right-clicks a sign, which opens its editor, and enters a line. */

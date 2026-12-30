@@ -53,11 +53,7 @@ suite('nick after a death', { config: { 'chat.protection.enabled': false } }, ({
     const since = [guest, mod].map(player => [player, player.packets.now()])
 
     await star.die()
-    // Until their game has loaded the other world, nobody can die there.
-    const arrived = new Promise(resolve => star.bot.once('spawn', resolve))
     await server.query(`execute in minecraft:the_nether run tp ${REAL} 0 100 0`)
-    await arrived
-    await server.tick()
     await star.die()
     await server.tick()
     for (const [player, packets] of since) {
