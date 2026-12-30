@@ -51,6 +51,9 @@ suite('nick after a death', options, ({ server, scenario }) => {
     }
   }
 
+  /** The whole answer: the staff read the name in what the others are doing, too, and that may come in between. */
+  const done = (what, name, reason) => t(`moderation.result.${what}`, name, reason, ANY, ANY)
+
   /** The last `count` punishments, as their number and the name they are stored under. */
   const stored = count => server.readDatabase(database => database.prepare('SELECT id, target_last_known_name AS name FROM punishments ORDER BY id').all()).slice(-count)
 
@@ -93,8 +96,8 @@ suite('nick after a death', options, ({ server, scenario }) => {
     await other.sees('welcome', { since: told[1] })
     await lead.run(`/admin info ${NICK}`, t('commands.info.uuid', other.bot.player.uuid))
     await mod.run(`/heal ${NICK}`, NICK)
-    await lead.run(`/warn ${NICK} mind your tone`, OTHER)
-    await lead.run(`/kick ${NICK} out`, OTHER)
+    await lead.run(`/warn ${NICK} mind your tone`, done('warn', OTHER, 'mind your tone'))
+    await lead.run(`/kick ${NICK} out`, done('kick', OTHER, 'out'))
     await until(() => other.ended, { message: 'the kick' })
     assert.ok(star.online && !star.saw(/welcome|mind your tone/, told[0]), 'whoever had the nick before has nothing to do with it')
     assert.deepEqual(stored(2).map(({ name }) => name), [OTHER, OTHER])
@@ -133,17 +136,17 @@ suite('nick after a death', options, ({ server, scenario }) => {
     for (const name of [REAL, NICK]) assert.equal(await answer(guest, '/msg NAME hi', name), await answer(guest, '/msg NAME hi', 'Nobody_X'), name)
     await lead.run(`/admin info ${NICK}`, t('commands.info.header', REAL, ANY))
     await mod.run(`/admin info ${REAL}`, t('commands.info.header', REAL, ANY))
-    await mod.run(`/warn ${NICK} not like this`, NICK)
-    await mod.run(`/warn ${REAL} not like this`, REAL)
-    await lead.run(`/ban ${NICK} enough`, REAL)
+    await mod.run(`/warn ${NICK} not like this`, done('warn', NICK, 'not like this'))
+    await mod.run(`/warn ${REAL} not like this`, done('warn', REAL, 'not like this'))
+    await lead.run(`/ban ${NICK} enough`, done('ban', REAL, 'enough'))
     const punishments = stored(3)
     assert.deepEqual(punishments.map(({ name }) => name), [REAL, REAL, REAL])
 
     await lead.run(`/unnick ${REAL}`, t('nick.cleared-other', NICK, REAL))
     assert.equal(await answer(lead, '/history NAME', NICK), await answer(lead, '/history NAME', 'Nobody_X'))
     await mod.run(`/admin punishment ${punishments[2].id}`, REAL)
-    await lead.run(`/unban ${REAL}`, REAL)
-    await lead.run(`/warn ${REAL} one more`, REAL)
+    await lead.run(`/unban ${REAL}`, t('moderation.result.unban', REAL, ANY))
+    await lead.run(`/warn ${REAL} one more`, done('warn', REAL, 'one more'))
     assert.equal(stored(1)[0].name, REAL)
   })
 
@@ -173,9 +176,9 @@ suite('nick after a death', options, ({ server, scenario }) => {
     await mod.run(`/admin whitelist remove ${NICK}`, t('commands.whitelist.not-listed', NICK))
 
     const zinnia = await server.join(NICK)
-    await lead.run(`/warn ${REAL} old sins`, REAL)
+    await lead.run(`/warn ${REAL} old sins`, done('warn', REAL, 'old sins'))
     await mod.run(`/admin punishment ${stored(1)[0].id}`, REAL)
-    await mod.run(`/warn ${NICK} hello`, NICK)
+    await mod.run(`/warn ${NICK} hello`, done('warn', NICK, 'hello'))
     assert.deepEqual(stored(2).map(({ name }) => name), [REAL, NICK])
     const back = await server.join(REAL)
     await back.sees(t('nick.lost-name', NICK), { since: 0 })
