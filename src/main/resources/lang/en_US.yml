@@ -1156,8 +1156,8 @@ whitelist:
   action:
     temporary-not-permitted: "<red>You are not allowed to set an expiration on a whitelist entry."
     network-required: "<red>The network whitelist needs network mode (network.enabled in config.yml)."
-  enforcement:
     nick-of: "<red><white>{0}</white> is the nick of <white>{1}</white>, who is offline - add them by that name."
+  enforcement:
     expired: "<red>Your temporary whitelist access has expired."
     network: "<red>This network is whitelisted - you are not on the list."
   gui:
@@ -3585,6 +3585,7 @@ nick:
   set-own-skin: "<green>You are now shown as <white>{0}</white>, with your own skin."
   cleared: "<green>Your nick <white>{0}</white> has ended - you are shown as yourself again."
   cleared-other: "<green>The nick <white>{0}</white> of <white>{1}</white> has ended."
+  cleared-nick: "<green>The nick <white>{0}</white> has ended."
   not-nicked: "<yellow>You are not nicked."
   not-nicked-other: "<yellow><white>{0}</white> is not nicked."
   not-online: "<red><white>{0}</white> must be online on this server to get a nick."

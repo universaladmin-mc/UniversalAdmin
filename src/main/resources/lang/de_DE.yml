@@ -1153,8 +1153,8 @@ whitelist:
   action:
     temporary-not-permitted: "<red>Du darfst keine Ablaufzeit für einen Whitelist-Eintrag setzen."
     network-required: "<red>Die Netzwerk-Whitelist braucht den Netzwerkmodus (network.enabled in der config.yml)."
-  enforcement:
     nick-of: "<red><white>{0}</white> ist der Nick von <white>{1}</white>, der gerade offline ist - füge den Spieler unter diesem Namen hinzu."
+  enforcement:
     expired: "<red>Dein befristeter Whitelist-Zugang ist abgelaufen."
     network: "<red>Dieses Netzwerk hat eine Whitelist - du stehst nicht darauf."
   gui:
@@ -3582,6 +3582,7 @@ nick:
   set-own-skin: "<green>Du wirst jetzt als <white>{0}</white> angezeigt, mit deinem eigenen Skin."
   cleared: "<green>Dein Nick <white>{0}</white> ist beendet - du wirst wieder als du selbst angezeigt."
   cleared-other: "<green>Der Nick <white>{0}</white> von <white>{1}</white> ist beendet."
+  cleared-nick: "<green>Der Nick <white>{0}</white> ist beendet."
   not-nicked: "<yellow>Du bist nicht genickt."
   not-nicked-other: "<yellow><white>{0}</white> ist nicht genickt."
   not-online: "<red><white>{0}</white> muss auf diesem Server online sein, um einen Nick zu bekommen."
