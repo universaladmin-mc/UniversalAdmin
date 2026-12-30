@@ -58,10 +58,10 @@ public record Report(
                 null, null, null, world, x, y, z, server, now, now);
     }
 
-    /** For somebody who knows the player by another name than the recorded one. */
-    public Report calling(String name) {
-        return new Report(id, reporterId, reporterName, targetId, name, reason, status,
-                handlerId, handlerName, resolution, world, x, y, z, server, createdAt, updatedAt);
+    /** For somebody who knows the players by other names than the recorded ones, see {@link ReportNames#asKnown}. */
+    Report calling(String target, String reporter, String handler) {
+        return new Report(id, reporterId, reporter, targetId, target, reason, status,
+                handlerId, handler, resolution, world, x, y, z, server, createdAt, updatedAt);
     }
 
     public Report withId(long newId) {

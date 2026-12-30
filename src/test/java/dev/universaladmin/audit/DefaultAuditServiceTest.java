@@ -30,6 +30,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
 
 /**
  * Exercises {@link DefaultAuditService} against mocked {@link AuditEventRepository}/
@@ -151,7 +152,7 @@ class DefaultAuditServiceTest {
     void nickedPlayersAreRecordedUnderTheirRealName() {
         UUID admin = UUID.randomUUID();
         UUID target = UUID.randomUUID();
-        Nicks nicks = mock(Nicks.class);
+        Nicks nicks = mock(Nicks.class, Mockito.CALLS_REAL_METHODS);
         when(nicks.nick(admin)).thenReturn(Optional.of(new Nicks.Nick(admin, "Notch", "Admin", null, null)));
         when(nicks.nick(target)).thenReturn(Optional.empty());
         ServiceRegistry services = new ServiceRegistry();

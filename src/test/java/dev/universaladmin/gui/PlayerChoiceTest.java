@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.core.NickedPlayer;
 import dev.universaladmin.core.PlayerDirectory;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.ServiceRegistry;
@@ -46,6 +47,17 @@ class PlayerChoiceTest {
         try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
             assertEquals(Optional.of(notch), PlayerChoice.find(services, "notch").join());
             assertEquals(Optional.empty(), PlayerChoice.find(services, "").join());
+        }
+    }
+
+    @Test
+    void somebodyWhoLeftUnderANickIsStillFoundByIt() {
+        try (NickedPlayer server = new NickedPlayer()) {
+            server.left();
+
+            assertEquals(Optional.of(server.byNick()), PlayerChoice.find(server.services, NickedPlayer.NICK).join());
+            assertEquals(server.byNick(), PlayerChoice.called(server.aide, NickedPlayer.NICK, server.byNick()));
+            assertEquals(server.byRealName(), PlayerChoice.called(server.lead, NickedPlayer.NICK, server.byNick()));
         }
     }
 }

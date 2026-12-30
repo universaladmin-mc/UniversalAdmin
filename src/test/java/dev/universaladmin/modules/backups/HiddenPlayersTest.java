@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.core.NickedPlayer;
 import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkService;
 import java.time.Instant;
@@ -67,5 +68,22 @@ class HiddenPlayersTest {
 
         when(helper.hasPermission("universaladmin.bypass.vanish")).thenReturn(true);
         assertEquals(all, HiddenPlayers.from(helper, List.of(helper), network).without(all));
+    }
+
+    /** A backup made while a nicked player plays tells whoever looks at those of the real name that they are here. */
+    @Test
+    void askedForByTheRealNameANickedPlayerIsHiddenToo() {
+        try (NickedPlayer server = new NickedPlayer()) {
+            when(server.player.getLastLogin()).thenReturn(joined.toEpochMilli());
+            BackupSummary earlier = new BackupSummary(1, server.id, NickedPlayer.REAL, BackupCause.QUIT, joined.minusSeconds(60), before.place(),
+                    before.vitals(), before.counts(), null, null, 0, null, null, 0);
+            BackupSummary since = new BackupSummary(2, server.id, NickedPlayer.REAL, BackupCause.QUIT, joined.plusSeconds(60), before.place(),
+                    before.vitals(), before.counts(), null, null, 0, null, null, 0);
+            List<BackupSummary> both = List.of(since, earlier);
+
+            assertEquals(List.of(earlier), HiddenPlayers.from(server.aide, network, server.byRealName()).without(both));
+            assertEquals(both, HiddenPlayers.from(server.aide, network, server.byNick()).without(both));
+            assertEquals(both, HiddenPlayers.from(server.lead, network, server.byRealName()).without(both));
+        }
     }
 }

@@ -2,6 +2,7 @@ package dev.universaladmin.modules.whitelist;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import dev.universaladmin.core.NickedPlayer;
 import dev.universaladmin.core.PlayerRef;
 import java.util.List;
 import java.util.UUID;
@@ -28,6 +29,17 @@ class WhitelistPlayersTest {
     @Test
     void somebodyWhoWasNeverHereIsNotInTheList() {
         assertEquals(List.of(), names("NewFriend"));
+    }
+
+    /** Somebody nicked is in the list by both names, like two people: a gap, or "never here", would tell them apart. */
+    @Test
+    void aNickedPlayerIsFoundByEitherName() {
+        try (NickedPlayer server = new NickedPlayer()) {
+            assertEquals(List.of(server.byRealName(), server.byNick()), WhitelistPlayers.namesOf(server.player).toList());
+            assertEquals(List.of(new PlayerRef(server.aide.getUniqueId(), "Aide")), WhitelistPlayers.namesOf(server.aide).toList());
+            assertEquals(server.byRealName(), WhitelistPlayers.resolve(server.aide, NickedPlayer.REAL).join().orElseThrow());
+            assertEquals(server.byNick(), WhitelistPlayers.resolve(server.aide, NickedPlayer.NICK).join().orElseThrow());
+        }
     }
 
     private List<String> names(String typed) {

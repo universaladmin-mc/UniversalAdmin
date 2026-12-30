@@ -209,6 +209,10 @@ gives it back.
   official ones or switched off.
 - **More than three minutes** for one scenario have to be asked for:
   `scenario(title, run, { times: 3 })` is up to nine.
+- **What a player must not know**: `player.packets.holding('RealName')` searches
+  everything the server sent to that client, also what the game does not show,
+  such as hover texts, the commands behind buttons and the data of a skin
+  (`nick-leaks.test.mjs`).
 - **Names of their own**: players leave after each scenario, but what is in
   the database stays.
 - **The chat protection is on**, as on every new server: a sixth message

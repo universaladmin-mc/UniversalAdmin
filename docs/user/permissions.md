@@ -91,7 +91,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | **Nick** | | |
 | `universaladmin.nick.use` | op | Nick yourself |
 | `universaladmin.nick.others` | op | End other players' nicks |
-| `universaladmin.nick.see` | op | See the real name behind a nick (player list, profile, `/nick list`) |
+| `universaladmin.nick.see` | op | See the real name behind a nick (player list, profile, `/nick list`, answers and announcements) and find the player by it |
 | **Inventory backups** | | |
 | `universaladmin.backups.view` | op | See inventory backups and what is in them |
 | `universaladmin.backups.create` | op | Take a backup by hand |

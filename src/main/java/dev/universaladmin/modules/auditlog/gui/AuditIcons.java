@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
+import org.bukkit.entity.Player;
 
 /** What an entry looks like in the list: the head of the player it was done to, otherwise something for what it was about. */
 final class AuditIcons {
@@ -16,11 +17,11 @@ final class AuditIcons {
     private AuditIcons() {
     }
 
-    static GuiItem item(AuditEvent event, Component name, List<Component> lore) {
+    static GuiItem item(Player viewer, AuditEvent event, Component name, List<Component> lore) {
         ActionTarget target = event.target();
         UUID player = target == null ? null : target.playerId();
         return player != null
-                ? GuiItem.playerHead(new PlayerRef(player, target.displayName() == null ? "" : target.displayName()), name, lore)
+                ? GuiItem.playerHead(viewer, new PlayerRef(player, target.displayName() == null ? "" : target.displayName()), name, lore)
                 : GuiItem.of(material(event), name, lore);
     }
 

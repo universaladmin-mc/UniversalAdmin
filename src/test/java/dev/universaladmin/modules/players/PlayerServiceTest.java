@@ -7,8 +7,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import dev.universaladmin.core.NickedPlayer;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.scheduler.TaskScheduler;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -60,7 +62,8 @@ class PlayerServiceTest {
     };
 
     private final Map<UUID, PlayerProfile> store = new ConcurrentHashMap<>();
-    private final PlayerService service = new PlayerService(new InMemoryPlayerProfileRepository(store), IMMEDIATE, new PlayerSessionTracker());
+    private final PlayerSessionTracker sessions = new PlayerSessionTracker();
+    private final PlayerService service = new PlayerService(new InMemoryPlayerProfileRepository(store), IMMEDIATE, sessions);
 
     @Test
     void createsAProfileOnFirstSeen() {
@@ -111,6 +114,32 @@ class PlayerServiceTest {
 
             assertFalse(snapshot.online());
             assertEquals(joined, snapshot.lastSeen());
+        }
+    }
+
+    /** "Last seen a moment ago" would tell that they are here under another name. */
+    @Test
+    void askedForByTheRealNameANickedPlayerWasLastSeenBeforeTheyCame() {
+        Instant first = Instant.parse("2026-05-01T12:00:00Z");
+        Instant before = Instant.parse("2026-12-01T12:00:00Z");
+        Instant now = Instant.parse("2026-12-29T12:00:00Z");
+        UUID steve = UUID.randomUUID();
+        try (NickedPlayer server = new NickedPlayer()) {
+            sessions.recordBefore(server.id, new PlayerSessionTracker.Before(before, Duration.ofHours(3)));
+            PlayerProfile nicked = new PlayerProfile(server.id, NickedPlayer.REAL, first, now);
+            PlayerProfile left = new PlayerProfile(steve, "Steve", first, before.plusSeconds(60));
+            store.put(server.id, nicked);
+
+            PlayerSnapshot snapshot = service.snapshot(server.byRealName(), server.aide).join().orElseThrow();
+            assertFalse(snapshot.online());
+            assertEquals(NickedPlayer.REAL, snapshot.name());
+            assertEquals(before, snapshot.lastSeen());
+            assertEquals(Duration.ofHours(3), snapshot.totalPlaytime());
+
+            List<PlayerProfile> readable = service.readableBy(server.aide, List.of(nicked, left), PlayerSort.LAST_SEEN_DESC);
+            assertEquals(List.of("Steve", NickedPlayer.REAL), readable.stream().map(PlayerProfile::lastKnownName).toList());
+            assertEquals(before, readable.get(1).lastSeen());
+            assertEquals(List.of(nicked, left), service.readableBy(server.lead, List.of(nicked, left), PlayerSort.LAST_SEEN_DESC));
         }
     }
 

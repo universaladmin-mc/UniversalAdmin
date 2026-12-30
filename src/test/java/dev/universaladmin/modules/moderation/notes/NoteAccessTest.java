@@ -48,6 +48,7 @@ import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.junit.jupiter.api.BeforeEach;
@@ -153,14 +154,33 @@ class NoteAccessTest {
     /** "Helper joined and has one staff note" was told to the helper, too. */
     @Test
     void whoJoinsIsNotToldAboutTheirOwn() {
-        when(settings.get(ModerationSettings.NOTES_JOIN_ALERT)).thenReturn(true);
-        when(alerts.receivers(ModerationAlerts.NOTES)).thenReturn(List.of(helper, colleague));
+        when(helper.canSee(helper)).thenReturn(true);
+        when(colleague.canSee(helper)).thenReturn(true);
 
-        new NotesSupport.JoinAlertListener(ctx).onJoin(new PlayerJoinEvent(helper, Component.empty()));
+        helperJoins();
 
         verify(notifications).notifyPlayer(eq(colleague.getUniqueId()), any());
         verify(notifications, never()).notifyPlayer(eq(helper.getUniqueId()), any());
         verify(notifications, never()).notifyStaff(eq(ModerationAlerts.NOTES), any());
+    }
+
+    @Test
+    void whoComesBackVanishedIsNotAnnouncedToThoseWhoMayNotSeeThem() {
+        helperJoins();
+
+        verify(notifications, never()).notifyPlayer(any(), any());
+    }
+
+    private void helperJoins() {
+        when(settings.get(ModerationSettings.NOTES_JOIN_ALERT)).thenReturn(true);
+        when(alerts.receivers(ModerationAlerts.NOTES)).thenReturn(List.of(helper, colleague));
+        ConsoleCommandSender console = mock(ConsoleCommandSender.class);
+        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+            bukkit.when(Bukkit::getConsoleSender).thenReturn(console);
+            new NotesSupport.JoinAlertListener(ctx).onJoin(new PlayerJoinEvent(helper, Component.empty()));
+        }
+        verify(notes).countByTarget(helper.getUniqueId());
+        verify(alerts).receivers(ModerationAlerts.NOTES);
     }
 
     private String list(Player staff) {

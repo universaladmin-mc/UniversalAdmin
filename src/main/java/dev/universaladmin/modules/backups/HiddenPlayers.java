@@ -1,5 +1,7 @@
 package dev.universaladmin.modules.backups;
 
+import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.network.NetworkVisibility;
@@ -30,6 +32,20 @@ public final class HiddenPlayers {
         return from(viewer, Bukkit.getOnlinePlayers(), network);
     }
 
+    /** For the backups of {@code target}, who is hidden, too, if the viewer asked for a nicked player by the real name. */
+    public static HiddenPlayers from(Player viewer, NetworkService network, PlayerRef target) {
+        HiddenPlayers hidden = from(viewer, network);
+        if (PlayerNames.isBehindNick(viewer, target)) {
+            Player here = Bukkit.getPlayer(target.id());
+            Instant since = here != null ? Instant.ofEpochMilli(here.getLastLogin())
+                    : network.player(target.id()).map(NetworkPlayer::since).orElse(null);
+            if (since != null) {
+                hidden.since.put(target.id(), since);
+            }
+        }
+        return hidden;
+    }
+
     static HiddenPlayers from(Player viewer, Collection<? extends Player> online, NetworkService network) {
         Map<UUID, Instant> since = new HashMap<>();
         if (network.enabled()) {
@@ -48,12 +64,15 @@ public final class HiddenPlayers {
         return new HiddenPlayers(since);
     }
 
-    static boolean hidden(Player viewer, UUID playerId, NetworkService network) {
-        Player here = Bukkit.getPlayer(playerId);
+    static boolean hidden(Player viewer, PlayerRef target, NetworkService network) {
+        if (PlayerNames.isBehindNick(viewer, target)) {
+            return true;
+        }
+        Player here = Bukkit.getPlayer(target.id());
         if (here != null) {
             return hidden(viewer, here);
         }
-        return network.enabled() && network.player(playerId).filter(player -> !NetworkVisibility.canSee(viewer, network, player)).isPresent();
+        return network.enabled() && network.player(target.id()).filter(player -> !NetworkVisibility.canSee(viewer, network, player)).isPresent();
     }
 
     private static boolean hidden(Player viewer, Player player) {

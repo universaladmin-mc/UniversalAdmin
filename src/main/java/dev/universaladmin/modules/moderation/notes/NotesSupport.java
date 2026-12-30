@@ -193,10 +193,12 @@ public final class NotesSupport {
             ctx.notes().countByTarget(player.getUniqueId()).thenAccept(count -> {
                 if (count > 0) {
                     String name = PlayerNames.real(player);
-                    Notification alert = Notification.localized(() -> ctx.messages().get(MessageKey.of("moderation.notes.join-alert"), name, count));
+                    Notification alert = Notification.personal(reader -> ctx.messages().get(MessageKey.of("moderation.notes.join-alert"),
+                            PlayerNames.shownTo(reader, player.getUniqueId(), name), count));
+                    // Somebody who comes back vanished comes back unnoticed.
                     ctx.scheduler().runOnMainThread(() -> ctx.alerts().receivers(ModerationAlerts.NOTES).stream()
-                            .map(Player::getUniqueId).filter(staff -> !ctx.access().isRefused(player.getUniqueId(), staff))
-                            .forEach(staff -> ctx.notifications().notifyPlayer(staff, alert)));
+                            .filter(staff -> staff.canSee(player) && !ctx.access().isRefused(player.getUniqueId(), staff.getUniqueId()))
+                            .forEach(staff -> ctx.notifications().notifyPlayer(staff.getUniqueId(), alert)));
                 }
             });
         }

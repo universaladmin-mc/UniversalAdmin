@@ -45,12 +45,18 @@ public final class RecentlySeenPlayersListPage extends AbstractListGuiPage<Playe
     @Override
     protected CompletableFuture<List<PlayerProfile>> loadItems(Player viewer) {
         int limit = ctx.settings().get(PlayersSettings.GUI_MAX_RESULTS);
-        return ctx.playerService().search(new PlayerSearchQuery(null, PlayerSort.LAST_SEEN_DESC, limit));
+        return ctx.playerService().search(new PlayerSearchQuery(null, PlayerSort.LAST_SEEN_DESC, limit)).thenCompose(profiles ->
+                ctx.scheduler().supplyOnMainThread(() -> ctx.playerService().readableBy(viewer, profiles, PlayerSort.LAST_SEEN_DESC)));
     }
 
     @Override
     protected GuiItem render(PlayerProfile profile) {
-        return PlayerGuiItems.offlineProfileItem(ctx.messages(), profile);
+        throw new UnsupportedOperationException("Not everybody may know who is online");
+    }
+
+    @Override
+    protected GuiItem render(PlayerProfile profile, Player viewer) {
+        return PlayerGuiItems.offlineProfileItem(ctx.messages(), viewer, profile);
     }
 
     @Override

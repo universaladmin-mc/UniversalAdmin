@@ -60,12 +60,12 @@ public final class AuditLogFilterPage extends AbstractGuiPage {
 
         PlayerChoice players = new PlayerChoice(framework, messages, ctx.scheduler(), ctx.services());
 
-        List<GuiButton> who = players.buttons(filter.who(), "audit.gui.filter.who", this::open, (click, player) -> show(click, filter.by(player)));
+        List<GuiButton> who = players.buttons(viewer, filter.who(), "audit.gui.filter.who", this::open, (click, player) -> show(click, filter.by(player)));
         who.add(2, GuiButton.of(GuiItem.playerHead(viewer, text("audit.gui.filter.myself"), List.of()),
                 click -> show(click, filter.by(new PlayerRef(viewer.getUniqueId(), viewer.getName())))));
         GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("audit.gui.filter.row.who"), who);
         GuiRows.place(view, viewer, 1, 0, GuiGlass.LIGHT_BLUE, text("audit.gui.filter.row.whom"),
-                players.buttons(filter.whom(), "audit.gui.filter.whom", this::open, (click, player) -> show(click, filter.about(player))));
+                players.buttons(viewer, filter.whom(), "audit.gui.filter.whom", this::open, (click, player) -> show(click, filter.about(player))));
 
         GuiRows.place(view, viewer, 2, 0, GuiGlass.PURPLE, text("audit.gui.filter.row.what"), List.of(
                 GuiButton.of(GuiItem.of(filter.module() == null ? Material.CHEST : AuditIcons.module(filter.module()),

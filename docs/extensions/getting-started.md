@@ -244,6 +244,8 @@ public final class TicketsModule implements Module {
 - Alerts (2.5): `ModuleContext#registerAlert` gives something you tell staff
   a switch in `/admin alerts` ([example](#9-example-an-alert-with-a-switch)).
   `notifyStaff` with a permission works as before and has no switch.
+- Names of players with a nick (2.6): not everybody may read the real name, see
+  [below](#10-example-the-right-name-for-every-reader).
 - `UniversalAdminProvider.supports("2.1")` - ask before relying on API added
   in a later version. From 2.0 on the API has the version of UniversalAdmin.
   Do not compare the constant `API_VERSION` yourself: the compiler copies it
@@ -385,6 +387,64 @@ who has it.
 An extension that also runs on versions before 2.5 asks
 `UniversalAdminProvider.supports("2.5")` first, and keeps everything that
 mentions `AlertKind` in a class of its own.
+
+## 10. Example: the right name for every reader
+
+A player can have a [nick](../user/modules/nick.md), and staff without
+`universaladmin.nick.see` must not learn who it is. Store the real name
+(`PlayerNames.real(id, name)`), and ask for the name to show when somebody reads
+it (since 2.6):
+
+```java
+// An answer, a line in a list, the lore of an item
+String name = PlayerNames.shownTo(reader, ticket.playerId(), ticket.playerName());
+
+// The result of an action: the name the staff member asked for
+return ActionResult.success(ticket, MessageKey.of("tickets.opened"),
+        context.nameFor(ticket.playerId(), ticket.playerName()));
+
+// An alert that is not the same for everybody
+platform.notifications().notifyStaff(NEW_TICKET, Notification.personal(reader ->
+        messages.get(MessageKey.of("tickets.alert.new.text"),
+                PlayerNames.shownTo(reader, ticket.playerId(), ticket.playerName()))));
+```
+
+- An online player from a command: `invocation.onlinePlayer(0)` or
+  `Arguments.onlinePlayer(sender, name)`. Both find a player by the nick, and by
+  the real name only for those who may know it. `Bukkit.getPlayer(name)` does not
+  make that difference.
+- An action that needs the player to be online: treat
+  `context.hides(playerId)` like somebody who is not there.
+- A head in a menu: `GuiItem.playerHead(viewer, player, name, lore)`. The head of
+  an online player contains the name of the profile.
+- A search through many records: `PlayerNames.nicksTo(reader)` has the players it
+  must find by the nick and not by the name you stored.
+
+**Is the player online?** On the profile, a `PlayerMenuEntry` gets the player as a
+`PlayerRef`, by the name the page was opened with. That page can be about somebody
+who is offline *for this viewer*: a vanished player, or a nicked one who was looked
+up by the real name. `Bukkit.getPlayer(target.id())` finds both of them, and a button
+or an icon that then shows their health, their world or "online" gives them away.
+Ask `Whereabouts` instead, for the button, for `detailedIcon` and again for the click:
+
+```java
+@Override
+public GuiItem icon(Player viewer, PlayerRef target) {
+    return Whereabouts.here(viewer, target)
+            .map(online -> GuiItem.of(Material.MAP, text("tickets.region", regionOf(online))))
+            .orElseGet(() -> GuiItem.of(Material.MAP, text("tickets.region-offline")));
+}
+```
+
+- `Whereabouts.here(viewer, player)`: the online player on this server, or empty if
+  they are not there for `viewer`.
+- `Whereabouts.elsewhere(viewer, network, player)` and `inNetwork(...)`: the same for
+  the other servers of the network, and for all of them.
+- `Whereabouts.seen(viewer, players)`: how many of them there are for `viewer`. A
+  number that is higher than the list says that somebody is hidden.
+- `PlayerNames.isBehindNick(viewer, player)`: whether the only reason is the nick.
+- `requiresOnline()` is asked with the same rule: the button is not shown for
+  somebody who is offline for the viewer.
 
 ## Reference
 

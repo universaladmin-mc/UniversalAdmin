@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.players;
 
 import dev.universaladmin.core.PlayerNames;
+import java.time.Instant;
 import java.util.Collection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -26,8 +27,13 @@ public final class PlayerActivityListener implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        sessionTracker.recordLogin(event.getPlayer().getUniqueId());
-        playerService.getOrCreateProfile(event.getPlayer().getUniqueId(), PlayerNames.real(event.getPlayer()));
+        Player player = event.getPlayer();
+        sessionTracker.recordLogin(player.getUniqueId());
+        // The server's own answers, from its file about the player: the database is about to say "now".
+        long seen = player.getLastPlayed();
+        sessionTracker.recordBefore(player.getUniqueId(), new PlayerSessionTracker.Before(
+                seen > 0 ? Instant.ofEpochMilli(seen) : null, PlayerService.playtime(player)));
+        playerService.getOrCreateProfile(player.getUniqueId(), PlayerNames.real(player));
     }
 
     @EventHandler

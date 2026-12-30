@@ -179,7 +179,7 @@ of it except looking. Tasks are created in the menu. Details: [Schedule](modules
 | `/admin server cancel` | - | `server.shutdown` / `server.restart` | Cancel a pending shutdown/restart |
 | `/admin maintenance on [kick] [reason]` | `/maintenance` | `server.maintenance` | Maintenance mode - `kick` also kicks everyone without bypass |
 | `/admin maintenance off\|status\|list` | `/maintenance` | `server.maintenance` | `status` also shows the network's |
-| `/admin maintenance allow\|deny <player>` | `/maintenance` | `server.maintenance` | Maintenance allow-list |
+| `/admin maintenance allow\|deny <player>` | `/maintenance` | `server.maintenance` | Maintenance allow-list - by name or [nick](modules/nick.md) |
 | `/admin maintenance network on\|off\|status\|list\|allow\|deny ...` | `/maintenance` | `server.maintenance` + `server.maintenance.network` | The whole network's maintenance (network mode) - see [network.md](network.md#maintenance) |
 
 ## Worlds

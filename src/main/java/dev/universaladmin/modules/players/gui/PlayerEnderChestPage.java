@@ -2,6 +2,7 @@ package dev.universaladmin.modules.players.gui;
 
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionTarget;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
@@ -15,11 +16,11 @@ import dev.universaladmin.modules.players.PlayerPermissions;
 import dev.universaladmin.modules.players.action.PlayerActionIds;
 import dev.universaladmin.modules.players.inventory.LiveInventoryKind;
 import dev.universaladmin.modules.players.inventory.LiveInventorySlot;
+import dev.universaladmin.player.Whereabouts;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -42,6 +43,11 @@ public final class PlayerEnderChestPage extends AbstractGuiPage {
         this.targetName = targetName;
     }
 
+    /** The player by the name this page was opened with. */
+    private PlayerRef asked() {
+        return new PlayerRef(targetId, targetName);
+    }
+
     @Override
     protected boolean refreshable() {
         return false;
@@ -62,7 +68,7 @@ public final class PlayerEnderChestPage extends AbstractGuiPage {
     protected void renderContent(GuiRenderContext context) {
         GuiView view = context.view();
         Player viewer = context.viewer();
-        Player target = Bukkit.getPlayer(targetId);
+        Player target = Whereabouts.here(viewer, asked()).orElse(null);
         if (target == null) {
             view.place(GuiLayout.contentSlot(GuiLayout.contentSize() / 2), GuiItem.of(framework.icons().empty(), text("players.action.offline")));
             return;

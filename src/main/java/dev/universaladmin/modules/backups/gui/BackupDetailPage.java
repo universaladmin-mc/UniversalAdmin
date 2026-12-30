@@ -97,11 +97,11 @@ final class BackupDetailPage extends AbstractGuiPage {
 
     @Override
     protected GuiItem header(Player viewer) {
-        return header(backup);
+        return header(viewer, backup);
     }
 
-    private GuiItem header(BackupSummary summary) {
-        List<Component> lore = new ArrayList<>(ctx.texts().describe(summary));
+    private GuiItem header(Player viewer, BackupSummary summary) {
+        List<Component> lore = new ArrayList<>(ctx.texts().describe(viewer, summary));
         lore.add(text("backups.gui.field.condition", String.valueOf(Math.round(summary.vitals().health())), String.valueOf(summary.vitals().food())));
         return GuiItem.of(BackupTexts.icon(summary.cause()),
                 text("backups.gui.list.entry-of", String.valueOf(summary.id()), summary.playerName()).append(ctx.texts().cause(summary.cause())), lore);
@@ -124,7 +124,9 @@ final class BackupDetailPage extends AbstractGuiPage {
                                 error != null ? text("gui.error") : text("backups.action.not-found", String.valueOf(backup.id()))));
                         return;
                     }
-                    draw(view, viewer, shown.backup().get().calling(backup.playerName()), shown.waiting().orElse(null), shown.handouts());
+                    // Everybody called as on the page this one was opened from.
+                    draw(view, viewer, shown.backup().get().calling(backup.playerName()),
+                            shown.waiting().map(order -> order.calling(backup.playerName())).orElse(null), shown.handouts());
                 }));
     }
 
@@ -141,7 +143,7 @@ final class BackupDetailPage extends AbstractGuiPage {
 
     private void draw(GuiView view, Player viewer, BackupService.Loaded loaded, RestoreOrder waiting, List<Handout> handouts) {
         BackupSummary summary = loaded.summary();
-        view.place(GuiLayout.HEADER_SLOT, header(summary));
+        view.place(GuiLayout.HEADER_SLOT, header(viewer, summary));
         BackupContents.Part part = enderChest ? loaded.contents().enderChest() : loaded.contents().inventory();
         Items items = new Items(summary, part, handouts.stream().filter(handout -> handout.enderChest() == enderChest)
                 .collect(Collectors.toMap(Handout::slot, Function.identity())));

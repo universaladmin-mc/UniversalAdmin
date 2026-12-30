@@ -204,6 +204,11 @@ A player this server has never seen, but the database knows - from another
 server of the network, or from imported punishments - has a profile as well,
 with name, first join and last seen from the database.
 
+A player you may not know to be online looks the same: a
+[vanished](staff-tools.md#vanish) one, or one with a [nick](nick.md) whom you look
+up by the real name without `universaladmin.nick.see`. Last Seen and Total
+Playtime are then those from before they joined.
+
 Not available offline: World, Coordinates, Gamemode, Health, Food,
 Saturation, XP, Level, Ping, Locale, Active Effects, IP address, Inventory,
 Ender Chest. The profile page leaves these fields out for an offline player

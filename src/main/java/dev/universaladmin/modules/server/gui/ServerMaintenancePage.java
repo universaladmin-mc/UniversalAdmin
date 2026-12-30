@@ -24,6 +24,7 @@ import dev.universaladmin.modules.server.ServerPermissions;
 import dev.universaladmin.modules.server.action.AllowedPlayersInput;
 import dev.universaladmin.modules.server.action.EnableMaintenanceInput;
 import dev.universaladmin.modules.server.action.ServerActionIds;
+import dev.universaladmin.modules.server.action.SetMaintenanceAllowedPlayersAction;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -154,7 +155,8 @@ public final class ServerMaintenancePage extends AbstractGuiPage {
         GuiTextInput.request(viewer, text(key(scope, "allowed-players")), text("server.gui.prompt.allowed-players"), initial,
                 text("gui.save"), text("gui.cancel"),
                 submitted -> ServerGuiActions.runAction(ctx, viewer, action,
-                        AllowedPlayersInput.typed(state.allowedPlayers(), submitted), () -> this.open(viewer)),
+                        AllowedPlayersInput.typed(state.allowedPlayers(), submitted, SetMaintenanceAllowedPlayersAction::account),
+                        () -> this.open(viewer)),
                 () -> this.open(viewer));
     }
 }

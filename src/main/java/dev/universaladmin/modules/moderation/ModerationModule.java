@@ -759,7 +759,7 @@ public final class ModerationModule implements Module {
         context.registerAction(ActionDefinition.builder(new NoteActions.Add(notes, access))
                 .permission(ModerationPermissions.NOTES)
                 .module(module)
-                .target(input -> Optional.of(ActionTarget.player(input.targetId(), input.targetName())))
+                .target(input -> Optional.of(ActionTarget.player(input.targetId(), PlayerNames.real(input.targetId(), input.targetName()))))
                 .validator((ctx, input) -> {
                     String text = input.text() == null ? "" : input.text().trim();
                     if (text.isEmpty()) {
@@ -770,8 +770,9 @@ public final class ModerationModule implements Module {
                                     MessageKey.of("moderation.notes.too-long"), NoteActions.MAX_LENGTH))
                             : Optional.empty();
                 })
-                .auditArgs(input -> List.of(input.targetName(), input.text()))
-                .auditSummary(input -> "Added a note about " + input.targetName() + ": " + input.text())
+                .auditArgs(input -> List.of(PlayerNames.real(input.targetId(), input.targetName()), input.text()))
+                .auditSummary(input -> "Added a note about " + PlayerNames.real(input.targetId(), input.targetName())
+                        + ": " + input.text())
                 .build());
         context.registerAction(ActionDefinition.builder(new NoteActions.Remove(notes, platform.actionExecutor(), access))
                 .permission(ModerationPermissions.NOTES)

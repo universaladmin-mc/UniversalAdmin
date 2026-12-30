@@ -147,7 +147,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         own.put(ProfilePlaces.BRING, actions.bring());
         own.put(ProfilePlaces.HEAL, actions.heal());
         own.put(ProfilePlaces.FEED, actions.feed());
-        own.put(ProfilePlaces.FLY, actions.fly(Bukkit.getPlayer(targetId)));
+        own.put(ProfilePlaces.FLY, actions.fly(Whereabouts.here(viewer, new PlayerRef(targetId, targetName)).orElse(null)));
         own.put(ProfilePlaces.ACTIONS, GuiButton.of(described(Material.COMMAND_BLOCK, "players.gui.profile.actions"),
                 click -> click.open(new PlayerActionsPage(ctx, targetId, targetName))));
         own.forEach((slot, button) -> view.place(slot, snapshot.online() ? button : button.unavailable(missing), viewer));
@@ -231,7 +231,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
     private void placeAddress(GuiView view, Player viewer, boolean online) {
         GuiButton button = new GuiButton(GuiItem.of(Material.TRIPWIRE_HOOK, text("players.gui.profile.ip"), List.of(text("players.gui.profile.ip-hint"))),
                 PlayerPermissions.IP, click -> GuiActions.<PlayerTargetInput, String>run(ctx.actionExecutor(), ctx.scheduler(), messages,
-                        click.viewer(), GetPlayerIpAddressAction.ID, new PlayerTargetInput(targetId), address -> showAddress(view, click.viewer(), address)));
+                        click.viewer(), target, GetPlayerIpAddressAction.ID, new PlayerTargetInput(targetId), address -> showAddress(view, click.viewer(), address)));
         view.place(ProfilePlaces.IP_ADDRESS, online ? button : button.unavailable(text("players.gui.unavailable.not-here")), viewer);
     }
 

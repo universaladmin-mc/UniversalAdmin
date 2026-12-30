@@ -48,7 +48,7 @@ public final class TeleportPlayerAction implements Action<TeleportInput, Void> {
 
     private void resolveAndTeleport(ActionContext context, TeleportInput input, CompletableFuture<ActionResult<Void>> future) {
         Player target = Bukkit.getPlayer(input.targetId());
-        if (target == null) {
+        if (target == null || context.hides(input.targetId())) {
             future.complete(offline());
             return;
         }

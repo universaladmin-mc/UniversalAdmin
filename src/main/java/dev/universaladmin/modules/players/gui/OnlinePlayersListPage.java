@@ -143,7 +143,7 @@ public final class OnlinePlayersListPage extends AbstractGuiPage {
             String realName = PlayerNames.revealedTo(viewer, target.id()).orElse(null);
             GuiItem item = target.local() != null
                     ? PlayerGuiItems.onlinePlayerItem(messages, target.local(), target.server(), realName)
-                    : PlayerGuiItems.networkPlayerItem(messages, target.id(), target.name(), target.server(), realName);
+                    : PlayerGuiItems.networkPlayerItem(messages, viewer, target.id(), target.name(), target.server(), realName);
             view.place(GuiLayout.contentSlot(i),
                     GuiButton.of(item, clickCtx -> clickCtx.open(new PlayerProfilePage(ctx, target.id(), target.name()))),
                     viewer);

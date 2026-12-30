@@ -1,6 +1,5 @@
 package dev.universaladmin.modules.reports.gui;
 
-import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.GuiButton;
@@ -13,6 +12,7 @@ import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.GuiSession;
 import dev.universaladmin.modules.reports.Report;
 import dev.universaladmin.modules.reports.ReportFilter;
+import dev.universaladmin.modules.reports.ReportNames;
 import dev.universaladmin.modules.reports.ReportStatus;
 import dev.universaladmin.modules.reports.ReportsPermissions;
 import java.util.ArrayList;
@@ -109,9 +109,13 @@ public final class ReportListPage extends AbstractListGuiPage<Report> {
 
     @Override
     protected CompletableFuture<List<Report>> loadItems(Player viewer) {
+        return found(viewer).thenCompose(reports -> ctx.scheduler().supplyOnMainThread(() ->
+                reports.stream().map(report -> ReportNames.asKnown(report, viewer, target)).toList()));
+    }
+
+    private CompletableFuture<List<Report>> found(Player viewer) {
         if (target != null) {
-            return ctx.reports().about(target.id(), LIMIT).thenCompose(reports -> ctx.scheduler().supplyOnMainThread(() ->
-                    reports.stream().map(report -> report.calling(PlayerNames.inRecordOf(viewer, target, report.targetName()))).toList()));
+            return ctx.reports().about(target.id(), LIMIT);
         }
         ReportFilter filter = filter(ctx.framework().sessions().sessionFor(viewer.getUniqueId()));
         return filter == ReportFilter.ALL ? ctx.reports().recent(LIMIT)

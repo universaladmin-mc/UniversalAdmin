@@ -8,6 +8,7 @@ import dev.universaladmin.localization.Dates;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.reports.Report;
 import dev.universaladmin.modules.reports.ReportCommentRepository;
+import dev.universaladmin.modules.reports.ReportNames;
 import dev.universaladmin.modules.reports.ReportService;
 import dev.universaladmin.modules.reports.ReportsPermissions;
 import dev.universaladmin.modules.reports.action.CreateReportAction;
@@ -129,8 +130,9 @@ public final class ReportCommands {
                     return;
                 }
                 invocation.line(all ? "commands.reports.header-all" : "commands.reports.header-open", list.size());
-                list.forEach(report -> invocation.line("commands.reports.entry", String.valueOf(report.id()), report.targetName(),
-                        report.reporterName(), report.reason(), status(invocation, report)));
+                list.stream().map(report -> ReportNames.asKnown(report, invocation.sender(), null)).forEach(report ->
+                        invocation.line("commands.reports.entry", String.valueOf(report.id()), report.targetName(),
+                                report.reporterName(), report.reason(), status(invocation, report)));
             });
         }
 
@@ -140,7 +142,7 @@ public final class ReportCommands {
                     invocation.reply("reports.action.not-found", String.valueOf(id));
                     return;
                 }
-                Report report = found.get();
+                Report report = ReportNames.asKnown(found.get(), invocation.sender(), null);
                 invocation.line("commands.reports.detail", String.valueOf(report.id()), report.targetName(), report.reporterName(),
                         report.reason(), status(invocation, report),
                         report.handlerName() == null ? "-" : report.handlerName());

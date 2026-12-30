@@ -4,6 +4,7 @@ import mineflayer from 'mineflayer'
 import nbt from 'prismarine-nbt'
 import { clickIn, plainText } from './component.mjs'
 import { Form, Menu, sendClickAction, windowClick } from './menu.mjs'
+import { Packets } from './packets.mjs'
 import { appearsIn, t } from './texts.mjs'
 import { sleep, until } from './wait.mjs'
 
@@ -44,6 +45,8 @@ export class Player {
       this.messages.push({ position, text: shown.toString(), component: shown.json })
     })
     const client = bot._client
+    /** Everything the server sent, also what the game does not show. */
+    this.packets = new Packets(client)
     this.menu.listen(client)
     client.on('action_bar', packet => this.messages.push({ position: 'actionbar', text: plainText(packet.text) }))
     client.on('set_title_text', packet => this.messages.push({ position: 'title', text: plainText(packet.text) }))

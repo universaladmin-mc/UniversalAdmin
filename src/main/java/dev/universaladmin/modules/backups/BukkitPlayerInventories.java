@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.backups;
 
 import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.status.PlayerStatus;
@@ -52,9 +53,9 @@ public final class BukkitPlayerInventories implements PlayerInventories {
     }
 
     @Override
-    public boolean hidden(UUID playerId, UUID viewerId) {
+    public boolean hidden(PlayerRef player, UUID viewerId) {
         Player viewer = viewerId == null ? null : Bukkit.getPlayer(viewerId);
-        return viewer != null && HiddenPlayers.hidden(viewer, playerId, network);
+        return viewer != null && HiddenPlayers.hidden(viewer, player, network);
     }
 
     /** {@code false} while they hold the tools of staff mode - also after a crash, until their own things are back. */

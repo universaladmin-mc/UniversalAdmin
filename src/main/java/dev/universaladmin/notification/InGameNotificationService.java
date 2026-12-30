@@ -7,6 +7,7 @@ import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.permission.PermissionNode;
 import java.time.Duration;
 import java.util.UUID;
+import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
@@ -79,10 +80,9 @@ public final class InGameNotificationService implements NotificationService {
         }
     }
 
-    /** A {@link Notification#localized} one built again in {@code player}'s language. */
+    /** A {@link Notification#localized} or {@link Notification#personal} one built again for {@code player}, in their language. */
     private Component render(Notification notification, Player player) {
-        String text = notification.localized() == null ? notification.message()
-                : LocaleScope.call(messages.localeOf(player), notification.localized());
-        return ComponentMessages.render(text);
+        Supplier<String> built = notification.personal() == null ? notification.localized() : () -> notification.personal().apply(player);
+        return ComponentMessages.render(built == null ? notification.message() : LocaleScope.call(messages.localeOf(player), built));
     }
 }

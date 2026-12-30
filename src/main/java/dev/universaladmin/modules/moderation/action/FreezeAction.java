@@ -55,7 +55,7 @@ public final class FreezeAction implements Action<FreezeInput, Punishment> {
                             return;
                         }
                         scheduler.runOnMainThread(() -> enforcer.enforce(punishment));
-                        future.complete(ModerationResults.issued(punishment));
+                        future.complete(ModerationResults.issued(context, punishment));
                     });
         });
         return future;

@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -112,9 +113,7 @@ public final class PunishmentListPage extends AbstractGuiPage {
         }
         placeholder(view, GuiItem.of(framework.icons().loading(), text("gui.loading")));
 
-        PunishmentQuery query = filter.query(GuiLayout.contentSize(), page * GuiLayout.contentSize())
-                .findingAddresses(seesAddresses(viewer));
-        ctx.punishmentService().history(query).thenCombine(ctx.punishmentService().count(query), Loaded::new)
+        load(viewer)
                 .whenComplete((loaded, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!view.isOpenFor(viewer)) {
                         return;
@@ -132,6 +131,19 @@ public final class PunishmentListPage extends AbstractGuiPage {
     }
 
     private record Loaded(List<Punishment> items, int total) {
+
+        private static final Loaded NOTHING = new Loaded(List.of(), 0);
+    }
+
+    private CompletableFuture<Loaded> load(Player viewer) {
+        if (filter.staff() != null && PlayerNames.isNickTo(viewer, filter.staff())) {
+            // Who punishes does so under the real name: a list by the nick would say whose it is.
+            return CompletableFuture.completedFuture(Loaded.NOTHING);
+        }
+        PunishmentQuery query = filter.query(GuiLayout.contentSize(), page * GuiLayout.contentSize())
+                .findingAddresses(seesAddresses(viewer))
+                .knowing(PlayerNames.nicksTo(viewer));
+        return ctx.punishmentService().history(query).thenCombine(ctx.punishmentService().count(query), Loaded::new);
     }
 
     private void show(GuiView view, Player viewer, Loaded loaded) {
@@ -142,17 +154,11 @@ public final class PunishmentListPage extends AbstractGuiPage {
                     : nothingHere(text("moderation.gui.list.empty-filtered"), text("moderation.gui.list.empty-filtered-hint")));
         }
         for (int i = 0; i < loaded.items().size(); i++) {
-            Punishment punishment = asKnown(viewer, loaded.items().get(i));
+            Punishment punishment = ModerationFormat.asKnown(loaded.items().get(i), viewer, filter.player());
             GuiItem item = entry(punishment, seesAddresses(viewer));
             view.place(GuiLayout.contentSlot(i), GuiButton.of(item, click -> click.open(new PunishmentDetailPage(ctx, punishment))), viewer);
         }
         placePaging(view, viewer, loaded.total());
-    }
-
-    private Punishment asKnown(Player viewer, Punishment punishment) {
-        PlayerRef player = filter.player();
-        return player == null ? punishment
-                : punishment.calling(PlayerNames.inRecordOf(viewer, player, punishment.targetLastKnownName()));
     }
 
     private static boolean seesAddresses(Player viewer) {

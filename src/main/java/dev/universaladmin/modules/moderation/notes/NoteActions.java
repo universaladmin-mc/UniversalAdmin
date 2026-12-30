@@ -55,7 +55,7 @@ public final class NoteActions {
             PlayerNote note = new PlayerNote(0, input.targetId(), PlayerNames.real(input.targetId(), input.targetName()), context.actor().playerId(),
                     context.actor().displayName(), input.text().trim(), Instant.now());
             return notes.save(note).thenApply(saved -> ActionResult.success(saved, MessageKey.of("moderation.notes.added"),
-                    saved.targetName(), Long.toString(saved.id())));
+                    context.nameFor(saved.targetId(), saved.targetName()), Long.toString(saved.id())));
         }
     }
 
@@ -94,7 +94,7 @@ public final class NoteActions {
                     return CompletableFuture.completedFuture(objection.get());
                 }
                 return notes.deleteById(id).thenApply(ignored -> ActionResult.success(note, MessageKey.of("moderation.notes.removed"),
-                        Long.toString(note.id()), note.targetName()));
+                        Long.toString(note.id()), context.nameFor(note.targetId(), note.targetName())));
             });
         }
 

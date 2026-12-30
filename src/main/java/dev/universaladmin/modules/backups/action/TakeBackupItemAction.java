@@ -3,8 +3,9 @@ package dev.universaladmin.modules.backups.action;
 import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
-import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
+import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.backups.BackupContents;
@@ -78,7 +79,8 @@ public final class TakeBackupItemAction implements Action<TakeBackupItemAction.I
             // A restore that waits gives this item, too - and replaces the inventory it would land in.
             return restores.waitingFor(input.playerId()).thenCompose(waiting -> waiting.isPresent()
                     ? done(BackupFailures.alreadyWaiting(waiting.get(), input.playerName()))
-                    : scheduler.supplyOnMainThread(() -> players.state(input.playerId(), context.actor().playerId()))
+                    : scheduler.supplyOnMainThread(() -> players.state(
+                                    new PlayerRef(input.playerId(), input.playerName()), context.actor().playerId()))
                             .thenCompose(state -> state == PlayerInventories.State.READY
                                     ? give(context, input, backup, item)
                                     : done(BackupFailures.notReady(state, input.playerName(), backups))));

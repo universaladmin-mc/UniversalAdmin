@@ -73,13 +73,18 @@ final class RestoreDialog {
         question.open(viewer, ctx.framework(), ctx.messages(), confirmed -> restore(confirmed.viewer(), scope, onThisServer));
     }
 
+    /** By the name the page shows. */
+    private PlayerRef player() {
+        return new PlayerRef(backup.summary().playerId(), backup.summary().playerName());
+    }
+
     /** At once, at the next join, or on the server it belongs to. */
     private Component when(Player viewer, boolean onThisServer) {
         BackupSummary summary = backup.summary();
         if (!onThisServer && !ctx.restores().here(summary.place().server())) {
             return ctx.texts().text("backups.gui.restore.when-server", summary.place().server());
         }
-        return ctx.texts().text(Whereabouts.here(viewer, new PlayerRef(summary.playerId(), summary.playerName())).isPresent()
+        return ctx.texts().text(Whereabouts.here(viewer, player()).isPresent()
                 ? "backups.gui.restore.when-now" : "backups.gui.restore.when-join");
     }
 
@@ -89,7 +94,7 @@ final class RestoreDialog {
         if (place.world() == null || !ctx.restores().here(place.server())) {
             return Optional.empty();
         }
-        return Whereabouts.here(viewer, new PlayerRef(backup.summary().playerId(), backup.summary().playerName()))
+        return Whereabouts.here(viewer, player())
                 .map(player -> player.getWorld().getName())
                 .filter(now -> !withoutDimension(now).equals(withoutDimension(place.world())))
                 .map(now -> ctx.texts().text("backups.gui.restore.other-world", place.world(), now));

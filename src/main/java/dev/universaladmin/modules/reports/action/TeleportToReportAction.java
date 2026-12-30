@@ -58,44 +58,47 @@ public final class TeleportToReportAction implements Action<TeleportToReportActi
             }
             Report report = found.get();
             if (!input.toTarget()) {
-                return scheduler.supplyOnMainThread(() -> teleportToLocation(staffId, report));
+                return scheduler.supplyOnMainThread(() -> teleportToLocation(context, staffId, report));
             }
             // Network mode: the reported player may be on another server.
             return network.locate(report.targetId())
-                    .thenCompose(target -> scheduler.supplyOnMainThread(() -> teleportToTarget(staffId, report, target)));
+                    .thenCompose(target -> scheduler.supplyOnMainThread(() -> teleportToTarget(context, staffId, report, target)));
         });
     }
 
-    private ActionResult<Void> teleportToTarget(UUID staffId, Report report, Optional<NetworkPlayer> elsewhere) {
+    private ActionResult<Void> teleportToTarget(ActionContext context, UUID staffId, Report report, Optional<NetworkPlayer> elsewhere) {
         Player staff = Bukkit.getPlayer(staffId);
         if (staff == null) {
             return ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("command.error.player-only"));
         }
         String id = Long.toString(report.id());
+        String name = context.nameFor(report.targetId(), report.targetName());
+        boolean hidden = context.hides(report.targetId());
         Player target = Bukkit.getPlayer(report.targetId());
-        if (target != null) {
+        if (target != null && !hidden) {
             staff.teleportAsync(target.getLocation());
-            return ActionResult.success(null, MessageKey.of("reports.teleported-target"), id, report.targetName(), where(target.getLocation()));
+            return ActionResult.success(null, MessageKey.of("reports.teleported-target"), id, name, where(target.getLocation()));
         }
-        if (elsewhere.isEmpty()) {
-            return ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("command.error.player-not-online"), report.targetName());
+        if (elsewhere.isEmpty() || hidden) {
+            return ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("command.error.player-not-online"), name);
         }
         network.sendTo(staff, elsewhere.get().server(), new NetworkService.ArrivalTarget.ToPlayer(report.targetId()));
-        return ActionResult.success(null, MessageKey.of("reports.teleported-remote"), id, report.targetName(), elsewhere.get().server());
+        return ActionResult.success(null, MessageKey.of("reports.teleported-remote"), id, name, elsewhere.get().server());
     }
 
-    private ActionResult<Void> teleportToLocation(UUID staffId, Report report) {
+    private ActionResult<Void> teleportToLocation(ActionContext context, UUID staffId, Report report) {
         Player staff = Bukkit.getPlayer(staffId);
         if (staff == null) {
             return ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("command.error.player-only"));
         }
         String id = Long.toString(report.id());
+        String name = context.nameFor(report.targetId(), report.targetName());
         if (!report.hasLocation()) {
             return ActionResult.failure(FailureReason.VALIDATION, MessageKey.of("reports.action.no-location"));
         }
         if (report.server() != null && network.enabled() && !report.server().equalsIgnoreCase(network.serverName())) {
             network.sendTo(staff, report.server(), new NetworkService.ArrivalTarget.ToLocation(report.world(), report.x(), report.y(), report.z()));
-            return ActionResult.success(null, MessageKey.of("reports.teleported-remote"), id, report.targetName(), report.server());
+            return ActionResult.success(null, MessageKey.of("reports.teleported-remote"), id, name, report.server());
         }
         World world = Bukkit.getWorld(report.world());
         if (world == null) {
@@ -103,7 +106,7 @@ public final class TeleportToReportAction implements Action<TeleportToReportActi
         }
         Location destination = new Location(world, report.x(), report.y(), report.z());
         staff.teleportAsync(destination);
-        return ActionResult.success(null, MessageKey.of("reports.teleported-location"), id, report.targetName(), where(destination));
+        return ActionResult.success(null, MessageKey.of("reports.teleported-location"), id, name, where(destination));
     }
 
     private static String where(Location location) {

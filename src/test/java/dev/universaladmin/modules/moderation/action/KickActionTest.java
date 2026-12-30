@@ -10,10 +10,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.universaladmin.action.ActionContext;
-import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
+import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.Source;
+import dev.universaladmin.core.NickedPlayer;
 import dev.universaladmin.modules.moderation.Punishment;
 import dev.universaladmin.modules.moderation.PunishmentEnforcer;
 import dev.universaladmin.modules.moderation.PunishmentRepository;
@@ -98,5 +99,24 @@ class KickActionTest {
         assertInstanceOf(ActionResult.Success.class, kick(steve));
 
         verify(network, never()).locate(any(UUID.class));
+    }
+
+    /** By the nick it works; by the real name the answer has to be the one for somebody who is not here. */
+    @Test
+    void aNickedPlayerIsNotKickedByTheRealNameByWhoeverMayNotKnow() {
+        when(network.locate(any(UUID.class))).thenReturn(CompletableFuture.completedFuture(Optional.empty()));
+        try (NickedPlayer server = new NickedPlayer()) {
+            KickInput input = new KickInput(server.id, "out");
+            ActionResult<Punishment> hidden = action.execute(
+                    new ActionContext(server.actor(server.aide), Source.COMMAND, server.byRealName()), input).join();
+            assertEquals(FailureReason.NOT_FOUND, assertInstanceOf(ActionResult.Failure.class, hidden).reason());
+            verify(enforcer, never()).enforce(any());
+            verify(network).locate(server.id);
+
+            ActionResult.Success<Punishment> kicked = assertInstanceOf(ActionResult.Success.class, action.execute(
+                    new ActionContext(server.actor(server.aide), Source.COMMAND, server.byNick()), input).join());
+            assertEquals(NickedPlayer.REAL, kicked.value().targetLastKnownName(), "on record");
+            assertEquals(NickedPlayer.NICK, kicked.messageArgs().get(0));
+        }
     }
 }

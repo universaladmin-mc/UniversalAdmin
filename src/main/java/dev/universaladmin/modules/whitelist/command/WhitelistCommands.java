@@ -106,15 +106,16 @@ public final class WhitelistCommands {
             String reason = invocation.joinArgs(reasonIndex).trim();
             Instant expiry = expiresAt;
             String name = invocation.args().get(first + 1);
-            WhitelistPlayers.resolve(name).whenComplete((player, error) -> {
+            WhitelistPlayers.resolve(invocation.sender(), name).whenComplete((player, error) -> {
                 if (error != null || player.isEmpty()) {
                     invocation.reply("command.error.player-not-found", name);
                     return;
                 }
                 PlayerRef ref = player.get();
                 PlayerNames.remember(ref.id(), ref.name());
+                invocation.about(ref);
                 invocation.run(network ? WhitelistActionIds.NETWORK_ADD : WhitelistActionIds.ADD,
-                        new AddWhitelistEntryInput(ref.id(), ref.name(), reason.isEmpty() ? null : reason, null, expiry));
+                        new AddWhitelistEntryInput(ref.id(), PlayerNames.real(ref.id(), ref.name()), reason.isEmpty() ? null : reason, null, expiry));
             });
         }
 
@@ -127,13 +128,16 @@ public final class WhitelistCommands {
             (network ? networkWhitelist : whitelist).listMembers().whenComplete((members, error) -> {
                 Optional<WhitelistMemberView> member = error != null ? Optional.empty() : members.stream()
                         .filter(candidate -> name.equalsIgnoreCase(candidate.playerName())
-                                || name.equalsIgnoreCase(candidate.playerId().toString()))
+                                || name.equalsIgnoreCase(candidate.playerId().toString())
+                                || PlayerNames.isNick(candidate.playerId(), name))
                         .findFirst();
                 if (member.isEmpty()) {
                     invocation.reply("commands.whitelist.not-listed", name);
                     return;
                 }
                 PlayerNames.remember(member.get().playerId(), member.get().playerName());
+                invocation.about(new PlayerRef(member.get().playerId(),
+                        PlayerNames.isNick(member.get().playerId(), name) ? name : member.get().playerName()));
                 invocation.run(network ? WhitelistActionIds.NETWORK_REMOVE : WhitelistActionIds.REMOVE, member.get().playerId());
             });
         }
@@ -178,7 +182,7 @@ public final class WhitelistCommands {
                 return network
                         ? networkWhitelist.names()
                         : Bukkit.getWhitelistedPlayers().stream()
-                                .map(player -> player.getName() == null ? PlayerNames.of(player.getUniqueId()) : player.getName())
+                                .map(player -> PlayerNames.of(player.getUniqueId()))
                                 .toList();
             }
             if (position == 3 && sub.equals("add")) {

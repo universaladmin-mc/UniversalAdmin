@@ -459,7 +459,7 @@ public final class PlayerCommands {
      */
     private static void ifOnOtherServer(NetworkService network, CommandInvocation invocation, ActionId there, Runnable here) {
         String name = invocation.args().get(0);
-        if (!network.enabled() || Arguments.onlinePlayer(name).isPresent()) {
+        if (!network.enabled() || Arguments.onlinePlayer(invocation.sender(), name).isPresent()) {
             here.run();
         } else if (onOtherServer(network, name)) {
             invocation.run(there, name);

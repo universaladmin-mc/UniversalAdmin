@@ -218,7 +218,7 @@ public final class ModeratePlayerPage extends AbstractGuiPage {
     }
 
     private void run(Player viewer, ActionId action, Object input) {
-        ModerationGuiActions.runAction(ctx, viewer, action, input, () -> open(viewer));
+        ModerationGuiActions.runAction(ctx, viewer, target, action, input, () -> open(viewer));
     }
 
     private void renderLook(GuiView view, Player viewer) {

@@ -36,14 +36,14 @@ public final class PlayerHead {
     public void place(GuiView view, int slot, Player viewer, PlayerRef player, boolean online,
             List<Component> first, List<Component> last, GuiButton.ClickHandler onClick) {
         Component name = Component.text(player.name(), NamedTextColor.GOLD);
-        draw(view, slot, viewer, item(player, online, name, lines(first, List.of(), last)), onClick);
+        draw(view, slot, viewer, item(viewer, player, online, name, lines(first, List.of(), last)), onClick);
         services.get(PlayerRecord.class).filter(record -> record.visibleTo(viewer)).ifPresent(record -> {
             String locale = LocaleScope.current();
             record.of(player.id()).thenAccept(found -> scheduler.runOnMainThread(() -> LocaleScope.run(locale, () -> {
                 if (view.isOpenFor(viewer)) {
                     PlayerRecord.Standing standing = found.get();
                     Component state = Component.join(JoinConfiguration.noSeparators(), name, Component.text(" - ", NamedTextColor.GRAY), standing.text());
-                    draw(view, slot, viewer, item(player, online, state, lines(first, standing.lines(), last)).glint(standing.inForce()), onClick);
+                    draw(view, slot, viewer, item(viewer, player, online, state, lines(first, standing.lines(), last)).glint(standing.inForce()), onClick);
                 }
             })));
         });
@@ -57,8 +57,8 @@ public final class PlayerHead {
         }
     }
 
-    private static GuiItem item(PlayerRef player, boolean online, Component name, List<Component> lore) {
-        return online ? GuiItem.playerHead(player, name, lore) : GuiItem.of(Material.SKELETON_SKULL, name, lore);
+    private static GuiItem item(Player viewer, PlayerRef player, boolean online, Component name, List<Component> lore) {
+        return online ? GuiItem.playerHead(viewer, player, name, lore) : GuiItem.of(Material.SKELETON_SKULL, name, lore);
     }
 
     private static List<Component> lines(List<Component> first, List<Component> inForce, List<Component> last) {

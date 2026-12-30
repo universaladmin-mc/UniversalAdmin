@@ -4,11 +4,12 @@ import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionExecutor;
 import dev.universaladmin.action.ActionId;
-import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
+import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.core.PlayerDirectory;
 import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.LocaleScope;
@@ -65,9 +66,16 @@ public final class NetworkActions {
     private static CompletableFuture<Optional<NetworkPlayer>> find(
             NetworkService network, TaskScheduler scheduler, ActionContext context, String name) {
         return network.locate(name).exceptionally(error -> network.player(name))
+                // Here a nicked player is found by the real name, too. Asking for nobody takes as long as for somebody who is offline.
+                .thenCompose(found -> found.filter(player -> hidden(context, player, name)).isEmpty() ? CompletableFuture.completedFuture(found)
+                        : network.locate("-").handle((nobody, error) -> Optional.<NetworkPlayer>empty()))
                 .thenCompose(found -> scheduler.supplyOnMainThread(() -> found.filter(player -> player.id() == null
                         || player.id().equals(context.actor().playerId()) || !network.vanished(player.id())
                         || context.actor().hasPermission(NetworkVisibility.SEE_VANISHED))));
+    }
+
+    private static boolean hidden(ActionContext context, NetworkPlayer player, String typed) {
+        return player.id() != null && PlayerNames.isBehindNick(context.actor(), new PlayerRef(player.id(), typed));
     }
 
     /** The guards were asked before the action, when nobody may have known yet whose name it is: somebody who just joined under a nick. */

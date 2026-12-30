@@ -4,6 +4,7 @@ import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.moderation.ModerationAlerts;
@@ -11,8 +12,6 @@ import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import org.bukkit.Bukkit;
-import org.bukkit.OfflinePlayer;
 
 /**
  * System-only: "a frozen player disconnected". Exists solely so this gets
@@ -43,10 +42,9 @@ public final class FreezeDisconnectNoticeAction implements Action<UUID, Void> {
 
     @Override
     public CompletableFuture<ActionResult<Void>> execute(ActionContext context, UUID targetId) {
-        OfflinePlayer target = Bukkit.getOfflinePlayer(targetId);
-        String targetName = target.getName() != null ? target.getName() : targetId.toString();
-        notifications.notifyStaff(ModerationAlerts.FREEZE_QUITS, Notification.localized(
-                () -> messages.get(MessageKey.of("moderation.enforcement.frozen-disconnect"), targetName)));
+        String targetName = PlayerNames.of(targetId);
+        notifications.notifyStaff(ModerationAlerts.FREEZE_QUITS, Notification.personal(reader -> messages.get(
+                MessageKey.of("moderation.enforcement.frozen-disconnect"), PlayerNames.shownTo(reader, targetId, targetName))));
         return CompletableFuture.completedFuture(ActionResult.success(null));
     }
 }

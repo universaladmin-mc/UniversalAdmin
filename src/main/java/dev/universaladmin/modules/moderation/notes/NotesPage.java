@@ -93,7 +93,7 @@ public final class NotesPage extends AbstractListGuiPage<PlayerNote> {
         // Gone for good, so it asks even where the owner has switched questions off.
         question.line(text("moderation.notes.gui.by", note.authorName(), Dates.dateTime(messages, note.createdAt())))
                 .confirmLabel(text("moderation.notes.gui.delete"))
-                .open(viewer, framework, messages, confirm -> GuiActions.runAndReport(actions, scheduler, messages, viewer, NoteActions.REMOVE,
+                .open(viewer, framework, messages, confirm -> GuiActions.runAndReport(actions, scheduler, messages, viewer, target, NoteActions.REMOVE,
                         note.id(), null, () -> this.open(viewer)));
     }
 
@@ -109,7 +109,7 @@ public final class NotesPage extends AbstractListGuiPage<PlayerNote> {
                         this.open(viewer);
                         return;
                     }
-                    GuiActions.runAndReport(actions, scheduler, messages, viewer, NoteActions.ADD,
+                    GuiActions.runAndReport(actions, scheduler, messages, viewer, target, NoteActions.ADD,
                             new NoteActions.AddInput(target.id(), target.name(), typed), null, () -> this.open(viewer));
                 },
                 () -> this.open(viewer));

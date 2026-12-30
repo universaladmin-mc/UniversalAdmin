@@ -39,9 +39,9 @@ public final class AddWhitelistEntryAction implements Action<AddWhitelistEntryIn
         Object butOff = switchedOn.getAsBoolean() ? "" : MessageKey.of("whitelist.result.but-off");
         return whitelistService.add(input.playerId(), input.playerName(), context.actor(), input.reason(), input.notes(), input.expiresAt())
                 .thenApply(entry -> entry.expiresAt() == null
-                        ? ActionResult.success(entry, MessageKey.of(key("added")), entry.playerName(), butOff)
+                        ? ActionResult.success(entry, MessageKey.of(key("added")), context.nameFor(entry.playerId(), entry.playerName()), butOff)
                         : ActionResult.success(entry, MessageKey.of(key("added-temporary")),
-                                entry.playerName(), DurationParser.formatRemaining(entry.expiresAt()), butOff));
+                                context.nameFor(entry.playerId(), entry.playerName()), DurationParser.formatRemaining(entry.expiresAt()), butOff));
     }
 
     private String key(String name) {

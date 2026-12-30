@@ -103,7 +103,8 @@ public final class UpdateReportAction implements Action<UpdateReportAction.Input
                     case CLAIM -> "reports.claimed";
                     case RESOLVE -> "reports.resolved";
                     case REJECT -> "reports.rejected";
-                }), Long.toString(updated.report().id()), updated.report().targetName());
+                }), Long.toString(updated.report().id()),
+                        context.nameFor(updated.report().targetId(), updated.report().targetName()));
             }
             case UpdateResult.NotFound notFound -> ActionResult.failure(
                     FailureReason.NOT_FOUND, MessageKey.of("reports.action.not-found"), String.valueOf(input.reportId()));

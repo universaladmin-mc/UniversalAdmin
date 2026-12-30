@@ -137,6 +137,11 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
 
     @Override
     protected GuiItem render(Row row) {
+        throw new UnsupportedOperationException("Not everybody may know who is online");
+    }
+
+    @Override
+    protected GuiItem render(Row row, Player viewer) {
         StaffDirectory.Member member = row.member();
         List<Component> lore = new ArrayList<>();
         lore.add(text("ranks.gui.standing", MessageService.markup(RankTexts.standing(messages, member.standing()))));
@@ -154,7 +159,7 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
             lore.add(Component.empty());
             lore.add(text("ranks.gui.forget-hint"));
         }
-        return GuiItem.playerHead(new PlayerRef(member.playerId(), member.name()), text("ranks.gui.entry", member.name()), lore);
+        return GuiItem.playerHead(viewer, new PlayerRef(member.playerId(), member.name()), text("ranks.gui.entry", member.name()), lore);
     }
 
     @Override

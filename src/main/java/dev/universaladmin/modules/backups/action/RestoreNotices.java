@@ -40,7 +40,7 @@ public final class RestoreNotices {
     /** Tells whoever asked for a restore that had to wait - unless they are not to know that the player is here. */
     void tellStaff(RestoreOrder order, RestoreOutcome.Applied applied) {
         Player staff = order.requestedById() == null ? null : Bukkit.getPlayer(order.requestedById());
-        if (staff == null || Whereabouts.here(staff, new PlayerRef(order.playerId(), order.playerName())).isEmpty()) {
+        if (staff == null || Whereabouts.here(staff, player(order)).isEmpty()) {
             return;
         }
         String id = String.valueOf(order.backupId());
@@ -57,10 +57,15 @@ public final class RestoreNotices {
         String key = "backups.notify.given-up-" + givenUp.obstacle().name().toLowerCase(Locale.ROOT);
         for (Player staff : Bukkit.getOnlinePlayers()) {
             boolean concerned = staff.getUniqueId().equals(order.requestedById()) || alerts.wants(staff, ALERT);
-            if (concerned && Whereabouts.here(staff, new PlayerRef(order.playerId(), order.playerName())).isPresent()) {
+            if (concerned && Whereabouts.here(staff, player(order)).isPresent()) {
                 tell(staff, key, String.valueOf(order.backupId()), order.playerName());
             }
         }
+    }
+
+    /** By the real name: whoever may not know it does not hear that they are here. */
+    private static PlayerRef player(RestoreOrder order) {
+        return new PlayerRef(order.playerId(), order.playerName());
     }
 
     private void tell(UUID playerId, String key, Object... args) {

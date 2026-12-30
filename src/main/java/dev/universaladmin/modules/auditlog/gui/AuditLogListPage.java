@@ -86,7 +86,7 @@ public final class AuditLogListPage extends AbstractGuiPage {
         boolean details = viewer.hasPermission(ctx.detailsPermission().value());
         for (int i = 0; i < slice.items().size(); i++) {
             AuditEvent event = slice.items().get(i);
-            GuiItem item = entry(event, details);
+            GuiItem item = entry(viewer, event, details);
             if (details) {
                 view.place(GuiLayout.contentSlot(i), GuiButton.of(item, click -> click.open(new AuditLogDetailPage(ctx, event))), viewer);
             } else {
@@ -96,7 +96,7 @@ public final class AuditLogListPage extends AbstractGuiPage {
         placePaging(view, viewer, slice, page);
     }
 
-    private GuiItem entry(AuditEvent event, boolean details) {
+    private GuiItem entry(Player viewer, AuditEvent event, boolean details) {
         Component title = AuditTexts.title(messages, event);
         Component name = event.success() ? title.colorIfAbsent(NamedTextColor.WHITE)
                 : text("audit.gui.failed", MessageService.markup(MiniMessage.miniMessage().serialize(title)));
@@ -112,7 +112,7 @@ public final class AuditLogListPage extends AbstractGuiPage {
         if (details) {
             lore.add(text("gui.hint.open"));
         }
-        return AuditIcons.item(event, name, lore);
+        return AuditIcons.item(viewer, event, name, lore);
     }
 
     private void placeFilterButtons(GuiView view, Player viewer, AuditLogFilter filter) {

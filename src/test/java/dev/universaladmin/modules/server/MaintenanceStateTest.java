@@ -27,6 +27,23 @@ class MaintenanceStateTest {
         assertEquals(Set.of(), allowing("alex").allowedAfterEdit(Set.of("alex"), typed(null)));
     }
 
+    /** Whoever joins is known by the real name, so a nick on the list would let nobody in. */
+    @Test
+    void whatIsNewIsKeptAsTheAccount() {
+        Set<String> shown = Set.of("alex", "thistle");
+        AllowedPlayersInput input = AllowedPlayersInput.typed(shown, "Alex, thistle, Nicky", name -> name.equals("Nicky") ? "Juniper_V" : "?");
+
+        assertEquals(Set.of("alex", "thistle", "juniper_v"), allowing("alex", "thistle").allowedAfterEdit(input.shown(), input.wanted()));
+    }
+
+    /** Before 2.6 a nick was stored as it is. */
+    @Test
+    void anOldNickIsTakenOffWithItsAccount() {
+        AllowedPlayersInput input = AllowedPlayersInput.without(Set.of("alex", "nicky", "juniper_v"), "Juniper_V", "Nicky");
+
+        assertEquals(Set.of("alex", "added"), allowing("alex", "nicky", "juniper_v", "added").allowedAfterEdit(input.shown(), input.wanted()));
+    }
+
     /** With the reason it is on for, or somebody would switch off what a colleague has just begun. */
     @Test
     void whoSawItOffDoesNotKnowThatItIsOn() {
@@ -41,7 +58,7 @@ class MaintenanceStateTest {
     }
 
     private static Set<String> typed(String names) {
-        return AllowedPlayersInput.typed(Set.of(), names).wanted();
+        return AllowedPlayersInput.typed(Set.of(), names, name -> name).wanted();
     }
 
     private static MaintenanceState allowing(String... names) {

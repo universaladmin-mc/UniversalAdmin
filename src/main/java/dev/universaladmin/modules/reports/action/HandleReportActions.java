@@ -3,15 +3,16 @@ package dev.universaladmin.modules.reports.action;
 import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
-import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
+import dev.universaladmin.action.ActionResult;
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.reports.Report;
 import dev.universaladmin.modules.reports.ReportComment;
 import dev.universaladmin.modules.reports.ReportCommentRepository;
-import dev.universaladmin.modules.reports.ReportService;
 import dev.universaladmin.modules.reports.ReportService.UpdateResult;
+import dev.universaladmin.modules.reports.ReportService;
 import dev.universaladmin.modules.reports.ReportsPermissions;
 import dev.universaladmin.scheduler.TaskScheduler;
 import java.time.Instant;
@@ -52,7 +53,7 @@ public final class HandleReportActions {
         @Override
         public CompletableFuture<ActionResult<Report>> execute(ActionContext context, Long reportId) {
             return reports.release(reportId, context.actor().playerId())
-                    .thenApply(result -> result(result, reportId, "reports.released"));
+                    .thenApply(result -> result(context, result, reportId, "reports.released"));
         }
     }
 
@@ -76,11 +77,11 @@ public final class HandleReportActions {
         public CompletableFuture<ActionResult<Report>> execute(ActionContext context, AssignInput input) {
             PlayerRef receiver = input.receiver();
             return scheduler.supplyOnMainThread(() -> {
-                Player player = Bukkit.getPlayer(receiver.id());
+                Player player = context.hides(receiver.id()) ? null : Bukkit.getPlayer(receiver.id());
                 return player != null && player.hasPermission(ReportsPermissions.MANAGE.value());
             }).thenCompose(mayHandleIt -> mayHandleIt
-                    ? reports.assign(input.reportId(), receiver.id(), receiver.name(), context.actor().playerId(), context.actor().displayName())
-                            .thenApply(result -> result(result, input.reportId(), "reports.assigned"))
+                    ? reports.assign(input.reportId(), receiver.id(), PlayerNames.real(receiver.id(), receiver.name()), context.actor().playerId(), context.actor().displayName())
+                            .thenApply(result -> result(context, result, input.reportId(), "reports.assigned"))
                     : CompletableFuture.completedFuture(ActionResult.<Report>failure(
                             FailureReason.VALIDATION, MessageKey.of("reports.action.cannot-receive"), receiver.name())));
         }
@@ -122,18 +123,20 @@ public final class HandleReportActions {
         }
     }
 
-    private static ActionResult<Report> result(UpdateResult result, long reportId, String success) {
+    private static ActionResult<Report> result(ActionContext context, UpdateResult result, long reportId, String success) {
         String id = Long.toString(reportId);
         return switch (result) {
-            case UpdateResult.Updated updated -> ActionResult.success(updated.report(), MessageKey.of(success), id, updated.report().targetName(),
-                    updated.report().handlerName() == null ? "-" : updated.report().handlerName());
+            case UpdateResult.Updated updated -> ActionResult.success(updated.report(), MessageKey.of(success), id,
+                    context.nameFor(updated.report().targetId(), updated.report().targetName()),
+                    updated.report().handlerName() == null ? "-" : context.nameFor(updated.report().handlerId(), updated.report().handlerName()));
             case UpdateResult.NotFound notFound -> ActionResult.failure(FailureReason.NOT_FOUND, MessageKey.of("reports.action.not-found"), id);
             case UpdateResult.AlreadyClosed closed -> ActionResult.failure(
                     FailureReason.CONFLICT, MessageKey.of("reports.action.already-closed"), id);
             case UpdateResult.AboutThemselves own -> ActionResult.failure(
                     FailureReason.NOT_PERMITTED, MessageKey.of("reports.action.about-yourself"), id);
             case UpdateResult.AboutReceiver receiver -> ActionResult.failure(
-                    FailureReason.VALIDATION, MessageKey.of("reports.action.about-receiver"), receiver.report().targetName());
+                    FailureReason.VALIDATION, MessageKey.of("reports.action.about-receiver"),
+                    context.nameFor(receiver.report().targetId(), receiver.report().targetName()));
             case UpdateResult.NotTheirs other -> ActionResult.failure(
                     FailureReason.CONFLICT, MessageKey.of("reports.action.not-yours"), id);
         };

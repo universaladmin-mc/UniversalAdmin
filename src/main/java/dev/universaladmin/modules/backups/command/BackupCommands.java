@@ -186,7 +186,7 @@ public final class BackupCommands {
 
         private Optional<CompletableFuture<Optional<BackupSummary>>> select(CommandInvocation invocation, PlayerRef player, String which) {
             // As in the menu: no backup that tells them a vanished player is online.
-            Optional<HiddenPlayers> hidden = invocation.player().map(viewer -> HiddenPlayers.from(viewer, network));
+            Optional<HiddenPlayers> hidden = invocation.player().map(viewer -> HiddenPlayers.from(viewer, network, player));
             Predicate<BackupSummary> shown = backup -> hidden.isEmpty() || !hidden.get().hides(backup);
             if (which.equalsIgnoreCase(LAST)) {
                 return Optional.of(backups.newest(player.id(), null, shown));
@@ -216,7 +216,7 @@ public final class BackupCommands {
                 invocation.reply("commands.restore.again-items", String.valueOf(backup.id()), String.valueOf(backup.handedOut()));
                 return;
             }
-            invocation.run(BackupActionIds.RESTORE, RestoreBackupAction.Input.of(backup, scope, false));
+            invocation.run(BackupActionIds.RESTORE, RestoreBackupAction.Input.of(backup.calling(player.name()), scope, false));
         }
 
         @Override

@@ -133,7 +133,7 @@ public final class RankGuard implements ActionGuard {
      * they were found by the nick or by the real name, the answer has neither.
      */
     private Object nameOf(Actor actor, UUID player, ActionTarget target) {
-        boolean hidden = nicks.get().flatMap(known -> known.nick(player)).isPresent() && !actor.hasPermission(Nicks.SEE_REAL_NAME);
+        boolean hidden = nicks.get().flatMap(known -> known.kept(player)).isPresent() && !actor.hasPermission(Nicks.SEE_REAL_NAME);
         return hidden ? MessageKey.of("ranks.refused.somebody") : nameOf(player, target);
     }
 

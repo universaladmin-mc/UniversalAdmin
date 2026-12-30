@@ -46,6 +46,17 @@ dated, versioned section below it (see
   servers of a network, too. [Schedule](docs/user/modules/schedule.md#the-page-of-a-task)
 - The same goes for the maintenance page: whoever still sees "off" while a colleague
   has switched it on is told, and the reason and message of the colleague stay.
+- **Private messages work with nicks.** `/msg`, `/tell` and `/w` of the game reach
+  a player by the nick. The `/msg` of another plugin, such as EssentialsX, is left
+  alone.
+- **Staff without `universaladmin.nick.see` read the nick everywhere**: in the
+  answers of commands, the announcements to staff, reports, punishments, notes,
+  backups and menus, also for entries from before the nick. They find the player by
+  the nick, also after a ban or a kick. With the permission everything is as before,
+  and the audit log keeps the real names.
+- [What a nick does not hide](docs/user/modules/nick.md#what-a-nick-does-not-hide)
+  now says so openly. The most important point: with your own skin
+  (`/nick <name> own`) a client mod can read your real name.
 
 ### Fixed
 
@@ -95,12 +106,32 @@ dated, versioned section below it (see
   a newer one.
 - Some labels in the forms for the chat protection and the planned clean-up were
   wider than their button, and the game moved them back and forth.
+- `/msg <real name>` answered with the nick and gave it away. For everybody
+  without `universaladmin.nick.see` it now finds nobody.
+- `/msg` told whether a vanished player is online. It now finds nobody, unless you
+  can see that player.
+- `/admin ban <nick>` and many other commands answered staff who may not know with
+  the real name, or answered the real name with the nick.
+- The search of the punishment list found a nicked player by the real name.
+- `/admin maintenance allow <nick>` put the nick on the list, and the player could not
+  join. Now it is the account behind the nick, the same for `deny` and in the menu.
+- The profile of a vanished player said "last seen" a moment ago to staff who
+  cannot see them, and the hint about staff notes told them when that player joined.
+- Whoever was banned or kicked under a nick could not be found by it afterwards.
 
 ### For extension developers
 
 - A release with the file `needs-universaladmin-<version>.txt` is only installed with or
   after that UniversalAdmin. The version in your `plugin.yml` has to be that of the
   release. See [Writing an extension](docs/extensions/getting-started.md).
+- `PlayerNames.shownTo`, `ActionContext.nameFor`, `Notification.personal` and a few
+  more give every reader the right name, and `Whereabouts` says whether a player is
+  online as far as the reader may know. A button on the profile
+  (`PlayerMenuEntry`) needs that, too: `Bukkit.getPlayer` finds a nicked or vanished
+  player for everybody. See
+  [the example](docs/extensions/getting-started.md#10-example-the-right-name-for-every-reader).
+- `GuiItem.playerHead(PlayerRef, ...)` is deprecated. Give it the viewer as the first
+  parameter, because not everybody may see the same head.
 
 ## [2.5.1] - 2026-12-30
 

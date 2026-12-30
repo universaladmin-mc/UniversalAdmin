@@ -542,11 +542,13 @@ See "Rules for Every Page" and
   asking for it before, and it works by itself.
 - **`GuiClickContext#canGoBack()`**: whether `back()` leads to a page - it does
   not on a page that was opened by a command.
-- **`GuiItem#playerHead(player, name, lore)`** also takes a `PlayerRef`: the head
-  of the real skin, of a record for example, also while the player has a nick.
+- **`GuiItem#playerHead(viewer, player, name, lore)`** (2.6) takes a `PlayerRef`:
+  the head that belongs to the name `viewer` reads, so the real skin for a record
+  that is called by the real name. The one without a viewer (2.5) is deprecated.
 - **`PlayerNames`**: `shownTo(viewer, player)`, `isBehindNick(viewer, player)` and
   `inRecordOf(viewer, asked, recorded)` - what a menu may call a player, see
-  [ADR 0025](../architecture/decisions/0025-nick-system.md).
+  [ADR 0025](../architecture/decisions/0025-nick-system.md). **`Whereabouts`** (2.6)
+  - whether that player is online for `viewer`, and where.
 - **`AbstractGuiPage#mayOpen(viewer)`** and `hasOneOf(viewer, permissions...)` -
   see "Permissions". A page of an extension from before 2.5 stays open to
   whoever gets to it, as it was.

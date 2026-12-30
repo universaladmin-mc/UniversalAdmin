@@ -73,7 +73,8 @@ public final class OfflinePlayersListPage extends AbstractGuiPage {
                         renderPlaceholder(context.view(), framework.icons().error(), text("gui.error"));
                         return;
                     }
-                    renderList(context, query.isBlank() ? offlineTo(context.viewer(), profiles) : profiles, query, sort);
+                    List<PlayerProfile> readable = ctx.playerService().readableBy(context.viewer(), profiles, sort);
+                    renderList(context, query.isBlank() ? offlineTo(context.viewer(), readable) : readable, query, sort);
                 }));
     }
 
@@ -107,7 +108,7 @@ public final class OfflinePlayersListPage extends AbstractGuiPage {
         for (int i = 0; i < pageItems.size(); i++) {
             PlayerProfile profile = pageItems.get(i);
             view.place(GuiLayout.contentSlot(i),
-                    GuiButton.of(PlayerGuiItems.offlineProfileItem(messages, profile),
+                    GuiButton.of(PlayerGuiItems.offlineProfileItem(messages, viewer, profile),
                             clickCtx -> clickCtx.open(new PlayerProfilePage(ctx, profile.id(), profile.lastKnownName()))),
                     viewer);
         }
