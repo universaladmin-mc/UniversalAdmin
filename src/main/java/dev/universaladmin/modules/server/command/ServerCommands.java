@@ -263,20 +263,24 @@ public final class ServerCommands {
                 return;
             }
             String name = invocation.args().get(first + 1);
-            String account = SetMaintenanceAllowedPlayersAction.account(name);
+            Set<String> allowed = maintenance.current(scope).allowedPlayers();
+            // The list is one of accounts: whoever is on it by that name comes off it, not the one who has it as a nick.
+            // Before 2.6 a nick was put on the list as it is, too.
+            String account = !allow && has(allowed, name) ? name : SetMaintenanceAllowedPlayersAction.account(name);
             // The answer must not say who is behind a nick, but whoever may know that reads what is on the list now.
             String shown = PlayerNames.mayKnow(invocation.sender(), null) ? account : name;
-            Set<String> allowed = maintenance.current(scope).allowedPlayers();
-            // Before 2.6 a nick was put on the list as it is: it can still be taken off.
-            boolean known = allowed.stream().anyMatch(on -> on.equalsIgnoreCase(account) || !allow && on.equalsIgnoreCase(name));
-            if (known == allow) {
+            if (has(allowed, account) == allow) {
                 invocation.reply(allow ? "commands.maintenance.already-allowed" : "commands.maintenance.not-allowed", shown);
                 return;
             }
             ActionId action = scope == MaintenanceScope.NETWORK
                     ? ServerActionIds.NETWORK_MAINTENANCE_SET_ALLOWED_PLAYERS : ServerActionIds.MAINTENANCE_SET_ALLOWED_PLAYERS;
-            invocation.run(action, allow ? AllowedPlayersInput.with(allowed, account) : AllowedPlayersInput.without(allowed, account, name),
+            invocation.run(action, allow ? AllowedPlayersInput.with(allowed, account) : AllowedPlayersInput.without(allowed, account),
                     MessageKey.of(allow ? "commands.maintenance.allow-added" : "commands.maintenance.allow-removed"), shown);
+        }
+
+        private static boolean has(Set<String> allowed, String name) {
+            return allowed.stream().anyMatch(name::equalsIgnoreCase);
         }
 
         @Override

@@ -1156,6 +1156,7 @@ whitelist:
     temporary-not-permitted: "<red>You are not allowed to set an expiration on a whitelist entry."
     network-required: "<red>The network whitelist needs network mode (network.enabled in config.yml)."
   enforcement:
+    nick-of: "<red><white>{0}</white> is the nick of <white>{1}</white>, who is offline - add them by that name."
     expired: "<red>Your temporary whitelist access has expired."
     network: "<red>This network is whitelisted - you are not on the list."
   gui:

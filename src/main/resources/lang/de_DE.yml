@@ -1153,6 +1153,7 @@ whitelist:
     temporary-not-permitted: "<red>Du darfst keine Ablaufzeit für einen Whitelist-Eintrag setzen."
     network-required: "<red>Die Netzwerk-Whitelist braucht den Netzwerkmodus (network.enabled in der config.yml)."
   enforcement:
+    nick-of: "<red><white>{0}</white> ist der Nick von <white>{1}</white>, der gerade offline ist - füge den Spieler unter diesem Namen hinzu."
     expired: "<red>Dein befristeter Whitelist-Zugang ist abgelaufen."
     network: "<red>Dieses Netzwerk hat eine Whitelist - du stehst nicht darauf."
   gui:

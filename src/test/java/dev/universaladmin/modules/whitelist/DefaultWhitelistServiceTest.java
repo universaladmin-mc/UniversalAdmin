@@ -81,6 +81,17 @@ class DefaultWhitelistServiceTest {
         assertEquals("Steve", service.listMembers().join().getFirst().playerName());
     }
 
+    /** The server writes down the name they have at that moment. */
+    @Test
+    void whoWasAddedUnderANickIsListedByTheRealName() {
+        bukkit.when(Bukkit::getWhitelistedPlayers).thenReturn(Set.of(player));
+        when(player.getName()).thenReturn("Thistle");
+        when(repository.findAll()).thenReturn(CompletableFuture.completedFuture(List.of(new WhitelistEntry(
+                id, "Juniper_V", WhitelistSource.UNIVERSAL_ADMIN, null, "Admin", Instant.now(), null, null, null))));
+
+        assertEquals("Juniper_V", service.listMembers().join().getFirst().playerName());
+    }
+
     /** By id the server knows no name for them, and whitelist.json gets an empty one. */
     @Test
     void inOfflineModeWhoNeverJoinedIsAddedWithTheirName() {

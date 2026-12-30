@@ -36,12 +36,12 @@ class MaintenanceStateTest {
         assertEquals(Set.of("alex", "thistle", "juniper_v"), allowing("alex", "thistle").allowedAfterEdit(input.shown(), input.wanted()));
     }
 
-    /** Before 2.6 a nick was stored as it is. */
+    /** One may be somebody's nick and somebody else's account. */
     @Test
-    void anOldNickIsTakenOffWithItsAccount() {
-        AllowedPlayersInput input = AllowedPlayersInput.without(Set.of("alex", "nicky", "juniper_v"), "Juniper_V", "Nicky");
+    void oneNameIsTakenOffAtATime() {
+        AllowedPlayersInput input = AllowedPlayersInput.without(Set.of("alex", "nicky", "juniper_v"), "Nicky");
 
-        assertEquals(Set.of("alex", "added"), allowing("alex", "nicky", "juniper_v", "added").allowedAfterEdit(input.shown(), input.wanted()));
+        assertEquals(Set.of("alex", "juniper_v", "added"), allowing("alex", "nicky", "juniper_v", "added").allowedAfterEdit(input.shown(), input.wanted()));
     }
 
     /** With the reason it is on for, or somebody would switch off what a colleague has just begun. */

@@ -31,7 +31,7 @@ public final class DefaultWhitelistService implements WhitelistService {
         // (main) thread - the repository half below runs on the storage
         // executor and must never touch Bukkit itself.
         List<NativeMember> natives = Bukkit.getWhitelistedPlayers().stream()
-                .map(op -> new NativeMember(op.getUniqueId(), PlayerNames.real(op.getUniqueId(), op.getName()), op.isOnline()))
+                .map(player -> new NativeMember(player.getUniqueId(), PlayerNames.real(player.getUniqueId(), player.getName()), player.isOnline()))
                 .toList();
         return repository.findAll().thenApply(entries -> merge(natives, entries));
     }
@@ -44,12 +44,17 @@ public final class DefaultWhitelistService implements WhitelistService {
                 .toList();
     }
 
-    /** Bukkit has no name for a player who never joined - the one they were added with. */
+    /**
+     * For somebody who is not here Bukkit has the name they were added with,
+     * and that is the nick if they had one then. Of a player who never joined
+     * it may know none. The entry has the real one.
+     */
     private static String nameOf(NativeMember member, WhitelistEntry entry) {
-        if (member.name() != null && !member.name().isBlank()) {
-            return member.name();
+        boolean unknown = member.name() == null || member.name().isBlank();
+        if (entry != null && entry.playerName() != null && (unknown || !member.online())) {
+            return entry.playerName();
         }
-        return entry != null && entry.playerName() != null ? entry.playerName() : member.id().toString();
+        return unknown ? member.id().toString() : member.name();
     }
 
     @Override
