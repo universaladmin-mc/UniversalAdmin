@@ -125,6 +125,9 @@ Updates with a look first, for the extensions too, and a nick that keeps its sec
   a newer one.
 - Some labels in the forms for the chat protection and the planned clean-up were
   wider than their button, and the game moved them back and forth.
+- In the form of a setting with a long default, such as **Never cleared**, the box for
+  "back to the default" ran out of the window and pushed the text field after it. It
+  shows only the beginning of the default now.
 - `/msg <real name>` answered with the nick and gave it away. For everybody
   without `universaladmin.nick.see` it now finds nobody.
 - `/admin whitelist remove <name>` and `/admin maintenance deny <name>` took off the

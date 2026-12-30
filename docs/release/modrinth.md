@@ -41,12 +41,17 @@ images from there directly, so the numbers refresh every ten minutes
 own statistics server, go through `wsrv.nl` with a one-year cache, and a
 `wsrv.nl` link of our own refreshes at most daily.
 
+An extension without a public page on Modrinth is linked to GitHub, at the top
+and in the table. Once its page is approved, change both links.
+
 ---
 
 [![Servers](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ftelemetry.0nicki.de%2Fv1%2Fstats%3Fplugin%3Duniversaladmin&query=%24.total.servers&label=servers&color=brightgreen&cacheSeconds=600)](https://telemetry.0nicki.de/?plugin=universaladmin)
 [![Players](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ftelemetry.0nicki.de%2Fv1%2Fstats%3Fplugin%3Duniversaladmin&query=%24.total.players&label=players&color=blue&cacheSeconds=600)](https://telemetry.0nicki.de/?plugin=universaladmin)
 
 UniversalAdmin is a free all-in-one admin plugin for Paper servers. Your team looks after players, punishments, reports, the chat, worlds and the server itself in one menu, `/admin`, or with commands, and every admin action is in one audit log. It runs on a single server or a whole Velocity or BungeeCord network and needs no other plugin.
+
+Free extensions connect it with [TAB](https://modrinth.com/plugin/universaladmin-tab), [Simple Voice Chat](https://modrinth.com/plugin/universaladmin-voicechat), [Discord](https://github.com/universaladmin-mc/universaladmin-discord), [PlaceholderAPI](https://github.com/universaladmin-mc/universaladmin-placeholders), [Vault](https://github.com/universaladmin-mc/universaladmin-vault), [CoreProtect](https://github.com/universaladmin-mc/universaladmin-coreprotect), [WorldGuard](https://github.com/universaladmin-mc/universaladmin-worldguard) and [MiniMOTD](https://github.com/universaladmin-mc/universaladmin-minimotd).
 
 ## What it does
 
@@ -68,6 +73,23 @@ UniversalAdmin is a free all-in-one admin plugin for Paper servers. Your team lo
 - **Audit log:** who banned whom, who changed which gamerule, who edited whose inventory. Filter by staff member, module and time.
 
 The modules you do not need can be switched off. Menus and messages are in English and German, in the language of each player's game, and every text can be changed.
+
+## Extensions
+
+Each one is a free plugin of its own that goes into `plugins/` beside UniversalAdmin. Those on Modrinth are in [one collection](https://modrinth.com/collection/DrMT8zro).
+
+| Extension | What it adds |
+|---|---|
+| [UniversalAdmin TAB](https://modrinth.com/plugin/universaladmin-tab) | TAB's tab list and name tags follow nicks, vanish and staff mode |
+| [UniversalAdmin Voice Chat](https://modrinth.com/plugin/universaladmin-voicechat) | Mutes in Simple Voice Chat, silent vanish, a voice group for staff |
+| [UniversalAdmin Discord](https://github.com/universaladmin-mc/universaladmin-discord) | Admin actions in Discord; as a bot also staff chat both ways, commands and report buttons |
+| [UniversalAdmin Placeholders](https://github.com/universaladmin-mc/universaladmin-placeholders) | Placeholders for PlaceholderAPI, such as the online count without vanished players |
+| [UniversalAdmin Vault](https://github.com/universaladmin-mc/universaladmin-vault) | A player's money and group on the profile; staff give, take and set money |
+| [UniversalAdmin CoreProtect](https://github.com/universaladmin-mc/universaladmin-coreprotect) | Who broke, placed or took what, from a profile or a report, and rollbacks with a preview |
+| [UniversalAdmin WorldGuard](https://github.com/universaladmin-mc/universaladmin-worldguard) | Regions in the menu, and why a player cannot build somewhere |
+| [UniversalAdmin MiniMOTD](https://github.com/universaladmin-mc/universaladmin-minimotd) | A maintenance text of your own in the server list, with the expected end |
+
+You can write your own: [Writing an extension](https://universaladmin-mc.github.io/UniversalAdmin/extensions/getting-started/)
 
 ## Requirements
 
@@ -145,21 +167,6 @@ Every action also has a permission of its own. Without a permission plugin opera
 - **After an update** nothing changes what your players or your team may do. The chat protection and the protection of operators are on for a new server and off on one that is updated, until you switch them on.
 - **Alt detection** is off until you want it. It stores keyed hashes of the addresses, never the addresses themselves.
 - **What vanish cannot hide:** the sounds a vanished player makes, and the player count of a proxy.
-
-## Extensions
-
-| Extension | What it adds |
-|---|---|
-| [UniversalAdmin TAB](https://modrinth.com/plugin/universaladmin-tab) | TAB's tab list and name tags follow nicks, vanish and staff mode |
-| [UniversalAdmin Voice Chat](https://modrinth.com/plugin/universaladmin-voicechat) | Mutes in Simple Voice Chat, silent vanish, a voice group for staff |
-| [UniversalAdmin Discord](https://github.com/universaladmin-mc/universaladmin-discord) | Admin actions in Discord; as a bot also staff chat both ways, commands and report buttons |
-| [UniversalAdmin Placeholders](https://github.com/universaladmin-mc/universaladmin-placeholders) | Placeholders for PlaceholderAPI, such as the online count without vanished players |
-| [UniversalAdmin Vault](https://github.com/universaladmin-mc/universaladmin-vault) | A player's money and group on the profile; staff give, take and set money |
-| [UniversalAdmin CoreProtect](https://github.com/universaladmin-mc/universaladmin-coreprotect) | Who broke, placed or took what, from a profile or a report, and rollbacks with a preview |
-| [UniversalAdmin WorldGuard](https://github.com/universaladmin-mc/universaladmin-worldguard) | Regions in the menu, and why a player cannot build somewhere |
-| [UniversalAdmin MiniMOTD](https://github.com/universaladmin-mc/universaladmin-minimotd) | A maintenance text of your own in the server list, with the expected end |
-
-You can write your own: [Writing an extension](https://universaladmin-mc.github.io/UniversalAdmin/extensions/getting-started/)
 
 ## Usage statistics
 
