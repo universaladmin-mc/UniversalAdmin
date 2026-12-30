@@ -198,6 +198,8 @@ gives it back.
   matter.
 - **Wait for something**, with `until(...)`, `player.sees(...)` or
   `menu.find(...)` - never for a fixed time.
+- **Two answers that must be the same** are compared with `player.replyTo(line)`: it
+  gives back the first one, whatever it says.
 - **Clicking** goes by the text: `menu.click(...)` in a menu,
   `player.clickText(...)` in the chat.
 - **Releases on GitHub** are made up by the scenario: `new GitHub()` from

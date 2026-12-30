@@ -4,12 +4,7 @@ import { ANY, assert, network, sleep, t, until } from '../lib/harness.mjs'
 // more there. Every packet is searched, so the heads in the menus count.
 network('network-nick', ({ lobby, survival, scenario }) => {
   /** What `/admin find` says about `name`. */
-  async function find (player, name) {
-    const since = player.now()
-    player.say(`/admin find ${name}`)
-    await until(() => player.now() > since, { message: `an answer about ${name}` })
-    return player.messages[since].text
-  }
+  const find = async (player, name) => (await player.replyTo(`/admin find ${name}`)).text
   /** Whether the lobby has noticed that somebody is on survival under `nick`. */
   const knows = async (player, nick) => (await find(player, nick)).includes('survival')
 
@@ -58,12 +53,8 @@ network('network-nick', ({ lobby, survival, scenario }) => {
     await first.quit()
     const star = await survival.join(REAL)
     const other = await survival.join(OTHER, { permissions: ['nick.use'] })
-    await until(async () => {
-      const since = other.now()
-      other.say(`/nick ${NICK} own`)
-      await until(() => other.now() > since, { message: 'an answer' })
-      return other.messages[since].text.includes('skin') && !other.messages[since].text.includes('right now')
-    }, { message: 'survival to know that the nick is free' })
+    await until(async () => (await other.replyTo(`/nick ${NICK} own`)).text.includes('with your own skin'),
+      { message: 'survival to know that the nick is free' })
     const lead = await lobby.join('NetLead', { op: true })
     await until(() => knows(lead, NICK), { message: 'the lobby to know whose it is' })
     await lead.run(`/warn ${NICK} mind your tone`, OTHER)

@@ -92,6 +92,17 @@ export class Player {
     return this.sees(expected, { since, ...options })
   }
 
+  /** The first message after `line`, whatever it says - to compare what two of them are answered. */
+  async replyTo (line) {
+    const since = this.now()
+    this.say(line)
+    // Staff are told about problems of the server by themselves, a few seconds after they have joined.
+    const first = () => this.messages.slice(since).find(({ text }) => !text.startsWith('[Doctor]'))
+    await until(first, { message: `${this.name} to be answered "${line}"` })
+    await this.server.tick() // The rest of a longer answer would be taken for the next one.
+    return first()
+  }
+
   /** Waits for a message with `expected` in it - by default one that is new since the call; returns its text. */
   async sees (expected, { since = this.messages.length, position, timeout } = {}) {
     const found = await until(

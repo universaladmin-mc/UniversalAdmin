@@ -17,15 +17,6 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
     return player
   }
 
-  /** The first answer to `line`, as the server sent it. */
-  async function answer (player, line) {
-    const since = player.now()
-    player.say(line)
-    await until(() => player.now() > since, { message: `${player.name} to be answered "${line}"` })
-    await server.tick() // The rest of a longer answer would be taken for the next one.
-    return player.messages[since]
-  }
-
   function assertUnknown (real, since) {
     for (const [player, packets] of since) {
       assert.deepEqual(player.packets.holding(real, packets), [], `${player.name} was told the real name`)
@@ -48,21 +39,21 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
     await ghost.run('/vanish', t('moderation.result.vanish-on'))
     const guest = await server.join('Guest')
     const knowing = await server.join('Knowing', { permissions: ['nick.see', 'bypass.vanish'] })
-    const nobody = await answer(guest, '/msg Nobody_X hi')
+    const nobody = await guest.replyTo('/msg Nobody_X hi')
     const everything = from(guest)
 
     async function whispers (nick, real) {
       const quiet = [star.now(), ghost.now()]
       for (const command of ['/msg', '/tell', '/w', '/minecraft:tell']) {
         for (const name of [real, real.toLowerCase(), `"${real}"`, 'Ghosty']) {
-          assert.deepEqual(await answer(guest, `${command} ${name} hi`), nobody, `${command} ${name}`)
+          assert.deepEqual(await guest.replyTo(`${command} ${name} hi`), nobody, `${command} ${name}`)
         }
       }
       await server.tick()
       assert.ok(!star.saw(/whispers/, quiet[0]) && !ghost.saw(/whispers/, quiet[1]), 'a message arrived all the same')
       for (const command of ['/msg', '/tell', '/w', '/minecraft:tell']) {
         const since = star.now()
-        assert.match((await answer(guest, `${command} ${nick} hello ${command}`)).text, new RegExp(`${nick}.*hello ${command}`))
+        assert.match((await guest.replyTo(`${command} ${nick} hello ${command}`)).text, new RegExp(`${nick}.*hello ${command}`))
         await star.sees(`hello ${command}`, { since })
       }
       for (const [name, reached] of [[nick, star], [real, star], ['Ghosty', ghost]]) {
@@ -73,7 +64,7 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
       const since = guest.now()
       star.say('/msg Guest hello from me')
       assert.match(await guest.sees('hello from me', { since }), new RegExp(nick))
-      assert.match((await answer(star, `/msg ${real} note to self`)).text, /note to self/)
+      assert.match((await star.replyTo(`/msg ${real} note to self`)).text, /note to self/)
     }
 
     await whispers(NICK, REAL)
@@ -183,7 +174,7 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
     const mod = await unknowing('Warden')
     const lead = await server.join('Knows_It', { op: true })
     const since = mod.packets.now()
-    const texts = async (name, line) => (await answer(mod, `/${line.replace('NAME', name)}`)).text.replaceAll(name, 'NAME').replace(/#\d+/, '#1')
+    const texts = async (name, line) => (await mod.replyTo(`/${line.replace('NAME', name)}`)).text.replaceAll(name, 'NAME').replace(/#\d+/, '#1')
 
     for (const line of ['heal NAME', 'feed NAME', 'extinguish NAME', 'fly NAME', 'admin gamemode survival NAME', 'speed walk 2 NAME',
       'tphere NAME', 'admin tp NAME', 'admin tp NAME Warden', 'clearinv NAME confirm', 'invsee NAME', 'endersee NAME', 'kick NAME out',
@@ -210,7 +201,7 @@ suite('nick leaks', { config: { 'chat.protection.enabled': false } }, ({ server,
     await server.permission('Prober', 'bypass.vanish', false)
     const mod = await unknowing('Prober')
     const vip = await server.join('Vip', { permissions: ['nick.use'] })
-    const asked = async (player, line, name) => (await answer(player, line.replace('NAME', name))).text.replaceAll(name, 'NAME')
+    const asked = async (player, line, name) => (await player.replyTo(line.replace('NAME', name))).text.replaceAll(name, 'NAME')
 
     const known = await asked(vip, '/nick NAME own', 'Gone_One')
     for (const name of [REAL, HIDDEN, LEFT]) assert.equal(await asked(vip, '/nick NAME own', name), known, name)
