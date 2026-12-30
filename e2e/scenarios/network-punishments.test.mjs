@@ -46,6 +46,8 @@ network('network-punishments', ({ lobby, survival, database, schema, scenario })
     // The lobby still takes them for its own: the list of players is up to five seconds old.
     await (await joinKnown(lobby, 'HopGuest', mod)).quit()
     const guest = await survival.join('HopGuest')
+    // Until survival has written that, they are nowhere, and nobody can know better.
+    await until(async () => (await rows("SELECT server FROM ua_network_players WHERE name = 'HopGuest'"))[0]?.server === 'survival', { message: 'survival to report who came' })
     await mod.run('/kick HopGuest not so fast', t('moderation.result.kick', 'HopGuest', 'not so fast'))
     assert.match(await guest.kicked(), /not so fast/)
 
