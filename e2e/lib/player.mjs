@@ -96,8 +96,8 @@ export class Player {
   async replyTo (line) {
     const since = this.now()
     this.say(line)
-    // Staff are told about problems of the server by themselves, a few seconds after they have joined.
-    const first = () => this.messages.slice(since).find(({ text }) => !text.startsWith('[Doctor]'))
+    // A few seconds after they have joined, staff are told about the menu and about problems of the server.
+    const first = () => this.messages.slice(since).find(({ text }) => !/^(\[Doctor\]|UniversalAdmin - \/admin )/.test(text))
     await until(first, { message: `${this.name} to be answered "${line}"` })
     await this.server.tick() // The rest of a longer answer would be taken for the next one.
     return first()

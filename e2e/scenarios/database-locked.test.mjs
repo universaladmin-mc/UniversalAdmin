@@ -54,16 +54,19 @@ suite('database-locked', ({ server, scenario }) => {
 
   /**
    * Runs `during` while nothing the plugin asks the database is answered; the server itself goes on.
-   * `lasts()` tells it whether the 15 seconds are not over yet.
+   * `lasts()` tells it whether its ten seconds are not over yet.
    */
   async function withoutDatabase (during) {
     const lock = server.lockDatabase()
-    const end = Date.now() + 15_000
+    const since = server.log.length
     try {
       // Each of these waits five seconds to be written and then gives up: enough to keep the connection busy.
       for (let i = 0; i < 8; i++) server.console(`warn LockedTarget waiting ${i}`)
       server.allowed.push(/^\[UniversalAdmin\] Action core:moderation\.warn failed: .*Failed to save punishment/)
-      await server.tick()
+      // Before they are written they look the player up, and between two of those a login would be answered.
+      // Once the first one has given up, all the others only wait to be written.
+      await until(() => server.log.slice(since).some(({ text }) => text.includes('Failed to save punishment')), { message: 'the first one to give up' })
+      const end = Date.now() + 10_000
       await during(() => Date.now() < end)
       const asked = Date.now()
       await server.tick()
