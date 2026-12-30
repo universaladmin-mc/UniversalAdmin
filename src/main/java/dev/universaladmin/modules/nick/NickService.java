@@ -219,14 +219,27 @@ public final class NickService {
         });
     }
 
-    /** Takes every nick off before the module stops - they come back when it starts again. Main thread only. */
+    /**
+     * Takes every nick off before the module stops - they come back when it
+     * starts again. If the whole server stops, nobody is to see the real names
+     * in the last moment: nicked players are hidden first. Main thread only.
+     */
     public void takeAllOff() {
         for (NickRuntimeState.Active active : state.allActive()) {
             Player player = Bukkit.getPlayer(active.nick().playerId());
             if (player != null) {
+                if (Bukkit.isStopping()) {
+                    hideForGood(player);
+                }
                 takeOff(player);
             }
         }
+    }
+
+    /** Without naming the plugin, unlike {@link #hide}: Paper refuses that to one that is being disabled. */
+    @SuppressWarnings("deprecation")
+    private static void hideForGood(Player player) {
+        Bukkit.getOnlinePlayers().stream().filter(viewer -> !viewer.equals(player)).forEach(viewer -> viewer.hidePlayer(player));
     }
 
     /** Another server changed a nick: reload the row, and take the nick off here if it was removed there. */

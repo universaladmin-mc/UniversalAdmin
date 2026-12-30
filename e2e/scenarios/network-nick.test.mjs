@@ -89,6 +89,23 @@ network('network-nick', ({ lobby, survival, scenario }) => {
     assert.ok(!read[1].lore.join().includes(NICK))
   })
 
+  scenario('whoever moves on right after joining keeps the nick, also where they may not have one', async () => {
+    const [REAL, NICK] = ['Hazel_V', 'Hollyhock']
+    const guest = await lobby.join('NetGuest')
+    const first = await survival.join(REAL, { permissions: ['nick.use'] })
+    await first.run(`/nick ${NICK} own`, t('nick.set-own-skin', NICK))
+    await first.quit()
+    await sleep(6_000) // Longer than a server takes to notice that they have left.
+
+    const everything = guest.packets.now()
+    const there = await survival.join(REAL)
+    const here = await lobby.join(REAL)
+    there.leave()
+    await until(() => guest.lists(NICK), { message: 'the nick on the lobby' })
+    assert.ok(!here.saw(t('nick.lost-permission', NICK)))
+    assert.deepEqual(guest.packets.holding(REAL, everything), [])
+  })
+
   scenario('a nick on the maintenance list of the network lets the player behind it in on every server', async () => {
     const [REAL, NICK] = ['Aspen_V', 'Harbour']
     const star = await survival.join(REAL, { permissions: ['nick.use'] })

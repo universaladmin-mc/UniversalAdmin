@@ -126,9 +126,14 @@ The rules forbid packet hacks and NMS in the core.
   nick on, the index kept the nick after it had ended or was somebody else's, and a
   ban by it hit the wrong account. So the own profile is put on right before both,
   hidden from everybody so that the name does not flash up: from the end of
-  `PlayerRespawnEvent` to the first event after the respawn
-  (`PlayerChangedWorldEvent` or `PlayerPostRespawnEvent`), and from the end of
-  `PlayerQuitEvent`. Every other plugin sees the nick in all of these events.
+  `PlayerRespawnEvent` to the first event after the respawn, and from the end of
+  `PlayerQuitEvent`. Every other plugin sees the nick in all of these events. The
+  first event is `PlayerPostRespawnEvent`, `PlayerChangedWorldEvent` if they respawn
+  in another world, or `PlayerAdvancementCriterionGrantEvent` if 1.21.7 announces an
+  advancement for that before it.
+- **When the server stops, whoever has a nick is hidden before it comes off (2.6)**,
+  for the same reason: the own name is what the server saves then. If only the module
+  stops they stay visible and are shown as themselves.
 - **Names are looked up as if that had failed.** The data of a player who died under a
   nick before 2.6 has the nick, and so does whatever Paper saves while they play if the
   server then crashes. `PlayerNames#of` therefore asks the stored nicks, then what

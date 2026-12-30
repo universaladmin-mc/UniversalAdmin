@@ -76,6 +76,9 @@ Updates with a look first, for the extensions too, and a nick that keeps its sec
   `/msg` by it reached whoever had it before. And if the player had left, a ban by the
   nick stored the nick as their real name. What other plugins read about somebody who
   is offline is the real name now, too.
+- When the server stopped, the player list showed everybody with a nick under the real
+  name for a moment. And whoever moved to another server of the network within seconds
+  of joining could lose the nick there.
 - Two changes to maintenance at the same moment, or on two servers of a network:
   the later one could take back the first one, for example switch maintenance off
   again by adding somebody to the list of allowed players. Now both count.

@@ -132,6 +132,9 @@ does not on purpose:
 - **The moment you change.** Whoever is online sees one name go and another one
   come. Take the nick before you join, or while nobody is watching: with
   `nick.restore-on-rejoin` you arrive under it.
+- **A server stop.** Older Minecraft versions, 1.21.11 for example, then write
+  "... left the game" with the real name into the chat of everybody who is still
+  online. 26.4 does not.
 - **What you do as staff** is announced with your real name, see above.
 - **A punishment by the real name.** Staff without `universaladmin.nick.see`
   can still ban, mute, warn or freeze an account by its real name, and it hits

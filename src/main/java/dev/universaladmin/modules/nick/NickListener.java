@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.nick;
 
+import com.destroystokyo.paper.event.player.PlayerAdvancementCriterionGrantEvent;
 import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionExecutor;
@@ -12,6 +13,7 @@ import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.login.LoginGuard;
 import dev.universaladmin.login.NoAnswerException;
 import dev.universaladmin.modules.nick.action.NickActions;
+import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.status.Nicks;
 import java.util.HashSet;
@@ -89,7 +91,9 @@ final class NickListener implements Listener {
             if (stored.isEmpty()) {
                 return;
             }
-            boolean fromOtherServer = switchingServers(playerId);
+            boolean fromOtherServer = network.enabled() && (elsewhere(network.player(playerId))
+                    // The list is a few seconds old: whoever has just come to the other server is not on it yet.
+                    || elsewhere(guard.await(network.locate(playerId).exceptionally(error -> Optional.empty()))));
             if (nicks.restoreOnRejoin() || fromOtherServer) {
                 state.setPending(playerId, stored.get());
                 if (fromOtherServer) {
@@ -103,10 +107,8 @@ final class NickListener implements Listener {
         }
     }
 
-    private boolean switchingServers(UUID playerId) {
-        return network.enabled() && network.player(playerId)
-                .filter(elsewhere -> !elsewhere.server().equalsIgnoreCase(network.serverName()))
-                .isPresent();
+    private boolean elsewhere(Optional<NetworkPlayer> listed) {
+        return listed.filter(player -> !player.server().equalsIgnoreCase(network.serverName())).isPresent();
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -170,7 +172,17 @@ final class NickListener implements Listener {
         nicks.respawning(event.getPlayer());
     }
 
-    /** What Paper calls first after a respawn, if it leads into another world. */
+    /**
+     * A respawn that leads into another world can earn an advancement, which
+     * everybody reads with the name the player has at that moment. Paper has
+     * them in its index by then; 1.21.7 calls no event in between.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onCriterion(PlayerAdvancementCriterionGrantEvent event) {
+        nicks.respawned(event.getPlayer());
+    }
+
+    /** Comes before {@link #onRespawned} if they respawn in another world, and other plugins read the name here. */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onWorldChange(PlayerChangedWorldEvent event) {
         nicks.respawned(event.getPlayer());

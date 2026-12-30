@@ -36,6 +36,7 @@ import org.mockito.MockedStatic;
  * down - in its index of who is online, in the player's saved data - and what
  * the others see meanwhile.
  */
+@SuppressWarnings("deprecation")
 class NickServiceTest {
 
     private static final String REAL = "Juniper_V";
@@ -70,6 +71,7 @@ class NickServiceTest {
         when(viewer.getUniqueId()).thenReturn(UUID.randomUUID());
         when(viewer.canSee(player)).thenAnswer(call -> shown);
         doAnswer(call -> shown = false).when(viewer).hidePlayer(any(Plugin.class), any(Player.class));
+        doAnswer(call -> shown = false).when(viewer).hidePlayer(player);
         doAnswer(call -> {
             shown = true;
             read();
@@ -78,6 +80,7 @@ class NickServiceTest {
         when(blind.getUniqueId()).thenReturn(UUID.randomUUID());
         doAnswer(call -> nextTick.add(call.getArgument(0))).when(scheduler).runOnMainThread(any());
         bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(player, viewer, blind));
+        bukkit.when(() -> Bukkit.getPlayer(id)).thenReturn(player);
         bukkit.when(() -> Bukkit.getPlayer(viewer.getUniqueId())).thenReturn(viewer);
         bukkit.when(() -> Bukkit.getPlayer(blind.getUniqueId())).thenReturn(blind);
         bukkit.when(() -> Bukkit.createProfileExact(any(), anyString())).thenAnswer(call -> profile(call.getArgument(1)));
@@ -192,6 +195,29 @@ class NickServiceTest {
 
         nicks.arrive(player);
 
+        assertTrue(shown);
+    }
+
+    /** They would all read the real names of the staff in the last moment. */
+    @Test
+    void whenTheServerStopsNobodyReadsTheOwnName() {
+        nick();
+        bukkit.when(Bukkit::isStopping).thenReturn(true);
+
+        nicks.takeAllOff();
+
+        assertEquals(REAL, name, "what is saved about them");
+        assertEquals(List.of(NICK), read);
+        verify(viewer, never()).hidePlayer(any(Plugin.class), any(Player.class));
+    }
+
+    @Test
+    void whenOnlyTheModuleStopsTheyAreThereAsThemselves() {
+        nick();
+
+        nicks.takeAllOff();
+
+        assertEquals(List.of(NICK, REAL), read);
         assertTrue(shown);
     }
 
