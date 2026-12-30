@@ -103,7 +103,8 @@ network('network-nick', ({ lobby, survival, scenario }) => {
     await mod.run('/admin maintenance network on', t('server.result.network-maintenance-on', ANY, ANY))
     for (const server of [lobby, survival]) {
       await until(async () => (await server.tryJoin('Net_Stranger')).refused, { message: `${server.which} to be closed` })
-      const back = await server.join(REAL)
+      // Without it a nick ends when its player comes back, and the list knows nobody by it any more.
+      const back = await server.join(REAL, { permissions: ['nick.use'] })
       await back.quit()
     }
     await mod.run(`/admin maintenance network deny ${NICK}`, t('commands.maintenance.allow-removed', NICK))
