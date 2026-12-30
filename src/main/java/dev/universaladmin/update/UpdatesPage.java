@@ -209,7 +209,7 @@ public final class UpdatesPage extends AbstractListGuiPage<UpdatesPage.Row> {
     private void confirm(Player viewer, Row row) {
         String plugin = row.entry() == null ? null : row.entry().name();
         ConfirmationDialog.Builder question = ConfirmationDialog
-                .ask(plugin == null ? text("update.gui.confirm-all") : text("update.gui.confirm", plugin))
+                .ask(plugin == null ? text("update.gui.confirm-all") : text("update.gui.confirm"))
                 .icon(Material.NETHER_STAR)
                 .danger(ConfirmationDialog.DangerLevel.WARNING)
                 .confirmLabel(plugin == null ? text("update.gui.all", row.list().installable().size()) : text("update.gui.install", plugin));

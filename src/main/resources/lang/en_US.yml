@@ -4298,7 +4298,7 @@ update:
     notes-in-chat: "<gray>What is new is behind the link in the chat"
     all: "<green>Install all ({0})"
     all-lore: "<gray>Downloaded now, in use after the next restart"
-    confirm: "<gold>Update {0}?"
+    confirm: "<gold>Install this update?"
     confirm-all: "<gold>Install all updates?"
     install: "<green>Install {0}"
     change: "<white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}"

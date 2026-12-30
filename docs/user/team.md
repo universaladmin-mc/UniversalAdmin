@@ -109,7 +109,8 @@ lift it.
 
 `/admin ranks` lists everybody with a rank and every operator: since when it
 is known, where it comes from, and when it was last confirmed. The same is in
-the menu under `/admin` → **Ranks**, with the commands to give a rank.
+the menu, with the commands to give a rank: under `/admin` → **Staff & rights** →
+**Who has which rank?**, or **Ranks** for whoever does not see the first.
 
 Permission plugins only tell about players who are online. So:
 
@@ -164,7 +165,7 @@ do what the ranks before it may, and:
 |---|---|---|---|---|
 | [CoreProtect](../extensions/coreprotect.md) | sees who broke and placed what | also sees what was taken out of containers, teleports there | rolls back and restores what one player did | the same for everybody in an area at once |
 | [WorldGuard](../extensions/worldguard.md) | sees regions, who may do what in them, and in which one a player is or left | teleports to regions | changes members and priority, deletes regions | sets flags - other plugins add some that run console commands |
-| [Vault](../extensions/vault.md) | - | - | sees balances | gives, takes and sets money |
+| [Vault](../extensions/vault.md) | sees balances, as part of the player profile | - | - | gives, takes and sets money |
 | [Voice Chat](../extensions/voicechat.md) | joins the staff voice group | sees the voice status on profiles, takes players out of a group | - | - |
 | [MiniMOTD](../extensions/minimotd.md) | - | - | sees and changes the text shown during maintenance | reloads its files |
 | [Discord](../extensions/discord.md) | - | - | - | `/admin discord` |
