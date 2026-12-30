@@ -156,6 +156,8 @@ dated, versioned section below it (see
   [the example](docs/extensions/getting-started.md#10-example-the-right-name-for-every-reader).
 - `GuiItem.playerHead(PlayerRef, ...)` is deprecated. Give it the viewer as the first
   parameter, because not everybody may see the same head.
+- `Arguments.onlinePlayer` finds nobody by a nick that has ended, and `PlayerNames.of`
+  has the real name of a nicked player who is offline, too.
 
 ## [2.5.1] - 2026-12-30
 
