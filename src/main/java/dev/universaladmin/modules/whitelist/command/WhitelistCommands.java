@@ -23,7 +23,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 
 /**
@@ -108,7 +110,9 @@ public final class WhitelistCommands {
             String name = invocation.args().get(first + 1);
             WhitelistPlayers.resolve(invocation.sender(), name).whenComplete((player, error) -> {
                 if (error != null || player.isEmpty()) {
-                    invocation.reply("command.error.player-not-found", name);
+                    WhitelistPlayers.behind(invocation.sender(), name).ifPresentOrElse(
+                            real -> invocation.reply("whitelist.action.nick-of", name, real),
+                            () -> invocation.reply("command.error.player-not-found", name));
                     return;
                 }
                 PlayerRef ref = player.get();
@@ -126,20 +130,25 @@ public final class WhitelistCommands {
             }
             String name = invocation.args().get(first + 1);
             (network ? networkWhitelist : whitelist).listMembers().whenComplete((members, error) -> {
-                Optional<WhitelistMemberView> member = error != null ? Optional.empty() : members.stream()
-                        .filter(candidate -> name.equalsIgnoreCase(candidate.playerName())
-                                || name.equalsIgnoreCase(candidate.playerId().toString())
-                                || PlayerNames.isNick(candidate.playerId(), name))
-                        .findFirst();
+                Optional<WhitelistMemberView> member = error != null ? Optional.empty() : listed(members, name);
                 if (member.isEmpty()) {
                     invocation.reply("commands.whitelist.not-listed", name);
                     return;
                 }
                 PlayerNames.remember(member.get().playerId(), member.get().playerName());
                 invocation.about(new PlayerRef(member.get().playerId(),
-                        PlayerNames.isNick(member.get().playerId(), name) ? name : member.get().playerName()));
+                        name.equalsIgnoreCase(member.get().playerId().toString()) ? member.get().playerName() : name));
                 invocation.run(network ? WhitelistActionIds.NETWORK_REMOVE : WhitelistActionIds.REMOVE, member.get().playerId());
             });
+        }
+
+        /** Who is called that; the nick of somebody else comes last - the list is one of accounts. */
+        static Optional<WhitelistMemberView> listed(List<WhitelistMemberView> members, String name) {
+            return Stream.<Predicate<WhitelistMemberView>>of(
+                            member -> name.equalsIgnoreCase(member.playerName()),
+                            member -> name.equalsIgnoreCase(member.playerId().toString()),
+                            member -> PlayerNames.isNick(member.playerId(), name))
+                    .flatMap(called -> members.stream().filter(called)).findFirst();
         }
 
         private void list(CommandInvocation invocation, boolean network) {

@@ -31,6 +31,7 @@ public interface StaffChat {
     }
 
     /**
+     * @param sender by the real name, also of a player with a nick: say so to whoever sets the bridge up
      * @param server where it was written; {@code null} for this server
      * @param via    the bridge it came through ("Discord"); {@code null} if written in game - a bridge skips
      *               its own messages by this

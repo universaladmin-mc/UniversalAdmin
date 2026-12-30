@@ -445,6 +445,12 @@ public GuiItem icon(Player viewer, PlayerRef target) {
 - `PlayerNames.isBehindNick(viewer, player)`: whether the only reason is the nick.
 - `requiresOnline()` is asked with the same rule: the button is not shown for
   somebody who is offline for the viewer.
+- `PlayerNames.isNickTo(viewer, player)`: the page is about a nick, and the viewer may
+  not know whose it is. Leave out what only one account has, such as the UUID or the
+  first join: the page of the account says the same.
+- While a player respawns and once they have left, `Player#getName()` is the real name
+  for the server's own sake. Listeners of `PlayerRespawnEvent` and `PlayerQuitEvent`
+  still read the nick; at `MONITOR` it depends on whose turn is first.
 
 ## Reference
 

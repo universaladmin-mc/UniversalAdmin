@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.action.Source;
+import dev.universaladmin.core.NickedPlayer;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.core.UniversalAdmin;
 import dev.universaladmin.core.UniversalAdminProvider;
@@ -146,6 +147,33 @@ class DefaultAuditServiceTest {
 
         assertEquals(5, deleted);
         verify(repository).deleteOlderThan(any(Instant.class));
+    }
+
+    /** Notes, warnings and the whitelist come with the real name: the entry still says under which one the player went. */
+    @Test
+    void theNickIsNotedWhicheverNameTheEntryCameWith() {
+        AuditEventRepository repository = mock(AuditEventRepository.class);
+        when(repository.save(any())).thenAnswer(invocation -> CompletableFuture.completedFuture(invocation.getArgument(0)));
+        SettingsService settings = mock(SettingsService.class);
+        when(settings.get(CoreSettings.AUDIT_ENABLED)).thenReturn(true);
+        DefaultAuditService service = new DefaultAuditService(repository, settings);
+        List<AuditEvent> saved = new ArrayList<>();
+        service.subscribe(saved::add);
+        try (NickedPlayer server = new NickedPlayer()) {
+            for (String name : new String[] {NickedPlayer.REAL, NickedPlayer.NICK, null}) {
+                service.record(AuditEvent.builder(AuditEventType.core("moderation.warn"), Actor.console(), Source.COMMAND, "Warned")
+                        .target(new ActionTarget(ActionTarget.PLAYER_TYPE, server.id.toString(), name)).build()).join();
+            }
+            server.left();
+            service.record(AuditEvent.builder(AuditEventType.core("staff.command"),
+                    Actor.player(server.id, NickedPlayer.REAL, PermissionEvaluator.allowAll()), Source.COMMAND, "Left").build()).join();
+        }
+
+        assertEquals(List.of(NickedPlayer.NICK, NickedPlayer.NICK, NickedPlayer.NICK),
+                saved.subList(0, 3).stream().map(event -> event.metadata().get("target-nick")).toList());
+        assertEquals(NickedPlayer.REAL, saved.get(1).target().displayName());
+        assertNull(saved.get(2).target().displayName());
+        assertEquals(NickedPlayer.NICK, saved.get(3).metadata().get("actor-nick"));
     }
 
     @Test

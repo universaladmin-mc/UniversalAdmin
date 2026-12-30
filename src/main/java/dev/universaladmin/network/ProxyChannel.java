@@ -1,5 +1,6 @@
 package dev.universaladmin.network;
 
+import dev.universaladmin.core.PlayerNames;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -83,9 +84,9 @@ final class ProxyChannel implements PluginMessageListener {
         send(carrier, "ConnectOther", playerName, server);
     }
 
-    /** Disconnects {@code player} from the proxy itself, with {@code reason}. */
+    /** Disconnects {@code player} from the proxy itself, with {@code reason}. The proxy knows nobody by a nick. */
     void kick(Player player, Component reason) {
-        send(player, "KickPlayerRaw", player.getName(), GsonComponentSerializer.gson().serialize(reason));
+        send(player, "KickPlayerRaw", PlayerNames.real(player), GsonComponentSerializer.gson().serialize(reason));
     }
 
     /** The name the proxy knows this server by. */

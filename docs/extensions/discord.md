@@ -107,7 +107,9 @@ channel; what members with `universaladmin.chat.staff` write in that
 channel appears in game as `[Staff] [Discord] Nick: ...`. Messages from
 members without that permission get a 🚫 reaction and are not forwarded.
 In network mode, staff chat from every server reaches Discord, tagged with
-the server.
+the server. A player with a [nick](../user/modules/nick.md) is posted by the real
+name, here and in the log channel: let only those read these channels who may
+know it.
 
 ### Reports
 

@@ -11,6 +11,7 @@ import dev.universaladmin.modules.backups.BackupSummary;
 import dev.universaladmin.modules.backups.BackupsMigration;
 import dev.universaladmin.modules.backups.DeathDrops;
 import dev.universaladmin.modules.backups.Handout;
+import dev.universaladmin.modules.backups.RestoreAskedNameMigration;
 import dev.universaladmin.modules.backups.RestoreOrder;
 import dev.universaladmin.modules.backups.RestoreScope;
 import dev.universaladmin.modules.backups.StoredInventory;
@@ -78,6 +79,7 @@ class JdbcBackupsTest {
         dataSource = DataSourceFactory.create(DatabaseConfig.sqlite("backups.db"), dir);
         MigrationRunner migrations = new MigrationRunner(dataSource, Logger.getLogger("test"));
         migrations.register(new BackupsMigration());
+        migrations.register(new RestoreAskedNameMigration());
         migrations.runPending();
         backups = new JdbcBackupRepository(dataSource, IMMEDIATE);
         orders = new JdbcRestoreOrderRepository(dataSource, IMMEDIATE);
@@ -101,7 +103,7 @@ class JdbcBackupsTest {
     }
 
     private RestoreOrder order(UUID player, BackupSummary backup) {
-        return new RestoreOrder(player, "Steve", backup.id(), RestoreScope.ENDER_CHEST, "survival", "Admin", alex, now);
+        return new RestoreOrder(player, "Steve", backup.id(), RestoreScope.ENDER_CHEST, "survival", "Admin", alex, now, "Thistle");
     }
 
     @Test
@@ -226,14 +228,15 @@ class JdbcBackupsTest {
         RestoreOrder order = order(steve, saved);
 
         assertTrue(orders.add(order).join());
-        assertFalse(orders.add(new RestoreOrder(steve, "Steve", saved.id(), RestoreScope.EVERYTHING, null, "CONSOLE", null, now)).join());
+        assertFalse(orders.add(new RestoreOrder(steve, "Steve", saved.id(), RestoreScope.EVERYTHING, null, "CONSOLE", null, now, null)).join());
         assertEquals(order, orders.find(steve).join().orElseThrow());
+        assertEquals("Thistle", orders.find(steve).join().orElseThrow().askedAs());
 
         assertTrue(orders.remove(order, Set.of()).join());
         assertFalse(orders.remove(order, Set.of()).join());
         assertTrue(orders.find(steve).join().isEmpty());
 
-        RestoreOrder fromConsole = new RestoreOrder(steve, "Steve", saved.id(), RestoreScope.EVERYTHING, null, "CONSOLE", null, now);
+        RestoreOrder fromConsole = new RestoreOrder(steve, "Steve", saved.id(), RestoreScope.EVERYTHING, null, "CONSOLE", null, now, null);
         orders.add(fromConsole).join();
         assertEquals(fromConsole, orders.find(steve).join().orElseThrow());
     }
@@ -242,7 +245,7 @@ class JdbcBackupsTest {
     void anOldOrderIsNotMistakenForANewOne() {
         BackupSummary saved = simple(steve, BackupCause.QUIT, now);
         RestoreOrder old = order(steve, saved);
-        orders.add(new RestoreOrder(steve, "Steve", saved.id(), RestoreScope.ENDER_CHEST, "survival", "Admin", alex, now.plusSeconds(5))).join();
+        orders.add(new RestoreOrder(steve, "Steve", saved.id(), RestoreScope.ENDER_CHEST, "survival", "Admin", alex, now.plusSeconds(5), null)).join();
 
         assertFalse(orders.remove(old, Set.of()).join(), "cancelled and ordered again since the page was opened");
         assertTrue(orders.find(steve).join().isPresent());

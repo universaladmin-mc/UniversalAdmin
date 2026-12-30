@@ -81,7 +81,8 @@ others read.
   comma-separated name list. Only the names you add or take off change; what
   somebody else did to the list in the meantime stays. The list holds accounts:
   a new name on it that is a [nick](nick.md) is stored as the player behind it,
-  and `/admin maintenance deny <nick>` takes that player off again.
+  and `/admin maintenance deny <nick>` takes that player off again. If an account of
+  that name is on the list, it means that one.
 
 If somebody else switched maintenance on or off while you had the page or the
 form open, on this server or, for the network's, on another one, it stays the

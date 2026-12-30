@@ -540,7 +540,11 @@ survival.
       Notch's profile has the **Nick** button, a click ends the nick.
 - [ ] Admin (nicked) bans Player → the ban and the audit log name Admin;
       the audit entry has `actor-nick: Notch`.
-- [ ] Player joins whose real name is someone's nick → that nick ends.
+- [ ] Admin (nicked) dies, respawns, `/unnick`; then Player takes that nick →
+      `/kick <nick>` and `/msg <nick>` reach Player, not Admin.
+- [ ] Admin (nicked) dies, leaves; `/ban <nick>` → the ban names Admin.
+- [ ] Player joins whose real name is someone's nick → that nick ends, also if
+      its owner has left; they read so at their next join.
 - [ ] Network: Admin nicked on lobby switches to survival → still Notch;
       `/nick list` on survival lists Notch on lobby; `/unnick Admin` on
       lobby ends the nick on survival.

@@ -125,7 +125,9 @@ final class WhitelistAddForm {
                     if (matches.isEmpty()) {
                         account.ifPresentOrElse(player -> add(viewer, typed, expiresAt, player, () -> menu.accept(() -> caller.open(viewer))),
                                 () -> {
-                                    say(viewer, "whitelist.gui.add.no-account", typed.name());
+                                    WhitelistPlayers.behind(viewer, typed.name()).ifPresentOrElse(
+                                            real -> say(viewer, "whitelist.action.nick-of", typed.name(), real),
+                                            () -> say(viewer, "whitelist.gui.add.no-account", typed.name()));
                                     menu.accept(() -> open(viewer, typed));
                                 });
                     } else {

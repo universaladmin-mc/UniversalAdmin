@@ -131,19 +131,23 @@ public final class PlayerCommands {
                 } else if (snapshot.isEmpty()) {
                     invocation.reply("players.not-found", target.name());
                 } else {
-                    report(invocation, snapshot.get());
+                    report(invocation, snapshot.get(), PlayerNames.isNickTo(invocation.sender(), target));
                 }
             }));
         }
 
-        private void report(CommandInvocation invocation, PlayerSnapshot snapshot) {
+        private void report(CommandInvocation invocation, PlayerSnapshot snapshot, boolean nick) {
             invocation.line("commands.info.header", snapshot.name(),
                     MessageService.markup(messages.get(MessageKey.of(snapshot.online()
                             ? "players.gui.field.status-online" : "players.gui.field.status-offline"))));
-            invocation.line("commands.info.uuid", snapshot.id().toString());
-            invocation.line("commands.info.first-join", format(snapshot.firstJoin()));
-            invocation.line("commands.info.last-seen", format(snapshot.lastSeen()));
-            invocation.line("commands.info.playtime", snapshot.totalPlaytime() == null ? "-" : DurationParser.format(snapshot.totalPlaytime()));
+            if (nick) {
+                invocation.line("commands.info.nick");
+            } else {
+                invocation.line("commands.info.uuid", snapshot.id().toString());
+                invocation.line("commands.info.first-join", format(snapshot.firstJoin()));
+                invocation.line("commands.info.last-seen", format(snapshot.lastSeen()));
+                invocation.line("commands.info.playtime", snapshot.totalPlaytime() == null ? "-" : DurationParser.format(snapshot.totalPlaytime()));
+            }
             if (snapshot.online() && snapshot.world() != null && snapshot.x() != null) {
                 invocation.line("commands.info.location", String.valueOf(snapshot.world()),
                         // As text: a number would come out as "-1,234".

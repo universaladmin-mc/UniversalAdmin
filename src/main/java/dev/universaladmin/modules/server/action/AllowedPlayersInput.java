@@ -33,8 +33,7 @@ public record AllowedPlayersInput(Set<String> shown, Set<String> wanted) {
         return new AllowedPlayersInput(shown, wanted);
     }
 
-    public static AllowedPlayersInput without(Set<String> shown, String... names) {
-        return new AllowedPlayersInput(shown,
-                shown.stream().filter(other -> Arrays.stream(names).noneMatch(other::equalsIgnoreCase)).collect(Collectors.toSet()));
+    public static AllowedPlayersInput without(Set<String> shown, String name) {
+        return new AllowedPlayersInput(shown, shown.stream().filter(other -> !other.equalsIgnoreCase(name)).collect(Collectors.toSet()));
     }
 }

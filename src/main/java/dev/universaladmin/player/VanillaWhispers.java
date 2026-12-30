@@ -1,9 +1,9 @@
 package dev.universaladmin.player;
 
+import dev.universaladmin.command.Arguments;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.ServiceRegistry;
-import dev.universaladmin.status.Nicks;
 import dev.universaladmin.status.PlayerStatus;
 import java.util.Locale;
 import java.util.Optional;
@@ -88,15 +88,14 @@ public final class VanillaWhispers implements Listener {
     }
 
     private Optional<String> nameFor(CommandSender sender, String typed) {
-        Player found = Bukkit.getPlayerExact(typed);
-        if (found != null) {
-            boolean nobody = vanishedFor(sender, found) || PlayerNames.isBehindNick(sender, new PlayerRef(found.getUniqueId(), typed));
-            return nobody ? Optional.of(NOBODY) : Optional.empty();
+        // Whom the game would reach. That may be somebody who has left, or had that name once.
+        Player reached = Bukkit.getPlayerExact(typed);
+        Player meant = Arguments.onlinePlayer(typed).orElse(null);
+        if (meant == null || vanishedFor(sender, meant) || PlayerNames.isBehindNick(sender, new PlayerRef(meant.getUniqueId(), typed))) {
+            return reached == null ? Optional.empty() : Optional.of(NOBODY);
         }
-        return services.get(Nicks.class).flatMap(nicks -> nicks.byName(typed))
-                .filter(nick -> Bukkit.getPlayer(nick.playerId()) != null)
-                .filter(nick -> !vanishedFor(sender, Bukkit.getPlayer(nick.playerId())))
-                .map(nick -> READ_WITHOUT_QUOTES.matcher(nick.realName()).matches() ? nick.realName() : '"' + nick.realName() + '"');
+        String real = PlayerNames.real(meant);
+        return meant.equals(reached) ? Optional.empty() : Optional.of(READ_WITHOUT_QUOTES.matcher(real).matches() ? real : '"' + real + '"');
     }
 
     /** Vanished with UniversalAdmin: other plugins hide players for other reasons, and whispering is not theirs to forbid. */

@@ -14,6 +14,11 @@ clean on its own.
 - Or start a normal chat message with **`#`** (`chat.staff-chat.prefix`;
   set it to `""` to disable).
 
+Staff who may not see [who is behind a nick](nick.md#who-sees-the-real-name) read
+the nick of whoever writes. The console and
+[Discord](../../extensions/discord.md#staff-chat) get the real name, and so does
+everybody on a server of the network that still runs an older version.
+
 Staff chat is conversation, not an admin action, so it is not audited.
 Muted staff can still use staff chat.
 

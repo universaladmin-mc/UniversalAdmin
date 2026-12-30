@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.moderation;
 
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
@@ -59,7 +60,7 @@ public final class ModerationChatListener implements Listener {
                 event.setCancelled(true);
                 player.sendMessage(ComponentMessages.render(
                         messages.get(player, MessageKey.of("moderation.enforcement.chat-unchecked"))));
-                logger.warning(() -> "Held back a chat message of " + player.getName()
+                logger.warning(() -> "Held back a chat message of " + PlayerNames.real(player)
                         + ": the database could not be asked about mutes (" + e.getMessage()
                         + "). See database.when-login-check-fails in config.yml.");
             }

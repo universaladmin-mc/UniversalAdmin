@@ -16,6 +16,7 @@ import dev.universaladmin.modules.moderation.notes.PlayerNote;
 import dev.universaladmin.modules.moderation.notes.PlayerNotesMigration;
 import dev.universaladmin.modules.players.PlayerProfile;
 import dev.universaladmin.modules.players.PlayerProfileMigration;
+import dev.universaladmin.modules.players.PlayerSeenBeforeMigration;
 import dev.universaladmin.modules.players.jdbc.JdbcPlayerProfileRepository;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.storage.DatabaseConfig;
@@ -71,6 +72,7 @@ class JdbcImportRepositoryTest {
             migrations.register(new PlayerNotesMigration());
             migrations.register(new ImportRecordsMigration());
             migrations.register(new PlayerProfileMigration());
+            migrations.register(new PlayerSeenBeforeMigration());
             migrations.runPending();
 
             JdbcImportRepository repository = new JdbcImportRepository(dataSource, IMMEDIATE);

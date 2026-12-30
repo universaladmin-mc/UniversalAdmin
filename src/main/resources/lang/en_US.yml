@@ -121,6 +121,7 @@ players:
         condition-unknown: "<gray>Health: only known while online"
       uuid: "<white>UUID"
       uuid-chat: "<gray>UUID of {0}: "
+      uuid-nick: "<gray>This is a nick. The UUID belongs to the account behind it."
       previous: "<white>Previous: {0}"
       next: "<white>Next: {0}"
       moderate: "<red>All about punishing"
@@ -1155,6 +1156,7 @@ whitelist:
   action:
     temporary-not-permitted: "<red>You are not allowed to set an expiration on a whitelist entry."
     network-required: "<red>The network whitelist needs network mode (network.enabled in config.yml)."
+    nick-of: "<red><white>{0}</white> is the nick of <white>{1}</white>, who is offline - add them by that name."
   enforcement:
     expired: "<red>Your temporary whitelist access has expired."
     network: "<red>This network is whitelisted - you are not on the list."
@@ -2232,6 +2234,7 @@ commands:
     first-join: "<gray>First join: <white>{0}"
     last-seen: "<gray>Last seen: <white>{0}"
     playtime: "<gray>Total playtime: <white>{0}"
+    nick: "<gray>This is a nick: UUID, first join and playtime belong to the account behind it."
     location: "<gray>Location: <white>{0}</white> at <white>{1}, {2}, {3}"
     state: "<gray>Gamemode <white>{0}</white>, health <white>{1}</white>, food <white>{2}</white>, ping <white>{3}ms"
   heal:
@@ -3582,6 +3585,7 @@ nick:
   set-own-skin: "<green>You are now shown as <white>{0}</white>, with your own skin."
   cleared: "<green>Your nick <white>{0}</white> has ended - you are shown as yourself again."
   cleared-other: "<green>The nick <white>{0}</white> of <white>{1}</white> has ended."
+  cleared-nick: "<green>The nick <white>{0}</white> has ended."
   not-nicked: "<yellow>You are not nicked."
   not-nicked-other: "<yellow><white>{0}</white> is not nicked."
   not-online: "<red><white>{0}</white> must be online on this server to get a nick."
@@ -3594,7 +3598,7 @@ nick:
   skin-not-found: "<red>There is no account named <white>{0}</white> to take the skin from."
   others-denied: "<red>You may only change your own nick."
   removed-by-staff: "<yellow>Your nick was ended - you are shown as yourself again."
-  lost-name: "<yellow>Your nick <white>{0}</white> belongs to someone who is online now - you are shown as yourself."
+  lost-name: "<yellow>Your nick <white>{0}</white> has been taken by somebody else in the meantime - you are shown as yourself."
   lost-permission: "<yellow>You are shown as yourself again - you no longer have the permission for your nick <white>{0}</white>."
   skin-own: "own skin"
   list-empty: "<gray>Nobody is nicked right now."

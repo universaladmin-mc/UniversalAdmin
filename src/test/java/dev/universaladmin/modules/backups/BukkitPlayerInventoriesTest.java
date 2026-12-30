@@ -167,7 +167,7 @@ class BukkitPlayerInventoriesTest {
         when(steve.getPersistentDataContainer()).thenReturn(data);
         InventoryCapture before = captured();
         RestoreOrder order = new RestoreOrder(before.playerId(), "Steve", 7, RestoreScope.INVENTORY, null, "Admin", null,
-                Instant.ofEpochMilli(1234));
+                Instant.ofEpochMilli(1234), null);
 
         assertEquals(PlayerInventories.Replaced.DONE, replace(before, order));
 

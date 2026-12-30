@@ -207,7 +207,10 @@ with name, first join and last seen from the database.
 A player you may not know to be online looks the same: a
 [vanished](staff-tools.md#vanish) one, or one with a [nick](nick.md) whom you look
 up by the real name without `universaladmin.nick.see`. Last Seen and Total
-Playtime are then those from before they joined.
+Playtime are then those from before they joined, on every server of a network;
+whoever was away for less than a minute never left in this sense. By the nick the
+page has no UUID, First Join, Total Playtime and respawn location, because the page
+of the account has the same.
 
 Not available offline: World, Coordinates, Gamemode, Health, Food,
 Saturation, XP, Level, Ping, Locale, Active Effects, IP address, Inventory,

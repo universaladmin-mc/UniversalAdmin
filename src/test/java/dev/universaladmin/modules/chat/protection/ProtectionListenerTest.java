@@ -324,6 +324,7 @@ class ProtectionListenerTest {
     void staffCanBeToldInPrivateWhatSomebodyWrote() {
         Player staff = player();
         when(staff.getName()).thenReturn("Mod");
+        when(staff.isOnline()).thenReturn(true);
         when(staff.hasPermission(ProtectionPermissions.NOTIFY.value())).thenReturn(true);
         when(writer.canSee(staff)).thenReturn(true);
         bukkit.when(() -> Bukkit.getPlayerExact("mod")).thenReturn(staff);

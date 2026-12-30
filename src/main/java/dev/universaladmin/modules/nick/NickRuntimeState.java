@@ -25,18 +25,10 @@ import net.kyori.adventure.text.Component;
  */
 final class NickRuntimeState {
 
-    /**
-     * @param respawned the player respawned while nicked - Paper then also
-     *                  knows them by the nick, see {@link NickListener#onQuit}
-     */
-    record Active(NickRecord nick, PlayerProfile realProfile, Component realDisplayName, boolean respawned) {
-
-        Active respawn() {
-            return new Active(nick, realProfile, realDisplayName, true);
-        }
+    record Active(NickRecord nick, PlayerProfile realProfile, Component realDisplayName) {
 
         Active with(NickRecord changed) {
-            return new Active(changed, realProfile, realDisplayName, respawned);
+            return new Active(changed, realProfile, realDisplayName);
         }
     }
 
@@ -61,10 +53,6 @@ final class NickRuntimeState {
     Optional<Active> deactivate(UUID playerId) {
         broughtAlong.remove(playerId);
         return Optional.ofNullable(active.remove(playerId));
-    }
-
-    void markRespawned(UUID playerId) {
-        active.computeIfPresent(playerId, (id, state) -> state.respawn());
     }
 
     /**

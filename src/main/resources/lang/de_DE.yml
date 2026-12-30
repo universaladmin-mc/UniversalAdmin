@@ -118,6 +118,7 @@ players:
         condition-unknown: "<gray>Leben: nur bekannt, wenn online"
       uuid: "<white>UUID"
       uuid-chat: "<gray>UUID von {0}: "
+      uuid-nick: "<gray>Das ist ein Nick. Die UUID gehört zum Konto dahinter."
       previous: "<white>Vorheriger: {0}"
       next: "<white>Nächster: {0}"
       moderate: "<red>Alles zum Bestrafen"
@@ -1152,6 +1153,7 @@ whitelist:
   action:
     temporary-not-permitted: "<red>Du darfst keine Ablaufzeit für einen Whitelist-Eintrag setzen."
     network-required: "<red>Die Netzwerk-Whitelist braucht den Netzwerkmodus (network.enabled in der config.yml)."
+    nick-of: "<red><white>{0}</white> ist der Nick von <white>{1}</white>, der gerade offline ist - füge den Spieler unter diesem Namen hinzu."
   enforcement:
     expired: "<red>Dein befristeter Whitelist-Zugang ist abgelaufen."
     network: "<red>Dieses Netzwerk hat eine Whitelist - du stehst nicht darauf."
@@ -2229,6 +2231,7 @@ commands:
     first-join: "<gray>Erster Join: <white>{0}"
     last-seen: "<gray>Zuletzt gesehen: <white>{0}"
     playtime: "<gray>Gesamtspielzeit: <white>{0}"
+    nick: "<gray>Das ist ein Nick: UUID, erster Join und Spielzeit gehören zum Konto dahinter."
     location: "<gray>Position: <white>{0}</white> bei <white>{1}, {2}, {3}"
     state: "<gray>Spielmodus <white>{0}</white>, Leben <white>{1}</white>, Hunger <white>{2}</white>, Ping <white>{3}ms"
   heal:
@@ -3579,6 +3582,7 @@ nick:
   set-own-skin: "<green>Du wirst jetzt als <white>{0}</white> angezeigt, mit deinem eigenen Skin."
   cleared: "<green>Dein Nick <white>{0}</white> ist beendet - du wirst wieder als du selbst angezeigt."
   cleared-other: "<green>Der Nick <white>{0}</white> von <white>{1}</white> ist beendet."
+  cleared-nick: "<green>Der Nick <white>{0}</white> ist beendet."
   not-nicked: "<yellow>Du bist nicht genickt."
   not-nicked-other: "<yellow><white>{0}</white> ist nicht genickt."
   not-online: "<red><white>{0}</white> muss auf diesem Server online sein, um einen Nick zu bekommen."
@@ -3591,7 +3595,7 @@ nick:
   skin-not-found: "<red>Es gibt keinen Account namens <white>{0}</white>, dessen Skin du tragen könntest."
   others-denied: "<red>Du darfst nur deinen eigenen Nick ändern."
   removed-by-staff: "<yellow>Dein Nick wurde beendet - du wirst wieder als du selbst angezeigt."
-  lost-name: "<yellow>Dein Nick <white>{0}</white> gehört jemandem, der jetzt online ist - du wirst als du selbst angezeigt."
+  lost-name: "<yellow>Deinen Nick <white>{0}</white> trägt inzwischen jemand anderes - du wirst als du selbst angezeigt."
   lost-permission: "<yellow>Du wirst wieder als du selbst angezeigt - für deinen Nick <white>{0}</white> fehlt dir inzwischen das Recht."
   skin-own: "eigener Skin"
   list-empty: "<gray>Gerade ist niemand genickt."

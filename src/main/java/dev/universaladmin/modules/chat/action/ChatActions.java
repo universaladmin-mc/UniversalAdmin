@@ -6,6 +6,7 @@ import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult.FailureReason;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.chat.StaffChat;
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.LocaleScope;
@@ -25,7 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Supplier;
+import java.util.function.Function;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -195,8 +196,11 @@ public final class ChatActions {
         @Override
         public CompletableFuture<ActionResult<Void>> execute(ActionContext context, String message) {
             String sender = context.actor().displayName();
-            deliver(sender, message.trim(), null, null);
-            network.publish(NETWORK_TOPIC, Map.of("sender", sender, "message", message.trim()));
+            UUID senderId = context.actor().playerId();
+            deliver(sender, senderId, message.trim(), null, null);
+            // A server on an older version only knows the name, and shows that.
+            network.publish(NETWORK_TOPIC, senderId == null ? Map.of("sender", sender, "message", message.trim())
+                    : Map.of("sender", sender, "player", senderId.toString(), "message", message.trim()));
             hub.fire(new StaffChat.Message(sender, message.trim(), null, null));
             return CompletableFuture.completedFuture(ActionResult.success(null));
         }
@@ -204,22 +208,27 @@ public final class ChatActions {
         /**
          * Shows a staff chat line to the staff on this server; {@code server} is
          * where it was written ({@code null} for here), {@code via} the bridge it
-         * came through ({@code null} if written in game).
+         * came through ({@code null} if written in game). Whoever may not look
+         * behind nicks reads the nick of {@code senderId}, the console and the
+         * bridges the real name.
+         *
+         * @param senderId {@code null} if it is not known who that is, or no player
          */
-        public void deliver(String sender, String message, String server, String via) {
+        public void deliver(String sender, UUID senderId, String message, String server, String via) {
             // Built for each staff member, in their language.
-            Supplier<Component> rendered = () -> ComponentMessages.render(via == null
+            Function<String, Component> rendered = name -> ComponentMessages.render(via == null
                     ? server == null
-                            ? messages.get(MessageKey.of("chat.staff.format"), sender, message)
-                            : messages.get(MessageKey.of("chat.staff.format-network"), sender, message, server)
+                            ? messages.get(MessageKey.of("chat.staff.format"), name, message)
+                            : messages.get(MessageKey.of("chat.staff.format-network"), name, message, server)
                     : server == null
-                            ? messages.get(MessageKey.of("chat.staff.format-via"), sender, message, via)
-                            : messages.get(MessageKey.of("chat.staff.format-network-via"), sender, message, server, via));
+                            ? messages.get(MessageKey.of("chat.staff.format-via"), name, message, via)
+                            : messages.get(MessageKey.of("chat.staff.format-network-via"), name, message, server, via));
             boolean console = settings.get(ChatSettings.STAFF_CHAT_CONSOLE);
             scheduler.runOnMainThread(() -> {
                 for (Player player : Bukkit.getOnlinePlayers()) {
                     if (player.hasPermission(ChatPermissions.STAFF_CHAT.value())) {
-                        player.sendMessage(LocaleScope.call(messages.localeOf(player), rendered));
+                        String name = PlayerNames.shownTo(player, senderId, sender);
+                        player.sendMessage(LocaleScope.call(messages.localeOf(player), () -> rendered.apply(name)));
                     }
                 }
                 if (console) {

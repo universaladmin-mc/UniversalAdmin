@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.players.gui;
 
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiActions;
@@ -115,7 +116,7 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         Optional<NetworkPlayer> elsewhere = snapshot.online() ? Optional.empty() : elsewhere(viewer);
         placeHead(view, viewer, snapshot, elsewhere);
         view.place(ProfilePlaces.WHERE, location(snapshot, elsewhere));
-        view.place(ProfilePlaces.TIMES, times(snapshot));
+        view.place(ProfilePlaces.TIMES, times(snapshot, PlayerNames.isNickTo(viewer, target)));
         view.place(ProfilePlaces.BODY, condition(snapshot));
 
         placeOwnButtons(view, viewer, snapshot, elsewhere);
@@ -196,10 +197,14 @@ public final class PlayerProfilePage extends AbstractGuiPage {
 
     /** The previous and next online player (by name) either side, UUID and address in the middle. */
     private void placeToolbar(GuiView view, Player viewer, PlayerSnapshot snapshot) {
-        view.place(ProfilePlaces.UUID, GuiButton.of(
-                GuiItem.of(Material.PAPER, text("players.gui.profile.uuid"),
-                        List.of(Component.text(targetId.toString(), NamedTextColor.GRAY), text("players.gui.profile.copy-hint"))),
-                click -> toCopy(click.viewer(), "players.gui.profile.uuid-chat", targetId.toString())), viewer);
+        if (PlayerNames.isNickTo(viewer, target)) {
+            view.place(ProfilePlaces.UUID, GuiItem.of(Material.PAPER, text("players.gui.profile.uuid"), List.of(text("players.gui.profile.uuid-nick"))));
+        } else {
+            view.place(ProfilePlaces.UUID, GuiButton.of(
+                    GuiItem.of(Material.PAPER, text("players.gui.profile.uuid"),
+                            List.of(Component.text(targetId.toString(), NamedTextColor.GRAY), text("players.gui.profile.copy-hint"))),
+                    click -> toCopy(click.viewer(), "players.gui.profile.uuid-chat", targetId.toString())), viewer);
+        }
         placeAddress(view, viewer, snapshot.online());
         if (!snapshot.online()) {
             return; // with neighbours, somebody behind a nick would be told from somebody who has left
@@ -283,11 +288,13 @@ public final class PlayerProfilePage extends AbstractGuiPage {
         return GuiItem.of(Material.COMPASS, where == null ? text("players.gui.profile.info.nowhere") : text("players.gui.profile.info.where", where), lines);
     }
 
-    /** The first join counts for the whole network, the playtime only for this server - so it says so. */
-    private GuiItem times(PlayerSnapshot snapshot) {
+    /** The first join counts for the whole network, the playtime only for this server - so it says so. A nick has neither. */
+    private GuiItem times(PlayerSnapshot snapshot, boolean nick) {
         List<Component> lines = new ArrayList<>();
-        lines.add(line("players.gui.field.first-join", date(snapshot.firstJoin())));
-        lines.add(line("players.gui.field.last-join", date(snapshot.lastSeen())));
+        if (!nick) {
+            lines.add(line("players.gui.field.first-join", date(snapshot.firstJoin())));
+            lines.add(line("players.gui.field.last-join", date(snapshot.lastSeen())));
+        }
         if (snapshot.sessionDuration() != null) {
             lines.add(line("players.gui.field.session-duration", Durations.left(messages, snapshot.sessionDuration())));
         }

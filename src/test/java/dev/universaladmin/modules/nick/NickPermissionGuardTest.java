@@ -34,7 +34,7 @@ class NickPermissionGuardTest {
     void setUp() {
         when(player.getUniqueId()).thenReturn(id);
         when(nicks.takeOff(player)).thenAnswer(call -> state.deactivate(id).map(NickRuntimeState.Active::nick));
-        state.activate(id, new NickRuntimeState.Active(new NickRecord(id, "Real", "Moonlight", null, Instant.EPOCH), null, null, false));
+        state.activate(id, new NickRuntimeState.Active(new NickRecord(id, "Real", "Moonlight", null, Instant.EPOCH), null, null));
         bukkit = Mockito.mockStatic(Bukkit.class);
         bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(player));
     }

@@ -2,6 +2,7 @@ package dev.universaladmin.network;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+import dev.universaladmin.command.Arguments;
 import dev.universaladmin.config.ServerSetting;
 import dev.universaladmin.network.NetworkRepository.MessageRow;
 import dev.universaladmin.network.NetworkRepository.PlayerRow;
@@ -330,9 +331,9 @@ public final class DefaultNetworkService implements NetworkService {
 
     @Override
     public Optional<NetworkPlayer> player(String name) {
-        Player local = Bukkit.getPlayerExact(name);
-        if (local != null) {
-            return player(local.getUniqueId());
+        Optional<Player> local = Arguments.onlinePlayer(name);
+        if (local.isPresent()) {
+            return player(local.get().getUniqueId());
         }
         return enabled ? players().stream().filter(player -> player.name().equalsIgnoreCase(name)).findFirst() : Optional.empty();
     }

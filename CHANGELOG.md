@@ -50,10 +50,17 @@ dated, versioned section below it (see
   a player by the nick. The `/msg` of another plugin, such as EssentialsX, is left
   alone.
 - **Staff without `universaladmin.nick.see` read the nick everywhere**: in the
-  answers of commands, the announcements to staff, reports, punishments, notes,
-  backups and menus, also for entries from before the nick. They find the player by
-  the nick, also after a ban or a kick. With the permission everything is as before,
-  and the audit log keeps the real names.
+  answers of commands, the announcements to staff, the staff chat, reports,
+  punishments, notes, backups and menus, also for entries from before the nick. They
+  find the player by the nick, also after a ban or a kick. With the permission
+  everything is as before, and the audit log keeps the real names.
+- For them the page of a nick has no UUID, first join, playtime and respawn point,
+  since the page of the account has the same. The account was last seen before the
+  player came, also in a network.
+- `/nick` and `/unnick` no longer tell whether somebody is here: a name of a player who
+  is vanished or plays under a nick is refused like the one of a player who left.
+- `/admin whitelist add` refuses the nick of somebody who has left. It put a stranger on
+  the list, who has that name at Mojang.
 - [What a nick does not hide](docs/user/modules/nick.md#what-a-nick-does-not-hide)
   now says so openly. The most important point: with your own skin
   (`/nick <name> own`) a client mod can read your real name.
@@ -108,6 +115,20 @@ dated, versioned section below it (see
   wider than their button, and the game moved them back and forth.
 - `/msg <real name>` answered with the nick and gave it away. For everybody
   without `universaladmin.nick.see` it now finds nobody.
+- **After a death under a nick, commands could hit the wrong player.** The server
+  remembered the nick when it had ended or somebody else wore it, so `/kick`, `/ban` and
+  `/msg` by it reached whoever had it before. And if the player had left, a ban by the
+  nick stored the nick as their real name. What other plugins read about somebody who
+  is offline is the real name now, too.
+- `/admin whitelist remove <name>` and `/admin maintenance deny <name>` took off the
+  player with that nick, although somebody on the list is really called that.
+- A nick also ends when the real owner of the name joins while its wearer is offline.
+  They are told when they come back.
+- The audit log has the nick in every entry about a nicked player again; it was missing
+  for warnings, freezing, healing, notes and the whitelist.
+- Staff who restored a backup for a nicked player were not told when it happened later.
+- Behind a proxy, a ban or kick of a nicked player only took them off their server, and
+  the proxy could send them to the lobby.
 - `/msg` told whether a vanished player is online. It now finds nobody, unless you
   can see that player.
 - `/admin ban <nick>` and many other commands answered staff who may not know with
@@ -135,6 +156,8 @@ dated, versioned section below it (see
   [the example](docs/extensions/getting-started.md#10-example-the-right-name-for-every-reader).
 - `GuiItem.playerHead(PlayerRef, ...)` is deprecated. Give it the viewer as the first
   parameter, because not everybody may see the same head.
+- `Arguments.onlinePlayer` finds nobody by a nick that has ended, and `PlayerNames.of`
+  has the real name of a nicked player who is offline, too.
 
 ## [2.5.1] - 2026-12-30
 

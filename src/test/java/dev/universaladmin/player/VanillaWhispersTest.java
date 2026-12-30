@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
 import dev.universaladmin.core.NickedPlayer;
+import dev.universaladmin.core.UniversalAdminProvider;
 import dev.universaladmin.status.PlayerStatus;
 import java.util.Optional;
 import org.bukkit.Bukkit;
@@ -70,14 +71,34 @@ class VanillaWhispersTest {
         assertEquals("/msg Juniper_V hi", line(server.player, "/msg Juniper_V hi"));
     }
 
-    /** From then on the game finds them by both names itself. */
     @Test
-    void afterARespawnNothingElseChanges() {
+    void whenTheGameKnowsTheNickItselfNothingElseChanges() {
         server.respawned();
 
         assertEquals("/msg Thistle hi", line(server.aide, "/msg Thistle hi"));
         assertEquals("/msg - hi", line(server.aide, "/msg Juniper_V hi"));
         assertEquals("/msg Juniper_V hi", line(server.lead, "/msg Juniper_V hi"));
+    }
+
+    /** The game would whisper to somebody who has left, or is not called that any more. */
+    @Test
+    void aNameTheGameStillKnowsIsNobodysOnceItHasEnded() {
+        server.respawned().unnicked();
+        assertEquals("/msg - hi", line(server.aide, "/msg Thistle hi"));
+        assertEquals("/msg - hi", line(server.lead, "/msg Thistle hi"));
+        assertEquals("/msg Juniper_V hi", line(server.aide, "/msg Juniper_V hi"));
+
+        server.left();
+        assertEquals("/msg - hi", line(server.lead, "/msg Thistle hi"));
+        assertEquals("/msg Juniper_V hi", line(server.lead, "/msg Juniper_V hi"), "whom the game does not know any more");
+    }
+
+    @Test
+    void whoeverWearsTheNickNowIsMeant() {
+        server.respawned().unnicked();
+        server.isNow(server.lead, NickedPlayer.NICK);
+
+        assertEquals("/msg Lead hi", line(server.aide, "/msg Thistle hi"));
     }
 
     @Test
@@ -126,6 +147,7 @@ class VanillaWhispersTest {
     @Test
     void withoutTheModulesNothingHappens() {
         VanillaWhispers alone = new VanillaWhispers(new dev.universaladmin.core.ServiceRegistry());
+        UniversalAdminProvider.unregister(server.platform);
 
         assertEquals(Optional.empty(), alone.rewritten(server.aide, "/msg Thistle hi"));
         assertEquals(Optional.empty(), alone.rewritten(server.aide, "/msg Lead hi"));

@@ -5,6 +5,7 @@ import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
+import dev.universaladmin.command.Arguments;
 import dev.universaladmin.core.PlayerDirectory;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
@@ -19,6 +20,7 @@ import dev.universaladmin.modules.nick.NickSettings;
 import dev.universaladmin.modules.nick.SkinSource;
 import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.network.NetworkVisibility;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
 import dev.universaladmin.status.Nicks;
@@ -35,7 +37,6 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 import org.bukkit.Bukkit;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
 /**
@@ -85,7 +86,7 @@ public final class NickActions {
 
         @Override
         public CompletableFuture<ActionResult<NickRecord>> execute(ActionContext context, NickInput input) {
-            return scheduler.supplyOnMainThread(() -> choose(input))
+            return scheduler.supplyOnMainThread(() -> choose(context, input))
                     .thenCompose(this::notKnown)
                     .thenCompose(this::notStored)
                     .thenCompose(chosen -> skin(chosen, input.skin()).thenApply(skin ->
@@ -106,29 +107,45 @@ public final class NickActions {
         private record Chosen(UUID targetId, String realName, String name) {
         }
 
-        /** Main thread: the target, and a name nobody here (or anywhere in the network) is shown under. */
-        private Chosen choose(NickInput input) {
+        /**
+         * Main thread: the target, and a name nobody here (or anywhere in the
+         * network) is shown under or really has. Which name is taken is no
+         * secret, but why: somebody the actor cannot see, and the one behind a
+         * nick, is a player who has played here, like everybody who has left.
+         */
+        private Chosen choose(ActionContext context, NickInput input) {
             Player target = Bukkit.getPlayer(input.targetId());
             if (target == null) {
                 throw refuse(FailureReason.NOT_FOUND, "nick.not-online", input.targetName());
             }
             UUID targetId = target.getUniqueId();
             String realName = PlayerNames.real(target);
+            Player actor = context.actor().playerId() == null ? null : Bukkit.getPlayer(context.actor().playerId());
             Set<String> inUse = new HashSet<>();
+            Set<String> seen = new HashSet<>();
             for (Player online : Bukkit.getOnlinePlayers()) {
                 if (!online.getUniqueId().equals(targetId)) {
                     inUse.add(key(online.getName()));
                     inUse.add(key(PlayerNames.real(online)));
+                    if (actor == null || online.equals(actor) || actor.canSee(online)) {
+                        seen.add(key(online.getName()));
+                    }
                 }
             }
             if (network.enabled()) {
                 for (NetworkPlayer elsewhere : network.players()) {
                     if (!targetId.equals(elsewhere.id())) {
                         inUse.add(key(elsewhere.name()));
+                        if (actor == null || NetworkVisibility.canSee(actor, network, elsewhere)) {
+                            seen.add(key(elsewhere.name()));
+                        }
                     }
                 }
             }
-            nicks.active().stream().filter(nick -> !nick.playerId().equals(targetId)).forEach(nick -> inUse.add(key(nick.name())));
+            nicks.active().stream().filter(nick -> !nick.playerId().equals(targetId)).forEach(nick -> {
+                inUse.add(key(nick.name()));
+                inUse.add(key(nick.realName()));
+            });
             boolean allowKnown = settings.get(NickSettings.ALLOW_KNOWN_NAMES);
             Predicate<String> known = name -> !allowKnown && playedHere(name, targetId);
 
@@ -144,7 +161,9 @@ public final class NickActions {
                 throw refuse(FailureReason.VALIDATION, "nick.own-name");
             }
             if (inUse.contains(key(name))) {
-                throw refuse(FailureReason.CONFLICT, "nick.name-in-use", name);
+                // The nick of somebody who left is still theirs, but only if they get it back.
+                throw refuse(FailureReason.CONFLICT, seen.contains(key(name)) ? "nick.name-in-use"
+                        : nicks.byName(name).isPresent() && service.restoreOnRejoin() ? "nick.name-reserved" : "nick.name-known", name);
             }
             if (known.test(name)) {
                 throw refuse(FailureReason.CONFLICT, "nick.name-known", name);
@@ -153,8 +172,7 @@ public final class NickActions {
         }
 
         private static boolean playedHere(String name, UUID self) {
-            OfflinePlayer cached = Bukkit.getOfflinePlayerIfCached(name);
-            return cached != null && !cached.getUniqueId().equals(self) && cached.hasPlayedBefore();
+            return Arguments.knownPlayer(name).filter(known -> !known.id().equals(self)).isPresent();
         }
 
         /** The players of the whole network, not only of this server's cache - unless known names are allowed. */
@@ -214,7 +232,10 @@ public final class NickActions {
 
     /**
      * Ends a nick - on this server, or (through the network) on the server
-     * the player is on, or the stored one of a player who is offline.
+     * the player is on, or the stored one of a player who is offline. That
+     * is the same answer in all three cases, so it tells nobody that somebody
+     * vanished is here. Whoever may not know who is behind it ends it by the
+     * nick only, and is not told.
      * Result: the nick that ended.
      */
     public static final class ClearNick implements Action<PlayerRef, NickRecord> {
@@ -237,6 +258,11 @@ public final class NickActions {
         @Override
         public CompletableFuture<ActionResult<NickRecord>> execute(ActionContext context, PlayerRef target) {
             boolean self = target.id().equals(context.actor().playerId());
+            boolean known = PlayerNames.mayKnow(context.actor(), target.id());
+            String asked = context.asked() != null && context.asked().id().equals(target.id()) ? context.asked().name() : target.name();
+            if (!known && !PlayerNames.isNick(target.id(), asked)) {
+                return CompletableFuture.completedFuture(ActionResult.failure(FailureReason.CONFLICT, MessageKey.of("nick.not-nicked-other"), asked));
+            }
             return scheduler.supplyOnMainThread(() -> {
                         Player player = Bukkit.getPlayer(target.id());
                         Optional<NickRecord> worn = player == null ? Optional.empty() : service.takeOff(player);
@@ -248,12 +274,12 @@ public final class NickActions {
                     .thenCompose(worn -> service.stored(target.id()).thenCompose(stored -> {
                         Optional<NickRecord> ended = worn.or(() -> stored);
                         if (ended.isEmpty()) {
-                            throw refuse(FailureReason.CONFLICT, self ? "nick.not-nicked" : "nick.not-nicked-other", target.name());
+                            throw refuse(FailureReason.CONFLICT, self ? "nick.not-nicked" : "nick.not-nicked-other", asked);
                         }
                         return service.delete(target.id()).thenApply(ignored -> self
                                 ? ActionResult.success(ended.get(), MessageKey.of("nick.cleared"), ended.get().name())
-                                : ActionResult.success(ended.get(), MessageKey.of("nick.cleared-other"), ended.get().name(),
-                                        ended.get().realName()));
+                                : known ? ActionResult.success(ended.get(), MessageKey.of("nick.cleared-other"), ended.get().name(), ended.get().realName())
+                                : ActionResult.success(ended.get(), MessageKey.of("nick.cleared-nick"), ended.get().name()));
                     }))
                     .exceptionally(NickActions::failure);
         }
