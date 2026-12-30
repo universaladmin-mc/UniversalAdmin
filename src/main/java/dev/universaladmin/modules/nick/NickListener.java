@@ -133,6 +133,9 @@ final class NickListener implements Listener {
         }
         pending.ifPresent(nick -> {
             nicks.wear(player, nick);
+            if (!player.hasPermission(NickPermissions.USE.value())) {
+                state.broughtAlong(player.getUniqueId());
+            }
             event.joinMessage(NickProfiles.joinMessage(event.joinMessage(), nick.name()));
         });
         nicks.arrive(player);

@@ -103,7 +103,9 @@ With `nick.restore-on-rejoin` (default) a nick stays until it is removed -
 leave and come back, and you arrive under the nick. Without it, a nick ends
 when its player leaves; switching servers in a network keeps it. A player
 who no longer has `universaladmin.nick.use` when they join comes back as
-themselves, and is told.
+themselves, and is told. Whoever loses it while they are on the server is shown
+as themselves again within two seconds. A nick that comes along from another
+server of the network stays, even where its player never had the permission.
 
 In a network the nick is stored in the shared database: it follows its
 player to every server, `/nick list` and the player list show the nicks of

@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.text.Component;
@@ -34,6 +35,7 @@ final class NickRuntimeState {
     private final Map<UUID, Active> active = new ConcurrentHashMap<>();
     private final Map<UUID, NickRecord> pending = new ConcurrentHashMap<>();
     private final Map<UUID, NickRecord> stored = new ConcurrentHashMap<>();
+    private final Set<UUID> broughtAlong = ConcurrentHashMap.newKeySet();
 
     Optional<Active> active(UUID playerId) {
         return Optional.ofNullable(active.get(playerId));
@@ -49,7 +51,25 @@ final class NickRuntimeState {
     }
 
     Optional<Active> deactivate(UUID playerId) {
+        broughtAlong.remove(playerId);
         return Optional.ofNullable(active.remove(playerId));
+    }
+
+    /**
+     * The player wears a nick here without the permission for it, which they
+     * took on another server of the network: it goes with them in any case.
+     * Until they have the permission here as well, or the nick ends.
+     */
+    void broughtAlong(UUID playerId) {
+        broughtAlong.add(playerId);
+    }
+
+    boolean isBroughtAlong(UUID playerId) {
+        return broughtAlong.contains(playerId);
+    }
+
+    void forgetBroughtAlong(UUID playerId) {
+        broughtAlong.remove(playerId);
     }
 
     void setPending(UUID playerId, NickRecord nick) {

@@ -210,6 +210,10 @@ public final class NickService {
                 Player player = Bukkit.getPlayer(nick.playerId());
                 if (player != null && state.active(nick.playerId()).isEmpty()) {
                     wear(player, nick);
+                    if (!player.hasPermission(NickPermissions.USE.value())) {
+                        // Whether they brought it along nobody knows any more: in doubt it stays.
+                        state.broughtAlong(nick.playerId());
+                    }
                 }
             }));
         });

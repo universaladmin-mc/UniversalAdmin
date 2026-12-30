@@ -45,6 +45,22 @@ suite('lost-permission', ({ server, scenario }) => {
     assert.equal(await server.nbt('FormerStaff', 'Invulnerable'), '0b')
   })
 
+  scenario('/deop ends the nick, and it does not come back', async () => {
+    const guest = await server.join('NickWitness')
+    const former = await server.join('FormerNick', { op: true })
+    await former.run('/nick Moonlight own', t('nick.set-own-skin', 'Moonlight'))
+    await until(() => guest.lists('Moonlight'), { message: 'the nick' })
+
+    const since = former.now()
+    await server.query('deop FormerNick')
+    await former.sees(t('nick.lost-permission', 'Moonlight'), { since, ...SOON })
+    await until(() => guest.lists('FormerNick') && !guest.lists('Moonlight'), { ...SOON, message: 'the real name to be back' })
+
+    await former.rejoin()
+    await until(() => guest.lists('FormerNick'), { message: 'the player to be back' })
+    assert.ok(!guest.lists('Moonlight'))
+  })
+
   scenario('a page that is open ends with the permission for it, and says so', async () => {
     const former = await server.join('PageFormer', { permissions: ['menu.open', 'players.view', 'moderation.use', 'moderation.view', 'moderation.warn', 'settings.manage'] })
     for (const reason of ['one', 'two']) await server.command(`warn PageFormer ${reason}`, t('moderation.result.warn', 'PageFormer', reason))

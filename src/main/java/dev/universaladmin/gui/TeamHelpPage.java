@@ -26,9 +26,9 @@ public final class TeamHelpPage extends AbstractGuiPage {
 
     /** The page of the ranks module, if there is one: who has which rank. */
     static final GuiPageId RANKS = GuiPageId.core("ranks.home");
-    /** The one that module asks for before it shows its page. */
     /** The Settings module's - known here by its name only: this page is for whoever sets the server up. */
     static final PermissionNode PERMISSION = PermissionNode.core("settings.manage");
+    /** The one the ranks module asks for before it shows its page. */
     private static final PermissionNode RANKS_PERMISSION = PermissionNode.core("ranks.view");
 
     /** Planning restarts and announcements, which not every server's ranks bring. */

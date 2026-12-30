@@ -4299,7 +4299,7 @@ update:
     notes-in-chat: "<gray>Was neu ist, steht hinter dem Link im Chat"
     all: "<green>Alle installieren ({0})"
     all-lore: "<gray>Wird jetzt heruntergeladen, läuft ab dem nächsten Neustart"
-    confirm: "<gold>{0} aktualisieren?"
+    confirm: "<gold>Dieses Update installieren?"
     confirm-all: "<gold>Alle Updates installieren?"
     install: "<green>{0} installieren"
     change: "<white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}"
