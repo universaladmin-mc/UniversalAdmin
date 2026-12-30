@@ -178,7 +178,7 @@ public final class LiveInventoryService implements Listener {
         PermissionEvaluator permissions = viewer != null && viewer.isOnline() && lostPermission(session, viewer) == null
                 ? new PermissiblePermissionEvaluator(viewer)
                 : node -> session.editable();
-        String name = viewer != null ? PlayerNames.real(viewer) : Bukkit.getOfflinePlayer(session.viewerId()).getName();
-        return new ActionContext(Actor.player(session.viewerId(), name == null ? session.viewerId().toString() : name, permissions), Source.GUI);
+        String name = viewer != null ? PlayerNames.real(viewer) : PlayerNames.of(session.viewerId());
+        return new ActionContext(Actor.player(session.viewerId(), name, permissions), Source.GUI);
     }
 }

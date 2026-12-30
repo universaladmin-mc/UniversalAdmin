@@ -32,6 +32,22 @@ class ArgumentsTest {
         assertEquals(Optional.empty(), Arguments.onlinePlayer(server.aide, REAL));
     }
 
+    /** {@code /kick Thistle} threw out whoever had that nick before. */
+    @Test
+    void aNameTheServerStillKnowsFindsNobodyOnceItHasEnded() {
+        server.respawned().unnicked();
+        assertEquals(Optional.empty(), Arguments.onlinePlayer(NICK));
+        assertEquals(Optional.empty(), Arguments.knownPlayer(NICK));
+        assertEquals(Optional.of(server.player), Arguments.onlinePlayer(server.aide, REAL));
+
+        server.isNow(server.lead, NICK);
+        assertEquals(Optional.of(server.lead), Arguments.onlinePlayer(NICK));
+
+        server.left();
+        assertEquals(Optional.of(server.lead), Arguments.onlinePlayer(NICK));
+        assertEquals(Optional.empty(), Arguments.onlinePlayer(REAL));
+    }
+
     @Test
     void nobodyVanishedIsFound() {
         when(server.aide.canSee(server.player)).thenReturn(false);

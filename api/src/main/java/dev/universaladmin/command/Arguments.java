@@ -35,11 +35,12 @@ public final class Arguments {
 
     /**
      * An online player by exact name (case-insensitive) - their own name, or
-     * the nick they are shown under ({@link Nicks}).
+     * the nick they are shown under ({@link Nicks}). Not by a nick they had
+     * before: that is nobody, or somebody else by now.
      */
     public static Optional<Player> onlinePlayer(String name) {
         Player exact = Bukkit.getPlayerExact(name);
-        if (exact != null && exact.isOnline()) {
+        if (exact != null && exact.isOnline() && isCalled(exact, name)) {
             return Optional.of(exact);
         }
         // Paper finds players by the name they joined with - a nick is only their profile's name.
@@ -73,8 +74,20 @@ public final class Arguments {
         return onlinePlayer(name).map(online -> new PlayerRef(online.getUniqueId(), online.getName())).or(() -> notHere(name));
     }
 
+    /**
+     * Paper's list of names can know a player by one they no longer have: a
+     * plugin that changes the name of somebody who then respawns leaves it
+     * there, even after they have left.
+     */
+    private static boolean isCalled(Player player, String name) {
+        return name.equalsIgnoreCase(player.getName()) || name.equalsIgnoreCase(PlayerNames.of(player.getUniqueId()));
+    }
+
     private static Optional<PlayerRef> notHere(String name) {
         OfflinePlayer cached = Bukkit.getOfflinePlayerIfCached(name);
+        if (cached instanceof Player listed && !isCalled(listed, name)) {
+            cached = null;
+        }
         if (cached != null && (cached.hasPlayedBefore() || cached.isOnline())) {
             return Optional.of(new PlayerRef(cached.getUniqueId(), cached.getName() != null ? cached.getName() : name));
         }

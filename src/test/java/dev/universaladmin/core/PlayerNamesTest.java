@@ -8,11 +8,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.destroystokyo.paper.profile.PlayerProfile;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.status.Nicks;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.Server;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.junit.jupiter.api.AfterEach;
@@ -60,6 +64,33 @@ class PlayerNamesTest {
         assertEquals(NICK, PlayerNames.shownTo(server.aide, server.id, REAL));
         assertEquals(REAL, PlayerNames.real(server.id, NICK));
         assertFalse(PlayerNames.isBehindNick(server.aide, server.byRealName()), "they are offline, there is nothing to hide");
+    }
+
+    /** It is the name whoever is told about them gets, and what is written down. */
+    @Test
+    void theRealNameIsKnownOfWhoeverLeftUnderANick() {
+        assertEquals(REAL, PlayerNames.of(server.id));
+        server.left();
+        assertEquals(REAL, PlayerNames.of(server.id));
+    }
+
+    /** What the server saved about somebody can have the nick for a name: after a crash, and from before 2.6. */
+    @Test
+    void theServersListOfAccountsCountsBeforeWhatItSaved() {
+        server.left().unnicked();
+        OfflinePlayer saved = mock(OfflinePlayer.class);
+        when(saved.getName()).thenReturn(NICK);
+        server.bukkit.when(Bukkit::getServer).thenReturn(mock(Server.class));
+        server.bukkit.when(() -> Bukkit.getOfflinePlayer(server.id)).thenReturn(saved);
+        PlayerProfile account = mock(PlayerProfile.class);
+        server.bukkit.when(() -> Bukkit.createProfile(server.id)).thenReturn(account);
+        assertEquals(NICK, PlayerNames.of(server.id), "nothing better is known");
+
+        when(account.completeFromCache()).thenAnswer(call -> {
+            when(account.getName()).thenReturn(REAL);
+            return true;
+        });
+        assertEquals(REAL, PlayerNames.of(server.id));
     }
 
     @Test

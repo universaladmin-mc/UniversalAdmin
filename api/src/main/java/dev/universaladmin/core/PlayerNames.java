@@ -1,5 +1,6 @@
 package dev.universaladmin.core;
 
+import com.destroystokyo.paper.profile.PlayerProfile;
 import dev.universaladmin.action.Actor;
 import dev.universaladmin.status.Nicks;
 import java.util.LinkedHashMap;
@@ -46,7 +47,7 @@ public final class PlayerNames {
         if (playerId == null) {
             return "-";
         }
-        Optional<Nicks.Nick> nick = nick(playerId);
+        Optional<Nicks.Nick> nick = kept(playerId);
         if (nick.isPresent()) {
             return nick.get().realName();
         }
@@ -59,9 +60,24 @@ public final class PlayerNames {
         if (Bukkit.getServer() == null) {
             return playerId.toString();
         }
-        OfflinePlayer player = Bukkit.getOfflinePlayer(playerId);
-        String name = player.getName();
-        return name != null ? name : playerId.toString();
+        return onServer(playerId).orElse(playerId.toString());
+    }
+
+    /**
+     * What the server knows itself. Its list of accounts comes first, which it
+     * writes when somebody logs in: what it saved about the player has the
+     * name of their profile at that moment, and that is the nick after a crash
+     * and for whoever died under one before 2.6.
+     */
+    private static Optional<String> onServer(UUID playerId) {
+        PlayerProfile account = Bukkit.createProfile(playerId);
+        if (account != null) {
+            account.completeFromCache();
+            if (account.getName() != null && !account.getName().isBlank()) {
+                return Optional.of(account.getName());
+            }
+        }
+        return Optional.ofNullable(Bukkit.getOfflinePlayer(playerId)).map(OfflinePlayer::getName);
     }
 
     /**
