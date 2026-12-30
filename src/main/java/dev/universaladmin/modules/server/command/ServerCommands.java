@@ -6,6 +6,7 @@ import dev.universaladmin.command.AdminCommand;
 import dev.universaladmin.command.Arguments;
 import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.localization.MessageKey;
@@ -15,14 +16,15 @@ import dev.universaladmin.modules.server.MaintenanceState;
 import dev.universaladmin.modules.server.ServerDashboardService;
 import dev.universaladmin.modules.server.ServerDashboardSnapshot;
 import dev.universaladmin.modules.server.ServerPermissions;
+import dev.universaladmin.modules.server.action.AllowedPlayersInput;
 import dev.universaladmin.modules.server.action.BroadcastTitleInput;
 import dev.universaladmin.modules.server.action.EnableMaintenanceInput;
 import dev.universaladmin.modules.server.action.ServerActionIds;
+import dev.universaladmin.modules.server.action.SetMaintenanceAllowedPlayersAction;
 import dev.universaladmin.modules.server.action.StopRequest;
 import dev.universaladmin.player.Whereabouts;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -261,20 +263,24 @@ public final class ServerCommands {
                 return;
             }
             String name = invocation.args().get(first + 1);
-            Set<String> allowed = new LinkedHashSet<>(maintenance.current(scope).allowedPlayers());
-            boolean known = allowed.removeIf(existing -> existing.equalsIgnoreCase(name));
-            if (allow) {
-                allowed.add(name);
-            }
-            boolean changed = known != allow;
-            if (!changed) {
-                invocation.reply(allow ? "commands.maintenance.already-allowed" : "commands.maintenance.not-allowed", name);
+            Set<String> allowed = maintenance.current(scope).allowedPlayers();
+            // The list is one of accounts: whoever is on it by that name comes off it, not the one who has it as a nick.
+            // Before 2.6 a nick was put on the list as it is, too.
+            String account = !allow && has(allowed, name) ? name : SetMaintenanceAllowedPlayersAction.account(name);
+            // The answer must not say who is behind a nick, but whoever may know that reads what is on the list now.
+            String shown = PlayerNames.mayKnow(invocation.sender(), null) ? account : name;
+            if (has(allowed, account) == allow) {
+                invocation.reply(allow ? "commands.maintenance.already-allowed" : "commands.maintenance.not-allowed", shown);
                 return;
             }
             ActionId action = scope == MaintenanceScope.NETWORK
                     ? ServerActionIds.NETWORK_MAINTENANCE_SET_ALLOWED_PLAYERS : ServerActionIds.MAINTENANCE_SET_ALLOWED_PLAYERS;
-            invocation.run(action, Set.copyOf(allowed),
-                    MessageKey.of(allow ? "commands.maintenance.allow-added" : "commands.maintenance.allow-removed"), name);
+            invocation.run(action, allow ? AllowedPlayersInput.with(allowed, account) : AllowedPlayersInput.without(allowed, account),
+                    MessageKey.of(allow ? "commands.maintenance.allow-added" : "commands.maintenance.allow-removed"), shown);
+        }
+
+        private static boolean has(Set<String> allowed, String name) {
+            return allowed.stream().anyMatch(name::equalsIgnoreCase);
         }
 
         @Override

@@ -64,6 +64,15 @@ class ServerSettingTest {
     }
 
     @Test
+    void theUpdateFolderWasInBukkitYml() throws IOException {
+        Files.writeString(server.resolve("bukkit.yml"), "settings:\n  update-folder: new\n");
+        assertEquals(new ServerSetting("settings.update-folder", "bukkit.yml", "new"), ServerSetting.updateFolder(server));
+
+        Files.writeString(server.resolve("config/paper-global.yml"), "misc:\n  update-folder: ''\n");
+        assertEquals(new ServerSetting("misc.update-folder", "config/paper-global.yml", ""), ServerSetting.updateFolder(server));
+    }
+
+    @Test
     void withoutTheFilesNothingIsSet() {
         assertEquals(new ServerSetting("settings.restart-script", "spigot.yml", null), ServerSetting.restartScript(server));
     }

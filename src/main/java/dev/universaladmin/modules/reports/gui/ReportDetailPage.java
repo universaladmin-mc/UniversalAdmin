@@ -29,6 +29,7 @@ import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.Dates;
 import dev.universaladmin.modules.reports.Report;
 import dev.universaladmin.modules.reports.ReportComment;
+import dev.universaladmin.modules.reports.ReportNames;
 import dev.universaladmin.modules.reports.ReportQueue;
 import dev.universaladmin.modules.reports.ReportsPermissions;
 import dev.universaladmin.modules.reports.action.HandleReportActions;
@@ -120,8 +121,7 @@ final class ReportDetailPage extends AbstractGuiPage {
                                 GuiItem.of(framework.icons().error(), text(error != null ? "gui.error" : "reports.gui.detail.not-found")));
                         return;
                     }
-                    Report found = loaded.report().get();
-                    Report report = about == null ? found : found.calling(PlayerNames.inRecordOf(viewer, about, found.targetName()));
+                    Report report = ReportNames.asKnown(loaded.report().get(), viewer, about);
                     ctx.visits().opened(viewer.getUniqueId(), report);
                     Optional<ActionResult.Success<?>> punished = mayClose(viewer, report)
                             ? ctx.visits().takePunishment(viewer.getUniqueId(), reportId) : Optional.empty();
@@ -206,7 +206,7 @@ final class ReportDetailPage extends AbstractGuiPage {
         }
 
         private void placeReporter(PlayerRef reporter, Component name) {
-            GuiItem head = GuiItem.playerHead(reporter, name, profileHint());
+            GuiItem head = GuiItem.playerHead(viewer, reporter, name, profileHint());
             GuiButton.ClickHandler open = profile(reporter);
             if (open == null) {
                 view.place(ReportPlaces.REPORTER, head);
@@ -378,7 +378,7 @@ final class ReportDetailPage extends AbstractGuiPage {
 
         /** In place of this one - "back" still leads to where the first one was opened from. */
         private void neighbour(int slot, Optional<Report> other, String key) {
-            GuiButton button = GuiButton.of(GuiItem.of(Material.ARROW, other.map(next -> text(key, Long.toString(next.id()), next.targetName()))
+            GuiButton button = GuiButton.of(GuiItem.of(Material.ARROW, other.map(next -> text(key, Long.toString(next.id()), ReportNames.target(next, viewer)))
                     .orElseGet(() -> text(key + "-none"))), click -> other.ifPresent(next -> new ReportDetailPage(ctx, next.id()).open(click.viewer())));
             view.place(slot, other.isPresent() ? button : button.unavailable(text("reports.gui.detail.no-other")), viewer);
         }
@@ -414,9 +414,9 @@ final class ReportDetailPage extends AbstractGuiPage {
 
     private void give(Player viewer, List<Player> receivers) {
         SelectionDialog.open(viewer, framework, messages, ctx.scheduler(), text("reports.gui.detail.give-title", Long.toString(reportId)), receivers,
-                player -> GuiItem.playerHead(player, Component.text(player.getName(), NamedTextColor.GOLD), List.of(text("reports.gui.detail.give-hint"))),
+                player -> GuiItem.playerHead(player, Component.text(PlayerNames.shownTo(viewer, player), NamedTextColor.GOLD), List.of(text("reports.gui.detail.give-hint"))),
                 (click, player) -> run(viewer, ReportActionIds.ASSIGN,
-                        new HandleReportActions.AssignInput(reportId, new PlayerRef(player.getUniqueId(), player.getName()))));
+                        new HandleReportActions.AssignInput(reportId, new PlayerRef(player.getUniqueId(), PlayerNames.shownTo(viewer, player)))));
     }
 
     private void askForNote(GuiClickContext click, Report report, UpdateReportAction.Kind kind) {
@@ -444,7 +444,7 @@ final class ReportDetailPage extends AbstractGuiPage {
 
     private void close(GuiClickContext click, Report report, UpdateReportAction.Kind kind, String note) {
         ActionId id = kind == UpdateReportAction.Kind.RESOLVE ? ReportActionIds.RESOLVE : ReportActionIds.REJECT;
-        GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, click.viewer(), id,
+        GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, click.viewer(), about, id,
                 new UpdateReportAction.Input(reportId, note), null, () -> goOn(click, report));
     }
 
@@ -469,12 +469,12 @@ final class ReportDetailPage extends AbstractGuiPage {
     }
 
     private <I> void run(Player viewer, ActionId id, I input) {
-        GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, viewer, id, input, null, () -> this.open(viewer));
+        GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, viewer, about, id, input, null, () -> this.open(viewer));
     }
 
     private void teleport(Player viewer, boolean toTarget) {
         viewer.closeInventory();
-        GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, viewer,
+        GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), messages, viewer, about,
                 ReportActionIds.TELEPORT, new TeleportToReportAction.Input(reportId, toTarget), null, () -> wayBack(viewer));
     }
 

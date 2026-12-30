@@ -63,6 +63,7 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
     private final Punishment punishment;
     private final PlayerRef target;
 
+    /** @param punishment {@link ModerationFormat#asKnown} by whoever opens this */
     public PunishmentDetailPage(ModerationGuiContext ctx, Punishment punishment) {
         super(ID, ctx.framework(), ctx.messages(), 3);
         this.ctx = ctx;
@@ -174,7 +175,7 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
         }
         PlayerRef staff = new PlayerRef(punishment.actorId(), punishment.actorName());
         GuiButton.ClickHandler profile = profile(viewer, staff);
-        GuiItem head = GuiItem.playerHead(staff, name,
+        GuiItem head = GuiItem.playerHead(viewer, staff, name,
                 profile == null ? List.of() : List.of(text("moderation.gui.detail.open-profile")));
         if (profile == null) {
             view.place(STAFF_SLOT, head);
@@ -223,7 +224,7 @@ public final class PunishmentDetailPage extends AbstractGuiPage {
     /** Lifting a ban asks first, as on the punish page: the reason and the rest of the time are gone with it. */
     private void revoke(GuiClickContext click, RevokeAction revoke) {
         Player viewer = click.viewer();
-        Runnable lift = () -> ModerationGuiActions.runAction(ctx, viewer, revoke.actionId(), revoke.input(), click::back);
+        Runnable lift = () -> ModerationGuiActions.runAction(ctx, viewer, target, revoke.actionId(), revoke.input(), click::back);
         if (!PunishmentService.BANS.contains(punishment.type())) {
             lift.run();
             return;

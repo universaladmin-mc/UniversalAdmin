@@ -20,7 +20,9 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerLoginEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionAttachment;
+import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -38,6 +40,9 @@ import org.bukkit.plugin.java.JavaPlugin;
  *
  * <p>{@code e2e extensions <count>} stands in for that many extensions, each with a page in the main menu ("Extra 1")
  * and a setting of its own. They stay until the server is restarted.
+ *
+ * <p>{@code e2e knows <node> ...} registers permissions, as an extension does that brings them; {@code e2e may <player>
+ * <node>} says whether somebody has one.
  */
 public final class HelperPlugin extends JavaPlugin implements Listener {
 
@@ -80,6 +85,15 @@ public final class HelperPlugin extends JavaPlugin implements Listener {
                 apply(player);
                 player.updateCommands();
             }
+            return true;
+        }
+        if (args.length >= 2 && args[0].equals("knows")) {
+            List.of(args).subList(1, args.length).forEach(
+                    node -> getServer().getPluginManager().addPermission(new Permission(node, PermissionDefault.OP)));
+            return true;
+        }
+        if (args.length == 3 && args[0].equals("may")) {
+            sender.sendMessage(args[1] + " " + args[2] + ": " + getServer().getPlayerExact(args[1]).hasPermission(args[2]));
             return true;
         }
         if (args.length == 2 && args[0].equals("tooltips")) {

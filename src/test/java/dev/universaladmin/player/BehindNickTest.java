@@ -48,7 +48,7 @@ class BehindNickTest {
             when(viewer.canSee(nicked)).thenReturn(true);
         }
         when(moderator.hasPermission(Nicks.SEE_REAL_NAME.value())).thenReturn(true);
-        Nicks nicks = mock(Nicks.class);
+        Nicks nicks = mock(Nicks.class, Mockito.CALLS_REAL_METHODS);
         when(nicks.nick(any())).thenReturn(Optional.empty());
         when(nicks.nick(id)).thenReturn(Optional.of(new Nicks.Nick(id, "Falke", "Nilo", null, null)));
         ServiceRegistry services = new ServiceRegistry();

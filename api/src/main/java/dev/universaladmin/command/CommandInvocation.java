@@ -17,6 +17,7 @@ import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.localization.ResultMessages;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.scheduler.TaskScheduler;
+import dev.universaladmin.status.Nicks;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -53,6 +54,8 @@ public final class CommandInvocation {
     private final String locale;
     /** Every text of this invocation in the sender's language, on whichever thread it is built. */
     private final MessageService messages;
+    /** The player this is about, by the name the sender used - see {@link ActionContext#asked}. */
+    private volatile PlayerRef asked;
 
     public CommandInvocation(CommandSender sender, Actor actor, String label, List<String> args, CommandEnvironment environment) {
         this.sender = sender;
@@ -78,7 +81,7 @@ public final class CommandInvocation {
     }
 
     public ActionContext actionContext() {
-        return new ActionContext(actor, Source.COMMAND);
+        return new ActionContext(actor, Source.COMMAND, asked);
     }
 
     /** What the sender typed before the arguments, without the slash - {@code admin kick} or {@code kick}. */
@@ -113,32 +116,55 @@ public final class CommandInvocation {
      * Resolves the player named at {@code index} and runs {@code then} with
      * them on the main thread: someone online here, online on another server
      * of the network, or anyone who ever joined a server sharing this
-     * database (see {@link PlayerDirectory}). Replies "no player named ..."
-     * if there is none. Prefer this over {@link #knownPlayer} - it also finds
-     * players who only ever played on another server.
+     * database (see {@link PlayerDirectory}), at last whoever left under that
+     * nick. Replies "no player named ..." if there is none. Prefer this over
+     * {@link #knownPlayer} - it also finds players who only ever played on
+     * another server.
      */
     public void withPlayer(int index, Consumer<PlayerRef> then) {
         String name = args.get(index);
         Optional<PlayerRef> known = Arguments.knownPlayer(name);
         if (known.isPresent()) {
-            PlayerNames.remember(known.get().id(), known.get().name());
-            then.accept(PlayerNames.asTyped(sender, name, known.get()));
+            about(PlayerNames.asTyped(sender, name, known.get()), then);
             return;
         }
         Optional<PlayerDirectory> directory = UniversalAdminProvider.find()
                 .flatMap(platform -> platform.services().get(PlayerDirectory.class));
         if (directory.isEmpty()) {
-            reply(CommandMessages.PLAYER_NOT_FOUND, name);
+            leftUnderNick(name, then);
             return;
         }
         directory.get().findByName(name).whenComplete((found, error) -> environment.scheduler().runOnMainThread(() -> {
             if (error != null || found.isEmpty()) {
-                reply(CommandMessages.PLAYER_NOT_FOUND, name);
+                leftUnderNick(name, then);
             } else {
-                PlayerNames.remember(found.get().id(), found.get().name());
-                then.accept(found.get());
+                about(found.get(), then);
             }
         }));
+    }
+
+    /** Whoever is banned or kicked is gone, and the staff know nothing but the nick to look them up by. */
+    private void leftUnderNick(String name, Consumer<PlayerRef> then) {
+        UniversalAdminProvider.find().flatMap(platform -> platform.services().get(Nicks.class))
+                .flatMap(nicks -> nicks.keptByName(name)).ifPresentOrElse(
+                        nick -> about(new PlayerRef(nick.playerId(), nick.name()), then),
+                        () -> reply(CommandMessages.PLAYER_NOT_FOUND, name));
+    }
+
+    private void about(PlayerRef player, Consumer<PlayerRef> then) {
+        PlayerNames.remember(player.id(), player.name());
+        about(player);
+        then.accept(player);
+    }
+
+    /**
+     * For a command that finds the player itself: who the actions it runs are
+     * about, by the name the sender used - see {@link ActionContext#asked}.
+     *
+     * @since 2.6
+     */
+    public void about(PlayerRef player) {
+        asked = player;
     }
 
     /**
@@ -149,20 +175,19 @@ public final class CommandInvocation {
     public Optional<PlayerRef> knownPlayer(int index) {
         String name = args.get(index);
         Optional<PlayerRef> player = Arguments.knownPlayer(name).map(found -> PlayerNames.asTyped(sender, name, found));
-        if (player.isEmpty()) {
-            reply(CommandMessages.PLAYER_NOT_FOUND, name);
-        }
+        player.ifPresentOrElse(found -> asked = found, () -> reply(CommandMessages.PLAYER_NOT_FOUND, name));
         return player;
     }
 
-    /** The online player argument {@code index} names; replies "not online" and returns empty otherwise. */
+    /**
+     * The online player argument {@code index} names, if the sender may know
+     * that they are online; replies "not online" and returns empty otherwise.
+     */
     public Optional<Player> onlinePlayer(int index) {
         String name = args.get(index);
-        Optional<Player> player = Arguments.onlinePlayer(name)
-                .filter(found -> !(sender instanceof Player self) || self.canSee(found));
-        if (player.isEmpty()) {
-            reply(CommandMessages.PLAYER_NOT_ONLINE, name);
-        }
+        Optional<Player> player = Arguments.onlinePlayer(sender, name);
+        player.ifPresentOrElse(found -> asked = new PlayerRef(found.getUniqueId(), found.getName()),
+                () -> reply(CommandMessages.PLAYER_NOT_ONLINE, name));
         return player;
     }
 

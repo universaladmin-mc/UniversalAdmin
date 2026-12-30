@@ -2,6 +2,7 @@ package dev.universaladmin.modules.players.gui;
 
 import dev.universaladmin.action.ActionId;
 import dev.universaladmin.action.ActionTarget;
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.gui.AbstractGuiPage;
 import dev.universaladmin.gui.GuiActions;
@@ -19,12 +20,12 @@ import dev.universaladmin.modules.players.action.AddEffectInput;
 import dev.universaladmin.modules.players.action.PlayerActionIds;
 import dev.universaladmin.modules.players.action.PlayerTargetInput;
 import dev.universaladmin.modules.players.action.RemoveEffectInput;
+import dev.universaladmin.player.Whereabouts;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Registry;
 import org.bukkit.entity.Player;
@@ -51,6 +52,11 @@ public final class PlayerEffectsPage extends AbstractGuiPage {
         this.targetName = targetName;
     }
 
+    /** The player by the name this page was opened with. */
+    private PlayerRef asked() {
+        return new PlayerRef(targetId, targetName);
+    }
+
     @Override
     protected boolean refreshable() {
         return false;
@@ -70,7 +76,7 @@ public final class PlayerEffectsPage extends AbstractGuiPage {
     protected void renderContent(GuiRenderContext context) {
         GuiView view = context.view();
         Player viewer = context.viewer();
-        Player target = Bukkit.getPlayer(targetId);
+        Player target = Whereabouts.here(viewer, asked()).orElse(null);
         List<PotionEffect> effects = target != null ? List.copyOf(target.getActivePotionEffects()) : List.of();
 
         if (effects.isEmpty()) {
@@ -158,7 +164,7 @@ public final class PlayerEffectsPage extends AbstractGuiPage {
 
     private <I> void runAction(Player viewer, ActionId id, I input) {
         Runnable next = GuiActions.ifStillThere(viewer, () -> this.open(viewer));
-        ctx.actionExecutor().<I, Object>execute(id, PlayerGuiActions.contextFor(viewer), input)
+        ctx.actionExecutor().<I, Object>execute(id, GuiActions.contextFor(viewer, asked()), input)
                 .whenComplete((result, error) -> ctx.scheduler().runOnMainThread(() -> {
                     if (!viewer.isOnline()) {
                         return;

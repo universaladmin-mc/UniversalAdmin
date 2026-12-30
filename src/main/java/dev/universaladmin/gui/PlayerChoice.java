@@ -10,6 +10,7 @@ import dev.universaladmin.localization.LocaleScope;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.scheduler.TaskScheduler;
+import dev.universaladmin.status.Nicks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -38,17 +39,19 @@ public final class PlayerChoice {
     }
 
     /**
+     * @param viewer  who gets the buttons
      * @param current who is chosen, {@code null} for everybody
      * @param key     the texts: {@code key} with the name of the chosen one, {@code key-all}, and {@code key-title} as the question
      * @param reopen  shows these buttons again after a name nobody has
      * @param chosen  gets {@code null} for everybody
      */
-    public List<GuiButton> buttons(PlayerRef current, String key, Consumer<Player> reopen, BiConsumer<GuiClickContext, PlayerRef> chosen) {
+    public List<GuiButton> buttons(
+            Player viewer, PlayerRef current, String key, Consumer<Player> reopen, BiConsumer<GuiClickContext, PlayerRef> chosen) {
         List<GuiButton> buttons = new ArrayList<>();
         Component name = current == null ? text(key + "-all") : text(key, current.name());
         List<Component> lore = List.of(text("gui.filter.type-hint"));
         buttons.add(GuiButton.of(current == null ? GuiItem.of(Material.NAME_TAG, name, lore)
-                : GuiItem.playerHead(current, name, lore).glint(true), click -> askForName(click, key, reopen, chosen)));
+                : GuiItem.playerHead(viewer, current, name, lore).glint(true), click -> askForName(click, key, reopen, chosen)));
         buttons.add(GuiButton.of(GuiItem.of(Material.PLAYER_HEAD, text("gui.filter.online"), List.of(text("gui.hint.choose"))),
                 click -> pickOnline(click, key, chosen)));
         GuiButton everybody = GuiButton.of(GuiItem.of(Material.BARRIER, text("gui.filter.everything")), click -> chosen.accept(click, null));
@@ -90,18 +93,20 @@ public final class PlayerChoice {
 
     /** By the real name for whoever may see it, by what they typed for everybody else. */
     static PlayerRef called(Player viewer, String typed, PlayerRef found) {
-        return PlayerNames.revealedTo(viewer, found.id()).map(real -> new PlayerRef(found.id(), real))
-                .orElseGet(() -> PlayerNames.asTyped(viewer, typed, found));
+        return PlayerNames.mayKnow(viewer, found.id()) ? new PlayerRef(found.id(), PlayerNames.real(found.id(), found.name()))
+                : PlayerNames.asTyped(viewer, typed, found);
     }
 
-    /** By the whole name, the way the commands do: online, in the server's cache, or in the player directory. */
+    /** By the whole name, the way the commands do: online, in the server's cache, in the player directory, or by the nick they left under. */
     static CompletableFuture<Optional<PlayerRef>> find(ServiceRegistry services, String name) {
         Optional<PlayerRef> known = name.isEmpty() ? Optional.empty() : Arguments.knownPlayer(name);
         if (name.isEmpty() || known.isPresent()) {
             return CompletableFuture.completedFuture(known);
         }
         return services.get(PlayerDirectory.class).map(directory -> directory.findByName(name))
-                .orElseGet(() -> CompletableFuture.completedFuture(Optional.empty()));
+                .orElseGet(() -> CompletableFuture.completedFuture(Optional.empty()))
+                .thenApply(found -> found.or(() -> services.get(Nicks.class).flatMap(nicks -> nicks.keptByName(name))
+                        .map(nick -> new PlayerRef(nick.playerId(), nick.name()))));
     }
 
     private Component text(String key, Object... args) {

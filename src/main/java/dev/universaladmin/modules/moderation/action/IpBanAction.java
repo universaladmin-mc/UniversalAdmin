@@ -64,14 +64,15 @@ public final class IpBanAction implements Action<IpBanInput, Punishment> {
     public CompletableFuture<ActionResult<Punishment>> execute(ActionContext context, IpBanInput input) {
         CompletableFuture<ActionResult<Punishment>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
-            Player target = Bukkit.getPlayer(input.targetId());
+            boolean hidden = context.hides(input.targetId());
+            Player target = hidden ? null : Bukkit.getPlayer(input.targetId());
             InetSocketAddress address = target != null ? target.getAddress() : null;
             if (target == null || address == null || address.getAddress() == null) {
                 // The address is only known while the player is connected
                 // here - on another server of the network, say where.
                 network.locate(input.targetId()).whenComplete((elsewhere, error) -> future.complete(error != null
                         ? ActionResult.internalError(error)
-                        : elsewhere.<ActionResult<Punishment>>map(player -> ActionResult.failure(ActionResult.FailureReason.CONFLICT,
+                        : elsewhere.filter(found -> !hidden).<ActionResult<Punishment>>map(player -> ActionResult.failure(ActionResult.FailureReason.CONFLICT,
                                         MessageKey.of("moderation.action.ipban-other-server"), player.name(), player.server()))
                                 .orElseGet(() -> ActionResult.failure(ActionResult.FailureReason.NOT_FOUND,
                                         MessageKey.of("moderation.action.no-ip-address")))));
@@ -99,7 +100,7 @@ public final class IpBanAction implements Action<IpBanInput, Punishment> {
                         context.actor().playerId(), context.actor().displayName(), input.reason(), input.expiresAt())
                 .thenApply(punishment -> {
                     scheduler.runOnMainThread(() -> enforcer.enforce(punishment));
-                    return ModerationResults.issued(punishment);
+                    return ModerationResults.issued(context, punishment);
                 });
     }
 

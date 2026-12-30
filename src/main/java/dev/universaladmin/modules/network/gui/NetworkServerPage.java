@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.network.gui;
 
+import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractListGuiPage;
 import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiButton;
@@ -16,7 +17,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -79,6 +79,11 @@ public final class NetworkServerPage extends AbstractListGuiPage<NetworkPlayer> 
 
     @Override
     protected GuiItem render(NetworkPlayer player) {
+        throw new UnsupportedOperationException("Not everybody may see the same head");
+    }
+
+    @Override
+    protected GuiItem render(NetworkPlayer player, Player viewer) {
         List<Component> lore = new ArrayList<>();
         if (player.since() != null) {
             lore.add(text("network.gui.player.since", NetworkHomePage.since(player.since())));
@@ -87,7 +92,7 @@ public final class NetworkServerPage extends AbstractListGuiPage<NetworkPlayer> 
         Component name = text("network.gui.player.name", player.name());
         return player.id() == null
                 ? GuiItem.of(Material.PLAYER_HEAD, name, lore)
-                : GuiItem.playerHead(Bukkit.getOfflinePlayer(player.id()), name, lore);
+                : GuiItem.playerHead(viewer, new PlayerRef(player.id(), player.name()), name, lore);
     }
 
     @Override

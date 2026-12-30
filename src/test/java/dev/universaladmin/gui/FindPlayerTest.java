@@ -89,7 +89,8 @@ class FindPlayerTest {
             assertEquals(List.of(), FindPlayer.nicked(moderator, "l", List.of(nilo), List.of(nick), null));
 
             when(helper.canSee(nicked)).thenReturn(false);
-            assertEquals(List.of(), FindPlayer.nicked(helper, "falke", List.of(), List.of(nick), null), "vanished");
+            assertEquals(List.of(), FindPlayer.nicked(helper, "falk", List.of(), List.of(nick), null), "vanished");
+            assertEquals(List.of(falke), FindPlayer.nicked(helper, "falke", List.of(), List.of(nick), null), "like somebody who left");
         } finally {
             UniversalAdminProvider.unregister(platform);
         }

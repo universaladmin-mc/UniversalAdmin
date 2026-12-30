@@ -37,6 +37,6 @@ public final class RecordInventoryEditAction implements Action<InventoryEditReco
     public CompletableFuture<ActionResult<InventoryChangeSummary>> execute(ActionContext context, InventoryEditRecord input) {
         InventoryChangeSummary summary = input.summary();
         return CompletableFuture.completedFuture(ActionResult.success(summary, successMessage,
-                input.targetName(), summary.changedSlots(), summary.nonEmptyAfter(), summary.slots()));
+                context.nameFor(input.targetId(), input.targetName()), summary.changedSlots(), summary.nonEmptyAfter(), summary.slots()));
     }
 }

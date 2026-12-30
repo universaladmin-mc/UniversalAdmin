@@ -74,7 +74,7 @@ final class TemplatePicker {
                 .confirmLabel(text("moderation.gui.moderate.template-confirm", step))
                 .onCancel(click -> back.run());
         Question.ask(viewer, ctx.framework(), ctx.messages(), ctx.settings(), question,
-                () -> ModerationGuiActions.runAction(ctx, viewer, ModerationActionIds.PUNISH,
+                () -> ModerationGuiActions.runAction(ctx, viewer, target, ModerationActionIds.PUNISH,
                         new TemplateInput(target.id(), choice.template().id(), null), back));
     }
 

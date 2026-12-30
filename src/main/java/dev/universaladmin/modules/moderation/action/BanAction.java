@@ -63,7 +63,7 @@ public final class BanAction implements Action<BanInput, Punishment> {
                             return;
                         }
                         scheduler.runOnMainThread(() -> enforcer.enforce(punishment));
-                        future.complete(ModerationResults.issued(punishment));
+                        future.complete(ModerationResults.issued(context, punishment));
                     });
         });
         return future;

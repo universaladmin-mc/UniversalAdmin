@@ -63,7 +63,7 @@ public final class AltActions {
         @Override
         public CompletableFuture<ActionResult<Integer>> execute(ActionContext context, Target input) {
             return alts.forget(input.playerId()).thenApply(count -> ActionResult.success(count,
-                    MessageKey.of("moderation.alts.forgotten"), String.valueOf(count), input.playerName()));
+                    MessageKey.of("moderation.alts.forgotten"), String.valueOf(count), context.nameFor(input.playerId(), input.playerName())));
         }
     }
 }

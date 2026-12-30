@@ -34,9 +34,11 @@ public final class NoteActions {
     public static final class Add implements Action<AddInput, PlayerNote> {
 
         private final PlayerNoteRepository notes;
+        private final NoteAccess access;
 
-        public Add(PlayerNoteRepository notes) {
+        public Add(PlayerNoteRepository notes, NoteAccess access) {
             this.notes = notes;
+            this.access = access;
         }
 
         @Override
@@ -46,10 +48,14 @@ public final class NoteActions {
 
         @Override
         public CompletableFuture<ActionResult<PlayerNote>> execute(ActionContext context, AddInput input) {
+            if (access.isRefused(input.targetId(), context.actor().playerId())) {
+                return CompletableFuture.completedFuture(
+                        ActionResult.failure(FailureReason.NOT_PERMITTED, MessageKey.of("moderation.notes.about-yourself")));
+            }
             PlayerNote note = new PlayerNote(0, input.targetId(), PlayerNames.real(input.targetId(), input.targetName()), context.actor().playerId(),
                     context.actor().displayName(), input.text().trim(), Instant.now());
             return notes.save(note).thenApply(saved -> ActionResult.success(saved, MessageKey.of("moderation.notes.added"),
-                    saved.targetName(), Long.toString(saved.id())));
+                    context.nameFor(saved.targetId(), saved.targetName()), Long.toString(saved.id())));
         }
     }
 
@@ -58,10 +64,12 @@ public final class NoteActions {
 
         private final PlayerNoteRepository notes;
         private final ActionExecutor executor;
+        private final NoteAccess access;
 
-        public Remove(PlayerNoteRepository notes, ActionExecutor executor) {
+        public Remove(PlayerNoteRepository notes, ActionExecutor executor, NoteAccess access) {
             this.notes = notes;
             this.executor = executor;
+            this.access = access;
         }
 
         @Override
@@ -72,7 +80,8 @@ public final class NoteActions {
         @Override
         public CompletableFuture<ActionResult<PlayerNote>> execute(ActionContext context, Long id) {
             return notes.findById(id).thenCompose(found -> {
-                if (found.isEmpty()) {
+                // One about themselves is none they know of - "that is about you" would tell them.
+                if (found.isEmpty() || access.isRefused(found.get().targetId(), context.actor().playerId())) {
                     return CompletableFuture.completedFuture(ActionResult.<PlayerNote>failure(
                             FailureReason.NOT_FOUND, MessageKey.of("moderation.notes.not-found"), String.valueOf(id)));
                 }
@@ -85,7 +94,7 @@ public final class NoteActions {
                     return CompletableFuture.completedFuture(objection.get());
                 }
                 return notes.deleteById(id).thenApply(ignored -> ActionResult.success(note, MessageKey.of("moderation.notes.removed"),
-                        Long.toString(note.id()), note.targetName()));
+                        Long.toString(note.id()), context.nameFor(note.targetId(), note.targetName())));
             });
         }
 

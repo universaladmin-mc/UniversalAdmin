@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.text.Component;
@@ -24,24 +25,17 @@ import net.kyori.adventure.text.Component;
  */
 final class NickRuntimeState {
 
-    /**
-     * @param respawned the player respawned while nicked - Paper then also
-     *                  knows them by the nick, see {@link NickListener#onQuit}
-     */
-    record Active(NickRecord nick, PlayerProfile realProfile, Component realDisplayName, boolean respawned) {
-
-        Active respawn() {
-            return new Active(nick, realProfile, realDisplayName, true);
-        }
+    record Active(NickRecord nick, PlayerProfile realProfile, Component realDisplayName) {
 
         Active with(NickRecord changed) {
-            return new Active(changed, realProfile, realDisplayName, respawned);
+            return new Active(changed, realProfile, realDisplayName);
         }
     }
 
     private final Map<UUID, Active> active = new ConcurrentHashMap<>();
     private final Map<UUID, NickRecord> pending = new ConcurrentHashMap<>();
     private final Map<UUID, NickRecord> stored = new ConcurrentHashMap<>();
+    private final Set<UUID> broughtAlong = ConcurrentHashMap.newKeySet();
 
     Optional<Active> active(UUID playerId) {
         return Optional.ofNullable(active.get(playerId));
@@ -57,11 +51,25 @@ final class NickRuntimeState {
     }
 
     Optional<Active> deactivate(UUID playerId) {
+        broughtAlong.remove(playerId);
         return Optional.ofNullable(active.remove(playerId));
     }
 
-    void markRespawned(UUID playerId) {
-        active.computeIfPresent(playerId, (id, state) -> state.respawn());
+    /**
+     * The player wears a nick here without the permission for it, which they
+     * took on another server of the network: it goes with them in any case.
+     * Until they have the permission here as well, or the nick ends.
+     */
+    void broughtAlong(UUID playerId) {
+        broughtAlong.add(playerId);
+    }
+
+    boolean isBroughtAlong(UUID playerId) {
+        return broughtAlong.contains(playerId);
+    }
+
+    void forgetBroughtAlong(UUID playerId) {
+        broughtAlong.remove(playerId);
     }
 
     void setPending(UUID playerId, NickRecord nick) {

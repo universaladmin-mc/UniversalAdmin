@@ -210,11 +210,14 @@ a player's **Punishment history** does, too. It goes back to the first
 punishment there is. At the bottom:
 
 - **Filter** - whose punishments, by whom, which kind, and whether they are
-  still in force. The parts add up, and the button says what is set.
+  still in force. The parts add up, and the button says what is set. Staff punish
+  under their real name, so "by whom" finds nothing for a [nick](nick.md), unless
+  you may see whose it is.
   **Clear the filter** goes back to what the list was opened with.
 - **Only what is in force** - one click.
 - **Search** - a part of the player's name or of the reason, or a
-  [number](#punishment-numbers) such as `#1234`.
+  [number](#punishment-numbers) such as `#1234`. A name is found as the list shows
+  it to you.
 
 An entry says what it was and for how long, its number, and what became of it:
 in force with the time left, **lifted** (by whom and when) or **expired**. A
@@ -412,9 +415,19 @@ spawn-camping", "probably an alt of X"). They are never shown to the player.
 - `/admin notes <player>` lists, `/admin notes <player> add <text>` adds,
   `/admin notes remove <id>` deletes.
 - When a player with notes joins, staff with `universaladmin.moderation.notes`
-  get a clickable hint (`moderation.notes.join-alert`).
+  get a clickable hint (`moderation.notes.join-alert`) - not about a
+  [vanished](staff-tools.md#vanish) player they cannot see.
 
-Adding and removing notes is audited.
+**Notes about a member of staff are for the others.** Whoever has the
+permission and a note about themselves reads it nowhere: the button on their
+own profile is grey, `/admin notes <own name>` and the hint when they join say
+nothing about it, and the number of such a note does not exist for them. They
+are not told whether there are any either. Owners and operators are excepted -
+nobody is above them (see [Staff ranks](../team.md)).
+
+Adding and removing notes is audited, with the text: whoever may open the
+[audit log](../audit-log.md) (`universaladmin.audit.view`, from the rank
+moderator on) finds it there, also in an entry about themselves.
 
 ## Profile button
 

@@ -306,6 +306,11 @@ settings, issue some bans, then upgrade):
 - [ ] Server updated from 2.4: `config.yml` still has `"2.4"`, `/admin ranks`
       and the menu page say what came later, and `uarank.admin` cannot use
       `/admin doctor`. With `"2.5"` and a restart it can.
+- [ ] With an official extension (say CoreProtect) and `"2.6"`: `uarank.helper`
+      can look up, but not roll back; `/admin ranks`, its page and **Staff &
+      rights** name CoreProtect and no extension that is not installed. With
+      `"2.5"` the helper cannot look up, and `/admin ranks` says that the ranks
+      lack something. Without any extension it does not say so.
 - [ ] [H] cannot delete a note an admin wrote about [H]; the audit entry of a
       deleted note has its text.
 - [ ] [P] (default) can `/report`, nothing else.
@@ -343,7 +348,28 @@ settings, issue some bans, then upgrade):
 ## 20. Update check
 
 - [ ] On 1.1.0 with no newer release: no update notice.
-- [ ] `/admin update` → "already the latest version".
+- [ ] `/admin update` → every installed plugin with "up to date", nothing is
+      downloaded.
+- [ ] With an older version installed: `/admin update` shows both versions, and
+      [What is new] opens the release on GitHub. [Only this one] and [Install
+      all] download; after a restart the new version runs.
+- [ ] `/admin` → Server → Updates shows the same, and the notice after joining
+      leads to the list.
+- [ ] An official extension that switched itself off (e.g. UniversalAdmin TAB
+      with a TAB that is too old) is in the list, marked "switched off".
+- [ ] A second jar of an extension in `plugins/update/`, under another name →
+      its update is refused, the answer names the file, and it is still there.
+- [ ] A jar in `plugins/update/` with the name of the installed one, put there by
+      hand → the update is refused, and the jar is still there.
+- [ ] A downloaded update deleted from `plugins/update/` → `/admin update` offers
+      it again.
+- [ ] An empty `settings.update-folder` in `bukkit.yml` (since Paper 26.4
+      `misc.update-folder` in `config/paper-global.yml`) → the update is refused,
+      the answer names the setting and the file, and the jar in `plugins/` is
+      still the old one.
+- [ ] Left on its own for three minutes with an older version and
+      `update.auto-download: true` → the audit log has an entry by
+      UniversalAdmin.
 
 ## 21. Import
 
@@ -514,7 +540,11 @@ survival.
       Notch's profile has the **Nick** button, a click ends the nick.
 - [ ] Admin (nicked) bans Player → the ban and the audit log name Admin;
       the audit entry has `actor-nick: Notch`.
-- [ ] Player joins whose real name is someone's nick → that nick ends.
+- [ ] Admin (nicked) dies, respawns, `/unnick`; then Player takes that nick →
+      `/kick <nick>` and `/msg <nick>` reach Player, not Admin.
+- [ ] Admin (nicked) dies, leaves; `/ban <nick>` → the ban names Admin.
+- [ ] Player joins whose real name is someone's nick → that nick ends, also if
+      its owner has left; they read so at their next join.
 - [ ] Network: Admin nicked on lobby switches to survival → still Notch;
       `/nick list` on survival lists Notch on lobby; `/unnick Admin` on
       lobby ends the nick on survival.

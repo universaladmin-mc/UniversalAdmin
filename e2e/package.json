@@ -8,7 +8,8 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "test": "node run.mjs"
+    "test": "node run.mjs",
+    "check": "node --expose-internals --test check.test.mjs && node --expose-internals check.mjs"
   },
   "dependencies": {
     "minecraft-data": "3.120.0",

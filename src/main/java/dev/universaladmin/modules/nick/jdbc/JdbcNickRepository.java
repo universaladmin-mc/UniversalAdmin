@@ -4,6 +4,7 @@ import dev.universaladmin.modules.nick.NickNameTakenException;
 import dev.universaladmin.modules.nick.NickRecord;
 import dev.universaladmin.modules.nick.NickRepository;
 import dev.universaladmin.scheduler.TaskScheduler;
+import dev.universaladmin.storage.jdbc.AllOrNothing;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -60,37 +61,31 @@ public final class JdbcNickRepository implements NickRepository {
     public CompletableFuture<NickRecord> save(NickRecord entity) {
         return scheduler.supplyAsync(() -> {
             try (Connection connection = dataSource.getConnection()) {
-                boolean autoCommit = connection.getAutoCommit();
-                connection.setAutoCommit(false);
-                try (PreparedStatement delete = connection.prepareStatement("DELETE FROM ua_nicks WHERE player_id = ?");
-                        PreparedStatement insert = connection.prepareStatement("""
-                                INSERT INTO ua_nicks (player_id, real_name, name, name_key, skin_owner, skin_value, skin_signature, created_at)
-                                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                                """)) {
-                    delete.setString(1, entity.playerId().toString());
-                    delete.executeUpdate();
-                    NickRecord.Skin skin = entity.skin();
-                    insert.setString(1, entity.playerId().toString());
-                    insert.setString(2, entity.realName());
-                    insert.setString(3, entity.name());
-                    insert.setString(4, key(entity.name()));
-                    insert.setString(5, skin == null ? null : skin.owner());
-                    insert.setString(6, skin == null ? null : skin.value());
-                    insert.setString(7, skin == null ? null : skin.signature());
-                    insert.setLong(8, entity.createdAt().toEpochMilli());
-                    insert.executeUpdate();
-                    connection.commit();
-                    return entity;
-                } catch (SQLException e) {
-                    connection.rollback();
-                    if (uniqueViolation(e)) {
-                        throw new NickNameTakenException(entity.name(), e);
+                return AllOrNothing.run(connection, () -> {
+                    try (PreparedStatement delete = connection.prepareStatement("DELETE FROM ua_nicks WHERE player_id = ?");
+                            PreparedStatement insert = connection.prepareStatement("""
+                                    INSERT INTO ua_nicks (player_id, real_name, name, name_key, skin_owner, skin_value, skin_signature, created_at)
+                                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                    """)) {
+                        delete.setString(1, entity.playerId().toString());
+                        delete.executeUpdate();
+                        NickRecord.Skin skin = entity.skin();
+                        insert.setString(1, entity.playerId().toString());
+                        insert.setString(2, entity.realName());
+                        insert.setString(3, entity.name());
+                        insert.setString(4, key(entity.name()));
+                        insert.setString(5, skin == null ? null : skin.owner());
+                        insert.setString(6, skin == null ? null : skin.value());
+                        insert.setString(7, skin == null ? null : skin.signature());
+                        insert.setLong(8, entity.createdAt().toEpochMilli());
+                        insert.executeUpdate();
+                        return entity;
                     }
-                    throw e;
-                } finally {
-                    connection.setAutoCommit(autoCommit);
-                }
+                });
             } catch (SQLException e) {
+                if (uniqueViolation(e)) {
+                    throw new NickNameTakenException(entity.name(), e);
+                }
                 throw new NickStorageException("Failed to save the nick of " + entity.playerId(), e);
             }
         });

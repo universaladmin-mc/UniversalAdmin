@@ -47,12 +47,19 @@ What it does, per toggle:
   tridents that stick in the ground.
 - **Death and advancement messages** - never announced for a vanished
   player.
+- **Private messages** - the game's own `/msg`, `/tell` and `/w` answer whoever
+  cannot see you as if nobody of your name was online. A `/msg` of another
+  plugin (EssentialsX, for example) is left to that plugin.
+- **Profile** - staff who cannot see you find you as an offline player, last seen
+  before you joined.
 - **Server list** - vanished players are neither in the player count of the
   server list nor among the names it shows, also in the seconds after they
   leave. There is no setting for it: anybody can read the server list
   without joining. Plugins that work out a number of their own (MiniMOTD)
   start from the corrected one. Behind a proxy players see the proxy's count
   instead, which has everybody in it.
+- **Numbers in menus and commands** - players online, players and entities of
+  a world: whoever does not see a vanished player does not count them either.
 - **Join/quit messages** - optional (`moderation.vanish.hide-join-message`/
   `hide-quit-message`, both default on): nulled via `PlayerJoinEvent#joinMessage(null)`/
   `PlayerQuitEvent#quitMessage(null)` for the real connect/disconnect of a

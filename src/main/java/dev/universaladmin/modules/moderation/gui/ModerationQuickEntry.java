@@ -156,7 +156,7 @@ public final class ModerationQuickEntry implements PlayerMenuEntry {
         if (kind == null) {
             TemplatePicker.open(ctx, viewer, target, back);
         } else if (unfreezes(target)) {
-            ModerationGuiActions.runAction(ctx, viewer, ModerationActionIds.UNFREEZE, new UnfreezeInput(target.id()), back);
+            ModerationGuiActions.runAction(ctx, viewer, target, ModerationActionIds.UNFREEZE, new UnfreezeInput(target.id()), back);
         } else {
             PunishForm.open(ctx, viewer, target, kind, back);
         }

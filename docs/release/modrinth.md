@@ -41,12 +41,17 @@ images from there directly, so the numbers refresh every ten minutes
 own statistics server, go through `wsrv.nl` with a one-year cache, and a
 `wsrv.nl` link of our own refreshes at most daily.
 
+An extension without a public page on Modrinth is linked to GitHub, at the top
+and in the table. Once its page is approved, change both links.
+
 ---
 
 [![Servers](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ftelemetry.0nicki.de%2Fv1%2Fstats%3Fplugin%3Duniversaladmin&query=%24.total.servers&label=servers&color=brightgreen&cacheSeconds=600)](https://telemetry.0nicki.de/?plugin=universaladmin)
 [![Players](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ftelemetry.0nicki.de%2Fv1%2Fstats%3Fplugin%3Duniversaladmin&query=%24.total.players&label=players&color=blue&cacheSeconds=600)](https://telemetry.0nicki.de/?plugin=universaladmin)
 
 UniversalAdmin is a free all-in-one admin plugin for Paper servers. Your team looks after players, punishments, reports, the chat, worlds and the server itself in one menu, `/admin`, or with commands, and every admin action is in one audit log. It runs on a single server or a whole Velocity or BungeeCord network and needs no other plugin.
+
+Free extensions connect it with [TAB](https://modrinth.com/plugin/universaladmin-tab), [Simple Voice Chat](https://modrinth.com/plugin/universaladmin-voicechat), [Discord](https://github.com/universaladmin-mc/universaladmin-discord), [PlaceholderAPI](https://github.com/universaladmin-mc/universaladmin-placeholders), [Vault](https://github.com/universaladmin-mc/universaladmin-vault), [CoreProtect](https://github.com/universaladmin-mc/universaladmin-coreprotect), [WorldGuard](https://github.com/universaladmin-mc/universaladmin-worldguard) and [MiniMOTD](https://github.com/universaladmin-mc/universaladmin-minimotd).
 
 ## What it does
 
@@ -68,6 +73,23 @@ UniversalAdmin is a free all-in-one admin plugin for Paper servers. Your team lo
 - **Audit log:** who banned whom, who changed which gamerule, who edited whose inventory. Filter by staff member, module and time.
 
 The modules you do not need can be switched off. Menus and messages are in English and German, in the language of each player's game, and every text can be changed.
+
+## Extensions
+
+Each one is a free plugin of its own that goes into `plugins/` beside UniversalAdmin. Those on Modrinth are in [one collection](https://modrinth.com/collection/DrMT8zro).
+
+| Extension | What it adds |
+|---|---|
+| [UniversalAdmin TAB](https://modrinth.com/plugin/universaladmin-tab) | TAB's tab list and name tags follow nicks, vanish and staff mode |
+| [UniversalAdmin Voice Chat](https://modrinth.com/plugin/universaladmin-voicechat) | Mutes in Simple Voice Chat, silent vanish, a voice group for staff |
+| [UniversalAdmin Discord](https://github.com/universaladmin-mc/universaladmin-discord) | Admin actions in Discord; as a bot also staff chat both ways, commands and report buttons |
+| [UniversalAdmin Placeholders](https://github.com/universaladmin-mc/universaladmin-placeholders) | Placeholders for PlaceholderAPI, such as the online count without vanished players |
+| [UniversalAdmin Vault](https://github.com/universaladmin-mc/universaladmin-vault) | A player's money and group on the profile; staff give, take and set money |
+| [UniversalAdmin CoreProtect](https://github.com/universaladmin-mc/universaladmin-coreprotect) | Who broke, placed or took what, from a profile or a report, and rollbacks with a preview |
+| [UniversalAdmin WorldGuard](https://github.com/universaladmin-mc/universaladmin-worldguard) | Regions in the menu, and why a player cannot build somewhere |
+| [UniversalAdmin MiniMOTD](https://github.com/universaladmin-mc/universaladmin-minimotd) | A maintenance text of your own in the server list, with the expected end |
+
+You can write your own: [Writing an extension](https://universaladmin-mc.github.io/UniversalAdmin/extensions/getting-started/)
 
 ## Requirements
 
@@ -146,24 +168,9 @@ Every action also has a permission of its own. Without a permission plugin opera
 - **Alt detection** is off until you want it. It stores keyed hashes of the addresses, never the addresses themselves.
 - **What vanish cannot hide:** the sounds a vanished player makes, and the player count of a proxy.
 
-## Extensions
-
-| Extension | What it adds |
-|---|---|
-| [UniversalAdmin TAB](https://modrinth.com/plugin/universaladmin-tab) | TAB's tab list and name tags follow nicks, vanish and staff mode |
-| [UniversalAdmin Voice Chat](https://modrinth.com/plugin/universaladmin-voicechat) | Mutes in Simple Voice Chat, silent vanish, a voice group for staff |
-| [UniversalAdmin Discord](https://github.com/universaladmin-mc/universaladmin-discord) | Admin actions in Discord; as a bot also staff chat both ways, commands and report buttons |
-| [UniversalAdmin Placeholders](https://github.com/universaladmin-mc/universaladmin-placeholders) | Placeholders for PlaceholderAPI, such as the online count without vanished players |
-| [UniversalAdmin Vault](https://github.com/universaladmin-mc/universaladmin-vault) | A player's money and group on the profile; staff give, take and set money |
-| [UniversalAdmin CoreProtect](https://github.com/universaladmin-mc/universaladmin-coreprotect) | Who broke, placed or took what, from a profile or a report, and rollbacks with a preview |
-| [UniversalAdmin WorldGuard](https://github.com/universaladmin-mc/universaladmin-worldguard) | Regions in the menu, and why a player cannot build somewhere |
-| [UniversalAdmin MiniMOTD](https://github.com/universaladmin-mc/universaladmin-minimotd) | A maintenance text of your own in the server list, with the expected end |
-
-You can write your own: [Writing an extension](https://universaladmin-mc.github.io/UniversalAdmin/extensions/getting-started/)
-
 ## Usage statistics
 
-UniversalAdmin reports anonymous usage statistics every 30 to 45 minutes: a random installation id, the versions of the plugin, Minecraft and Java, and the number of online and maximum players. No names, no chat, no addresses, no list of plugins. `telemetry.enabled: false` in the `config.yml` switches it off completely. [Exactly what is sent](https://universaladmin-mc.github.io/UniversalAdmin/user/telemetry/)
+UniversalAdmin reports anonymous usage statistics every 30 to 45 minutes: a random installation id, the versions of the plugin, Minecraft and Java, and the number of online and maximum players. Since 2.6 it reports the same for each of its extensions listed above, one by one and with another random id. No names, no chat, no addresses, no list of plugins. `telemetry.enabled: false` in the `config.yml` switches all of it off. [Exactly what is sent](https://universaladmin-mc.github.io/UniversalAdmin/user/telemetry/)
 
 ## Links
 
@@ -178,38 +185,38 @@ UniversalAdmin reports anonymous usage statistics every 30 to 45 minutes: a rand
 
 ## Gallery
 
-Images (1920×1080 or 1280×720 PNG, GUI scale 3 or "auto" in a clean world,
-resource packs off). Title / description for each:
+Screenshots from a real game, 1920×1080 PNG, no resource pack, nothing drawn on
+top. In this order, the first one is the title picture; a description says only
+what the picture shows:
 
-1. **Main menu** - "Everything in one menu" - `/admin`, an operator with all
-   permissions, every module visible.
-2. **Punishment wizard** - "Ban, mute or warn in three clicks" - profile →
-   Ban → the form (and the question behind it as a second shot).
-3. **Punishment history in chat** - "Full history with one command" -
-   `/history <player>` with 4-6 mixed entries, plus `/checkban`.
-4. **Report alert** - "Reports arrive instantly" - chat showing the
-   clickable `[Report #3] ... [View]` line, then the report detail page
-   with claim/resolve/teleport buttons.
-5. **Staff mode** - "Staff mode with its own toolbar" - hotbar with the
-   tools, action bar "Looking at: <player>".
-6. **Player profile** - "Every player at a glance" - profile page with the
-   Moderate/Notes/Reports buttons.
-7. **Live inventory editor** - "Edit inventories live" - `/invsee`.
-8. **Server dashboard** - "Your server at a glance" - Server home page.
-9. **Performance** - "Find lag fast" - performance dashboard and the
-   entity-by-type page.
-10. **Gamerule editor** - "Every gamerule, per world" - Worlds → Gamerules.
-11. **Audit log** - "Know who did what" - audit list with filters, plus a
-    detail page.
-12. **Settings** - "Change settings without touching files" - Settings →
-    moderation section.
-13. **Discord** - "Punishments in your Discord" - a Discord channel with 2-3
-    embeds from the Discord extension.
-14. **Network** - "Your whole network in one menu" - Network page with 2-3
-    servers and their player heads, plus `/admin find` in chat.
-
-Optional: a 20-30 s clip (main menu → player → moderate → ban → audit log)
-for the description, uploaded to YouTube and embedded.
+1. **Everything in one menu** - Type /admin: players, reports, inventory
+   backups, the server and the settings are one click away.
+2. **Players at a glance** - History, notes, inventory, punishments and help
+   for one player, all on one page.
+3. **Punish with one form** - Reason and duration together: choose one of the
+   usual ones or write your own.
+4. **Find every punishment** - Bans, mutes, kicks and warnings in one list,
+   each with its number, reason and who gave it. Filter and search are below.
+5. **One page per report** - Both players, the way to them, punishing and
+   closing the report - all on one page.
+6. **Staff see each other** - Willow is in staff mode, and the team still sees
+   Willow in the world and in the list.
+7. **Players do not** - The same moment for a player: Willow is neither in the
+   world nor in the list.
+8. **Give lost items back** - What somebody carried when they died, with the
+   time, the place and the cause - and the buttons that restore it.
+9. **A doctor for the server** - Says what is wrong with your server and what
+   to do about it, the worst first.
+10. **Chat protection** - Rules against advertising, spam, capital letters and
+    blocked words. Each can be switched, and says how it reacts.
+11. **A ban with a number** - The ban screen says why and until when, with the
+    number of the ban and a line of your own.
+12. **Maintenance, seen from outside** - The server list tells players about it
+    before they try to join, with a text of your own.
+13. **Frozen, and who did it** - Staff see above a frozen player who froze
+    them, and for how long.
+14. **Update from the menu** - UniversalAdmin and its extensions: green is up to
+    date, yellow has a new version. A click installs only that one.
 
 ## Version uploads
 

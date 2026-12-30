@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -47,18 +48,33 @@ class TelemetryPayloadTest {
      */
     @Test
     void sendsNoFieldBeyondTheSevenDocumentedOnes() {
-        String json = TelemetryPayload.of(IDENTITY, ENVIRONMENT, new PlayerCounts(17, 100)).toJson();
+        PlayerCounts players = new PlayerCounts(17, 100);
+        TelemetryPayload extension = TelemetryPayload.of(new CountedExtension("universaladmin-tab", "2.1.0"), IDENTITY, ENVIRONMENT, players);
 
-        List<String> keys = new ArrayList<>();
-        Matcher matcher = KEY.matcher(json);
-        while (matcher.find()) {
-            keys.add(matcher.group(1));
+        for (TelemetryPayload payload : List.of(TelemetryPayload.of(IDENTITY, ENVIRONMENT, players), extension)) {
+            List<String> keys = new ArrayList<>();
+            Matcher matcher = KEY.matcher(payload.toJson());
+            while (matcher.find()) {
+                keys.add(matcher.group(1));
+            }
+
+            assertEquals(
+                    List.of("pluginId", "installationId", "pluginVersion", "minecraftVersion",
+                            "javaMajorVersion", "onlinePlayers", "maxPlayers"),
+                    keys);
         }
+    }
 
+    /** One report never names a second plugin, not even UniversalAdmin's version - in the headers neither. */
+    @Test
+    void theReportOfAnExtensionSaysNothingAboutTheOthers() {
+        TelemetryPayload extension = TelemetryPayload.of(
+                new CountedExtension("universaladmin-tab", "2.1.0"), IDENTITY, ENVIRONMENT, new PlayerCounts(17, 100));
+
+        assertFalse(extension.toJson().contains(ENVIRONMENT.universalAdminVersion()), extension.toJson());
         assertEquals(
-                List.of("pluginId", "installationId", "pluginVersion", "minecraftVersion",
-                        "javaMajorVersion", "onlinePlayers", "maxPlayers"),
-                keys);
+                Map.of("Content-Type", List.of("application/json; charset=utf-8"), "User-Agent", List.of("universaladmin-tab")),
+                HttpTelemetryClient.request(TelemetryBootstrap.ENDPOINT, extension).headers().map());
     }
 
     @Test

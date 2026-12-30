@@ -45,6 +45,46 @@ suite('lost-permission', ({ server, scenario }) => {
     assert.equal(await server.nbt('FormerStaff', 'Invulnerable'), '0b')
   })
 
+  scenario('/deop ends the nick, and it does not come back', async () => {
+    const guest = await server.join('NickWitness')
+    const former = await server.join('FormerNick', { op: true })
+    await former.run('/nick Moonlight own', t('nick.set-own-skin', 'Moonlight'))
+    await until(() => guest.lists('Moonlight'), { message: 'the nick' })
+
+    const since = former.now()
+    await server.query('deop FormerNick')
+    await former.sees(t('nick.lost-permission', 'Moonlight'), { since, ...SOON })
+    await until(() => guest.lists('FormerNick') && !guest.lists('Moonlight'), { ...SOON, message: 'the real name to be back' })
+
+    await former.rejoin()
+    await until(() => guest.lists('FormerNick'), { message: 'the player to be back' })
+    assert.ok(!guest.lists('Moonlight'))
+  })
+
+  scenario('/deop on the death screen ends the nick, and the respawn does not bring it back', async () => {
+    const guest = await server.join('GraveWitness')
+    const former = await server.join('FormerGrave', { op: true })
+    await former.run('/nick Moonshade own', t('nick.set-own-skin', 'Moonshade'))
+    const { respawn } = former.bot
+    former.bot.respawn = () => {}
+    await former.die({ respawn: false })
+
+    const since = former.now()
+    await server.query('deop FormerGrave')
+    await former.sees(t('nick.lost-permission', 'Moonshade'), { since, ...SOON })
+    former.bot.isAlive = false
+    respawn()
+    await until(async () => await server.nbt('FormerGrave', 'Health') === '20.0f', { message: 'the player to respawn' })
+    await until(() => guest.lists('FormerGrave') && !guest.lists('Moonshade'), { message: 'the real name to be back' })
+    assert.equal(await server.nbt('Moonshade', 'Health'), null)
+    await server.tick()
+    assert.ok(guest.lists('FormerGrave') && !guest.lists('Moonshade'))
+
+    await former.rejoin()
+    await until(() => guest.lists('FormerGrave'), { message: 'the player to be back' })
+    assert.ok(!guest.lists('Moonshade'))
+  })
+
   scenario('a page that is open ends with the permission for it, and says so', async () => {
     const former = await server.join('PageFormer', { permissions: ['menu.open', 'players.view', 'moderation.use', 'moderation.view', 'moderation.warn', 'settings.manage'] })
     for (const reason of ['one', 'two']) await server.command(`warn PageFormer ${reason}`, t('moderation.result.warn', 'PageFormer', reason))

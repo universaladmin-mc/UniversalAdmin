@@ -28,7 +28,7 @@ class NickAudienceTest {
     private final UUID elsewhere = UUID.randomUUID();
     private final Player viewer = mock(Player.class);
     private final Player hidden = mock(Player.class);
-    private final Nicks nicks = mock(Nicks.class);
+    private final Nicks nicks = mock(Nicks.class, Mockito.CALLS_REAL_METHODS);
     private final NetworkService network = mock(NetworkService.class);
     private MockedStatic<Bukkit> bukkit;
 

@@ -1,5 +1,6 @@
 package dev.universaladmin.localization;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -8,11 +9,13 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
@@ -54,6 +57,8 @@ class RealLangFilesTest {
             "(?:MessageKey\\.of|HealthResult\\.(?:ok|warn|fail)|(?<![.\\w])text|\\.reply|\\.line)\\(([^)]*)\\)");
     /** {@code {0}} or {@code {0,choice,...}}. */
     private static final Pattern PARAMETER = Pattern.compile("\\{\\d+[,}]");
+    /** {@code "gui."}, {@code "worlds.task"}, {@code "schedule.gui.on"}: with a dot, or it could be any word. */
+    private static final Pattern BEGINNING_OF_A_KEY = Pattern.compile("\"([a-z][a-z0-9_-]*\\.[a-zA-Z0-9._-]*)\"");
     private static final Pattern KEY_SHAPED_LITERAL = Pattern.compile("\"([a-z][a-z0-9_-]*(?:\\.[a-z0-9_-]+)+)\"");
 
     @Test
@@ -66,6 +71,29 @@ class RealLangFilesTest {
             }
         }
         assertTrue(missing.isEmpty(), () -> "MessageKey.of(...) literals with no matching string in lang/en_US.yml: " + missing);
+    }
+
+    /**
+     * A text nobody shows is translated for nothing, or stands for a place that says something else by mistake. A key
+     * counts as used if it is in the source, or its beginning is and the rest is put behind it.
+     */
+    @Test
+    void everyTextIsUsedSomewhere() throws IOException {
+        Set<String> literals = new HashSet<>();
+        for (String root : List.of("src/main/java", "api/src/main/java")) {
+            try (Stream<Path> files = Files.walk(Path.of(root))) {
+                for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                    Matcher literal = BEGINNING_OF_A_KEY.matcher(Files.readString(file));
+                    while (literal.find()) {
+                        literals.add(literal.group(1));
+                    }
+                }
+            }
+        }
+        YamlConfiguration enUs = loadRealLangFile("en_US.yml");
+        List<String> unused = enUs.getKeys(true).stream().filter(enUs::isString)
+                .filter(key -> literals.stream().noneMatch(key::startsWith)).toList();
+        assertEquals(List.of(), unused);
     }
 
     @Test

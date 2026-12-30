@@ -6,6 +6,7 @@ import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.action.ActionValidator;
 import dev.universaladmin.action.AuditDetails;
 import dev.universaladmin.action.ValidationError;
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.gui.GuiGlass;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.module.GuiIcon;
@@ -34,7 +35,6 @@ import dev.universaladmin.status.ReportOverview;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
-import org.bukkit.Bukkit;
 
 /**
  * Player reports: {@code /report <player> <reason>} for everyone, with a
@@ -83,8 +83,7 @@ public final class ReportsModule implements Module {
 
         JdbcReportCommentRepository comments = new JdbcReportCommentRepository(platform.storage().dataSource(), platform.scheduler());
         ReportService reports = new ReportService(new JdbcReportRepository(platform.storage().dataSource(), platform.scheduler()),
-                Clock.systemUTC(), player -> platform.services().get(TopStaff.class).map(top -> top.includes(player))
-                        .orElseGet(() -> Bukkit.getOfflinePlayer(player).isOp()));
+                Clock.systemUTC(), TopStaff.of(platform.services())::includes);
         context.registerService(ReportService.class, reports);
         // Open-report count for scoreboards and placeholders: refreshed after
         // every report action and every few seconds (reports from other servers).
@@ -100,19 +99,18 @@ public final class ReportsModule implements Module {
                 reports, settings, platform.notifications(), platform.messages(), platform.scheduler(), platform.network(),
                 platform.alerts());
         // Network mode: reports filed on the other servers alert the staff here too.
-        NetworkListener remoteReports = message -> create.announce(message.get("reporter", "?"), message.get("target", "?"),
-                message.get("reason", ""), Long.parseLong(message.get("id", "0")), message.source());
+        NetworkListener remoteReports = create::onNetworkMessage;
         platform.network().subscribe(CreateReportAction.NETWORK_TOPIC, remoteReports);
         context.resources().closeable(() -> platform.network().unsubscribe(CreateReportAction.NETWORK_TOPIC, remoteReports));
         context.registerAction(ActionDefinition.builder(create)
                 .permission(ReportsPermissions.CREATE)
                 .module(module)
-                .target(input -> Optional.of(ActionTarget.player(input.targetId(), input.targetName())))
+                .target(input -> Optional.of(ActionTarget.player(input.targetId(), realName(input))))
                 .affectsNobody() // everybody may report anybody, staff included
                 .forbidSelfTarget()
                 .validator(reasonValidator(settings))
-                .auditArgs(input -> List.of(input.targetName(), input.reason()))
-                .auditSummary(input -> "Reported " + input.targetName() + ": " + input.reason())
+                .auditArgs(input -> List.of(realName(input), input.reason()))
+                .auditSummary(input -> "Reported " + realName(input) + ": " + input.reason())
                 .auditDetails((input, result) -> result instanceof ActionResult.Success<?> success
                         && success.value() instanceof Report report
                         ? AuditDetails.builder().correlationId("report#" + report.id()).build()
@@ -226,5 +224,10 @@ public final class ReportsModule implements Module {
             }
             return Optional.empty();
         };
+    }
+
+    /** The input has the name the reporter used, which may be a nick. */
+    private static String realName(CreateReportAction.Input input) {
+        return PlayerNames.real(input.targetId(), input.targetName());
     }
 }

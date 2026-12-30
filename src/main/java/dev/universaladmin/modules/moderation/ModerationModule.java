@@ -89,6 +89,7 @@ import dev.universaladmin.modules.moderation.jdbc.JdbcPunishmentNoteRepository;
 import dev.universaladmin.modules.moderation.jdbc.JdbcPunishmentRepository;
 import dev.universaladmin.modules.moderation.jdbc.JdbcStaffModeSnapshotRepository;
 import dev.universaladmin.modules.moderation.jdbc.JdbcVanishRepository;
+import dev.universaladmin.modules.moderation.notes.NoteAccess;
 import dev.universaladmin.modules.moderation.notes.NoteActions;
 import dev.universaladmin.modules.moderation.notes.NotesSupport;
 import dev.universaladmin.modules.moderation.notes.PlayerNote;
@@ -102,6 +103,7 @@ import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.network.ScopeKeys;
 import dev.universaladmin.notice.PlayerNotices;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.permission.TopStaff;
 import dev.universaladmin.punishment.TemplatePunisher;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.CoreSettings;
@@ -752,11 +754,12 @@ public final class ModerationModule implements Module {
     private void registerNotes(ModuleContext context) {
         var platform = context.platform();
         PlayerNoteRepository notes = new JdbcPlayerNoteRepository(platform.storage().dataSource(), platform.scheduler());
+        NoteAccess access = new NoteAccess(TopStaff.of(platform.services()));
         String module = ID.key().name();
-        context.registerAction(ActionDefinition.builder(new NoteActions.Add(notes))
+        context.registerAction(ActionDefinition.builder(new NoteActions.Add(notes, access))
                 .permission(ModerationPermissions.NOTES)
                 .module(module)
-                .target(input -> Optional.of(ActionTarget.player(input.targetId(), input.targetName())))
+                .target(input -> Optional.of(ActionTarget.player(input.targetId(), PlayerNames.real(input.targetId(), input.targetName()))))
                 .validator((ctx, input) -> {
                     String text = input.text() == null ? "" : input.text().trim();
                     if (text.isEmpty()) {
@@ -767,10 +770,11 @@ public final class ModerationModule implements Module {
                                     MessageKey.of("moderation.notes.too-long"), NoteActions.MAX_LENGTH))
                             : Optional.empty();
                 })
-                .auditArgs(input -> List.of(input.targetName(), input.text()))
-                .auditSummary(input -> "Added a note about " + input.targetName() + ": " + input.text())
+                .auditArgs(input -> List.of(PlayerNames.real(input.targetId(), input.targetName()), input.text()))
+                .auditSummary(input -> "Added a note about " + PlayerNames.real(input.targetId(), input.targetName())
+                        + ": " + input.text())
                 .build());
-        context.registerAction(ActionDefinition.builder(new NoteActions.Remove(notes, platform.actionExecutor()))
+        context.registerAction(ActionDefinition.builder(new NoteActions.Remove(notes, platform.actionExecutor(), access))
                 .permission(ModerationPermissions.NOTES)
                 .module(module)
                 .target(id -> Optional.of(ActionTarget.of("note", String.valueOf(id), "note #" + id)))
@@ -784,7 +788,8 @@ public final class ModerationModule implements Module {
                 .build());
 
         NotesSupport.Context notesContext = new NotesSupport.Context(platform.guiFramework(), platform.messages(),
-                platform.scheduler(), platform.actionExecutor(), notes, platform.settings(), platform.notifications());
+                platform.scheduler(), platform.actionExecutor(), notes, access, platform.settings(), platform.notifications(),
+                platform.alerts());
         context.registerPlayerMenuEntry(NotesSupport.menuEntry(notesContext));
         context.registerCommand(new NotesSupport.NotesCommand(notesContext));
         context.registerListener(new NotesSupport.JoinAlertListener(notesContext));

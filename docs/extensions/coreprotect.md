@@ -92,12 +92,16 @@ They work in the game, not on the console. `/co` stays CoreProtect's own command
 | `universaladmin.coreprotect.rollback` | op | Roll back and restore what one player did |
 | `universaladmin.coreprotect.rollback.everybody` | op | With the one above: the same without naming a player, for causes such as `#tnt`, and for players only CoreProtect remembers |
 
-[Staff ranks](../user/team.md) count here, too: whoever may not act against
-somebody cannot roll back their blocks either.
+With UniversalAdmin 2.6 or newer the [staff ranks](../user/team.md#in-the-extensions)
+bring them along: helpers have the lookup, moderators containers and teleport as
+well, admins `rollback`, and only owners `rollback.everybody`. After an update
+that is so once you [say so](../user/team.md#give-more-or-less). Whoever may not
+act against somebody cannot roll back their blocks either.
 
 A lookup shows everything the log has, with name, time and coordinates: also
-what vanished staff did, and also to those who may not teleport there. Give
-`universaladmin.coreprotect.lookup` only to staff who may know that.
+what vanished staff did, and also to those who may not teleport there. If your
+helpers should not know that, set `universaladmin.coreprotect.lookup` to `false`
+for them.
 
 ## Settings
 

@@ -302,6 +302,36 @@ class JdbcPunishmentRepositoryTest {
         }
     }
 
+    /** Whoever knows a player by the nick only must not find out by a search whose real name an entry has. */
+    @Test
+    void whoIsKnownByANickOnlyIsFoundByThatOne(@TempDir Path dir) throws Exception {
+        DataSource dataSource = openDatabase(dir, "nicks.db");
+        try {
+            JdbcPunishmentRepository repository = new JdbcPunishmentRepository(dataSource, IMMEDIATE);
+            Instant now = Instant.ofEpochMilli(1_000_000);
+            Punishment nicked = repository.save(warning("Juniper_V", null, "Spam", now)).join();
+            Punishment other = repository.save(warning("Juniper_Two", null, "Thistles are blue", now.plusSeconds(1))).join();
+            Map<UUID, String> nicks = Map.of(nicked.targetId(), "Thistle", UUID.randomUUID(), "Falke");
+
+            assertEquals(List.of(other.id()), found(repository, "juniper", nicks));
+            assertEquals(List.of(), found(repository, "Juniper_V", nicks));
+            assertEquals(List.of(other.id(), nicked.id()), found(repository, "THISTLE", nicks));
+            assertEquals(List.of(nicked.id()), found(repository, "spam", nicks), "by its reason as always");
+            assertEquals(List.of(nicked.id()), found(repository, "#" + nicked.id(), nicks));
+            assertEquals(List.of(nicked.id()), found(repository, Long.toString(nicked.id()), nicks));
+            assertEquals(List.of(other.id(), nicked.id()), found(repository, "juniper", Map.of()));
+        } finally {
+            ((AutoCloseable) dataSource).close();
+        }
+    }
+
+    private static List<Long> found(JdbcPunishmentRepository repository, String text, Map<UUID, String> nicks) {
+        PunishmentQuery query = new PunishmentQuery(null, null, null, null, text, 10, 0).knowing(nicks);
+        List<Long> found = repository.findByQuery(query).join().stream().map(Punishment::id).toList();
+        assertEquals(found.size(), repository.count(query).join());
+        return found;
+    }
+
     /** SQLite only knows the small letters of a to z. */
     @Test
     void anUmlautIsFoundInCapitalsAndInSmallLetters(@TempDir Path dir) throws Exception {

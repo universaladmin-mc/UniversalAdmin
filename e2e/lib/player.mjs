@@ -4,6 +4,7 @@ import mineflayer from 'mineflayer'
 import nbt from 'prismarine-nbt'
 import { clickIn, plainText } from './component.mjs'
 import { Form, Menu, sendClickAction, windowClick } from './menu.mjs'
+import { Packets } from './packets.mjs'
 import { appearsIn, t } from './texts.mjs'
 import { sleep, until } from './wait.mjs'
 
@@ -44,6 +45,8 @@ export class Player {
       this.messages.push({ position, text: shown.toString(), component: shown.json })
     })
     const client = bot._client
+    /** Everything the server sent, also what the game does not show. */
+    this.packets = new Packets(client)
     this.menu.listen(client)
     client.on('action_bar', packet => this.messages.push({ position: 'actionbar', text: plainText(packet.text) }))
     client.on('set_title_text', packet => this.messages.push({ position: 'title', text: plainText(packet.text) }))
@@ -87,6 +90,17 @@ export class Player {
     const since = this.messages.length
     this.say(command)
     return this.sees(expected, { since, ...options })
+  }
+
+  /** The first message after `line`, whatever it says - to compare what two of them are answered. */
+  async replyTo (line) {
+    const since = this.now()
+    this.say(line)
+    // A few seconds after they have joined, staff are told about the menu and about problems of the server.
+    const first = () => this.messages.slice(since).find(({ text }) => !/^(\[Doctor\]|UniversalAdmin - \/admin )/.test(text))
+    await until(first, { message: `${this.name} to be answered "${line}"` })
+    await this.server.tick() // The rest of a longer answer would be taken for the next one.
+    return first()
   }
 
   /** Waits for a message with `expected` in it - by default one that is new since the call; returns its text. */
@@ -219,9 +233,20 @@ export class Player {
 
   /** Dies, and waits for the respawn - or only for the death screen. */
   async die ({ respawn = true } = {}) {
-    const seen = Promise.all((respawn ? ['death', 'spawn'] : ['death']).map(event => new Promise(resolve => this.bot.once(event, resolve))))
-    await this.server.query(`kill ${this.name}`)
-    await seen
+    let [dead, back] = [false, false]
+    this.bot.once('death', () => {
+      dead = true
+      this.bot.once('spawn', () => { back = true })
+    })
+    // Whoever has just come into a world cannot be hurt until their game has loaded it.
+    await until(async () => {
+      // A nick makes the server respawn them in place, and mineflayer takes them for dead from then on.
+      this.bot.isAlive = true
+      await this.server.query(`kill ${this.name}`)
+      await until(() => dead, { timeout: 1_000 })
+      return true
+    }, { timeout: 20_000, message: `${this.name} to die` })
+    if (respawn) await until(() => back, { message: `${this.name} to respawn` })
   }
 
   /** Right-clicks a sign, which opens its editor, and enters a line. */

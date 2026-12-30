@@ -2,6 +2,7 @@ package dev.universaladmin.modules.schedule;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -58,7 +59,7 @@ class ScheduleServiceTest extends ScheduleBench {
         clock.advance(Duration.ofMillis(300));
         server.service.reload().join();
         assertEquals(berlin("2026-06-10T04:00"), server.task("Nightly").next());
-        server.service.edit(id, RESTART_AT_ONCE.draft("Restart", null, daily("04:00"))).join();
+        server.edit(id, RESTART_AT_ONCE.draft("Restart", null, daily("04:00"))).join();
         clock.advance(Duration.ofMillis(700));
         server.service.tick();
         server.service.reload().join();
@@ -391,10 +392,10 @@ class ScheduleServiceTest extends ScheduleBench {
         long id = server.create("Restart", daily("20:00"), RESTART);
         server.pass(Duration.ofMinutes(5));
 
-        server.service.edit(id, RESTART.draft("Evening restart", null, daily("20:00"))).join();
+        server.edit(id, RESTART.draft("Evening restart", null, daily("20:00"))).join();
         assertTrue(server.only().countingDown());
 
-        server.service.edit(id, RESTART.draft("Evening restart", null, daily("21:00"))).join();
+        server.edit(id, RESTART.draft("Evening restart", null, daily("21:00"))).join();
         assertFalse(server.only().countingDown());
         assertEquals(berlin("2026-06-10T21:00"), server.only().next());
     }
@@ -622,6 +623,47 @@ class ScheduleServiceTest extends ScheduleBench {
         lobby.service.delete(id).join();
         survival.service.onNetworkChange();
         assertTrue(survival.service.tasks().isEmpty());
+    }
+
+    /** The message of another server takes a moment, and without network mode there is none. */
+    @Test
+    void aChangeThisServerHasNotHeardOfIsNotOverwritten() {
+        Server lobby = new Server("lobby", true);
+        long id = lobby.create("Restart", daily("20:00"), RESTART);
+        Server survival = new Server("survival", true);
+        clock.advance(Duration.ofSeconds(1));
+        TaskDraft later = RESTART.draft("Restart", null, daily("23:00"));
+        lobby.edit(id, later).join();
+        clock.advance(Duration.ofSeconds(1));
+
+        TaskChange change = survival.edit(id, RESTART.draft("Evening restart", null, daily("20:00"))).join();
+
+        assertEquals(new TaskChange.ChangedMeanwhile(repository.tasks.get(id)), change);
+        assertEquals(later, TaskDraft.of(repository.tasks.get(id)));
+        assertEquals(berlin("2026-06-10T23:00"), survival.only().next(), "from now on it knows");
+    }
+
+    /** "Off" is right for whatever it has become. "On" is not: nobody here has seen what would run. */
+    @Test
+    void aTaskAnotherServerChangedCanBeSwitchedOffButNotOn() {
+        Server lobby = new Server("lobby", true);
+        long id = lobby.create("Restart", daily("20:00"), RESTART);
+        Server survival = new Server("survival", true);
+        clock.advance(Duration.ofSeconds(1));
+        lobby.edit(id, RESTART.draft("Restart", null, daily("23:00"))).join();
+        clock.advance(Duration.ofSeconds(1));
+
+        assertInstanceOf(TaskChange.Saved.class, survival.service.setEnabled(id, false).join());
+        assertEquals(daily("23:00"), repository.tasks.get(id).plan());
+        assertFalse(repository.tasks.get(id).enabled());
+
+        lobby.service.reload().join();
+        clock.advance(Duration.ofSeconds(1));
+        lobby.edit(id, RESTART.draft("Restart", null, daily("03:00"))).join();
+        clock.advance(Duration.ofSeconds(1));
+        assertInstanceOf(TaskChange.ChangedMeanwhile.class, survival.service.setEnabled(id, true).join());
+        assertFalse(repository.tasks.get(id).enabled());
+        assertInstanceOf(TaskChange.Saved.class, survival.service.setEnabled(id, true).join());
     }
 
     /** A server of a network learns its name from the first player who joins; what it did before was this server, too. */

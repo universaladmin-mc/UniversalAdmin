@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.backups;
 
 import dev.universaladmin.backup.InventoryBackups;
+import dev.universaladmin.core.PlayerNames;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
@@ -50,7 +51,7 @@ public final class BackupTaker implements InventoryBackups {
         try {
             copy(player, cause, takenBy).ifPresent(this::store);
         } catch (RuntimeException | LinkageError e) {
-            logger.log(Level.WARNING, "Could not back up the inventory of " + player.getName() + " (" + cause.key() + ")", e);
+            logger.log(Level.WARNING, "Could not back up the inventory of " + PlayerNames.real(player) + " (" + cause.key() + ")", e);
         }
     }
 

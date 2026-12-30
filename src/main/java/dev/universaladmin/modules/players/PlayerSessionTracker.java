@@ -18,14 +18,35 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class PlayerSessionTracker {
 
+    /**
+     * What was known about a player when their session began. For whoever may
+     * not know that they are online it still is all there is to know.
+     *
+     * @param seen     when they were last seen, {@code null} if never before
+     * @param playtime how long they had played
+     */
+    public record Before(Instant seen, Duration playtime) {
+    }
+
     private final Map<UUID, Instant> loginTimes = new ConcurrentHashMap<>();
+    private final Map<UUID, Before> before = new ConcurrentHashMap<>();
 
     public void recordLogin(UUID playerId) {
         loginTimes.put(playerId, Instant.now());
     }
 
+    public void recordBefore(UUID playerId, Before known) {
+        before.put(playerId, known);
+    }
+
     public void recordLogout(UUID playerId) {
         loginTimes.remove(playerId);
+        before.remove(playerId);
+    }
+
+    /** Empty for somebody offline, and for whoever was online when the plugin started. */
+    public Optional<Before> before(UUID playerId) {
+        return Optional.ofNullable(before.get(playerId));
     }
 
     /** Empty if {@code playerId} isn't currently tracked as logged in (offline, or never recorded). */

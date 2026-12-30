@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mockStatic;
 
 import dev.universaladmin.command.builtin.CorePermissions;
 import dev.universaladmin.module.BuiltInModules;
+import dev.universaladmin.permission.ExtensionRights;
 import dev.universaladmin.permission.PermissionNode;
 import java.io.IOException;
 import java.io.InputStream;
@@ -19,7 +20,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -68,9 +72,42 @@ class RankRightsTest {
         assertEquals(List.of(), added(StaffRank.MODERATOR, schedule, menus));
         assertEquals(List.of("performance.teleport", "doctor"), added(StaffRank.ADMIN, schedule, menus));
         assertEquals(List.of("performance.teleport", "doctor"), added(StaffRank.OWNER, schedule, menus));
+
+        RightsVersion extensions = new RightsVersion(2, 6);
+        assertEquals(List.of("coreprotect.lookup", "worldguard.view", "voicechat.staffgroup"), added(StaffRank.HELPER, menus, extensions));
         for (StaffRank rank : StaffRank.values()) {
+            assertTrue(rank.rights(menus).stream().noneMatch(ExtensionRights::isOne), rank.name());
             assertEquals(rank.rights(), rank.rights(RankRights.NEWEST));
         }
+    }
+
+    /** Looking from the lowest rank on, changing from the admins on, and what gives more than it seems to only for owners. */
+    @Test
+    void whatIsEasilyAbusedInAnExtensionIsLeftToTheOwner() {
+        for (String name : List.of("vault.give", "vault.take", "vault.set", "coreprotect.rollback.everybody", "worldguard.flags", "discord.manage")) {
+            assertFalse(RankRights.ADMIN.contains(PermissionNode.core(name)), name);
+            assertTrue(RankRights.OWNER.contains(PermissionNode.core(name)), name);
+        }
+        for (String name : List.of("coreprotect.rollback", "worldguard.members", "worldguard.delete", "minimotd.texts", "vault.view")) {
+            assertFalse(RankRights.MODERATOR.contains(PermissionNode.core(name)), name);
+        }
+    }
+
+    /** The extensions are in repositories of their own: their pages here have to list the same permissions. */
+    @Test
+    void theOfficialExtensionsHaveNoOtherPermissions() throws IOException {
+        Set<String> documented = new TreeSet<>();
+        try (Stream<Path> pages = Files.list(Path.of("docs/extensions"))) {
+            for (Path page : pages.toList()) {
+                String extension = page.getFileName().toString().replace(".md", "");
+                Matcher nodes = Pattern.compile("`(universaladmin\\." + extension + "\\.[a-z.]+)`").matcher(Files.readString(page));
+                while (nodes.find()) {
+                    documented.add(nodes.group(1));
+                }
+            }
+        }
+        assertEquals(documented, RankRights.OWNER.stream().filter(ExtensionRights::isOne).map(PermissionNode::value)
+                .collect(Collectors.toCollection(TreeSet::new)));
     }
 
     private static List<String> added(StaffRank rank, RightsVersion from, RightsVersion to) {
@@ -105,7 +142,7 @@ class RankRightsTest {
         List.of("menu.open", "reload", "update.notify", "update.apply").forEach(name -> existing.add("universaladmin." + name));
 
         Set<String> accountedFor = new TreeSet<>(IN_NO_RANK);
-        RankRights.OWNER.forEach(right -> accountedFor.add(right.value()));
+        RankRights.OWNER.stream().filter(right -> !ExtensionRights.isOne(right)).forEach(right -> accountedFor.add(right.value()));
         assertEquals(accountedFor, existing);
     }
 

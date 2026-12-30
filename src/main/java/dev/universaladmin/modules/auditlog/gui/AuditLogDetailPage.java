@@ -69,12 +69,12 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
     protected void renderContent(GuiRenderContext context) {
         GuiView view = context.view();
         Player viewer = context.viewer();
-        GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("audit.gui.row.entry"), entry());
+        GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("audit.gui.row.entry"), entry(viewer));
         GuiRows.place(view, viewer, 1, 0, GuiGlass.LIGHT_BLUE, text("audit.gui.row.details"), details());
-        GuiRows.place(view, viewer, 2, 0, GuiGlass.PURPLE, text("audit.gui.row.more"), more());
+        GuiRows.place(view, viewer, 2, 0, GuiGlass.PURPLE, text("audit.gui.row.more"), more(viewer));
     }
 
-    private List<GuiButton> entry() {
+    private List<GuiButton> entry(Player viewer) {
         List<GuiButton> entry = new ArrayList<>();
         List<Component> sentence = new ArrayList<>(GuiLore.wrap(AuditTexts.sentence(messages, event).colorIfAbsent(NamedTextColor.GRAY)));
         sentence.add(Component.text(event.type().toString(), NamedTextColor.DARK_GRAY));
@@ -82,11 +82,11 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
                 AuditTexts.title(messages, event).colorIfAbsent(NamedTextColor.WHITE), sentence)));
 
         UUID actor = event.actor().type() == ActorType.PLAYER ? event.actor().playerId() : null;
-        entry.add(GuiButton.display(person(actor, Material.COMMAND_BLOCK, "audit.gui.field.actor", event.actor().displayName())));
+        entry.add(GuiButton.display(person(viewer, actor, Material.COMMAND_BLOCK, "audit.gui.field.actor", event.actor().displayName())));
         if (event.target() != null) {
             String name = AuditValues.SETTING.equals(event.target().type())
                     ? SettingTexts.name(messages, event.target().id()) : event.target().displayName();
-            entry.add(GuiButton.display(person(event.target().playerId(), Material.TARGET, "audit.gui.field.target",
+            entry.add(GuiButton.display(person(viewer, event.target().playerId(), Material.TARGET, "audit.gui.field.target",
                     name == null ? event.target().id() : name)));
         }
         List<Component> how = new ArrayList<>(List.of(text("audit.gui.field.source",
@@ -139,17 +139,17 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
     }
 
     /** The list with one filter set - what one wants to know next. */
-    private List<GuiButton> more() {
+    private List<GuiButton> more(Player viewer) {
         List<GuiButton> more = new ArrayList<>();
         if (event.actor().type() == ActorType.PLAYER && event.actor().playerId() != null) {
             PlayerRef actor = new PlayerRef(event.actor().playerId(), event.actor().displayName());
-            more.add(list(GuiItem.playerHead(actor, text("audit.gui.more.by", actor.name()),
+            more.add(list(GuiItem.playerHead(viewer, actor, text("audit.gui.more.by", actor.name()),
                     List.of(text("gui.hint.open"))), AuditLogFilter.NONE.by(actor)));
         }
         UUID target = event.target() == null ? null : event.target().playerId();
         if (target != null && !target.equals(event.actor().playerId())) {
             PlayerRef player = new PlayerRef(target, event.target().displayName() == null ? "?" : event.target().displayName());
-            more.add(list(GuiItem.playerHead(player, text("audit.gui.more.about", player.name()),
+            more.add(list(GuiItem.playerHead(viewer, player, text("audit.gui.more.about", player.name()),
                     List.of(text("gui.hint.open"))), AuditLogFilter.NONE.about(player)));
         }
         if (event.module() != null) {
@@ -174,10 +174,10 @@ public final class AuditLogDetailPage extends AbstractGuiPage {
                 : (world + " " + String.format(Locale.ROOT, "%.0f, %.0f, %.0f", Math.floor(position.x()), Math.floor(position.y()), Math.floor(position.z()))).trim();
     }
 
-    private GuiItem person(UUID player, Material otherwise, String key, String name) {
+    private GuiItem person(Player viewer, UUID player, Material otherwise, String key, String name) {
         Component label = text(key, name == null ? "?" : name);
         return player == null ? GuiItem.of(otherwise, label)
-                : GuiItem.playerHead(new PlayerRef(player, name == null ? "" : name), label, List.of(Component.text(player.toString(), NamedTextColor.DARK_GRAY)));
+                : GuiItem.playerHead(viewer, new PlayerRef(player, name == null ? "" : name), label, List.of(Component.text(player.toString(), NamedTextColor.DARK_GRAY)));
     }
 
     /** A value may be a whole text, such as the one of a deleted note: in the chat if it does not fit on the screen. */

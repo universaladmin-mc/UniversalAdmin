@@ -9,6 +9,8 @@ import org.bukkit.permissions.Permissible;
  * {@code /admin find}, tab completion. Vanish itself belongs to the
  * Moderation module; this only reads {@link NetworkService#vanished} and the
  * same bypass node that module checks, so the network does not depend on it.
+ *
+ * @since 2.6
  */
 public final class NetworkVisibility {
 

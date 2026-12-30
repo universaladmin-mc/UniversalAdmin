@@ -92,7 +92,7 @@ class PastRunsTest extends ScheduleBench {
         long id = server.create("Broken", new SchedulePlan.Every(1), new What("broken", 0));
         server.pass(Duration.ofMinutes(2));
 
-        server.service.edit(id, new What("broken", 5).draft("Broken", null, new SchedulePlan.Every(1))).join();
+        server.edit(id, new What("broken", 5).draft("Broken", null, new SchedulePlan.Every(1))).join();
         server.pass(Duration.ofMinutes(2));
 
         verify(server.operations.host, times(2)).tellFailure(any(), eq(ERROR));

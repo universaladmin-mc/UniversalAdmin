@@ -11,6 +11,7 @@ import dev.universaladmin.modules.schedule.SchedulePlan;
 import dev.universaladmin.modules.schedule.ScheduleService;
 import dev.universaladmin.modules.schedule.ScheduleTexts;
 import dev.universaladmin.modules.schedule.ScheduledTask;
+import dev.universaladmin.modules.schedule.TaskChange;
 import dev.universaladmin.modules.schedule.TaskDraft;
 import dev.universaladmin.modules.schedule.TaskRules;
 import dev.universaladmin.modules.schedule.TaskView;
@@ -53,7 +54,8 @@ public final class ScheduleActions {
         }
     }
 
-    public record EditInput(long id, TaskDraft draft) {
+    /** @param shown the task as the form showed it at first - if it has changed since, nothing is saved */
+    public record EditInput(long id, TaskDraft shown, TaskDraft draft) {
     }
 
     /** @param remaining until the planned moment; {@code null} for a run by hand */
@@ -112,6 +114,11 @@ public final class ScheduleActions {
         /** Deleted by somebody else, perhaps on another server, while this was on its way. */
         protected static <R> ActionResult<R> gone(String name) {
             return ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of("schedule.error.gone"), name);
+        }
+
+        /** Somebody else changed it, perhaps on another server, since whoever this is for looked at it. */
+        protected static <R> ActionResult<R> changedMeanwhile(ScheduledTask now) {
+            return ActionResult.failure(ActionResult.FailureReason.CONFLICT, MessageKey.of("schedule.error.changed-meanwhile"), now.name());
         }
 
         protected final CompletableFuture<ActionResult<R>> refused(ValidationError error) {
@@ -194,9 +201,11 @@ public final class ScheduleActions {
             // Taking a task away from another server is as much as giving it one.
             return rules.checkServer(found.get().task().server(), context.actor()::hasPermission)
                     .or(() -> check(context, input.draft(), input.id(), found.get().task().plan())).map(this::refused)
-                    .orElseGet(() -> schedule.edit(input.id(), input.draft())
-                            .thenApply(task -> task.map(changed -> saved(changed, found.get().task(), "schedule.done.edited", locale))
-                                    .orElseGet(() -> gone(input.draft().name()))));
+                    .orElseGet(() -> schedule.edit(input.id(), input.shown(), input.draft()).thenApply(change -> switch (change) {
+                        case TaskChange.Saved done -> saved(done.task(), done.before(), "schedule.done.edited", locale);
+                        case TaskChange.ChangedMeanwhile meanwhile -> changedMeanwhile(meanwhile.now());
+                        case TaskChange.Gone ignored -> gone(input.draft().name());
+                    }));
         }
     }
 
@@ -252,9 +261,12 @@ public final class ScheduleActions {
             if (refusal.isPresent()) {
                 return refused(refusal.get());
             }
-            return schedule.setEnabled(input.id(), on).thenApply(changed -> changed.map(task -> ActionResult.success(
-                            task, MessageKey.of(on ? "schedule.done.enabled" : "schedule.done.disabled"), task.name()))
-                    .orElseGet(() -> gone(input.name())));
+            return schedule.setEnabled(input.id(), on).thenApply(change -> switch (change) {
+                case TaskChange.Saved done -> ActionResult.success(done.task(),
+                        MessageKey.of(on ? "schedule.done.enabled" : "schedule.done.disabled"), done.task().name());
+                case TaskChange.ChangedMeanwhile meanwhile -> changedMeanwhile(meanwhile.now());
+                case TaskChange.Gone ignored -> gone(input.name());
+            });
         }
     }
 

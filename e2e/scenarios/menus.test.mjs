@@ -371,6 +371,9 @@ suite('menus', ({ server, scenario }) => {
     })
   }
 
+  // The page with the updates opens like any other, and says that GitHub cannot be reached from here.
+  server.allowError(/Could not check UniversalAdmin for updates/)
+
   scenario('every page and form behind the menus opens without an error', async () => {
     await fill(server, 'en')
     const crawler = new Crawler(await server.join('Crawl_en', { op: true }), t)
@@ -378,7 +381,8 @@ suite('menus', ({ server, scenario }) => {
     crawler.report()
     assert.ok(crawler.pages.size > 40, `only ${crawler.pages.size} pages: ${[...crawler.pages].join(', ')}`)
     assert.ok(crawler.forms.size > 12, `only ${crawler.forms.size} forms: ${[...crawler.forms].join(', ')}`)
-  }, { times: 2 })
+    // It clicks more than 300 times: two to four minutes, and more with every new page.
+  }, { times: 3 })
 
   scenario('a German game gets German pages only, on a server that speaks English', async () => {
     await fill(server, 'de')
@@ -387,7 +391,7 @@ suite('menus', ({ server, scenario }) => {
     await crawler.run()
     crawler.report()
     assert.ok(crawler.pages.size > 25, `only ${crawler.pages.size} pages: ${[...crawler.pages].join(', ')}`)
-  })
+  }, { times: 2 })
 })
 
 /** The tooltips in which the game says something below our text, "MATERIAL: line | line" - see the helper plugin. */

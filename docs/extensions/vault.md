@@ -57,8 +57,10 @@ behind a short amount: write `give 5 for 100 kills`, not `give 5 100 kills`.
 
 Whoever may open profiles sees the balance there, so all of UniversalAdmin's
 [staff ranks](../user/team.md) can. To hide it from somebody, set
-`universaladmin.vault.view` to `false` for them. The other three are not part
-of any rank; each of them includes the first. Staff only reach players whom
+`universaladmin.vault.view` to `false` for them. Of the ranks only the owner has
+the other three, because money is easily given away; each of them includes the
+first. That is so with UniversalAdmin 2.6 or newer, after an update once you
+[say so](../user/team.md#give-more-or-less). Staff only reach players whom
 their rank lets them act against.
 
 ## Settings

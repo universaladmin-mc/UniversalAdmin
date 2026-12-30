@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.moderation.action;
 
+import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.core.time.DurationParser;
 import dev.universaladmin.localization.MessageKey;
@@ -15,6 +16,7 @@ import java.util.stream.Collectors;
  * The success messages of the moderation actions - what a staff member reads
  * after a ban, mute or warning, from a command or the GUI alike: who, why,
  * how long, and the id {@code /admin history} and {@code /admin unwarn} use.
+ * Who is what the staff member may know, see {@link ActionContext#nameFor}.
  */
 public final class ModerationResults {
 
@@ -27,7 +29,7 @@ public final class ModerationResults {
     }
 
     /** {@code moderation.result.<type>} with (name, reason, remaining duration, id). */
-    static ActionResult<Punishment> issued(Punishment punishment) {
+    static ActionResult<Punishment> issued(ActionContext context, Punishment punishment) {
         String key = switch (punishment.type()) {
             case KICK -> "kick";
             case BAN -> "ban";
@@ -42,7 +44,7 @@ public final class ModerationResults {
                 ? MessageKey.of("common.none") : punishment.reason();
         String remaining = punishment.expiresAt() == null ? "" : DurationParser.formatRemaining(punishment.expiresAt());
         return ActionResult.success(punishment, MessageKey.of("moderation.result." + key),
-                punishment.targetLastKnownName(), reason, remaining, Long.toString(punishment.id()));
+                name(context, punishment), reason, remaining, Long.toString(punishment.id()));
     }
 
     /** {@code "-chat"}/{@code "-voice"} for a chat- or voice-only mute, empty for a full one - the key suffix of results and announcements. */
@@ -55,8 +57,8 @@ public final class ModerationResults {
     }
 
     /** {@code key} with (name, number of lifted punishments). */
-    static ActionResult<List<Punishment>> lifted(List<Punishment> revoked, String key) {
-        return ActionResult.success(revoked, MessageKey.of(key), name(revoked.get(0)), Integer.toString(revoked.size()));
+    static ActionResult<List<Punishment>> lifted(ActionContext context, List<Punishment> revoked, String key) {
+        return ActionResult.success(revoked, MessageKey.of(key), name(context, revoked.get(0)), Integer.toString(revoked.size()));
     }
 
     /**
@@ -64,19 +66,21 @@ public final class ModerationResults {
      * frozen) because of {@code others}, it is {@code key-others} with
      * (name, number of the lifted one, numbers of the others).
      */
-    static ActionResult<List<Punishment>> liftedOne(Punishment revoked, List<Punishment> others, String key) {
+    static ActionResult<List<Punishment>> liftedOne(
+            ActionContext context, Punishment revoked, List<Punishment> others, String key) {
         if (others.isEmpty()) {
-            return lifted(List.of(revoked), key);
+            return lifted(context, List.of(revoked), key);
         }
         String numbers = others.stream().limit(OTHERS_SHOWN).map(PunishmentNumbers::link).collect(Collectors.joining(", "))
                 + (others.size() > OTHERS_SHOWN ? ", ..." : "");
         return new ActionResult.Success<>(List.of(revoked), Map.of(OTHERS_IN_FORCE, true), MessageKey.of(key + "-others"),
-                List.of(name(revoked), Long.toString(revoked.id()), MessageService.markup(numbers)));
+                List.of(name(context, revoked), Long.toString(revoked.id()), MessageService.markup(numbers)));
     }
 
     /** An IP ban without a player is called like its address, and not everybody who lifts one may see addresses. */
-    private static Object name(Punishment punishment) {
-        return punishment.withoutPlayer() ? ModerationFormat.IP_ADDRESS : punishment.targetLastKnownName();
+    static Object name(ActionContext context, Punishment punishment) {
+        return punishment.withoutPlayer() ? ModerationFormat.IP_ADDRESS
+                : context.nameFor(punishment.targetId(), punishment.targetLastKnownName());
     }
 
     /** Whether {@code lifted} ended one punishment while another one of that kind goes on. */

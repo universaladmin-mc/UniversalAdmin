@@ -40,7 +40,7 @@ public final class CreateBackupAction implements Action<PlayerRef, BackupSummary
     }
 
     private CompletableFuture<ActionResult<BackupSummary>> create(ActionContext context, PlayerRef target) {
-        PlayerInventories.State state = players.state(target.id(), context.actor().playerId());
+        PlayerInventories.State state = players.state(target, context.actor().playerId());
         if (state == PlayerInventories.State.READY) {
             // What they just put into an anvil or a crafting table is theirs, too.
             players.closeWindow(target.id());

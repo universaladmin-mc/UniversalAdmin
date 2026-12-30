@@ -98,9 +98,9 @@ the click landing (a real race, not a hypothetical one).
 | Heal | `players.heal` |
 | Feed | `players.feed` |
 | Extinguish | `players.extinguish` |
-| Clear Effects | `players.effects.clear` |
-| Add Effect | `players.effects.add` |
-| Remove Effect | `players.effects.remove` |
+| Clear all effects | `players.effects.clear` |
+| Add an effect | `players.effects.add` |
+| Remove an effect | `players.effects.remove` |
 | Set Health | `players.set.health` |
 | Set Food | `players.set.food` |
 | Set XP (progress) | `players.set.xp` |
@@ -204,8 +204,16 @@ A player this server has never seen, but the database knows - from another
 server of the network, or from imported punishments - has a profile as well,
 with name, first join and last seen from the database.
 
+A player you may not know to be online looks the same: a
+[vanished](staff-tools.md#vanish) one, or one with a [nick](nick.md) whom you look
+up by the real name without `universaladmin.nick.see`. Last Seen and Total
+Playtime are then those from before they joined, on every server of a network;
+whoever was away for less than a minute never left in this sense. By the nick the
+page has no UUID, First Join, Total Playtime and respawn location, because the page
+of the account has the same.
+
 Not available offline: World, Coordinates, Gamemode, Health, Food,
-Saturation, XP, Level, Ping, Locale, Active Effects, IP address, Inventory,
+Saturation, XP, Level, Ping, Locale, Active effects, IP address, Inventory,
 Ender Chest. The profile page leaves these fields out for an offline player
 rather than showing them blank, and greys out the buttons that need them.
 

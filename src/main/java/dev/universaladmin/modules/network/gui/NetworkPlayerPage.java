@@ -25,7 +25,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -80,7 +79,7 @@ public final class NetworkPlayerPage extends AbstractGuiPage {
         Component name = text("network.gui.player.name", player.name());
         view.place(GuiLayout.contentSlot(4), player.id() == null
                 ? GuiItem.of(Material.PLAYER_HEAD, name, info)
-                : GuiItem.playerHead(Bukkit.getOfflinePlayer(player.id()), name, info));
+                : GuiItem.playerHead(viewer, new PlayerRef(player.id(), player.name()), name, info));
 
         boolean here = player.server().equalsIgnoreCase(ctx.network().serverName());
         view.place(GuiLayout.contentSlot(20), new GuiButton(GuiItem.of(Material.ENDER_PEARL, text("network.gui.player.goto"),

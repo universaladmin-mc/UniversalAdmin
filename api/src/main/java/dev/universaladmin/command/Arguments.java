@@ -1,9 +1,11 @@
 package dev.universaladmin.command;
 
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.core.UniversalAdminProvider;
 import dev.universaladmin.core.time.DurationParseException;
 import dev.universaladmin.core.time.DurationParser;
+import dev.universaladmin.player.Whereabouts;
 import dev.universaladmin.status.Nicks;
 import java.time.Duration;
 import java.util.Arrays;
@@ -33,11 +35,12 @@ public final class Arguments {
 
     /**
      * An online player by exact name (case-insensitive) - their own name, or
-     * the nick they are shown under ({@link Nicks}).
+     * the nick they are shown under ({@link Nicks}). Not by a nick they had
+     * before: that is nobody, or somebody else by now.
      */
     public static Optional<Player> onlinePlayer(String name) {
         Player exact = Bukkit.getPlayerExact(name);
-        if (exact != null && exact.isOnline()) {
+        if (exact != null && exact.isOnline() && isCalled(exact, name)) {
             return Optional.of(exact);
         }
         // Paper finds players by the name they joined with - a nick is only their profile's name.
@@ -48,16 +51,43 @@ public final class Arguments {
     }
 
     /**
+     * {@link #onlinePlayer(String)}, but only somebody {@code asker} may know
+     * to be online: nobody who is vanished for them, and a nicked player by
+     * the real name only for whoever may see it. For a player who was already
+     * resolved it is {@link Whereabouts#here}.
+     *
+     * @since 2.6
+     */
+    public static Optional<Player> onlinePlayer(CommandSender asker, String name) {
+        return onlinePlayer(name).filter(found -> Whereabouts.here(asker,
+                PlayerNames.asTyped(asker, name, new PlayerRef(found.getUniqueId(), found.getName()))).isPresent());
+    }
+
+    /**
      * Any player the server has seen, by name: an online player first, then
      * the server's cached profile of an offline one. Never contacts Mojang -
-     * a name the server has never seen resolves to empty.
+     * a name the server has never seen resolves to empty. A nicked player is
+     * called by the nick; for an answer to somebody who may have typed the real
+     * name see {@link PlayerNames#asTyped}.
      */
     public static Optional<PlayerRef> knownPlayer(String name) {
-        Optional<Player> online = onlinePlayer(name);
-        if (online.isPresent()) {
-            return Optional.of(new PlayerRef(online.get().getUniqueId(), online.get().getName()));
-        }
+        return onlinePlayer(name).map(online -> new PlayerRef(online.getUniqueId(), online.getName())).or(() -> notHere(name));
+    }
+
+    /**
+     * Paper's list of names can know a player by one they no longer have: a
+     * plugin that changes the name of somebody who then respawns leaves it
+     * there, even after they have left.
+     */
+    private static boolean isCalled(Player player, String name) {
+        return name.equalsIgnoreCase(player.getName()) || name.equalsIgnoreCase(PlayerNames.of(player.getUniqueId()));
+    }
+
+    private static Optional<PlayerRef> notHere(String name) {
         OfflinePlayer cached = Bukkit.getOfflinePlayerIfCached(name);
+        if (cached instanceof Player listed && !isCalled(listed, name)) {
+            cached = null;
+        }
         if (cached != null && (cached.hasPlayedBefore() || cached.isOnline())) {
             return Optional.of(new PlayerRef(cached.getUniqueId(), cached.getName() != null ? cached.getName() : name));
         }

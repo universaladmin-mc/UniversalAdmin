@@ -65,7 +65,7 @@ public final class WhitelistMemberDetailPage extends AbstractGuiPage {
         Player viewer = context.viewer();
 
         List<GuiItem> fields = new ArrayList<>();
-        fields.add(header());
+        fields.add(head(viewer));
         Optional<WhitelistEntry> managed = member.managedEntry();
         if (managed.isPresent()) {
             WhitelistEntry entry = managed.get();
@@ -103,15 +103,15 @@ public final class WhitelistMemberDetailPage extends AbstractGuiPage {
                         .danger(ConfirmationDialog.DangerLevel.WARNING)
                         .line(text("whitelist.gui.member.confirm-remove", member.playerName()))
                         .confirmLabel(text("whitelist.gui.member.remove")),
-                () -> WhitelistGuiActions.runAction(ctx, viewer, removal(), member.playerId(),
+                () -> WhitelistGuiActions.runAction(ctx, viewer, new PlayerRef(member.playerId(), member.playerName()), removal(), member.playerId(),
                         () -> new WhitelistMembersListPage(ctx, scope).open(viewer)));
     }
 
-    private GuiItem header() {
+    private GuiItem head(Player viewer) {
         Component name = Component.text(member.playerName(), NamedTextColor.GOLD);
         List<Component> lore = List.of(Component.text(member.playerId().toString(), NamedTextColor.DARK_GRAY));
-        if (member.online()) {
-            return GuiItem.playerHead(new PlayerRef(member.playerId(), member.playerName()), name, lore);
+        if (WhitelistGuiActions.online(viewer, member)) {
+            return GuiItem.playerHead(viewer, new PlayerRef(member.playerId(), member.playerName()), name, lore);
         }
         return GuiItem.of(Material.SKELETON_SKULL, name, lore);
     }

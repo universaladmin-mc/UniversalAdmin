@@ -2,11 +2,15 @@ package dev.universaladmin.modules.ranks;
 
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.permission.ExtensionRights;
+import dev.universaladmin.permission.PermissionNode;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /** What the command and the page both say about a member of the staff. */
@@ -42,11 +46,31 @@ public final class RankTexts {
                 .map(line -> messages.get(MessageKey.of("ranks.operators." + line))).toList();
     }
 
-    /** If the ranks lack what an update could add, and how to add it. Nothing otherwise. */
-    public static List<String> olderRights(MessageService messages, RightsVersion version) {
-        return version.compareTo(RankRights.NEWEST) >= 0 ? List.of()
+    /**
+     * If the ranks lack what an update could add, and how to add it. Nothing otherwise.
+     *
+     * @param exists whether a permission is there: what belongs to an extension is not missing on a server without it
+     */
+    public static List<String> olderRights(MessageService messages, RightsVersion version, Predicate<PermissionNode> exists) {
+        boolean lackSomething = StaffRank.OWNER.rights().stream().filter(right -> RankRights.since(right).compareTo(version) > 0)
+                .anyMatch(right -> !ExtensionRights.isOne(right) || exists.test(right));
+        return !lackSomething ? List.of()
                 : List.of(messages.get(MessageKey.of("ranks.rights.older"), version),
                         messages.get(MessageKey.of("ranks.rights.how"), RankRights.NEWEST));
+    }
+
+    /** What each rank may do in the extensions that are installed, and nothing about the others. */
+    public static List<String> inExtensions(MessageService messages, RightsVersion version, Predicate<PermissionNode> exists) {
+        List<String> lines = new ArrayList<>();
+        for (StaffRank rank : StaffRank.values()) {
+            ExtensionRights.of(rank.name().toLowerCase(Locale.ROOT), rank.rights(version)::contains, exists).forEach(right -> lines.add(
+                    messages.get(MessageKey.of("ranks.extensions.entry"), MessageService.markup(standing(messages, rank.standing())),
+                    messages.get(right))));
+        }
+        if (!lines.isEmpty()) {
+            lines.addFirst(messages.get(MessageKey.of("ranks.extensions.header")));
+        }
+        return lines;
     }
 
     /** What the owner should look at: nobody is known as owner, or a rank makes somebody less than they are. Usually nothing. */

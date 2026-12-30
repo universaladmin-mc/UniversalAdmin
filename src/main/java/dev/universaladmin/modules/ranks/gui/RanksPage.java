@@ -17,16 +17,19 @@ import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.modules.ranks.RankTexts;
 import dev.universaladmin.modules.ranks.RanksPermissions;
 import dev.universaladmin.modules.ranks.RanksSettings;
+import dev.universaladmin.modules.ranks.RightsVersion;
 import dev.universaladmin.modules.ranks.StaffDirectory;
 import dev.universaladmin.modules.ranks.StaffRank;
 import dev.universaladmin.modules.ranks.StaffRecord;
 import dev.universaladmin.modules.ranks.action.RankActions;
 import dev.universaladmin.network.NetworkService;
+import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
@@ -46,15 +49,18 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
     private final ActionExecutor actions;
     private final TaskScheduler scheduler;
     private final SettingsService settings;
+    private final Predicate<PermissionNode> exists;
 
+    /** @param exists whether a permission is there on this server, for those of the extensions */
     public RanksPage(GuiFramework framework, MessageService messages, TaskScheduler scheduler, StaffDirectory staff,
-            NetworkService network, ActionExecutor actions, SettingsService settings) {
+            NetworkService network, ActionExecutor actions, SettingsService settings, Predicate<PermissionNode> exists) {
         super(ID, framework, messages, scheduler);
         this.staff = staff;
         this.network = network;
         this.actions = actions;
         this.scheduler = scheduler;
         this.settings = settings;
+        this.exists = exists;
     }
 
     /** @param removable whether a click strikes them off: the viewer may, and nothing says they still have the rank */
@@ -84,10 +90,16 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
         context.view().place(GuiLayout.TOOL_LEFT_1,
                 GuiButton.of(GuiItem.of(Material.WRITABLE_BOOK, text("ranks.gui.how"), lore), click -> explain(click.viewer())), viewer);
         context.view().place(GuiLayout.TOOL_LEFT_2, operators());
+        RightsVersion version = RanksSettings.rightsVersion(settings);
         List<Component> advice = Stream.concat(RankTexts.advice(messages, staff).stream(),
-                RankTexts.olderRights(messages, RanksSettings.rightsVersion(settings)).stream()).map(ComponentMessages::render).toList();
+                RankTexts.olderRights(messages, version, exists).stream()).map(ComponentMessages::render).toList();
         if (!advice.isEmpty()) {
             context.view().place(GuiLayout.TOOL_LEFT_3, GuiItem.of(Material.BELL, text("ranks.gui.advice"), advice));
+        }
+        List<Component> extensions = RankTexts.inExtensions(messages, version, exists).stream().map(ComponentMessages::render).toList();
+        if (!extensions.isEmpty()) {
+            context.view().place(GuiLayout.TOOL_RIGHT_2,
+                    GuiItem.of(Material.ENDER_CHEST, extensions.getFirst(), extensions.subList(1, extensions.size())));
         }
         context.view().place(GuiLayout.TOOL_RIGHT_3, GuiItem.playerHead(viewer,
                 text("ranks.gui.own", MessageService.markup(RankTexts.standing(messages, staff.standing(viewer.getUniqueId())))), List.of()));
@@ -125,6 +137,11 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
 
     @Override
     protected GuiItem render(Row row) {
+        throw new UnsupportedOperationException("Not everybody may know who is online");
+    }
+
+    @Override
+    protected GuiItem render(Row row, Player viewer) {
         StaffDirectory.Member member = row.member();
         List<Component> lore = new ArrayList<>();
         lore.add(text("ranks.gui.standing", MessageService.markup(RankTexts.standing(messages, member.standing()))));
@@ -142,7 +159,7 @@ public final class RanksPage extends AbstractListGuiPage<RanksPage.Row> {
             lore.add(Component.empty());
             lore.add(text("ranks.gui.forget-hint"));
         }
-        return GuiItem.playerHead(new PlayerRef(member.playerId(), member.name()), text("ranks.gui.entry", member.name()), lore);
+        return GuiItem.playerHead(viewer, new PlayerRef(member.playerId(), member.name()), text("ranks.gui.entry", member.name()), lore);
     }
 
     @Override

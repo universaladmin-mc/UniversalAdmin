@@ -23,7 +23,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 
 /**
@@ -106,15 +108,18 @@ public final class WhitelistCommands {
             String reason = invocation.joinArgs(reasonIndex).trim();
             Instant expiry = expiresAt;
             String name = invocation.args().get(first + 1);
-            WhitelistPlayers.resolve(name).whenComplete((player, error) -> {
+            WhitelistPlayers.resolve(invocation.sender(), name).whenComplete((player, error) -> {
                 if (error != null || player.isEmpty()) {
-                    invocation.reply("command.error.player-not-found", name);
+                    WhitelistPlayers.behind(invocation.sender(), name).ifPresentOrElse(
+                            real -> invocation.reply("whitelist.action.nick-of", name, real),
+                            () -> invocation.reply("command.error.player-not-found", name));
                     return;
                 }
                 PlayerRef ref = player.get();
                 PlayerNames.remember(ref.id(), ref.name());
+                invocation.about(ref);
                 invocation.run(network ? WhitelistActionIds.NETWORK_ADD : WhitelistActionIds.ADD,
-                        new AddWhitelistEntryInput(ref.id(), ref.name(), reason.isEmpty() ? null : reason, null, expiry));
+                        new AddWhitelistEntryInput(ref.id(), PlayerNames.real(ref.id(), ref.name()), reason.isEmpty() ? null : reason, null, expiry));
             });
         }
 
@@ -125,17 +130,25 @@ public final class WhitelistCommands {
             }
             String name = invocation.args().get(first + 1);
             (network ? networkWhitelist : whitelist).listMembers().whenComplete((members, error) -> {
-                Optional<WhitelistMemberView> member = error != null ? Optional.empty() : members.stream()
-                        .filter(candidate -> name.equalsIgnoreCase(candidate.playerName())
-                                || name.equalsIgnoreCase(candidate.playerId().toString()))
-                        .findFirst();
+                Optional<WhitelistMemberView> member = error != null ? Optional.empty() : listed(members, name);
                 if (member.isEmpty()) {
                     invocation.reply("commands.whitelist.not-listed", name);
                     return;
                 }
                 PlayerNames.remember(member.get().playerId(), member.get().playerName());
+                invocation.about(new PlayerRef(member.get().playerId(),
+                        name.equalsIgnoreCase(member.get().playerId().toString()) ? member.get().playerName() : name));
                 invocation.run(network ? WhitelistActionIds.NETWORK_REMOVE : WhitelistActionIds.REMOVE, member.get().playerId());
             });
+        }
+
+        /** Who is called that; the nick of somebody else comes last - the list is one of accounts. */
+        static Optional<WhitelistMemberView> listed(List<WhitelistMemberView> members, String name) {
+            return Stream.<Predicate<WhitelistMemberView>>of(
+                            member -> name.equalsIgnoreCase(member.playerName()),
+                            member -> name.equalsIgnoreCase(member.playerId().toString()),
+                            member -> PlayerNames.isNick(member.playerId(), name))
+                    .flatMap(called -> members.stream().filter(called)).findFirst();
         }
 
         private void list(CommandInvocation invocation, boolean network) {
@@ -178,7 +191,7 @@ public final class WhitelistCommands {
                 return network
                         ? networkWhitelist.names()
                         : Bukkit.getWhitelistedPlayers().stream()
-                                .map(player -> player.getName() == null ? PlayerNames.of(player.getUniqueId()) : player.getName())
+                                .map(player -> PlayerNames.of(player.getUniqueId()))
                                 .toList();
             }
             if (position == 3 && sub.equals("add")) {

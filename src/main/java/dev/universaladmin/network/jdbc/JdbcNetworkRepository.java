@@ -2,6 +2,7 @@ package dev.universaladmin.network.jdbc;
 
 import dev.universaladmin.network.NetworkRepository;
 import dev.universaladmin.scheduler.TaskScheduler;
+import dev.universaladmin.storage.jdbc.AllOrNothing;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -11,8 +12,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import javax.sql.DataSource;
@@ -25,6 +28,12 @@ import javax.sql.DataSource;
  */
 public final class JdbcNetworkRepository implements NetworkRepository {
 
+    /** A server whose clock is no further ahead than this is believed. */
+    private static final Duration CLOCKS_APART = Duration.ofSeconds(10);
+    private static final int ATTEMPTS = 5;
+    /** SQLState of a deadlock. */
+    private static final String GAVE_WAY = "40001";
+
     private final DataSource dataSource;
     private final TaskScheduler scheduler;
 
@@ -35,76 +44,85 @@ public final class JdbcNetworkRepository implements NetworkRepository {
 
     @Override
     public CompletableFuture<Void> heartbeat(ServerRow server, Collection<PlayerRow> players) {
-        return scheduler.runAsync(() -> inTransaction(connection -> {
-            try (PreparedStatement update = connection.prepareStatement("""
-                    UPDATE ua_network_servers SET online_players = ?, max_players = ?, tps = ?, version = ?, started_at = ?, last_seen = ?
-                    WHERE name = ?""")) {
-                update.setInt(1, server.onlinePlayers());
-                update.setInt(2, server.maxPlayers());
-                update.setDouble(3, server.tps());
-                update.setString(4, server.version());
-                update.setLong(5, server.startedAt().toEpochMilli());
-                update.setLong(6, server.lastSeen().toEpochMilli());
-                update.setString(7, server.name());
-                if (update.executeUpdate() == 0) {
-                    try (PreparedStatement insert = connection.prepareStatement("""
-                            INSERT INTO ua_network_servers (name, online_players, max_players, tps, version, started_at, last_seen)
-                            VALUES (?, ?, ?, ?, ?, ?, ?)""")) {
-                        insert.setString(1, server.name());
-                        insert.setInt(2, server.onlinePlayers());
-                        insert.setInt(3, server.maxPlayers());
-                        insert.setDouble(4, server.tps());
-                        insert.setString(5, server.version());
-                        insert.setLong(6, server.startedAt().toEpochMilli());
-                        insert.setLong(7, server.lastSeen().toEpochMilli());
-                        insert.executeUpdate();
+        return scheduler.runAsync(() -> {
+            // Only to leave alone what is right already. What another server changes meanwhile is up to the statements below.
+            Map<UUID, PlayerRow> written = new HashMap<>();
+            query("SELECT * FROM ua_network_players WHERE server = ?", statement -> statement.setString(1, server.name()),
+                    JdbcNetworkRepository::player).forEach(row -> written.put(row.playerId(), row));
+            inTransaction(connection -> {
+                writeServer(connection, server);
+                for (PlayerRow player : players) {
+                    if (!player.equals(written.remove(player.playerId()))) {
+                        writePlayer(connection, player, server.lastSeen());
                     }
                 }
-            }
-            try (PreparedStatement delete = connection.prepareStatement("DELETE FROM ua_network_players WHERE server = ?")) {
-                delete.setString(1, server.name());
-                delete.executeUpdate();
-            }
-            for (PlayerRow player : players) {
-                upsertPlayer(connection, player);
-            }
-        }));
+                try (PreparedStatement delete = connection.prepareStatement(
+                        "DELETE FROM ua_network_players WHERE player_id = ? AND server = ?")) {
+                    for (UUID gone : written.keySet()) {
+                        delete.setString(1, gone.toString());
+                        delete.setString(2, server.name());
+                        delete.executeUpdate();
+                    }
+                }
+            });
+        });
     }
 
-    @Override
-    public CompletableFuture<Void> playerJoined(PlayerRow player) {
-        return scheduler.runAsync(() -> inTransaction(connection -> upsertPlayer(connection, player)));
+    private static void writeServer(Connection connection, ServerRow server) throws SQLException {
+        try (PreparedStatement update = connection.prepareStatement("""
+                UPDATE ua_network_servers SET online_players = ?, max_players = ?, tps = ?, version = ?, started_at = ?, last_seen = ?
+                WHERE name = ?""")) {
+            update.setInt(1, server.onlinePlayers());
+            update.setInt(2, server.maxPlayers());
+            update.setDouble(3, server.tps());
+            update.setString(4, server.version());
+            update.setLong(5, server.startedAt().toEpochMilli());
+            update.setLong(6, server.lastSeen().toEpochMilli());
+            update.setString(7, server.name());
+            if (update.executeUpdate() > 0) {
+                return;
+            }
+        }
+        try (PreparedStatement insert = connection.prepareStatement("""
+                INSERT INTO ua_network_servers (name, online_players, max_players, tps, version, started_at, last_seen)
+                VALUES (?, ?, ?, ?, ?, ?, ?)""")) {
+            insert.setString(1, server.name());
+            insert.setInt(2, server.onlinePlayers());
+            insert.setInt(3, server.maxPlayers());
+            insert.setDouble(4, server.tps());
+            insert.setString(5, server.version());
+            insert.setLong(6, server.startedAt().toEpochMilli());
+            insert.setLong(7, server.lastSeen().toEpochMilli());
+            insert.executeUpdate();
+        }
     }
 
-    /** A player is on one server at a time: whichever server saw them last owns the row. */
-    private static void upsertPlayer(Connection connection, PlayerRow player) throws SQLException {
-        try (PreparedStatement delete = connection.prepareStatement("DELETE FROM ua_network_players WHERE player_id = ?")) {
+    /**
+     * A player is on one server at a time: the one they joined last. A row
+     * from the future is none of a later login - servers before 2.6 write
+     * their own time, and their clock may be wrong.
+     */
+    private static void writePlayer(Connection connection, PlayerRow player, Instant now) throws SQLException {
+        try (PreparedStatement delete = connection.prepareStatement(
+                "DELETE FROM ua_network_players WHERE player_id = ? AND (server = ? OR joined_at <= ? OR joined_at > ?)")) {
             delete.setString(1, player.playerId().toString());
+            delete.setString(2, player.server());
+            delete.setLong(3, player.joinedAt().toEpochMilli());
+            delete.setLong(4, now.plus(CLOCKS_APART).toEpochMilli());
             delete.executeUpdate();
         }
-        try (PreparedStatement insert = connection.prepareStatement(
-                "INSERT INTO ua_network_players (player_id, name, server, joined_at, vanished) VALUES (?, ?, ?, ?, ?)")) {
+        try (PreparedStatement insert = connection.prepareStatement("""
+                INSERT INTO ua_network_players (player_id, name, server, joined_at, vanished)
+                SELECT ?, ?, ?, ?, ? FROM (SELECT 1 AS one) AS one
+                WHERE NOT EXISTS (SELECT 1 FROM ua_network_players WHERE player_id = ?)""")) {
             insert.setString(1, player.playerId().toString());
             insert.setString(2, player.name());
             insert.setString(3, player.server());
             insert.setLong(4, player.joinedAt().toEpochMilli());
             insert.setBoolean(5, player.vanished());
+            insert.setString(6, player.playerId().toString());
             insert.executeUpdate();
         }
-    }
-
-    @Override
-    public CompletableFuture<Void> playerLeft(UUID playerId, String server) {
-        return scheduler.runAsync(() -> inTransaction(connection -> {
-            // Only this server's row: when switching servers the new server
-            // may already have registered the player before we see the quit.
-            try (PreparedStatement delete = connection.prepareStatement(
-                    "DELETE FROM ua_network_players WHERE player_id = ? AND server = ?")) {
-                delete.setString(1, playerId.toString());
-                delete.setString(2, server);
-                delete.executeUpdate();
-            }
-        }));
     }
 
     @Override
@@ -130,10 +148,13 @@ public final class JdbcNetworkRepository implements NetworkRepository {
 
     @Override
     public CompletableFuture<List<PlayerRow>> players() {
-        return scheduler.supplyAsync(() -> query("SELECT * FROM ua_network_players ORDER BY name", statement -> { }, resultSet ->
-                new PlayerRow(UUID.fromString(resultSet.getString("player_id")), resultSet.getString("name"),
-                        resultSet.getString("server"), Instant.ofEpochMilli(resultSet.getLong("joined_at")),
-                        resultSet.getBoolean("vanished"))));
+        return scheduler.supplyAsync(() -> query("SELECT * FROM ua_network_players ORDER BY name", statement -> { },
+                JdbcNetworkRepository::player));
+    }
+
+    private static PlayerRow player(ResultSet resultSet) throws SQLException {
+        return new PlayerRow(UUID.fromString(resultSet.getString("player_id")), resultSet.getString("name"),
+                resultSet.getString("server"), Instant.ofEpochMilli(resultSet.getLong("joined_at")), resultSet.getBoolean("vanished"));
     }
 
     @Override
@@ -224,21 +245,23 @@ public final class JdbcNetworkRepository implements NetworkRepository {
         T map(ResultSet resultSet) throws SQLException;
     }
 
+    /**
+     * Two servers may write the same player at the same moment; the database
+     * then has one of them give way and start again.
+     */
     private void inTransaction(SqlWork work) {
-        try (Connection connection = dataSource.getConnection()) {
-            boolean autoCommit = connection.getAutoCommit();
-            connection.setAutoCommit(false);
-            try {
-                work.run(connection);
-                connection.commit();
-            } catch (SQLException | RuntimeException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(autoCommit);
+        for (int attempt = 1; ; attempt++) {
+            try (Connection connection = dataSource.getConnection()) {
+                AllOrNothing.run(connection, () -> {
+                    work.run(connection);
+                    return null;
+                });
+                return;
+            } catch (SQLException e) {
+                if (attempt == ATTEMPTS || !GAVE_WAY.equals(e.getSQLState())) {
+                    throw new NetworkStorageException("Network storage write failed", e);
+                }
             }
-        } catch (SQLException e) {
-            throw new NetworkStorageException("Network storage write failed", e);
         }
     }
 

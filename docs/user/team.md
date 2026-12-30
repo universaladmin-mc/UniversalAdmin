@@ -90,6 +90,8 @@ permission.
 
 The same goes for staff notes: a helper cannot delete what an admin wrote, no
 matter whom it is about. The text of a deleted note stays in the audit log.
+Notes about themselves are kept from everybody but owners and operators, see
+[Staff notes](modules/moderation.md#staff-notes).
 
 ### IP bans
 
@@ -107,7 +109,8 @@ lift it.
 
 `/admin ranks` lists everybody with a rank and every operator: since when it
 is known, where it comes from, and when it was last confirmed. The same is in
-the menu under `/admin` → **Ranks**, with the commands to give a rank.
+the menu, with the commands to give a rank: under `/admin` → **Staff & rights** →
+**Who has which rank?**, or **Ranks** for whoever does not see the first.
 
 Permission plugins only tell about players who are online. So:
 
@@ -140,10 +143,10 @@ the version in `plugins/UniversalAdmin/config.yml` and restart the server:
 
 ```yaml
 ranks:
-  rights-version: "2.5"
+  rights-version: "2.6"
 ```
 
-A server that starts with version 2.5 has it like that already. What came later
+A server that starts with version 2.6 has it like that already. What came later
 than 2.3, and who gets it:
 
 | Since | Moderator | Admin | Owner |
@@ -151,6 +154,30 @@ than 2.3, and who gets it:
 | 2.4: [schedule](modules/schedule.md) | sees the tasks | creates, changes, runs, skips and postpones them - only what they may do by hand as well, so a restart, but no shutdown | also console commands (they stay off until `schedule.console-commands` is on), and tasks on other servers of a network |
 | 2.5: [the fullest places](modules/performance.md) | - | teleports to the places with the most entities | - |
 | 2.5: [doctor](doctor.md) | - | sees what is wrong with the server and can write the report file | the same |
+| 2.6: the official extensions | see [In the extensions](#in-the-extensions) | | |
+
+### In the extensions
+
+The ranks have the permissions of the official extensions, too. Each rank may
+do what the ranks before it may, and:
+
+| Extension | Helper | Moderator | Admin | Owner |
+|---|---|---|---|---|
+| [CoreProtect](../extensions/coreprotect.md) | sees who broke and placed what | also sees what was taken out of containers, teleports there | rolls back and restores what one player did | the same for everybody in an area at once |
+| [WorldGuard](../extensions/worldguard.md) | sees regions, who may do what in them, and in which one a player is or left | teleports to regions | changes members and priority, deletes regions | sets flags - other plugins add some that run console commands |
+| [Vault](../extensions/vault.md) | sees balances, as part of the player profile | - | - | gives, takes and sets money |
+| [Voice Chat](../extensions/voicechat.md) | joins the staff voice group | sees the voice status on profiles, takes players out of a group | - | - |
+| [MiniMOTD](../extensions/minimotd.md) | - | - | sees and changes the text shown during maintenance | reloads its files |
+| [Discord](../extensions/discord.md) | - | - | - | `/admin discord` |
+
+- **You do not have to do anything when you install one later.** The
+  permissions wait in the ranks and do nothing until then. `/admin ranks` and
+  **Staff & rights** only name extensions that are on the server.
+- **Balances are part of the player profile**: with the Vault extension everybody
+  who can open one sees them, so helpers and moderators do as well. To hide them,
+  set `universaladmin.vault.view` to `false` for those.
+- **To take something away again**, for example the lookups from your helpers:
+  `/lp group helper permission set universaladmin.coreprotect.lookup false`
 
 **`universaladmin.*`** gives every permission, but no rank. Whoever has only
 that is not protected, and cannot act against anybody with a rank - not even a
@@ -213,7 +240,8 @@ under a nick, so the rank does not give them away.
 - **Operators are not protected yet**, unless they have a rank. We recommend
   that you [switch it on](#protect-operators).
 - **The ranks have the permissions of 2.3** until you
-  [raise that](#give-more-or-less), so nobody but operators sees the schedule.
+  [raise that](#give-more-or-less): no rank brings the schedule or the
+  permissions of the extensions along.
 - The long permission lists from earlier versions of these docs still work.
   Give the group its rank, and you can remove them.
 
@@ -263,8 +291,9 @@ nobody switches it off in a menu. For the same reason
 ## Every permission of each rank
 
 Each rank has the permissions of the ranks above it in this list, too. The ones
-of the schedule are there since 2.4, `universaladmin.performance.teleport` since
-2.5 - [after an update](#give-more-or-less) once you say so.
+of the schedule are there since 2.4, `universaladmin.performance.teleport` and
+`universaladmin.doctor` since 2.5, the ones of the extensions since 2.6 -
+[after an update](#give-more-or-less) once you say so.
 
 **Helper**
 
@@ -292,6 +321,9 @@ universaladmin.players.view
 universaladmin.players.teleport
 universaladmin.network.view
 universaladmin.network.goto
+universaladmin.coreprotect.lookup
+universaladmin.worldguard.view
+universaladmin.voicechat.staffgroup
 ```
 
 **Moderator**
@@ -323,6 +355,10 @@ universaladmin.whitelist.view
 universaladmin.whitelist.add
 universaladmin.network.send
 universaladmin.schedule.view
+universaladmin.coreprotect.containers
+universaladmin.coreprotect.teleport
+universaladmin.worldguard.teleport
+universaladmin.voicechat.manage
 ```
 
 **Admin**
@@ -384,6 +420,15 @@ universaladmin.audit.details
 universaladmin.network.alert
 universaladmin.schedule.manage
 universaladmin.doctor
+universaladmin.coreprotect.rollback
+universaladmin.worldguard.members
+universaladmin.worldguard.priority
+universaladmin.worldguard.delete
+universaladmin.minimotd.view
+universaladmin.minimotd.maintenance
+universaladmin.minimotd.texts
+universaladmin.minimotd.end
+universaladmin.vault.view
 ```
 
 **Owner**
@@ -398,7 +443,14 @@ universaladmin.whitelist.network
 universaladmin.moderation.import
 universaladmin.schedule.commands
 universaladmin.schedule.network
+universaladmin.coreprotect.rollback.everybody
+universaladmin.worldguard.flags
+universaladmin.vault.give
+universaladmin.vault.take
+universaladmin.vault.set
+universaladmin.minimotd.reload
+universaladmin.discord.manage
 ```
 
 Not in any rank: `universaladmin.reports.create`, because everybody has it,
-and the permissions of extensions such as `universaladmin.discord.manage`.
+and the permissions of extensions by others.

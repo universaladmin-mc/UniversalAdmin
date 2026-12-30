@@ -10,6 +10,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -76,6 +77,7 @@ public final class JdbcPlayerProfileRepository implements PlayerProfileRepositor
                 statement.setString(2, entity.lastKnownName());
                 statement.setLong(3, entity.firstJoin().toEpochMilli());
                 statement.setLong(4, entity.lastSeen().toEpochMilli());
+                statement.setObject(5, entity.seenBefore() == null ? null : entity.seenBefore().toEpochMilli(), Types.BIGINT);
                 statement.executeUpdate();
                 return entity;
             } catch (SQLException e) {
@@ -91,19 +93,21 @@ public final class JdbcPlayerProfileRepository implements PlayerProfileRepositor
         boolean sqlite = connection.getMetaData().getDatabaseProductName().toLowerCase().contains("sqlite");
         if (sqlite) {
             return """
-                    INSERT INTO player_profiles (id, last_known_name, first_join, last_seen)
-                    VALUES (?, ?, ?, ?)
+                    INSERT INTO player_profiles (id, last_known_name, first_join, last_seen, seen_before)
+                    VALUES (?, ?, ?, ?, ?)
                     ON CONFLICT (id) DO UPDATE SET
                         last_known_name = excluded.last_known_name,
-                        last_seen = excluded.last_seen
+                        last_seen = excluded.last_seen,
+                        seen_before = excluded.seen_before
                     """;
         }
         return """
-                INSERT INTO player_profiles (id, last_known_name, first_join, last_seen)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO player_profiles (id, last_known_name, first_join, last_seen, seen_before)
+                VALUES (?, ?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE
                     last_known_name = VALUES(last_known_name),
-                    last_seen = VALUES(last_seen)
+                    last_seen = VALUES(last_seen),
+                    seen_before = VALUES(seen_before)
                 """;
     }
 
@@ -240,10 +244,13 @@ public final class JdbcPlayerProfileRepository implements PlayerProfileRepositor
     }
 
     private PlayerProfile map(ResultSet resultSet) throws SQLException {
+        long seenBefore = resultSet.getLong("seen_before");
+        boolean unknown = resultSet.wasNull();
         return new PlayerProfile(
                 UUID.fromString(resultSet.getString("id")),
                 resultSet.getString("last_known_name"),
                 Instant.ofEpochMilli(resultSet.getLong("first_join")),
-                Instant.ofEpochMilli(resultSet.getLong("last_seen")));
+                Instant.ofEpochMilli(resultSet.getLong("last_seen")),
+                unknown ? null : Instant.ofEpochMilli(seenBefore));
     }
 }

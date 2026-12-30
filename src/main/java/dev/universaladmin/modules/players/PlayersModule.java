@@ -79,6 +79,7 @@ public final class PlayersModule implements Module {
         // docs/architecture/threading.md.
         context.platform().storage().migrations().register(new PlayerProfileMigration());
         context.platform().storage().migrations().register(new PlayerProfileIndexMigration());
+        context.registerMigration(new PlayerSeenBeforeMigration());
     }
 
     @Override
@@ -87,7 +88,7 @@ public final class PlayersModule implements Module {
         PlayerProfileRepository repository =
                 new JdbcPlayerProfileRepository(context.platform().storage().dataSource(), scheduler);
         PlayerSessionTracker sessionTracker = new PlayerSessionTracker();
-        PlayerService playerService = new PlayerService(repository, scheduler, sessionTracker);
+        PlayerService playerService = new PlayerService(repository, scheduler, sessionTracker, context.platform().network());
         context.platform().services().register(PlayerService.class, playerService);
         // Name lookups for commands across the whole database - in network
         // mode every player of every server (see PlayerDirectory).
@@ -116,7 +117,7 @@ public final class PlayersModule implements Module {
             }
         });
 
-        PlayerActivityListener activity = new PlayerActivityListener(playerService, sessionTracker);
+        PlayerActivityListener activity = new PlayerActivityListener(playerService, sessionTracker, context.platform().network());
         context.resources().listener(activity);
         context.resources().closeable(() -> activity.saw(context.platform().plugin().getServer().getOnlinePlayers()));
 

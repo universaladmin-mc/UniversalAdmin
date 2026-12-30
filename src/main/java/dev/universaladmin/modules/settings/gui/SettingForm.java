@@ -22,6 +22,9 @@ final class SettingForm {
 
     private static final int MAX_LENGTH = 255;
 
+    /** The label of a box never wraps: in a small window there is room for about 60 characters in all. */
+    private static final int MAX_DEFAULT_LENGTH = 30;
+
     private final SettingsGuiContext ctx;
     private final SettingDefinition<?> definition;
     private final String current;
@@ -55,7 +58,7 @@ final class SettingForm {
                 form.text("value", label, typed, length);
             }
             if (!current.equals(standard)) {
-                form.toggle("reset", text("settings.gui.edit.reset", SettingTexts.value(ctx.messages(), path, standard)), false);
+                form.toggle("reset", text("settings.gui.edit.reset", shortened(SettingTexts.value(ctx.messages(), path, standard))), false);
             }
             form.open(viewer, text("settings.gui.edit.save"), text("gui.cancel"), response -> {
                 String value = oneLine(response.text("value"));
@@ -73,6 +76,15 @@ final class SettingForm {
                 });
             }, onCancel);
         });
+    }
+
+    /** The beginning of a long default, a list up to the last entry that fits. The page of the setting shows all of it. */
+    static String shortened(String standard) {
+        if (standard.length() <= MAX_DEFAULT_LENGTH) {
+            return standard;
+        }
+        int lastEntry = standard.lastIndexOf(", ", MAX_DEFAULT_LENGTH - 5);
+        return lastEntry > 0 ? standard.substring(0, lastEntry) + ", ..." : standard.substring(0, MAX_DEFAULT_LENGTH - 3) + "...";
     }
 
     /** A list may be typed with an entry per line. */

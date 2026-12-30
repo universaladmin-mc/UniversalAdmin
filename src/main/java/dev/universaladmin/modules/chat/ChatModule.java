@@ -25,6 +25,7 @@ import dev.universaladmin.network.NetworkListener;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Chat moderation tools: staff chat ({@code /sc}, or a message starting with
@@ -94,7 +95,8 @@ public final class ChatModule implements Module {
         // Network mode: staff chat from the other servers.
         NetworkListener remoteStaffChat = message -> {
             String via = message.get("via", null);
-            staffMessage.deliver(message.get("sender", "?"), message.get("message", ""), message.source(), via);
+            String player = message.get("player", null);
+            staffMessage.deliver(message.get("sender", "?"), player == null ? null : UUID.fromString(player), message.get("message", ""), message.source(), via);
             staffChat.fire(new StaffChat.Message(message.get("sender", "?"), message.get("message", ""), message.source(), via));
         };
         platform.network().subscribe(ChatActions.StaffMessage.NETWORK_TOPIC, remoteStaffChat);

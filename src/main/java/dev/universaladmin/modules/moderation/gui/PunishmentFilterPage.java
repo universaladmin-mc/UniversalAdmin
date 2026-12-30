@@ -67,9 +67,9 @@ final class PunishmentFilterPage extends AbstractGuiPage {
         PlayerChoice players = new PlayerChoice(framework, messages, ctx.scheduler(), ctx.services());
 
         GuiRows.place(view, viewer, 0, 0, GuiGlass.LIGHT_BLUE, text("moderation.gui.list.filter.row.player"),
-                players.buttons(filter.player(), TEXTS + "player", this::open, (click, player) -> show(click, filter.about(player))));
+                players.buttons(viewer, filter.player(), TEXTS + "player", this::open, (click, player) -> show(click, filter.about(player))));
 
-        List<GuiButton> staff = players.buttons(filter.staff(), TEXTS + "staff", this::open, (click, player) -> show(click, filter.by(player)));
+        List<GuiButton> staff = players.buttons(viewer, filter.staff(), TEXTS + "staff", this::open, (click, player) -> show(click, filter.by(player)));
         staff.add(2, GuiButton.of(GuiItem.playerHead(viewer, text(TEXTS + "myself"), List.of()),
                 click -> show(click, filter.by(new PlayerRef(viewer.getUniqueId(), viewer.getName())))));
         GuiRows.place(view, viewer, 1, 0, GuiGlass.LIGHT_BLUE, text("moderation.gui.list.filter.row.staff"), staff);

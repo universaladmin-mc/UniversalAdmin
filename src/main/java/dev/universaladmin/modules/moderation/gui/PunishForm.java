@@ -120,7 +120,7 @@ final class PunishForm {
             Consumer<IpBanReach.Reach> next = GuiActions.ifStillThere(viewer, reach -> confirm(read.answer(), reach));
             if (kind == PunishKind.IP_BAN) {
                 String locale = LocaleScope.current();
-                ctx.ipBanReach().of(target.id(), viewer).thenAccept(reach ->
+                ctx.ipBanReach().of(target, viewer).thenAccept(reach ->
                         ctx.scheduler().runOnMainThread(() -> LocaleScope.run(locale, () -> next.accept(reach))));
             } else {
                 next.accept(IpBanReach.Reach.UNKNOWN);
@@ -163,7 +163,7 @@ final class PunishForm {
             case BAN -> new BanInput(target.id(), answer.reason(), expiresAt);
             case IP_BAN -> new IpBanInput(target.id(), answer.reason(), expiresAt);
         };
-        ModerationGuiActions.runAction(ctx, viewer, action, input, back);
+        ModerationGuiActions.runAction(ctx, viewer, target, action, input, back);
     }
 
     /** "Please choose", then one option per entry, identified by its position. */

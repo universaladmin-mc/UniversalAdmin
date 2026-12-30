@@ -2,6 +2,7 @@ package dev.universaladmin.gui;
 
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.localization.MessageService;
+import dev.universaladmin.permission.ExtensionRights;
 import dev.universaladmin.permission.PermissionNode;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,9 +26,9 @@ public final class TeamHelpPage extends AbstractGuiPage {
 
     /** The page of the ranks module, if there is one: who has which rank. */
     static final GuiPageId RANKS = GuiPageId.core("ranks.home");
-    /** The one that module asks for before it shows its page. */
     /** The Settings module's - known here by its name only: this page is for whoever sets the server up. */
     static final PermissionNode PERMISSION = PermissionNode.core("settings.manage");
+    /** The one the ranks module asks for before it shows its page. */
     private static final PermissionNode RANKS_PERMISSION = PermissionNode.core("ranks.view");
 
     /** Planning restarts and announcements, which not every server's ranks bring. */
@@ -97,8 +98,13 @@ public final class TeamHelpPage extends AbstractGuiPage {
 
     private GuiButton role(Role role, Optional<String> plugin) {
         List<Component> lore = new ArrayList<>(wrapped("team.help.role." + role.key() + ".may"));
-        if (brings(Bukkit.getPluginManager().getPermission(role.node()), PLAN)) {
+        Permission rank = Bukkit.getPluginManager().getPermission(role.node());
+        if (brings(rank, PLAN)) {
             lore.addAll(wrapped("team.help.role.may-plan"));
+        }
+        for (MessageKey right : ExtensionRights.of(role.key(), node -> brings(rank, node),
+                node -> Bukkit.getPluginManager().getPermission(node.value()) != null)) {
+            lore.addAll(wrapped("team.help.role.extension", messages.get(right)));
         }
         lore.add(text("team.help.role.click"));
         return GuiButton.of(GuiItem.of(role.icon, text("team.help.role." + role.key() + ".name"), lore), click -> explain(click.viewer(), role, plugin));

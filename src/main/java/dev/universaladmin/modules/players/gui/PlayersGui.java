@@ -61,7 +61,7 @@ public final class PlayersGui implements PlayerTools {
     }
 
     private void teleport(Player viewer, TeleportKind kind, PlayerRef target) {
-        GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), ctx.messages(), viewer,
+        GuiActions.runAndReport(ctx.actionExecutor(), ctx.scheduler(), ctx.messages(), viewer, target,
                 PlayerActionIds.TELEPORT, TeleportInput.of(kind, target.id()), null, () -> { });
     }
 }

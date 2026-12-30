@@ -14,12 +14,14 @@ import dev.universaladmin.modules.ranks.command.RanksCommand;
 import dev.universaladmin.modules.ranks.gui.RanksPage;
 import dev.universaladmin.modules.ranks.jdbc.JdbcStaffRepository;
 import dev.universaladmin.network.NetworkListener;
+import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.permission.TopStaff;
 import dev.universaladmin.status.Nicks;
 import dev.universaladmin.status.StaffRanks;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import org.bukkit.Server;
 
 /**
@@ -89,8 +91,10 @@ public final class RanksModule implements Module {
                 .auditArgs(player -> List.of(player.name()))
                 .auditSummary(player -> "Removed " + player.name() + " from the staff ranks")
                 .build());
+        // An extension registers its permissions, and they are gone with it.
+        Predicate<PermissionNode> exists = permission -> bukkit.getPluginManager().getPermission(permission.value()) != null;
         context.registerPage(new RanksPage(platform.guiFramework(), platform.messages(), platform.scheduler(), staff, platform.network(),
-                platform.actionExecutor(), platform.settings()));
-        context.registerCommand(new RanksCommand(staff, platform.network(), platform.settings()));
+                platform.actionExecutor(), platform.settings(), exists));
+        context.registerCommand(new RanksCommand(staff, platform.network(), platform.settings(), exists));
     }
 }

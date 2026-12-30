@@ -17,17 +17,22 @@ import org.bukkit.entity.Player;
  * for whoever may not see them, and so is a nicked player who is called by
  * their real name: nobody of that name is online for whoever only sees the
  * nick, and a menu that said otherwise would tell them who is behind it.
- * Main thread.
+ *
+ * <p>For everything a menu, a button or an answer says about somebody who is
+ * online: {@code Bukkit.getPlayer} finds them for everybody. What to call them
+ * is up to {@link PlayerNames}. Main thread.
+ *
+ * @since 2.6
  */
 public final class Whereabouts {
 
     private Whereabouts() {
     }
 
-    /** {@code player} on this server. */
-    public static Optional<Player> here(Player viewer, PlayerRef player) {
+    /** {@code player} on this server, by the name {@code viewer} knows them by. */
+    public static Optional<Player> here(CommandSender viewer, PlayerRef player) {
         return Optional.ofNullable(Bukkit.getPlayer(player.id()))
-                .filter(online -> online.equals(viewer) || viewer.canSee(online) && !PlayerNames.isBehindNick(viewer, player));
+                .filter(online -> online.equals(viewer) || canSee(viewer, online) && !PlayerNames.isBehindNick(viewer, player));
     }
 
     /**
@@ -35,8 +40,7 @@ public final class Whereabouts {
      * number that is higher than the list tells that somebody is there. The console counts everybody.
      */
     public static int seen(CommandSender viewer, Collection<? extends Player> players) {
-        return viewer instanceof Player player
-                ? (int) players.stream().filter(online -> online.equals(player) || player.canSee(online)).count() : players.size();
+        return (int) players.stream().filter(online -> online.equals(viewer) || canSee(viewer, online)).count();
     }
 
     /** The same for whoever runs an action, for example the one a broadcast reports its number to. */
@@ -46,13 +50,17 @@ public final class Whereabouts {
     }
 
     /** {@code player} on another server of the network. */
-    public static Optional<NetworkPlayer> elsewhere(Player viewer, NetworkService network, PlayerRef player) {
+    public static Optional<NetworkPlayer> elsewhere(CommandSender viewer, NetworkService network, PlayerRef player) {
         return inNetwork(viewer, network, player).filter(found -> !found.server().equalsIgnoreCase(network.serverName()));
     }
 
     /** {@code player} on any server of the network, this one included. */
-    public static Optional<NetworkPlayer> inNetwork(Player viewer, NetworkService network, PlayerRef player) {
+    public static Optional<NetworkPlayer> inNetwork(CommandSender viewer, NetworkService network, PlayerRef player) {
         return !network.enabled() || PlayerNames.isBehindNick(viewer, player) ? Optional.empty()
                 : network.player(player.id()).filter(found -> NetworkVisibility.canSee(viewer, network, found));
+    }
+
+    private static boolean canSee(CommandSender viewer, Player online) {
+        return !(viewer instanceof Player player) || player.canSee(online);
     }
 }

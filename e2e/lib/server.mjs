@@ -393,7 +393,7 @@ function isProblem ({ level, text }) {
   return ours && (level === 'ERROR' || level === 'FATAL' || trace)
 }
 
-async function freePort () {
+export async function freePort () {
   const probe = createServer()
   await new Promise((resolve, reject) => probe.once('error', reject).listen(0, '127.0.0.1', resolve))
   const { port } = probe.address()

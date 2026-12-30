@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.chat.protection;
 
 import com.destroystokyo.paper.ClientOption;
+import dev.universaladmin.command.Arguments;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.ServiceRegistry;
 import dev.universaladmin.localization.ComponentMessages;
@@ -282,7 +283,7 @@ public final class ProtectionListener implements Listener {
      * through would tell who they are.
      */
     private static boolean toStaff(Player writer, String recipient) {
-        Player reader = recipient.isEmpty() ? null : Bukkit.getPlayerExact(recipient);
+        Player reader = recipient.isEmpty() ? null : Arguments.onlinePlayer(recipient).orElse(null);
         return reader != null && !reader.equals(writer) && ProtectionPermissions.watches(reader) && writer.canSee(reader)
                 && PlayerNames.real(reader).equals(reader.getName());
     }

@@ -5,6 +5,7 @@ import dev.universaladmin.modules.backups.RestoreOrderRepository;
 import dev.universaladmin.modules.backups.RestoreScope;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.storage.StorageException;
+import dev.universaladmin.storage.jdbc.AllOrNothing;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -56,8 +57,8 @@ public final class JdbcRestoreOrderRepository implements RestoreOrderRepository 
     private static void insert(Connection connection, RestoreOrder order) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
                 INSERT INTO ua_inventory_restores
-                    (player_id, player_name, backup_id, scope, server, requested_by, requested_by_id, requested_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    (player_id, player_name, backup_id, scope, server, requested_by, requested_by_id, requested_at, asked_as)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """)) {
             statement.setString(1, order.playerId().toString());
             statement.setString(2, order.playerName());
@@ -67,6 +68,7 @@ public final class JdbcRestoreOrderRepository implements RestoreOrderRepository 
             statement.setString(6, order.requestedBy());
             statement.setString(7, order.requestedById() == null ? null : order.requestedById().toString());
             statement.setLong(8, order.requestedAt().toEpochMilli());
+            statement.setString(9, order.askedAs());
             statement.executeUpdate();
         }
     }
@@ -94,7 +96,7 @@ public final class JdbcRestoreOrderRepository implements RestoreOrderRepository 
                         playerId, row.getString("player_name"), row.getLong("backup_id"),
                         RestoreScope.valueOf(row.getString("scope")), row.getString("server"), row.getString("requested_by"),
                         requestedById == null ? null : UUID.fromString(requestedById),
-                        Instant.ofEpochMilli(row.getLong("requested_at"))));
+                        Instant.ofEpochMilli(row.getLong("requested_at")), row.getString("asked_as")));
             }
         }
     }
@@ -146,31 +148,21 @@ public final class JdbcRestoreOrderRepository implements RestoreOrderRepository 
 
     @Override
     public CompletableFuture<Boolean> finish(RestoreOrder order, Instant at) {
-        return run("finish the waiting restore of " + order.playerName(), connection -> {
-            boolean autoCommit = connection.getAutoCommit();
-            connection.setAutoCommit(false);
-            try {
-                boolean mine = update(connection, "DELETE FROM ua_inventory_restores WHERE " + THIS_ORDER,
-                        statement -> bind(statement, 1, order));
-                if (mine) {
-                    update(connection, """
-                            UPDATE ua_inventory_backups SET restore_count = restore_count + 1, restored_at = ?, restored_by = ?
-                            WHERE id = ?
-                            """, statement -> {
-                                statement.setLong(1, at.toEpochMilli());
-                                statement.setString(2, order.requestedBy());
-                                statement.setLong(3, order.backupId());
-                            });
-                }
-                connection.commit();
-                return mine;
-            } catch (SQLException | RuntimeException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(autoCommit);
+        return run("finish the waiting restore of " + order.playerName(), connection -> AllOrNothing.run(connection, () -> {
+            boolean mine = update(connection, "DELETE FROM ua_inventory_restores WHERE " + THIS_ORDER,
+                    statement -> bind(statement, 1, order));
+            if (mine) {
+                update(connection, """
+                        UPDATE ua_inventory_backups SET restore_count = restore_count + 1, restored_at = ?, restored_by = ?
+                        WHERE id = ?
+                        """, statement -> {
+                            statement.setLong(1, at.toEpochMilli());
+                            statement.setString(2, order.requestedBy());
+                            statement.setLong(3, order.backupId());
+                        });
             }
-        });
+            return mine;
+        }));
     }
 
     private static void bind(PreparedStatement statement, int first, RestoreOrder order) throws SQLException {

@@ -7,6 +7,170 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-30
+
+Updates with a look first, for the extensions too, and a nick that keeps its secret.
+
+### Added
+
+- **Updates with a look first.** `/admin update` shows the installed and the newest
+  version of UniversalAdmin and of every extension, with a link to what is new, and
+  installs nothing yet. **[Install all]** or **[Only this one]** does, in the console
+  `/admin update confirm` or `/admin update confirm <plugin>`. There is a page for it,
+  too: `/admin` → Server → Updates. See [Updating](docs/user/installation.md#updating).
+- The list says beforehand what would go wrong: a new major version, an extension
+  that needs a newer UniversalAdmin (the two are then installed together), and an
+  official extension that would not run any more with the new UniversalAdmin.
+- An official extension that switched itself off at the start is in the list as well
+  and can be updated there. The log says what it is missing.
+- **Anonymous usage statistics count the official extensions, too**, with the same few
+  values as UniversalAdmin and a random id of its own for each. The same switch,
+  `telemetry.enabled: false`, turns all of it off. What is sent, and what this cannot
+  hide, is in [Usage statistics](docs/user/telemetry.md#official-extensions).
+- **The staff ranks know the official extensions.** Helpers and moderators look things
+  up in CoreProtect and see WorldGuard's regions, admins roll back what one player did
+  and change regions, owners do the rest, such as changing money. On an updated
+  server nobody gets anything until you say so with `ranks.rights-version: "2.6"`.
+  `/admin ranks` and **Staff & rights** name the extensions you have installed. See
+  [In the extensions](docs/user/team.md#in-the-extensions).
+
+### Changed
+
+- `/admin update` no longer installs right away. If you have it in a script, use
+  `update.auto-download`: the console has to look before it may confirm.
+- The audit log says which versions were installed, which could not be and why, and
+  what `update.auto-download` downloaded.
+- An update whose jar says another version than its release is refused. It would have
+  been offered again after every restart.
+- Staff no longer read the notes the others wrote about them, neither in the menu
+  nor with `/admin notes`, and nothing says whether there are any. Owners and
+  operators are excepted. See [Staff notes](docs/user/modules/moderation.md#staff-notes).
+- Two who change the same scheduled task: whoever saves second is told and sees how
+  it is now, instead of taking back what the first one changed. That goes for two
+  servers of a network, too. [Schedule](docs/user/modules/schedule.md#the-page-of-a-task)
+- The same goes for the maintenance page: whoever still sees "off" while a colleague
+  has switched it on is told, and the reason and message of the colleague stay.
+- **Private messages work with nicks.** `/msg`, `/tell` and `/w` of the game reach
+  a player by the nick. The `/msg` of another plugin, such as EssentialsX, is left
+  alone.
+- **Staff without `universaladmin.nick.see` read the nick everywhere**: in the
+  answers of commands, the announcements to staff, the staff chat, reports,
+  punishments, notes, backups and menus, also for entries from before the nick. They
+  find the player by the nick, also after a ban or a kick. With the permission
+  everything is as before, and the audit log keeps the real names.
+- For them the page of a nick has no UUID, first join, playtime and respawn point,
+  since the page of the account has the same. The account was last seen before the
+  player came, also in a network.
+- `/nick` and `/unnick` no longer tell whether somebody is here: a name of a player who
+  is vanished or plays under a nick is refused like the one of a player who left.
+- `/admin whitelist add` refuses the nick of somebody who has left. It put a stranger on
+  the list, who has that name at Mojang.
+- [What a nick does not hide](docs/user/modules/nick.md#what-a-nick-does-not-hide)
+  now says so openly. The most important point: with your own skin
+  (`/nick <name> own`) a client mod can read your real name.
+
+### Fixed
+
+- **After a death under a nick, commands could hit the wrong player.** The server
+  remembered the nick when it had ended or somebody else wore it, so `/kick`, `/ban` and
+  `/msg` by it reached whoever had it before. And if the player had left, a ban by the
+  nick stored the nick as their real name. What other plugins read about somebody who
+  is offline is the real name now, too.
+- When the server stopped, the player list showed everybody with a nick under the real
+  name for a moment. And whoever moved to another server of the network within seconds
+  of joining could lose the nick there.
+- Two changes to maintenance at the same moment, or on two servers of a network:
+  the later one could take back the first one, for example switch maintenance off
+  again by adding somebody to the list of allowed players. Now both count.
+- The number of entities of a world counted vanished players, also for staff who do
+  not see them.
+- If a value of the chat protection cannot be saved, the message names the setting as
+  the menu does, not with its path in `config.yml`.
+- A database outage is really only two lines in the log now: the connection pool
+  no longer adds stack traces and the misleading advice to shorten
+  `maxLifetime`. What it says outside an outage is still there, see
+  [When the database stops answering](docs/user/database.md#when-the-database-stops-answering).
+- `/admin doctor` during an outage writes one line to the log for each run
+  instead of a stack trace for each check.
+- What an outage cuts off in the middle of writing belongs to those two lines as
+  well, instead of a stack trace about "Connection is closed".
+- "The database answers again, after ... seconds" counts from the first attempt
+  that failed, not from the moment it gave up.
+- The proxy plugins say why they cannot log in to the database, for example
+  that the password is wrong, instead of "Connection is not available".
+- Network: whoever reconnects or changes servers is there for the other servers.
+  For up to five seconds they could be "no longer online", so that `/kick` or
+  `/admin tp` did not find them. The same way somebody who had left could still
+  be listed.
+- If the server died at the end of a download, the next start could put the temporary
+  file, `update-<number>.jar.tmp`, in the place of the old jar. One start later the
+  plugin was gone, because the server loads no files with that name. Downloads are
+  written to a place of their own now, and leftovers are removed at the start.
+- With an empty `update-folder` in the server's settings, an update replaced the jar
+  that was running. It is refused now, because the server does not install updates
+  then.
+- With another name in `update-folder`, the log still said `plugins/update/`.
+- A jar that you put into the update folder yourself, under the name of the installed
+  one, was overwritten by an update. It is left alone now, and the answer says what
+  to do.
+- A downloaded update that you deleted again was still taken for one that waits for
+  the restart, and could not be downloaded again before that.
+- Without a connection to GitHub, `/admin update` said "ConnectException". Now it says
+  what that means, and the name of the error is in the log.
+- With a second jar of the same plugin in the update folder, the server installed one
+  now and the other one restart later. An update waits now until you have moved yours.
+- A download that stalls ends after ten minutes instead of never, and files of an
+  absurd size are not read into the memory.
+- A version such as "3" is understood as 3.0.0. Before, any other version was taken for
+  a newer one.
+- Some labels in the forms for the chat protection and the planned clean-up were
+  wider than their button, and the game moved them back and forth.
+- In the form of a setting with a long default, such as **Never cleared**, the box for
+  "back to the default" ran out of the window and pushed the text field after it. It
+  shows only the beginning of the default now.
+- The form for the level of a player starts with the level they have, as the ones for
+  health, food and XP do.
+- `/msg <real name>` answered with the nick and gave it away. For everybody
+  without `universaladmin.nick.see` it now finds nobody.
+- `/admin whitelist remove <name>` and `/admin maintenance deny <name>` took off the
+  player with that nick, although somebody on the list is really called that.
+- A nick also ends when the real owner of the name joins while its wearer is offline.
+  They are told when they come back.
+- The audit log has the nick in every entry about a nicked player again; it was missing
+  for warnings, freezing, healing, notes and the whitelist.
+- Staff who restored a backup for a nicked player were not told when it happened later.
+- Behind a proxy, a ban or kick of a nicked player only took them off their server, and
+  the proxy could send them to the lobby.
+- `/msg` told whether a vanished player is online. It now finds nobody, unless you
+  can see that player.
+- `/admin ban <nick>` and many other commands answered staff who may not know with
+  the real name, or answered the real name with the nick.
+- The search of the punishment list found a nicked player by the real name.
+- `/admin maintenance allow <nick>` put the nick on the list, and the player could not
+  join. Now it is the account behind the nick, the same for `deny` and in the menu.
+- The profile of a vanished player said "last seen" a moment ago to staff who
+  cannot see them, and the hint about staff notes told them when that player joined.
+- Whoever was banned or kicked under a nick could not be found by it afterwards.
+- Whoever lost the permission for nicks while online kept the nick until they left,
+  and could not end it themselves. It ends within two seconds now, as vanish and staff
+  mode do.
+
+### For extension developers
+
+- A release with the file `needs-universaladmin-<version>.txt` is only installed with or
+  after that UniversalAdmin. The version in your `plugin.yml` has to be that of the
+  release. See [Writing an extension](docs/extensions/getting-started.md).
+- `PlayerNames.shownTo`, `ActionContext.nameFor`, `Notification.personal` and a few
+  more give every reader the right name, and `Whereabouts` says whether a player is
+  online as far as the reader may know. A button on the profile
+  (`PlayerMenuEntry`) needs that, too: `Bukkit.getPlayer` finds a nicked or vanished
+  player for everybody. See
+  [the example](docs/extensions/getting-started.md#10-example-the-right-name-for-every-reader).
+- `GuiItem.playerHead(PlayerRef, ...)` is deprecated. Give it the viewer as the first
+  parameter, because not everybody may see the same head.
+- `Arguments.onlinePlayer` finds nobody by a nick that has ended, and `PlayerNames.of`
+  has the real name of a nicked player who is offline, too.
+
 ## [2.5.1] - 2026-12-30
 
 An important fix for everybody who changes lists in the menus.

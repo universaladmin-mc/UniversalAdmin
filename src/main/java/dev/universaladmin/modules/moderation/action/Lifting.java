@@ -51,7 +51,7 @@ public final class Lifting {
         return unlessRefused(context, action, all -> all.inForce(targetId, types),
                 () -> punishments.lift(targetId, types, context.actor().displayName()).thenApply(lifted -> lifted.isEmpty()
                         ? ActionResult.failure(ActionResult.FailureReason.NOT_FOUND, MessageKey.of(nothing))
-                        : ModerationResults.lifted(lifted, done)));
+                        : ModerationResults.lifted(context, lifted, done)));
     }
 
     private CompletableFuture<ActionResult<List<Punishment>>> liftOne(ActionContext context, ActionId action, Set<PunishmentType> types,
@@ -69,7 +69,7 @@ public final class Lifting {
             return punishments.liftOne(number, context.actor().displayName()).thenCompose(lifted -> lifted.isEmpty()
                     ? CompletableFuture.completedFuture(notInForce(number))
                     : punishments.stillInForce(lifted.get(), types)
-                            .thenApply(others -> ModerationResults.liftedOne(lifted.get(), others, done)));
+                            .thenApply(others -> ModerationResults.liftedOne(context, lifted.get(), others, done)));
         });
     }
 

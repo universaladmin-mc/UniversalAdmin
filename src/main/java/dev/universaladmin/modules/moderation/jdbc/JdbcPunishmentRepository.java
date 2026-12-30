@@ -17,6 +17,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -307,7 +309,7 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
             values.add(query.actorId().toString());
         }
         if (query.text() != null) {
-            search(query.text().trim(), query.addresses(), conditions, values);
+            search(query.text().trim(), query, conditions, values);
         }
         long now = Instant.now().toEpochMilli();
         if (Boolean.TRUE.equals(query.active())) {
@@ -320,7 +322,7 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
         return conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
     }
 
-    private static void search(String text, boolean addresses, List<String> conditions, List<Object> values) {
+    private static void search(String text, PunishmentQuery query, List<String> conditions, List<Object> values) {
         Matcher number = NUMBER.matcher(text);
         boolean isNumber = number.matches();
         if (isNumber) {
@@ -331,14 +333,30 @@ public final class JdbcPunishmentRepository implements PunishmentRepository {
             return;
         }
         // Without the hash it may as well be a part of a name or a reason.
-        Set<String> spellings = spellings(text);
-        conditions.add("(" + (isNumber ? "id = ? OR " : "") + String.join(" OR ", Collections.nCopies(spellings.size(),
-                "(LOWER(target_last_known_name) LIKE ? ESCAPE '!'" + (addresses ? "" : NO_ADDRESS) + ") OR LOWER(reason) LIKE ? ESCAPE '!'")) + ")");
-        for (String spelling : spellings) {
+        List<String> anyOf = new ArrayList<>();
+        if (isNumber) {
+            anyOf.add("id = ?");
+        }
+        // Whoever is known by a nick only is not found by the name on record: that would say who it is.
+        Map<UUID, String> nicks = query.nicks();
+        String byRecordedName = "(LOWER(target_last_known_name) LIKE ? ESCAPE '!'" + (query.addresses() ? "" : NO_ADDRESS)
+                + (nicks.isEmpty() ? "" : " AND target_id NOT IN (" + placeholders(nicks.size()) + ")") + ")";
+        for (String spelling : spellings(text)) {
             String anywhere = "%" + spelling.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+            anyOf.add(byRecordedName);
             values.add(anywhere);
+            nicks.keySet().forEach(player -> values.add(player.toString()));
+            anyOf.add("LOWER(reason) LIKE ? ESCAPE '!'");
             values.add(anywhere);
         }
+        List<String> byNick = nicks.entrySet().stream()
+                .filter(nick -> nick.getValue().toLowerCase(Locale.ROOT).contains(text.toLowerCase(Locale.ROOT)))
+                .map(nick -> nick.getKey().toString()).toList();
+        if (!byNick.isEmpty()) {
+            anyOf.add("target_id IN (" + placeholders(byNick.size()) + ")");
+            values.addAll(byNick);
+        }
+        conditions.add("(" + String.join(" OR ", anyOf) + ")");
     }
 
     /**

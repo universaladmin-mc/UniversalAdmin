@@ -161,16 +161,21 @@ export function helperPlugin (jdk, repository) {
   if (existsSync(jar)) return jar
   rmSync(folder, { recursive: true, force: true })
   const classes = join(folder, 'classes')
-  mkdirSync(classes, { recursive: true })
-  // The class path is far longer than a Windows command line may be.
-  const args = join(folder, 'javac.args')
-  const quote = path => `"${path.replaceAll('\\', '/')}"`
-  const libraries = jarsBelow(join(repository, 'libraries'))
-  writeFileSync(args, ['--release 21', '-nowarn', '-proc:none', '-d ' + quote(classes),
-    '-cp ' + quote(libraries.join(process.platform === 'win32' ? ';' : ':')), quote(code)].join('\n'))
-  execFileSync(jdk.javac, ['@' + args], { stdio: 'inherit' })
+  compile(jdk.javac, code, classes, repository)
   execFileSync(jdk.jar, ['--create', '--file', jar, '-C', source, 'plugin.yml', '-C', classes, '.'], { stdio: 'inherit' })
   return jar
+}
+
+/** Compiles one file against the server's own libraries and `jars`. */
+export function compile (javac, code, classes, repository, jars = []) {
+  mkdirSync(classes, { recursive: true })
+  // The class path is far longer than a Windows command line may be.
+  const args = classes + '.args'
+  const quote = path => `"${path.replaceAll('\\', '/')}"`
+  const libraries = [...jarsBelow(join(repository, 'libraries')), ...jars]
+  writeFileSync(args, ['--release 21', '-nowarn', '-proc:none', '-d ' + quote(classes),
+    '-cp ' + quote(libraries.join(process.platform === 'win32' ? ';' : ':')), quote(code)].join('\n'))
+  execFileSync(javac, ['@' + args], { stdio: 'inherit' })
 }
 
 /** The language files inside the tested jar, so the expected texts are always the ones it ships. */

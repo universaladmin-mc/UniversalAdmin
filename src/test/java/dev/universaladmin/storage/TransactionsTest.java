@@ -1,7 +1,12 @@
 package dev.universaladmin.storage;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.storage.jdbc.DataSourceFactory;
@@ -9,6 +14,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLNonTransientConnectionException;
 import java.sql.Statement;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -89,6 +95,24 @@ class TransactionsTest {
         } finally {
             ((AutoCloseable) dataSource).close();
         }
+    }
+
+    /** The pool closes a connection that is lost: rolling back fails then, too, but that is not the reason. */
+    @Test
+    void aLostConnectionIsTheReasonAndNotWhatFailsAfterIt() throws Exception {
+        Connection connection = mock(Connection.class);
+        DataSource dataSource = mock(DataSource.class);
+        when(dataSource.getConnection()).thenReturn(connection);
+        SQLException lost = new SQLNonTransientConnectionException("Socket error", "08000");
+        SQLException closed = new SQLException("Connection is closed");
+        doThrow(closed).when(connection).rollback();
+
+        CompletionException failure = assertThrows(CompletionException.class, Transactions.run(dataSource, ASYNC_SCHEDULER, ignored -> {
+            throw lost;
+        })::join);
+
+        assertSame(lost, failure.getCause().getCause());
+        assertArrayEquals(new Throwable[] {closed}, lost.getSuppressed());
     }
 
     private void createWidgetsTable(DataSource dataSource) throws SQLException {

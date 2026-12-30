@@ -69,15 +69,22 @@ final class TaskForms {
     private final Player viewer;
     /** The task being edited, or {@code 0} for a new one. */
     private final long taskId;
+    /** What it was when the first form opened, or {@code null} for a new one. */
+    private final TaskDraft shown;
 
     TaskForms(ScheduleGui gui, Player viewer) {
-        this(gui, viewer, 0);
+        this(gui, viewer, 0, null);
     }
 
-    TaskForms(ScheduleGui gui, Player viewer, long taskId) {
+    TaskForms(ScheduleGui gui, Player viewer, ScheduledTask task) {
+        this(gui, viewer, task.id(), TaskDraft.of(task));
+    }
+
+    private TaskForms(ScheduleGui gui, Player viewer, long taskId, TaskDraft shown) {
         this.gui = gui;
         this.viewer = viewer;
         this.taskId = taskId;
+        this.shown = shown;
     }
 
     // --- The way through ------------------------------------------------------------
@@ -98,12 +105,12 @@ final class TaskForms {
         });
     }
 
-    void editTask(TaskDraft draft) {
-        askTask(draft, null, this::save);
+    void editTask() {
+        askTask(shown, null, this::save);
     }
 
-    void editPlan(TaskDraft draft) {
-        new PlanPage(gui, this, draft).open(viewer);
+    void editPlan() {
+        new PlanPage(gui, this, shown).open(viewer);
     }
 
     void askPlan(TaskDraft draft, PlanKind kind) {
@@ -122,7 +129,7 @@ final class TaskForms {
         if (taskId == 0) {
             gui.run(viewer, ScheduleActions.CREATE, draft, () -> gui.openHome(viewer));
         } else {
-            gui.run(viewer, ScheduleActions.EDIT, new ScheduleActions.EditInput(taskId, draft), () -> gui.openTask(viewer, taskId));
+            gui.run(viewer, ScheduleActions.EDIT, new ScheduleActions.EditInput(taskId, shown, draft), () -> gui.openTask(viewer, taskId));
         }
     }
 

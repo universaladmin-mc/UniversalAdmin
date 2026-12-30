@@ -7,7 +7,6 @@
 
 plugin:
   enabled: "UniversalAdmin enabled."
-  disabled: "UniversalAdmin disabled."
   startup-banner:
     header: "<gradient:#55ddff:#3399ff><bold>UniversalAdmin</bold></gradient> <gray>v{0}</gray>"
     separator: "<dark_gray>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬</dark_gray>"
@@ -65,8 +64,8 @@ players:
       level: "Level"
       ping: "Ping"
       locale: "Locale"
-      effects: "Active Effects"
-      respawn-location: "Respawn Location"
+      effects: "Active effects"
+      respawn-location: "Respawn location"
       status-online: "<green>Online"
       status-offline: "<gray>Offline"
       status-elsewhere: "<aqua>Online on {0}"
@@ -122,6 +121,7 @@ players:
         condition-unknown: "<gray>Health: only known while online"
       uuid: "<white>UUID"
       uuid-chat: "<gray>UUID of {0}: "
+      uuid-nick: "<gray>This is a nick. The UUID belongs to the account behind it."
       previous: "<white>Previous: {0}"
       next: "<white>Next: {0}"
       moderate: "<red>All about punishing"
@@ -198,9 +198,9 @@ players:
     effects:
       title: "<gold>Effects - {0}"
       none: "<gray>No active effects."
-      add: "<green>Add Effect"
-      remove: "<red>Remove Effect"
-      clear: "<red>Clear Effects"
+      add: "<green>Add an effect"
+      remove: "<red>Remove an effect"
+      clear: "<red>Clear all effects"
       prompt-duration-amplifier: "Enter: seconds amplifier (e.g. 30 1 for 30 seconds of level 2)"
       invalid-input: "<red>Enter the seconds and the amplifier as two whole numbers, e.g. 30 1."
     inventory:
@@ -353,6 +353,7 @@ moderation:
       empty: "<white>No notes about {0}"
       empty-hint: "<gray>Only staff see notes. Write one in the bottom right."
       button-lore: "<gray>What staff wrote down about them"
+    about-yourself: "<red>Only the others on the team see whether there are notes about you."
   alts:
     disabled: "<yellow>Detecting second accounts is off (moderation.alts.enabled) - no new addresses are being recorded."
     none: "<gray>No second accounts of <white>{0}</white> found."
@@ -814,6 +815,8 @@ server:
         broadcast: "<green><bold>Announce"
         maintenance: "<gold><bold>Maintenance"
         lifecycle: "<red><bold>Restart & stop"
+      updates: "<aqua>Updates"
+      updates-lore: "<gray>New versions of UniversalAdmin and its extensions"
       doctor: "<aqua>Doctor"
       doctor-lore: "<gray>Is something wrong with this server?"
       cores: "<gray>{0} cores"
@@ -855,7 +858,7 @@ server:
       reason-optional: "Reason (optional, for staff)"
       allowed-players: "Names, separated by commas"
       maintenance-message: "What players read who cannot join (optional)"
-      send: "Send"
+      send: "<green>Send"
     maintenance:
       title: "<gold><bold>Maintenance"
       status-reason: "<gray>Reason: <white>{0}"
@@ -879,9 +882,10 @@ server:
       network-on-effect: "<gray>On all servers only staff and the allowed players can join."
       network-off-effect: "<gray>Everyone can join the network."
       others-read: "<gray>The others read:"
-      switch-on: "Switch on"
+      switch-on: "<yellow>Switch on"
       switch-off: "Switch off"
       allowed-count: "<aqua>Allowed players: <white>{0}"
+      network-switch: "<white>Maintenance in the whole network"
     stop:
       countdown: "Everyone sees a countdown (except with \"At once\"). You can call it off on the Server page."
       restart-note: "If the server does not come back by itself: start it at your host."
@@ -1152,6 +1156,7 @@ whitelist:
   action:
     temporary-not-permitted: "<red>You are not allowed to set an expiration on a whitelist entry."
     network-required: "<red>The network whitelist needs network mode (network.enabled in config.yml)."
+    nick-of: "<red><white>{0}</white> is the nick of <white>{1}</white>, who is offline - add them by that name."
   enforcement:
     expired: "<red>Your temporary whitelist access has expired."
     network: "<red>This network is whitelisted - you are not on the list."
@@ -1365,7 +1370,7 @@ performance:
     name: "Clean up"
     description: "<gray>Removes dropped items or monsters, after a warning"
     hint: "<gray>Named and leashed entities and the protected types from the settings always stay. Animals, boats and minecarts are never removed."
-    group: "What is removed"
+    group: "Remove"
     groups:
       items: "dropped items"
       drops: "dropped items, experience orbs and arrows"
@@ -1373,7 +1378,7 @@ performance:
       both: "dropped items, orbs, arrows and monsters"
     world: "World"
     all-worlds: "all worlds"
-    warn-seconds: "Warn players this many seconds before (0: no warning)"
+    warn-seconds: "Warn this many seconds before (0: no warning)"
     warned-before: "<gray>Players are warned <white>{0}</white> before"
     keep-holders: "Keep monsters that picked something up"
     holders-go: "<gray>Monsters that picked something up go, too"
@@ -1710,7 +1715,10 @@ audit:
         text: "{0} changed the setting \"{2}\""
       update-apply:
         title: "Update"
-        text: "{0} looked for updates"
+        text: "{0} started an update"
+      update-download:
+        title: "Update downloaded"
+        text: "{2} {3} was downloaded automatically"
       whitelist-add:
         title: "Whitelisted"
         text: "{0} put {2} on the whitelist"
@@ -1953,7 +1961,7 @@ gui:
     button: "<white>Help"
     button-hint: "<gray>All commands you may use, in the chat, and the link to the manual."
     documentation: "<gold>The manual: <click:open_url:'https://universaladmin-mc.github.io/UniversalAdmin/'><aqua><u>universaladmin-mc.github.io/UniversalAdmin</u></aqua></click>"
-  save: "Save"
+  save: "<green>Save"
   more-buttons: "<light_purple>More ({0})"
   more-buttons-title: "<light_purple>More about {0}"
   filter:
@@ -2045,7 +2053,6 @@ command:
   reload:
     usage: ""
     description: "Reloads config.yml and the language files."
-    unavailable: "<red>Reload is not available right now."
     success: "<green>Configuration reloaded. Settings applied: {0}"
     pending-restart: "<yellow>Changed but only applied after a restart: {0}"
     errors: "<red>Some values were invalid and fell back to their default: {0}"
@@ -2053,14 +2060,12 @@ command:
   staff:
     recover:
       usage: "<red>Usage: /admin staff recover [player] - the player must be online; leave it out to recover yourself."
-      error: "<red>Failed to recover the staff-mode snapshot: {0}"
   update:
-    usage: ""
-    description: "Downloads the newest release of UniversalAdmin and its extensions (applied on the next restart)."
-    checking: "<gray>Checking GitHub for a newer release..."
-    applied: "<green>Downloaded {1} {0}. Restart the server to apply it."
-    up-to-date: "<green>{1} is already the latest version ({0})."
-    failed: "<red>Could not update {1}: {0}"
+    usage: "[confirm [plugin]]"
+    description: "Shows new versions of UniversalAdmin and its extensions and installs them once you confirm."
+    checking: "<gray>Looking for new versions..."
+    downloading: "<gray>Downloading..."
+    in-log: "<gray>This takes a few seconds. The result will be in the server log."
 
 # One block per command: "usage" is the plain-text argument synopsis shown
 # after the command label (not MiniMessage), "description" the line in
@@ -2229,6 +2234,7 @@ commands:
     first-join: "<gray>First join: <white>{0}"
     last-seen: "<gray>Last seen: <white>{0}"
     playtime: "<gray>Total playtime: <white>{0}"
+    nick: "<gray>This is a nick: UUID, first join and playtime belong to the account behind it."
     location: "<gray>Location: <white>{0}</white> at <white>{1}, {2}, {3}"
     state: "<gray>Gamemode <white>{0}</white>, health <white>{1}</white>, food <white>{2}</white>, ping <white>{3}ms"
   heal:
@@ -3579,6 +3585,7 @@ nick:
   set-own-skin: "<green>You are now shown as <white>{0}</white>, with your own skin."
   cleared: "<green>Your nick <white>{0}</white> has ended - you are shown as yourself again."
   cleared-other: "<green>The nick <white>{0}</white> of <white>{1}</white> has ended."
+  cleared-nick: "<green>The nick <white>{0}</white> has ended."
   not-nicked: "<yellow>You are not nicked."
   not-nicked-other: "<yellow><white>{0}</white> is not nicked."
   not-online: "<red><white>{0}</white> must be online on this server to get a nick."
@@ -3591,7 +3598,7 @@ nick:
   skin-not-found: "<red>There is no account named <white>{0}</white> to take the skin from."
   others-denied: "<red>You may only change your own nick."
   removed-by-staff: "<yellow>Your nick was ended - you are shown as yourself again."
-  lost-name: "<yellow>Your nick <white>{0}</white> belongs to someone who is online now - you are shown as yourself."
+  lost-name: "<yellow>Your nick <white>{0}</white> has been taken by somebody else in the meantime - you are shown as yourself."
   lost-permission: "<yellow>You are shown as yourself again - you no longer have the permission for your nick <white>{0}</white>."
   skin-own: "own skin"
   list-empty: "<gray>Nobody is nicked right now."
@@ -3742,6 +3749,7 @@ schedule:
     times-unreadable: "<red>Please enter the time like <white>04:00</white> - several with a comma."
     date-unreadable: "<red>Please enter the date like <white>2026-12-31</white>."
     no-day: "<red>Please tick at least one day."
+    changed-meanwhile: "<yellow>Somebody else changed <white>{0}</white> in the meantime, and your change was not saved. Have a look at how it is now."
   # Ready-made tasks.
   suggestion:
     restart:
@@ -3957,6 +3965,9 @@ ranks:
     forget-confirm-1: "<gray>What is noted about their rank no longer protects them."
     forget-confirm-2: "<gray>If they still have the rank, they are back here at their next join."
     forget-yes: "<yellow>Remove from the ranks"
+  extensions:
+    header: "<gold>What the ranks may do in your extensions"
+    entry: "{0} <dark_gray>-</dark_gray> <gray>{1}"
 
 chat:
   toggle:
@@ -4102,9 +4113,9 @@ chat:
         matches-everything: "<red>The regular expression would match every message."
     form:
       title: "<gold>{0}"
-      reaction: "What happens to the message"
+      reaction: "Message"
       notify: "Tell staff"
-      allowed: "Allowed addresses, one per line (your own domain, discord.gg/yourserver)"
+      allowed: "Allowed addresses, one per line (your own, too)"
       words: "<gray>Entries on the word list: <white>{0}</white>. Manage them in the chat protection menu."
       messages: "Messages in a row"
       within: "within (e.g. 5s, 1m)"
@@ -4114,14 +4125,14 @@ chat:
       percent: "Capital letters from (percent)"
       letters: "Only messages with at least this many letters"
       no-templates: "<gray>Automatic punishment needs a template in punishment-templates.yml."
-      punish_after: "Punish automatically after this many violations (0 = never)"
+      punish_after: "Punish after this many violations (0 = never)"
       punish_within: "Violations within (e.g. 10m)"
       punish_template: "Punish with"
       word: "Word"
       word-help: "<gray>word: only on its own <dark_gray>-</dark_gray> word*: also with an ending <dark_gray>-</dark_gray> *word*: also inside others\n!word: never blocked <dark_gray>-</dark_gray> regex:...: regular expression"
       try-help: "<gray>Write something as a player would write it in the chat."
       try-text: "Text"
-      try-submit: "Try it"
+      try-submit: "<aqua>Try it"
     gui:
       title: "<gold><bold>Chat protection"
       rules: "<aqua>Rules"
@@ -4190,8 +4201,112 @@ chat:
     done: "chat cleared"
 
 update:
-  available: "<yellow>A new version of {2} is available: {0} (currently running {1}). Run /admin update to download it, then restart the server to apply it."
-  downloaded: "<yellow>{2} {0} is downloaded (currently running {1}) - restart the server to apply it."
+  # Told to staff, and to those who join later. {0}: "UniversalAdmin 2.6.0, UniversalAdminTAB 2.1.0"
+  notice:
+    available: "<gold>[Updates]</gold> <gray>New versions:</gray> <white>{0}</white>"
+    waiting: "<gold>[Updates]</gold> <gray>Downloaded, in use after the next restart:</gray> <white>{0}</white>"
+    withdrawn: "<gold>[Updates]</gold> <red>One of them is not the newest version on GitHub any more and was probably withdrawn:</red> <white>{0}</white>"
+    open: " <click:run_command:'/admin update'><hover:show_text:'<gray>What is new, and installing it<newline><dark_gray>To switch this message off: /admin alerts'><yellow><u>[Show]</u></yellow></hover></click>"
+  # /admin update. {0}: the plugin, {1}: the installed version, {2}: the new one
+  list:
+    header: "<gradient:#55ddff:#3399ff><bold>Updates</bold></gradient>"
+    current: "<green>●</green> <white>{0}</white> <gray>{1}</gray> <dark_gray>-</dark_gray> <green>up to date</green>"
+    available: "<yellow>●</yellow> <white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}</yellow>"
+    waiting: "<aqua>●</aqua> <white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <aqua>{2}</aqua> <dark_gray>-</dark_gray> <aqua>downloaded, in use after the next restart</aqua>"
+    blocked: "<red>●</red> <white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}</yellow> <dark_gray>-</dark_gray> <red>cannot be installed: {3}</red>"
+    unknown: "<red>●</red> <white>{0}</white> <gray>{1}</gray> <dark_gray>-</dark_gray> <red>could not be checked: {2}</red>"
+    major: " <gold><bold>NEW MAJOR VERSION</bold> (read what is new first)</gold>"
+    # {0}: the version of UniversalAdmin that comes along. "major" can stand behind it
+    with-core: " <gray>- needs UniversalAdmin {0}, which is installed with it</gray>"
+    switched-off: " <red>- switched off, the server log says why</red>"
+    # GitHub calls an older version the newest one now. {0}: the file that waits for the restart
+    withdrawn: " <gold>- probably withdrawn: the newest version on GitHub is an older one now. Delete {0} before the restart if you do not want it</gold>"
+    # {0}: the version that waits for the restart
+    replaces-withdrawn: " <gold>- replaces {0}, which waits for the restart but was probably withdrawn</gold>"
+    # Below UniversalAdmin. {0}: an extension, {1}: its version, {2}: the oldest one that runs with the new UniversalAdmin
+    stops: "    <red>{0} {1} will not run with it, only {2} or newer</red>"
+    stops-both: "    <red>{0} {1} will not run with it: install both</red>"
+  # What a player can click in the list ...
+  button:
+    notes: " <click:open_url:''{0}''><hover:show_text:''<gray>{0}''><aqua>[What is new]</aqua></hover></click>"
+    only: " <click:run_command:''/admin update confirm {0}''><hover:show_text:''<gray>Downloads it now, the next restart uses it''><green>[Only this one]</green></hover></click>"
+    only-with-core: " <click:run_command:''/admin update confirm {0}''><hover:show_text:''<gray>Downloads this one and UniversalAdmin {1} now, the next restart uses them''><green>[Only these two]</green></hover></click>"
+    all: "<click:run_command:'/admin update confirm'><hover:show_text:'<gray>Downloads them now, the next restart uses them'><green><bold>[Install all]</bold></green></hover></click>"
+    restart: " <click:suggest_command:'/admin server restart'><hover:show_text:'<gray>Puts the command into your chat line, Enter restarts after a countdown'><gold>[Restart]</gold></hover></click>"
+    plan-restart: " <click:run_command:'/admin schedule'><hover:show_text:'<gray>Restart at a quiet time'><aqua>[Plan a restart]</aqua></hover></click>"
+  # ... and what the console is told instead.
+  console:
+    notes: "    <gray>What is new: {0}"
+    only: "    <gray>Only this one: <white>/admin update confirm {0}"
+    only-with-core: "    <gray>Only this one and UniversalAdmin {1}: <white>/admin update confirm {0}"
+    all: "<gray>Install all: <white>/admin update confirm"
+    restart: " <gray>(<white>/admin server restart</white>)"
+  confirm:
+    look-first: "<yellow>You have not seen the list in the last 10 minutes, so nothing was installed. Here it is, then confirm again."
+    changed: "<yellow>There is another release of {0} by now, {1}. Nothing was installed. Here is the new list."
+    exchanged: "<yellow>The file of {0} {1} was exchanged since you saw the list. Nothing was installed. Here is the new list."
+    busy: "<yellow>Updates are being downloaded right now, so nothing was started for you. Look at /admin update in a moment to see what came of it."
+    unknown: "<red>{0} is not in the list of /admin update."
+    nothing: "<yellow>There is nothing to install."
+    nothing-for: "<yellow>There is nothing to install for {0}."
+  result:
+    applied: "<green>●</green> <white>{0} {1}</white> <gray>is downloaded.</gray>"
+    failed: "<red>●</red> <white>{0} {1}</white> <red>could not be installed: {2}</red>"
+    restart: "<yellow>Takes effect with the next restart.</yellow>"
+  # Why a plugin could not be checked or installed. Stands behind "could not be checked: " and "cannot be installed: ".
+  problem:
+    no-release: "there is no release yet"
+    limit: "GitHub answers no more questions from this address for now, try again in an hour"
+    status: "GitHub answered with error {0}"
+    unreachable: "no connection to GitHub"
+    no-jar: "the release has no file {0}"
+    no-checksum: "the release has no checksum for {0}"
+    wrong-checksum: "{0} did not arrive in one piece, its checksum is wrong"
+    too-large: "the answer is larger than {0} MB, so it was given up"
+    wrong-plugin: "the file of the release is not {0}"
+    wrong-version: "the file of the release says it is version {0}"
+    needs-universaladmin: "it needs UniversalAdmin {0} or newer, and that is not there"
+    needs-minecraft: "it needs Minecraft {0} or newer"
+    needs-java: "it needs Java {0} or newer"
+    needs-plugin: "it needs the plugin {0}, which is not installed"
+    needed-newer: "{0} is already downloaded and needs a newer UniversalAdmin"
+    no-update-folder: "the server does not install updates, because {0} in {1} is empty"
+    second-jar: "the server would also find {0} and install only one of the two. Delete or move that file, then try again"
+    already-there: "{0} is there already, and the server installs it at the next restart. Restart first, or delete that file, then try again"
+    # {0}: the folder, {1}: what the system said
+    not-written: "the file could not be saved in {0}. Is the disk full, or may the server not write there?"
+    other: "an unexpected error. The server log says more"
+  gui:
+    title: "<dark_aqua><bold>Updates"
+    name-current: "<white>{0}:</white> <green>{1}, up to date"
+    name-available: "<white>{0}:</white> <yellow>{1} → {2}"
+    name-waiting: "<white>{0}:</white> <aqua>{2} after the restart"
+    name-blocked: "<white>{0}:</white> <red>{2} cannot be installed"
+    name-unknown: "<white>{0}:</white> <red>could not be checked"
+    installed: "<gray>Installed: <white>{0}"
+    major: "<gold>New major version: read what is new first"
+    # Above "change" for UniversalAdmin
+    with-core: "<gray>Needs the new UniversalAdmin, which is installed with it:"
+    withdrawn: "<gold>{0} waits for the restart, but was probably withdrawn"
+    withdrawn-delete: "<gold>If you do not want it, delete {0}"
+    withdrawn-replace: "<gold>Installing this one replaces it"
+    switched-off: "<red>Switched off, the server log says why"
+    stops: "<red>{0} {1} will not run with it,"
+    stops-oldest: "<red>only {0} or newer"
+    waiting: "<aqua>Downloaded, in use after the next restart"
+    click-install: "<green>Click: install only this one"
+    click-install-both: "<green>Click: install this one and UniversalAdmin"
+    click-notes: "<aqua>Click: what is new, as a link in the chat"
+    right-click-notes: "<aqua>Right click: only the link to what is new"
+    notes: "<gray>What is new in {0} {1}:</gray> <click:open_url:''{2}''><aqua><u>{2}</u></aqua></click>"
+    notes-in-chat: "<gray>What is new is behind the link in the chat"
+    all: "<green>Install all ({0})"
+    all-lore: "<gray>Downloaded now, in use after the next restart"
+    confirm: "<gold>Install this update?"
+    confirm-all: "<gold>Install all updates?"
+    install: "<green>Install {0}"
+    change: "<white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}"
+    change-major: "<white>{0}</white> <gray>{1}</gray> <dark_gray>→</dark_gray> <yellow>{2}</yellow> <gold>(new major version)"
 
 # /admin doctor. Plain texts: a colour in "name" and in the lines below it is not shown.
 doctor:
@@ -4296,7 +4411,7 @@ doctor:
   update:
     ok: "nothing is waiting, no newer version known"
     restart: "Downloaded and waiting for a restart: {0}"
-    available: "There is a newer version: {0}. Type /admin update to download it, then restart."
+    available: "There is a newer version: {0}. Type /admin update to see what is new and install it, then restart."
   audit:
     ok: "on"
     "off": "The audit log is off, so nobody can see later who banned whom or changed what. Set audit.enabled: true in config.yml, then type /admin reload."
@@ -4453,5 +4568,27 @@ team:
       permission: "<gold>{0}: <gray>give the player this permission: <click:copy_to_clipboard:''{1}''><aqua>{1}</aqua></click> <gray>(click to copy)"
       lists: "<gold>{0}: <gray>the ready list of permissions is in the <click:open_url:''https://universaladmin-mc.github.io/UniversalAdmin/user/permissions/#role-templates''><aqua><u>manual</u></aqua></click>."
       may-plan: "<gray>Also plans restarts and announcements in the schedule."
+      extension: "<gray>{0}"
     ranks: "<gold>Who has which rank?"
     ranks-lore: "<gray>Everybody who is staff, and since when."
+  extensions:
+    coreprotect:
+      helper: "CoreProtect: see who broke or placed what"
+      moderator: "CoreProtect: also see what was taken out of containers, teleport there"
+      admin: "CoreProtect: roll back what one player did"
+      owner: "CoreProtect: roll back everything in an area, whoever it was"
+    worldguard:
+      helper: "WorldGuard: see regions"
+      moderator: "WorldGuard: teleport to regions"
+      admin: "WorldGuard: change members and priority, delete regions"
+      owner: "WorldGuard: set flags"
+    voicechat:
+      helper: "Voice Chat: join the staff voice group"
+      moderator: "Voice Chat: take players out of a group"
+    minimotd:
+      admin: "MiniMOTD: change the text shown during maintenance"
+      owner: "MiniMOTD: reload its files"
+    vault:
+      owner: "Vault: change the money of players"
+    discord:
+      owner: "Discord: test and reload the connection"

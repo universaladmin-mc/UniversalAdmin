@@ -74,19 +74,15 @@ public final class SetSettingAction implements Action<SetSettingAction.Input, Se
                 String key = change.oldValue().equals(change.newValue()) ? "settings.unchanged"
                         : change.pendingRestart() ? "settings.changed-restart" : "settings.changed";
                 return ActionResult.success(change, MessageKey.of(key),
-                        name(input.path()), value(input.path(), change.oldValue()), value(input.path(), change.newValue()));
+                        SettingTexts.label(messages, input.path()), value(input.path(), change.oldValue()), value(input.path(), change.newValue()));
             } catch (SettingParseException e) {
                 return ActionResult.<SettingChange>failure(ActionResult.FailureReason.VALIDATION,
-                        MessageKey.of("settings.action.invalid"), name(input.path()), e.getMessage());
+                        MessageKey.of("settings.action.invalid"), SettingTexts.label(messages, input.path()), e.getMessage());
             } catch (ConfigFileException e) {
                 return ActionResult.<SettingChange>failure(ActionResult.FailureReason.INTERNAL_ERROR,
-                        MessageKey.of("settings.action.not-saved"), name(input.path()), e.getMessage());
+                        MessageKey.of("settings.action.not-saved"), SettingTexts.label(messages, input.path()), e.getMessage());
             }
         });
-    }
-
-    private Object name(String path) {
-        return SettingTexts.nameKey(messages, path).map(Object.class::cast).orElse(path);
     }
 
     private Object value(String path, String formatted) {

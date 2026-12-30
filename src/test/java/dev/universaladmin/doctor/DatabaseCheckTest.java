@@ -249,9 +249,9 @@ class DatabaseCheckTest {
                 DatabaseCheck.UNANSWERED));
         try (Connection job = dataSource.getConnection()) {
             assertEquals("FAIL doctor.database.no-answer",
-                    summary(new DoctorService(() -> checks, Duration.ofMillis(500), quiet).examine().lines().getFirst().result()));
+                    summary(new DoctorService(() -> checks, Duration.ofMillis(500), () -> false, quiet).examine().lines().getFirst().result()));
         }
-        assertTrue(new DoctorService(() -> checks, Duration.ofSeconds(30), quiet).examine().lines().getFirst().result()
+        assertTrue(new DoctorService(() -> checks, Duration.ofSeconds(30), () -> false, quiet).examine().lines().getFirst().result()
                 .message().value().contains("-file"));
     }
 }

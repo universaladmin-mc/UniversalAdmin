@@ -1,12 +1,10 @@
 package dev.universaladmin.modules.moderation.alts;
 
-import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionResult;
-import dev.universaladmin.action.Actor;
-import dev.universaladmin.action.Source;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
 import dev.universaladmin.gui.AbstractListGuiPage;
+import dev.universaladmin.gui.GuiActions;
 import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiItem;
 import dev.universaladmin.gui.GuiLayout;
@@ -15,7 +13,6 @@ import dev.universaladmin.gui.GuiRenderContext;
 import dev.universaladmin.gui.PlayerTools;
 import dev.universaladmin.localization.Dates;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
-import dev.universaladmin.permission.bukkit.PermissiblePermissionEvaluator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -50,9 +47,8 @@ public final class AltsPage extends AbstractListGuiPage<AltMatch> {
 
     @Override
     protected CompletableFuture<List<AltMatch>> loadItems(Player viewer) {
-        Actor actor = Actor.player(viewer.getUniqueId(), PlayerNames.real(viewer), new PermissiblePermissionEvaluator(viewer));
-        return ctx.actions().<AltActions.Target, List<AltMatch>>execute(AltActions.VIEW, new ActionContext(actor, Source.GUI),
-                        new AltActions.Target(target.id(), target.name()))
+        return ctx.actions().<AltActions.Target, List<AltMatch>>execute(AltActions.VIEW, GuiActions.contextFor(viewer, target),
+                        new AltActions.Target(target.id(), PlayerNames.real(target.id(), target.name())))
                 .thenApply(result -> result instanceof ActionResult.Success<List<AltMatch>> success ? success.value() : List.of());
     }
 
@@ -69,6 +65,11 @@ public final class AltsPage extends AbstractListGuiPage<AltMatch> {
 
     @Override
     protected GuiItem render(AltMatch alt) {
+        throw new UnsupportedOperationException("Not everybody may know who is online");
+    }
+
+    @Override
+    protected GuiItem render(AltMatch alt, Player viewer) {
         List<Component> lore = new ArrayList<>();
         if (alt.banned()) {
             lore.add(text("moderation.alts.gui.banned"));
@@ -81,7 +82,7 @@ public final class AltsPage extends AbstractListGuiPage<AltMatch> {
         Component name = Component.text(alt.name(), alt.banned() ? NamedTextColor.RED : NamedTextColor.GOLD);
         return alt.banned()
                 ? GuiItem.of(Material.MACE, name, lore)
-                : GuiItem.playerHead(new PlayerRef(alt.playerId(), alt.name()), name, lore);
+                : GuiItem.playerHead(viewer, new PlayerRef(alt.playerId(), alt.name()), name, lore);
     }
 
     @Override

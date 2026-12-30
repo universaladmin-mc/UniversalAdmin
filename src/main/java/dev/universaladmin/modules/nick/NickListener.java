@@ -1,5 +1,6 @@
 package dev.universaladmin.modules.nick;
 
+import com.destroystokyo.paper.event.player.PlayerAdvancementCriterionGrantEvent;
 import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionExecutor;
@@ -12,9 +13,11 @@ import dev.universaladmin.localization.MessageService;
 import dev.universaladmin.login.LoginGuard;
 import dev.universaladmin.login.NoAnswerException;
 import dev.universaladmin.modules.nick.action.NickActions;
+import dev.universaladmin.network.NetworkPlayer;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.status.Nicks;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -26,8 +29,10 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 
 /**
  * Nicks across logins, translated into {@link NickService} calls:
@@ -40,7 +45,9 @@ import org.bukkit.event.player.PlayerQuitEvent;
  *       With {@code nick.restore-on-rejoin} off only a server switch keeps
  *       it (same rule as vanish: still listed on another server = switching).</li>
  *   <li>A player whose real name is somebody's nick takes their name back:
- *       that nick ends.</li>
+ *       that nick ends, also the one somebody left under.</li>
+ *   <li>For Paper the player has their own name while they respawn and from
+ *       the moment they have left, see {@link NickService#respawning}.</li>
  *   <li>Death messages lose the UUID hover of nicked players.</li>
  * </ul>
  */
@@ -55,6 +62,8 @@ final class NickListener implements Listener {
     private final LoginGuard guard;
     /** Pending players who come from another server of the network - their nick goes with them in any case. */
     private final Set<UUID> switching = ConcurrentHashMap.newKeySet();
+    /** Whose nick ended while they were away, to tell them when they come back: they would take themselves for nicked. */
+    private final Map<UUID, String> lost = new ConcurrentHashMap<>();
 
     NickListener(NickService nicks, NickRuntimeState state, Nicks view, NetworkService network, ActionExecutor actions,
             MessageService messages, LoginGuard guard) {
@@ -82,7 +91,9 @@ final class NickListener implements Listener {
             if (stored.isEmpty()) {
                 return;
             }
-            boolean fromOtherServer = switchingServers(playerId);
+            boolean fromOtherServer = network.enabled() && (elsewhere(network.player(playerId))
+                    // The list is a few seconds old: whoever has just come to the other server is not on it yet.
+                    || elsewhere(guard.await(network.locate(playerId).exceptionally(error -> Optional.empty()))));
             if (nicks.restoreOnRejoin() || fromOtherServer) {
                 state.setPending(playerId, stored.get());
                 if (fromOtherServer) {
@@ -96,10 +107,8 @@ final class NickListener implements Listener {
         }
     }
 
-    private boolean switchingServers(UUID playerId) {
-        return network.enabled() && network.player(playerId)
-                .filter(elsewhere -> !elsewhere.server().equalsIgnoreCase(network.serverName()))
-                .isPresent();
+    private boolean elsewhere(Optional<NetworkPlayer> listed) {
+        return listed.filter(player -> !player.server().equalsIgnoreCase(network.serverName())).isPresent();
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -120,18 +129,28 @@ final class NickListener implements Listener {
             player.sendMessage(ComponentMessages.render(messages.get(player, MessageKey.of("nick.lost-name"), pending.get().name())));
             pending = Optional.empty();
         }
+        String gone = lost.remove(player.getUniqueId());
+        if (gone != null && pending.isEmpty() && view.kept(player.getUniqueId()).isEmpty()) {
+            player.sendMessage(ComponentMessages.render(messages.get(player, MessageKey.of("nick.lost-name"), gone)));
+        }
         pending.ifPresent(nick -> {
             nicks.wear(player, nick);
+            if (!player.hasPermission(NickPermissions.USE.value())) {
+                state.broughtAlong(player.getUniqueId());
+            }
             event.joinMessage(NickProfiles.joinMessage(event.joinMessage(), nick.name()));
         });
         nicks.arrive(player);
     }
 
-    /** The joining player's own name is someone's nick - here or on another server: that nick ends. */
+    /** The joining player's own name is someone's nick - here, on another server or of somebody who left: that nick ends. */
     private void releaseNameOf(Player player) {
-        view.byName(player.getName())
+        view.keptByName(player.getName())
                 .filter(nick -> !nick.playerId().equals(player.getUniqueId()))
                 .ifPresent(nick -> {
+                    if (view.nick(nick.playerId()).isEmpty()) {
+                        lost.put(nick.playerId(), nick.name());
+                    }
                     ActionContext system = new ActionContext(Actor.system("Nick"), Source.SYSTEM);
                     actions.execute(NickActions.CLEAR, system, new PlayerRef(nick.playerId(), nick.realName()));
                 });
@@ -147,9 +166,31 @@ final class NickListener implements Listener {
                 || network.player(name).filter(elsewhere -> !self.equals(elsewhere.id())).isPresent();
     }
 
-    @EventHandler
-    public void onRespawn(PlayerPostRespawnEvent event) {
-        nicks.respawned(event.getPlayer().getUniqueId());
+    /** Last of all: until then everybody on the server sees the nick, as they always do. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRespawn(PlayerRespawnEvent event) {
+        nicks.respawning(event.getPlayer());
+    }
+
+    /**
+     * A respawn that leads into another world can earn an advancement, which
+     * everybody reads with the name the player has at that moment. Paper has
+     * them in its index by then; 1.21.7 calls no event in between.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onCriterion(PlayerAdvancementCriterionGrantEvent event) {
+        nicks.respawned(event.getPlayer());
+    }
+
+    /** Comes before {@link #onRespawned} if they respawn in another world, and other plugins read the name here. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onWorldChange(PlayerChangedWorldEvent event) {
+        nicks.respawned(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onRespawned(PlayerPostRespawnEvent event) {
+        nicks.respawned(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -161,7 +202,8 @@ final class NickListener implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    /** Last of all, like {@link #onRespawn}: whoever announces that somebody left reads the name everybody knows. */
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         // Not the pending nick: a second login throws the first session out while its own nick already waits.
         nicks.leave(event.getPlayer());

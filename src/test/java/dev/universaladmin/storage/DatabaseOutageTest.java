@@ -9,6 +9,7 @@ import java.net.ConnectException;
 import java.sql.SQLException;
 import java.sql.SQLNonTransientConnectionException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -80,7 +81,7 @@ class DatabaseOutageTest {
     void anOutageIsOneWarningWithTheReasonAndOneLineWhenItIsOver() {
         for (int minute = 0; minute < 3; minute++) {
             module.log(Level.WARNING, "Could not reload the nicks", GONE);
-            plugin.log(Level.WARNING, "Could not read the staff ranks", GONE);
+            plugin.log(Level.WARNING, "Could not read the staff ranks.", GONE);
             outage.lost(GONE);
             now = now.plusSeconds(60);
         }
@@ -102,6 +103,55 @@ class DatabaseOutageTest {
 
         outage.lost(GONE);
         assertEquals(3, log.size(), "the next outage is another one");
+    }
+
+    /** Whoever hears first that there is no connection has waited for one for ten seconds. */
+    @Test
+    void theSecondsCountFromTheBeginningOfTheFirstAttempt() {
+        now = now.plusSeconds(10);
+        outage.lost(GONE, Duration.ofSeconds(10));
+        now = now.plusSeconds(2);
+        outage.lost(GONE, Duration.ofSeconds(10));
+        now = now.plusSeconds(2);
+        outage.answered();
+
+        assertEquals("The database answers again, after 14 seconds.", log.getLast().getMessage());
+    }
+
+    /** The pool found a connection dead: a setting that does not fit, or the first sign of an outage. */
+    @Test
+    void aHintIsSaidOnceTheDatabaseIsKnownToAnswer() {
+        List<String> said = new ArrayList<>();
+        outage.sayUnlessLost(() -> said.add("a hint"));
+        now = now.plusMillis(300);
+        outage.answered();
+        assertEquals(List.of(), said, "a connection right after it is no proof");
+
+        now = now.plusSeconds(1);
+        outage.answered();
+        outage.answered();
+        assertEquals(List.of("a hint"), said);
+        assertEquals(List.of(), lines());
+    }
+
+    @Test
+    void aHintIsNotSaidIfTheDatabaseIsGoneNorAboutTheConnectionsFromBefore() {
+        List<String> said = new ArrayList<>();
+        outage.sayUnlessLost(() -> said.add("before"));
+        outage.lost(GONE);
+        outage.sayUnlessLost(() -> said.add("during"));
+        now = now.plusSeconds(60);
+        outage.answered();
+        outage.sayUnlessLost(() -> said.add("right after"));
+        now = now.plusSeconds(60);
+        outage.answered();
+        assertEquals(List.of(), said);
+
+        now = now.plusSeconds(600);
+        outage.sayUnlessLost(() -> said.add("later"));
+        now = now.plusSeconds(60);
+        outage.answered();
+        assertEquals(List.of("later"), said, "that one has another reason");
     }
 
     @Test

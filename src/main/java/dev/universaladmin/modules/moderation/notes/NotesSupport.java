@@ -6,6 +6,7 @@ import dev.universaladmin.command.BaseAdminCommand;
 import dev.universaladmin.command.CommandInvocation;
 import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.core.PlayerRef;
+import dev.universaladmin.gui.GuiButton;
 import dev.universaladmin.gui.GuiClickContext;
 import dev.universaladmin.gui.GuiFramework;
 import dev.universaladmin.gui.GuiItem;
@@ -20,6 +21,7 @@ import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.ModerationSettings;
 import dev.universaladmin.notification.Notification;
 import dev.universaladmin.notification.NotificationService;
+import dev.universaladmin.notification.StaffAlerts;
 import dev.universaladmin.permission.PermissionNode;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
@@ -43,7 +45,8 @@ public final class NotesSupport {
     /** Everything the notes frontends need. */
     public record Context(
             GuiFramework framework, MessageService messages, TaskScheduler scheduler, ActionExecutor actions,
-            PlayerNoteRepository notes, SettingsService settings, NotificationService notifications) {
+            PlayerNoteRepository notes, NoteAccess access, SettingsService settings, NotificationService notifications,
+            StaffAlerts alerts) {
     }
 
     private NotesSupport() {
@@ -72,6 +75,14 @@ public final class NotesSupport {
                 return ModerationPermissions.NOTES;
             }
 
+            /** On their own profile it says why it does nothing, to everybody the same, notes or not. */
+            @Override
+            public GuiButton button(Player viewer, PlayerRef target) {
+                GuiButton button = PlayerMenuEntry.super.button(viewer, target);
+                return ctx.access().isRefused(target.id(), viewer.getUniqueId())
+                        ? button.unavailable(text("moderation.notes.about-yourself")) : button;
+            }
+
             @Override
             public GuiItem icon(Player viewer, PlayerRef target) {
                 return GuiItem.of(Material.WRITABLE_BOOK, text("moderation.notes.gui.button"),
@@ -80,6 +91,9 @@ public final class NotesSupport {
 
             @Override
             public CompletableFuture<Supplier<GuiItem>> detailedIcon(Player viewer, PlayerRef target) {
+                if (ctx.access().isRefused(target.id(), viewer.getUniqueId())) {
+                    return null;
+                }
                 return ctx.notes().countByTarget(target.id()).thenApply(count -> () -> GuiItem.of(Material.WRITABLE_BOOK,
                         text("moderation.notes.gui.button-count", count), List.of(text("moderation.notes.gui.button-lore")))
                         .amount(count).glint(count > 0));
@@ -87,7 +101,8 @@ public final class NotesSupport {
 
             @Override
             public void onClick(GuiClickContext context, PlayerRef target) {
-                context.open(new NotesPage(ctx.framework(), ctx.messages(), ctx.scheduler(), ctx.notes(), ctx.actions(), target));
+                context.open(new NotesPage(ctx.framework(), ctx.messages(), ctx.scheduler(), ctx.notes(), ctx.access(), ctx.actions(),
+                        target));
             }
 
             private Component text(String key, Object... args) {
@@ -131,6 +146,10 @@ public final class NotesSupport {
                     invocation.run(NoteActions.ADD, new NoteActions.AddInput(player.id(), player.name(), text));
                     return;
                 }
+                if (invocation.player().filter(staff -> ctx.access().isRefused(player.id(), staff.getUniqueId())).isPresent()) {
+                    invocation.reply("moderation.notes.about-yourself");
+                    return;
+                }
                 ctx.notes().findByTarget(player.id(), 20).whenComplete((list, error) -> {
                     if (error != null) {
                         invocation.reply("command.error.internal");
@@ -156,7 +175,7 @@ public final class NotesSupport {
         }
     }
 
-    /** Tells staff with notes permission when a player with notes joins. */
+    /** Tells staff with notes permission when a player with notes joins - but not that player, if they are staff. */
     public static final class JoinAlertListener implements Listener {
 
         private final Context ctx;
@@ -174,8 +193,12 @@ public final class NotesSupport {
             ctx.notes().countByTarget(player.getUniqueId()).thenAccept(count -> {
                 if (count > 0) {
                     String name = PlayerNames.real(player);
-                    Notification alert = Notification.localized(() -> ctx.messages().get(MessageKey.of("moderation.notes.join-alert"), name, count));
-                    ctx.scheduler().runOnMainThread(() -> ctx.notifications().notifyStaff(ModerationAlerts.NOTES, alert));
+                    Notification alert = Notification.personal(reader -> ctx.messages().get(MessageKey.of("moderation.notes.join-alert"),
+                            PlayerNames.shownTo(reader, player.getUniqueId(), name), count));
+                    // Somebody who comes back vanished comes back unnoticed.
+                    ctx.scheduler().runOnMainThread(() -> ctx.alerts().receivers(ModerationAlerts.NOTES).stream()
+                            .filter(staff -> staff.canSee(player) && !ctx.access().isRefused(player.getUniqueId(), staff.getUniqueId()))
+                            .forEach(staff -> ctx.notifications().notifyPlayer(staff.getUniqueId(), alert)));
                 }
             });
         }

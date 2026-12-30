@@ -42,6 +42,8 @@ public final class NickModule implements Module {
 
     /** How often the stored nicks are reloaded in network mode - for the nicks of players on other servers. */
     private static final long RELOAD_TICKS = 20L * 60;
+    /** See {@link NickPermissionGuard}. */
+    private static final long PERMISSION_GUARD_TICKS = 40L;
 
     private static final ModuleDescriptor DESCRIPTOR = ModuleDescriptor.builder(ID, "Nick")
             .description("Staff play under another name and skin; the real name stays visible to staff who may see it.")
@@ -120,6 +122,9 @@ public final class NickModule implements Module {
             context.resources().task(platform.plugin().getServer().getScheduler().runTaskTimer(
                     platform.plugin(), service::reload, RELOAD_TICKS, RELOAD_TICKS));
         }
+
+        context.resources().task(platform.plugin().getServer().getScheduler().runTaskTimer(platform.plugin(),
+                new NickPermissionGuard(service, state, platform.messages()), PERMISSION_GUARD_TICKS, PERMISSION_GUARD_TICKS));
 
         NickAudience audience = new NickAudience(view, platform.network());
         context.registerPage(new NickHomePage(platform.guiFramework(), platform.messages(), view, audience, platform.actionExecutor(),

@@ -13,6 +13,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.net.ssl.SSLException;
 import javax.sql.DataSource;
@@ -45,11 +46,13 @@ public final class JdbcStorageService implements StorageService {
     private static final int VALIDATION_TIMEOUT_SECONDS = 5;
 
     private final DataSource pool;
+    private final WatchedDataSource watched;
     private final DataSource dataSource;
     private final DatabaseType type;
     private final Logger logger;
     private final MigrationRunner migrationRunner;
     private final DatabaseOutage outage;
+    private final Runnable poolLogEnd;
     private final AtomicReference<DatabaseHealth> health = new AtomicReference<>(DatabaseHealth.DISCONNECTED);
 
     public JdbcStorageService(DatabaseConfig config, Path dataFolder, Logger logger) {
@@ -80,9 +83,21 @@ public final class JdbcStorageService implements StorageService {
             throw e;
         }
         this.pool = created;
-        DataSource watched = new WatchedDataSource(created, () -> DataSourceFactory.exhausted(pool), outage);
+        this.watched = new WatchedDataSource(created, () -> DataSourceFactory.exhausted(pool), outage);
         this.dataSource = type == DatabaseType.MYSQL ? new StorableTextDataSource(watched) : watched;
         this.migrationRunner = new MigrationRunner(dataSource, logger);
+        this.poolLogEnd = quietPool();
+    }
+
+    /** @return what takes the filter away again */
+    private Runnable quietPool() {
+        try {
+            return PoolLog.install(outage, logger)::close;
+        } catch (LinkageError | RuntimeException e) {
+            // Only the messages of the pool are more than they need to be then.
+            logger.log(Level.FINE, "The log of the connection pool stays as it is", e);
+            return () -> { };
+        }
     }
 
     /** Whether {@code error} is about {@code database.ssl}, as far as the driver tells. */
@@ -151,6 +166,11 @@ public final class JdbcStorageService implements StorageService {
         return outage;
     }
 
+    /** Whether the database gives no connection right now - known a few seconds before the log says so. */
+    public boolean silent() {
+        return watched.silent();
+    }
+
     /** See the class-level "Health" section above. */
     @Override
     public DatabaseHealth health() {
@@ -166,6 +186,7 @@ public final class JdbcStorageService implements StorageService {
                 throw new IllegalStateException("Failed to close data source", e);
             } finally {
                 health.set(DatabaseHealth.DISCONNECTED);
+                poolLogEnd.run();
             }
         }
     }

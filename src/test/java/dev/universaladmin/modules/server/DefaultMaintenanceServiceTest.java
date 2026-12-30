@@ -24,7 +24,9 @@ import dev.universaladmin.settings.SettingKey;
 import dev.universaladmin.settings.SettingValue;
 import dev.universaladmin.settings.SettingsService;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -33,6 +35,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.logging.Logger;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
@@ -70,7 +73,7 @@ class DefaultMaintenanceServiceTest {
         FakeRepository repository = new FakeRepository();
         DefaultMaintenanceService service = service(repository, standalone());
 
-        MaintenanceState result = service.enable(MaintenanceScope.SERVER, "scheduled downtime", null, false, actor).join();
+        MaintenanceState result = service.enable(MaintenanceScope.SERVER, null, "scheduled downtime", null, false, actor).join().orElseThrow();
 
         assertTrue(result.enabled());
         assertEquals("scheduled downtime", result.reason());
@@ -82,9 +85,9 @@ class DefaultMaintenanceServiceTest {
     @Test
     void disablePreservesReasonAndMessageButClearsEnabled() {
         DefaultMaintenanceService service = service(new FakeRepository(), standalone());
-        service.enable(MaintenanceScope.SERVER, "reason", "custom message", false, actor).join();
+        service.enable(MaintenanceScope.SERVER, null, "reason", "custom message", false, actor).join();
 
-        MaintenanceState result = service.disable(MaintenanceScope.SERVER, actor).join();
+        MaintenanceState result = service.disable(MaintenanceScope.SERVER, null, actor).join().orElseThrow();
 
         assertFalse(result.enabled());
         assertEquals("reason", result.reason());
@@ -94,14 +97,14 @@ class DefaultMaintenanceServiceTest {
     @Test
     void enablingAgainWithoutTextsKeepsTheLastOnes() {
         DefaultMaintenanceService service = service(new FakeRepository(), standalone());
-        service.enable(MaintenanceScope.SERVER, "reason", "custom message", false, actor).join();
-        service.disable(MaintenanceScope.SERVER, actor).join();
+        service.enable(MaintenanceScope.SERVER, null, "reason", "custom message", false, actor).join();
+        service.disable(MaintenanceScope.SERVER, null, actor).join();
 
-        MaintenanceState kept = service.enable(MaintenanceScope.SERVER, null, null, false, actor).join();
+        MaintenanceState kept = service.enable(MaintenanceScope.SERVER, null, null, null, false, actor).join().orElseThrow();
         assertEquals("reason", kept.reason());
         assertEquals("custom message", kept.message());
 
-        MaintenanceState cleared = service.enable(MaintenanceScope.SERVER, " ", "", false, actor).join();
+        MaintenanceState cleared = service.enable(MaintenanceScope.SERVER, null, " ", "", false, actor).join().orElseThrow();
         assertNull(cleared.reason());
         assertNull(cleared.message());
     }
@@ -112,7 +115,7 @@ class DefaultMaintenanceServiceTest {
         FakeRepository repository = new FakeRepository();
         DefaultMaintenanceService service = service(repository, standalone(), false, "from config.yml");
 
-        service.setAllowedPlayers(MaintenanceScope.SERVER, Set.of("Notch"), actor).join();
+        service.setAllowedPlayers(MaintenanceScope.SERVER, Set.of(), Set.of("Notch"), actor).join();
 
         assertNull(repository.rows.get(DefaultMaintenanceService.LOCAL_SCOPE).message());
         assertEquals("from config.yml", service.kickMessage(MaintenanceScope.SERVER));
@@ -135,14 +138,14 @@ class DefaultMaintenanceServiceTest {
     void aReasonLongerThanItsColumnIsCut() {
         DefaultMaintenanceService service = service(new FakeRepository(), standalone());
 
-        assertEquals(255, service.enable(MaintenanceScope.SERVER, "x".repeat(300), null, false, actor).join().reason().length());
+        assertEquals(255, service.enable(MaintenanceScope.SERVER, null, "x".repeat(300), null, false, actor).join().orElseThrow().reason().length());
     }
 
     @Test
     void setAllowedPlayersNormalizesNamesToLowercase() {
         DefaultMaintenanceService service = service(new FakeRepository(), standalone());
 
-        MaintenanceState result = service.setAllowedPlayers(MaintenanceScope.SERVER, Set.of("Notch", "JEB_"), actor).join();
+        MaintenanceState result = service.setAllowedPlayers(MaintenanceScope.SERVER, Set.of(), Set.of("Notch", "JEB_"), actor).join();
 
         assertEquals(Set.of("notch", "jeb_"), result.allowedPlayers());
     }
@@ -158,8 +161,8 @@ class DefaultMaintenanceServiceTest {
     @Test
     void isAllowedChecksBypassPermissionAndAllowList() {
         DefaultMaintenanceService service = service(new FakeRepository(), standalone());
-        service.enable(MaintenanceScope.SERVER, "reason", null, false, actor).join();
-        service.setAllowedPlayers(MaintenanceScope.SERVER, Set.of("Alice"), actor).join();
+        service.enable(MaintenanceScope.SERVER, null, "reason", null, false, actor).join();
+        service.setAllowedPlayers(MaintenanceScope.SERVER, Set.of(), Set.of("Alice"), actor).join();
 
         assertTrue(service.isAllowed(player("Steve", true)));
         assertTrue(service.isAllowed(player("alice", false)));
@@ -172,7 +175,7 @@ class DefaultMaintenanceServiceTest {
         DefaultMaintenanceService service = service(repository, standalone());
 
         CompletionException error = assertThrows(CompletionException.class,
-                () -> service.enable(MaintenanceScope.NETWORK, "reason", null, false, actor).join());
+                () -> service.enable(MaintenanceScope.NETWORK, null, "reason", null, false, actor).join());
 
         assertTrue(error.getCause() instanceof IllegalStateException);
         assertFalse(service.networkAvailable());
@@ -188,7 +191,7 @@ class DefaultMaintenanceServiceTest {
         DefaultMaintenanceService service = service(repository, network);
 
         assertFalse(service.current().enabled());
-        service.enable(MaintenanceScope.SERVER, "new world", null, false, actor).join();
+        service.enable(MaintenanceScope.SERVER, null, "new world", null, false, actor).join();
 
         assertTrue(repository.rows.get("server:survival").enabled());
         assertNull(repository.rows.get(DefaultMaintenanceService.NETWORK_SCOPE));
@@ -199,10 +202,10 @@ class DefaultMaintenanceServiceTest {
     void networkMaintenanceIsCheckedFirstWithItsOwnAllowList() {
         NetworkService network = network("survival");
         DefaultMaintenanceService service = service(new FakeRepository(), network);
-        service.enable(MaintenanceScope.SERVER, "server", "<red>Survival is closed", false, actor).join();
-        service.setAllowedPlayers(MaintenanceScope.SERVER, Set.of("Alice"), actor).join();
-        service.enable(MaintenanceScope.NETWORK, "network", "<red>Network is closed", false, actor).join();
-        service.setAllowedPlayers(MaintenanceScope.NETWORK, Set.of("Bob", "Alice"), actor).join();
+        service.enable(MaintenanceScope.SERVER, null, "server", "<red>Survival is closed", false, actor).join();
+        service.setAllowedPlayers(MaintenanceScope.SERVER, Set.of(), Set.of("Alice"), actor).join();
+        service.enable(MaintenanceScope.NETWORK, null, "network", "<red>Network is closed", false, actor).join();
+        service.setAllowedPlayers(MaintenanceScope.NETWORK, Set.of(), Set.of("Bob", "Alice"), actor).join();
 
         assertEquals(Optional.empty(), service.blockedBy(player("Alice", false)));
         assertEquals(Optional.of(MaintenanceScope.SERVER), service.blockedBy(player("Bob", false)));
@@ -221,7 +224,7 @@ class DefaultMaintenanceServiceTest {
 
         assertTrue(service.current().enabled());
 
-        service.disable(MaintenanceScope.SERVER, actor).join();
+        service.disable(MaintenanceScope.SERVER, null, actor).join();
         assertFalse(repository.rows.get("server:survival").enabled());
         assertTrue(repository.rows.get(DefaultMaintenanceService.LOCAL_SCOPE).enabled());
     }
@@ -266,11 +269,72 @@ class DefaultMaintenanceServiceTest {
         repository.pendingLoad = pendingLoad;
         CompletableFuture<Void> refresh = service.refresh();
 
-        service.enable(MaintenanceScope.SERVER, "reason", null, false, actor).join();
+        service.enable(MaintenanceScope.SERVER, null, "reason", null, false, actor).join();
         pendingLoad.complete(Map.of(DefaultMaintenanceService.LOCAL_SCOPE, MaintenanceState.disabled()));
         refresh.join();
 
         assertTrue(service.current().enabled());
+    }
+
+    /** The list was saved with "off" in it, because the database had not answered the first one yet. */
+    @Test
+    void twoChangesAtTheSameMomentBothCount() {
+        FakeRepository repository = new FakeRepository();
+        DefaultMaintenanceService service = service(repository, standalone());
+        repository.waiting = new ArrayList<>();
+        CompletableFuture<?> on = service.enable(MaintenanceScope.SERVER, null, "update", null, false, actor);
+        CompletableFuture<?> list = service.setAllowedPlayers(MaintenanceScope.SERVER, Set.of(), Set.of("Alice"), actor);
+        repository.answer();
+
+        assertTrue(on.isDone() && list.isDone());
+        assertTrue(service.current().enabled(), "switched off again by whoever changed the list");
+        assertEquals(Set.of("alice"), service.current().allowedPlayers());
+        assertEquals(service.current(), repository.rows.get(DefaultMaintenanceService.LOCAL_SCOPE));
+    }
+
+    /** Each server knows the network's maintenance from memory, and the message of the other one takes a moment. */
+    @Test
+    void aChangeOnAnotherServerIsNotTakenBack() {
+        FakeRepository repository = new FakeRepository();
+        DefaultMaintenanceService lobby = service(repository, network("lobby"));
+        DefaultMaintenanceService survival = service(repository, network("survival"));
+
+        lobby.enable(MaintenanceScope.NETWORK, null, "update", null, false, actor).join();
+        survival.setAllowedPlayers(MaintenanceScope.NETWORK, Set.of(), Set.of("Alice"), actor).join();
+
+        MaintenanceState stored = repository.rows.get(DefaultMaintenanceService.NETWORK_SCOPE);
+        assertTrue(stored.enabled());
+        assertEquals("update", stored.reason());
+        assertEquals(stored, survival.current(MaintenanceScope.NETWORK));
+    }
+
+    /** Both had the page open with "off": the reason and the message of the first one were gone. */
+    @Test
+    void whoeverSwitchesItOnSecondLeavesItAsItIs() {
+        FakeRepository repository = new FakeRepository();
+        DefaultMaintenanceService lobby = service(repository, network("lobby"));
+        DefaultMaintenanceService survival = service(repository, network("survival"));
+        MaintenanceState off = survival.current(MaintenanceScope.NETWORK);
+        lobby.enable(MaintenanceScope.NETWORK, off, "update", "<red>Back at 8", false, actor).join();
+
+        assertEquals(Optional.empty(), survival.enable(MaintenanceScope.NETWORK, off, "", "", true, actor).join());
+
+        assertEquals("<red>Back at 8", survival.kickMessage(MaintenanceScope.NETWORK), "and knows by now how it is");
+        assertEquals("update", repository.rows.get(DefaultMaintenanceService.NETWORK_SCOPE).reason());
+        assertEquals(0, scheduler.mainThreadTasks.get(), "nobody is kicked");
+
+        MaintenanceState on = survival.current(MaintenanceScope.NETWORK);
+        assertTrue(survival.disable(MaintenanceScope.NETWORK, on, actor).join().isPresent());
+        assertEquals(Optional.empty(), lobby.disable(MaintenanceScope.NETWORK, on, actor).join(), "it is off already");
+    }
+
+    @Test
+    void aCommandCountsWhateverItIsByThen() {
+        DefaultMaintenanceService service = service(new FakeRepository(), standalone());
+        service.enable(MaintenanceScope.SERVER, null, "update", null, false, actor).join();
+
+        assertEquals("new world", service.enable(MaintenanceScope.SERVER, null, "new world", null, false, actor).join().orElseThrow().reason());
+        assertFalse(service.disable(MaintenanceScope.SERVER, null, actor).join().orElseThrow().enabled());
     }
 
     private DefaultMaintenanceService service(FakeRepository repository, NetworkService network) {
@@ -357,6 +421,8 @@ class DefaultMaintenanceServiceTest {
     private static final class FakeRepository implements MaintenanceStateRepository {
         private final Map<String, MaintenanceState> rows = new ConcurrentHashMap<>();
         private volatile CompletableFuture<Map<String, MaintenanceState>> pendingLoad;
+        /** If set, changes wait here until the test runs them. */
+        private List<Runnable> waiting;
 
         @Override
         public CompletableFuture<Map<String, MaintenanceState>> load(Set<String> scopes) {
@@ -375,9 +441,25 @@ class DefaultMaintenanceServiceTest {
         }
 
         @Override
-        public CompletableFuture<Void> save(String scope, MaintenanceState state) {
-            rows.put(scope, state);
-            return CompletableFuture.completedFuture(null);
+        public CompletableFuture<Optional<MaintenanceState>> change(String scope, UnaryOperator<MaintenanceState> change) {
+            Supplier<Optional<MaintenanceState>> now = () -> {
+                Optional<MaintenanceState> changed = Optional.ofNullable(change.apply(rows.get(scope)));
+                changed.ifPresent(state -> rows.put(scope, state));
+                return changed;
+            };
+            if (waiting == null) {
+                return CompletableFuture.completedFuture(now.get());
+            }
+            CompletableFuture<Optional<MaintenanceState>> answer = new CompletableFuture<>();
+            waiting.add(() -> answer.complete(now.get()));
+            return answer;
+        }
+
+        /** The database answers everything it was asked, and what that leads to. */
+        private void answer() {
+            while (!waiting.isEmpty()) {
+                waiting.removeFirst().run();
+            }
         }
     }
 }

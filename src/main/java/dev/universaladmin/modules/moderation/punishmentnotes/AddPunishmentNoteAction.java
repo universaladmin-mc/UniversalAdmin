@@ -4,10 +4,11 @@ import dev.universaladmin.action.Action;
 import dev.universaladmin.action.ActionContext;
 import dev.universaladmin.action.ActionDefinition;
 import dev.universaladmin.action.ActionId;
-import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
+import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionTarget;
 import dev.universaladmin.action.ValidationError;
+import dev.universaladmin.core.PlayerNames;
 import dev.universaladmin.localization.MessageKey;
 import dev.universaladmin.modules.moderation.ModerationPermissions;
 import dev.universaladmin.modules.moderation.Punishment;
@@ -30,7 +31,7 @@ public final class AddPunishmentNoteAction implements Action<AddPunishmentNoteAc
         public static Input on(Punishment punishment, String text) {
             // The audit log keeps the name, and an IP ban without a player is called like its address.
             return new Input(punishment.id(), punishment.targetId(),
-                    punishment.withoutPlayer() ? "IP address" : punishment.targetLastKnownName(), text);
+                    punishment.withoutPlayer() ? "IP address" : PlayerNames.real(punishment.targetId(), punishment.targetLastKnownName()), text);
         }
     }
 

@@ -37,6 +37,7 @@ public final class RemoveWhitelistEntryAction implements Action<UUID, Void> {
     @Override
     public CompletableFuture<ActionResult<Void>> execute(ActionContext context, UUID playerId) {
         return whitelistService.remove(playerId)
-                .thenApply(ignored -> ActionResult.success(null, MessageKey.of(scope == WhitelistScope.NETWORK ? "whitelist.result.network-removed" : "whitelist.result.removed"), PlayerNames.of(playerId)));
+                .thenApply(ignored -> ActionResult.success(null, MessageKey.of(scope == WhitelistScope.NETWORK ? "whitelist.result.network-removed" : "whitelist.result.removed"),
+                        context.nameFor(playerId, PlayerNames.of(playerId))));
     }
 }

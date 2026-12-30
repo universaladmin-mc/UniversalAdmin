@@ -154,6 +154,9 @@ nav:
           - architecture/decisions/0040-punishment-numbers-and-notes.md
           - architecture/decisions/0041-staff-alerts.md
           - architecture/decisions/0042-utf8mb4-tables.md
+          - architecture/decisions/0043-updates-are-shown-first.md
+          - architecture/decisions/0044-one-heartbeat-per-extension.md
+          - architecture/decisions/0045-staff-ranks-and-extensions.md
   - Releases:
       - release/releasing.md
       - release/licensing.md

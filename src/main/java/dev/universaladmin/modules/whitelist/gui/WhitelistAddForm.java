@@ -105,9 +105,8 @@ final class WhitelistAddForm {
         // Bukkit's own list of everybody who has been here must be read on the main thread, which this is.
         OfflinePlayer[] seen = Bukkit.getOfflinePlayers();
         int max = ctx.settings().get(WhitelistSettings.SEARCH_MAX_RESULTS);
-        ctx.scheduler().supplyAsync(() -> WhitelistPlayers.matching(Arrays.stream(seen)
-                        .filter(player -> player.getName() != null)
-                        .map(player -> new PlayerRef(player.getUniqueId(), player.getName())).toList(), typed.name(), max))
+        ctx.scheduler().supplyAsync(() -> WhitelistPlayers.matching(
+                        Arrays.stream(seen).flatMap(WhitelistPlayers::namesOf).toList(), typed.name(), max))
                 .thenAccept(matches -> onMainThread(viewer, () -> found(viewer, typed, expiresAt, matches, menu)));
     }
 
@@ -121,12 +120,14 @@ final class WhitelistAddForm {
             add(viewer, typed, expiresAt, matches.getFirst(), () -> menu.accept(() -> caller.open(viewer)));
             return;
         }
-        WhitelistPlayers.resolve(typed.name()).handle((account, error) -> error == null ? account : Optional.<PlayerRef>empty())
+        WhitelistPlayers.resolve(viewer, typed.name()).handle((account, error) -> error == null ? account : Optional.<PlayerRef>empty())
                 .thenAccept(account -> onMainThread(viewer, () -> {
                     if (matches.isEmpty()) {
                         account.ifPresentOrElse(player -> add(viewer, typed, expiresAt, player, () -> menu.accept(() -> caller.open(viewer))),
                                 () -> {
-                                    say(viewer, "whitelist.gui.add.no-account", typed.name());
+                                    WhitelistPlayers.behind(viewer, typed.name()).ifPresentOrElse(
+                                            real -> say(viewer, "whitelist.action.nick-of", typed.name(), real),
+                                            () -> say(viewer, "whitelist.gui.add.no-account", typed.name()));
                                     menu.accept(() -> open(viewer, typed));
                                 });
                     } else {
@@ -141,7 +142,7 @@ final class WhitelistAddForm {
         account.ifPresent(players::add);
         players.addAll(matches);
         SelectionDialog.open(viewer, ctx.framework(), ctx.messages(), ctx.scheduler(), text("whitelist.gui.add.select-player"), players,
-                player -> GuiItem.playerHead(player, Component.text(player.name(), NamedTextColor.GOLD),
+                player -> GuiItem.playerHead(viewer, player, Component.text(player.name(), NamedTextColor.GOLD),
                         List.of(text(account.filter(player::equals).isPresent() ? "whitelist.gui.add.never-here" : "whitelist.gui.add.was-here"),
                                 text("gui.hint.choose"))),
                 (selectCtx, player) -> add(viewer, typed, expiresAt, player, () -> caller.open(viewer)));
@@ -149,8 +150,10 @@ final class WhitelistAddForm {
 
     private void add(Player viewer, Typed typed, Instant expiresAt, PlayerRef player, Runnable afterwards) {
         PlayerNames.remember(player.id(), player.name());
-        WhitelistGuiActions.runAction(ctx, viewer, scope == WhitelistScope.NETWORK ? WhitelistActionIds.NETWORK_ADD : WhitelistActionIds.ADD,
-                new AddWhitelistEntryInput(player.id(), player.name(), typed.reason().isEmpty() ? null : typed.reason(), null, expiresAt), afterwards);
+        // The account is on the list, also if it was found by a nick.
+        WhitelistGuiActions.runAction(ctx, viewer, player, scope == WhitelistScope.NETWORK ? WhitelistActionIds.NETWORK_ADD : WhitelistActionIds.ADD,
+                new AddWhitelistEntryInput(player.id(), PlayerNames.real(player.id(), player.name()),
+                        typed.reason().isEmpty() ? null : typed.reason(), null, expiresAt), afterwards);
     }
 
     private void say(Player viewer, String problem, Object... args) {

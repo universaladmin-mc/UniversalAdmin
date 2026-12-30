@@ -32,6 +32,28 @@ FAMILY = {
         <rect x="146" y="162" width="46" height="46" rx="8" fill="{dark}"/><rect x="208" y="174" width="156" height="22" rx="11" fill="{dark}" fill-opacity=".55"/>
         <rect x="146" y="233" width="46" height="46" rx="8" fill="{dark}"/><rect x="208" y="245" width="126" height="22" rx="11" fill="{dark}" fill-opacity=".55"/>
         <rect x="146" y="304" width="46" height="46" rx="8" fill="{dark}"/><rect x="208" y="316" width="96" height="22" rx="11" fill="{dark}" fill-opacity=".55"/>"""),
+    "universaladmin-vault": ("#166534", "#22C55E", """
+        <rect x="150" y="372" width="52" height="34" rx="10" fill="#fff"/><rect x="310" y="372" width="52" height="34" rx="10" fill="#fff"/>
+        <rect x="112" y="116" width="288" height="268" rx="36" fill="#fff"/>
+        <rect x="142" y="146" width="228" height="208" rx="18" fill="none" stroke="{dark}" stroke-opacity=".45" stroke-width="12"/>
+        <path d="M256 178 V322 M184 250 H328 M205 199 L307 301 M307 199 L205 301" stroke="{dark}" stroke-width="16" stroke-linecap="round"/>
+        <circle cx="256" cy="250" r="48" fill="#fff" stroke="{dark}" stroke-width="20"/><circle cx="256" cy="250" r="15" fill="{dark}"/>"""),
+    "universaladmin-coreprotect": ("#991B1B", "#EF4444", """
+        <path d="M150 190 A124 124 0 1 1 132 256" fill="none" stroke="#fff" stroke-width="32" stroke-linecap="round"/>
+        <path d="M132 118 V204 H218" fill="none" stroke="#fff" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M256 186 V262 L306 294" fill="none" stroke="#fff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>"""),
+    "universaladmin-worldguard": ("#854D0E", "#EAB308", """
+        <rect x="136" y="120" width="224" height="224" rx="10" fill="none" stroke="#fff" stroke-width="18" stroke-dasharray="32 24" stroke-dashoffset="16"/>
+        <rect x="110" y="94" width="52" height="52" rx="12" fill="#fff"/><rect x="334" y="94" width="52" height="52" rx="12" fill="#fff"/>
+        <rect x="110" y="318" width="52" height="52" rx="12" fill="#fff"/><rect x="334" y="318" width="52" height="52" rx="12" fill="#fff"/>
+        <path d="M215 224 V202 a33 33 0 0 1 66 0 V224" fill="none" stroke="#fff" stroke-width="20"/>
+        <rect x="190" y="218" width="116" height="86" rx="18" fill="#fff"/><circle cx="248" cy="261" r="14" fill="{dark}"/>"""),
+    "universaladmin-minimotd": ("#334155", "#94A3B8", """
+        <rect x="238" y="290" width="36" height="118" rx="14" fill="#fff"/>
+        <rect x="104" y="128" width="304" height="178" rx="28" fill="#fff"/>
+        <rect x="136" y="170" width="140" height="24" rx="12" fill="{dark}"/>
+        <rect x="136" y="216" width="196" height="20" rx="10" fill="{dark}" fill-opacity=".5"/><rect x="136" y="252" width="120" height="20" rx="10" fill="{dark}" fill-opacity=".5"/>
+        <path d="M312 192 V186 M334 192 V174 M356 192 V162 M378 192 V150" stroke="{dark}" stroke-width="13" stroke-linecap="round"/>"""),
     "universaladmin-proxy": ("#075985", "#06B6D4", """
         <path d="M256 168 L160 330 M256 168 L352 330 M160 330 L352 330 M256 168 L256 268 M160 330 L256 268 M352 330 L256 268" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-opacity=".8"/>
         <circle cx="256" cy="168" r="42" fill="#fff"/><circle cx="160" cy="330" r="42" fill="#fff"/>

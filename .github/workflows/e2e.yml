@@ -6,7 +6,7 @@ name: End-to-end tests
 # them with two servers. A pull request is tested on Minecraft 1.21.11 with
 # MySQL, so that nobody waits long for it; every week also on the oldest and the
 # newest version the test clients know, and by hand on any other one, both with
-# MySQL and with MariaDB.
+# every database: these parts are called like the image they start.
 
 on:
   pull_request:
@@ -29,15 +29,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # What would otherwise only show when a scenario gets there, ten minutes in.
+  check:
+    name: Names and texts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install the test clients
+        run: npm --prefix e2e ci
+
+      - name: Check the scenarios
+        run: npm --prefix e2e run check
+
   play:
     name: Minecraft ${{ matrix.minecraft }}, part ${{ matrix.part }}
+    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         minecraft: ${{ fromJSON(inputs.minecraft && format('["{0}"]', inputs.minecraft) || github.event_name == 'pull_request' && '["1.21.11"]' || '["1.21.7", "1.21.11", "26.4.1"]') }}
-        part: ${{ fromJSON(github.event_name == 'pull_request' && '["1/4", "2/4", "3/4", "4/4", "MySQL"]' || '["1/4", "2/4", "3/4", "4/4", "MySQL", "MariaDB"]') }}
+        part: ${{ fromJSON(github.event_name == 'pull_request' && '["1/4", "2/4", "3/4", "4/4", "mysql:8.4"]' || '["1/4", "2/4", "3/4", "4/4", "mysql:8.4", "mysql:8.0", "mariadb:11.8"]') }}
 
     steps:
       - name: Checkout
@@ -85,14 +109,14 @@ jobs:
 
       # On MySQL new users log in with caching_sha2_password. The last option is
       # for the scenario with a user that still has the login from before that;
-      # MariaDB does not know it, and skips it because of the "loose".
+      # only MySQL 8.4 knows it, the others skip it because of the "loose".
       - name: Start a database
-        if: matrix.part == 'MySQL' || matrix.part == 'MariaDB'
+        if: contains(matrix.part, ':')
         run: |
           node e2e/lib/certificate.mjs "$RUNNER_TEMP/certificate" "$JAVA_HOME_21_X64/bin/keytool"
           chmod a+r "$RUNNER_TEMP/certificate/key.pem"
           docker run --detach --publish 127.0.0.1:3306:3306 --env MYSQL_ROOT_PASSWORD=e2e \
-            --volume "$RUNNER_TEMP/certificate:/certificate:ro" ${{ matrix.part == 'MySQL' && 'mysql:8.4' || 'mariadb:11.8' }} \
+            --volume "$RUNNER_TEMP/certificate:/certificate:ro" ${{ matrix.part }} \
             --ssl-ca=/certificate/cert.pem --ssl-cert=/certificate/cert.pem --ssl-key=/certificate/key.pem \
             --loose-mysql-native-password=ON
           echo "E2E_DATABASE=mysql://root:e2e@127.0.0.1:3306" >> "$GITHUB_ENV"

@@ -34,7 +34,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.doctor` | op | `/admin doctor` and its report file. Shows error messages and the names of servers and plugins, so give it to people who look after the server |
 | `universaladmin.reload` | op | `/admin reload` |
 | `universaladmin.update.notify` | op | Be told when a new version is out |
-| `universaladmin.update.apply` | op | `/admin update` |
+| `universaladmin.update.apply` | op | `/admin update`: see new versions and install them |
 | `universaladmin.settings.manage` | op | Settings GUI and `/admin settings` |
 | **Players** | | |
 | `universaladmin.players.view` | op | Player browser, profiles, `/admin info` |
@@ -91,7 +91,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | **Nick** | | |
 | `universaladmin.nick.use` | op | Nick yourself |
 | `universaladmin.nick.others` | op | End other players' nicks |
-| `universaladmin.nick.see` | op | See the real name behind a nick (player list, profile, `/nick list`) |
+| `universaladmin.nick.see` | op | See the real name behind a nick (player list, profile, `/nick list`, answers and announcements) and find the player by it |
 | **Inventory backups** | | |
 | `universaladmin.backups.view` | op | See inventory backups and what is in them |
 | `universaladmin.backups.create` | op | Take a backup by hand |
@@ -132,8 +132,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.network.goto` | op | Go to another server or to a player there (`/admin tp`, `/admin connect`) |
 | `universaladmin.network.send` | op | Move other players between servers (`/admin tphere`, `/admin send`) |
 | `universaladmin.network.alert` | op | `/admin alert` on every server |
-| **Discord extension** | | |
-| `universaladmin.discord.manage` | op | `/admin discord` |
+| **Extensions** | | See the page of each one: [CoreProtect](../extensions/coreprotect.md#permissions), [Discord](../extensions/discord.md#commands), [MiniMOTD](../extensions/minimotd.md#permissions), [Vault](../extensions/vault.md#permissions), [Voice Chat](../extensions/voicechat.md#permissions), [WorldGuard](../extensions/worldguard.md#permissions) - and [which staff rank has what](team.md#in-the-extensions) |
 | **Proxy plugins** (on the proxy) | | |
 | `universaladmin.velocity.status` | - | `/uavelocity` (Velocity) |
 | `universaladmin.bungee.status` | - | `/uabungee` (BungeeCord) |

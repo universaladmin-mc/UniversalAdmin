@@ -1,5 +1,7 @@
 package dev.universaladmin.modules.backups;
 
+import dev.universaladmin.core.PlayerNames;
+import dev.universaladmin.core.PlayerRef;
 import java.util.Optional;
 import java.util.UUID;
 import org.bukkit.inventory.ItemStack;
@@ -38,15 +40,16 @@ public interface PlayerInventories {
     State state(UUID playerId);
 
     /**
-     * Whether the player is vanished for the staff member {@code viewerId},
-     * here or on another server of the network. {@code null} is the console,
-     * which sees everyone.
+     * Whether the staff member {@code viewerId} may not know that the player
+     * is online, here or on another server of the network: vanished for them,
+     * or nicked and called by the real name ({@link PlayerNames#isBehindNick(Player, PlayerRef)}).
+     * {@code null} is the console, which sees everyone.
      */
-    boolean hidden(UUID playerId, UUID viewerId);
+    boolean hidden(PlayerRef player, UUID viewerId);
 
     /** What {@code viewerId} may know of {@link #state(UUID)}: whom they cannot see is offline to them. */
-    default State state(UUID playerId, UUID viewerId) {
-        return hidden(playerId, viewerId) ? State.OFFLINE : state(playerId);
+    default State state(PlayerRef player, UUID viewerId) {
+        return hidden(player, viewerId) ? State.OFFLINE : state(player.id());
     }
 
     /** What the player carries right now; empty unless {@link State#READY}. Leaves the window they look at open. */

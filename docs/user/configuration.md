@@ -139,7 +139,7 @@ database - the setup is in [network.md](network.md).
 | Key | Type | Default | Notes |
 |---|---|---|---|
 | `ranks.protect-operators` | boolean | `true`; `false` after an update from a version before 2.3 | Only operators (and the rank owner) can act against operators. Recommended, see [Protect operators](team.md#protect-operators). Can only be changed in this file. Reloadable live. |
-| `ranks.rights-version` | version | `"2.5"`; after an update what it was before, or `"2.3"` if you come from a version before 2.4 | The staff ranks have the permissions they had in this version. An update adds none by itself, see [Give more, or less](team.md#give-more-or-less). Can only be changed in this file, and needs a restart. |
+| `ranks.rights-version` | version | `"2.6"`; after an update what it was before, or `"2.3"` if you come from a version before 2.4 | The staff ranks have the permissions they had in this version. An update adds none by itself, see [Give more, or less](team.md#give-more-or-less). Can only be changed in this file, and needs a restart. |
 
 There is nothing to switch on for the staff ranks: they are permissions, see
 [Setting up your team](team.md).
@@ -193,19 +193,20 @@ Duration values accept a bare number of seconds, or a suffix: `30s`, `5m`,
 |---|---|---|---|
 | `update.check-for-updates` | boolean | `true` | Check GitHub for newer stable releases of UniversalAdmin and its extensions and tell staff and the console. `/admin update` works either way. |
 | `update.check-interval` | duration, 1h-7d | `6h` | Restart required. |
-| `update.auto-download` | boolean | `true` | Download a newer release into `plugins/update/` on its own - applied at the next restart. A major version with breaking changes waits for `/admin update`. |
+| `update.auto-download` | boolean | `true` | Download a newer release of UniversalAdmin or an extension into the server's update folder (`plugins/update/`) on its own - applied at the next restart, and written into the audit log. What needs a decision waits for `/admin update`: a major version with breaking changes, an extension that needs a newer UniversalAdmin than there is, one that is switched off, and a UniversalAdmin that an installed extension would not run with. |
 | `update.backups` | integer, 0-100 | `5` | Before the first start of a new version the settings and the SQLite database are copied into `backups/`; this many of these copies are kept, `0` makes none. See [Backups](database.md#backups). |
 
 ## `telemetry`
 
-Anonymous usage statistics. The full payload, the opt-out, and everything that
+Anonymous usage statistics of UniversalAdmin and, since 2.6.0, of its official
+extensions. The full payload, the opt-out, and everything that
 is deliberately never collected are documented in
 [docs/user/telemetry.md](telemetry.md) - that document is the complete list,
 and nothing is collected that isn't in it.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `telemetry.enabled` | boolean | `true` | `false` means no request of any kind, no installation id, no timer. Re-read on **every** heartbeat, so `/admin reload` applies a change immediately - no restart needed. The endpoint itself is not configurable - see [telemetry.md](telemetry.md). |
+| `telemetry.enabled` | boolean | `true` | `false` means no request of any kind, for the extensions neither, no installation id, no timer. Re-read on **every** heartbeat, so `/admin reload` switches it off immediately; switching it on needs a restart if the server was started without it. The endpoint itself is not configurable - see [telemetry.md](telemetry.md). |
 | `telemetry.interval` | duration, 5m-24h | `30m` | Time between heartbeats; a random extra of up to half this value is added to each wait. The first heartbeat additionally waits ~5-7 minutes after startup. Restart required. |
 
 ## `web`

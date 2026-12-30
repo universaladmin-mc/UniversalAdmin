@@ -7,7 +7,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.logging.Filter;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -33,6 +36,8 @@ public final class DatabaseOutage {
      * just in use, although the database is gone.
      */
     private static final Duration UNCERTAIN = Duration.ofSeconds(1);
+    /** The pool looks at a connection nobody uses every two minutes. Until then it can find one from before the outage. */
+    private static final Duration AFTERMATH = Duration.ofMinutes(5);
     /** How many different messages are named when the outage is over. */
     private static final int NAMED = 8;
 
@@ -40,6 +45,11 @@ public final class DatabaseOutage {
     private final Clock clock;
     private final Set<String> failures = new LinkedHashSet<>();
     private int keptBack;
+    /** See {@link #sayUnlessLost}. */
+    private final Queue<Runnable> hints = new ConcurrentLinkedQueue<>();
+    private Instant lastHint;
+    /** When the last outage ended, {@code null} for none. */
+    private Instant over;
     private Instant lastFailure;
     /** {@code null} while the database answers. */
     private volatile Instant since;
@@ -60,12 +70,18 @@ public final class DatabaseOutage {
 
     /** The database cannot be reached because of {@code error}. */
     public void lost(Throwable error) {
+        lost(error, Duration.ZERO);
+    }
+
+    /** @param waited how long somebody has waited for a connection to hear that there is none - the outage began before that */
+    public void lost(Throwable error, Duration waited) {
         synchronized (this) {
             lastFailure = clock.instant();
+            hints.clear();
             if (since != null) {
                 return;
             }
-            since = lastFailure;
+            since = lastFailure.minus(waited);
         }
         logger.warning("The database cannot be reached: " + reason(error) + ". Until it can, nothing is read or saved, and in network "
                 + "mode the other servers see this one as offline. Errors with this cause are not logged one by one - a line "
@@ -74,21 +90,40 @@ public final class DatabaseOutage {
 
     /** The database has given a connection. */
     public void answered() {
-        if (since == null) {
+        if (since == null && hints.isEmpty()) {
             return;
         }
-        String line;
+        String line = null;
+        List<Runnable> toSay = List.of();
         synchronized (this) {
             Instant now = clock.instant();
-            if (since == null || now.isBefore(lastFailure.plus(UNCERTAIN))) {
-                return;
+            if (since != null && !now.isBefore(lastFailure.plus(UNCERTAIN))) {
+                line = "The database answers again, after " + Math.max(1, Duration.between(since, now).toSeconds()) + " seconds." + summary();
+                since = null;
+                over = now;
+                keptBack = 0;
+                failures.clear();
+            } else if (since == null && !hints.isEmpty() && !now.isBefore(lastHint.plus(UNCERTAIN))) {
+                toSay = List.copyOf(hints);
+                hints.clear();
             }
-            line = "The database answers again, after " + Math.max(1, Duration.between(since, now).toSeconds()) + " seconds." + summary();
-            since = null;
-            keptBack = 0;
-            failures.clear();
         }
-        logger.info(line);
+        if (line != null) {
+            logger.info(line);
+        }
+        toSay.forEach(Runnable::run);
+    }
+
+    /**
+     * For a message that has a meaning of its own, but can also be the first
+     * sign of an outage: {@code say} runs once the database is known to
+     * answer. It never does if the database is gone, or was a moment ago.
+     */
+    public synchronized void sayUnlessLost(Runnable say) {
+        lastHint = clock.instant();
+        if (since == null && (over == null || !lastHint.isBefore(over.plus(AFTERMATH)))) {
+            hints.add(say);
+        }
     }
 
     private String summary() {
@@ -137,7 +172,7 @@ public final class DatabaseOutage {
             synchronized (this) {
                 keptBack++;
                 if (failures.size() <= NAMED) {
-                    failures.add(entry.getMessage());
+                    failures.add(entry.getMessage().replaceFirst("\\.$", ""));
                 }
             }
             entry.setLevel(Level.FINE);

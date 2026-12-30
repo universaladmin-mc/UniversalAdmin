@@ -51,7 +51,7 @@ class NoteActionsTest {
         AuditService audit = mock(AuditService.class);
         when(audit.record(any())).thenReturn(CompletableFuture.completedFuture(null));
         executor = new ActionExecutor(registry, audit, Logger.getAnonymousLogger());
-        registry.register(ActionDefinition.builder(new NoteActions.Remove(notes, executor)).build());
+        registry.register(ActionDefinition.builder(new NoteActions.Remove(notes, executor, new NoteAccess(staff -> false))).build());
         when(notes.deleteById(anyLong())).thenReturn(CompletableFuture.completedFuture(null));
         when(notes.findById(7L)).thenReturn(CompletableFuture.completedFuture(Optional.of(
                 new PlayerNote(7, owner, "Owner", null, "Console", "asked for a refund", Instant.now()))));

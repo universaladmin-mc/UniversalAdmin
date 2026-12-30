@@ -107,7 +107,9 @@ channel; what members with `universaladmin.chat.staff` write in that
 channel appears in game as `[Staff] [Discord] Nick: ...`. Messages from
 members without that permission get a 🚫 reaction and are not forwarded.
 In network mode, staff chat from every server reaches Discord, tagged with
-the server.
+the server. A player with a [nick](../user/modules/nick.md) is posted by the real
+name, here and in the log channel: let only those read these channels who may
+know it.
 
 ### Reports
 
@@ -180,3 +182,7 @@ share one channel.
 | `/admin discord status` | `universaladmin.discord.manage` | Webhook: configured, which events. Bot: connected? |
 | `/admin discord test` | same | Send a test message |
 | `/admin discord reload` | same | Re-read `config.yml` (the bot reconnects) |
+
+Of the [staff ranks](../user/team.md#in-the-extensions) only the owner has it, with
+UniversalAdmin 2.6 or newer and after an update once you
+[say so](../user/team.md#give-more-or-less).

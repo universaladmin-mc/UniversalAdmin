@@ -118,6 +118,14 @@ npm --prefix e2e test -- vanish staff-mode
 npm --prefix e2e test -- "temporary ban"
 ```
 
+Without playing anything, in a few seconds: whether every name in `e2e/` is
+defined, every import exported and every text asked for in the language file.
+The CI does this first.
+
+```bash
+npm --prefix e2e run check
+```
+
 | Variable | Default | Meaning |
 |---|---|---|
 | `E2E_MINECRAFT_VERSION` | `1.21.11` | Version of the Paper server. If no client speaks it yet, ViaVersion and ViaBackwards on the server translate for the newest one |
@@ -127,21 +135,23 @@ npm --prefix e2e test -- "temporary ban"
 | `E2E_PART` | - | `2/4` runs the second of four parts, for four machines that share the work; `database` runs the ones with a MySQL or MariaDB database, which are in none of the four |
 | `E2E_DATABASE` | an installed MariaDB, started for the run | Database for the scenarios that need one: `mysql://user:password@host:port`, see [A database](../../e2e/README.md#a-database) |
 | `E2E_MARIADB_HOME` | found on its own | Folder of a MariaDB to start for the run |
+| `E2E_TELEMETRY` | - | Folder of a built `nicki41-telemetry`, the server for the [usage statistics](../user/telemetry.md), which is a project of its own: `statistics` starts it with an empty database and needs about 20 minutes, because nothing is sped up. Without it `statistics` is skipped, in the CI as well |
 | `E2E_VERBOSE` | - | `1` prints every menu page the crawl opens |
 
 Everything a run writes is in `e2e/.server/` (git-ignored): `cache/` with the
 downloads, each checked against its published checksum, and `run/<file>/`
 with the folder of each test server, kept until the next run - `console.log`
 in there is the whole console. The servers listen on 127.0.0.1 only, run in
-offline mode and send no usage statistics. One run at a time.
+offline mode and send no usage statistics (`statistics` sends them to this
+machine). One run at a time.
 
 The [CI](../../.github/workflows/e2e.yml) runs them for every pull request on
 Minecraft 1.21.11, every week also on 1.21.7, the oldest supported version,
 and on 26.4.1, and by hand on any other. When a newer Minecraft is out and the
 test clients can join it, it takes the place of 26.4.1 in the workflow. Four
 machines share the scenarios. A fifth plays the ones with a database, most of
-them with two servers, on MySQL 8.4; every week and by hand a sixth does the
-same on MariaDB. If something fails, the server logs are attached.
+them with two servers, on MySQL 8.4; every week and by hand two more do the
+same on MySQL 8.0 and MariaDB. If something fails, the server logs are attached.
 
 ### Adding a Scenario
 
@@ -188,8 +198,25 @@ gives it back.
   matter.
 - **Wait for something**, with `until(...)`, `player.sees(...)` or
   `menu.find(...)` - never for a fixed time.
+- **Two answers that must be the same** are compared with `player.replyTo(line)`: it
+  gives back the first one, whatever it says.
 - **Clicking** goes by the text: `menu.click(...)` in a menu,
   `player.clickText(...)` in the chat.
+- **Releases on GitHub** are made up by the scenario: `new GitHub()` from
+  [`lib/github.mjs`](../../e2e/lib/github.mjs) answers in its place for a server
+  with `server.flags = github.flags`. Nothing else is reachable from a test server.
+  Another site is a `new Sites(...)` ([`lib/sites.mjs`](../../e2e/lib/sites.mjs)).
+- **An extension** that does nothing comes from `extensionJar(...)`
+  ([`lib/extension.mjs`](../../e2e/lib/extension.mjs)), also as one of the
+  official ones or switched off.
+- **More than three minutes** for one scenario have to be asked for:
+  `scenario(title, run, { times: 3 })` is up to nine.
+- **What a player must not know**: `player.packets.holding('RealName')` searches
+  everything the server sent to that client, also what the game does not show,
+  such as hover texts, the commands behind buttons and the data of a skin
+  (`nick-leaks.test.mjs`).
+- **What the server saved about a player** is NBT: `nick-respawn.test.mjs` reads and
+  changes it with `prismarine-nbt`, to be a server that an older version left behind.
 - **Names of their own**: players leave after each scenario, but what is in
   the database stays.
 - **The chat protection is on**, as on every new server: a sixth message
@@ -206,6 +233,7 @@ gives it back.
 
 ## What's Still Missing
 
-- The end-to-end tests do not cover the proxy plugins and moving players
-  between servers, the extensions, and anything that needs Mojang's servers
-  (skins, looking up players who never joined).
+- The end-to-end tests do not cover a real proxy (of the proxy plugins only the
+  login to the database and their checks), moving players between servers, the
+  extensions, and anything that needs Mojang's servers (skins, looking up
+  players who never joined).

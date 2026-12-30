@@ -90,8 +90,9 @@ public final class OnlinePlayerAction<I, R> implements Action<I, R> {
     public CompletableFuture<ActionResult<R>> execute(ActionContext context, I input) {
         CompletableFuture<ActionResult<R>> future = new CompletableFuture<>();
         scheduler.runOnMainThread(() -> {
-            Player player = Bukkit.getPlayer(targetId.apply(input));
-            if (player == null) {
+            UUID id = targetId.apply(input);
+            Player player = Bukkit.getPlayer(id);
+            if (player == null || context.hides(id)) {
                 // The GUI already rendered this target as online when the
                 // button was clicked - this is the race-condition path
                 // (player disconnected in between), not a normal NOT_FOUND.

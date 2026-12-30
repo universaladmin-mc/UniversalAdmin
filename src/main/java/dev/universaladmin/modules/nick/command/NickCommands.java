@@ -30,6 +30,11 @@ public final class NickCommands {
     private NickCommands() {
     }
 
+    /** The record says who it was; what the sender called them is known to the action. */
+    private static void clear(CommandInvocation invocation, PlayerRef target) {
+        invocation.run(NickActions.CLEAR, new PlayerRef(target.id(), PlayerNames.real(target.id(), target.name())));
+    }
+
     public static List<AdminCommand> all(Nicks nicks, NickAudience audience, SettingsService settings) {
         return List.of(new Nick(nicks, audience, settings), new Unnick());
     }
@@ -92,7 +97,7 @@ public final class NickCommands {
 
         private void off(CommandInvocation invocation) {
             if (invocation.argCount() > 1) {
-                invocation.withPlayer(1, target -> invocation.run(NickActions.CLEAR, target));
+                invocation.withPlayer(1, target -> clear(invocation, target));
                 return;
             }
             invocation.player().ifPresentOrElse(
@@ -147,7 +152,7 @@ public final class NickCommands {
         @Override
         public void execute(CommandInvocation invocation) {
             if (invocation.argCount() > 0) {
-                invocation.withPlayer(0, target -> invocation.run(NickActions.CLEAR, target));
+                invocation.withPlayer(0, target -> clear(invocation, target));
                 return;
             }
             invocation.player().ifPresentOrElse(

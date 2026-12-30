@@ -56,6 +56,11 @@ public final class WhitelistMembersListPage extends AbstractListGuiPage<Whitelis
 
     @Override
     protected GuiItem render(WhitelistMemberView member) {
+        throw new UnsupportedOperationException("Not everybody may know who is online");
+    }
+
+    @Override
+    protected GuiItem render(WhitelistMemberView member, Player viewer) {
         List<Component> lore = new ArrayList<>();
         member.managedEntry().ifPresentOrElse(entry -> {
             lore.add(text("whitelist.gui.members.managed", entry.addedByName(), Dates.date(messages, entry.addedAt())));
@@ -68,8 +73,8 @@ public final class WhitelistMembersListPage extends AbstractListGuiPage<Whitelis
         }, () -> lore.addAll(wrapped("whitelist.gui.members.external")));
         lore.add(text("gui.hint.open"));
         Component name = Component.text(member.playerName(), NamedTextColor.GOLD);
-        if (member.online()) {
-            return GuiItem.playerHead(new PlayerRef(member.playerId(), member.playerName()), name, lore);
+        if (WhitelistGuiActions.online(viewer, member)) {
+            return GuiItem.playerHead(viewer, new PlayerRef(member.playerId(), member.playerName()), name, lore);
         }
         return GuiItem.of(Material.SKELETON_SKULL, name, lore);
     }

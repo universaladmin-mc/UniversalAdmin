@@ -19,6 +19,13 @@ import org.bukkit.entity.Player;
  * <p>Like any GUI button, {@link #permission()} only hides the button - the
  * page or action it leads to must authorize on its own.
  *
+ * <p>{@code target} is the player by the name the page was opened with, and
+ * the page may be about somebody who is offline for this viewer only: a
+ * vanished player, or a nicked one who is called by the real name. Ask
+ * {@link dev.universaladmin.player.Whereabouts#here} whether they are online -
+ * {@code Bukkit.getPlayer} finds them for everybody, and an icon that says so
+ * gives them away.
+ *
  * <p>An entry that throws costs its own button only (since 2.5): it is left
  * out or shown in grey, and the cause is in the server log once.
  */

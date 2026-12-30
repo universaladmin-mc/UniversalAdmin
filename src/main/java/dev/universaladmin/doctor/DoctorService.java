@@ -13,9 +13,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 /**
  * Runs the checks behind {@code /admin doctor}, all at once and each with the
@@ -34,18 +36,25 @@ public final class DoctorService implements AutoCloseable {
 
     private final Supplier<List<DoctorCheck>> checks;
     private final Duration limit;
+    private final BooleanSupplier databaseSilent;
     private final Logger logger;
     private final Map<Key, Attempt> running = new ConcurrentHashMap<>();
     /** Checks whose failure is in the log already - the page is opened again and again while somebody looks for a fault. */
     private final Set<Key> logged = ConcurrentHashMap.newKeySet();
+    /** Checks whose missing answer is in the log as a part of the outage. */
+    private final Set<Key> loggedAsOutage = ConcurrentHashMap.newKeySet();
     /** What {@link #await} is waiting for. */
     private final Set<CompletableFuture<?>> awaited = ConcurrentHashMap.newKeySet();
     private volatile boolean closed;
 
-    /** @param checks what to look at, asked at every run - extensions come and go */
-    public DoctorService(Supplier<List<DoctorCheck>> checks, Duration limit, Logger logger) {
+    /**
+     * @param checks         what to look at, asked at every run - extensions come and go
+     * @param databaseSilent whether the database gives no answer right now
+     */
+    public DoctorService(Supplier<List<DoctorCheck>> checks, Duration limit, BooleanSupplier databaseSilent, Logger logger) {
         this.checks = checks;
         this.limit = limit;
+        this.databaseSilent = databaseSilent;
         this.logger = logger;
     }
 
@@ -53,8 +62,13 @@ public final class DoctorService implements AutoCloseable {
     public DoctorReport examine() {
         List<Attempt> attempts = checks.get().stream().map(this::start).toList();
         List<DoctorLine> lines = new ArrayList<>();
+        List<Key> unanswered = new ArrayList<>();
         for (Attempt attempt : attempts) {
-            lines.addAll(answer(attempt));
+            lines.addAll(answer(attempt, unanswered));
+        }
+        if (!unanswered.isEmpty()) {
+            logger.warning("Doctor: no answer within " + limit.toSeconds() + " seconds from "
+                    + unanswered.stream().map(Key::toString).collect(Collectors.joining(", ")) + ". The database gives none either.");
         }
         return new DoctorReport(lines);
     }
@@ -113,36 +127,51 @@ public final class DoctorService implements AutoCloseable {
         awaited.forEach(answer -> answer.cancel(false));
     }
 
-    private List<DoctorLine> answer(Attempt attempt) {
+    /** @param unanswered gets the check if it hangs during an outage - these are one line in the log, all together */
+    private List<DoctorLine> answer(Attempt attempt, List<Key> unanswered) {
         DoctorCheck check = attempt.check;
         try {
             List<HealthResult> results = attempt.answer.get(Math.max(0, attempt.deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
             logged.remove(check.id());
+            loggedAsOutage.remove(check.id());
             return results.stream()
                     .map(result -> new DoctorLine(check.id(), check.name(), result, check.builtIn()))
                     .toList();
         } catch (TimeoutException e) {
-            StackTraceElement[] where = attempt.thread.getStackTrace();
-            attempt.thread.interrupt();
-            if (logged.add(check.id())) {
-                TimeoutException hanging = new TimeoutException("It is waiting here");
-                hanging.setStackTrace(where);
-                logger.log(Level.WARNING, "Doctor: the check " + check.id() + " gave no answer within " + limit.toSeconds()
-                        + " seconds.", hanging);
-            }
-            return failed(check, check.unanswered() != null ? check.unanswered()
-                    : HealthResult.warn("doctor.no-answer", limit.toSeconds()));
+            return noAnswer(attempt, unanswered);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return failed(check, HealthResult.warn("doctor.no-answer", limit.toSeconds()));
         } catch (CancellationException e) {
             return failed(check, HealthResult.warn("doctor.no-answer", limit.toSeconds())); // the server stops
         } catch (ExecutionException e) {
+            if (attempt.overdue) {
+                return noAnswer(attempt, unanswered);
+            }
             if (logged.add(check.id())) {
                 logger.log(Level.WARNING, "Doctor: the check " + check.id() + " failed.", e.getCause());
             }
             return failed(check, HealthResult.warn("doctor.threw", ErrorText.cause(e).getClass().getSimpleName()));
         }
+    }
+
+    private List<DoctorLine> noAnswer(Attempt attempt, List<Key> unanswered) {
+        DoctorCheck check = attempt.check;
+        StackTraceElement[] where = attempt.thread.getStackTrace();
+        if (databaseSilent.getAsBoolean()) {
+            if (loggedAsOutage.add(check.id())) {
+                unanswered.add(check.id());
+            }
+        } else if (logged.add(check.id())) {
+            TimeoutException hanging = new TimeoutException("It is waiting here");
+            hanging.setStackTrace(where);
+            logger.log(Level.WARNING, "Doctor: the check " + check.id() + " gave no answer within " + limit.toSeconds()
+                    + " seconds.", hanging);
+        }
+        attempt.overdue = true;
+        attempt.thread.interrupt();
+        return failed(check, check.unanswered() != null ? check.unanswered()
+                : HealthResult.warn("doctor.no-answer", limit.toSeconds()));
     }
 
     private static List<DoctorLine> failed(DoctorCheck check, HealthResult result) {
@@ -156,6 +185,8 @@ public final class DoctorService implements AutoCloseable {
         private final long deadline;
         private final CompletableFuture<List<HealthResult>> answer = new CompletableFuture<>();
         private final Thread thread;
+        /** Its time is up. How it ends now, interrupted, is no answer for others who wait for it as well. */
+        private volatile boolean overdue;
 
         private Attempt(DoctorCheck check, long deadline) {
             this.check = check;
