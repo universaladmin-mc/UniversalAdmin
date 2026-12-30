@@ -149,6 +149,20 @@ class NickServiceTest {
         assertTrue(shown);
     }
 
+    /** {@code /unnick} or {@code /deop} while they look at the death screen. */
+    @Test
+    void aNickThatEndedOnTheDeathScreenStaysOff() {
+        nick();
+        assertTrue(nicks.takeOff(player).isPresent());
+
+        nicks.respawning(player);
+        nicks.respawned(player);
+
+        assertEquals(REAL, name);
+        assertTrue(shown);
+        assertEquals(List.of(), nextTick);
+    }
+
     /** What is saved then is the name every plugin gets that asks about somebody offline. */
     @Test
     void whoLeavesIsSavedUnderTheOwnNameAndNobodyReadsIt() {
