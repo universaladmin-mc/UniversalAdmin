@@ -204,8 +204,8 @@ public final class ServerModule implements Module {
         actions.register(ActionDefinition.builder(new SetMaintenanceAllowedPlayersAction(maintenanceService, MaintenanceScope.SERVER))
                 .permission(ServerPermissions.MAINTENANCE)
                 .module(module)
-                .auditArgs(in -> List.of(in.size()))
-                .auditSummary(in -> "Updated maintenance allow-list (" + players(in.size()) + ")")
+                .auditArgs(in -> List.of(in.wanted().size()))
+                .auditSummary(in -> "Updated maintenance allow-list (" + players(in.wanted().size()) + ")")
                 .build());
 
         actions.register(ActionDefinition.builder(new EnableMaintenanceAction(maintenanceService, MaintenanceScope.NETWORK))
@@ -227,8 +227,8 @@ public final class ServerModule implements Module {
                 .permission(ServerPermissions.MAINTENANCE_NETWORK)
                 .module(module)
                 .validator(requireNetwork(network))
-                .auditArgs(in -> List.of(in.size()))
-                .auditSummary(in -> "Updated network maintenance allow-list (" + players(in.size()) + ")")
+                .auditArgs(in -> List.of(in.wanted().size()))
+                .auditSummary(in -> "Updated network maintenance allow-list (" + players(in.wanted().size()) + ")")
                 .build());
 
         actions.register(ActionDefinition.builder(new ShutdownAction(scheduler, lifecycleService))

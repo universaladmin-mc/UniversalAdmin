@@ -78,9 +78,15 @@ others read.
   starts with them the next time; `/admin maintenance on` without a reason
   uses them as they are. Emptying a field in the form removes it.
 - **Allowed Players** (`universaladmin.server.maintenance`) - a
-  comma-separated name list, replaced wholesale. The list holds accounts: a new
-  name on it that is a [nick](nick.md) is stored as the player behind it, and
-  `/admin maintenance deny <nick>` takes that player off again.
+  comma-separated name list. Only the names you add or take off change; what
+  somebody else did to the list in the meantime stays. The list holds accounts:
+  a new name on it that is a [nick](nick.md) is stored as the player behind it,
+  and `/admin maintenance deny <nick>` takes that player off again.
+
+If somebody else switched maintenance on or off while you had the page or the
+form open, on this server or, for the network's, on another one, it stays the
+way they left it: you are told and see how it is now. A command always does
+what it says.
 
 The same from the console or chat: `/admin maintenance on [kick] [reason]`,
 `off`, `status`, `list`, `allow <player>`, `deny <player>` (see

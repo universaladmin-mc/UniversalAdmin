@@ -63,6 +63,10 @@ they are in. A click takes them out of that group.
 | `universaladmin.voicechat.manage` | op | See the voice status on profiles, take players out of a group |
 | `universaladmin.moderation.mute` / `.tempmute` | op | Mutes of every kind (core permissions) |
 
+With UniversalAdmin 2.6 or newer the [staff ranks](../user/team.md#in-the-extensions)
+bring them along: helpers have the staff group, moderators `voicechat.manage` as
+well. After an update that is so once you [say so](../user/team.md#give-more-or-less).
+
 ## Settings
 
 In-game under `/admin` → Settings → voicechat, or in `config.yml`:

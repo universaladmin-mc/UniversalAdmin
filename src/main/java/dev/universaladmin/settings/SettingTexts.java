@@ -44,6 +44,11 @@ public final class SettingTexts {
         return existing(messages, "settings.entry." + path + ".name");
     }
 
+    /** The name of a setting as an argument of an action's result: whoever shows it makes the text of it. */
+    public static Object label(MessageService messages, String path) {
+        return nameKey(messages, path).map(Object.class::cast).orElse(path);
+    }
+
     static Optional<MessageKey> valueKey(MessageService messages, String path, String formatted) {
         return switch (formatted) {
             case "true" -> Optional.of(MessageKey.of("settings.value.on"));

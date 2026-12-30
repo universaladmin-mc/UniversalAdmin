@@ -132,8 +132,7 @@ See [Setting up your team](team.md) - also for who can act against whom.
 | `universaladmin.network.goto` | op | Go to another server or to a player there (`/admin tp`, `/admin connect`) |
 | `universaladmin.network.send` | op | Move other players between servers (`/admin tphere`, `/admin send`) |
 | `universaladmin.network.alert` | op | `/admin alert` on every server |
-| **Discord extension** | | |
-| `universaladmin.discord.manage` | op | `/admin discord` |
+| **Extensions** | | See the page of each one: [CoreProtect](../extensions/coreprotect.md#permissions), [Discord](../extensions/discord.md#commands), [MiniMOTD](../extensions/minimotd.md#permissions), [Vault](../extensions/vault.md#permissions), [Voice Chat](../extensions/voicechat.md#permissions), [WorldGuard](../extensions/worldguard.md#permissions) - and [which staff rank has what](team.md#in-the-extensions) |
 | **Proxy plugins** (on the proxy) | | |
 | `universaladmin.velocity.status` | - | `/uavelocity` (Velocity) |
 | `universaladmin.bungee.status` | - | `/uabungee` (BungeeCord) |

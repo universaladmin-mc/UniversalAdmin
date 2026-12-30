@@ -1,4 +1,4 @@
-import { assert, stays, suite, t, until } from '../lib/harness.mjs'
+import { ANY, assert, stays, suite, t, until } from '../lib/harness.mjs'
 
 /** What the game itself writes when somebody comes or goes. */
 const joined = name => `${name} joined the game`
@@ -28,19 +28,40 @@ suite('vanish', ({ server, scenario }) => {
     for (const viewer of [guest, staff, lateGuest, lateStaff]) await sees(viewer, 'Ghost')
   })
 
+  scenario('the numbers of a world do not tell that somebody is there', async () => {
+    const ghost = await server.join('CountGhost', { op: true })
+    const helper = await server.join('CountHelper', { permissions: ['worlds.view'] })
+    await ghost.run('/vanish', t('moderation.result.vanish-on'))
+    await seesNot(helper, 'CountGhost')
+    const command = 'admin world world info'
+    const line = t('commands.world.info.chunks-entities', ANY, ANY)
+    const entities = text => Number(/entities: (\d+)/.exec(text)[1])
+    // Animals come and go: until both have counted at the same moment.
+    await until(async () => entities(await server.query(command)) === entities(await helper.run(`/${command}`, line)) + 1,
+      { message: 'one entity less for whoever does not see the vanished player' })
+    await helper.run(`/${command}`, t('commands.world.info.players', 1))
+    await ghost.run('/vanish', t('moderation.result.vanish-off'))
+    await until(async () => entities(await server.query(command)) === entities(await helper.run(`/${command}`, line)),
+      { message: 'the same number for both' })
+  })
+
   scenario('leaving and coming back happens unnoticed, and the player stays vanished', async () => {
     let ghost = await server.join('QuietGhost', { op: true })
-    const guest = await server.join('QuietGuest')
-    const staff = await server.join('QuietStaff', { permissions: ['bypass.vanish'] })
+    const guest = await server.join('QuietGuest', { permissions: ['moderation.notes'] })
+    const staff = await server.join('QuietStaff', { permissions: ['bypass.vanish', 'moderation.notes'] })
+    await staff.run('/admin notes QuietGhost add likes to watch', t('moderation.notes.added', 'QuietGhost', ANY))
     await ghost.run('/vanish', t('moderation.result.vanish-on'))
     await seesNot(guest, 'QuietGhost')
 
     const since = guest.now()
+    const before = staff.now()
     ghost = await ghost.rejoin()
+    await staff.sees(t('moderation.notes.join-alert', 'QuietGhost', 1), { since: before })
     await gather('QuietGhost', ['QuietGuest', 'QuietStaff'])
     await sees(staff, 'QuietGhost')
     await stays(() => !guest.lists('QuietGhost') && !guest.entity('QuietGhost'), { message: 'the player to stay hidden after rejoining' })
     assert.ok(!guest.saw(left('QuietGhost'), since) && !guest.saw(joined('QuietGhost'), since), 'a guest was told about the vanished player')
+    assert.ok(!guest.saw(t('moderation.notes.join-alert', 'QuietGhost', 1), since), 'the hint about the notes tells that they are here')
 
     await ghost.run('/vanish', t('moderation.result.vanish-off'))
     await sees(guest, 'QuietGhost')

@@ -37,6 +37,10 @@ public final class JdbcScheduleRepository implements ScheduleRepository {
     private static final Type VALUES = new TypeToken<Map<String, String>>() { }.getType();
     private static final String TASK_COLUMNS =
             "name, server, enabled, time_plan, task_kind, task_options, created_by, created_at, updated_at";
+    private static final String UPDATE = """
+            UPDATE ua_schedule_tasks SET name = ?, server = ?, enabled = ?, time_plan = ?, task_kind = ?, task_options = ?,
+                created_by = ?, created_at = ?, updated_at = ?
+            WHERE id = ?""";
     private static final String STATE_COLUMNS =
             "task_id, server_key, time_plan, last_planned, skip_until, deferred_until, last_run, last_status, last_result, recent_runs, task_memory";
 
@@ -87,7 +91,11 @@ public final class JdbcScheduleRepository implements ScheduleRepository {
                 if (task.id() == 0) {
                     return insert(connection, task);
                 }
-                update(connection, task);
+                try (PreparedStatement statement = connection.prepareStatement(UPDATE)) {
+                    bind(statement, task);
+                    statement.setLong(10, task.id());
+                    statement.executeUpdate();
+                }
                 return task;
             } catch (SQLException e) {
                 throw new StorageException("Failed to save the scheduled task " + task.name(), e);
@@ -96,10 +104,14 @@ public final class JdbcScheduleRepository implements ScheduleRepository {
     }
 
     @Override
-    public CompletableFuture<Boolean> update(ScheduledTask task) {
+    public CompletableFuture<Boolean> update(ScheduledTask task, Instant before) {
         return scheduler.supplyAsync(() -> {
-            try (Connection connection = dataSource.getConnection()) {
-                return update(connection, task);
+            try (Connection connection = dataSource.getConnection();
+                    PreparedStatement statement = connection.prepareStatement(UPDATE + " AND updated_at = ?")) {
+                bind(statement, task);
+                statement.setLong(10, task.id());
+                statement.setLong(11, before.toEpochMilli());
+                return statement.executeUpdate() > 0;
             } catch (SQLException e) {
                 throw new StorageException("Failed to save the scheduled task " + task.name(), e);
             }
@@ -196,18 +208,6 @@ public final class JdbcScheduleRepository implements ScheduleRepository {
                 }
                 return task.withId(keys.getLong(1));
             }
-        }
-    }
-
-    private static boolean update(Connection connection, ScheduledTask task) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement("""
-                UPDATE ua_schedule_tasks SET name = ?, server = ?, enabled = ?, time_plan = ?, task_kind = ?, task_options = ?,
-                    created_by = ?, created_at = ?, updated_at = ?
-                WHERE id = ?
-                """)) {
-            bind(statement, task);
-            statement.setLong(10, task.id());
-            return statement.executeUpdate() > 0;
         }
     }
 

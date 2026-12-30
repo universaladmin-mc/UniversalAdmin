@@ -415,9 +415,19 @@ spawn-camping", "probably an alt of X"). They are never shown to the player.
 - `/admin notes <player>` lists, `/admin notes <player> add <text>` adds,
   `/admin notes remove <id>` deletes.
 - When a player with notes joins, staff with `universaladmin.moderation.notes`
-  get a clickable hint (`moderation.notes.join-alert`).
+  get a clickable hint (`moderation.notes.join-alert`) - not about a
+  [vanished](staff-tools.md#vanish) player they cannot see.
 
-Adding and removing notes is audited.
+**Notes about a member of staff are for the others.** Whoever has the
+permission and a note about themselves reads it nowhere: the button on their
+own profile is grey, `/admin notes <own name>` and the hint when they join say
+nothing about it, and the number of such a note does not exist for them. They
+are not told whether there are any either. Owners and operators are excepted -
+nobody is above them (see [Staff ranks](../team.md)).
+
+Adding and removing notes is audited, with the text: whoever may open the
+[audit log](../audit-log.md) (`universaladmin.audit.view`, from the rank
+moderator on) finds it there, also in an entry about themselves.
 
 ## Profile button
 

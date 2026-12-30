@@ -397,7 +397,10 @@ ranks:
   # console commands and tasks for other servers of a network.
   # "2.5": admins and owners can use /admin doctor and teleport to the places
   # with the most entities.
-  rights-version: "2.5"
+  # "2.6": the ranks may use the official extensions, as far as they are
+  # installed: helpers and moderators look, admins roll back what one player
+  # did and change regions, owners do the rest, such as giving money.
+  rights-version: "2.6"
 
 backups:
   # When the inventory of a player is backed up, and how many backups of each

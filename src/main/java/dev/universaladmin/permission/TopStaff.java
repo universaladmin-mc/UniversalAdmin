@@ -1,6 +1,8 @@
 package dev.universaladmin.permission;
 
+import dev.universaladmin.core.ServiceRegistry;
 import java.util.UUID;
+import org.bukkit.Bukkit;
 
 /**
  * Who has nobody above them on this server: an owner, and an operator (or
@@ -16,4 +18,10 @@ import java.util.UUID;
 public interface TopStaff {
 
     boolean includes(UUID player);
+
+    /** Asks the Ranks module each time - and while it is off, whether they are an operator. */
+    static TopStaff of(ServiceRegistry services) {
+        return player -> services.get(TopStaff.class).map(top -> top.includes(player))
+                .orElseGet(() -> Bukkit.getOfflinePlayer(player).isOp());
+    }
 }

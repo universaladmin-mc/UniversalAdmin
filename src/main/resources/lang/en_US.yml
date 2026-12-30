@@ -7,7 +7,6 @@
 
 plugin:
   enabled: "UniversalAdmin enabled."
-  disabled: "UniversalAdmin disabled."
   startup-banner:
     header: "<gradient:#55ddff:#3399ff><bold>UniversalAdmin</bold></gradient> <gray>v{0}</gray>"
     separator: "<dark_gray>▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬</dark_gray>"
@@ -353,6 +352,7 @@ moderation:
       empty: "<white>No notes about {0}"
       empty-hint: "<gray>Only staff see notes. Write one in the bottom right."
       button-lore: "<gray>What staff wrote down about them"
+    about-yourself: "<red>Only the others on the team see whether there are notes about you."
   alts:
     disabled: "<yellow>Detecting second accounts is off (moderation.alts.enabled) - no new addresses are being recorded."
     none: "<gray>No second accounts of <white>{0}</white> found."
@@ -884,6 +884,7 @@ server:
       switch-on: "Switch on"
       switch-off: "Switch off"
       allowed-count: "<aqua>Allowed players: <white>{0}"
+      network-switch: "<white>Maintenance in the whole network"
     stop:
       countdown: "Everyone sees a countdown (except with \"At once\"). You can call it off on the Server page."
       restart-note: "If the server does not come back by itself: start it at your host."
@@ -1367,7 +1368,7 @@ performance:
     name: "Clean up"
     description: "<gray>Removes dropped items or monsters, after a warning"
     hint: "<gray>Named and leashed entities and the protected types from the settings always stay. Animals, boats and minecarts are never removed."
-    group: "What is removed"
+    group: "Remove"
     groups:
       items: "dropped items"
       drops: "dropped items, experience orbs and arrows"
@@ -1375,7 +1376,7 @@ performance:
       both: "dropped items, orbs, arrows and monsters"
     world: "World"
     all-worlds: "all worlds"
-    warn-seconds: "Warn players this many seconds before (0: no warning)"
+    warn-seconds: "Warn this many seconds before (0: no warning)"
     warned-before: "<gray>Players are warned <white>{0}</white> before"
     keep-holders: "Keep monsters that picked something up"
     holders-go: "<gray>Monsters that picked something up go, too"
@@ -2050,7 +2051,6 @@ command:
   reload:
     usage: ""
     description: "Reloads config.yml and the language files."
-    unavailable: "<red>Reload is not available right now."
     success: "<green>Configuration reloaded. Settings applied: {0}"
     pending-restart: "<yellow>Changed but only applied after a restart: {0}"
     errors: "<red>Some values were invalid and fell back to their default: {0}"
@@ -2058,7 +2058,6 @@ command:
   staff:
     recover:
       usage: "<red>Usage: /admin staff recover [player] - the player must be online; leave it out to recover yourself."
-      error: "<red>Failed to recover the staff-mode snapshot: {0}"
   update:
     usage: "[confirm [plugin]]"
     description: "Shows new versions of UniversalAdmin and its extensions and installs them once you confirm."
@@ -3746,6 +3745,7 @@ schedule:
     times-unreadable: "<red>Please enter the time like <white>04:00</white> - several with a comma."
     date-unreadable: "<red>Please enter the date like <white>2026-12-31</white>."
     no-day: "<red>Please tick at least one day."
+    changed-meanwhile: "<yellow>Somebody else changed <white>{0}</white> in the meantime, and your change was not saved. Have a look at how it is now."
   # Ready-made tasks.
   suggestion:
     restart:
@@ -3961,6 +3961,9 @@ ranks:
     forget-confirm-1: "<gray>What is noted about their rank no longer protects them."
     forget-confirm-2: "<gray>If they still have the rank, they are back here at their next join."
     forget-yes: "<yellow>Remove from the ranks"
+  extensions:
+    header: "<gold>What the ranks may do in your extensions"
+    entry: "{0} <dark_gray>-</dark_gray> <gray>{1}"
 
 chat:
   toggle:
@@ -4106,9 +4109,9 @@ chat:
         matches-everything: "<red>The regular expression would match every message."
     form:
       title: "<gold>{0}"
-      reaction: "What happens to the message"
+      reaction: "Message"
       notify: "Tell staff"
-      allowed: "Allowed addresses, one per line (your own domain, discord.gg/yourserver)"
+      allowed: "Allowed addresses, one per line (your own, too)"
       words: "<gray>Entries on the word list: <white>{0}</white>. Manage them in the chat protection menu."
       messages: "Messages in a row"
       within: "within (e.g. 5s, 1m)"
@@ -4118,7 +4121,7 @@ chat:
       percent: "Capital letters from (percent)"
       letters: "Only messages with at least this many letters"
       no-templates: "<gray>Automatic punishment needs a template in punishment-templates.yml."
-      punish_after: "Punish automatically after this many violations (0 = never)"
+      punish_after: "Punish after this many violations (0 = never)"
       punish_within: "Violations within (e.g. 10m)"
       punish_template: "Punish with"
       word: "Word"
@@ -4561,5 +4564,27 @@ team:
       permission: "<gold>{0}: <gray>give the player this permission: <click:copy_to_clipboard:''{1}''><aqua>{1}</aqua></click> <gray>(click to copy)"
       lists: "<gold>{0}: <gray>the ready list of permissions is in the <click:open_url:''https://universaladmin-mc.github.io/UniversalAdmin/user/permissions/#role-templates''><aqua><u>manual</u></aqua></click>."
       may-plan: "<gray>Also plans restarts and announcements in the schedule."
+      extension: "<gray>{0}"
     ranks: "<gold>Who has which rank?"
     ranks-lore: "<gray>Everybody who is staff, and since when."
+  extensions:
+    coreprotect:
+      helper: "CoreProtect: see who broke or placed what"
+      moderator: "CoreProtect: also see what was taken out of containers, teleport there"
+      admin: "CoreProtect: roll back what one player did"
+      owner: "CoreProtect: roll back everything in an area, whoever it was"
+    worldguard:
+      helper: "WorldGuard: see regions"
+      moderator: "WorldGuard: teleport to regions"
+      admin: "WorldGuard: change members and priority, delete regions"
+      owner: "WorldGuard: set flags"
+    voicechat:
+      helper: "Voice Chat: join the staff voice group"
+      moderator: "Voice Chat: take players out of a group"
+    minimotd:
+      admin: "MiniMOTD: change the text shown during maintenance"
+      owner: "MiniMOTD: reload its files"
+    vault:
+      owner: "Vault: change the money of players"
+    discord:
+      owner: "Discord: test and reload the connection"

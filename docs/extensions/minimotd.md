@@ -94,9 +94,11 @@ MiniMOTD are there, too.
 | `universaladmin.minimotd.end` | op | Set the expected end |
 | `universaladmin.minimotd.reload` | op | Reload MiniMOTD |
 
-They are not part of UniversalAdmin's staff ranks: give them out with your
-permission plugin. How many players are vanished is only shown to those who see
-them anyway (`universaladmin.bypass.vanish`).
+With UniversalAdmin 2.6 or newer the [staff ranks](../user/team.md#in-the-extensions)
+bring them along: admins have all but the last one, owners that one as well. After
+an update that is so once you [say so](../user/team.md#give-more-or-less). How many
+players are vanished is only shown to those who see them anyway
+(`universaladmin.bypass.vanish`).
 
 ## Settings
 

@@ -3,13 +3,20 @@ package dev.universaladmin.modules.chat.protection;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.spy;
 
 import dev.universaladmin.action.ActionResult;
 import dev.universaladmin.action.ActionResult.FailureReason;
+import dev.universaladmin.config.ConfigFileException;
 import dev.universaladmin.localization.MessageKey;
+import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.modules.chat.protection.action.ProtectionActions;
 import dev.universaladmin.settings.SettingChange;
 import dev.universaladmin.settings.SettingKey;
+import dev.universaladmin.settings.SettingParseException;
+import dev.universaladmin.settings.SettingsService;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +31,7 @@ class ProtectionActionsTest {
     private final ProtectionFixture fixture = new ProtectionFixture();
 
     private ActionResult<List<SettingChange>> change(Map<SettingKey<?>, String> values) {
-        return new ProtectionActions.ChangeSettings(fixture.settings, ProtectionFixture.IMMEDIATE)
+        return new ProtectionActions.ChangeSettings(fixture.settings, ProtectionFixture.IMMEDIATE, RealMessages.load("en_US"))
                 .execute(null, new ProtectionActions.Change(SUBJECT, values)).join();
     }
 
@@ -50,6 +57,24 @@ class ProtectionActionsTest {
         assertEquals(5, fixture.settings.get(ProtectionSettings.FLOOD_MESSAGES));
     }
 
+    /** Whoever sits in front of the form knows "Within", not {@code chat.protection.flood.within}. */
+    @Test
+    void whatWentWrongNamesTheSettingAsTheMenuDoes() throws SettingParseException {
+        MessageKey within = MessageKey.of("settings.entry." + ProtectionSettings.FLOOD_WITHIN.configPath() + ".name");
+        assertTrue(RealMessages.load("en_US").has(within));
+
+        var invalid = assertInstanceOf(ActionResult.Failure.class, change(Map.of(ProtectionSettings.FLOOD_WITHIN, "soon")));
+        assertEquals(within, invalid.messageArgs().getFirst());
+
+        SettingsService readOnly = spy(fixture.settings);
+        doThrow(new ConfigFileException("no space left", null)).when(readOnly).set(any(), any());
+        var notSaved = assertInstanceOf(ActionResult.Failure.class,
+                new ProtectionActions.ChangeSettings(readOnly, ProtectionFixture.IMMEDIATE, RealMessages.load("en_US"))
+                        .execute(null, new ProtectionActions.Change(SUBJECT, Map.of(ProtectionSettings.FLOOD_WITHIN, "20s"))).join());
+        assertEquals("settings.action.not-saved", notSaved.messageKey().value());
+        assertEquals(within, notSaved.messageArgs().getFirst());
+    }
+
     @Test
     void confirmingAFormWithoutAChangeIsNoChange() {
         assertEquals(FailureReason.CONFLICT, reason(change(Map.of(ProtectionSettings.CAPS_PERCENT, "70"))));
@@ -57,7 +82,8 @@ class ProtectionActionsTest {
 
     @Test
     void theMainSwitchSaysWhatItDid() {
-        var action = new ProtectionActions.ChangeSettings(fixture.with("enabled", false).settings, ProtectionFixture.IMMEDIATE);
+        var action = new ProtectionActions.ChangeSettings(
+                fixture.with("enabled", false).settings, ProtectionFixture.IMMEDIATE, RealMessages.load("en_US"));
 
         var on = (ActionResult.Success<List<SettingChange>>) action.execute(null, ProtectionActions.Change.mainSwitch(true)).join();
         assertEquals("chat.protection.switched-on", on.messageKey().value());

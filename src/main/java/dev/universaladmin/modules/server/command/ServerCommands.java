@@ -16,6 +16,7 @@ import dev.universaladmin.modules.server.MaintenanceState;
 import dev.universaladmin.modules.server.ServerDashboardService;
 import dev.universaladmin.modules.server.ServerDashboardSnapshot;
 import dev.universaladmin.modules.server.ServerPermissions;
+import dev.universaladmin.modules.server.action.AllowedPlayersInput;
 import dev.universaladmin.modules.server.action.BroadcastTitleInput;
 import dev.universaladmin.modules.server.action.EnableMaintenanceInput;
 import dev.universaladmin.modules.server.action.ServerActionIds;
@@ -24,7 +25,6 @@ import dev.universaladmin.modules.server.action.StopRequest;
 import dev.universaladmin.player.Whereabouts;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -266,22 +266,16 @@ public final class ServerCommands {
             String account = SetMaintenanceAllowedPlayersAction.account(name);
             // The answer must not say who is behind a nick, but whoever may know that reads what is on the list now.
             String shown = PlayerNames.mayKnow(invocation.sender(), null) ? account : name;
-            Set<String> allowed = new LinkedHashSet<>(maintenance.current(scope).allowedPlayers());
-            boolean known = allowed.removeIf(existing -> existing.equalsIgnoreCase(account));
-            if (allow) {
-                allowed.add(account);
-            } else {
-                // Before 2.6 a nick was put on the list as it is.
-                known |= allowed.removeIf(existing -> existing.equalsIgnoreCase(name));
-            }
-            boolean changed = known != allow;
-            if (!changed) {
+            Set<String> allowed = maintenance.current(scope).allowedPlayers();
+            // Before 2.6 a nick was put on the list as it is: it can still be taken off.
+            boolean known = allowed.stream().anyMatch(on -> on.equalsIgnoreCase(account) || !allow && on.equalsIgnoreCase(name));
+            if (known == allow) {
                 invocation.reply(allow ? "commands.maintenance.already-allowed" : "commands.maintenance.not-allowed", shown);
                 return;
             }
             ActionId action = scope == MaintenanceScope.NETWORK
                     ? ServerActionIds.NETWORK_MAINTENANCE_SET_ALLOWED_PLAYERS : ServerActionIds.MAINTENANCE_SET_ALLOWED_PLAYERS;
-            invocation.run(action, Set.copyOf(allowed),
+            invocation.run(action, allow ? AllowedPlayersInput.with(allowed, account) : AllowedPlayersInput.without(allowed, account, name),
                     MessageKey.of(allow ? "commands.maintenance.allow-added" : "commands.maintenance.allow-removed"), shown);
         }
 

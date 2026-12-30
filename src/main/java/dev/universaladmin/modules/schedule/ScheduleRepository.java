@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.schedule;
 
 import dev.universaladmin.storage.Repository;
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -11,11 +12,12 @@ public interface ScheduleRepository extends Repository<ScheduledTask, Long> {
     CompletableFuture<List<TaskState>> findStates(String serverKey);
 
     /**
-     * Stores a changed task.
+     * Stores a changed task, unless somebody else changed or deleted it since.
      *
-     * @return {@code false} if it no longer exists - deleted on another server, for example
+     * @param before {@link ScheduledTask#updatedAt} of the version the change was made to
+     * @return {@code false} if that is not what is stored any more - another server was faster, for example
      */
-    CompletableFuture<Boolean> update(ScheduledTask task);
+    CompletableFuture<Boolean> update(ScheduledTask task, Instant before);
 
     /** Inserts or replaces the state of one task on one server. */
     CompletableFuture<Void> saveState(TaskState state);

@@ -10,8 +10,11 @@ import dev.universaladmin.modules.server.MaintenanceService;
 import dev.universaladmin.modules.server.MaintenanceState;
 import java.util.concurrent.CompletableFuture;
 
-/** Disables maintenance mode for one scope - see {@link MaintenanceService#disable}. */
-public final class DisableMaintenanceAction implements Action<Void, MaintenanceState> {
+/**
+ * Disables maintenance mode for one scope - see {@link MaintenanceService#disable}. The input is the state as whoever
+ * switches it off saw it, or {@code null}: with a command or a task nobody has looked at it.
+ */
+public final class DisableMaintenanceAction implements Action<MaintenanceState, MaintenanceState> {
 
     private final MaintenanceService maintenanceService;
     private final MaintenanceScope scope;
@@ -27,9 +30,10 @@ public final class DisableMaintenanceAction implements Action<Void, MaintenanceS
     }
 
     @Override
-    public CompletableFuture<ActionResult<MaintenanceState>> execute(ActionContext context, Void input) {
+    public CompletableFuture<ActionResult<MaintenanceState>> execute(ActionContext context, MaintenanceState shown) {
         String key = scope == MaintenanceScope.NETWORK ? "server.result.network-maintenance-off" : "server.result.maintenance-off";
-        return maintenanceService.disable(scope, context.actor())
-                .thenApply(state -> ActionResult.success(state, MessageKey.of(key)));
+        return maintenanceService.disable(scope, shown, context.actor())
+                .thenApply(saved -> saved.map(state -> ActionResult.success(state, MessageKey.of(key)))
+                        .orElseGet(() -> EnableMaintenanceAction.switchedMeanwhile(maintenanceService, scope)));
     }
 }

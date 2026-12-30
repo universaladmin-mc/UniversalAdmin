@@ -12,11 +12,10 @@ import dev.universaladmin.modules.server.MaintenanceScope;
 import dev.universaladmin.modules.server.MaintenanceService;
 import dev.universaladmin.modules.server.MaintenanceState;
 import dev.universaladmin.status.Nicks;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
-/** Replaces one scope's maintenance allow-list wholesale - see {@link MaintenanceService#setAllowedPlayers}. */
-public final class SetMaintenanceAllowedPlayersAction implements Action<Set<String>, MaintenanceState> {
+/** Changes one scope's maintenance allow-list - see {@link MaintenanceService#setAllowedPlayers}. */
+public final class SetMaintenanceAllowedPlayersAction implements Action<AllowedPlayersInput, MaintenanceState> {
 
     private final MaintenanceService maintenanceService;
     private final MaintenanceScope scope;
@@ -46,10 +45,10 @@ public final class SetMaintenanceAllowedPlayersAction implements Action<Set<Stri
     }
 
     @Override
-    public CompletableFuture<ActionResult<MaintenanceState>> execute(ActionContext context, Set<String> input) {
+    public CompletableFuture<ActionResult<MaintenanceState>> execute(ActionContext context, AllowedPlayersInput input) {
         String key = scope == MaintenanceScope.NETWORK
                 ? "server.result.network-maintenance-allowed" : "server.result.maintenance-allowed";
-        return maintenanceService.setAllowedPlayers(scope, input, context.actor())
+        return maintenanceService.setAllowedPlayers(scope, input.shown(), input.wanted(), context.actor())
                 .thenApply(state -> ActionResult.success(state, MessageKey.of(key), Integer.toString(state.allowedPlayers().size())));
     }
 }

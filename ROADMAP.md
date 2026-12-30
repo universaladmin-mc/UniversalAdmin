@@ -195,6 +195,20 @@ welcome as [GitHub issues](https://github.com/universaladmin-mc/UniversalAdmin/i
       position on the profile, who may do what there and why, and regions with
       their flags in the menu ([docs](docs/extensions/worldguard.md))
 
+## Done - 2.6.0
+
+- [x] **Updates with a look first**: `/admin update` shows what is new for
+      UniversalAdmin and every extension, says what would go wrong, and
+      installs once you confirm
+      ([ADR 0043](docs/architecture/decisions/0043-updates-are-shown-first.md))
+- [x] Anonymous usage statistics for the official extensions, with the same
+      switch ([ADR 0044](docs/architecture/decisions/0044-one-heartbeat-per-extension.md))
+- [x] **Staff ranks** bring the permissions of the official extensions
+      ([ADR 0045](docs/architecture/decisions/0045-staff-ranks-and-extensions.md))
+- [x] A nick is not given away by whispers, answers, announcements and menus
+- [x] Two people who change the same thing at once: nobody takes back unnoticed
+      what the other one did
+
 ## Next - 2.x
 
 New features release by release, no breaking changes.

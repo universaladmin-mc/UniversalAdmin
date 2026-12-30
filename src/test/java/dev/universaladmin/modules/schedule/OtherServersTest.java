@@ -17,7 +17,6 @@ import dev.universaladmin.localization.ComponentMessages;
 import dev.universaladmin.localization.RealMessages;
 import dev.universaladmin.localization.ResultMessages;
 import dev.universaladmin.modules.schedule.action.ScheduleActions;
-import dev.universaladmin.modules.schedule.action.ScheduleActions.EditInput;
 import dev.universaladmin.modules.schedule.action.ScheduleActions.PostponeInput;
 import dev.universaladmin.modules.schedule.action.ScheduleActions.RunInput;
 import dev.universaladmin.modules.schedule.action.ScheduleActions.SkipInput;
@@ -137,14 +136,14 @@ class OtherServersTest extends ScheduleBench {
             refused(SchedulePermissions.NETWORK, new ScheduleActions.Skip(build.service, rules, texts, INLINE), builder(),
                     new SkipInput(id, task.name(), null));
             // Neither taking it over nor handing one's own to somebody else.
-            refused(SchedulePermissions.NETWORK, edit, builder(), new EditInput(id, STOP.draft(task.name(), "build", daily("12:30"))));
+            refused(SchedulePermissions.NETWORK, edit, builder(), build.input(id, STOP.draft(task.name(), "build", daily("12:30"))));
         }
-        refused(SchedulePermissions.NETWORK, edit, builder(), new EditInput(own, STOP.draft("Stop build", "survival", daily("12:30"))));
-        refused(SchedulePermissions.NETWORK, edit, builder(), new EditInput(own, STOP.draft("Stop build", null, daily("12:30"))));
+        refused(SchedulePermissions.NETWORK, edit, builder(), build.input(own, STOP.draft("Stop build", "survival", daily("12:30"))));
+        refused(SchedulePermissions.NETWORK, edit, builder(), build.input(own, STOP.draft("Stop build", null, daily("12:30"))));
         refused(SchedulePermissions.NETWORK, new ScheduleActions.Run(build.service, rules, INLINE), builder(),
                 RunInput.byHand(build.service.task(all).orElseThrow().task()));
 
-        works(edit, builder(), new EditInput(own, STOP.draft("Stop build", "build", daily("13:30"))));
+        works(edit, builder(), build.input(own, STOP.draft("Stop build", "build", daily("13:30"))));
         works(new ScheduleActions.Toggle(false, build.service, rules, INLINE), builder(), new TaskInput(own, "Stop build"));
         works(new ScheduleActions.Delete(build.service, rules, INLINE), builder(), new TaskInput(own, "Stop build"));
         works(new ScheduleActions.Toggle(false, build.service, rules, INLINE), builder(SchedulePermissions.NETWORK), new TaskInput(all, "Stop all"));
@@ -183,8 +182,8 @@ class OtherServersTest extends ScheduleBench {
 
         ScheduleActions.Edit edit = new ScheduleActions.Edit(lobby.service, shared, texts, INLINE);
         long id = lobby.task("Stop").task().id();
-        assertTrue(answer(edit, new EditInput(id, STOP.draft("Stop", null, daily("13:30")))).contains("Every server on this database"));
-        assertFalse(answer(edit, new EditInput(id, STOP.draft("Stop", "lobby", daily("13:30")))).contains("database"), "a task of one server");
+        assertTrue(answer(edit, lobby.input(id, STOP.draft("Stop", null, daily("13:30")))).contains("Every server on this database"));
+        assertFalse(answer(edit, lobby.input(id, STOP.draft("Stop", "lobby", daily("13:30")))).contains("database"), "a task of one server");
 
         TaskRules alone = new TaskRules(lobby.kinds, texts, lobby.network, false);
         assertEquals("Created Alone: every day at 12:30.",

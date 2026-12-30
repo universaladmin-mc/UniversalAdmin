@@ -1,6 +1,7 @@
 package dev.universaladmin.modules.schedule;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -191,13 +192,32 @@ class ScheduleActionsTest extends ScheduleBench {
         return new SchedulePlan.Once(LocalDateTime.parse("2026-06-10T" + time));
     }
 
+    /** The second one had the form open with the old values and would have put them back. */
+    @Test
+    void whoeverSavesSecondDoesNotTakeBackWhatTheFirstOneChanged() {
+        long id = server.create("Tips", daily("20:00"), MESSAGE);
+        ScheduleActions.Edit edit = new ScheduleActions.Edit(server.service, rules, texts, INLINE);
+        EditInput renames = server.input(id, MESSAGE.draft("Hints", null, daily("20:00")));
+        EditInput moves = server.input(id, MESSAGE.draft("Tips", null, daily("21:00")));
+
+        assertNull(run(edit, staff(), renames).reason());
+        Answer second = run(edit, staff(), moves);
+
+        assertEquals(FailureReason.CONFLICT, second.reason());
+        assertEquals("schedule.error.changed-meanwhile", second.text());
+        assertEquals(List.of("Hints"), second.args(), "the name it has now");
+        assertEquals(MESSAGE.draft("Hints", null, daily("20:00")), TaskDraft.of(server.only().task()));
+
+        assertNull(run(edit, staff(), server.input(id, MESSAGE.draft("Hints", null, daily("21:00")))).reason(), "having seen it");
+    }
+
     @Test
     void aTaskThatWasDeletedElsewhereNoLongerExists() {
         long id = server.create("Tips", daily("20:00"), MESSAGE);
         repository.tasks.clear();
 
         Answer edited = run(new ScheduleActions.Edit(server.service, rules, texts, INLINE), staff(),
-                new EditInput(id, MESSAGE.draft("Tips", null, daily("21:00"))));
+                server.input(id, MESSAGE.draft("Tips", null, daily("21:00"))));
 
         assertEquals(FailureReason.NOT_FOUND, edited.reason());
         assertEquals("schedule.error.gone", edited.text());

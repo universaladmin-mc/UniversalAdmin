@@ -83,7 +83,9 @@ template - see
   permission goes into `RankRights` together with the version that brought it
   (`SINCE`), so that an updated server only gets it once its owner raises
   `ranks.rights-version` - or, if it belongs to no rank, on the list in
-  `RankRightsTest`. See [ADR 0036](../architecture/decisions/0036-staff-ranks.md).
+  `RankRightsTest`. That goes for the permissions of the official extensions as
+  well. See [ADR 0036](../architecture/decisions/0036-staff-ranks.md) and
+  [ADR 0045](../architecture/decisions/0045-staff-ranks-and-extensions.md).
 - **No module builds its own audit logging.** `ActionExecutor` produces the
   `AuditEvent` for every action automatically from
   `ActionDefinition`/`ActionContext`/`ActionResult`; a module supplies at

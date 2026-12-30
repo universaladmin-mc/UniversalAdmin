@@ -13,7 +13,7 @@ suite('first-start', { config: null, start: false }, ({ server, scenario }) => {
     assert.equal(server.config('general.language'), 'en_US')
     assert.equal(server.config('modules.moderation'), true)
     assert.equal(server.config('config-version') > 0, true)
-    assert.equal(server.config('ranks.rights-version'), '2.5')
+    assert.equal(server.config('ranks.rights-version'), '2.6')
     for (const file of ['data.db', 'punishment-templates.yml', 'lang/en_US.yml', 'lang/de_DE.yml']) {
       assert.ok(server.exists(`plugins/UniversalAdmin/${file}`), file)
     }

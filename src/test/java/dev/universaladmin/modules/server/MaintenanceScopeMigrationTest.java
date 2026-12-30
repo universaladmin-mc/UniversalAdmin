@@ -91,9 +91,9 @@ class MaintenanceScopeMigrationTest {
             runner.runPending();
             JdbcMaintenanceStateRepository repository = new JdbcMaintenanceStateRepository(dataSource, DIRECT);
 
-            repository.save("server:lobby", new MaintenanceState(true, "lobby", null, Set.of(), Instant.ofEpochMilli(1), "a")).join();
-            repository.save("network", new MaintenanceState(false, null, null, Set.of("alice"), Instant.ofEpochMilli(2), "b")).join();
-            repository.save("server:lobby", new MaintenanceState(false, "lobby", null, Set.of(), Instant.ofEpochMilli(3), "c")).join();
+            repository.change("server:lobby", stored -> new MaintenanceState(true, "lobby", null, Set.of(), Instant.ofEpochMilli(1), "a")).join();
+            repository.change("network", stored -> new MaintenanceState(false, null, null, Set.of("alice"), Instant.ofEpochMilli(2), "b")).join();
+            repository.change("server:lobby", stored -> new MaintenanceState(false, "lobby", null, Set.of(), Instant.ofEpochMilli(3), "c")).join();
 
             Map<String, MaintenanceState> rows = repository.load(Set.of("server:lobby", "server:survival", "network")).join();
             assertEquals(Set.of("server:lobby", "network"), rows.keySet());

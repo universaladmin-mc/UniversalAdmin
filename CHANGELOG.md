@@ -23,6 +23,12 @@ dated, versioned section below it (see
   values as UniversalAdmin and a random id of its own for each. The same switch,
   `telemetry.enabled: false`, turns all of it off. What is sent, and what this cannot
   hide, is in [Usage statistics](docs/user/telemetry.md#official-extensions).
+- **The staff ranks know the official extensions.** Helpers and moderators look things
+  up in CoreProtect and see WorldGuard's regions, admins roll back what one player did
+  and change regions, owners do the rest, such as changing money. On an updated
+  server nobody gets anything until you say so with `ranks.rights-version: "2.6"`.
+  `/admin ranks` and **Staff & rights** name the extensions you have installed. See
+  [In the extensions](docs/user/team.md#in-the-extensions).
 
 ### Changed
 
@@ -32,6 +38,14 @@ dated, versioned section below it (see
   what `update.auto-download` downloaded.
 - An update whose jar says another version than its release is refused. It would have
   been offered again after every restart.
+- Staff no longer read the notes the others wrote about them, neither in the menu
+  nor with `/admin notes`, and nothing says whether there are any. Owners and
+  operators are excepted. See [Staff notes](docs/user/modules/moderation.md#staff-notes).
+- Two who change the same scheduled task: whoever saves second is told and sees how
+  it is now, instead of taking back what the first one changed. That goes for two
+  servers of a network, too. [Schedule](docs/user/modules/schedule.md#the-page-of-a-task)
+- The same goes for the maintenance page: whoever still sees "off" while a colleague
+  has switched it on is told, and the reason and message of the colleague stay.
 - **Private messages work with nicks.** `/msg`, `/tell` and `/w` of the game reach
   a player by the nick. The `/msg` of another plugin, such as EssentialsX, is left
   alone.
@@ -46,6 +60,13 @@ dated, versioned section below it (see
 
 ### Fixed
 
+- Two changes to maintenance at the same moment, or on two servers of a network:
+  the later one could take back the first one, for example switch maintenance off
+  again by adding somebody to the list of allowed players. Now both count.
+- The number of entities of a world counted vanished players, also for staff who do
+  not see them.
+- If a value of the chat protection cannot be saved, the message names the setting as
+  the menu does, not with its path in `config.yml`.
 - A database outage is really only two lines in the log now: the connection pool
   no longer adds stack traces and the misleading advice to shorten
   `maxLifetime`. What it says outside an outage is still there, see
@@ -83,6 +104,8 @@ dated, versioned section below it (see
   absurd size are not read into the memory.
 - A version such as "3" is understood as 3.0.0. Before, any other version was taken for
   a newer one.
+- Some labels in the forms for the chat protection and the planned clean-up were
+  wider than their button, and the game moved them back and forth.
 - `/msg <real name>` answered with the nick and gave it away. For everybody
   without `universaladmin.nick.see` it now finds nobody.
 - `/msg` told whether a vanished player is online. It now finds nobody, unless you
@@ -93,7 +116,7 @@ dated, versioned section below it (see
 - `/admin maintenance allow <nick>` put the nick on the list, and the player could not
   join. Now it is the account behind the nick, the same for `deny` and in the menu.
 - The profile of a vanished player said "last seen" a moment ago to staff who
-  cannot see them.
+  cannot see them, and the hint about staff notes told them when that player joined.
 - Whoever was banned or kicked under a nick could not be found by it afterwards.
 
 ### For extension developers
@@ -109,6 +132,26 @@ dated, versioned section below it (see
   [the example](docs/extensions/getting-started.md#10-example-the-right-name-for-every-reader).
 - `GuiItem.playerHead(PlayerRef, ...)` is deprecated. Give it the viewer as the first
   parameter, because not everybody may see the same head.
+
+## [2.5.1] - 2026-12-30
+
+An important fix for everybody who changes lists in the menus.
+
+### Fixed
+
+- **Saving a form no longer deletes long lists.** If a list had more lines than
+  its form shows, the form opened with an empty field, and "Save" stored the
+  empty field. That happened with the usual list of allowed addresses in the
+  chat protection already, and could happen with long lists in the settings and
+  the text for maintenance. Planned announcements and commands with many lines
+  opened empty, too.
+- The form for the allowed addresses did not open with a list of more than 2000
+  letters.
+
+If links to sites such as minecraft.net or youtube.com count as advertising on
+your server, the list was emptied this way:
+`/admin settings reset chat.protection.advertising.allowed` brings the usual one
+back. Addresses of your own have to be added again.
 
 ## [2.5.0] - 2026-12-30
 

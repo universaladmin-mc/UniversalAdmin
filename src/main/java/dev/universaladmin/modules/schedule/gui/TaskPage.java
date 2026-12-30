@@ -16,7 +16,6 @@ import dev.universaladmin.gui.GuiSwitch;
 import dev.universaladmin.gui.Question;
 import dev.universaladmin.modules.schedule.SchedulePermissions;
 import dev.universaladmin.modules.schedule.ScheduledTask;
-import dev.universaladmin.modules.schedule.TaskDraft;
 import dev.universaladmin.modules.schedule.TaskView;
 import dev.universaladmin.modules.schedule.action.ScheduleActions;
 import dev.universaladmin.schedule.TaskOutcome;
@@ -174,11 +173,16 @@ final class TaskPage extends AbstractGuiPage {
             return List.of();
         }
         GuiButton what = new GuiButton(GuiItem.of(Material.WRITABLE_BOOK, text("schedule.gui.edit-what"), List.of(text("schedule.gui.edit-what-hint"))),
-                SchedulePermissions.MANAGE, ctx -> new TaskForms(gui, ctx.viewer(), task.id()).editTask(TaskDraft.of(task)));
+                SchedulePermissions.MANAGE, ctx -> forms(ctx, task).editTask());
         GuiButton when = new GuiButton(GuiItem.of(Material.CLOCK, text("schedule.gui.edit-when"), List.of(text("schedule.gui.edit-when-hint"))),
-                SchedulePermissions.MANAGE, ctx -> new TaskForms(gui, ctx.viewer(), task.id()).editPlan(TaskDraft.of(task)));
+                SchedulePermissions.MANAGE, ctx -> forms(ctx, task).editPlan());
         Optional<Component> impossible = gui.refusal(viewer, task).map(gui::error);
         return List.of(impossible.map(what::unavailable).orElse(what), impossible.map(when::unavailable).orElse(when));
+    }
+
+    /** With what the task is by now, not what it was when this page was drawn. */
+    private TaskForms forms(GuiClickContext click, ScheduledTask drawn) {
+        return new TaskForms(gui, click.viewer(), gui.schedule().task(drawn.id()).map(TaskView::task).orElse(drawn));
     }
 
     /** Runs are the business of each server: one of a task for all of them is started, skipped or moved here only. */
