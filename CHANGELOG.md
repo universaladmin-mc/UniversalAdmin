@@ -118,6 +118,9 @@ dated, versioned section below it (see
 - The profile of a vanished player said "last seen" a moment ago to staff who
   cannot see them, and the hint about staff notes told them when that player joined.
 - Whoever was banned or kicked under a nick could not be found by it afterwards.
+- Whoever lost the permission for nicks while online kept the nick until they left,
+  and could not end it themselves. It ends within two seconds now, as vanish and staff
+  mode do.
 
 ### For extension developers
 
