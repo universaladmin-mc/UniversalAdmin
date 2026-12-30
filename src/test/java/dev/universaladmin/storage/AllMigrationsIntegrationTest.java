@@ -12,6 +12,7 @@ import dev.universaladmin.audit.AuditSchemaMigration;
 import dev.universaladmin.audit.AuditSchemaMigrationV2;
 import dev.universaladmin.modules.alerts.AlertsMigration;
 import dev.universaladmin.modules.backups.BackupsMigration;
+import dev.universaladmin.modules.backups.RestoreAskedNameMigration;
 import dev.universaladmin.modules.moderation.ModerationPunishmentIndexMigration;
 import dev.universaladmin.modules.moderation.ModerationPunishmentMigration;
 import dev.universaladmin.modules.moderation.MuteKindMigration;
@@ -25,6 +26,7 @@ import dev.universaladmin.modules.moderation.punishmentnotes.PunishmentNotesMigr
 import dev.universaladmin.modules.notices.NoticesMigration;
 import dev.universaladmin.modules.players.PlayerProfileIndexMigration;
 import dev.universaladmin.modules.players.PlayerProfileMigration;
+import dev.universaladmin.modules.players.PlayerSeenBeforeMigration;
 import dev.universaladmin.modules.reports.ReportCommentsMigration;
 import dev.universaladmin.modules.reports.ReportsMigration;
 import dev.universaladmin.modules.reports.ReportsServerMigration;
@@ -69,7 +71,7 @@ class AllMigrationsIntegrationTest {
             assertDoesNotThrow(runner::runPending); // a restart against an already-migrated DB must not re-apply or fail
 
             assertEquals(19, appliedMigrationCount(dataSource));
-            assertEquals(6, appliedModuleMigrationCount(dataSource));
+            assertEquals(8, appliedModuleMigrationCount(dataSource));
         } finally {
             ((AutoCloseable) dataSource).close();
         }
@@ -102,7 +104,7 @@ class AllMigrationsIntegrationTest {
             assertDoesNotThrow(newVersion::runPending);
 
             assertEquals(19, appliedMigrationCount(dataSource));
-            assertEquals(6, appliedModuleMigrationCount(dataSource));
+            assertEquals(8, appliedModuleMigrationCount(dataSource));
             try (Connection connection = dataSource.getConnection();
                     Statement statement = connection.createStatement();
                     ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM whitelist_entries")) {
@@ -151,6 +153,7 @@ class AllMigrationsIntegrationTest {
         runner.register(new AuditSchemaMigrationV2());
         runner.register(new PlayerProfileMigration());
         runner.register(new PlayerProfileIndexMigration());
+        runner.register(new PlayerSeenBeforeMigration());
         runner.register(new ModerationPunishmentMigration());
         runner.register(new ModerationPunishmentIndexMigration());
         runner.register(new VanishStateMigration());
@@ -169,6 +172,7 @@ class AllMigrationsIntegrationTest {
         runner.register(new AltsMigration());
         runner.register(new ScheduleMigration());
         runner.register(new BackupsMigration());
+        runner.register(new RestoreAskedNameMigration());
         runner.register(new PunishmentNotesMigration());
         runner.register(new NoticesMigration());
         runner.register(new AlertsMigration());

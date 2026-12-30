@@ -81,6 +81,7 @@ public final class BackupsModule implements Module {
     @Override
     public void onLoad(ModuleContext context) {
         context.registerMigration(new BackupsMigration());
+        context.registerMigration(new RestoreAskedNameMigration());
     }
 
     @Override

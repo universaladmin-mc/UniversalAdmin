@@ -148,7 +148,7 @@ public final class RestoreService {
         }
         String server = !network.enabled() ? null : request.onThisServer() ? network.serverName() : summary.place().server();
         RestoreOrder order = new RestoreOrder(request.playerId(), PlayerNames.real(request.playerId(), request.playerName()), summary.id(), request.scope(), server,
-                request.by(), request.byId(), Instant.now().truncatedTo(ChronoUnit.MILLIS));
+                request.by(), request.byId(), Instant.now().truncatedTo(ChronoUnit.MILLIS), request.playerName());
         if (!here(server)) {
             // The server it was taken on can read it for sure; whether this one can does not matter.
             return queue(request.player(), order, RestoreOutcome.Until.OTHER_SERVER);

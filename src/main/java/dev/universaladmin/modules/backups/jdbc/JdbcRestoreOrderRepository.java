@@ -57,8 +57,8 @@ public final class JdbcRestoreOrderRepository implements RestoreOrderRepository 
     private static void insert(Connection connection, RestoreOrder order) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement("""
                 INSERT INTO ua_inventory_restores
-                    (player_id, player_name, backup_id, scope, server, requested_by, requested_by_id, requested_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    (player_id, player_name, backup_id, scope, server, requested_by, requested_by_id, requested_at, asked_as)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """)) {
             statement.setString(1, order.playerId().toString());
             statement.setString(2, order.playerName());
@@ -68,6 +68,7 @@ public final class JdbcRestoreOrderRepository implements RestoreOrderRepository 
             statement.setString(6, order.requestedBy());
             statement.setString(7, order.requestedById() == null ? null : order.requestedById().toString());
             statement.setLong(8, order.requestedAt().toEpochMilli());
+            statement.setString(9, order.askedAs());
             statement.executeUpdate();
         }
     }
@@ -95,7 +96,7 @@ public final class JdbcRestoreOrderRepository implements RestoreOrderRepository 
                         playerId, row.getString("player_name"), row.getLong("backup_id"),
                         RestoreScope.valueOf(row.getString("scope")), row.getString("server"), row.getString("requested_by"),
                         requestedById == null ? null : UUID.fromString(requestedById),
-                        Instant.ofEpochMilli(row.getLong("requested_at"))));
+                        Instant.ofEpochMilli(row.getLong("requested_at")), row.getString("asked_as")));
             }
         }
     }
