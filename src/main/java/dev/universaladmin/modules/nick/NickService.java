@@ -8,8 +8,10 @@ import dev.universaladmin.network.NetworkMessage;
 import dev.universaladmin.network.NetworkService;
 import dev.universaladmin.scheduler.TaskScheduler;
 import dev.universaladmin.settings.SettingsService;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -43,6 +45,8 @@ public final class NickService {
     private final Logger logger;
     /** Who a nicked player was hidden from when they left - shown to them again when the player comes back. */
     private final Map<UUID, Set<UUID>> hiddenAtQuit = new ConcurrentHashMap<>();
+    /** Who a nicked player is hidden from between {@link #respawning} and {@link #respawned}. */
+    private final Map<UUID, Set<UUID>> respawning = new HashMap<>();
 
     NickService(NickRepository repository, NickRuntimeState state, NetworkService network, SettingsService settings,
             MessageService messages, TaskScheduler scheduler, Plugin plugin, Logger logger) {
@@ -70,7 +74,7 @@ public final class NickService {
         PlayerProfile real = current.map(NickRuntimeState.Active::realProfile).orElseGet(player::getPlayerProfile);
         Component realDisplayName = current.map(NickRuntimeState.Active::realDisplayName).orElseGet(player::displayName);
         state.activate(player.getUniqueId(), current.map(active -> active.with(nick))
-                .orElseGet(() -> new NickRuntimeState.Active(nick, real, realDisplayName, false)));
+                .orElseGet(() -> new NickRuntimeState.Active(nick, real, realDisplayName)));
         NickProfiles.wear(player, NickProfiles.disguise(real, nick));
     }
 
@@ -82,19 +86,60 @@ public final class NickService {
     }
 
     /**
-     * Called while {@code player} quits. Paper finds online players by the
-     * name they joined with; giving their own profile back before they are
-     * gone keeps that right. Hidden from everyone first, so nobody sees the
-     * real name flash up - per viewer, as Paper would save a "hidden by
-     * default" in the player's data. After a respawn Paper knows them by the
-     * nick as well - then the nick stays on, as only one of the two names
-     * can go.
+     * Called while {@code player} quits, before Paper takes them out of its
+     * index of names and saves their data: both go by the name of the profile
+     * they have at that moment, and what is saved is what every plugin that
+     * asks for an offline player is told. Main thread only.
      */
     public void leave(Player player) {
-        Optional<NickRuntimeState.Active> active = state.deactivate(player.getUniqueId());
-        if (active.isEmpty() || active.get().respawned()) {
-            return;
+        state.deactivate(player.getUniqueId()).ifPresent(active -> {
+            Set<UUID> viewers = hide(player);
+            viewers.addAll(Objects.requireNonNullElse(respawning.remove(player.getUniqueId()), Set.of()));
+            hiddenAtQuit.put(player.getUniqueId(), viewers);
+            NickProfiles.giveBack(player, active);
+        });
+    }
+
+    /** Shows {@code player} again to whoever they were hidden from when they last left nicked. Main thread only. */
+    public void arrive(Player player) {
+        show(player, hiddenAtQuit.remove(player.getUniqueId()));
+    }
+
+    /**
+     * Called right before {@code player} respawns. Paper takes them out of its
+     * index of names for that and puts them in again, by the name their
+     * profile has then: with the nick on it would know them by both names
+     * from there on, and find them by the nick long after it has ended or is
+     * somebody else's. So they respawn under their own name, which nobody gets
+     * to see. Main thread only.
+     */
+    public void respawning(Player player) {
+        state.active(player.getUniqueId()).filter(active -> !respawning.containsKey(player.getUniqueId())).ifPresent(active -> {
+            respawning.put(player.getUniqueId(), hide(player));
+            player.setPlayerProfile(active.realProfile());
+            // In case the respawn does not come to an end.
+            scheduler.runOnMainThread(() -> respawned(player));
+        });
+    }
+
+    /** Puts the nick back on after {@link #respawning}. Main thread only. */
+    public void respawned(Player player) {
+        Set<UUID> viewers = respawning.remove(player.getUniqueId());
+        if (viewers != null) {
+            state.active(player.getUniqueId())
+                    .ifPresent(active -> player.setPlayerProfile(NickProfiles.disguise(active.realProfile(), active.nick())));
+            show(player, viewers);
         }
+    }
+
+    /**
+     * Hides {@code player} from everyone, so that nobody sees the real name
+     * flash up - per viewer, as Paper would save a "hidden by default" in the
+     * player's data.
+     *
+     * @return who did see them
+     */
+    private Set<UUID> hide(Player player) {
         Set<UUID> viewers = new HashSet<>();
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             if (!viewer.equals(player) && viewer.canSee(player)) {
@@ -102,13 +147,10 @@ public final class NickService {
                 viewers.add(viewer.getUniqueId());
             }
         }
-        hiddenAtQuit.put(player.getUniqueId(), viewers);
-        NickProfiles.giveBack(player, active.get());
+        return viewers;
     }
 
-    /** Shows {@code player} again to whoever they were hidden from when they last left nicked. Main thread only. */
-    public void arrive(Player player) {
-        Set<UUID> viewers = hiddenAtQuit.remove(player.getUniqueId());
+    private void show(Player player, Set<UUID> viewers) {
         if (viewers == null) {
             return;
         }
@@ -118,10 +160,6 @@ public final class NickService {
                 viewer.showPlayer(plugin, player);
             }
         }
-    }
-
-    public void respawned(UUID playerId) {
-        state.markRespawned(playerId);
     }
 
     /** Stores {@code nick} (replacing the player's previous one) and tells the network. */

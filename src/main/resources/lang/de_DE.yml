@@ -3591,7 +3591,7 @@ nick:
   skin-not-found: "<red>Es gibt keinen Account namens <white>{0}</white>, dessen Skin du tragen könntest."
   others-denied: "<red>Du darfst nur deinen eigenen Nick ändern."
   removed-by-staff: "<yellow>Dein Nick wurde beendet - du wirst wieder als du selbst angezeigt."
-  lost-name: "<yellow>Dein Nick <white>{0}</white> gehört jemandem, der jetzt online ist - du wirst als du selbst angezeigt."
+  lost-name: "<yellow>Deinen Nick <white>{0}</white> trägt inzwischen jemand anderes - du wirst als du selbst angezeigt."
   lost-permission: "<yellow>Du wirst wieder als du selbst angezeigt - für deinen Nick <white>{0}</white> fehlt dir inzwischen das Recht."
   skin-own: "eigener Skin"
   list-empty: "<gray>Gerade ist niemand genickt."

@@ -3594,7 +3594,7 @@ nick:
   skin-not-found: "<red>There is no account named <white>{0}</white> to take the skin from."
   others-denied: "<red>You may only change your own nick."
   removed-by-staff: "<yellow>Your nick was ended - you are shown as yourself again."
-  lost-name: "<yellow>Your nick <white>{0}</white> belongs to someone who is online now - you are shown as yourself."
+  lost-name: "<yellow>Your nick <white>{0}</white> has been taken by somebody else in the meantime - you are shown as yourself."
   lost-permission: "<yellow>You are shown as yourself again - you no longer have the permission for your nick <white>{0}</white>."
   skin-own: "own skin"
   list-empty: "<gray>Nobody is nicked right now."

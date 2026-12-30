@@ -31,7 +31,7 @@ class NickViewTest {
         when(network.player(here)).thenReturn(Optional.of(new NetworkPlayer(here, "Notch", "lobby", Instant.now())));
 
         NickRuntimeState state = new NickRuntimeState();
-        state.activate(here, new NickRuntimeState.Active(nick(here, "Admin", "Notch"), null, null, false));
+        state.activate(here, new NickRuntimeState.Active(nick(here, "Admin", "Notch"), null, null));
         state.store(nick(elsewhere, "Moderator", "Bob"));
         state.store(nick(offline, "Helper", "Alice"));
         NickView view = new NickView(state, network);
@@ -57,7 +57,7 @@ class NickViewTest {
         NetworkService network = mock(NetworkService.class);
         when(network.enabled()).thenReturn(false);
         NickRuntimeState state = new NickRuntimeState();
-        state.activate(here, new NickRuntimeState.Active(nick(here, "Admin", "Notch"), null, null, false));
+        state.activate(here, new NickRuntimeState.Active(nick(here, "Admin", "Notch"), null, null));
         state.store(nick(elsewhere, "Moderator", "Bob"));
         NickView view = new NickView(state, network);
 
@@ -69,7 +69,7 @@ class NickViewTest {
     @Test
     void aReloadKeepsTheNicksActiveHere() {
         NickRuntimeState state = new NickRuntimeState();
-        state.activate(here, new NickRuntimeState.Active(nick(here, "Admin", "Notch"), null, null, false));
+        state.activate(here, new NickRuntimeState.Active(nick(here, "Admin", "Notch"), null, null));
         state.store(nick(offline, "Helper", "Alice"));
 
         state.replaceStored(List.of(nick(elsewhere, "Moderator", "Bob")));
