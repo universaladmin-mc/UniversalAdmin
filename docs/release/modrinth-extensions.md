@@ -321,6 +321,7 @@ There are no commands and no permissions.
 | Environment | Server-side only |
 | Loaders / game versions | Paper, Purpur · same as UniversalAdmin |
 | License | GPL-3.0-or-later |
+| Icon | `assets/icon-vault.png` |
 | Links | Source: `universaladmin-mc/universaladmin-vault`; issues: `universaladmin-mc/UniversalAdmin`; wiki: https://universaladmin-mc.github.io/UniversalAdmin/extensions/vault/ |
 | Dependencies | UniversalAdmin (required); Vault is not on Modrinth |
 
