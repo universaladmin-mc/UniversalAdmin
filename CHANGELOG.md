@@ -7,6 +7,10 @@ dated, versioned section below it (see
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-30
+
+Updates with a look first, for the extensions too, and a nick that keeps its secret.
+
 ### Added
 
 - **Updates with a look first.** `/admin update` shows the installed and the newest
@@ -67,6 +71,11 @@ dated, versioned section below it (see
 
 ### Fixed
 
+- **After a death under a nick, commands could hit the wrong player.** The server
+  remembered the nick when it had ended or somebody else wore it, so `/kick`, `/ban` and
+  `/msg` by it reached whoever had it before. And if the player had left, a ban by the
+  nick stored the nick as their real name. What other plugins read about somebody who
+  is offline is the real name now, too.
 - Two changes to maintenance at the same moment, or on two servers of a network:
   the later one could take back the first one, for example switch maintenance off
   again by adding somebody to the list of allowed players. Now both count.
@@ -115,11 +124,6 @@ dated, versioned section below it (see
   wider than their button, and the game moved them back and forth.
 - `/msg <real name>` answered with the nick and gave it away. For everybody
   without `universaladmin.nick.see` it now finds nobody.
-- **After a death under a nick, commands could hit the wrong player.** The server
-  remembered the nick when it had ended or somebody else wore it, so `/kick`, `/ban` and
-  `/msg` by it reached whoever had it before. And if the player had left, a ban by the
-  nick stored the nick as their real name. What other plugins read about somebody who
-  is offline is the real name now, too.
 - `/admin whitelist remove <name>` and `/admin maintenance deny <name>` took off the
   player with that nick, although somebody on the list is really called that.
 - A nick also ends when the real owner of the name joins while its wearer is offline.

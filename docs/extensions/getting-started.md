@@ -26,7 +26,7 @@ repositories {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.7-R0.1-SNAPSHOT")
-    compileOnly("com.github.universaladmin-mc.UniversalAdmin:universaladmin-api:v2.5.0")
+    compileOnly("com.github.universaladmin-mc.UniversalAdmin:universaladmin-api:v2.6.0")
 }
 ```
 
@@ -34,10 +34,10 @@ Alternatives if you prefer:
 
 - the plugin jar from Modrinth's Maven:
   `maven("https://api.modrinth.com/maven")` +
-  `compileOnly("maven.modrinth:universaladmin:2.5.0")`,
-- or `universaladmin-api-2.5.0.jar` (with sources and javadoc) from the
+  `compileOnly("maven.modrinth:universaladmin:2.6.0")`,
+- or `universaladmin-api-2.6.0.jar` (with sources and javadoc) from the
   [GitHub release](https://github.com/universaladmin-mc/UniversalAdmin/releases),
-  added via `compileOnly(files("libs/universaladmin-api-2.5.0.jar"))`.
+  added via `compileOnly(files("libs/universaladmin-api-2.6.0.jar"))`.
 
 Take the oldest version that has everything you use: your extension then runs
 on that one and every later one of the same major version. Never shade the API
